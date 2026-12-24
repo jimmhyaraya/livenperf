@@ -21,7 +21,8 @@ const DEF = { P_LEVEL: 104, P_ATK: 10, P_DEC: 70, P_SUS: 90, P_REL: 60, P_LRATE:
 export const yeNamed = (p) => Object.fromEntries(YE_NAMES.map((n, i) => [n, p[i]]));
 export const yeValues = (o) => YE_NAMES.map((n) => (o[n] ?? DEF[n] ?? 0));
 
-const clamp = (v, a, b) => Math.max(a, Math.min(b, Math.round(v))), LNP_LEVEL = 104, LOUDER = 22, AT0 = 2085, X = (k) => 72 + k;
+import { J106_LAW } from "./gr-j106.js";
+const clamp = (v, a, b) => Math.max(a, Math.min(b, Math.round(v))), LNP_LEVEL = 104, AT0 = 2085, X = (k) => 72 + k;
 const near = (f, want, a, b) => { let r = a; for (let i = a; i <= b; i++) if (Math.abs(Math.log(f(i) / want)) < Math.abs(Math.log(f(r) / want)) - 1e-9) r = i; return r; };
 // GLIDE, ms an octave: the YE's twice every 15.4 steps (voice.c gl_rate), LIVEnPERF's TIME_MS (tools/gen_tables.py)
 const yeGlide = (g) => 192 * 65536 / Math.floor(440 * 2 ** (((1954 - Math.trunc(g * 25 / 2)) / 16 - 69) / 12) / 44100 * 2 ** 32 / 1024) * 32 / 44.1, lnpGlide = (g) => 10000 ** (g / 127);
@@ -43,7 +44,7 @@ const COMMON = [...same,
     from(x, o, note) { const k = Object.keys(CHORD).find((c) => CHORD[c] === x[49]); o.P_CHRD = +(k ?? 0); o.P_VOIC = 0; if (k === undefined) note("chord", "P_CHRD", x[49], 0); } },
   // the sound's level: the YE's LEVEL is the preset's; LIVEnPERF's LEVEL is the part's (104) and the preset has a trim (P_ED_FX), both 1/2 dB a step.
   // LIVEnPERF levels its own presets some 11 dB higher (the 12 that both have: 22 steps, the median)
-  { k: "LEVEL", ye: ["P_LEVEL"], lnp: [8], to(o, x) { x[8] = clamp(o.P_LEVEL - LNP_LEVEL + LOUDER, -64, 63); }, from(x, o) { o.P_LEVEL = clamp(LNP_LEVEL - LOUDER + x[8], 0, 127); } }];
+  { k: "LEVEL", ye: ["P_LEVEL"], lnp: [8], to(o, x, note, up) { const v = o.P_LEVEL - LNP_LEVEL + up; x[8] = clamp(v, -64, 63); if (x[8] !== v) note("most", "LEVEL", o.P_LEVEL, x[8]); }, from(x, o, note, up) { o.P_LEVEL = clamp(LNP_LEVEL - up + x[8], 0, 127); } }];
 
 // ---- J-PRO (YE eng_polymod.c, engine 15; LIVEnPERF 2.7 eng_polymod.c, 13). The YE's laws, by PM_LAW: 1 the shared engine's, as LIVEnPERF;
 // 2, 3 the original's programs: longer DECAY / RELEASE, more ENV AMOUNT, LO FREQ and B's bends as measured on the original
@@ -61,7 +62,7 @@ const relOff = (o) => (o.P_FM3_REL & 72) === 72;
 const rel = (k, n, id) => { const t = time(k, n, id); return { ...t, ye: [n, "relOff"], to(o, x, note) { t.to(o, x, relOff(o) ? () => {} : note); if (relOff(o) && x[id] > 40) { x[id] = 40; note("relOff", k, o[n], 40); } }, from(x, o) { t.from(x, o); if (x[id] > 40) o.P_FM3_REL &= ~64; } }; };
 const one = (n, k, f = (v) => v, g = f) => ({ k: n, ye: [n], lnp: [X(k)], to(o, x) { x[X(k)] = f(o[n]); }, from(x, o) { o[n] = g(x[X(k)]); } });
 const PRO = {
-  ye: 15, lnp: "J-PRO", own: 24, np: 72,
+  ye: 15, lnp: "J-PRO", own: 24, np: 72, louder: 22,
   groups: [
     ...[0, 1, 4, 5, 7].map((k) => ({ k: "P_E" + k, ye: ["P_E" + k], lnp: [64 + k], to(o, x) { x[64 + k] = o["P_E" + k]; }, from(x, o) { o["P_E" + k] = x[64 + k]; } })),
     { k: "FREQ B", ye: ["P_E2"], lnp: [66], on: [65], to(o, x, note) { const v = o.P_E2; if (isLow(o.P_E1) && full(o)) { x[66] = near(loHz, yeLoHz(v), 0, 36); const c = Math.abs(Math.log2(loHz(x[66]) / yeLoHz(v))); if (c > 1 / 24) note("loFreq", "FREQ B", v, x[66], +(100 * (2 ** c - 1)).toFixed(0)); } else x[66] = stay(v, note, "FREQ B", v, 0, 36); },
@@ -93,7 +94,37 @@ const PRO = {
   },
   born: (o) => { o.P_FM2_ATK = 1; o.P_FM1_LEVEL = 0; },            // (one that LIVEnPERF made: its law is the YE's 1)
 };
-export const SYNTHS = { "J-PRO": PRO };
+// ---- J-106 (YE eng_juno.c, engine 13; LIVEnPERF eng_dco.c, 14): the same engine, its values in other places. The YE keeps the patch's model
+// where LIVEnPERF has the level's trim (P_ED_FX): 2 the 106, 3 the Juno-60 (its patches 129 to 256), 0 and 1 what was saved before the YE's 0.6.4.
+// But for 2, ATK DEC REL, the LFO's RATE and DELAY are times, not the 106's sliders: to the slider that takes as long
+const J = (o) => o.P_ED_FX, slid = (o) => J(o) === 2, ms = (v) => 10000 ** (v / 127), hz = (v) => 0.05 * 800 ** (v / 127);
+const K60 = [[0, 0], [30, 13], [58, 32], [72, 46], [85, 65], [90, 76], [97, 97], [104, 110], [106, 116], [117, 127], [127, 127]];                                                         // (the 60's RES -> the 106's with as much resonance)
+const line = (pt, v, a, b) => { let i = 1; while (i < pt.length - 1 && v > pt[i][a]) i++; const p = pt[i - 1], q = pt[i]; return p[b] + ((q[b] - p[b]) * (v - p[a])) / (q[a] - p[a]); };
+const half = (v) => { const [a, b] = J106_LAW.delay(v); return a + b / 2; };       // (DELAY: until the LFO is half way in)
+const slider = (k, n, id, of, sync) => ({ k, ye: [n], lnp: [id], on: [sync === "P_ESYNC" ? 59 : 60], to(o, x, note) { const v = o[n]; if (slid(o) || o[sync]) { x[id] = v; return; } x[id] = of.to(v); const c = of.off(v, x[id]); if (c > 1.25) note("time", k, v, x[id], +c.toFixed(1)); },
+  from(x, o) { o[n] = slid(o) || x[sync === "P_ESYNC" ? 59 : 60] ? x[id] : of.from(x[id]); } });
+const by = (f, g, z = false) => ({ to: (v) => (z && !v ? 0 : near(f, g(v), 0, 127)), from: (v) => (z && !v ? 0 : near(g, f(v), 0, 127)), off: (v, s) => (z && !v ? 1 : Math.exp(Math.abs(Math.log(f(s) / g(v))))) });
+const FALL = Array.from({ length: 128 }, (_, i) => J106_LAW.fall(i).ms), fall = by((s) => FALL[s], ms);
+const at64 = (k, n, id) => ({ k, ye: [n], lnp: [id], to(o, x, note) { x[id] = clamp(o[n], -64, 63); if (x[id] !== o[n]) note("range", k, o[n], x[id]); }, from(x, o) { o[n] = x[id]; } });
+const place = (n, id) => ({ k: n, ye: [n], lnp: [id], to(o, x) { x[id] = o[n]; }, from(x, o) { o[n] = x[id]; } });
+const J106 = {
+  ye: 13, lnp: "J-106", own: 2, np: 72, louder: 26,
+  groups: [
+    place("P_E0", 64), place("P_E2", 66), place("P_E3", 67), place("P_E6", 68), place("P_E4", 69), place("P_E7", X(0)), place("P_FTYPE", X(1)), place("P_ED_FLT", 5),
+    { k: "RES", ye: ["P_E5"], lnp: [70], to(o, x) { x[70] = J(o) & 1 ? clamp(line(K60, o.P_E5, 0, 1), 0, 127) : o.P_E5; }, from(x, o) { o.P_E5 = J(o) & 1 ? clamp(line(K60, x[70], 1, 0), 0, 127) : x[70]; } },
+    { k: "CHORUS", ye: ["P_CHOR"], lnp: [71], to(o, x) { x[71] = o.P_CHOR > 3 ? 2 : o.P_CHOR; }, from(x, o) { o.P_CHOR = x[71]; } },
+    // PWM is by hand or by the LFO, as the 106's switch: with the LFO on it, PWM's own value waits; LIVEnPERF adds the two
+    { k: "PWM", ye: ["P_E1", "P_LD_SHP"], lnp: [65, 15], to(o, x, note) { const l = o.P_LD_SHP; x[15] = clamp(l, -64, 63); if (x[15] !== l) note("range", "PWM LFO", l, x[15]); x[65] = l ? 0 : o.P_E1; if (l && o.P_E1) note("waits", "PWM", o.P_E1, 0); },
+      from(x, o, note) { const l = x[15]; o.P_LD_SHP = l && x[65] ? clamp(l + x[65], -64, 64) : l; if (!l) o.P_E1 = x[65]; else if (x[65]) note("waits", "PWM", x[65], o.P_LD_SHP); } },
+    at64("PWM ENV", "P_ED_SHP", 7),
+    { k: "VCF LFO", ye: ["P_LD_FLT"], lnp: [14], to(o, x, note) { const v = J(o) & 2 ? o.P_LD_FLT : o.P_LD_FLT / 2; x[14] = clamp(v, -64, 63); if (J(o) & 2 && x[14] !== v) note("range", "VCF LFO", v, x[14]); }, from(x, o) { o.P_LD_FLT = J(o) & 2 ? x[14] : clamp(x[14] * 2, -64, 64); } },
+    slider("ATTACK", "P_ATK", 1, by(J106_LAW.atkMs, ms), "P_ESYNC"), slider("DECAY", "P_DEC", 2, fall, "P_ESYNC"), slider("RELEASE", "P_REL", 4, fall, "P_ESYNC"),
+    slider("LFO RATE", "P_LRATE", 9, by(J106_LAW.hz, hz), "P_LSYNC"), slider("LFO DELAY", "P_LFADE", 12, by(half, (v) => ms(v) / 2, true), "P_NONE"),
+  ],
+  after(o, x, note) { if (J(o) === 3) note("sixty", "MODEL", 3, 2); else if (J(o) < 2) note("law0", "MODEL", J(o), 2); },
+  born: (o) => { o.P_ED_FX = 2; },
+};
+export const SYNTHS = { "J-PRO": PRO, "J-106": J106 };
 export const synthOf = (yeEngine) => Object.values(SYNTHS).find((s) => s.ye === yeEngine);
 
 const groups = (s) => { const own = new Set(s.groups.flatMap((g) => g.ye)); return [...COMMON.filter((g) => !g.ye.some((n) => own.has(n)) || g.k === "LEVEL"), ...s.groups]; };
@@ -103,7 +134,7 @@ const copy = (o, y0, n) => { if (n === "relOff") o.P_FM3_REL = (o.P_FM3_REL & ~6
 // a YE's values (by name) -> {p: LIVEnPERF's 96, notes}
 export function toLnp(s, o) {
   const x = new Array(96).fill(0), [notes, note] = noter(); x[0] = LNP_LEVEL; x[63] = AT0;
-  for (const g of groups(s)) g.to(o, x, note);
+  for (const g of groups(s)) g.to(o, x, note, s.louder);
   s.after(o, x, note);
   for (const [why, ns] of ONLY) if (ns.some((n) => o[n])) note("only", why, ns.map((n) => o[n]).join(), 0);
   return { p: x, notes };
@@ -111,7 +142,7 @@ export function toLnp(s, o) {
 // LIVEnPERF's 96 -> {values (by name), notes}. ye: the record it came from (its law, what LIVEnPERF has no place for); made: the 96 that were made of it: what is still so goes back as it was
 export function toYe(s, x, ye = null, made = null) {
   const o = yeNamed(yeValues(ye || {})), [notes, note] = noter(); if (!ye) s.born(o);
-  for (const g of groups(s)) if (!made || [...g.lnp, ...(g.on || [])].some((id) => x[id] !== made[id])) g.from(x, o, note);
+  for (const g of groups(s)) if (!made || [...g.lnp, ...(g.on || [])].some((id) => x[id] !== made[id])) g.from(x, o, note, s.louder);
   if (!ye || (made && x[63] !== made[63])) if (x[63] !== AT0) note("only", "aftertouch", x[63], 0);
   for (const id of [50, 51, 52]) if (x[id] && (!made || x[id] !== made[id])) note("only", ["TONE", "STRUM", "VLEAD"][id - 50], x[id], 0);
   return { values: o, notes };
@@ -120,7 +151,7 @@ export function toYe(s, x, ye = null, made = null) {
 export function backToLnp(s, o, x0, made) {
   const x = x0.slice(), t = new Array(96).fill(0), [notes, note] = noter();
   for (const g of groups(s)) { const mv = (n) => (n === "relOff" ? [o.P_FM3_REL & 64, made.P_FM3_REL & 64] : n === "dst" ? [o.P_FM3_REL & 63, made.P_FM3_REL & 63] : [o[n], made[n]]);
-    if (g.ye.some((n) => { const [a, b] = mv(n); return a !== b; }) || (g.on || []).some((id) => groups(s).some((h) => h.lnp.includes(id) && h.ye.some((n) => { const [a, b] = mv(n); return a !== b; })))) { g.to(o, t, note); for (const id of g.lnp) x[id] = t[id]; } }
+    if (g.ye.some((n) => { const [a, b] = mv(n); return a !== b; }) || (g.on || []).some((id) => groups(s).some((h) => h.lnp.includes(id) && h.ye.some((n) => { const [a, b] = mv(n); return a !== b; })))) { g.to(o, t, note, s.louder); for (const id of g.lnp) x[id] = t[id]; } }
   return { p: x, notes };
 }
 
