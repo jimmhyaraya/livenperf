@@ -42,8 +42,8 @@ const denied = async (p, code) => { try { await p; return false; } catch (e) { r
     br = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] }); const errs = [];
     const page = async (o, k) => { const c = await br.newContext({ locale: "es-CL", ...o }), p = await c.newPage(); p.on("pageerror", e => errs.push(e.message)); p.setDefaultTimeout(8000); await p.goto("http://localhost:8798/bitacora/" + (k ? "#k=" + k : "")); return p; };
     const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true };
-    const no = await page(phone); await no.waitForSelector("#msg:not([hidden])"); t((await no.textContent("#msg")).includes("enlace personal"), "without a link it says how to get in");
-    const bad = await page(phone, "mala"); await bad.waitForSelector("#msg:not([hidden])"); t((await bad.textContent("#msg")).includes("no da acceso") && await bad.isHidden("#new"), "a bad link shows nothing");
+    const no = await page(phone); await no.waitForSelector("#enter:not([hidden])"); t((await no.textContent("#enter")).includes("sin tu clave"), "without a link it says how to get in"); await no.fill("#link", "http://localhost:8798/bitacora/#k=" + K.ja); await no.click("#enter button"); await no.waitForSelector(".item"); t(await no.isVisible("#new") && await no.isHidden("#enter"), "pasting the link there opens it");
+    const bad = await page(phone, "mala"); await bad.waitForSelector("#msg:not([hidden])"); t((await bad.textContent("#msg")).includes("no da acceso") && await bad.isHidden("#new") && await bad.isVisible("#enter"), "a bad link shows nothing");
     const p = await page(phone, K.ja); await p.waitForSelector(".item");
     t((await p.textContent(".body")).includes("<b>trino</b>"), "text is shown as text, never as HTML");
     await p.click("#new"); await p.fill("[name=version]", "0.7.5"); await p.fill("[name=synth]", "J-8"); await p.fill("[name=sound]", "Brass 1"); await p.fill("[name=body]", "Suena un clic al soltar la tecla.\nEsperaba que se apagara suave.");
@@ -56,6 +56,8 @@ const denied = async (p, code) => { try { await p; return false; } catch (e) { r
     t(await p.locator(".item").count() === 2 && (await p.locator(".item").first().textContent()).includes("Brass 1"), "a new observation with a picture, from a phone");
     const st = await psql("select octet_length(data) from obs.images"); t(+st < 400000, "the picture is reduced (" + st + " bytes)");
     await p.click(".item .imgs button"); await p.waitForSelector("#view img"); t(await p.evaluate(() => document.querySelector("#view img").naturalWidth) === 1600, "the picture opens large"); await p.click("#vclose");
+    for (const [w, hh] of [[320, 568], [390, 660], [844, 390], [1280, 860]]) { await p.setViewportSize({ width: w, height: hh }); for (const y of [0, 400]) { await p.evaluate(y => scrollTo(0, y), y); const b = await p.locator("#new").boundingBox(); if (!b || b.y < 0 || b.y + b.height > hh || b.x > w / 3 || await p.evaluate(([x, y]) => document.elementFromPoint(x, y)?.id, [b.x + 20, b.y + 20]) !== "new") { if (shots) await p.screenshot({ path: shots + "/bad.png" }); throw new Error("FAIL - button at " + w + "x" + hh + " y" + y + " " + JSON.stringify(b)); }; } if (shots) await p.screenshot({ path: `${shots}/top${w}.png` }); }
+    await p.setViewportSize({ width: 390, height: 844 }); t(true, "the button for a new one is always in view, top left, on small, wide and large screens");
     const d = await page({ viewport: { width: 1280, height: 860 } }, K.jim); await d.waitForSelector(".item");
     const c2 = d.locator(".item", { hasText: "Brass 1" });
     await c2.getByText("Responder", { exact: true }).click(); await c2.locator("textarea").fill("Encontrado: se corrige en la próxima."); await c2.locator("form input").fill("0.7.6");
