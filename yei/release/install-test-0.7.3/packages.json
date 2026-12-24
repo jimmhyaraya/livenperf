@@ -4,23 +4,23 @@
  "models": {
   "pro": {
    "name": "SMK-37 Pro",
-   "product": "SMK-37 Pro_568072",
+   "product": "SMK-37 Pro_568073",
    "board": "smk",
    "file": "livenperf-yei-smk37-pro-0.7.3-test.fwsc",
    "src": "livenperf-yei-smk37-pro-0.7.3-test.fwsc",
    "size": 651566,
-   "sha256": "bcdbca81809de6a2edba4f8bbb9666501f8bba84669d50cba49e895d0e2f8046",
+   "sha256": "1f21f22caf16b8b692c888415283974350fdcf0d2ad1019c90adf7b2062f5521",
    "enabled": true,
    "warn": "xiao"
   },
   "elite": {
    "name": "SMK-37 Elite",
-   "product": "SMK-37 Elite_568072",
+   "product": "SMK-37 Elite_568073",
    "board": "smk",
    "file": "livenperf-yei-smk37-elite-0.7.3-test.fwsc",
    "src": "livenperf-yei-smk37-elite-0.7.3-test.fwsc",
    "size": 651570,
-   "sha256": "f97a07c3b0e4f112744b8549ee0adebed2a4ec049e4d4ba8cfe318cacd6659b7",
+   "sha256": "93829d9c4173ca612f98c6a02a81cbcc4ad19c0e69b3b9a930d234e5959bf50b",
    "enabled": true,
    "warn": "xiao"
   }
