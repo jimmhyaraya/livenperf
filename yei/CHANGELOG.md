@@ -1,6 +1,7 @@
 # Changelog
 
 ## Next 
+- (0.7.7) J-PRO, the original's programs: seven more follow the rev. 2 of the video by ear (a second listening page, Jim's and JJ's answers), CUTOFF alone: Electric Piano 0.9 (the sheet: 2.4), Noise Sweep 4.3 (3.0), Slow Sync 4.3 (3.3), Muted Clav 4.7 (5.4), Flutes 2.1 (2.6), Echo-Repeat 2.0 (3.0), Organ With Resonance 2.4 (0.7.6: 2.1); Electric Piano, Flutes and Organ With Resonance levelled again. A saved version keeps what it had.
 - ARP held: the arpeggiator's eight controls are now one page of round knobs in the synth's own panel and colour (ARP: MODE, RATE, OCT, GATE; FEEL: SWING, PROB; KEYS: HOLD, ORDER), instead of the two older pages. KNOB BANK, FX, PATCH or ARP held again go back. A short press of ARP still turns the arpeggio on and off.
 - (0.7.6) J-PRO, the original's programs: Sync I, Sync II and Organ With Resonance follow the rev. 2 of the video where its sound and the patch sheet's numbers part, chosen by ear on the listening page (Sync I: POLY-MOD FILT ENV 3.9, filter DECAY 7.0; Sync II: 3.6 and 7.8; Organ With Resonance: CUTOFF 2.1, and its level to match). A saved version of these three keeps what it had.
 - (0.7.7) FX, BPM: the last pad beats red on the song's own beat (from the top at PLAY; an external clock's while it leads, dark while that clock is stopped), not on a clock of its own (QA Y76-2).

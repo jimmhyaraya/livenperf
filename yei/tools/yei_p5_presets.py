@@ -69,7 +69,13 @@ for n, row, lv, tn in zip(NAMES, rows[4:42], LV, TUNE):
     if n == "Sync II":
         r["PM FILT ENV"], r["F D"] = 3.6, 7.8           # (the sheet: 7.0 and 7.0)
     if n == "Organ Res":
-        r["CUTOFF"] = 2.1                               # (the sheet: 3.4)
+        r["CUTOFF"] = 2.4                               # (the sheet: 3.4; 0.7.6 had 2.1)
+    # (0.7.7, 24-Dec) six more the same way, a second page (Jim's and JJ's answers; Flutes and Echo Repeat on JJ's,
+    # whose ear leads on likeness), CUTOFF alone, measured by half octaves inside each note against the rev. 2
+    # (the sheet: 2.4, 3.0, 3.3, 5.4, 2.6 and 3.0)
+    P2 = {"Elec Piano": 0.9, "Noise Sweep": 4.3, "Slow Sync": 4.3, "Muted Clav": 4.7, "Flutes": 2.1, "Echo Repeat": 2.0}
+    if n in P2:
+        r["CUTOFF"] = P2[n]
     bw = [k for k, w in enumerate(("B SAW", "B TRI", "B PLS")) if r[w]]
     aw = r["A SAW"] or r["A PLS"]
     low = r["LO FREQ"] or not r["B KBD"] or tn[1] < 0
