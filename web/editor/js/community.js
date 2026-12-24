@@ -69,9 +69,12 @@ export class Community {
   }
   // the list (no file data): newest first; q searches the sound's name, engine and notes
   // cat (0.21): the sound's kind (its file's sounds[0].cat: BASS..FX; "----": a sound shared without one)
-  async list({ q = "", engine = "", cat = "", offset = 0, mine = false, hidden = false } = {}) {
-    const f = ["select=id,name,engine,notes,board,firmware,created_at,owner,hidden,reports,profiles(name),cat:data->sounds->0->>cat,credit:data->sounds->0->>credit,license:data->sounds->0->>license", "order=created_at.desc", `offset=${offset}`, `limit=${PAGE}`];
+  // not: an engine left out of it. count(o, engine): how many of that engine the same list would have
+  count(o, engine) { return this.list({ ...o, engine, not: "", offset: 0, ids: true }).then((l) => l.length); }
+  async list({ q = "", engine = "", not = "", cat = "", offset = 0, mine = false, hidden = false, ids = false } = {}) {
+    const f = ids ? ["select=id", "limit=1000"] : ["select=id,name,engine,notes,board,firmware,created_at,owner,hidden,reports,profiles(name),cat:data->sounds->0->>cat,credit:data->sounds->0->>credit,license:data->sounds->0->>license", "order=created_at.desc", `offset=${offset}`, `limit=${PAGE}`];
     if (engine) f.push(Array.isArray(engine) ? `engine=in.(${engine.map((x) => encodeURIComponent(`"${x}"`)).join(",")})` : `engine=eq.${encodeURIComponent(engine)}`);   // (one, or any of a list)
+    if (not && !engine) f.push(`engine=neq.${encodeURIComponent(not)}`);
     if (cat) f.push(cat === "----" ? "data->sounds->0->>cat=is.null" : `data->sounds->0->>cat=eq.${encodeURIComponent(cat)}`);
     if (mine && this.user) f.push(`owner=eq.${this.user.id}`);
     if (hidden) f.push("hidden=is.true");

@@ -1,62 +1,62 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=28a60150";
-import { Store } from "./store.js?v=28a60150";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0, patNext as patNext0, setPatNext as setPatNext0 } from "./format.js?v=28a60150";
+import { STR } from "./i18n.js?v=4803f62b";
+import { Store } from "./store.js?v=4803f62b";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0, patNext as patNext0, setPatNext as setPatNext0 } from "./format.js?v=4803f62b";
 const songFw = (m) => (songLayOf(m).v >= 5 ? "2.0" : "1.4.1");
-import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=28a60150";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=28a60150";
-import { encode5, decodeSong, songUnpack, songUnpack4, song5to4, emptyPlace, defaultDrums, SONG_LAY } from "./format.js?v=28a60150";   // (2.0: the v5 song)
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=28a60150";
-import * as PT from "./transport.js?v=28a60150";
-import { playPanel } from "./play.js?v=28a60150";
-import { J106_LAW } from "./gr-j106.js?v=28a60150";
+import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=4803f62b";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=4803f62b";
+import { encode5, decodeSong, songUnpack, songUnpack4, song5to4, emptyPlace, defaultDrums, SONG_LAY } from "./format.js?v=4803f62b";   // (2.0: the v5 song)
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=4803f62b";
+import * as PT from "./transport.js?v=4803f62b";
+import { playPanel } from "./play.js?v=4803f62b";
+import { J106_LAW } from "./gr-j106.js?v=4803f62b";
 let GR = null;                                          // (2.0) graphs.js, loaded (import()) when a sound is opened for editing
-import * as PG from "./patgrid.js?v=28a60150";
-import * as BK from "./backup.js?v=28a60150";
-import { KITS, kitSlots, kitLabel, isUserKit, kitList, kitNm, GM_AS } from "./kits.js?v=28a60150";
-import { USER_KINDS } from "./soundfile.js?v=28a60150";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, withoutNewer, newerLost, uLabel, mapByCount, upName, fit26, engineLabel, engineIndex, engineChoices, RETIRED, userNow, usersGone, NEAR_CHIP, NEAR_OPS4, NEAR_WAVE, is26u, is27u, hasOwn, cutP, recsFor, engineAt, oldName, ALIAS, presetChoices, OWN } from "./soundfile.js?v=28a60150";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P, crc32, DeviceError } from "./proto.js?v=28a60150";
-import * as EX from "./examples.js?v=28a60150";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=28a60150";
-import { FM6 } from "./fm6.js?v=28a60150";
-import * as JP from "./jpro27.js?v=28a60150";
-import { conv27, placeVoices, sameVoice, farName } from "./conv27.js?v=28a60150";
-import { parseJuno, junoParams, junoLabel } from "./juno.js?v=28a60150";
+import * as PG from "./patgrid.js?v=4803f62b";
+import * as BK from "./backup.js?v=4803f62b";
+import { KITS, kitSlots, kitLabel, isUserKit, kitList, kitNm, GM_AS } from "./kits.js?v=4803f62b";
+import { USER_KINDS } from "./soundfile.js?v=4803f62b";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, withoutNewer, newerLost, uLabel, mapByCount, upName, fit26, engineLabel, engineIndex, engineChoices, RETIRED, userNow, usersGone, NEAR_CHIP, NEAR_OPS4, NEAR_WAVE, is26u, is27u, hasOwn, cutP, recsFor, engineAt, oldName, ALIAS, presetChoices, OWN } from "./soundfile.js?v=4803f62b";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P, crc32, DeviceError } from "./proto.js?v=4803f62b";
+import * as EX from "./examples.js?v=4803f62b";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=4803f62b";
+import { FM6 } from "./fm6.js?v=4803f62b";
+import * as JP from "./jpro27.js?v=4803f62b";
+import { conv27, placeVoices, sameVoice, farName } from "./conv27.js?v=4803f62b";
+import { parseJuno, junoParams, junoLabel } from "./juno.js?v=4803f62b";
 const SMP_SLOTS = SMP_P.SLOTS;
 const P_FTYPE = 58;                 // (ANALOG's filter TYPE)
 const P_TRANS = 28;                 // (the sound's TRANS, semitones; core.h P_TRANS)
-import { SoundEditor, groupsFor } from "./sound.js?v=28a60150";
-import * as VZ from "./viz.js?v=28a60150";
-import { libWrap } from "./libpanel.js?v=28a60150";
-import { fullLabel, tabLabel, KCOL } from "./labels.js?v=28a60150";
-import { sayer, panelName, unitText } from "./say27.js?v=28a60150";
-import { KINDS, PRESET_KIND, kindOfPreset } from "./kinds.js?v=28a60150";
-import { Community, NOTES_MAX } from "./community.js?v=28a60150";
-import { COMMUNITY } from "./community-config.js?v=28a60150";
-import * as GL from "./glo.js?v=28a60150";
-import { helpIcon, helpClose } from "./help.js?v=28a60150";
-import { DEV_STR } from "./i18n-device.js?v=28a60150";
+import { SoundEditor, groupsFor } from "./sound.js?v=4803f62b";
+import * as VZ from "./viz.js?v=4803f62b";
+import { libWrap } from "./libpanel.js?v=4803f62b";
+import { fullLabel, tabLabel, KCOL } from "./labels.js?v=4803f62b";
+import { sayer, panelName, unitText } from "./say27.js?v=4803f62b";
+import { KINDS, PRESET_KIND, kindOfPreset } from "./kinds.js?v=4803f62b";
+import { Community, NOTES_MAX } from "./community.js?v=4803f62b";
+import { COMMUNITY } from "./community-config.js?v=4803f62b";
+import * as GL from "./glo.js?v=4803f62b";
+import { helpIcon, helpClose } from "./help.js?v=4803f62b";
+import { DEV_STR } from "./i18n-device.js?v=4803f62b";
 for (const k of Object.keys(DEV_STR)) Object.assign(STR[k], DEV_STR[k]);   // (the Device tab's words, kept apart)
-import { PED_STR } from "./i18n-pedals.js?v=28a60150";
+import { PED_STR } from "./i18n-pedals.js?v=4803f62b";
 for (const k of Object.keys(PED_STR)) Object.assign(STR[k], PED_STR[k]);   // (the words of Pedals, Grooves, Patterns, Backup, the top bar: kept apart)
-import { SETLIB_STR } from "./i18n-setlib.js?v=28a60150";
+import { SETLIB_STR } from "./i18n-setlib.js?v=4803f62b";
 for (const k of Object.keys(SETLIB_STR)) Object.assign(STR[k], SETLIB_STR[k]);   // (the help words of Set & songs, Library and Community, kept apart)
-import { SND_STR } from "./i18n-sounds.js?v=28a60150";
-import { ENG26_STR } from "./i18n-eng26.js?v=28a60150";
-import { helpOn as hOn, helpIcon as hIcon } from "./help.js?v=28a60150";
+import { SND_STR } from "./i18n-sounds.js?v=4803f62b";
+import { ENG26_STR } from "./i18n-eng26.js?v=4803f62b";
+import { helpOn as hOn, helpIcon as hIcon } from "./help.js?v=4803f62b";
 for (const k of Object.keys(SND_STR)) Object.assign(STR[k], SND_STR[k], ENG26_STR[k]);   // (the Sounds tab's and the sound editor's help words, kept apart)
-import { KIT_STR } from "./i18n-kits.js?v=28a60150";
-import { kitsPage } from "./kitspage.js?v=28a60150";
-import { LANG_STR } from "./i18n-lang.js?v=28a60150";
-import { langCard } from "./langcard.js?v=28a60150";
-import { YE_STR } from "./i18n-ye.js?v=28a60150";
-import * as PASS from "./passport.js?v=28a60150";
-import * as YV from "./ye.js?v=28a60150";
-import * as PN from "./panel.js?v=28a60150";
-import { keeper, EDITIONS } from "./keep.js?v=28a60150";
-import { unitVers, stamp, newer } from "./soundver.js?v=28a60150";
+import { KIT_STR } from "./i18n-kits.js?v=4803f62b";
+import { kitsPage } from "./kitspage.js?v=4803f62b";
+import { LANG_STR } from "./i18n-lang.js?v=4803f62b";
+import { langCard } from "./langcard.js?v=4803f62b";
+import { YE_STR } from "./i18n-ye.js?v=4803f62b";
+import * as PASS from "./passport.js?v=4803f62b";
+import * as YV from "./ye.js?v=4803f62b";
+import * as PN from "./panel.js?v=4803f62b";
+import { keeper, EDITIONS } from "./keep.js?v=4803f62b";
+import { unitVers, stamp, newer } from "./soundver.js?v=4803f62b";
 for (const k of Object.keys(KIT_STR)) Object.assign(STR[k], KIT_STR[k], LANG_STR[k], YE_STR[k]);   // (the user drum kits' page, kept apart)
 
 export const EDITOR_VERSION = "0.42.0";
@@ -3704,7 +3704,7 @@ function soundsTab() {
   // Community: its own block, after the table (the server's search, pages of 40)
   let cmBlock = null;
   if (sbCom()) {
-    if (cm.list === null && !cm.busy && !cm.err) sbCm();
+    if ((cm.list === null && !cm.busy && !cm.err) || cmStale()) sbCm();
     browseReg("sbc", (cm.list || []).map((x) => x.id), (id) => { const x = cm.list.find((y) => y.id === id); if (x) libHear("sbc", id, cmGetFor(x)); });
     const crow = (x) => h("tr", { class: (hearingTag("sbc") === x.id ? "hearing " : "") + kindClass(x.cat), "data-hk": "sbc:" + x.id },
       h("td", {}), h("td", {}, starBtn("c:" + x.id), h("b", {}, x.name)), h("td", { class: "note kindc" }, x.cat || "----"), h("td", { class: "note" }, ...cmEng(x)),
@@ -3712,7 +3712,7 @@ function soundsTab() {
       h("td", { class: "r" }, libHearBtn("sbc", x.id, cmGetFor(x)),
         hp(h("button", { class: "small", title: T("tipCmUser"), disabled: busy || cm.busy, onclick: () => cmToUser(x) }, T("toUser")), "snd.c.touser"),
         hp(h("button", { class: "small", title: T("tipCmDownload"), onclick: () => cmDownload(x) }, ".lnpsound"), "snd.c.dl")));
-    cmBlock = h("div", { class: "sbcom" }, h("h3", {}, T("sbComTitle")), h("p", { class: "note" }, T("sbComNote")),
+    cmBlock = h("div", { class: "sbcom" }, h("h3", {}, T("sbComTitle")), h("p", { class: "note" }, T("sbComNote")), cmOut(),
       cm.err ? h("p", { class: "note" }, cmMsg(cm.err)) : cm.list === null || (cm.busy && !cm.list.length) ? h("p", { class: "note" }, T("cmLoading"))
         : cm.list.length ? h("table", { class: "snd" + (sndCards ? " cards" : "") }, h("tbody", {}, cm.list.map(crow))) : h("p", { class: "note" }, T("cmEmpty")),
       cm.more ? hp(h("button", { class: "small", disabled: cm.busy, onclick: () => cmLoad(true) }, T("cmMore")), "snd.c.more") : null);
@@ -3999,12 +3999,19 @@ function renderLists() {
 // ------------------------------------------------------------ the community tab ---
 // (Jim 2026-12-11) sounds shared by anyone signed in (Google): user name, sound name, engine, notes up to 300 characters.
 const com = new Community(COMMUNITY);
-const cm = { me: undefined, list: null, q: "", engine: "", mine: false, hidden: false, more: false, pending: null, notes: "", busy: false, err: null, name: "" };
+const cm = { me: undefined, list: null, q: "", engine: "", mine: false, hidden: false, more: false, pending: null, notes: "", busy: false, err: null, name: "", without: "", out: 0 };
+// (after 2.7) a unit without WAVE: Community's sounds of WAVE would all be one there, J-CZ1 INIT. They are left out of the list, and it says how many;
+// without a unit, or with one that has it, all are there, and one's own always (to take them down)
+const cmWithout = () => (dev && st.info && !ye && userNow(st.info, 21) && !cm.mine && !cm.hidden ? "WAVE" : "");
+const cmStale = () => cm.list !== null && !cm.busy && !cm.err && cm.without !== cmWithout();
+const cmOut = () => (cm.without && cm.out ? h("p", { class: "note cmOut" }, T(cm.out === 1 ? "cmOut1" : "cmOut", { n: cm.out, e: cm.without })) : null);
 async function cmLoad(more = false) {
   cm.busy = true; render();
   try {
     if (cm.me === undefined) cm.me = await com.me();
-    const page = await com.list({ q: cm.q, engine: cm.engine || (ye ? ye.synths : ""), cat: cm.cat || "", mine: cm.mine, hidden: cm.hidden, offset: more && cm.list ? cm.list.length : 0 });
+    const without = cmWithout(); if (without && cm.engine === without) cm.engine = "";
+    const o = { q: cm.q, engine: cm.engine || (ye ? ye.synths : ""), not: without, cat: cm.cat || "", mine: cm.mine, hidden: cm.hidden, offset: more && cm.list ? cm.list.length : 0 }, page = await com.list(o);
+    if (!more) cm.out = without && !o.engine ? await com.count(o, without).catch(() => 0) : 0; cm.without = without;
     cm.list = more && cm.list ? cm.list.concat(page) : page; cm.more = page.length >= 40; cm.err = null;
   } catch (e) { console.error(e); cm.err = e; }
   finally { cm.busy = false; render(); }
@@ -4171,7 +4178,7 @@ function packCard() {
 function communityTab() {
   const card = (title, ...body) => h("section", { class: "card" }, h("h2", {}, title), ...body);
   if (!com.ready) return [card(T("cmTitle"), h("p", { class: "note" }, T("cmSoon")))];
-  if (cm.list === null && !cm.busy && !cm.err) { cm.busy = true; setTimeout(() => { cm.busy = false; cmLoad(); }, 0); }   // (after this render: cmLoad renders too)
+  if ((cm.list === null && !cm.busy && !cm.err) || cmStale()) { cm.busy = true; setTimeout(() => { cm.busy = false; cmLoad(); }, 0); }   // (after this render: cmLoad renders too)
   const me = cm.me;
   const p = cm.pending;
   const signIn = h("span", { class: "row" }, h("button", { class: "primary", title: T("tipSignIn"), onclick: cmSignIn }, T(p ? "cmSignInShare" : "cmSignIn")), hq("com.signin", T("cmSignIn")));
@@ -4227,7 +4234,7 @@ function communityTab() {
     me && me.admin ? packCard() : null,
     h("section", { class: "card" }, h("h2", {}, T("cmListTitle"), hq("com.list", T("cmListTitle")), h("span", { class: "sp" }),
       h("button", { class: "small ghost", title: T("tipCmReload"), disabled: cm.busy, onclick: () => cmLoad() }, T("reload")), hq("com.reload", T("reload"))),
-      search,
+      search, cmOut(),
       cm.err ? h("p", { class: "note" }, cmMsg(cm.err)) : cm.list === null ? h("p", { class: "note" }, T("cmLoading"))
         : rows.length ? h("div", { class: "cmList", "data-hg": "1" }, rows) : h("p", { class: "note" }, T("cmEmpty")),
       cm.more ? hp(h("button", { class: "small", disabled: cm.busy, onclick: () => cmLoad(true) }, T("cmMore")), "snd.c.more") : null),

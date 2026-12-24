@@ -129,6 +129,7 @@ for (const dir of readdirSync(src).sort()) {
     if (!f.endsWith(SRC.ext)) continue;
     if (ONLY && !ONLY.has(`${dir}/${f}`)) continue;
     let t; try { t = SRC.read(readFileSync(join(dp, f)), { file: f, folder: dir, author: basename(src) }); } catch (e) { t = { ok: false, why: "unreadable: " + e.message }; }
+    if (t.ok && !info.engines.includes(t.engine)) t = { ok: false, why: t.engine + " is not on this unit" };   // (after 2.7: a wavetable patch, for WAVE)
     if (!t.ok) { dropped.push([f, t.why]); continue; }
     if (SRC.credit) { t.src = f.replace(/\.[a-z0-9]+$/i, "").replace(/-v[\d.]+$/, "").replace(/I4GON$/, ""); t.credit = SRC.credit(t).slice(0, 200); t.author = "instatetragrammaton"; t.license = SRC.license; }
     // a sound that only translates with LADDER's intervals (WAV2 > 3) needs firmware 1.4.1: marked in the index
