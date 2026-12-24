@@ -497,6 +497,7 @@ static void draw_menu(void)
 #if YEI
           (velo_pick + 16u * velo_get(velo_pick % VELO_NSYN) + 128u * velo_lo(velo_pick % VELO_NSYN) +
            16384u * velo_hi(velo_pick % VELO_NSYN)) * 15485863u +   /* (Yei 0.2: VELO SYNTH / CURVE) */
+          bend_get(velo_pick % VELO_NSYN) * 32452843u +   /* (0.7.5, QA Y75-1, JJ: BEND's value redraws its row) */
 #endif
           (ui.menu == 2 ? ui.menu_scroll * 48611u : 0u) + (ui.menu == 3 ? info_sig() * 2654435761u : 0u);
     if (!ui.force && sig == ui.menu_sig) {

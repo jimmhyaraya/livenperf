@@ -1,6 +1,7 @@
 # Changelog
 
 ## Next 
+- (0.7.5) MENU > BEND: the number on the screen follows the value at once (it changed, and the row kept showing the old one until another row was chosen; JJ, QA Y75-1).
 - (0.7.5) J-PRO, the original's programs: WHEEL-MOD's FREQ B with B in LO FREQ moves B's rate (Random Arpeggiator: the wheel did nothing).
 - (0.7.5) J-PRO, the original's programs: LO FREQ's rate as measured on the rev. 2 at four places of B's FREQUENCY (0.53 Hz at 0, 7.75 at 3, 12.5 at 4, 25 at 5.5; 0.7.2 to 0.7.4 ran 1.5, 2.1 and 3.6 Hz at the last three). Random Arpeggiator, Pulse Width Mod, Sweeping Harmonics, Flutes and the others with B in LO FREQ change; a sound saved from one of them too. Between 0 and 3 and past 5.5: an estimate.
 - (0.7.5) J-PRO, the original's programs: B in LO FREQ on the filter at a low POLY-MOD amount does less (Flutes: no flutter beside the note, as the rev. 2). Between 2 and 10: an estimate.
