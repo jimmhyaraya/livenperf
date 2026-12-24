@@ -291,6 +291,15 @@ export async function usersGoneIn(rq, m, info) {
   for (const id of lay.ids) { const it = items.find((x) => x.id === id); if (it && it.len) mine.push(...anyUserBank(await bkRead(rq, it)).recs); }
   return usersGone(info, recs.filter(([k]) => k < lay.slots), mine);
 }
+// does the unit have nothing of what the file (objectsOf) holds of the person's? By its USER sounds; without any, by its banks and setlist
+export async function noneLeft(rq, m) {
+  const items = await bkList(rq), read = async (id) => { const it = items.find((x) => x.id === id); return it && it.len ? await bkRead(rq, it) : new Uint8Array(0); }, v2 = [...m.keys()].filter(isUserBank2).sort((a, b) => a - b), one = (r) => JSON.stringify([r.name, r.engine, [...(r.p || [])]]);
+  const recs = fileUsers(m, v2).map(([, r]) => one(r));
+  if (recs.length) { const mine = new Set(); for (const id of userLayout(items).ids) { const b = await read(id); if (b.length) for (const r of anyUserBank(b).recs) if (r) mine.add(one(r)); } return !recs.some((r) => mine.has(r)); }
+  const ids = [...m.keys()].filter((id) => (isSongId(id) || id === LNP.OBJ_SETLIST) && m.get(id).length); if (!ids.length) return false;
+  for (const id of ids) if (String(await read(id)) === String(m.get(id))) return false;
+  return true;
+}
 // USER slots a file or move would bring that this unit has no room for (1-based, as "U601"): so the question can list them BEFORE writing
 export async function userOver(rq, m) {
   const ids = [...m.keys()].filter(isUserBank2).sort((a, b) => a - b);

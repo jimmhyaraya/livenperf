@@ -28,7 +28,7 @@ export function knob(q, v, onChange) {
     const n = range ? clamp((cur - q.min) / range, 0, 1) : 0;
     if (bip) { const z = clamp((mid - q.min) / range, 0, 1); fill.style.left = Math.min(n, z) * 100 + "%"; fill.style.width = Math.abs(n - z) * 100 + "%"; }
     else { fill.style.left = "0"; fill.style.width = n * 100 + "%"; }
-    val.textContent = text();
+    val.textContent = text(); if (q.onDraw) q.onDraw(n);      // (js/panel.js: a knob drawn over the cell)
     el.setAttribute("aria-valuenow", cur); el.setAttribute("aria-valuetext", text());
   };
   const set = (x) => { x = clamp(Math.round(x), q.min, q.max); if (x === cur) return; cur = x; draw(); onChange(x); };

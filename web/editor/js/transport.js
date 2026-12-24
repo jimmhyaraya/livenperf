@@ -8,7 +8,7 @@ import { makeMockDevice } from "./mock.js";
 
 export const hasWebMidi = () => typeof navigator !== "undefined" && !!navigator.requestMIDIAccess;
 // the FM-1's own names first; the generic USB names (what some systems call it) only when none of those answers
-const FM1_PORT = /fm-1|fm1|smk|m-vave|felucca|sloop|livenperf/i, GENERIC_PORT = /usb-midi|composite|sinco|clipper/i;
+const FM1_PORT = /fm-1|fm1|smk|m-vave|felucca|sloop|livenperf|yei/i, GENERIC_PORT = /usb-midi|composite|sinco|clipper/i;
 
 // the model and version the unit reports to the update handshake ("SMK-37 Pro_909"), as the installer reads it; null
 // when nothing answers (an older firmware, another port). Only that query is sent: it changes nothing on the unit
@@ -134,8 +134,8 @@ export function emuMidi(bytes) {
   return true;
 }
 
-export function openDemo({ onPush, board = 0, u2 = false, s3 = false, vel = false, engines, presets, kits = false, d26 = null, d27 = false } = {}) {
-  const dev = makeMockDevice({ latency: 3, board, u2, s3, vel, engines, presets, kits, d26, d27 });
+export function openDemo({ onPush, board = 0, u2 = false, s3 = false, vel = false, engines, presets, kits = false, d26 = null, d27 = false, sv = null } = {}) {
+  const dev = makeMockDevice({ latency: 3, board, u2, s3, vel, engines, presets, kits, d26, d27, sv });
   const { link, rq } = linked((d) => dev.send(d), onPush);
   dev.onmessage = (d) => link.receive(d);
   globalThis.__lnpDemo = dev;                                    // (the tests look at the demo unit)

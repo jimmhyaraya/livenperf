@@ -9,7 +9,7 @@ export async function makeUnits(path) {
     const ex = (await WebAssembly.instantiate(mod, imports)).exports; ex._initialize();
     const flash = () => new Uint8Array(ex.memory.buffer, ex.web_nor(), ex.web_nor_size());
     if (nor) flash().set(nor); else ex.web_nor_erase();
-    ex.web_master(700); ex.web_boot();
+    ex.web_master && ex.web_master(700); ex.web_boot();
     const run = (ms) => { for (let k = 0; k < ms * 44.1; k += 512) ex.web_render(512); };
     run(3000);
     const u = { puts: [], run, ex };

@@ -71,7 +71,7 @@ export class Community {
   // cat (0.21): the sound's kind (its file's sounds[0].cat: BASS..FX; "----": a sound shared without one)
   async list({ q = "", engine = "", cat = "", offset = 0, mine = false, hidden = false } = {}) {
     const f = ["select=id,name,engine,notes,board,firmware,created_at,owner,hidden,reports,profiles(name),cat:data->sounds->0->>cat,credit:data->sounds->0->>credit,license:data->sounds->0->>license", "order=created_at.desc", `offset=${offset}`, `limit=${PAGE}`];
-    if (engine) f.push(`engine=eq.${encodeURIComponent(engine)}`);
+    if (engine) f.push(Array.isArray(engine) ? `engine=in.(${engine.map((x) => encodeURIComponent(`"${x}"`)).join(",")})` : `engine=eq.${encodeURIComponent(engine)}`);   // (one, or any of a list)
     if (cat) f.push(cat === "----" ? "data->sounds->0->>cat=is.null" : `data->sounds->0->>cat=eq.${encodeURIComponent(cat)}`);
     if (mine && this.user) f.push(`owner=eq.${this.user.id}`);
     if (hidden) f.push("hidden=is.true");

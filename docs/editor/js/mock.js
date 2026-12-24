@@ -3,13 +3,13 @@
 // LIVEnPERF editor: a simulated FM-1 that answers the contract v1 (INFO, PING, BK_LIST / GET / PUT of objects 40..49) with
 // the firmware's structural checks (Developer's reply to the contract, 7a). For the DEMO mode and the tests; the real
 // check is the emulator (docs/emu), which runs the firmware itself.
-import { XPK } from "./xpack.js?v=7a06d254";
-import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js?v=7a06d254";
-import { UP3, encodeUpBank3 } from "./soundfile.js?v=7a06d254";
-import { KITS, TUNES, kitBytes, tuneSig, tuneRows, tuneBytes, tuningAt } from "./kits.js?v=7a06d254";
-import { encodeVel, decodeVel } from "./glo.js?v=7a06d254";
-import { ENGINE_LABELS, ENGINE_NAMES } from "./gr-labels.js?v=7a06d254";
-import { LNP, OFF, PBANK, PBANK_L, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong, SONG_LAY, SONG4, SONG5, songUnpack, song4to5, decodeBank } from "./format.js?v=7a06d254";
+import { XPK } from "./xpack.js?v=eedba4f5";
+import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js?v=eedba4f5";
+import { UP3, encodeUpBank3 } from "./soundfile.js?v=eedba4f5";
+import { KITS, TUNES, kitBytes, tuneSig, tuneRows, tuneBytes, tuningAt } from "./kits.js?v=eedba4f5";
+import { encodeVel, decodeVel } from "./glo.js?v=eedba4f5";
+import { ENGINE_LABELS, ENGINE_NAMES } from "./gr-labels.js?v=eedba4f5";
+import { LNP, OFF, PBANK, PBANK_L, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong, SONG_LAY, SONG4, SONG5, songUnpack, song4to5, decodeBank } from "./format.js?v=eedba4f5";
 
 const PCOUNT = 72, PE0 = 64;                    // (0.6: P_AT 63, before P_E0; NENG: the demo's engines in INFO)
 const DEMO_ENGS = ["ANALOG", "FM", "WAVE", "PLUCK", "SAMPLE", "GRAIN", "FM6", "LOFI", "PHYS", "CHIP", "ORGAN", "STRING"];   // (the demo's engines in INFO)
@@ -338,6 +338,7 @@ export function makeMockDevice(opts = {}) {
           ...(opts.legacy ? [] : [opts.lnp ?? (opts.s3 >= 5 ? 2 : 1), opts.s3 >= 4 ? opts.s3 : opts.s3 ? 3 : LNP.VER, 3, ...(opts.board != null || D26 ? [opts.board || 0] : []), ...(D26 ? [opts.d27 ? 27 : 26] : [])])]);
         return;
       }
+      case 103: if (opts.sv) reply(103, [1, Object.keys(opts.sv).length, ...Object.entries(opts.sv).flatMap(([e, v]) => [...str(e), v])]); return;   // (after 2.7: each engine's sound version)
       case 102: {                                                  // (2.5, editor_lang.c: the loaded language)
         if (!opts.kits) return;
         const n7 = (v, n) => Array.from({ length: n }, (_, i) => Math.floor(v / 2 ** (7 * i)) & 127), L = dev.lang ??= { file: null, on: false, at: 0, buf: null, texts: 0xB25E848C, bad: false }, op = f.a[0], stop = dev.playing ? 3 : dev.show ? 6 : 0;
