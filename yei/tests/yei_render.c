@@ -688,6 +688,32 @@ int main(int argc, char **argv)
             bad += memcmp(was, t->p, sizeof was) != 0 || t->at || t->mw || ypn_seq_lit(0) || jr_dirty;
         }
         ycheck(!bad, "0.7.9 (JJ): SEQ has no function on any synth: nothing moves, its light off, no asterisk");
+        for (g = 0; g < 2u; g++) {      /* (0.7.9, JJ) J-B3 (group 10), J-FISA (6): the mod wheel is the rotary's lever */
+            track_t *t;
+            int ok;
+            TSEL->mw = 0;
+            yload(0);
+            jr_rot_wheel();
+            yload((g ? 6u : 10u) * YEI_GSIZE);
+            t = TSEL;
+            t->p[P_E7] = 2;                                 /* a sound with FAST, the wheel down */
+            jr_rot_wheel();
+            t->mw = 20, jr_rot_wheel();                     /* brushed inside its third: still FAST */
+            ok = t->p[P_E7] == 2;
+            t->mw = 60, jr_rot_wheel();
+            ok &= t->p[P_E7] == 1 && !strcmp(ui.msg, "ROTARY SLOW");
+            t->mw = 86, jr_rot_wheel();                     /* inside the margin: no change */
+            ok &= t->p[P_E7] == 1;
+            t->mw = 127, jr_rot_wheel();
+            ok &= t->p[P_E7] == 2 && !strcmp(ui.msg, "ROTARY FAST");
+            t->mw = 82, jr_rot_wheel();
+            ok &= t->p[P_E7] == 2;
+            t->mw = 0, jr_rot_wheel();
+            ok &= t->p[P_E7] == 0 && !strcmp(ui.msg, "ROTARY OFF");
+            ycheck(ok, g ? "0.7.9 (JJ): J-FISA's mod wheel: OFF, SLOW, FAST by thirds, only when it crosses, the margins hold"
+                         : "0.7.9 (JJ): J-B3's mod wheel: OFF, SLOW, FAST by thirds, only when it crosses, the margins hold");
+        }
+        TSEL->mw = 0;
         yload(0);
         jr_seq_fn = 1;                  /* (the panels keep their seq_btn: what follows still tests it) */
     }
@@ -1265,9 +1291,10 @@ int main(int argc, char **argv)
                 ok = ok && (!jr_pn()->pad[q].name || jr_pn()->pad[q].col == jr_pn()->pad[0].col);
             }
             ok = ok && jr_pn()->pad[2].name && !jr_pn()->pad[15].name && jr_pn()->pad[0].name &&
-                 strcmp(jr_pn()->pad[0].name, "KNOBS") && nf == (YG11[g] == YEI_GA ? 2u : YG11[g] == YEI_GP ? 5u : 1u);
+                 strcmp(jr_pn()->pad[0].name, "KNOBS") && nf == (YG11[g] == YEI_GA ? 2u : YG11[g] == YEI_GP ? 5u :
+                        jr_pn() == &YEI_PB3 || jr_pn() == &YEI_PCOMBO ? 2u : 1u);   /* (0.7.9, JJ: no ROT pad, the wheel) */
         }
-        ycheck(ok, "Yei 0.7: pad 16 free in the 11 tables, 1 and 3 the synth's, one colour; free pads: J-106's 14, J-PRO's 4, 5, 14, 15");
+        ycheck(ok, "Yei 0.7: pad 16 free in the 11 tables, 1 and 3 the synth's, one colour; free pads: J-106's 14, J-PRO's 4, 5, 14, 15, J-B3's 5, J-FISA's 6");
         ysetup();
         TSEL->p[P_AMODE] = 0;
         yui_button(B_ARP, 100);
@@ -2139,7 +2166,7 @@ int main(int argc, char **argv)
             }
             jr_pads = 0;
             jr_page = 0;
-            jr_pad(4);                                  /* SQUARE / ROTARY */
+            jr_pad(1);                                  /* RANGE (0.7.9: J-B3's pad 5, ROTARY, is free) */
             bad |= !jr_dirty;
             yload(N[k].g * YEI_GSIZE + 23u);
             {

@@ -771,6 +771,41 @@ static int32_t jr_kshow(uint32_t j, char *n, char *v)
 }
 
 /* the 8 knobs: K1 (the HAL's virtual MASTER pot, free while the Jr-106 is active) and K2..K8 by their roles */
+/* (0.7.9, JJ) J-B3 and J-FISA: the mod wheel is the rotary's lever: down OFF, the middle SLOW, up FAST, a third of its
+ * travel each with a margin between them. It sets the rotary only when it crosses into another third (a sound loaded
+ * with FAST and the wheel down stays FAST until the wheel is moved up a third); the ROT pad still works: the last one
+ * moved leads. The wheel makes no vibrato there (voice.c VO_ROT_WHEEL) */
+static void jr_rot_wheel(void)
+{
+    static const char *const ROT[3] = {"OFF", "SLOW", "FAST"};
+    static const uint8_t UP[2] = {48, 90}, DN[2] = {38, 80};
+    static track_t *of;
+    static uint8_t zone;
+    const yei_panel_t *pn = jr_pn();
+    track_t *t = TSEL;
+    uint32_t m = t->mw, z;
+    if (pn != &YEI_PB3 && pn != &YEI_PCOMBO) {
+        of = 0;
+        return;
+    }
+    if (of != t) {                                      /* (come to the organ: where the wheel stands, nothing set) */
+        of = t;
+        zone = (uint8_t)(m < 43u ? 0 : m < 85u ? 1 : 2);
+        return;
+    }
+    z = zone;
+    while (z < 2u && m > UP[z])
+        z++;
+    while (z > 0u && m < DN[z - 1u])
+        z--;
+    if (z == zone)
+        return;
+    zone = (uint8_t)z;
+    if (t->p[P_E7] != (int32_t)z) {
+        yei_put(t, P_E7, (int32_t)z);
+        ui_say("ROTARY ", ROT[z]);
+    }
+}
 static void jr_knobs(void)
 {
     static const uint8_t ROLE[8] = {EN_SELECT, EN_SELECT, EN_ALGO, EN_PRESET, EN_K1, EN_K2, EN_K3, EN_K4};
@@ -1960,6 +1995,7 @@ static int jr_poll(uint32_t *kb, uint32_t *home, uint32_t *pressed, int32_t *lr)
     }
     jr_glide_run();                                     /* (the knobs' values on their way) */
     ypn_poll();                                         /* (0.5: the switches: glide, let go when edited) */
+    jr_rot_wheel();
     jr_knobs();
     return 1;
 }

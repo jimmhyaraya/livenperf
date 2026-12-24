@@ -1023,9 +1023,14 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     /* Yei 0.3: the mod wheel is vibrato on J-MINI, J-PRO, J-FISA and J-C80 too (J-106's comes from its LFO, below): a
      * sine of its own at 5.5 Hz, +-50 cents at 127, added to the bend (q8 semitones: the fine part goes through the
      * voices' fine factor, no 1/16 semitone steps). The wheel at 0: nothing, the sound as before */
+#if YEI     /* (0.7.9, JJ) the organs' wheel is the rotary's lever (jr106.c jr_rot_wheel): no vibrato from it there */
+#define VO_ROT_WHEEL(e) ((e) == ENGI_WHEEL || (e) == ENGI_TONE)
+#else
+#define VO_ROT_WHEEL(e) 0
+#endif
     /* (0.7) J-PRO with WHEEL-MOD (eng_polymod.c PRO_WM under 8): the wheel brings its LFO to the destinations chosen,
      * below, and not this vibrato */
-    if (t->mw && !(t->engine == ENGI_POLYMOD && p[P_FM4_LEVEL] < 8) && !(t->engine == ENGI_LADDER && p[P_FM2_ATK] == 2 && (p[P_FM4_DEC] & 96)) && ((1u << t->engine) & (1u << ENGI_LADDER | 1u << ENGI_POLYMOD | 1u << ENGI_WHEEL | 1u << ENGI_DUAL | 1u << ENGI_TONE |
+    if (t->mw && !VO_ROT_WHEEL(t->engine) && !(t->engine == ENGI_POLYMOD && p[P_FM4_LEVEL] < 8) && !(t->engine == ENGI_LADDER && p[P_FM2_ATK] == 2 && (p[P_FM4_DEC] & 96)) && ((1u << t->engine) & (1u << ENGI_LADDER | 1u << ENGI_POLYMOD | 1u << ENGI_WHEEL | 1u << ENGI_DUAL | 1u << ENGI_TONE |
                                                         1u << ENGI_PHASE))) {
         static uint32_t vib_ph[NTRK];
         vib_ph[ti] += (uint32_t)(5.5 * 4294967296.0 / FS) * n;

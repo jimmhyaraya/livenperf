@@ -158,7 +158,7 @@ int main(void)
             FAIL("%s: LEVEL is the FX page's K8 only, BPM its K1, INSERT on no knob (0.7.3)", P->logo);
         for (k = 0; k < 31u; k++) {         /* (0.7: a second page, where there is one; with it a pad may be free) */
             const yei_pad_t *D = k < 16u ? &P->pad[k] : P->pad2 ? &P->pad2[k - 16u] : 0;
-            if (!D || (k != 15u && P->pad2 && !D->name && !D->col && !D->lab))
+            if (!D || (k != 15u && !D->name && !D->col && !D->lab))       /* (a free pad; 0.7.9: J-B3's 5, J-FISA's 6 too) */
                 continue;
             if (k == 15u ? D->name || D->col || D->lab :
                            tm(D->name) || strlen(D->name) > 9u || D->col > 0xFFFFFFu ||

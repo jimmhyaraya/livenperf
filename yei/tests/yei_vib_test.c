@@ -116,7 +116,8 @@ int main(void)
     host_tracks_init();
     for (s = 0; s < 5u; s++) {
         double on = yswing(s, 127), off = yswing(s, 0);
-        int has = s ? on > 0.04 && on < 0.075 : on > 0.01;
+        int has = !strcmp(SYN[s].name, "J-FISA") ? on < 0.01     /* (0.7.9, JJ: the organs' wheel is the rotary's lever, */
+                : s ? on > 0.04 && on < 0.075 : on > 0.01;         /* jr106.c jr_rot_wheel: no vibrato from it there) */
         CHK(has, "VIB-1 %-7s the wheel at 127: the pitch swings %.2f %% peak to peak", SYN[s].name, on * 100);
         CHK(off >= 0 && off < 0.005, "VIB-2 %-7s the wheel at 0: steady (%.2f %%)", SYN[s].name, off * 100);
     }

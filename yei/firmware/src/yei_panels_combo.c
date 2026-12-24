@@ -42,7 +42,6 @@ static ypn_keep_t yc_perc;                       /* the PERC kind PERC puts back
 static void ycombo_press(int p)
 {
     track_t *t = TSEL;
-    static const char *const ROT[3] = {"OFF", "SLOW", "FAST"};
     if (ypn_common_pad(t, p, -1))              /* (RANGE: no LFO TRIG pad) */
         return;
     switch (p) {
@@ -57,10 +56,6 @@ static void ycombo_press(int p)
         break;
     case 4:                                     /* PERC */
         ypn_switch(t, P_E4, &yc_perc, 1, "PERC ");
-        break;
-    case 5:                                     /* ROTARY */
-        yei_put(t, P_E7, (t->p[P_E7] + 1) % 3);
-        ui_say("ROTARY ", ROT[t->p[P_E7] % 3]);
         break;
     case 6: {                                   /* BASS */
         int on = t->p[P_TRANS] < 0 && t->p[P_VOICE] == V_LEGATO;
@@ -92,7 +87,6 @@ static int ycombo_lit(int p)
     case 2: return t->p[P_CHOR] != 0;
     case 3: return t->p[P_LD_PIT] != 0;
     case 4: return t->p[P_E4] != 0;
-    case 5: return ypn_off_step((uint32_t)clamp(t->p[P_E7], 0, 2), 3);   /* OFF, SLOW, FAST */
     case 6: return t->p[P_TRANS] < 0 && t->p[P_VOICE] == V_LEGATO;
     default: return yc_reg_of(p) >= 0 && t->p[P_E0] == JR_CRG[yc_reg_of(p)];
     }
@@ -107,7 +101,7 @@ static void ycombo_seq(int which, int held)
 }
 
 /* (0.7, JJ) the pads of several options: the one chosen as the label (yei_panel.h opt) */
-static const yei_opt_t ycb_opt[] = {{"RANGE", {"RNG 32'", "RNG 16'", "RNG 8'", "RNG 4'"}}, {"ROTARY", {"ROT SLO", "ROT FAST"}}, {0}};
+static const yei_opt_t ycb_opt[] = {{"RANGE", {"RNG 32'", "RNG 16'", "RNG 8'", "RNG 4'"}}, {0}};
 /* (UX) the knob pages in the order of the original panel, eight round knobs: sections and names */
 static const yei_psec_t YCB_KS_0[] = {{"VIBRATO", 0, 3}, {"EXTRA", 4, 7}, {0}};
 static const yei_psec_t YCB_KS_1[] = {{"VOICES", 0, 3}, {"PERCUSSION", 4, 5}, {0}};
@@ -138,7 +132,7 @@ const yei_panel_t YEI_PCOMBO = {
     },
     .pad = {
         {"TREMOLO", YC_PA, "TRM"}, {"RANGE", YC_PA, "RNG"}, {"CHORUS", YC_PA, "CHO"}, {"VIB ON", YC_PA, "VIB"},
-        {"PERC", YC_PA}, {"ROTARY", YC_PA, "ROT"}, {"BASS", YC_PA, "BAS"}, {"SOLO", YC_PA}, {"GARAGE", YC_PA, "GAR"},
+        {"PERC", YC_PA}, YEI_PAD_FREE, {"BASS", YC_PA, "BAS"}, {"SOLO", YC_PA}, {"GARAGE", YC_PA, "GAR"},
         {"SKA", YC_PA}, {"SURF", YC_PA}, {"PSYCH", YC_PA, "PSY"}, {"BRIGHT", YC_PA, "BRT"}, {"DEEP", YC_PA},
         {"MELLOW", YC_PA, "MEL"}, YEI_PAD_FREE,
     },
