@@ -32,7 +32,7 @@ for (const en of ENG) {
   if (!ok(view()[0] === 3, `engine ${en}: EDIT opens (view ${view()})`)) continue;
   const names = []; let rows = 0, last = -1;
   for (let i = 0; i < 9; i++) {
-    const p = view()[1]; if (p === last || /^(VOICE|VOICE 2|FILTER)$/.test(txt[2])) break; last = p; rows++;
+    const p = view()[1]; if (p === last || e.m_prow() < 0) break; last = p; rows++;
     names.push(txt[2]); ok(txt[2] && !/PANEL/.test(txt[2]), `engine ${en} row ${rows}: the controller's page name "${txt[2]}"`);
     for (let k = 0; k < 4; k++) {                                 // CC 116-119, channel 16: its KNOB 1-4, relative
       txt[5] = txt[10] = null; midi(0xBF, 116 + k, 1); step(0.13); midi(0xBF, 116 + k, 127); step(0.13);
