@@ -13,21 +13,21 @@
 #include "shared_obx_drv.h"
 static const uint64_t OBX_REF[DRV_N] = {
     0xa3c764b069d348fbull, 0xdeff3cfbc2a91143ull, 0xee3a6839b937161bull, 0xeb0f99f84fd5c7fdull,
-    0x274480f4e3671e9full, 0x941d68b65573460bull, 0x90110d4d750ef379ull, 0x2b5e56ab993e598full,
-    0x34d157a4508da92dull, 0xde89aedd128e02b1ull, 0xb914dd1c75ab8757ull, 0x65659a7023b462c9ull,
-    0x39a67b0b6c310affull, 0xb7fa4fab28cdf32full, 0xfa2071fe2fc48809ull, 0x8e829a44c2d9cd21ull,
+    0x2418601cf0425fedull, 0x485d63e598423649ull, 0x90110d4d750ef379ull, 0x75c26b93ce9da6a5ull,
+    0xd7aa09ccbb633dcfull, 0xde89aedd128e02b1ull, 0xb914dd1c75ab8757ull, 0x65659a7023b462c9ull,
+    0x39a67b0b6c310affull, 0x2597a599c21f0e0bull, 0xfa2071fe2fc48809ull, 0x359528c1a8f8095dull,
     0xafa9f51cb424511dull, 0x7203eaeef71130a5ull, 0x0d49e5c9418e620dull, 0x7df38a7d5ceea6a1ull,
-    0xec38dcee4651bd43ull, 0x3bb4c5fa0ff89b21ull, 0x23992c35ccddc455ull, 0x8c7899d616190f77ull,
-    0xb550b7008be22ce7ull, 0xb8b920c1df37478full, 0x72235ba532076bd9ull, 0xa1609d82bc9574c7ull,
+    0x6e243da928f04f8bull, 0x3bb4c5fa0ff89b21ull, 0x23992c35ccddc455ull, 0x8c7899d616190f77ull,
+    0xeb8fd71b9d7e7951ull, 0xb8b920c1df37478full, 0x72235ba532076bd9ull, 0xa1609d82bc9574c7ull,
     0x0d89d9d1b73d85c9ull, 0x60d5c33e5e7f9fe5ull, 0x37475b8a24651bd1ull, 0x6ce054544fec7bc5ull,
     0x06f571f5d43a854bull, 0x4b59a017a33ca59full, 0x2dbcd4e68d6796a7ull, 0x78386d46a26837adull,
     0x3efea13f81daf7b5ull, 0x1231579e3ffe2735ull, 0xdf175bd537fb380bull, 0xbb81b94e3870496full,
-    0xeb5b4ce61507d851ull, 0x32446c9c58945d21ull, 0x2833fb7fd68fb5d5ull, 0x33fa80c70a5ed1edull,
-    0xcbc5c61faf3bf71bull, 0xe7484fe20050f945ull, 0x6f1d412a96603c65ull, 0x6bbe84d86f3154a9ull,
+    0xeb5b4ce61507d851ull, 0x32446c9c58945d21ull, 0x2833fb7fd68fb5d5ull, 0xc12eca01ea536b49ull,
+    0xcbc5c61faf3bf71bull, 0x977d527a82f26f91ull, 0x6f1d412a96603c65ull, 0x6bbe84d86f3154a9ull,
     0x82bb7b0c12b912b1ull, 0xc40dd81fc7916389ull, 0xc622a826209c0745ull, 0x8ef5be8ad1bc0471ull,
-    0xab656da3c9ffee7bull, 0xd0dfe03f07a01667ull, 0x851cb76b2a72243bull, 0x02a8f0d8d1c11ad3ull,
+    0xe0ef1f0b4cdc22f7ull, 0xd0dfe03f07a01667ull, 0x851cb76b2a72243bull, 0x02a8f0d8d1c11ad3ull,
     0x11be1d8230371253ull, 0xe5cb31b5e7ddd563ull, 0x9a48eee7950a8f13ull, 0x572221fe81b12827ull,
-    0x05a37796baf8d061ull, 0xd653f01a2d07c2e7ull, 0xf9417a024474b0e9ull, 0xc944f1f2289a81a9ull,
+    0x05a37796baf8d061ull, 0xd653f01a2d07c2e7ull, 0x407246bff4ced81full, 0xc944f1f2289a81a9ull,
 };
 static int32_t rmax(track_t *t, uint32_t n)                 /* n blocks of the part alone: its peak */
 {

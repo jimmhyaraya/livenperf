@@ -177,7 +177,7 @@ static void sw_same(int16_t *p)
     uint32_t g;
     for (g = 0; g < PRO_SW_N; g++)
         if (g != PRO_SW_WMFREQ && g != PRO_SW_WMREST && g != PRO_SW_REL && (g != PRO_SW_FKBD || p[P_X1] != 1) &&
-            (g != PRO_SW_LFO || (p[P_LWAVE] >= 1 && p[P_LWAVE] <= 3)))
+            (g != PRO_SW_LFO || p[P_LWAVE] == 1))          /* (the triangle: the lamps' SAW and SQUARE go one way, yei074()) */
             polymod_swv(p, g, polymod_swv(p, g, -1, &old), &old);
 }
 static void sw_cut(int16_t *p) { const char *o; polymod_swv(p, PRO_CUTALL - P_SW0, polymod_swv(p, PRO_CUTALL - P_SW0, -1, &o), &o); }
@@ -244,6 +244,54 @@ static void glides(void)
         lnp_pro_block(1, p, 1);
     CHK(n > 40 && n < 56, "one step of the knob: a ramp of about 50 blocks (%d)", n);
 }
+/* (the Yei Edition's 0.7.4 and 0.7.5) the filter's ATTACK past 127 on its knob, and the LFO's lamps SAW and SQUARE up
+ * from the note only */
+static void yei074(void)
+{
+    static const set_t S0[] = {{P_E6, 30}, {P_E7, 40}, {P_ED_FLT, 63}, {P_X8, 127}, {P_X10, 127}, END};
+    static const set_t S1[] = {{P_E6, 30}, {P_E7, 40}, {P_ED_FLT, 63}, {P_X8, 127}, {P_X10, 127}, {P_X18, 27}, END};
+    static const set_t S2[] = {{P_E6, 30}, {P_E7, 40}, {P_ED_FLT, 63}, {P_X8, 100}, {P_X10, 127}, {P_X18, 27}, END};
+    static const set_t S3[] = {{P_E6, 30}, {P_E7, 40}, {P_ED_FLT, 63}, {P_X8, 100}, {P_X10, 127}, END};
+    int16_t p[P_NALL];
+    const char *o;
+    int32_t lo[3], hi[3], w, x, k0, k1, n0, n1, f;
+    uint32_t ph, i;
+    double e0, e1;
+    track_t *t = &trk[0];
+    memset(p, 0, sizeof p);
+    polymod_swv(p, PRO_FATKD - P_SW0, 140, &o);
+    x = polymod_swv(p, PRO_FATKD - P_SW0, -1, &o);
+    CHK(p[P_X8] == 127 && p[P_X18] == 13 && x == 140, "the ATTACK knob at 140: the value at 127 and 13 steps more (%d, %d; shown %d)", p[P_X8], p[P_X18], x);
+    polymod_swv(p, PRO_FATKD - P_SW0, 100, &o);
+    CHK(p[P_X8] == 100 && p[P_X18] == 0 && polymod_swv(p, PRO_FATKD - P_SW0, -1, &o) == 100, "back to 100: no steps kept (%d, %d)", p[P_X8], p[P_X18]);
+    play(A, S0), play(B, S1);
+    for (e0 = e1 = 0, i = 0; i < N; i++)
+        e0 += (double)A[i] * A[i], e1 += (double)B[i] * B[i];
+    CHK(!same(A, B) && e1 < e0, "27 steps past 127: a slower attack, the filter opens less in the same time (%.0f, %.0f)", sqrt(e0 / N), sqrt(e1 / N));
+    play(A, S3), play(B, S2);
+    CHK(same(A, B), "the steps under an ATTACK that is not at 127: nothing");
+    p[P_X8] = 127, p[P_X18] = 0;                        /* the rise a block: 16 times slower over 16 blocks, the table 39 back */
+    for (k0 = 0, i = 0; i < 16u; i++)
+        lnp_pro_block(2, p, 0), k0 += (int32_t)lnp_pro_fak(p);
+    p[P_X18] = 27;
+    for (k1 = 0, n1 = 0, i = 0; i < 16u; i++)
+        lnp_pro_block(2, p, 0), f = (int32_t)lnp_pro_fak(p), k1 += f, n1 += f != 0;
+    n0 = (int32_t)(1u + ((ENV_EXP[115] * 21u) >> 6));
+    CHK(n1 == 1 && k1 == n0 && k1 < k0 / 4, "at 154: one block in 16 moves, by the table's 115 (%d of 16, %d against %d; 127's sum %d)", n1, k1, n0, k0);
+    memset(t->p, 0, sizeof t->p);
+    t->engine = ENGI_POLYMOD;
+    for (w = 0; w < 3; w++) {
+        t->p[P_X14] = (int16_t)(0x30 | 1 << w);
+        for (lo[w] = 1 << 30, hi[w] = -(1 << 30), ph = 0, i = 0; i < 4096u; i++, ph += 1u << 20)
+            x = lfo_wave(t, ph), lo[w] = x < lo[w] ? x : lo[w], hi[w] = x > hi[w] ? x : hi[w];
+    }
+    CHK(lo[0] == 0 && hi[0] > 65000 && lo[2] == 0 && hi[2] == 65534, "the lamps' SAW and SQUARE: from the note up only (%d .. %d, %d .. %d)", lo[0], hi[0], lo[2], hi[2]);
+    CHK(lo[1] < -32000 && hi[1] > 32000 && lo[1] + hi[1] < 300 && lo[1] + hi[1] > -300, "the TRIANGLE: about the centre (%d .. %d)", lo[1], hi[1]);
+    t->p[P_X14] = 0, t->p[P_LWAVE] = 2;
+    for (x = 0, ph = 0, i = 0; i < 4096u; i++, ph += 1u << 20)
+        w = lfo_wave(t, ph), x = w < x ? w : x;
+    CHK(x < -32000, "a sound of before, LFO > WAVE's saw: both ways, as it was (%d)", x);
+}
 static uint32_t rs = 2727u;
 static uint32_t rnd(uint32_t n) { return ((rs = rs * 1664525u + 1013904223u) >> 12) % n; }
 static void bounded(void)
@@ -283,6 +331,7 @@ int main(void)
     vib();
     switches();
     glides();
+    yei074();
     bounded();
     printf(fails ? "pro27: %d FAILED\n" : "pro27: passed\n", fails);
     return fails != 0;

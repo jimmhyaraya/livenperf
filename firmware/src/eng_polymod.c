@@ -34,6 +34,7 @@ static int32_t lnp_pro_lfo16;
  * after a load starts where the sound has them. At rest the same numbers as before */
 static int32_t lnp_pro_g[NTRK][2], lnp_pro_fa, lnp_pro_cx;   /* q8: ENV AMOUNT, CUT + */
 static uint8_t lnp_pro_gon[NTRK];                      /* the part sounded in the block before */
+static uint8_t lnp_pro_tk[NTRK], lnp_pro_tick;         /* the part's blocks counted (F-ATTACK past 127, below) */
 static void lnp_pro_block(uint32_t ti, const int16_t *p, int sounding)
 {
     int32_t to[2], d, r;
@@ -47,7 +48,21 @@ static void lnp_pro_block(uint32_t ti, const int16_t *p, int sounding)
     }
     lnp_pro_gon[ti] = (uint8_t)sounding;
     lnp_pro_fa = lnp_pro_g[ti][0], lnp_pro_cx = lnp_pro_g[ti][1];
+    lnp_pro_tick = ++lnp_pro_tk[ti];
 }
+/* (2.7, the Yei Edition's 0.7.4) F-ATTACK past the value's 127, to 154: the original's knob from 8.4 to 10. The same
+ * curve 16 times slower, the table 39 steps back, one block in 16. A value holds 127 at most (a record, the wire): the
+ * steps more are P_X18's 1 .. 27, over an F-ATTACK at 127; its 0, every sound's of before: none. The knob: PRO_FATKD */
+#define PRO_FAP P_X18
+static inline int32_t lnp_pro_fax(const int16_t *p) { return p[P_X8] + (p[P_X8] == 127 ? clamp(p[PRO_FAP], 0, 27) : 0); }
+static inline uint32_t lnp_pro_fak(const int16_t *p)
+{
+    int32_t x = lnp_pro_fax(p);
+    if (x <= 127)
+        return 1u + ((ENV_EXP[x & 127] * 21u) >> 6);
+    return lnp_pro_tick & 15u ? 0u : 1u + ((ENV_EXP[x - 39] * 21u) >> 6);
+}
+#define PRO_FATKK(p) lnp_pro_fak(p)
 #define PRO_CUTX(p) lnp_pro_cx
 #define PRO_FENV(e, p) ((int32_t)(((int64_t)(e) * lnp_pro_fa) >> 15))
 #define LNP_PRO_WM(p) ((p)[P_X16] >= 8)
@@ -201,7 +216,7 @@ static const param_desc_t POLYMOD_XEDIT[NPX] = {
     [2] = {"NOIS", F_PCT, 0, 127, 0, 0, 0}, [3] = {"WAV+", F_INT, 0, 127, 0, 0, 0}, [4] = {"PWB", F_PCT, 0, 127, 0, 0, 0},
     [5] = {"DEST", F_INT, 0, 63, 0, 0, 0}, [6] = {"OSCB", F_PCT, 0, 127, 0, 0, 0}, [7] = {"FINB", F_PCT, 0, 127, 0, 0, 0},
     [12] = {"ACUT", F_PCT, 0, 127, 0, 0, 0}, [13] = {"FRQA", F_INT, 0, 112, 0, 0, "st"}, [14] = {"LFS", F_INT, 0, 63, 0, 0, 0},
-    [15] = {"MIX", F_INT, 0, 100, 0, 0, "%"}, [16] = {"WMOD", F_INT, 0, 15, 0, 0, 0}, [17] = {"CUT+", F_INT, 0, 40, 0, 0, 0},
+    [15] = {"MIX", F_INT, 0, 100, 0, 0, "%"}, [16] = {"WMOD", F_INT, 0, 15, 0, 0, 0}, [17] = {"CUT+", F_INT, 0, 40, 0, 0, 0}, [18] = {"ATK+", F_INT, 0, 27, 0, 0, 0},
 };
 
 /* (2.7, UX 24-Dec) the original's switches as groups, a knob each (shared/engines/je_pro_sw.h: what each means in the
@@ -223,8 +238,8 @@ static const param_desc_t POLYMOD_XEDIT[NPX] = {
 #include "../../shared/engines/je_pro_sw.h"
 #undef JE_NO_WHEEL
 #define PRO_NO_REL 1
-enum { PRO_CUTALL = P_SW0 + PRO_SW_N, PRO_FRQAK, PRO_PWAK, PRO_PWBK, PRO_MIXA };
-_Static_assert(PRO_MIXA < P_SW0 + P_SWN, "the groups' ids");
+enum { PRO_CUTALL = P_SW0 + PRO_SW_N, PRO_FRQAK, PRO_PWAK, PRO_PWBK, PRO_MIXA, PRO_FATKD };
+_Static_assert(PRO_FATKD < P_SW0 + P_SWN, "the groups' ids");
 #if LNP_PANEL_SHORT
 #define PRO_DIAL(top, lab) {0, top, lab, {0}}
 #else
@@ -248,6 +263,12 @@ UI_SMALL static int32_t polymod_swv(int16_t *p, uint32_t g, int32_t set, const c
         if (set >= 0)
             p[PRO_CUT] = (int16_t)(v > 127 ? 127 : v), p[PRO_CUTP] = (int16_t)(v > 127 ? v - 127 : 0);
         return v;
+    }
+    if (g == PRO_FATKD - P_SW0) {                        /* (the filter's ATTACK, 0 .. 154 over its value and PRO_FAP) */
+        *old = 0;
+        if (set >= 0)
+            p[P_X8] = (int16_t)(set > 127 ? 127 : set), p[PRO_FAP] = (int16_t)(set > 127 ? set - 127 : 0);
+        return lnp_pro_fax(p);
     }
     if (g == PRO_FRQAK - P_SW0) {
         *old = 0;
@@ -280,7 +301,7 @@ UI_SMALL static int32_t polymod_swv(int16_t *p, uint32_t g, int32_t set, const c
 static const synsws_t POLYMOD_SW = {polymod_swv, {
 #define JE_PANEL_LIST "../../shared/engines/je_pro_panel.h"
 #include "lnp_panel_sw.h"
-    [PRO_SW_N] = PRO_DIAL(167, "CUT"), PRO_DIAL(48, "FRQA"), PRO_DIAL(127, "PW"), PRO_DIAL(127, "PWB"), PRO_DIAL(127, "MIXA"),
+    [PRO_SW_N] = PRO_DIAL(167, "CUT"), PRO_DIAL(48, "FRQA"), PRO_DIAL(127, "PW"), PRO_DIAL(127, "PWB"), PRO_DIAL(127, "MIXA"), PRO_DIAL(154, "FATK"),
 }};
 /* (2.7) the panel, from the shared list (lnp_panel.h) */
 static const synpanel_t POLYMOD_PANEL = {

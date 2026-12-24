@@ -32,7 +32,8 @@
     XPK(14, 6, 0)   /* the LFO's shapes (0: the sound's LFO as before) */ \
     XPK(15, 7, 0)   /* WHEEL-MOD's SOURCE MIX, noise 0..100 */ \
     XPK(16, 4, 0)   /* WHEEL-MOD: 0 the wheel a vibrato (before); 8 + bit 0 FREQ, 1 PW, 2 FILTER */ \
-    XPK(17, 6, 0)   /* CUTOFF past 10 of the dial, steps 0..40 */
+    XPK(17, 6, 0)   /* CUTOFF past 10 of the dial, steps 0..40 */ \
+    XPK(18, 5, 0)   /* the filter's ATTACK past 127, steps 0..27 */
 
 /* an engine's list as engine_t.xpk wants it: {x, bits, min} each, then -1 */
 #define LNP_XPK_ROW(x, bits, min) x, bits, min,

@@ -61,13 +61,16 @@ static int32_t lfo_wave(track_t *t, uint32_t ph)
      * 48 .. 63: bit 0 SAW, 1 TRI, 2 SQUARE; none: no LFO). Any other value: the sound's LFO > WAVE, as 2.6 */
     if (t->engine == ENGI_POLYMOD && (t->p[P_X14] & 0x70) == 0x30) {
         int32_t w = t->p[P_X14], s = 0;
+        /* (the Yei Edition's 0.7.5, JJ: a trill went a semitone under the key too) the original's square and sawtooth
+         * "generate only positive values" (its manual): up from the note and back, as far as they went from end to end;
+         * the triangle is the one about the centre */
         if (w & 1)
-            s += (int32_t)(ph >> 16) - 32768;
+            s += (int32_t)(ph >> 16);
         if (w & 2)
             s += osc_tri(ph);
         if (w & 4)
-            s += ph < 0x80000000u ? 32767 : -32767;
-        return clamp(s, -32767, 32767);
+            s += ph < 0x80000000u ? 65534 : 0;
+        return clamp(s, -32767, 65534);
     }
     switch (t->p[P_LWAVE]) {
     case 1:
