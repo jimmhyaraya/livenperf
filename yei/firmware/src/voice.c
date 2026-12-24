@@ -1072,9 +1072,11 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
                                                          * noise, a new value a block, the rest the LFO */
             static uint32_t wn = 90001u;
             wn = wn * 1664525u + 1013904223u;
-            lfo = (lfo * (100 - p[P_FM4_SUS]) + ((int32_t)(wn >> 16) - 32768) * p[P_FM4_SUS]) / 100;
+            wlfo = (lfo * (100 - p[P_FM4_SUS]) + ((int32_t)(wn >> 16) - 32768) * p[P_FM4_SUS]) / 100;   /* (0.7.5, QA S27-07:
+                                                         * the wheel's source alone: mixed into lfo it was noise in LFO > AMP's
+                                                         * volume too, the wheel at 0 or not) */
         }
-        wlfo = lfo * (int32_t)t->mw / 127;
+        wlfo = wlfo * (int32_t)t->mw / 127;
         ld_pit = p[P_FM4_LEVEL] & 1 ? ld_pit : 0;
         ld_shp = p[P_FM4_LEVEL] & 2 ? ld_shp : 0;
         ld_flt = p[P_FM4_LEVEL] & 4 ? ld_flt : 0;
