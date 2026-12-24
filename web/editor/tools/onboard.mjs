@@ -10,6 +10,7 @@ const mem = `const m = new Map(), s = { getItem: (k) => (m.has(String(k)) ? m.ge
 const swap = { name: "lnp", setup(b) {
   b.onLoad({ filter: /\.js$/ }, (a) => { let t = readFileSync(a.path, "utf8"); const f = path.basename(a.path);
     if (f === "host.js") t = t.replace('HOST = "web"', `HOST = "${host}"`); if (f === "community-config.js") t = 'export const COMMUNITY = { url: "", key: "" };';
+    if (vibe) t = t.replaceAll("globalThis.localStorage", "localStorage");
     return { contents: t.replace(/import\((["'])(\.\/[a-z0-9-]+\.js)\1\s*\+\s*(?:q\b|new URL\(import\.meta\.url\)\.search)\)/g, 'import("$2")'), loader: "js" }; });
   b.onResolve({ filter: /^lnp-mem$/ }, () => ({ path: "lnp-mem", namespace: "lnp" })); b.onLoad({ filter: /.*/, namespace: "lnp" }, () => ({ contents: mem, loader: "js" }));
 } };

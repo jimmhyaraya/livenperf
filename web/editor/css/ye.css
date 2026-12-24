@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* the Yei Edition's page (js/yepage.js) */
 body.ye .headHelp, body.ye #bRead, body.ye #bSend, body.ye #bSave, body.ye label:has(> #fOpen), body.ye .top .acts > .hlp { display: none; }
-body.ye .tabs button:not([data-tab="ye"], [data-tab="backup"], [data-tab="community"], [data-tab="help"]), body:not(.ye) .tabs button[data-tab="ye"] { display: none; }
+body.ye .tabs button:not(.mbtn, [data-tab="ye"], [data-tab="backup"], [data-tab="community"], [data-tab="help"]), body:not(.ye) .tabs button[data-tab="ye"] { display: none; }
 .yesyn { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
 .yesyn button { border-color: var(--s); color: var(--s); background: transparent; padding: 6px 12px; }
 .yesyn button.on { background: var(--s); color: #12100c; }

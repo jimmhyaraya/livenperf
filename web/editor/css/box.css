@@ -33,7 +33,7 @@ body.ye .mfiles #bRead, body.ye .mfiles #bSave, body.ye .mfiles label { display:
 .box .yesyn button { flex: none; min-height: 40px; }
 .syn .yebody { grid-template-columns: 220px minmax(0, 1fr); }
 .syn .yesed .sed { margin: 0; padding: 0; border: 0; } .sed.going { opacity: .55; }
-.sylist .sycl { display: none; } .sylh { display: flex; flex-direction: column; gap: 6px; } .sylh b { font: 16px LNP, monospace; color: var(--amber); } .sylh input { height: 36px; }
+.sylist .sycl { display: none; } .sylh { display: flex; flex-direction: column; gap: 6px; } .sylh b { font: 16px LNP, monospace; color: var(--amber); } .sylh input { height: 36px; flex: none; }
 .sylist ol { max-height: calc(100dvh - 250px); }
 .sylist li.gr { padding: 8px 8px 4px; color: var(--label); font-size: 12px; position: sticky; top: 0; background: #17130f; } .sylist li.no { padding: 6px 8px; color: var(--dim); font-size: 13px; }
 .sylist li button { display: flex; align-items: center; gap: 8px; min-height: 34px; } .sylist li .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; } .sylist li .kd { font: 12px LNP, monospace; margin: 0; } .sylist li.on .kd { color: inherit !important; }
@@ -63,12 +63,12 @@ body.ye .mfiles #bRead, body.ye .mfiles #bSave, body.ye .mfiles label { display:
   .syrail button { flex: none; min-height: 40px; padding: 0 12px; font-size: 15px; border-radius: 20px; }
   .syn .psec, .syn .sgrp, .syn .sedgrid > fieldset { scroll-margin-top: calc(var(--toph, 48px) + 58px); }
   /* the panel, a section under another, its knobs for a finger */
-  .syn .panel { padding: 0 8px; margin: 0 -6px 12px; } .syn .panel .pface { padding: 8px; }
-  .syn .plines { flex-direction: row; flex-wrap: wrap; } .syn .plines .pline { display: contents; } .syn .plines .psec { flex: 1 1 auto !important; max-width: 100%; min-width: 84px; }
-  .syn .panel .psec h4 { font-size: 14px; padding: 6px 8px; } .syn .panel .prow { gap: 12px 0; flex-wrap: wrap; }
-  .syn .panel .vc.pcell { width: 80px; flex: 0 0 80px; min-height: 0; } .syn .panel .pk { width: 72px; height: 68px; } .syn .panel .pcell .vclab, .syn .panel .pcap, .syn .panel .psw span { font-size: 12px; } .syn .panel .pcell .vclab { height: 16px; } .syn .panel .pcell .vcval { font-size: 16px; }
-  .syn .panel .vc.pfad { width: 62px; flex: 0 0 62px; } .syn .panel .pf { width: 56px; height: 128px; }
-  .syn .panel .pgrp { max-width: 100%; } .syn .panel .psws { flex-wrap: wrap; justify-content: center; } .syn .panel .psw { min-width: 48px; min-height: 58px; } .syn .panel .pkey { width: 34px; height: 28px; } .syn .panel .pled { width: 10px; height: 10px; }
+  .yesed .panel { padding: 0 8px; margin: 0 -6px 12px; } .yesed .panel .pface { padding: 8px; }
+  .yesed .plines { flex-direction: row; flex-wrap: wrap; } .yesed .plines .pline { display: contents; } .yesed .plines .psec { flex: 1 1 auto !important; max-width: 100%; min-width: 84px; }
+  .yesed .panel .psec h4 { font-size: 14px; padding: 6px 8px; } .yesed .panel .prow { gap: 12px 0; flex-wrap: wrap; }
+  .yesed .panel .vc.pcell { width: 80px; flex: 0 0 80px; min-height: 0; } .yesed .panel .pk { width: 72px; height: 68px; } .yesed .panel .pcell .vclab, .yesed .panel .pcap, .yesed .panel .psw span { font-size: 12px; } .yesed .panel .pcell .vclab { height: 16px; } .yesed .panel .pcell .vcval { font-size: 16px; }
+  .yesed .panel .vc.pfad { width: 62px; flex: 0 0 62px; } .yesed .panel .pf { width: 56px; height: 128px; }
+  .yesed .panel .pgrp { max-width: 100%; } .yesed .panel .psws { flex-wrap: wrap; justify-content: center; } .yesed .panel .psw { min-width: 48px; min-height: 58px; } .yesed .panel .pkey { width: 34px; height: 28px; } .yesed .panel .pled { width: 10px; height: 10px; }
 }
 /* the keys, always under the hand */
 .box .syn .playbox { position: fixed; z-index: 20; left: 0; right: 0; bottom: 0; margin: 0; border-radius: 0; border-width: 1px 0 0; padding: 6px 10px calc(8px + var(--safe)); background: #17130f; }
@@ -88,3 +88,13 @@ body.ye .mfiles #bRead, body.ye .mfiles #bSave, body.ye .mfiles label { display:
 }
 .syrail .syg { border-color: var(--amber); color: var(--amber); }
 .syn .panel .prow { min-width: 0; }
+.msheet.askq { z-index: 70; align-items: center; justify-content: center; } .askq p { margin: 0 0 12px; white-space: pre-line; } .askb { display: flex; gap: 10px; justify-content: flex-end; } .askb button { min-height: 48px; flex: 1; }
+/* the Yei Edition's page, by the same rules */
+body.box.ye .yecard { border: 0; padding: 0; margin: 0; background: none; } body.box.ye .yecard::before { display: none; } .yelh .sycl { display: none; }
+body.box.ye .yecard .hlpc, body.box.ye .yecard .slab .hlp, body.box.ye .yecard .grh .hlp { display: none; }
+@media (max-width: 860px) {
+  body.box.ye .yebody { display: block; } body.box.ye .yelist { position: fixed; inset: 0; z-index: 35; background: #12100c; padding: calc(12px + env(safe-area-inset-top, 0px)) 12px calc(12px + var(--safe)); display: none; overflow: auto; } body.box.ye .yelist.open { display: flex; }
+  .yelh { justify-content: space-between; } .yelh .sycl { display: block; min-height: 44px; } body.box.ye .yelist > input[type="search"] { height: 44px; } body.box.ye .yelist ol { flex: 1; max-height: none; min-height: 40vh; } body.box.ye .yelist li button { min-height: 48px; font-size: 17px; }
+  .yehead .crumb { display: flex; align-items: center; gap: 8px; } .yehead .crumb button.small { width: 48px; height: 48px; font-size: 22px; } .yehead input.sedname { width: 100%; font: 30px/1.1 LNPBig, monospace; } .yehead .sedact button { min-height: 40px; } .yehead .pview { margin: 0; }
+  body.box .yesed .panel { padding: 0 8px; margin: 0 -6px 12px; }
+}

@@ -9,14 +9,14 @@ export const COLORS = { "J-106": "#ff6e14", "J-MINI": "#c98a4b", "J-PRO": "#f2c9
   ANALOG: "#ffb54a", SUPERSAW: "#b9c7de", ACID: "#d5d8da", STRINGS: "#e6d2a8", TINE: "#c9ccd0", CLAV: "#d9822b", REED: "#e0565f", WAVE: "#5b95e6", LA: "#38b6a8", PHYS: "#a9bf6a", VOICE: "#e08bc0", SAMPLE: "#8fa6c0", SLICE: "#e0b23a", NOISE: "#98a1ab" };
 const TWO = (n) => String(n + 1).padStart(2, "0");
 
-// c: {h, T, sq, say, sayK, render, info(), users(), ready(), sed(), names(e) -> the names or null (asked), choices(), presets(e, names), nameOf(e, p), kind(e, name),
+// c: {h, T, sq, say, sayK, render, info(), users(), ready(), sed(), ask(text, yes) -> a promise of the answer, names(e) -> the names or null (asked), choices(), presets(e, names), nameOf(e, p), kind(e, name),
 // kinds, colors, uLabel, uses(i), usable(r) -> it can be opened, open(d, o), close(), editor(), write(recs, i), free(), record(r) -> the 96 values, playing() -> what the track has}
 export function synthPage(c) {
   const { h, T, sq, sayK, render } = c; let tl = null;
   let cur = null, eng = null, find = "", list = false, kept = null, why = "";      // cur: {e, p} a factory preset or {u} a USER one, {now} what was playing
   const same = (a, b) => !!a && !!b && a.u === b.u && a.e === b.e && a.p === b.p;
   const dirty = () => { const x = c.sed(); return !!x && !!x.snap && !!cur && (x.d.name !== x.snap.name || x.d.engine !== x.snap.engine || x.d.p.some((v, i) => i !== 40 && v !== x.snap.p[i])); };
-  const leave = () => !dirty() || confirm(T("syLeave", { name: c.sed().d.name }));
+  const leave = async () => !dirty() || c.ask(T("syLeave", { name: c.sed().d.name }), T("syLeaveY"));
   const label = (x) => (!x ? "" : x.u != null ? "USER " + c.uLabel(x.u) : x.now ? T("syNow") : "F" + TWO(x.p));
   // the presets of a synth: the factory's in the unit's order, then the player's
   function items(e) {
@@ -29,14 +29,14 @@ export function synthPage(c) {
     else d = { kind: 1, engine: x.e, preset: x.p, user: 0, name: (await c.nameOf(x.e, x.p)) || "", p: null };
     cur = x; eng = d.engine; kept = null; why = ""; try { await c.open(d, { ui: x.u ?? null, fresh: !d.p }); } catch (e) { if (e.key !== "facNoSet") throw e; cur = null; why = T("facNoSet", { d: e.message }); render(); }   // (a sample set that is not on the unit: its synth's list stays, with the reason)
   }
-  const pick = (x) => { if (!leave()) return; list = false; sq(() => open(x)); };
+  const pick = async (x) => { if (!(await leave())) return; list = false; sq(() => open(x)); };
   const all = () => { const l = items(eng); return [...l.fac, ...l.user]; };
   const step = (k) => { const l = all(), i = l.findIndex((x) => same(x, cur)), to = l[i < 0 ? (k > 0 ? 0 : l.length - 1) : i + k]; if (to) pick(to); };
-  const goSynth = (e) => { if (e === eng && c.sed()) return; if (!leave()) return; find = ""; sq(() => open({ e, p: 0 })); };
+  const goSynth = async (e) => { if (e === eng && c.sed()) return; if (!(await leave())) return; find = ""; sq(() => open({ e, p: 0 })); };
 
   async function save(asNew) {
     const x = c.sed(), d = x.d, over = !asNew && cur.u != null ? cur.u : null, recs = c.users().slice(), was = over != null ? recs[over] : null;
-    if (over != null && !confirm(T("uEdSaveQ", { u: c.uLabel(over), name: d.name || was.name }) + "\n\n" + c.uses(over))) return;
+    if (over != null && !(await c.ask(T("uEdSaveQ", { u: c.uLabel(over), name: d.name || was.name }) + "\n\n" + c.uses(over), T("sySave")))) return;
     const i = over ?? c.free(); if (i == null) { sayK("userFull", null, "warn"); return; }
     const p = c.record({ ...d, np: d.p.length }), from = cur.p != null ? c.kinds.indexOf(await c.kindOf(cur.e, cur.p)) + 1 : cur.u != null && c.users()[cur.u] ? c.users()[cur.u].kind : 0; p[40] = was ? was.p[40] | 0 : 0;
     const pass = was ? PASS.get(PASS.lnpKey(c.info().engines[was.engine], was.p)) : null, name = c.upName(d.name || (was && was.name) || c.info().engines[d.engine]);

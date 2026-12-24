@@ -40,7 +40,7 @@ export async function yePage(c, dev) {
   const show = (d, at, stay) => { d.at = at; synth = at != null && at >= FAV && at < FAV + NFAV ? "J-FAV" : se.info.engines[d.engine]; song.snd = [d]; return c.open(song, se, stay); };
   // the preset on the unit and here. keep: it is what the unit plays now, maybe edited there
   const open = (p, keep) => sq(async () => { if (!unit.opens(p)) { sayK(unit.synthAt(p) === "J-BEAT" ? "yeBeat" : "yeNoOpen", null, "warn"); return; } const d = await se.openPreset(p, keep); d.base.file = PASS.get(PASS.yeKey(d.base.r)); await show(d, p); if (keep && c.sed()) c.sed().snap.name = c.sed().d.name; });
-  const pick = (p) => { if (!leave()) return; open(p); };
+  const pick = (p) => { if (!leave()) return; shown = false; open(p); };
   function goSynth(s) {
     if (s === synth && c.sed()) return; find = ""; const l = unit.list(s).filter((p) => unit.opens(p));
     if (!l.length) { if (s !== "J-BEAT" && !leave()) return; synth = s; if (s === "J-FAV" || s === "J-BEAT") { sq(async () => { await c.close(); render(); }); } return; }
@@ -86,11 +86,12 @@ export async function yePage(c, dev) {
   const factory = (p) => { if (!confirm(T("yeFactoryQ", { name: unit.nameOf(p), f: unit.factory(p) }))) return; sq(async () => { await unit.reset(p); await show(await se.openPreset(p), p); sayK("yeFactoryOk", null, "ok"); }); };
 
   // ---- the header over the panel
+  let shown = false;                                       // (on board, a phone: the presets are a sheet over the panel)
   function head(d, revert, ab) {
     const p = d.at, l = p == null ? [] : unit.list(synth).filter((q) => unit.opens(q)), i = l.indexOf(p), fav = p != null && p >= FAV && p < FAV + NFAV;
     const step = (k) => h("button", { class: "small", disabled: i < 0 || !l[i + k], "aria-label": T(k < 0 ? "yePrev" : "yeNext"), title: T(k < 0 ? "yePrev" : "yeNext"), onclick: () => pick(l[i + k]) }, k < 0 ? "<" : ">");
     const notes = heard(d.base.f.notes), eng = se.info.engines[d.engine], v = eng === "J-DX7" ? se.voice(d) : 0;
-    return h("header", { class: "sedhead yehead" }, h("div", { class: "sedid" }, h("h3", { class: "crumb" }, step(-1), step(1), " ", p == null ? T("yeFromFile") : label(p), unit.edited.has(p) ? h("span", { class: "chip" }, T("yeEdited")) : null),
+    return h("header", { class: "sedhead yehead" }, h("div", { class: "sedid" }, h("h3", { class: "crumb" }, step(-1), step(1), " ", c.onboard ? h("button", { class: "sywh", type: "button", "aria-expanded": String(shown), onclick: () => { shown = !shown; render(); } }, p == null ? T("yeFromFile") : label(p), " ", h("span", { class: "sych", "aria-hidden": "true" })) : p == null ? T("yeFromFile") : label(p), unit.edited.has(p) ? h("span", { class: "chip" }, T("yeEdited")) : null),
       h("input", { type: "text", class: "sedname", "aria-label": T("name"), maxLength: 12, value: d.name, oninput: (e) => { d.name = e.target.value.replace(/[^\x20-\x7e]/g, ""); }, onchange: (e) => { e.target.value = d.name; } }),
       h("div", { class: "chips" }, h("span", { class: "chip eng" }, eng),
         eng === "J-DX7" ? h("select", { class: "chipsel pre", "aria-label": T("yeVoice_"), onchange: (e) => { const k = +e.target.value; sq(async () => { const n = d.name; await se.setVoice(d, k); d.name = n; render(); }); } }, v >= 64 ? h("option", { value: 64, selected: true }, T("yeOwnVoice")) : null, unit.names[15].map((n, k) => h("option", { value: k, selected: k === v }, `${k + 1} ${n}`))) : null,
@@ -106,7 +107,7 @@ export async function yePage(c, dev) {
   function shift(p, before) { const l = moved || (moved = unit.order.slice()), a = l.indexOf(p); l.splice(a, 1); l.splice(l.indexOf(before), 0, p); unit.order = l; render(); }
   function list() {
     const at = c.sed() ? c.sed().d.at : null, q = find.trim().toUpperCase(), l = unit.list(synth), rows = l.filter((p) => !q || unit.nameOf(p).toUpperCase().includes(q) || String(unit.numOf(p)) === q); let drag = null;
-    return h("aside", { class: "yelist" }, h("input", { type: "search", placeholder: T("yeFind"), "aria-label": T("yeFind"), value: find, oninput: (e) => { find = e.target.value; const n = list(); e.target.closest(".yelist").querySelector("ol").replaceWith(n.querySelector("ol")); } }),
+    return h("aside", { class: "yelist sheet" + (shown ? " open" : "") }, c.onboard ? h("div", { class: "sylh yelh" }, h("b", {}, synth), h("button", { class: "small sycl", type: "button", onclick: () => { shown = false; render(); } }, T("syClose"))) : null, h("input", { type: "search", placeholder: T("yeFind"), "aria-label": T("yeFind"), value: find, oninput: (e) => { find = e.target.value; const n = list(); e.target.closest(".yelist").querySelector("ol").replaceWith(n.querySelector("ol")); } }),
       h("ol", { class: "tablewrap" }, rows.map((p) => h("li", { class: (p === at ? "on" : "") + (unit.opens(p) ? "" : " off"), draggable: synth !== "J-FAV" && !q, ondragstart: () => { drag = p; }, ondragover: (e) => { if (drag != null) e.preventDefault(); }, ondrop: (e) => { e.preventDefault(); if (drag != null && drag !== p) shift(drag, p); } },
         h("button", { type: "button", "aria-current": p === at ? "true" : null, onclick: () => pick(p) }, h("span", { class: "n" }, String(unit.numOf(p))), " ", unit.nameOf(p), unit.edited.has(p) ? h("i", { title: T("yeEdited") }, "*") : null)))),
       l.length ? null : h("p", { class: "note" }, T(synth === "J-FAV" ? "yeFavNone" : "yeNoOpen")),

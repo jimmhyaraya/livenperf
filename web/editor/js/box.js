@@ -4,11 +4,11 @@
 // value big over the finger). The box serves this page itself and answers at ws://<it>/ws: one whole SysEx a binary message, channel
 // messages of 3 bytes, and JSON for the rest: {t: hello} -> {t: auth, pin, take} -> {t: ok} | {t: no, why: pin | wait | busy, s}, ping / pong, and
 // {t: bye, why: taken | off | idle} when it ends. The VIBE's window has no network: window.vibe.send(frame), vibe.onData(cb).
-import { Link } from "./proto.js";
+import { Link, splitFrames } from "./proto.js";
 
 export const BOX_PROTO = 1;
 const BEAT = 5000, DEAD = 15000;
-let out = null;                                          // (the open way's raw send, for the notes)
+let out = null, note = null;                             // (the open way's raw send; how a note goes, where it is not by that)
 const err = (key, more) => Object.assign(new Error(key), { key }, more);
 // identity from what the box says: its firmware "2.7" (or "2.7.1") as the USB's 567270
 export const boxId = (m) => { const v = /^(\d+)\.(\d+)(?:\.(\d+))?/.exec(m.fw || ""), ye = /yei/i.test(m.model || ""), n = v ? (ye ? 568000 : 567000) + v[1] * 100 + v[2] * 10 + +(v[3] || 0) : 0; return { text: `${m.model}_${n}`, model: String(m.model || ""), version: n }; };
@@ -40,12 +40,12 @@ export function openBox({ pin = "", take = false, url, onPush, onLost, WS = glob
 
 export async function openVibe({ onPush, vibe = globalThis.vibe } = {}) {
   if (!vibe || !vibe.send || !vibe.onData) throw err("bxNo");
-  const send = (b) => vibe.send(Uint8Array.from(b)), link = new Link(send, { timeout: 1500, onPush }); vibe.onData((d) => link.receive(d instanceof ArrayBuffer ? new Uint8Array(d) : d));
-  await link.request([1, []], { retries: 3 }); out = send;
-  return { name: "VIBE", id: null, rq: slow(link), close: () => { link.close(); if (out === send) out = null; } };
+  const send = (b) => vibe.send(Uint8Array.from(b)), link = new Link(send, { timeout: 1500, onPush }); vibe.onData((d) => { for (const f of splitFrames(d instanceof ArrayBuffer ? new Uint8Array(d) : d)) link.receive(f); });   // (several replies may come in one)
+  await link.request([1, []], { retries: 3 }).catch((e) => { link.close(); throw Object.assign(e, { key: "bxNo" }); }); out = send; note = vibe.note ? (n, v) => vibe.note(n, v) : null;
+  return { name: "VIBE", id: null, rq: slow(link), close: () => { link.close(); if (out === send) out = note = null; } };
 }
 // one channel message to the instrument, while there is a way open
-export function boxMidi(b) { if (!out || b.length !== 3 || (b[0] & 15) === 15) return false; try { out(b); return true; } catch { return false; } }
+export function boxMidi(b) { if (!out || b.length !== 3 || (b[0] & 15) === 15) return false; const k = b[0] & 0xF0; try { if (!note) out(b); else if (k === 0x90 || k === 0x80) note(b[1], k === 0x90 ? b[2] : 0); else return false; return true; } catch { return false; } }
 
 // ---------------------------------------------------------------- the shell ---
 // c: {h, T, connect(o), tab(), go(tab), host, sed()}
@@ -66,9 +66,15 @@ export function shell(c) {
   document.addEventListener("pointerdown", (e) => { const k = e.pointerType !== "mouse" && e.target.closest && !e.target.closest(".hlp, .hlpc") && e.target.closest(".vc[role=slider]"); if (k) { at = k; bub.hidden = false; tell(); } });
   document.addEventListener("pointermove", () => { if (at) requestAnimationFrame(tell); }); for (const n of ["pointerup", "pointercancel"]) document.addEventListener(n, () => { at = null; bub.hidden = true; });
 
+  // a question in the page itself: the browser's own box stops everything, and a window inside another program may not have it
+  const qs = h("div", { class: "msheet askq", hidden: true }); document.body.append(qs); let done = null; const answer = (v) => { const d = done; done = null; qs.hidden = true; qs.replaceChildren(); if (d) d(v); };
+  qs.onclick = (e) => { if (e.target === qs) answer(false); }; document.addEventListener("keydown", (e) => { if (e.key === "Escape" && done) answer(false); });
+  const askq = (text, yes) => new Promise((ok) => { answer(false); done = ok; const from = document.activeElement, y = h("button", { type: "button", class: "primary", onclick: () => answer(true) }, yes); qs.append(h("div", { class: "mbox", role: "alertdialog", "aria-modal": "true", "aria-label": text }, text.split("\n\n").map((t) => h("p", {}, t)), h("div", { class: "askb" }, h("button", { type: "button", onclick: () => { answer(false); if (from && from.isConnected) from.focus(); } }, T("bxNoBtn")), y))); qs.hidden = false; y.focus(); });
+
   // the door: the code of the box's screen
   const ask = (take) => { clearTimeout(timer); state = "going"; c.connect({ pin, take }); };
   const me = {
+    ask: askq,
     failed(e) { state = e.key || "bxNo"; wait = e.s || 0; if (state === "bxPin") pin = ""; if (state === "bxWait") { clearTimeout(timer); timer = setTimeout(() => { state = "bxPin"; pin = ""; c.render(); }, wait * 1000); } if (state === "bxNo" && tries) again(); c.render(); },
     up() { state = "up"; tries = 0; clearTimeout(timer); },
     // cut: the network's or the phone asleep: again by itself; taken by another editor or switched off: the person says

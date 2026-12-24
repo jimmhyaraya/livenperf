@@ -388,7 +388,7 @@ let ye = null;
 async function yeOpen() {
   const q = new URL(import.meta.url).search; sayK("reading"); st.clear();
   const YP = await import("./yepage.js" + q), id = dev.id;
-  ye = await YP.yePage({ model: unitOf(dev, { board: 1 }), h, T, sq, say, sayK, sayErr, render, download, fileSafe, editor: soundEditor, sed: () => sed, busy: (b) => { busy = b; header(); }, close: soundClose1,
+  ye = await YP.yePage({ onboard: ONBOARD, model: unitOf(dev, { board: 1 }), h, T, sq, say, sayK, sayErr, render, download, fileSafe, editor: soundEditor, sed: () => sed, busy: (b) => { busy = b; header(); }, close: soundClose1,
     openDemo: async () => PT.openDemo({ d26: await import("./mock26.js" + q), d27: true, u2: true, s3: 5 }),
     open: async (s, se, stay) => {                         // (stay: nobody asked for it, what the keyboard plays on connecting: the page the person went to meanwhile is left as it is)
       patStop(); const d = s.snd[0]; st.info = se.info; sed = { slot: "YE", k: 0, d, t: se.t, se, busy: true, gshow: sed && sed.d.engine === d.engine ? sed.gshow : undefined }; render(); await soundMeta(); sed.snap = structuredClone(d); sed.busy = false; if (!stay) tab = "ye"; render();
@@ -3798,11 +3798,11 @@ function libraryTab() {
       h("p", { class: "note" }, T("smpNote", { s: slotSeconds().toFixed(1), n: lib.smp.length }) + (st.info.board !== 1 && lib.smp.length > 2 ? " " + T("smpUsr3", { s: slotSeconds(2, 0).toFixed(1) }) : st.info.board === 1 && lib.smp.length > 1 ? " " + T("smpUsr2", { s: slotSeconds(1, 1).toFixed(1) }) : "")),
       h("label", { class: "f row" }, h("input", { type: "checkbox", checked: smpLoop, onchange: (e) => { smpLoop = e.target.checked; } }), h("span", {}, T("smpLoop")), hq("lib.smploop", T("smpLoop"))),
       h("table", { class: "snd", "data-hg": "1" }, h("tbody", {}, smpRows))),
-    examplesCard(),
+    ONBOARD ? null : examplesCard(),
     h("section", { class: "card" }, h("h2", {}, T("fm6Title"), hq("lib.fm6", T("fm6Title")), h("span", { class: "sp" }),
       h("label", { class: "btn small ghost" + (busy ? " off" : ""), title: T("tipFm6Import") }, h("span", {}, T("fm6Import")),
         h("input", { type: "file", accept: ".syx,.SYX,.bin,application/octet-stream", hidden: true, disabled: busy, onchange: (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) fm6Import(f); } })), hq("lib.fm6imp", T("fm6Import")),
-      h("button", { class: "small ghost", title: T("tipFm6Ex"), disabled: busy, onclick: fm6Examples }, T("fm6ExBtn")), hq("lib.fm6ex", T("fm6ExBtn")),
+      ...(ONBOARD ? [] : [h("button", { class: "small ghost", title: T("tipFm6Ex"), disabled: busy, onclick: fm6Examples }, T("fm6ExBtn")), hq("lib.fm6ex", T("fm6ExBtn"))]),
       h("button", { class: "small", title: T("tipFm6Export"), disabled: !fmUsed, onclick: () => download(FM6.bankSysex(lib.fm6.slots.map((pk) => (pk ? FM6.unpack(pk) : null))), "livenperf-fm6-bank.syx") }, T("fm6ExportBank")), hq("lib.fm6exp", T("fm6ExportBank"))),
       fm6Flow(),
       h("p", { class: "note" }, T("fm6Note")),
@@ -4329,7 +4329,7 @@ $("bLang").onclick = () => { lang = lang === "es" ? "en" : "es"; localStorage.se
 $("tabs").onclick = (e) => { const t = e.target.dataset.tab; if (t) { if (undo && undo.where === "drop") undo = null; tab = t; render(); if (t === "synth") SY.back(); if (t === "device" && langC && !busy) langC.again(); } };
 window.addEventListener("beforeunload", (e) => { if (dev && (st.dirty || SY.dirty() || SY.waiting || langC && langC.busy())) { e.preventDefault(); e.returnValue = T("unsaved"); } });
 // ---------------------------------------------------------------- on board ---
-const SY = synthPage({ h, T, sq, say, sayK, render, info: () => st.info, users: () => users && users.recs, ready: () => !!(dev && st.info && users && !users.err), sed: () => sed, uLabel, upName, kinds: USER_KINDS, colors: KCOL, uses: uEdUses,
+const SY = synthPage({ h, T, sq, ask: (t, y) => (BOX ? BOX.ask(t, y) : Promise.resolve(confirm(t))), say, sayK, render, info: () => st.info, users: () => users && users.recs, ready: () => !!(dev && st.info && users && !users.err), sed: () => sed, uLabel, upName, kinds: USER_KINDS, colors: KCOL, uses: uEdUses,
   names: (e) => { const l = pnOf().map.get(e); if (!l) wantNames([e]); return l || null; }, nameOf: async (e, p) => { await facNameNow(e, p); return facName(e, p); }, kind: (e, n) => kindOfPreset(e, n) || "", kindOf: async (e, p) => kindOfPreset(e, facName(e, p) || "") || "",
   choices: () => engineChoices(st.info).filter(([, n]) => n && n !== "-"), presets: (e, l) => presetChoices(st.info, e, l), usable: (r) => !newerU(r) && !goneU(r), record: (r) => mapByCount(r.p, r.np, st.info.pcount), mix: new Set([0, 39, 40]),
   open: synOpen, editor: () => soundEditor(uSong), write: writeUsers, free: () => freeUsers(1)[0] ?? null,
