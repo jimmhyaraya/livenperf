@@ -69,6 +69,29 @@ create table if not exists obs.audios (
   text text not null default '' check (char_length(text) <= 6000)
 );
 create index if not exists audios_item on obs.audios (item, id);
+-- notices the threads publish: a build began, a version is ready to install. Each person dismisses them on their own
+create table if not exists obs.alerts (
+  id int generated always as identity primary key,
+  cid uuid not null unique,
+  author int not null references obs.people (id),
+  at timestamptz not null default now(),
+  kind text not null default 'aviso' check (kind in ('aviso', 'compilando', 'version')),
+  product text not null default '' check (char_length(product) <= 40),
+  version text not null default '' check (char_length(version) <= 40),
+  title text not null check (char_length(title) between 1 and 160),
+  body text not null default '' check (char_length(body) <= 2000),
+  url text not null default '' check (url = '' or (url ~ '^https://' and char_length(url) <= 300)),
+  withdrawn boolean not null default false,
+  check (kind = 'aviso' or (product <> '' and version <> ''))
+);
+create table if not exists obs.alerts_seen (
+  alert int not null references obs.alerts (id) on delete cascade,
+  person int not null references obs.people (id),
+  at timestamptz not null default now(),
+  primary key (alert, person)
+);
+alter table obs.alerts enable row level security;
+alter table obs.alerts_seen enable row level security;
 alter table obs.audios enable row level security;
 alter table obs.people enable row level security;
 alter table obs.items enable row level security;
@@ -94,11 +117,21 @@ create or replace function obs.item_json(i obs.items) returns jsonb language sql
                         from obs.audios u where u.item = i.id), '[]'))
 $$;
 
+-- old: a later version of the same firmware replaced it (and a build notice ends when that build, or another, follows)
+create or replace function obs.alerts_json(me int) returns jsonb language sql stable set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', a.id, 'at', a.at, 'author', p.name, 'kind', a.kind, 'product', a.product, 'version', a.version,
+      'title', a.title, 'body', a.body, 'url', a.url,
+      'seen', exists (select 1 from obs.alerts_seen s where s.alert = a.id and s.person = me),
+      'old', a.kind <> 'aviso' and exists (select 1 from obs.alerts b where b.id > a.id and not b.withdrawn and b.product = a.product
+                                           and (b.kind = 'version' or (b.kind = 'compilando' and a.kind = 'compilando')))) order by a.id desc), '[]')
+  from (select * from obs.alerts where not withdrawn order by id desc limit 100) a join obs.people p on p.id = a.author
+$$;
+
 -- everything the page shows, without the images themselves
 create or replace function public.obs_list(k text) returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare me obs.people := obs.who(k);
 begin
-  return jsonb_build_object('me', me.name, 'role', me.role,
+  return jsonb_build_object('me', me.name, 'role', me.role, 'alerts', obs.alerts_json(me.id),
     'items', coalesce((select jsonb_agg(obs.item_json(i) order by i.id desc) from obs.items i where not i.deleted), '[]'));
 end $$;
 
@@ -228,13 +261,43 @@ begin
   return jsonb_build_object('item', obs.item_json(i));
 end $$;
 
+-- only the threads (role claude) publish and withdraw notices
+create or replace function public.obs_alert_add(k text, cid uuid, d jsonb) returns int language plpgsql security definer set search_path = '' as $$
+declare me obs.people := obs.who(k); n int;
+begin
+  if me.role <> 'claude' then raise exception 'sin permiso' using errcode = '42501'; end if;
+  insert into obs.alerts (cid, author, kind, product, version, title, body, url)
+  values (obs_alert_add.cid, me.id, coalesce(d->>'kind', 'aviso'), trim(coalesce(d->>'product', '')), trim(coalesce(d->>'version', '')),
+          trim(coalesce(d->>'title', '')), trim(coalesce(d->>'body', '')), trim(coalesce(d->>'url', '')))
+  on conflict on constraint alerts_cid_key do nothing;
+  select a.id into n from obs.alerts a where a.cid = obs_alert_add.cid;
+  return n;
+end $$;
+
+create or replace function public.obs_alert_withdraw(k text, id int) returns boolean language plpgsql security definer set search_path = '' as $$
+declare me obs.people := obs.who(k);
+begin
+  if me.role <> 'claude' then raise exception 'sin permiso' using errcode = '42501'; end if;
+  update obs.alerts a set withdrawn = true where a.id = obs_alert_withdraw.id;
+  return found;
+end $$;
+
+create or replace function public.obs_alert_seen(k text, id int) returns boolean language plpgsql security definer set search_path = '' as $$
+declare me obs.people := obs.who(k);
+begin
+  insert into obs.alerts_seen (alert, person) select a.id, me.id from obs.alerts a where a.id = obs_alert_seen.id on conflict do nothing;
+  return true;
+end $$;
+
 revoke all on all functions in schema obs from public, anon, authenticated;
 revoke all on function public.obs_list(text), public.obs_add(text, uuid, jsonb), public.obs_edit(text, int, int, jsonb),
   public.obs_note(text, int, uuid, text), public.obs_image_add(text, int, uuid, text, text), public.obs_image(text, int),
   public.obs_image_del(text, int), public.obs_audio_add(text, int, uuid, text, int, text, boolean, text), public.obs_audio(text, int),
-  public.obs_audio_text(text, int, text, text) from public, authenticated;
+  public.obs_audio_text(text, int, text, text), public.obs_alert_add(text, uuid, jsonb), public.obs_alert_withdraw(text, int),
+  public.obs_alert_seen(text, int) from public, authenticated;
 grant execute on function public.obs_list(text), public.obs_add(text, uuid, jsonb), public.obs_edit(text, int, int, jsonb),
   public.obs_note(text, int, uuid, text), public.obs_image_add(text, int, uuid, text, text), public.obs_image(text, int),
   public.obs_image_del(text, int), public.obs_audio_add(text, int, uuid, text, int, text, boolean, text), public.obs_audio(text, int),
-  public.obs_audio_text(text, int, text, text) to anon;
+  public.obs_audio_text(text, int, text, text), public.obs_alert_add(text, uuid, jsonb), public.obs_alert_withdraw(text, int),
+  public.obs_alert_seen(text, int) to anon;
 notify pgrst, 'reload schema';

@@ -32,6 +32,7 @@ header{padding:22px 0 8px;display:flex;align-items:end;gap:16px;flex-wrap:wrap}
 h1{font:900 46px/.95 "Big Shoulders Display",Impact,sans-serif;text-transform:uppercase;margin:0;color:var(--pale)}
 .who{color:var(--mute);margin-left:auto;font-size:15px}
 #app{display:contents}
+.bar .wrap{display:flex;gap:10px}
 .bar{position:sticky;top:0;z-index:4;background:var(--bg);padding:10px 0}
 .tools{border-bottom:1px solid var(--line);padding:10px 0;margin-bottom:16px}
 .tools .wrap{display:flex;gap:10px;flex-wrap:wrap}
@@ -40,6 +41,15 @@ h1{font:900 46px/.95 "Big Shoulders Display",Impact,sans-serif;text-transform:up
 .tabs button[aria-pressed=true]{background:var(--pale);border-color:var(--pale);color:#1a0f02;font-weight:600}
 .tools input{flex:1 1 220px}
 .new{flex:none;min-height:46px;padding:0 20px}
+#bell{margin-left:auto;white-space:nowrap;padding:0 12px;min-height:46px;background:var(--bg)}
+#bell b{background:var(--amb);color:#1a0f02;border-radius:99px;padding:1px 9px;margin-left:8px;font-weight:600}
+.al{background:var(--bg3);border:1px solid var(--amb);border-radius:12px;padding:14px 16px;margin:0 0 12px}
+.al h3{font-size:18px;line-height:1.35;font-weight:600;margin:0 0 4px;color:var(--pale)}
+.al .body{margin:0 0 12px}
+.al .meta{margin-bottom:4px}
+.al.done{border-color:var(--line);background:none}
+a.go{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:8px;background:var(--pale);color:#1a0f02;font-weight:600;text-decoration:none}
+#adlg .row{margin-top:4px}
 #enter{max-width:520px;margin:20px 0}
 #enter h2{font:900 34px/1 "Big Shoulders Display",Impact,sans-serif;text-transform:uppercase;margin:0;color:var(--pale)}
 #enter p{margin:0}
@@ -79,13 +89,15 @@ dialog::backdrop{background:#000b}
 dialog h2{font:900 34px/1 "Big Shoulders Display",Impact,sans-serif;text-transform:uppercase;margin:0 0 14px;color:var(--pale)}
 #view{width:auto;max-width:calc(100vw - 12px);padding:10px}
 #view img{display:block;max-width:100%;max-height:calc(100dvh - 110px);margin:0 auto 10px}
+@media(max-width:350px){.new{padding:0 12px}}
 @media(min-width:820px){.item{grid-template-columns:1fr 1fr}.ans{border-top:0;border-left:1px solid var(--line);border-radius:0 12px 12px 0}.item>div{padding:20px}.tabs{margin:0;padding:2px 0}}
 </style>
 </head>
 <body>
 <div class="wrap"><header><h1>Bitácora</h1><span class="who" id="who"></span></header></div>
 <div id="app" hidden>
-<div class="bar"><div class="wrap"><button class="main new" id="new">Nueva observación</button></div></div>
+<div class="bar"><div class="wrap"><button class="main new" id="new">Nueva observación</button><button id="bell" hidden></button></div></div>
+<div class="wrap" id="alerts" role="region" aria-label="Avisos nuevos"></div>
 <div class="tools"><div class="wrap"><div class="tabs" id="tabs" role="group" aria-label="Filtrar por estado"></div>
 <input id="q" type="search" placeholder="Buscar por sinte, sonido o texto" aria-label="Buscar"></div></div>
 </div>
@@ -102,6 +114,7 @@ dialog h2{font:900 34px/1 "Big Shoulders Display",Impact,sans-serif;text-transfo
 <div id="pick"><div id="recbox" style="margin-bottom:12px"></div><div class="imgs" id="pend"></div><button type="button" id="addimg">Agregar imagen</button></div>
 <p class="msg" id="fmsg" role="alert" hidden></p>
 <div class="row"><button class="main" id="send">Guardar</button><button type="button" id="cancel">Cancelar</button></div></form></dialog>
+<dialog id="adlg" aria-labelledby="at"><h2 id="at">Avisos</h2><p class="msg" id="amsg" role="alert" hidden></p><div id="all"></div><div class="row"><button class="main" id="aclose">Cerrar</button></div></dialog>
 <dialog id="view" aria-label="Imagen"><img alt="Imagen de la observación"><div class="row"><button class="main" id="vclose">Cerrar</button><button id="vdel">Quitar imagen</button></div></dialog>
 <datalist id="synths"></datalist><input type="file" id="file" accept="image/*" multiple hidden>
 <script type="module">
@@ -145,13 +158,13 @@ async function load(quiet) {
   try {
     const d = await rpc("obs_list", {});
     mem.set("key", key);
-    items = d.items; me = d.me;
+    items = d.items; me = d.me; alerts = d.alerts || []; drawAlerts();
     if (!seen) { try { seen = JSON.parse(mem.get("seen")); } catch { /* damaged: start again */ } if (!seen) { seen = {}; items.forEach(mark); } }
     $("who").textContent = "Entraste como " + me; $("app").hidden = false; $("enter").hidden = true;
     if (!$("dlg").open) say("");
     if (!editing) draw();
   } catch (e) {
-    if (e.denied) { items = []; $("app").hidden = true; $("enter").hidden = false; mem.set("key", null); }
+    if (e.denied) { items = []; alerts = []; drawAlerts(); $("app").hidden = true; $("enter").hidden = false; mem.set("key", null); }
     if (e.denied || !items.length) $("list").replaceChildren();
     if (!quiet || e.denied) say(e.message);
   } finally { busy = false; }
@@ -264,6 +277,29 @@ function voice(i, u) {
   });
   box.append(b, tb); return box;
 }
+// notices. gone: dismissed here, so that a reading already on its way does not bring them back
+let alerts = [], drawn = ""; const gone = new Set();
+function notice(a, full) {
+  const live = !a.old, no = h("button", { type: "button" }, "Descartar");
+  no.onclick = async () => {
+    const err = t => { if (!full) return say(t); $("amsg").textContent = t; $("amsg").hidden = !t; };
+    no.disabled = true; try { await rpc("obs_alert_seen", { id: a.id }); gone.add(a.id); err(""); drawAlerts(); } catch (e) { no.disabled = false; err(e.message); }
+  };
+  const pending = live && !a.seen && !gone.has(a.id), kids = [a.url && live && /^https:\/\//.test(a.url) ? h("a", { className: "go", href: a.url, target: "_blank", rel: "noopener" }, a.kind === "version" ? "Ir a instalarla" : "Abrir") : null, pending ? no : null].filter(Boolean);
+  return h("article", { className: "al" + (pending ? "" : " done") }, h("div", { className: "meta" }, h("span", {}, when(a.at)), !live ? h("span", {}, a.kind === "version" ? "Ya hay una versión más nueva" : "Terminado") : !pending ? h("span", {}, "Descartado") : null),
+    h("h3", {}, a.title), a.body ? h("p", { className: "body" }, a.body) : null, kids.length ? h("div", { className: "row" }, kids) : null);
+}
+function drawAlerts() {
+  const sig = JSON.stringify([alerts, [...gone]]); if (sig === drawn) return; drawn = sig;       // (untouched while nothing changed: a button is not replaced under the finger)
+  const p = alerts.filter(a => !a.old && !a.seen && !gone.has(a.id)), more = p.length - 3;
+  $("alerts").replaceChildren(...p.slice(0, 3).map(a => notice(a)));
+  if (more > 0) { const b = h("button", { type: "button", className: "link", style: "margin-bottom:12px" }, more === 1 ? "Ver 1 aviso más" : `Ver ${more} avisos más`); b.onclick = () => $("bell").click(); $("alerts").append(b); }
+  $("bell").hidden = !alerts.length; $("bell").replaceChildren("Avisos", ...p.length ? [h("b", {}, String(p.length))] : []); $("bell").setAttribute("aria-label", p.length ? `Avisos, ${p.length} sin descartar` : "Avisos");
+  $("all").replaceChildren(...alerts.map(a => notice(a, true)));
+  document.title = (p.length ? `(${p.length}) ` : "") + "Bitácora";
+}
+$("bell").onclick = () => { $("amsg").hidden = true; $("adlg").showModal(); $("adlg").scrollTop = 0; };
+$("aclose").onclick = () => $("adlg").close();
 function card(i) {
   const left = h("div"), ansBox = h("div"), noteBox = h("div"), fresh = isNew(i);
   const meta = h("div", { className: "meta" }, fresh ? h("span", { className: "fresh" }, "Novedad") : null, h("b", {}, "N° " + i.id),
@@ -360,7 +396,7 @@ $("f").onsubmit = async ev => {
   finally { $("send").disabled = $("cancel").disabled = false; $("send").textContent = "Guardar"; }
 };
 $("new").onclick = () => form();
-addEventListener("hashchange", () => { key = readKey(); seen = null; load(); });
+addEventListener("hashchange", () => { key = readKey(); seen = null; gone.clear(); load(); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden && key) load(true); });
 addEventListener("beforeunload", e => { if (recording || R?.clip) e.preventDefault(); });
 setInterval(() => { if (!document.hidden && key && !editing) load(true); }, 60000);

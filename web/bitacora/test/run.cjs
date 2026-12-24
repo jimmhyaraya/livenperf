@@ -13,7 +13,7 @@ const srv = http.createServer((req, res) => {
   if (!m) { res.setHeader("Content-Type", "text/html"); return res.end(fs.readFileSync(path.join(__dirname, "../../../docs/bitacora/index.html"), "utf8").replace("<script type=\"module\">", "<script>window.BITACORA_DB={url:location.origin,key:'x'}</script><script type=\"module\">")); }
   let b = ""; req.on("data", d => b += d).on("end", async () => {
     if (down) return req.socket.destroy();
-    try { const a = JSON.parse(b), o = await psql(`select public.${m[1]}(${Object.entries(a).map(([k, v]) => `${k} => ${q(v)}`).join(", ")})`, "anon"); res.setHeader("Content-Type", "application/json"); res.end(o || "null"); }
+    try { const a = JSON.parse(b), o = await psql(`select public.${m[1]}(${Object.entries(a).map(([k, v]) => `${k} => ${q(v)}`).join(", ")})`, "anon"); res.setHeader("Content-Type", "application/json"); res.end(o === "t" ? "true" : o === "f" ? "false" : o || "null"); }
     catch (e) { res.statusCode = 400; res.end(JSON.stringify({ code: (e.message.match(/ERROR:\s+(\w{5})/) || [])[1] })); }
   });
 });
@@ -31,7 +31,7 @@ const denied = async (p, code) => { try { await p; return false; } catch (e) { r
     await new Promise(r => srv.listen(8798, r));
     t(await denied(call("obs_list", { k: "otra" }), "42501"), "a wrong key gets nothing");
     t(await denied(call("obs_add", { k: "", cid: crypto.randomUUID(), d: { body: "x" } }), "42501"), "no key cannot write");
-    for (const [f, a] of [["obs_edit", { id: 1, rev: 1, d: {} }], ["obs_note", { id: 1, cid: crypto.randomUUID(), body: "x" }], ["obs_image", { id: 1 }], ["obs_image_del", { id: 1 }], ["obs_audio", { id: 1 }], ["obs_audio_text", { id: 1, was: "", body: "x" }], ["obs_audio_add", { id: 1, cid: crypto.randomUUID(), mime: "audio/mp4", secs: 1, b64: "AA==", as_note: true, body: "" }], ["obs_image_add", { id: 1, cid: crypto.randomUUID(), mime: "image/png", b64: "AA==" }]]) t(await denied(call(f, { k: "otra", ...a }), "42501"), f + " needs a key");
+    for (const [f, a] of [["obs_edit", { id: 1, rev: 1, d: {} }], ["obs_note", { id: 1, cid: crypto.randomUUID(), body: "x" }], ["obs_image", { id: 1 }], ["obs_image_del", { id: 1 }], ["obs_audio", { id: 1 }], ["obs_audio_text", { id: 1, was: "", body: "x" }], ["obs_audio_add", { id: 1, cid: crypto.randomUUID(), mime: "audio/mp4", secs: 1, b64: "AA==", as_note: true, body: "" }], ["obs_alert_add", { cid: crypto.randomUUID(), d: { title: "x" } }], ["obs_alert_withdraw", { id: 1 }], ["obs_image_add", { id: 1, cid: crypto.randomUUID(), mime: "image/png", b64: "AA==" }]]) t(await denied(call(f, { k: "otra", ...a }), "42501"), f + " needs a key");
     t(await denied(psql("select * from obs.items", "anon"), "42501") && await denied(psql("select obs.who('k-uno')", "anon"), "42501"), "the tables are not reachable directly");
     const cid = crypto.randomUUID(), a = await call("obs_add", { k: K.ja, cid, d: { product: "Yei Edition", version: "0.7.5", synth: "J-PRO", sound: "Flutes", body: "El <b>trino</b> baja" } });
     t((await call("obs_add", { k: K.ja, cid, d: { body: "otra" } })).id === a.id, "a repeated send adds one row");
@@ -90,6 +90,25 @@ const denied = async (p, code) => { try { await p; return false; } catch (e) { r
     await p.click("#new"); await p.getByText("Grabar voz").click(); await p.getByText("Detener").waitFor(); await p.click("#cancel"); await p.waitForTimeout(300); t(await psql("select count(*) from obs.audios") === "2", "cancelling throws the recording away"); await p.click("#new"); await p.getByText("Grabar voz").waitFor(); await p.click("#cancel");
     if (shots) await p.screenshot({ path: shots + "/voice.png" });
     await d.locator(".item", { hasText: "trino" }).getByText("Eliminar").click(); await d.getByText("Sí, eliminar").click(); await d.waitForFunction(() => ![...document.querySelectorAll(".item")].some(x => x.textContent.includes("trino"))); t(await psql("select count(*) from obs.items where deleted") === "1", "a deleted one leaves the list and stays in the database");
+    // notices
+    const al = (d, k = K.cl) => call("obs_alert_add", { k, cid: crypto.randomUUID(), d });
+    t(await denied(al({ title: "x" }, K.ja), "42501") && await denied(call("obs_alert_withdraw", { k: K.jim, id: 1 }), "42501") && await denied(call("obs_alert_seen", { k: "otra", id: 1 }), "42501"), "only the threads publish notices");
+    t(await denied(al({ title: "x", url: "javascript:alert(1)" }), "23514") && await denied(al({ title: "x", kind: "version" }), "23514"), "a notice only links to https, and a version says which");
+    t(await p.isHidden("#bell") && await p.locator(".al").count() === 0, "without notices nothing shows");
+    await al({ kind: "compilando", product: "Yei Edition", version: "0.7.5", title: "Se está compilando la Yei Edition 0.7.5" }); await p.reload(); await p.locator("#alerts .al").waitFor(); t((await p.textContent("#bell")) === "Avisos1", "a build that begins shows on top");
+    const v5 = await al({ kind: "version", product: "Yei Edition", version: "0.7.5", title: "Ya puedes instalar la Yei Edition 0.7.5", body: "El <b>bend</b> muestra su número.\nFlutes ya no tiembla.", url: "https://example.com/i/" });
+    await al({ kind: "version", product: "LIVEnPERF", version: "2.7", title: "LIVEnPERF 2.7" }); await p.reload(); await p.locator("#alerts .al").nth(1).waitFor();
+    t(await p.locator("#alerts .al").count() === 2 && (await p.textContent("#alerts")).includes("<b>bend</b>") && await p.locator("#alerts a.go").getAttribute("href") === "https://example.com/i/", "the version replaces its build notice, not the other firmware's");
+    for (const w of [320, 390]) { await p.setViewportSize({ width: w, height: 700 }); await p.evaluate(() => scrollTo(0, 0)); t(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth) && (await p.locator("#new").boundingBox()).y < 200, "with notices the page fits and the button stays, " + w + " px"); if (shots) await p.screenshot({ path: `${shots}/al${w}.png` }); }
+    const a5 = p.locator("#alerts .al", { hasText: "0.7.5" }); down = true; await a5.getByText("Descartar").click(); await p.waitForSelector("#msg:not([hidden])"); t(await a5.count() === 1, "without a connection it is not dismissed"); down = false;
+    await a5.getByText("Descartar").click(); await a5.waitFor({ state: "detached" }); await p.reload(); await p.locator("#alerts .al").waitFor(); t(await a5.count() === 0 && await p.title() === "(1) Bitácora", "dismissed, it does not come back");
+    await d.reload(); await d.locator("#alerts .al").nth(1).waitFor(); t(await d.locator("#alerts .al").count() === 2, "the other person still sees it"); if (shots) await d.screenshot({ path: shots + "/aldesk.png" });
+    await p.click("#bell"); t(await p.locator("#all .al").count() === 3 && (await p.textContent("#all")).includes("Descartado") && (await p.textContent("#all")).includes("Terminado"), "the menu keeps them all"); if (shots) await p.screenshot({ path: shots + "/almenu.png" });
+    await p.locator("#all").getByText("Descartar", { exact: true }).click(); await p.waitForFunction(() => !document.querySelector("#alerts .al")); t(await p.textContent("#bell") === "Avisos", "and dismisses from there"); await p.click("#aclose");
+    const v6 = await al({ kind: "version", product: "Yei Edition", version: "0.7.6", title: "Yei 0.7.6", url: "https://example.com/i/" }); await d.reload(); await d.locator("#alerts", { hasText: "0.7.6" }).waitFor(); await d.click("#bell");
+    const o5 = d.locator("#all .al", { hasText: "instalar la Yei Edition 0.7.5" }); t(!(await d.textContent("#alerts")).includes("0.7.5") && (await o5.textContent()).includes("versión más nueva") && await o5.locator("a, button").count() === 0, "a newer version ends the request to install the older"); await d.click("#aclose");
+    await call("obs_alert_withdraw", { k: K.cl, id: v6 }); await d.reload(); await d.locator("#alerts", { hasText: "0.7.5" }).waitFor(); t(!(await d.textContent("#all")).includes("0.7.6") && v5 < v6, "a withdrawn notice disappears and the one before counts again");
+    for (let n = 1; n < 6; n++) await al({ title: "Nota " + n }); await d.reload(); await d.getByText("Ver 4 avisos más").waitFor(); t(await d.locator("#alerts .al").count() === 3, "many do not bury the list");
     await p.goto("http://localhost:8798/bitacora/"); await p.waitForSelector("#app:not([hidden])"); t(true, "the phone remembers the link");
     t(!errs.length, "no script errors " + errs.join("; ")); console.log("bitacora: " + n + " tests OK");
   } catch (e) { console.error(e); process.exitCode = 1; }
