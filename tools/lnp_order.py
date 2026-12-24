@@ -112,7 +112,7 @@ def syms(path, s):
     rows.sort()
     tabs = []                               # (Auditor, 24-Dec) the tables the audio reads (LNP_TAB_HOT): before its code
     for l in open(path, errors="replace"):
-        m = re.match(r"^([0-9a-fA-F]{8,16}) .{7} \.text\s+[0-9a-fA-F]+ (TANH_Q15|JUNO_CUT|JUNO_K106|JUNO_PULL106)$", l.rstrip())
+        m = re.match(r"^([0-9a-fA-F]{8,16}) .{7} \.text\s+[0-9a-fA-F]+ (TANH_Q15|JUNO_CUT|JUNO_K106|JUNO_PULL106|PRO_G)$", l.rstrip())
         if m:
             tabs.append((int(m[1], 16), m[2]))
     ins = [a for a, n in rows if n in listed]
@@ -126,8 +126,8 @@ def syms(path, s):
     far = [(a, n) for a, n in tabs if a > ins[0]]
     print(f"lnp_order: {len(tabs)} tables of the audio, {len(far)} after its code")
     late += far
-    print("lnp_order: ORDER " + ("NOT MET" if late or len(tabs) != 4 else "MET"))
-    return 1 if late or len(tabs) != 4 else 0
+    print("lnp_order: ORDER " + ("NOT MET" if late or len(tabs) != 5 else "MET"))
+    return 1 if late or len(tabs) != 5 else 0
 
 
 def main():

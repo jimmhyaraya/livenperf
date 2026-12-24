@@ -326,8 +326,8 @@ static inline int32_t pro_plain(uint32_t pls, uint32_t ph, uint32_t w)
 }
 
 /* A's loop with B bending it, sample by sample. BOTH: A's two waves at once; BLIM: B's reach on A's pitch kept within
- * pro_exp's -1 .. 1.99 octaves, which one wave of B never leaves (its 0 .. 65535 or -32768 .. 32767 times at most 20447
- * of 32768) and two or three summed do. Twice below, so a sound with neither pays for neither (LIVEnPERF 2.7: the Pro's
+ * pro_exp's -1 .. 1.99 octaves, which one wave of B at a pitch never leaves (its 0 .. 65535 or -32768 .. 32767 times at
+ * most 20447 of 32768; QA swept every pitch and width: -20128 .. 61021) and two or three summed, or a very slow B, do. Twice below, so a sound with neither pays for neither (LIVEnPERF 2.7: the Pro's
  * load; the same to the last bit) */
 #define PRO_BEND(BOTH, BLIM) \
         for (i = 0; i < n; i++) {                                                                                                \
@@ -603,7 +603,8 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
 #endif
         pb += ib * n;
     } else {
-        if (!both && !xb) {
+        if (!both && !xb && ib >= 0x18000u) {            /* (QA S27-18: a B this slow, LO FREQ's 2, takes blep past 32 bits
+                                                         * at its wrap and B past its range: the bound stays) */
     PRO_BEND(0, PRO_LIM1)
         } else {
     PRO_BEND(both, PRO_LIM3)
