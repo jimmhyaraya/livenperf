@@ -74,7 +74,27 @@ static struct {
     uint8_t rv_out;
 } fx;
 _Static_assert(G_RDAMP == G_RSIZE + 1, "rv_par");
-static __attribute__((noinline)) int32_t rv_par(uint32_t i) { return fx.rv_out ? fx.rv_p[i] : song.g[G_RSIZE + i]; }
+/* the reverb's and the delay's parameters: song's; two cores in the Yei, a copy taken with the sends (c1fx_take): the
+ * second core may render them a block later */
+#ifdef YEI_C1FX
+enum { FXG_RTYPE, FXG_RSIZE, FXG_RDAMP, FXG_JDTYPE, FXG_JDTIME, FXG_N };
+static struct {
+    int32_t g[FXG_N];
+    int32_t d[CTL], v[CTL];              /* the delay's send, the reverb's */
+    int32_t w[CTL], t[CTL];              /* their wet (the sides: rev_side, jdly_side); rev_bus's fade */
+    uint32_t n;
+    /* the first core's: */
+    int32_t last[2], dl[2];              /* what they left on the left and the right: the last sample, its step from
+                                          * the one before */
+    int32_t f[2], df[2];                 /* .. as they fade out (the second core stopped) */
+    uint32_t rest;                       /* .. samples of it to go */
+    uint8_t st;                          /* C1FX_* */
+} c1fx;
+#define FXG(k, i) (c1fx.g[FXG_##k + (i)])
+#else
+#define FXG(k, i) (song.g[G_##k + (i)])
+#endif
+static __attribute__((noinline)) int32_t rv_par(uint32_t i) { return fx.rv_out ? fx.rv_p[i] : FXG(RSIZE, i); }
 #define RV_SIZE rv_par(0)
 #define RV_DAMP rv_par(1)
 
@@ -874,7 +894,12 @@ static void rev_run(const int32_t *in, int32_t *out, uint32_t n)
 }
 static __attribute__((noinline)) void rev_bus(int32_t *in, int32_t *wet, uint32_t n)
 {
-    int32_t rt = song.g[G_RTYPE], *t = part_buf, a = fx.rv_a, sig = 0;
+#ifdef YEI_C1FX
+    int32_t *t = c1fx.t;                                /* (part_buf is the first core's meanwhile) */
+#else
+    int32_t *t = part_buf;
+#endif
+    int32_t rt = FXG(RTYPE, 0), a = fx.rv_a, sig = 0;
     uint32_t i;
     rt = rt == 1 || rt == 2 || (YEI && rt == 3) ? rt : 0;
     hl.side = 0;
@@ -892,8 +917,8 @@ static __attribute__((noinline)) void rev_bus(int32_t *in, int32_t *wet, uint32_
     }
     fx.rv_out = rt != fx.rtype;
     if (!fx.rv_out) {
-        fx.rv_p[0] = song.g[G_RSIZE];
-        fx.rv_p[1] = song.g[G_RDAMP];
+        fx.rv_p[0] = FXG(RSIZE, 0);
+        fx.rv_p[1] = FXG(RDAMP, 0);
     }
     if (fx.rv_in)
         for (i = 0; i < n; i++) {
@@ -983,7 +1008,7 @@ static inline int32_t jd_read(const int16_t *l, uint32_t mask, uint32_t w, int32
 }
 static __attribute__((noinline)) void jr_delay(const int32_t *dly_in, int32_t *wet, uint32_t n)
 {
-    uint32_t i, nt = (uint32_t)clamp(song.g[G_JDTYPE], 0, 3), ty, two, mask, w = fx.dly_w, old, chg;
+    uint32_t i, nt = (uint32_t)clamp(FXG(JDTYPE, 0), 0, 3), ty, two, mask, w = fx.dly_w, old, chg;
     int32_t target, fb, kl, lp0, lp1, sig = 0;
     if (nt != jd.type && jd.a >= 65536) {               /* another type, the old one faded out: from silence */
         jd.lp[0] = jd.lp[1] = jd.t = jd.a = 0;
@@ -995,7 +1020,7 @@ static __attribute__((noinline)) void jr_delay(const int32_t *dly_in, int32_t *w
     chg = nt != ty;
     two = ty == 1u || ty == 2u;
     mask = two ? 32767u : 65535u;
-    target = (int32_t)jd_samples(song.g[G_JDTIME]) << 8, fb = JD_FB[ty] * 2, kl = JD_LP[ty] * 2;
+    target = (int32_t)jd_samples(FXG(JDTIME, 0)) << 8, fb = JD_FB[ty] * 2, kl = JD_LP[ty] * 2;
     if (two && target > (32700 << 8))
         target = 32700 << 8;
     if (!jd.t)
@@ -1060,6 +1085,130 @@ static inline int32_t cho_tap(int32_t r)
 static int32_t cho_side[CTL];                           /* (Yei) the chorus bus's left minus right half */
 #endif
 
+#ifdef YEI_C1FX
+/* (Yei, two cores) the reverb and the delay on the second core, "c1fx 1". Their sends are known only once the part is
+ * mixed, so what the second core renders during a block is the block before's: this core takes a copy of the sends and
+ * of the parameters at the end of a block (c1fx_take), the next block's job (voice.c c1v_job) has the voices lent and
+ * then these, and their wet goes into that block's mix: one block (0.7 ms) late, else the same samples. The dry signal
+ * and the chorus are this core's and on time. While the job runs, all that jr_delay and rev_bus write (fx's dly_ and rv_
+ * part and the models' states, jd, hl, pl, their lines, jdly_side, c1fx.v w t) is the second core's; this core reads
+ * it after C1_WAIT only.
+ * Switched while it sounds: the wet dips for two blocks at most (a block repeated or left out would click).
+ * The second core stopped: what it had half done is not used and not done again. The wet goes on from its last sample
+ * to 0 in 2.9 ms, both effects start again from silence as after a change of type (rv_clr, jd.old), here */
+enum { C1FX_HERE, C1FX_LATE, C1FX_HELD };               /* each block here; a block late; w not heard yet (switched on) */
+#define C1FX_REST 128u
+static void c1fx_take(const int32_t *dly_in, const int32_t *rev_in, uint32_t n)
+{
+    uint32_t i;
+    c1fx.g[FXG_RTYPE] = song.g[G_RTYPE];
+    c1fx.g[FXG_RSIZE] = song.g[G_RSIZE];
+    c1fx.g[FXG_RDAMP] = song.g[G_RDAMP];
+    c1fx.g[FXG_JDTYPE] = song.g[G_JDTYPE];
+    c1fx.g[FXG_JDTIME] = song.g[G_JDTIME];
+    for (i = 0; i < n; i++)
+        c1fx.d[i] = dly_in[i], c1fx.v[i] = rev_in[i];
+    c1fx.n = n;
+}
+static void c1fx_render(void)                           /* on either core */
+{
+    uint32_t i;
+    for (i = 0; i < c1fx.n; i++)
+        c1fx.w[i] = 0;
+    jr_delay(c1fx.d, c1fx.w, c1fx.n);
+    rev_bus(c1fx.v, c1fx.w, c1fx.n);
+}
+/* the block rendered into the mix, its gain g .. g1 (Q16) */
+static __attribute__((noinline)) void c1fx_out(int32_t *wet, uint32_t n, int32_t g, int32_t g1)
+{
+    uint32_t i;
+    int32_t dg = (g1 - g) / (int32_t)n, w = 0, s = 0, w1 = 0, s1 = 0;
+    for (i = 0; i < n; i++) {
+        w1 = w, s1 = s;
+        w = c1fx.w[i];
+        s = (hl.side ? rev_side[i] : 0) + (jdly_on ? jdly_side[i] : 0);
+        if (g != 65536 || dg) {
+            g += dg;
+            w = mulq16(w, (uint32_t)g);
+            s = mulq16(s, (uint32_t)g);
+        }
+        wet[i] += w;
+        mix_l[i] += s;
+        mix_r[i] -= s;
+    }
+    c1fx.last[0] = w + s;
+    c1fx.last[1] = w - s;
+    c1fx.dl[0] = c1fx.last[0] - (w1 + s1);
+    c1fx.dl[1] = c1fx.last[1] - (w1 - s1);
+}
+static __attribute__((noinline)) void c1fx_stopped(void)
+{
+    uint32_t i;
+    fx.rv_clr = 1;                                      /* the reverb: its buffers cleared, then in from silence */
+    for (i = 0; i < 4u; i++)
+        fx.comb_i[i] = 0;
+    fx.ap_i[0] = fx.ap_i[1] = fx.rs_i = fx.sp_w = 0;
+    fx.sp_size = 0;
+    for (i = 0; i < HL_NL; i++)
+        hl.i[i] = 0;
+    for (i = 0; i < HL_NAP; i++)
+        hl.d[i] = 0;
+    hl.side = jdly_on = 0;
+    jd.lp[0] = jd.lp[1] = jd.t = jd.a = 0;              /* the delay: what its line holds reads as silence */
+    jd.old = DLY_LEN;
+    jd.in = 65536;
+    jd.type = (uint8_t)clamp(song.g[G_JDTYPE], 0, 3);
+    for (i = 0; i < 2u; i++)
+        c1fx.f[i] = c1fx.last[i], c1fx.df[i] = c1fx.dl[i];
+    c1fx.rest = C1FX_REST;
+    c1fx_fail = 0;
+    c1fx_lost++;
+}
+static void c1fx_bus(const int32_t *dly_in, const int32_t *rev_in, int32_t *wet, uint32_t n)
+{
+    uint32_t i, st = c1fx.st, want = c1fx_on && C1_ON();
+    if (c1fx_busy) {
+        uint32_t w0 = C1V_TICKS();
+        c1fx_busy = 0;
+        c1fx_fail = C1_WAIT() != 0;
+        w0 = C1V_TICKS() - w0;
+        if (w0 > c1v_wait_max)
+            c1v_wait_max = w0;
+    } else if (c1fx_due && !c1fx_fail) {                /* (nobody took it) */
+        c1fx_render();
+    }
+    c1fx_due = 0;
+    if (c1fx_fail) {                                    /* (this block's sends are lost too) */
+        c1fx_stopped();
+        c1fx.st = C1FX_HERE;
+    } else if (st == C1FX_LATE && want) {
+        c1fx_out(wet, n, 65536, 65536);
+        c1fx_take(dly_in, rev_in, n);
+        c1fx_due = 1;
+    } else if (st == C1FX_HELD && want) {
+        c1fx_out(wet, n, 0, 65536);
+        c1fx_take(dly_in, rev_in, n);
+        c1fx_due = 1;
+        c1fx.st = C1FX_LATE;
+    } else {
+        if (st == C1FX_LATE)                            /* switched off: the block before's out, this one's in */
+            c1fx_out(wet, n, 65536, 0);
+        c1fx_take(dly_in, rev_in, n);
+        c1fx_render();
+        c1fx_out(wet, n, st == C1FX_HERE ? 65536 : 0, want ? 0 : 65536);
+        c1fx.st = want ? C1FX_HELD : C1FX_HERE;
+    }
+    if (c1fx.rest)
+        for (i = 0; i < n && c1fx.rest; i++) {
+            c1fx.rest--;
+            c1fx.f[0] += c1fx.df[0] = c1fx.df[0] * 3 / 4;   /* (it was moving: it slows down, no corner) */
+            c1fx.f[1] += c1fx.df[1] = c1fx.df[1] * 3 / 4;
+            mix_l[i] += c1fx.f[0] / (int32_t)C1FX_REST * (int32_t)c1fx.rest;
+            mix_r[i] += c1fx.f[1] / (int32_t)C1FX_REST * (int32_t)c1fx.rest;
+        }
+}
+#endif
+
 /* the most the reverb takes (audit: the parts' sends summed, REV THROW, went past what its 32-bit products hold): over
  * three parts' full sends; one part's (65540 at most) never reaches it */
 #define RV_INMAX 165000
@@ -1109,10 +1258,14 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
 #endif
         wet[i] = y;
     }
+#ifdef YEI_C1FX
+    c1fx_bus(dly_in, rin, wet, n);                      /* (both, and their sides, on either core) */
+#else
 #if FELUCCA_JUNO
     jr_delay(dly_in, wet, n);                           /* Jr-106: its own delay (above) */
 #endif
     rev_bus(rin, wet, n);
+#endif
 }
 
 /* after the buses: the reverb's stereo difference to the left and from the right of the dry mix (the wet bus adds the
@@ -2039,18 +2192,26 @@ static void mix_block(int32_t *out, uint32_t n)
     for (i = 0; i < NPART; i++)                         /* (one core: as 1.6) */
         part_block(&trk[i], n);
 #endif
+#ifdef YEI_C1FX
+    if (c1fx_due && C1_ON() && C1_RUN(c1v_job, 1u << 16))   /* (no voice sounds: the effects alone) */
+        c1fx_busy = 1, c1fx_due = 0;
+#endif
     if (perf)
         perf_pre(mix_l, mix_r, send_d, send_r, n);
     fx_buses(send_c, send_d, send_r, wet, n);
+#ifndef YEI_C1FX                                        /* (there: c1fx_out) */
     if (hl.side)
         rev_side_mix(mix_l, mix_r, n);                  /* the reverb: stereo */
+#endif
 #if FELUCCA_JUNO
+#ifndef YEI_C1FX
     if (jdly_on) {                                      /* Jr-106's delay, a stereo type: its side */
         for (i = 0; i < n; i++) {
             mix_l[i] += jdly_side[i];
             mix_r[i] -= jdly_side[i];
         }
     }
+#endif
 #ifndef YEI_CHO_MONO
     for (i = 0; i < n; i++) {                           /* (Yei 0.3.1) the chorus bus, stereo: its side */
         mix_l[i] += cho_side[i];

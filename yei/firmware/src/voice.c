@@ -1005,6 +1005,20 @@ static int32_t midi_bend_q8[NTRK], midi_bend_target[NTRK];
 #define C1_RUN(fn, arg) 0
 #define C1_WAIT() 0
 #endif
+#ifndef C1_MARK                                         /* (as C1_WAIT: a build that hands no job over) */
+#define C1_MARK() ((void)0)                             /* the second core: the voices of its job are done */
+#define C1_WAIT_MARK() 0                                /* this one waits for that: 0 = they are */
+#endif
+/* the reverb and the delay on the second core (fx.c c1fx_*), in the job of the lent voices, after them */
+#define YEI_C1FX 1
+static uint8_t c1fx_on;                                 /* the console's "c1fx 0|1" */
+static uint8_t c1fx_due, c1fx_busy, c1fx_fail;          /* this block's still to be handed over; in the job running; lost */
+static uint32_t c1fx_lost;                              /* times the second core stopped with them */
+static void c1fx_render(void);                          /* fx.c */
+#ifndef C1FX_SHARE                                      /* of q voices, how many go with them: half, as they weigh about
+                                                         * what this core has besides its voices (counted on the host) */
+#define C1FX_SHARE(q) (c1v_set < 0 ? (q) / 2u : (uint32_t)c1v_set)
+#endif
 static int8_t c1v_set = -1;                             /* the console's "c1v N": voices the second core takes of a part,
                                                          * at most; 0 none (one core's block, as ever), -1 its share */
 #ifndef C1V_SHARE                                       /* of q voices, how many the second core renders: more than
@@ -1052,13 +1066,19 @@ static void c1v_do(uint32_t core, uint32_t a, uint32_t b, int32_t *out, int32_t 
         q->d->next = 2 * vb[n - 1u] - vb[n - 2u] - b1;
     }
 }
-static void c1v_job(uint32_t arg)                       /* the second core's: the voices arg & 255 .. arg >> 8 */
-{
-    uint32_t i, t0 = C1V_TICKS();
-    for (i = 0; i < c1v_n; i++)
-        c1v_buf[0][i] = c1v_buf[1][i] = 0;
-    c1v_r[1][0] = c1v_r[1][1] = 0;
-    c1v_do(1, arg & 255u, arg >> 8, c1v_buf[0], c1v_buf[1]);
+static void c1v_job(uint32_t arg)                       /* the second core's: the voices arg & 255 .. arg >> 8 & 255 */
+{                                                       /* (none when equal); arg >> 16: then the effects (fx.c) */
+    uint32_t i, a = arg & 255u, b = arg >> 8 & 255u, t0 = C1V_TICKS();
+    if (a < b) {
+        for (i = 0; i < c1v_n; i++)
+            c1v_buf[0][i] = c1v_buf[1][i] = 0;
+        c1v_r[1][0] = c1v_r[1][1] = 0;
+        c1v_do(1, a, b, c1v_buf[0], c1v_buf[1]);
+    }
+    if (arg >> 16) {
+        C1_MARK();                                      /* the voices are the first core's from here on */
+        c1fx_render();
+    }
     t0 = C1V_TICKS() - t0;
     if (t0 > c1v_job_max)
         c1v_job_max = t0;
@@ -1324,18 +1344,23 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         uint32_t k1 = 0, arg = 0;
         c1v_t = t, c1v_n = n, c1v_placed = (uint8_t)placed;
         c1v_r[0][0] = c1v_r[0][1] = c1v_r[1][0] = c1v_r[1][1] = 0;
-        if (nr >= 2u && (C1V_ENGINES >> (t->engine & 31u) & 1u) && C1_ON()) {
-            k1 = C1V_SHARE(nr);
+        if (nr && !c1fx_busy && C1_ON()) {              /* (busy: another part's job has the effects still) */
+            uint32_t fxj = c1fx_due;
+            if (nr >= 2u && (C1V_ENGINES >> (t->engine & 31u) & 1u))
+                k1 = fxj ? C1FX_SHARE(nr) : C1V_SHARE(nr);
             k1 = k1 >= nr ? nr - 1u : k1;
-            arg = (nr - k1) | nr << 8;
-            if (!k1 || !C1_RUN(c1v_job, arg))
+            arg = (nr - k1) | nr << 8 | fxj << 16;
+            if (!(k1 | fxj) || !C1_RUN(c1v_job, arg))
                 k1 = 0;
+            else if (fxj)
+                c1fx_busy = 1, c1fx_due = 0;
         }
         c1v_do(0, 0, nr - k1, out, SPREAD_BUF(t));
         if (k1) {
             uint32_t w0 = C1V_TICKS();
             c1v_blocks++;
-            if (C1_WAIT()) {                            /* it stopped answering (held from now on): what it rendered of its
+            if (c1fx_busy ? C1_WAIT_MARK() : C1_WAIT()) {   /* (its effects run on: fx.c waits for them) */
+                                                        /* it stopped answering (held from now on): what it rendered of its
                                                          * voices is not played, and they are not rendered again (their
                                                          * phases and envelopes have moved): they are given up, so the
                                                          * part is within one core's budget from this block on */
@@ -1350,6 +1375,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
                     c1v_q[k].d->re = 0, c1v_q[k].d->next = 0;
                 }
                 c1v_lost++;
+                c1fx_fail |= c1fx_busy, c1fx_busy = 0;  /* (and the effects of the same job) */
             }
             w0 = C1V_TICKS() - w0;
             if (w0 > c1v_wait_max)
