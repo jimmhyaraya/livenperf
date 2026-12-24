@@ -251,7 +251,7 @@ async function exampleFiles() {
   }
   for (const [site, id] of [["base", "910"], ["base", "567250"], ["yei", "568060"]]) {
     const { page, ctx } = await open(site, [{ ...ELITE, identity: "SMK-37 Elite_" + id, name: "SMK-37 Elite" }]);
-    await connect(page); ok(await page.isChecked("input[value=elite]") && await page.isHidden("#famBox") && !/what you saved with/.test(await text(page, "#warnBox")), `_${id}, the same edition: no such notice`); await ctx.close();
+    await connect(page); ok(await page.isChecked("input[value=elite]") && await page.isHidden("#famBox") && !/what you saved with/.test(await text(page, "#warnBox")) && /runs LIVEnPERF Yei Edition: it will be updated/.test(await text(page, "#found")) === (site === "yei"), `_${id}, the same edition: named, no such notice`); await ctx.close();
   }
   {   /* 1.1's identity (_567XYZ, Core 4a1f655): LIVEnPERF too */
     const { page, ctx } = await open("base", [{ ...ELITE, identity: "SMK-37 Elite_567110", name: "LIVEnPERF SMK-37 Elite" }]);
