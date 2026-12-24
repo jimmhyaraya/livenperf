@@ -641,7 +641,15 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
                 dc += bl == 2 ? x - d : -d;             /* (just off: it lets go) */
                 x = clamp(x - d, -65000, 65000);
             }
+#if JE_FINE == 12                                       /* (measuring only: the reference, 12 more bits) */
+            out[i] += (int32_t)(((int64_t)x * (((amp0 + ((ax + ((ax >> 31) & (CTL - 1))) >> CTL_LOG2)) * VOICE_FS) >> 11)) >> 6);
+#elif JE_FINE == 1                                      /* (one product, rounded, straight to the bus: no more bits) */
+            out[i] += (x * (((amp0 + ((ax + ((ax >> 31) & (CTL - 1))) >> CTL_LOG2)) * VOICE_FS) >> 15) + (1 << 13)) >> 14;
+#elif JE_FINE
+            out[i] += (x * (((amp0 + ((ax + ((ax >> 31) & (CTL - 1))) >> CTL_LOG2)) * VOICE_FS) >> 15)) >> (14 - JE_FINE);
+#else
             out[i] += mulq15(mulq15(x, amp0 + ((ax + ((ax >> 31) & (CTL - 1))) >> CTL_LOG2)), VOICE_FS) << 1;
+#endif
             ax += da;
         }
     }

@@ -44,6 +44,12 @@ enum { V_POLY, V_MONO, V_LEGATO, V_UNISON };   /* P_VOICE */
 /* (after 2.7, Jim 2026-12-24: WAVE leaves the FM-1 and, the same day, the SMK-37 too, for the room the classic synths
  * and the panels need: 10 KB, most of it its tables. Its sounds become the nearest of another engine as CHIP's did
  * (lnp_parts.c); a USER sound or a song's keeps what it had stored. A port with the room: -DLNP_WAVE=1) */
+#ifndef JE_FINE
+#define JE_FINE 0
+#endif
+#ifndef JE_FINE_FB
+#define JE_FINE_FB 0
+#endif
 #ifndef LNP_WAVE
 #define LNP_WAVE 0
 #endif
