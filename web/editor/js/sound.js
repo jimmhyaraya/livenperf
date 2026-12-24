@@ -195,6 +195,10 @@ export class SoundEditor {
     for (let k = 0; k < MIX.length; k++) d.p[MIX[k]] = await this.param(MIX[k], keep[k]);
     return now;
   }
+  // a factory preset as it is, its own level and pan too -> what the track has
+  async presetNow(engine, preset) {
+    for (let i = 0, now; ; i++) { await this.ask(C.PRESET, [engine, preset, this.seq()], 1500); now = await this.dump(this.t); if (now.engine === engine || i >= 3) return now; }   // (a SAMPLE whose set is not there: the unit's own, QW-26-1)
+  }
   async set(d, id, v) {
     if (this.kind === 1 && id >= this.info.pe0 && is26u(this.info) && this.info.engines[d.engine] === "SAMPLE" && (this.subbed || this.stoodIn(d, await this.dump(this.t)))) return this.setSample(d, id, v);
     d.p[id] = await this.param(id, v);

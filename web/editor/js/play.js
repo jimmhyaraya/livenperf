@@ -90,11 +90,11 @@ export function playPanel({ h, T, send, channel, onOpen, collapsed, demo }) {
     if (left != null) k.style.left = left;
     kEls.set(note, k); keys.append(k);
   };
-  const N = 15;                                           // white keys: 2 octaves and the top C
+  const N = innerWidth < 600 ? 8 : 15;                     // white keys: 2 octaves and the top C (a phone: one)
   const build = () => {
     keys.textContent = ""; kEls.clear();
     for (let i = 0; i < N; i++) mk(base() + 12 * Math.floor(i / 7) + WHITE[i % 7], false);
-    for (let i = 0; i < N - 1; i++) { const s = BLACK[i % 7]; if (s != null) mk(base() + 12 * Math.floor(i / 7) + s, true, ((i + 1) / N * 100 - 2.2) + "%"); }
+    for (let i = 0; i < N - 1; i++) { const s = BLACK[i % 7]; if (s != null) mk(base() + 12 * Math.floor(i / 7) + s, true, ((i + 1) / N * 100 - 33 / N) + "%"); }
   };
   const nm = (n) => ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"][n % 12] + (Math.floor(n / 12) - 1);
   const octLbl = h("span", { class: "poct" });
@@ -122,7 +122,7 @@ export function playPanel({ h, T, send, channel, onOpen, collapsed, demo }) {
     show();
   }
   const sync = () => {
-    octLbl.textContent = nm(base()) + " - " + nm(base() + 24);
+    octLbl.textContent = nm(base()) + " - " + nm(base() + (N === 8 ? 12 : 24));
     const idle = !kEls.size || kEls.get(base()) == null;
     if (idle) build();
     kEls.forEach((k, n) => k.classList.toggle("on", core.down.has(n)));

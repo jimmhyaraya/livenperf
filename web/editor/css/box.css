@@ -1,0 +1,90 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* The editor on board (js/box.js, js/synth.js): the same pages for a phone held near the instrument, or any screen. Only under body.box */
+body:not(.box) [data-tab="synth"], body.box.ye .tabs [data-tab="synth"], body.box:not(.ye) [data-tab="ye"], body.box [data-tab="community"] { display: none !important; }
+body.box { --nav: 56px; --safe: env(safe-area-inset-bottom, 0px); -webkit-text-size-adjust: 100%; overscroll-behavior-y: none; }
+body.box, body.box button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+body.box #bUsb, body.box #bEmu, body.box #bDemo, body.box .top .hlp, body.box .headHelp, body.box .foot, body.box #nomidi, body.box .brand .ver, body.box #sNames { display: none !important; }
+body.box .top { flex-wrap: nowrap; gap: 8px; padding: calc(6px + env(safe-area-inset-top, 0px)) 12px 6px; min-height: 0; }
+body.box .top .brand { flex: none; } body.box .top .brand b { font-size: 16px; }
+body.box .top .conn { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; } body.box .top .acts { flex: none; margin-left: auto; }
+body.box #status { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+body.box #bSend:disabled { display: none; }
+body.box.door .top, body.box.door .tabs, body.box.door #msg { display: none; }
+body.box .tabs { flex-wrap: nowrap; }
+body.box .tabs .mbtn { margin-left: auto; } body.box .tabs .mbtn.in, body.box .tabs .mbtn.on { color: var(--amber); border-bottom-color: var(--amber); }
+/* the drawer */
+.msheet { position: fixed; inset: 0; z-index: 40; background: #0009; display: flex; align-items: flex-start; justify-content: flex-end; padding: 60px 16px; } .msheet[hidden] { display: none; }
+.mbox { background: #1b1713; border: 1px solid #4a3a26; border-radius: 12px; padding: 14px; width: min(420px, 100%); max-height: 100%; overflow: auto; }
+.mpages { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .mpages button { min-height: 48px; text-align: left; } .mpages button.on { background: var(--amber); color: #1a1206; }
+.mfiles { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid #33291d; } .mfiles > * { min-height: 44px; display: inline-flex; align-items: center; } .mfiles > [hidden], .mfiles .hlp { display: none; }
+body.ye .mfiles #bRead, body.ye .mfiles #bSave, body.ye .mfiles label { display: none; } body.ye .mpages button:not([data-tab="backup"], [data-tab="help"]) { display: none; }
+/* the value over the finger */
+.bub { position: fixed; z-index: 60; pointer-events: none; background: #ffb54a; color: #1a1206; border-radius: 10px; padding: 6px 14px; text-align: center; box-shadow: 0 6px 20px #000a; min-width: 96px; } .bub[hidden] { display: none; }
+.bub b { display: block; font: 600 12px/1.2 system-ui, sans-serif; } .bub span { font: 26px/1.15 LNPBig, LNP, monospace; }
+/* the door */
+.door > main { min-height: 100dvh; display: grid; place-items: center; }
+.card.door { text-align: center; padding: 28px 22px; width: min(360px, 100%); margin: 0; border-left-width: 1px; } .card.door h2 { justify-content: center; margin: 8px 0; } .card.door p { min-height: 3em; margin: 8px 0 14px; color: var(--text); }
+.card.door form { display: flex; flex-direction: column; gap: 14px; } .card.door input.pin { font: 36px/1.2 LNPBig, monospace; letter-spacing: .18em; text-align: center; padding: 10px; width: 100%; } .card.door button { min-height: 52px; }
+.card.door .src { display: none; }
+
+/* ---- the SYNTH page ---- */
+.syn.card { padding: 0; border: 0; background: none; margin: 0; } .syn.card::before { display: none; }
+.box .yesyn { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px 10px; padding: 2px 16px; } .box .yesyn::-webkit-scrollbar { display: none; }
+.box .yesyn button { flex: none; min-height: 40px; }
+.syn .yebody { grid-template-columns: 220px minmax(0, 1fr); }
+.syn .yesed .sed { margin: 0; padding: 0; border: 0; } .sed.going { opacity: .55; }
+.sylist .sycl { display: none; } .sylh { display: flex; flex-direction: column; gap: 6px; } .sylh b { font: 16px LNP, monospace; color: var(--amber); } .sylh input { height: 36px; }
+.sylist ol { max-height: calc(100dvh - 250px); }
+.sylist li.gr { padding: 8px 8px 4px; color: var(--label); font-size: 12px; position: sticky; top: 0; background: #17130f; } .sylist li.no { padding: 6px 8px; color: var(--dim); font-size: 13px; }
+.sylist li button { display: flex; align-items: center; gap: 8px; min-height: 34px; } .sylist li .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; } .sylist li .kd { font: 12px LNP, monospace; margin: 0; } .sylist li.on .kd { color: inherit !important; }
+.synhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin: 0 0 10px; }
+.syname { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 320px; } .synm { min-width: 0; flex: 1; }
+.syname .stp { flex: none; width: 48px; height: 56px; font-size: 24px; } .synhead input.sedname { width: 100%; font: 30px/1.1 LNPBig, monospace; background: none; border: 0; border-bottom: 1px solid transparent; padding: 0; color: #ffe2b0; } .synhead input.sedname:focus { border-color: var(--amber); outline: none; }
+.sywh { background: none; border: 0; padding: 2px 0; color: var(--label); display: flex; align-items: center; gap: 6px; max-width: 100%; cursor: default; } .sydot { width: 10px; height: 10px; border-radius: 50%; background: var(--s); flex: none; } .syst { color: #6FC2C9; } .sych { display: none; }
+.synhead .sedact { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.syrail { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; } .syrail button:not(.syq) { display: none; } .syrail .syq { min-width: 40px; min-height: 36px; } .syrail .syq.on { background: var(--amber); color: #1a1206; }
+.syn .sedstrip .skb { min-height: 44px; }
+
+@media (max-width: 860px) {
+  body.box main { padding: 8px 12px calc(var(--nav) + var(--safe) + 16px); } body.box.door main { padding: 16px; }
+  body.box .tabs { position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; padding: 0 4px var(--safe); height: calc(var(--nav) + var(--safe)); background: #17130f; border-top: 1px solid #3a3027; border-bottom: 0; }
+  body.box .tabs button { flex: 1 1 0; min-width: 0; padding: 0 2px; font-size: 16px; border: 0; border-top: 3px solid transparent; } body.box .tabs button.on, body.box .tabs .mbtn.in, body.box .tabs .mbtn.on { border-top-color: var(--amber); }
+  .msheet { align-items: flex-end; padding: 0; } .mbox { width: 100%; border-radius: 16px 16px 0 0; padding-bottom: calc(16px + var(--safe)); }
+  body.box #msg.toast { bottom: calc(var(--nav) + var(--safe) + 10px); }
+  body.box input, body.box select { font-size: 16px; }   /* (smaller, and an iPhone zooms the page) */
+  .box .yesyn { margin: 0 -12px 8px; padding: 2px 12px; }
+  .syn .yebody { display: block; }
+  .sylist { position: fixed; inset: 0; z-index: 35; background: #12100c; padding: calc(12px + env(safe-area-inset-top, 0px)) 12px calc(12px + var(--safe)); display: none; } .sylist.open { display: flex; }
+  .sylh { flex-direction: row; align-items: center; } .sylh input { flex: 1; min-width: 0; height: 44px; } .sylist .sycl { display: block; min-height: 44px; } .sylist ol { flex: 1; max-height: none; } .sylist li button { min-height: 48px; font-size: 17px; }
+  .syname { flex: 1 1 100%; } .synhead { gap: 8px; } .synhead .sedact { width: 100%; gap: 6px; } .synhead .sedact button { min-height: 40px; } .synhead .sedact .primary { margin-left: auto; min-width: 96px; }
+  .sywh { cursor: pointer; min-height: 32px; } .sych { display: block; width: 0; border: 5px solid transparent; border-top-color: currentColor; margin-top: 5px; }
+  .abctl .abn, .synhead .abctl button.ghost { display: none; }
+  .syrail button:not(.syq) { display: block; } .syrail { flex-wrap: nowrap; gap: 6px; overflow-x: auto; scrollbar-width: none; position: sticky; top: var(--toph, 48px); z-index: 4; margin: 0 -12px 8px; padding: 6px 12px; background: #0e0c0af2; } .syrail::-webkit-scrollbar { display: none; }
+  .syrail button { flex: none; min-height: 40px; padding: 0 12px; font-size: 15px; border-radius: 20px; }
+  .syn .psec, .syn .sgrp, .syn .sedgrid > fieldset { scroll-margin-top: calc(var(--toph, 48px) + 58px); }
+  /* the panel, a section under another, its knobs for a finger */
+  .syn .panel { padding: 0 8px; margin: 0 -6px 12px; } .syn .panel .pface { padding: 8px; }
+  .syn .plines { flex-direction: row; flex-wrap: wrap; } .syn .plines .pline { display: contents; } .syn .plines .psec { flex: 1 1 auto !important; max-width: 100%; min-width: 84px; }
+  .syn .panel .psec h4 { font-size: 14px; padding: 6px 8px; } .syn .panel .prow { gap: 12px 0; flex-wrap: wrap; }
+  .syn .panel .vc.pcell { width: 80px; flex: 0 0 80px; min-height: 0; } .syn .panel .pk { width: 72px; height: 68px; } .syn .panel .pcell .vclab, .syn .panel .pcap, .syn .panel .psw span { font-size: 12px; } .syn .panel .pcell .vclab { height: 16px; } .syn .panel .pcell .vcval { font-size: 16px; }
+  .syn .panel .vc.pfad { width: 62px; flex: 0 0 62px; } .syn .panel .pf { width: 56px; height: 128px; }
+  .syn .panel .pgrp { max-width: 100%; } .syn .panel .psws { flex-wrap: wrap; justify-content: center; } .syn .panel .psw { min-width: 48px; min-height: 58px; } .syn .panel .pkey { width: 34px; height: 28px; } .syn .panel .pled { width: 10px; height: 10px; }
+}
+/* the keys, always under the hand */
+.box .syn .playbox { position: fixed; z-index: 20; left: 0; right: 0; bottom: 0; margin: 0; border-radius: 0; border-width: 1px 0 0; padding: 6px 10px calc(8px + var(--safe)); background: #17130f; }
+.box .syn .playbox .phint, .box .syn .playbox .pkh, .box .syn .playbox .pframe { display: none; } .box .syn .playbox .pkeys { height: 96px; }
+.box.keys main { padding-bottom: 190px !important; }
+@media (max-width: 860px) { .box .syn .playbox { bottom: calc(var(--nav) + var(--safe)); padding-bottom: 6px; } .box.keys main { padding-bottom: 260px !important; } .box .syn .playbox .prow { flex-wrap: nowrap; margin: 0 0 6px; } .box .syn .playbox .pv { width: auto; flex: 1; } }
+@media (max-width: 599px) { .box .play .pkey.blk { width: 8%; } }
+.box .syn .playbox .prow { display: flex; flex-wrap: nowrap; align-items: center; justify-content: flex-start; gap: 8px; margin: 0 0 6px; } .box .syn .playbox .pact, .box .syn .playbox .pv .vclab { display: none; }
+.box .syn .playbox .poctg { display: flex; flex-direction: row; align-items: center; gap: 6px; flex: none; } .box .syn .playbox .poctg .poct { white-space: nowrap; min-width: 9ch; text-align: center; font: 16px LNP, monospace; } .box .syn .playbox .poctg button { min-width: 48px; min-height: 36px; padding: 0; }
+.box .syn .playbox .pv { display: flex; flex-direction: row; align-items: center; gap: 8px; min-height: 0; padding: 0; border: 0; background: none; flex: 1; max-width: 320px; margin-left: auto; width: auto; } .box .syn .playbox .pv input { flex: 1; min-width: 0; width: auto; }
+/* the "?" of every cell, by the rail's own */
+.syn .hlpc, .syn .slab .hlp, .syn .grh .hlp { display: none; } .syn.qs .hlpc, .syn.qs .slab .hlp, .syn.qs .grh .hlp { display: inline-flex; }
+@media (max-width: 860px) {
+  body.box[data-tab="synth"] .top, body.box.ye[data-tab="ye"] .top { display: none; } body.box[data-tab="synth"], body.box.ye[data-tab="ye"] { --toph: 0px !important; padding-top: env(safe-area-inset-top, 0px); }
+  .synhead .pview button.on, .synhead .chip.trans .tval { white-space: nowrap; } .synhead .pview { display: none; } .synhead .sedact { flex-wrap: nowrap; } .synhead .sedact button { padding: 0 10px; font-size: 15px; } .synhead .abctl { margin: 0; gap: 2px; }
+  .synhead .chip.trans { padding: 0 2px; } .synhead .chip.trans button { min-width: 36px; } .synhead .sedact .primary { min-width: 0; padding: 0 14px; }
+}
+.syrail .syg { border-color: var(--amber); color: var(--amber); }
+.syn .panel .prow { min-width: 0; }

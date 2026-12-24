@@ -31,8 +31,8 @@
 .psec { border: 1px solid #d9d4c855; border-radius: 4px; padding: 0 6px 8px; min-width: 0; display: flex; flex-direction: column; }
 .prows { flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; }
 .psec h4 { margin: 0 -6px 8px; padding: 3px 8px; background: var(--th); color: var(--tt); font: 600 12px/1.2 system-ui, sans-serif; letter-spacing: .08em; text-align: center; border-radius: 2px 2px 0 0; }
-.prow { display: flex; justify-content: space-evenly; align-items: flex-start; gap: 4px 0; flex-wrap: wrap; }
-.prow + .prow { margin-top: 10px; }
+.panel .prow { display: flex; justify-content: space-evenly; align-items: flex-start; gap: 4px 0; flex-wrap: wrap; }
+.panel .prow + .prow { margin-top: 10px; }
 .prcap { flex: 0 0 100%; text-align: center; font: 10px/1.2 system-ui, sans-serif; letter-spacing: .1em; color: #b9b4a8; }
 .panel .vc.pcell { background: none; border: 0; padding: 0; width: 66px; min-width: 0; min-height: 0; flex: 0 1 66px; display: flex; flex-direction: column; align-items: center; cursor: ns-resize; position: relative; }
 .panel .pcell .vclab, .pcap, .psw span { font: 10.5px/1.2 system-ui, sans-serif; letter-spacing: .02em; color: var(--ink); text-align: center; text-transform: none; white-space: normal; }
@@ -52,7 +52,7 @@
 .psw { background: none; border: 0; padding: 0; min-width: 32px; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; }
 .pled { width: 8px; height: 8px; border-radius: 50%; background: #3d0f0c; border: 1px solid #000; }
 .psw.on .pled { background: var(--led); box-shadow: 0 0 7px 1px var(--led); }
-.pkey { width: 22px; height: 20px; border-radius: 3px; background: linear-gradient(var(--key), color-mix(in srgb, var(--key) 65%, #000)); border: 1px solid #08080a; box-shadow: 0 2px 0 #000; }
+.psw .pkey { width: 22px; height: 20px; border-radius: 3px; background: linear-gradient(var(--key), color-mix(in srgb, var(--key) 65%, #000)); border: 1px solid #08080a; box-shadow: 0 2px 0 #000; }
 .psw:hover .pkey { background: var(--key); }
 .psw:active .pkey { transform: translateY(1px); box-shadow: 0 1px 0 #000; }
 .psw:focus-visible { outline: 2px solid #ffb54a; outline-offset: 2px; border-radius: 3px; }
@@ -66,3 +66,23 @@
   .p-j-pro .psec { grid-area: auto !important; }
 }
 @media (pointer: coarse) { .psw { min-width: 44px; min-height: 48px; } }
+/* LIVEnPERF's own engines (js/panels-own.js) */
+.p-analog { --face: #1c1b1a; --face2: #121110; --side: #2a2016; --side2: #4a3622; --th: #ffb54a; --tt: #1a1206; --key: #8a6a3a; }
+.p-supersaw { --face: #23304a; --face2: #161f33; --side: #0d1320; --side2: #31415f; --th: #b9c7de; --tt: #0f1728; --cap: #dfe7f3; --key: #7f93b5; --led: #ff4d6a; }
+.p-acid { --face: #c9cbcc; --face2: #a9acae; --side: #6f7274; --side2: #d9dbdc; --th: #3a3c3e; --tt: #f2f3f3; --ink: #1c1d1e; --cap: #2a2b2d; --val: #7a1010; --key: #5a5c5f; }
+.p-strings { --face: #3a2415; --face2: #28180d; --side: #6e4524; --side2: #94623a; --th: #e6d2a8; --tt: #2a1a0c; --cap: #f0e4c8; --key: #c9a86a; }
+.p-tine { --face: #1a1a1c; --face2: #0f0f10; --side: #8d9094; --side2: #c9ccd0; --th: #c9ccd0; --tt: #17181a; --cap: #d6d8db; --key: #8d9094; --led: #ff3b30; }
+.p-clav { --face: #2b1d14; --face2: #1a110b; --side: #7d4a22; --side2: #a86a35; --th: #d9822b; --tt: #1a0f05; --cap: #e9dcc4; --key: #efe6d2; }
+.p-reed { --face: #5c1118; --face2: #3c0a0f; --side: #d8d2c4; --side2: #fffaf0; --th: #efe6d2; --tt: #4a0d12; --ink: #ffeede; --cap: #f4ead4; --key: #f4ead4; --led: #ffd24a; }
+.p-wave { --face: #1c3f73; --face2: #122b52; --side: #0b1b36; --side2: #2a5594; --th: #e8eef8; --tt: #12305c; --cap: #e33b3b; --key: #6f93c9; --led: #ffcf3a; }
+.p-la { --face: #22262b; --face2: #15181c; --side: #0b0d0f; --side2: #343a41; --th: #38b6a8; --tt: #04201c; --cap: #aeb6bf; --key: #5d6a76; --led: #4ae0ff; }
+.p-phys { --face: #2a2e22; --face2: #1b1e15; --side: #8a6a3e; --side2: #b38c55; --th: #a9bf6a; --tt: #161a0a; --cap: #d9c9a0; --key: #8a7a52; --led: #c9ff4a; }
+.p-voice { --face: #33203a; --face2: #211426; --side: #160d1a; --side2: #4b3055; --th: #e08bc0; --tt: #2a0d20; --cap: #ecd6e6; --key: #9a6a92; --led: #ff7ad0; }
+.p-noise { --face: #1b1d20; --face2: #101113; --side: #000; --side2: #2c2f34; --th: #8f98a3; --tt: #0e1013; --cap: #e4e7ea; --key: #5c636b; --led: #fff; }
+.p-sample { --face: #d9d2c0; --face2: #bfb7a3; --side: #8a8370; --side2: #ece6d6; --th: #4a5a6e; --tt: #f4f7fb; --ink: #23211b; --cap: #3a3d42; --val: #8a2a10; --key: #6e7a88; }
+.p-slice { --face: #2f3236; --face2: #1f2124; --side: #14161a; --side2: #474b52; --th: #e0b23a; --tt: #1f1703; --cap: #cfd3d8; --key: #7b828b; --led: #ff5a3a; }
+.p-acid .pkm path, .p-sample .pkm path { stroke: #3a3a38; } .p-acid .pkp { stroke: #fff; } .p-acid .pwv path { stroke: #1c1d1e; }
+.p-acid .psec, .p-sample .psec { border-color: #00000040; }
+.panel .pcell .vcval { color: var(--val); }
+.ptabs .psw { min-width: 46px; }
+.p-reed .ptabs .psw .pkey, .p-clav .ptabs .psw .pkey, .p-wave .ptabs .psw .pkey, .p-la .ptabs .psw .pkey { background: linear-gradient(var(--key), color-mix(in srgb, var(--key) 65%, #000)); }

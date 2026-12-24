@@ -3,6 +3,8 @@
 // An engine's panel drawn as the original instrument's: its sections where the player's hands know them, knobs with their marks and
 // switches with their lamp. No maker's name nor logo. The values are the ones of the cells (soundEditor): here only how they are shown.
 import * as VZ from "./viz.js";
+import { OWN_PANELS } from "./panels-own.js";
+export { ownWord } from "./panels-own.js";
 
 const NS = "http://www.w3.org/2000/svg", R = 270, polar = (a, r) => { const t = ((a - 90) * Math.PI) / 180; return `${(32 + r * Math.cos(t)).toFixed(1)} ${(32 + r * Math.sin(t)).toFixed(1)}`; };
 const MARKS = Array.from({ length: 11 }, (_, i) => { const a = -R / 2 + (R * i) / 10; return `<path d="M${polar(a, 24)} L${polar(a, i % 5 ? 27 : 30)}"/>`; }).join("");
@@ -75,6 +77,7 @@ export const PANELS = {
   "J-DX7": { skin: "f", rows: [
     [S("ALGORITHM", 4, [["SELECT", 64, "k"], ["FEEDBACK", 65, "k"]]), S("OPERATOR ON / OFF", 7, [{ ops: 84 }]), S("LFO", 9, [{ pick: 10, n: WV }, ["SPEED", 9], ["DELAY", 12], ["PITCH", 13], ["AMP", 16]])],
     [S("MODULATORS", 7, [["LEVEL", 66], ["TIME", 68], ["VELOCITY", 69], ["TIMBRE", 14]]), S("OSCILLATOR", 4, [["RATIO", 67], ["DETUNE", 70], ["PITCH EG", 15]]), S("ENVELOPE", 6, ADSR(1)), S("PORTA", 1.8, [["TIME", 38]])]] },
+  ...OWN_PANELS,
 };
 const sections = (e) => (Array.isArray(PANELS[e]) ? PANELS[e] : PANELS[e].rows.flat());
 // the values (ids) a panel already shows, for what is left below it; dials: js/jpro27.js's, SHAPE is LFO > WAVE's too. (TRANS stays in the header)
