@@ -66,11 +66,11 @@ static const char *const N_SLCR[] = {"OFF", "GATE", "REPT"};   /* SL_OFF .. SL_S
 static const char *const N_SLDIV[] = {"1/8", "1/16", "1/32", "8T", "16T", "32T"};   /* SL_DEN */
 static const char *const N_CHORD[] = {"OFF", "TRIAD", "7TH", "9TH", "SUS4", "POWER"};   /* seq.c CHORD_DEG */
 static const char *const N_ROLL[] = {"1/8", "1/16", "1/32", "32T", "1/64"};   /* seq.c ROLL_DEN */
-static const char *const N_ENGNAME[] = {"ANALOG", "-", "J-CZ1", "CHIP", "SAMPLE", "VOICE", "-", "J-B3", "-",   /* (LIVEnPERF 1.1:
+static const char *const N_ENGNAME[] = {"ANALOG", "-", "J-CZ1", LNP_CHIP ? "CHIP" : "-" /* (2.7: retired) */, "SAMPLE", "VOICE", "-", "J-B3", "-",   /* (LIVEnPERF 1.1:
                                         * DIGITAL, TRIO, GRAIN retired; LOFI + TRIO = CHIP) */
                                         "J-DX7", "PHYS", "NOISE", "J-MINI",   /* (LIVEnPERF 1.1) */
                                         "J-PRO", "J-106", "ACID", "STRINGS", "TINE", "CLAV",
-                                        "OPS4",   /* (LIVEnPERF after 1.2.3) */
+                                        LNP_OPS4 ? "OPS4" : "-",   /* (LIVEnPERF after 1.2.3; 2.7: retired) */
 #if FELUCCA_SLICE
                                              "SLICE",
 #else

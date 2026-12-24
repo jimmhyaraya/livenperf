@@ -103,7 +103,8 @@ int main(void)
         bad += ENG_ORDER[k] == ENGI_CHIP || ENG_ORDER[k] == ENGI_TRIO || ENG_ORDER[k] == ENGI_OPS4;
     for (i = 0; i < bank_n; i++)
         bad += ENG_HIDDEN(BANK[bank_list[i]].e);
-    CHECK(!bad, "CHIP in no list: the engines' order, ALL PRESETS");
+    CHECK(!bad && !strcmp(N_ENGNAME[ENGI_CHIP], "-") && !strcmp(N_ENGNAME[ENGI_TRIO], "-") && !strcmp(N_ENGNAME[ENGI_OPS4], "-"),
+          "CHIP and OPS4 in no list: the engines' order, ALL PRESETS, the names");
     for (e = 0, bad = 0; e < NENGINES; e++)
         bad += ENG_HIDDEN(eng_live(e));
     CHECK(!bad && eng_live(ENGI_CHIP) == 0u && eng_live(ENGI_TRIO) == 0u, "eng_live: CHIP's and TRIO's go to ANALOG");
