@@ -120,7 +120,7 @@ static const yei_opt_t ydx_opt[] = {{"RANGE", {"RNG 32'", "RNG 16'", "RNG 8'", "
 /* (UX) the knob pages in the order of the original panel, eight round knobs: sections and names */
 static const yei_psec_t YDX_KS_0[] = {{"ALGORITHM", 0, 1}, {"OSCILLATOR", 2, 3}, {"MODULATORS", 4, 6}, {"PORTA", 7, 7}, {0}};
 static const yei_psec_t YDX_KS_1[] = {{"LFO", 0, 4}, {"EXTRA", 5, 7}, {0}};
-static const yei_psec_t YDX_KS_FX[] = {{"TEMPO", 0, 0}, {"REVERB", 1, 2}, {"DELAY", 3, 5}, {"PRESET", 6, 7}, {0}};
+static const yei_psec_t YDX_KS_FX[] = {{"TEMPO", 0, 0}, {"REVERB", 1, 2}, {"DELAY", 3, 5}, {"OUTPUT", 6, 7}, {0}};
 static const char *const YDX_DIAL[YEI_NPG][8] = {
     {"NUM", "FEEDBK", "RATIO", "DETUNE", "LEVEL", "TIME", "VELOC", "TIME"},
     {"SPEED", "DELAY", "PITCH", "AMP", "TIMBRE", "UNISON", "SPREAD", "TUNE"},

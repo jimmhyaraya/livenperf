@@ -168,7 +168,7 @@ static const yei_opt_t yj8_opt[] = {{"RANGE", {"RNG 16'", "RNG 8'", "RNG 4'", "R
 /* (UX) the knob pages in the order of the original panel, eight round knobs: sections and names */
 static const yei_psec_t YJ8_KS_0[] = {{"LFO", 0, 0}, {"VCO MODULATOR", 1, 3}, {"VCO-1", 4, 4}, {"VCO-2", 5, 6}, {"MIX", 7, 7}, {0}};
 static const yei_psec_t YJ8_KS_1[] = {{"HPF", 0, 0}, {"VCF", 1, 3}, {"ENV-1", 4, 7}, {0}};
-static const yei_psec_t YJ8_KS_FX[] = {{"TEMPO", 0, 0}, {"REVERB", 1, 2}, {"DELAY", 3, 5}, {"PRESET", 6, 7}, {0}};
+static const yei_psec_t YJ8_KS_FX[] = {{"TEMPO", 0, 0}, {"REVERB", 1, 2}, {"DELAY", 3, 5}, {"OUTPUT", 6, 7}, {0}};
 static const char *const YJ8_DIAL[YEI_NPG][8] = {
     {"RATE", "LFO", "ENV", "WIDTH", "X-MOD", "TUNE", "FINE", "1 - 2"},
     {"HPF", "CUTOFF", "RESO", "ENV", "ATTACK", "DECAY", "SUST", "RELEASE"},

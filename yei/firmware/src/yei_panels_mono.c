@@ -205,7 +205,7 @@ static const yei_psec_t YM_KS_0[] = {{"CONTROLLERS", 0, 2}, {"LFO", 3, 3}, {"WHE
 static const yei_psec_t YM_KS_1[] = {{"OSC-1", 0, 1}, {"OSC-2", 2, 3}, {"OSC-2", 4, 4}, {"OSC-3", 5, 7}, {0}};
 static const yei_psec_t YM_KS_2[] = {{"MIXER", 0, 3}, {"EXTRA", 4, 5}, {0}};
 static const yei_psec_t YM_KS_3[] = {{"FILTER", 0, 2}, {"FILTER CONTOUR", 4, 6}, {0}};
-static const yei_psec_t YM_KS_FX[] = {{"TEMPO", 0, 0}, {"REVERB", 1, 2}, {"DELAY", 3, 5}, {"PRESET", 6, 7}, {0}};
+static const yei_psec_t YM_KS_FX[] = {{"TEMPO", 0, 0}, {"REVERB", 1, 2}, {"DELAY", 3, 5}, {"OUTPUT", 6, 7}, {0}};
 static const char *const YM_DIAL[YEI_NPG][8] = {
     {"TUNE", "GLIDE", "MOD MIX", "RATE", "MOD"},
     {"RANGE", "WAVE", "RANGE", "FREQ", "WAVE", "RANGE", "FREQ", "WAVE"},

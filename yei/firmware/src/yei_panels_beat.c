@@ -80,7 +80,7 @@ static void ybeat_seq(int which, int held)
 /* (UX) the knob pages in the order of the original panel, eight round knobs: sections and names */
 static const yei_psec_t YBEAT_KS_0[] = {{"KIT", 0, 3}, {"SOUND", 4, 7}, {0}};
 static const yei_psec_t YBEAT_KS_1[] = {{"LEVEL", 0, 7}, {0}};
-static const yei_psec_t YBEAT_KS_FX[] = {{"TEMPO", 0, 0}, {"REVERB", 1, 2}, {"DELAY", 3, 5}, {"PRESET", 6, 7}, {0}};
+static const yei_psec_t YBEAT_KS_FX[] = {{"TEMPO", 0, 0}, {"REVERB", 1, 2}, {"DELAY", 3, 5}, {"OUTPUT", 6, 7}, {0}};
 static const char *const YBEAT_DIAL[YEI_NPG][8] = {
     {"KIT", "TUNE", "TONE", "DECAY", "SNAP", "ACCENT", "KICK", "DRIVE"},
     {"KICK", "SNARE", "CLAP", "HAT CL", "HAT OP", "TOM", "RIM", "BELL"},

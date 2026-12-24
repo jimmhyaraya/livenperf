@@ -98,7 +98,7 @@ static const yei_opt_t ycz_opt[] = {{"RANGE", {"RNG 32'", "RNG 16'", "RNG 8'", "
 /* (UX) the knob pages in the order of the original panel, eight round knobs: sections and names */
 static const yei_psec_t YCZ_KS_0[] = {{"PORTA", 0, 0}, {"VIBRATO", 1, 3}, {"LINE 1", 4, 4}, {"DCW", 5, 7}, {0}};
 static const yei_psec_t YCZ_KS_1[] = {{"DCW ENVELOPE", 0, 3}, {"LINE 2", 4, 7}, {0}};
-static const yei_psec_t YCZ_KS_FX[] = {{"TEMPO", 0, 0}, {"REVERB", 1, 2}, {"DELAY", 3, 5}, {"PRESET", 6, 7}, {0}};
+static const yei_psec_t YCZ_KS_FX[] = {{"TEMPO", 0, 0}, {"REVERB", 1, 2}, {"DELAY", 3, 5}, {"OUTPUT", 6, 7}, {0}};
 static const char *const YCZ_DIAL[YEI_NPG][8] = {
     {"TIME", "RATE", "DELAY", "DEPTH", "WAVE 2", "DEPTH", "ENV", "KEY"},
     {"ATTACK", "DECAY", "SUST", "RELEASE", "DETUNE", "WAVE", "PITCH", "LEVEL"},

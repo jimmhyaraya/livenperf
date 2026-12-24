@@ -1,6 +1,8 @@
 # Changelog
 
 ## Next 
+
+- (0.7.8) The FX page's last section, DRIVE and LEVEL, is titled OUTPUT (it was PRESET) on the eleven synths (JJ, UX).
 - (0.7.7) J-PRO Delayed Harmonic, by ear on a third page and measured against the video: A 39 semitones over B, B a triangle alone, a narrower pulse and CUTOFF 6.1; its level set again.
 - (0.7.7) J-PRO, by ear on a second listening page: Electric Piano with FILTER ENV AMT 0 and CUTOFF 3.4, Noise Sweep with CUTOFF 5.8 and POLY-MOD OSC B 10; their levels set again.
 - (0.7.7) J-PRO engine: on the original's programs POLY-MOD FILT ENV now pushes A's pulse width far past its end, as measured on the original (Delayed Harmonic: the harmonic comes in half a second late; Release-Repeat changes with it). Amounts under about 4 sound as before. The law between the two measured points is an estimate.

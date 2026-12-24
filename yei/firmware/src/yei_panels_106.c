@@ -134,7 +134,7 @@ static const yei_psec_t J6_PSEC[] = {{"POLY", 0, 1}, {"DCO", 2, 7}, {"VCF", 8, 8
 /* (UX) the knob pages in the order of the original panel, eight round knobs: sections and names */
 static const yei_psec_t J6_KS_0[] = {{"LFO", 0, 1}, {"DCO", 2, 6}, {"PORTA", 7, 7}, {0}};
 static const yei_psec_t J6_KS_1[] = {{"HPF", 0, 0}, {"VCF", 1, 5}, {0}};
-static const yei_psec_t J6_KS_FX[] = {{"TEMPO", 0, 0}, {"REVERB", 1, 2}, {"DELAY", 3, 5}, {"PRESET", 6, 7}, {0}};
+static const yei_psec_t J6_KS_FX[] = {{"TEMPO", 0, 0}, {"REVERB", 1, 2}, {"DELAY", 3, 5}, {"OUTPUT", 6, 7}, {0}};
 static const char *const J6_DIAL[YEI_NPG][8] = {
     {"RATE", "DELAY", "LFO", "PWM", "SUB", "NOISE", "TUNE", "TIME"},
     {"HPF", "FREQ", "RESO", "ENV", "LFO", "KYBD", 0, 0},

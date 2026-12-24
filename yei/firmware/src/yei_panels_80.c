@@ -145,7 +145,7 @@ static const yei_opt_t y80_opt[] = {{"RANGE", {"RNG 32'", "RNG 16'", "RNG 8'", "
 /* (UX) the knob pages in the order of the original panel, eight round knobs: sections and names */
 static const yei_psec_t Y80_KS_0[] = {{"PORTA", 0, 0}, {"PITCH II", 1, 1}, {"SUB OSC", 2, 4}, {"VCO", 5, 6}, {"VCF", 7, 7}, {0}};
 static const yei_psec_t Y80_KS_1[] = {{"VCF", 0, 0}, {"VCF ENV", 1, 4}, {"VCA", 5, 5}, {"MIX", 6, 6}, {"OVERALL", 7, 7}, {0}};
-static const yei_psec_t Y80_KS_FX[] = {{"TEMPO", 0, 0}, {"REVERB", 1, 2}, {"DELAY", 3, 5}, {"PRESET", 6, 7}, {0}};
+static const yei_psec_t Y80_KS_FX[] = {{"TEMPO", 0, 0}, {"REVERB", 1, 2}, {"DELAY", 3, 5}, {"OUTPUT", 6, 7}, {0}};
 static const char *const Y80_DIAL[YEI_NPG][8] = {
     {"TIME", "DETUNE", "SPEED", "VCO", "VCF", "PWM", "WIDTH", "HPF"},
     {"RESO", "INITIAL", "ATT LVL", "ATTACK", "DECAY", "SINE", "I - II", "BRILL"},

@@ -111,7 +111,7 @@ static const yei_opt_t ycb_opt[] = {{"RANGE", {"RNG 32'", "RNG 16'", "RNG 8'", "
 /* (UX) the knob pages in the order of the original panel, eight round knobs: sections and names */
 static const yei_psec_t YCB_KS_0[] = {{"VIBRATO", 0, 3}, {"EXTRA", 4, 7}, {0}};
 static const yei_psec_t YCB_KS_1[] = {{"VOICES", 0, 3}, {"PERCUSSION", 4, 5}, {0}};
-static const yei_psec_t YCB_KS_FX[] = {{"TEMPO", 0, 0}, {"REVERB", 1, 2}, {"DELAY", 3, 5}, {"PRESET", 6, 7}, {0}};
+static const yei_psec_t YCB_KS_FX[] = {{"TEMPO", 0, 0}, {"REVERB", 1, 2}, {"DELAY", 3, 5}, {"OUTPUT", 6, 7}, {0}};
 static const char *const YCB_DIAL[YEI_NPG][8] = {
     {"DEPTH", "RATE", "WAVE", "DELAY", "TUNE", "GLIDE", "TREM", "SPREAD"},
     {"SUB", "BODY", "TOP", "DRIVE", "TYPE", "CLICK", 0, 0},
