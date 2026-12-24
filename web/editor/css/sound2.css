@@ -324,7 +324,7 @@ body.editing .sed .vc, body.editing .sed fieldset.pg .ctls > label.f { min-heigh
 .sed .sedstrip .scells > .vc, .sed .sedstrip .scells > label.f { flex: 0 0 auto; width: 84px; min-height: 40px; padding: 2px 5px; gap: 1px; border-radius: 6px; }
 .sed .sedstrip .vcval, .sed .sedstrip .scells > label.f select { font: 16px/1.1 LNP, ui-monospace, monospace; }
 .sed .sedstrip .vcbar { height: 3px; }
-.sed .sedstrip .vclab { font-size: 16px; }
+.sed .sedstrip .vclab { font-size: 16px; white-space: normal; line-height: 1.05; }
 .kbfold { margin: 0 0 4px; }
 /* 1280x800 without scrolling: tighter frame, the footer steps aside, back button on the name's line */
 body.editing .foot { display: none; }
@@ -468,6 +468,8 @@ button.star .ic { width: 15px; height: 15px; }
 /* (2.6) J-DX7: PATCH says its voice's name, whole: smaller, on two lines where it must */
 .sed .vc-txt .vcval, body.editing .sed .vc-txt .vcval { font: 16px/1.1 LNP, ui-monospace, monospace; white-space: normal; min-height: 30px; }
 /* (2.6) J-DX7: the six operators on and off, one cell */
+/* (2.7) J-PRO: a group of the original's switches in one cell, each lit or not */
+.sed .jpsw { cursor: default; } .sed .jpsw .opb { font-size: 14px; white-space: nowrap; }
 .sed .opsw { cursor: default; min-width: 236px; }
 .sed .opbs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
 .sed .opb { min-width: 0; min-height: 32px; padding: 0; font: 16px/1 LNP, ui-monospace, monospace; border-radius: 6px; border: 1px solid #33291d; background: #0a0806; color: #8a6a3a; }
