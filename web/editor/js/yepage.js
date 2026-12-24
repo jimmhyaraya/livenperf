@@ -1,0 +1,123 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 ARAMAR SpA
+// The page of a unit with the Yei Edition (YE): it opens on a synth's panel. A row of synths, the presets of the one chosen in the unit's
+// order, and the same sound editor as LIVEnPERF's (app.js soundEditor) over js/yeunit.js. Nothing is saved on the unit but by Save.
+import { YeUnit, YeSound, SYNTHS, FAV, NFAV, isYei, yeiVersion } from "./yeunit.js";
+import * as Y from "./ye.js";
+export { isYei, yeiVersion };
+
+const COLORS = { "J-106": "#ff6e14", "J-MINI": "#c98a4b", "J-PRO": "#f2c94c", "J-FISA": "#e05252", "J-C80": "#d0627f", "J-CZ1": "#00d2d2", "J-B3": "#ff8c1e", "J-8": "#ff5050", "J-OBX": "#9696ff", "J-DX7": "#50ffb4", "J-BEAT": "#ff2d8c", "J-FAV": "#e8e8ea" };
+// the notes of a sound that goes to the other edition (js/ye.js) that change how it sounds there; "waits" and "chord" move with it
+const QUIET = new Set(["near", "waits"]);
+
+// c: {h, T, sq, say, sayK, sayErr, render, download, fileSafe, editor(s), open(s), sed(), openDemo, busy(b)}
+export async function yePage(c, dev) {
+  const { h, T, sq, say, sayK, render } = c;
+  const unit = await new YeUnit(dev).open(), se = await YeSound.make(unit, await c.openDemo());
+  let synth = "J-PRO", find = "", inbox = [], moved = null;
+  const song = { slot: "YE", used: true, np: 72, ref: null, pat: [[]] };
+  const dirty = () => { const x = c.sed(); return !!x && (x.d.name !== x.snap.name || x.d.at == null || x.d.base !== x.snap.base && JSON.stringify(x.d.base.r) !== JSON.stringify(x.snap.base.r) || x.d.p.some((v, i) => v !== x.snap.p[i])); };
+  const leave = () => !dirty() || confirm(T("yeLeave", { name: c.sed().d.name }));
+  const label = (p) => (p == null ? "" : `${p >= FAV && p < FAV + NFAV ? "J-FAV" : unit.synthAt(p)} ${unit.numOf(p) ?? ""}`);
+  const freeFav = () => { for (let k = 0; k < NFAV; k++) if (!unit.fav.has(FAV + k)) return FAV + k; return -1; };
+
+  const show = (d, at) => { d.at = at; synth = at != null && at >= FAV && at < FAV + NFAV ? "J-FAV" : se.info.engines[d.engine]; song.snd = [d]; return c.open(song, se); };
+  // the preset on the unit and here. keep: it is what the unit plays now, maybe edited there
+  const open = (p, keep) => sq(async () => { if (!unit.opens(p)) { sayK(unit.synthAt(p) === "J-BEAT" ? "yeBeat" : "yeNoOpen", null, "warn"); return; } await show(await se.openPreset(p, keep), p); if (keep && c.sed()) c.sed().snap.name = c.sed().d.name; });
+  const pick = (p) => { if (!leave()) return; open(p); };
+  function goSynth(s) {
+    if (s === synth && c.sed()) return; find = ""; const l = unit.list(s).filter((p) => unit.opens(p));
+    if (!l.length) { if (s !== "J-BEAT" && !leave()) return; synth = s; if (s === "J-FAV" || s === "J-BEAT") { sq(async () => { await c.close(); render(); }); } return; }
+    if (leave()) open(l[0]);
+  }
+  // a sound of a file: it plays on the unit, and Save puts it in J-FAV's first free place (nothing of the unit's is replaced)
+  const bring = (f) => {
+    if (!leave()) return;
+    sq(async () => {
+      const s = Y.SYNTHS[f.engine], base = unit.list(f.engine).find((p) => unit.opens(p)); await unit.read(base);
+      const { notes, ...o } = Y.yeOfFile(f); if (s.voice) o.p[110] = o.voice ? await unit.voiceNo(o.voice) : 0;
+      const d = se.shown({ at: null, tail: null, ...o }); d.base.file = f; await unit.play(await se.record(d)); await show(d, null); said("yeBrought", f.name, notes);
+    });
+  };
+
+  // ---- what changes on the other side, in words
+  const why = (n) => { const k = "yeN_" + n.why; return `${n.what}: ${T(k) === k ? T("yeN_most") : T(k)}`; };
+  const heard = (notes) => { const seen = new Set(); return notes.filter((n) => !QUIET.has(n.why) && !(n.why === "law0") && !seen.has(n.what) && seen.add(n.what)); };
+  const said = (k, name, notes) => { const l = heard(notes); say(T(k, { name }) + " " + (l.length ? T("yeDiffer", { list: l.slice(0, 4).map(why).join("; ") + (l.length > 4 ? "…" : "") }) : T("yeSameVal")), l.length ? "warn" : "ok"); };
+  // the sound open, as LIVEnPERF's editor takes it
+  async function lnpFile(d) { const r = await se.record(d), f = Y.fileFromYe(r), back = d.base.file && d.base.file.ye && d.base.file.ye.home === "lnp" ? Y.lnpOfYe(r, d.base.file) : null; if (back) { f.p = back.p.slice(0, 72); f.x = back.p.slice(72); f.notes = back.notes; if (back.attach) f.attach = back.attach; } return f; }
+  const give = (d) => sq(async () => { const { notes, ...f } = await lnpFile(d); c.download(JSON.stringify(Y.FILE([f]), null, 1), `${c.fileSafe(d.name)}.lnpsound`, "application/json"); said("yeGave", d.name, notes); });
+
+  async function openFile(file) {
+    let f; try { f = JSON.parse(await file.text()); } catch { f = null; }
+    if (!f || f.format !== "livenperf-sound" || !Array.isArray(f.sounds)) { sayK("badSound", null, "err"); return; }
+    const good = f.sounds.filter((x) => x && Y.SYNTHS[x.engine] && Array.isArray(x.p) && x.p.length === 72 && [...x.p, ...(x.x || [])].every(Number.isInteger) && (!x.x || x.x.length === 24)).map((x) => ({ ...x, x: x.x || new Array(24).fill(0) })), no = f.sounds.filter((x) => !(x && Y.SYNTHS[x.engine]));
+    if (no.length) say(T("yeOnlyLnp", { list: [...new Set(no.map((x) => (x && x.kind === 2 ? "DRUM" : (x && x.engine) || "?")))].join(", ") }), "warn");
+    inbox = good; if (good.length === 1) { inbox = []; bring(good[0]); } else render();
+  }
+
+  // ---- saving
+  const save = (to) => sq(async () => {
+    const x = c.sed(); if (!x) return; const d = x.d, name = (d.name || "").trim() || unit.factory(d.at) || "SOUND"; let p = to ?? d.at;
+    if (p == null) p = freeFav(); if (p < 0) { sayK("yeFavFull", null, "err"); return; }
+    d.name = name; const o = await se.record(d);
+    try { await unit.write(p, o); } catch (e) { c.sayErr(e); return; }
+    d.at = p; if (p >= FAV && p < FAV + NFAV) synth = "J-FAV"; x.snap = structuredClone(d); x.edited && x.edited.clear(); say(T("yeSaved", { name, at: label(p) }), "ok"); render();
+  });
+  const factory = (p) => { if (!confirm(T("yeFactoryQ", { name: unit.nameOf(p), f: unit.factory(p) }))) return; sq(async () => { await unit.reset(p); await show(await se.openPreset(p), p); sayK("yeFactoryOk", null, "ok"); }); };
+
+  // ---- the header over the panel
+  function head(d, revert) {
+    const p = d.at, l = p == null ? [] : unit.list(synth).filter((q) => unit.opens(q)), i = l.indexOf(p), fav = p != null && p >= FAV && p < FAV + NFAV;
+    const step = (k) => h("button", { class: "small", disabled: i < 0 || !l[i + k], "aria-label": T(k < 0 ? "yePrev" : "yeNext"), title: T(k < 0 ? "yePrev" : "yeNext"), onclick: () => pick(l[i + k]) }, k < 0 ? "<" : ">");
+    const notes = heard(d.base.f.notes), eng = se.info.engines[d.engine], v = eng === "J-DX7" ? se.voice(d) : 0;
+    return h("header", { class: "sedhead yehead" }, h("div", { class: "sedid" }, h("h3", { class: "crumb" }, step(-1), step(1), " ", p == null ? T("yeFromFile") : label(p), unit.edited.has(p) ? h("span", { class: "chip" }, T("yeEdited")) : null),
+      h("input", { type: "text", class: "sedname", "aria-label": T("name"), maxLength: 12, value: d.name, oninput: (e) => { d.name = e.target.value.replace(/[^\x20-\x7e]/g, ""); }, onchange: (e) => { e.target.value = d.name; } }),
+      h("div", { class: "chips" }, h("span", { class: "chip eng" }, eng),
+        eng === "J-DX7" ? h("select", { class: "chipsel pre", "aria-label": T("yeVoice_"), onchange: (e) => { const k = +e.target.value; sq(async () => { const n = d.name; await se.setVoice(d, k); d.name = n; render(); }); } }, v >= 64 ? h("option", { value: 64, selected: true }, T("yeOwnVoice")) : null, unit.names[15].map((n, k) => h("option", { value: k, selected: k === v }, `${k + 1} ${n}`))) : null,
+        h("span", { class: "chip" + (notes.length ? " yediff" : ""), title: notes.length ? notes.map(why).join("\n") : T("yeSameVal") }, T(notes.length ? "yeLnpN" : "yeLnp0", { n: notes.length })))),
+      h("div", { class: "sedact" }, h("button", { class: "small", onclick: revert }, T("revert")),
+        !fav && unit.edited.has(p) ? h("button", { class: "small", onclick: () => factory(p) }, T("yeFactory")) : null,
+        h("button", { class: "small", title: T("yeGiveT"), onclick: () => give(d) }, T("yeGive")),
+        p != null && !fav ? h("button", { class: "small", title: T("yeToFavT"), onclick: () => save(freeFav()) }, T("yeToFav")) : null,
+        h("button", { class: "small primary", onclick: () => save() }, p == null ? T("yeSaveFav") : T("yeSave"))));
+  }
+
+  // ---- the presets of the synth, in the unit's order
+  function shift(p, before) { const l = moved || (moved = unit.order.slice()), a = l.indexOf(p); l.splice(a, 1); l.splice(l.indexOf(before), 0, p); unit.order = l; render(); }
+  function list() {
+    const at = c.sed() ? c.sed().d.at : null, q = find.trim().toUpperCase(), l = unit.list(synth), rows = l.filter((p) => !q || unit.nameOf(p).toUpperCase().includes(q) || String(unit.numOf(p)) === q); let drag = null;
+    return h("aside", { class: "yelist" }, h("input", { type: "search", placeholder: T("yeFind"), "aria-label": T("yeFind"), value: find, oninput: (e) => { find = e.target.value; const n = list(); e.target.closest(".yelist").querySelector("ol").replaceWith(n.querySelector("ol")); } }),
+      h("ol", { class: "tablewrap" }, rows.map((p) => h("li", { class: (p === at ? "on" : "") + (unit.opens(p) ? "" : " off"), draggable: synth !== "J-FAV" && !q, ondragstart: () => { drag = p; }, ondragover: (e) => { if (drag != null) e.preventDefault(); }, ondrop: (e) => { e.preventDefault(); if (drag != null && drag !== p) shift(drag, p); } },
+        h("button", { type: "button", "aria-current": p === at ? "true" : null, onclick: () => pick(p) }, h("span", { class: "n" }, String(unit.numOf(p))), " ", unit.nameOf(p), unit.edited.has(p) ? h("i", { title: T("yeEdited") }, "*") : null)))),
+      l.length ? null : h("p", { class: "note" }, T(synth === "J-FAV" ? "yeFavNone" : "yeNoOpen")),
+      at != null && synth !== "J-FAV" && !q ? h("div", { class: "row" }, h("button", { class: "small", disabled: l[0] === at, onclick: () => shift(at, l[l.indexOf(at) - 1]) }, T("yeUp")), h("button", { class: "small", disabled: l.at(-1) === at, onclick: () => shift(l[l.indexOf(at) + 1], at) }, T("yeDown"))) : null,
+      moved ? h("div", { class: "row" }, h("button", { class: "small primary", onclick: () => sq(async () => { await unit.writeOrder(moved); moved = null; sayK("yeOrderOk", null, "ok"); render(); }) }, T("yeOrderSave")), h("button", { class: "small ghost", onclick: () => sq(async () => { moved = null; await unit.readOrder(); render(); }) }, T("yeOrderNo"))) : null,
+      !moved && unit.custom ? h("button", { class: "small ghost", onclick: () => { if (confirm(T("yeOrderFacQ"))) sq(async () => { await unit.writeOrder([]); render(); }); } }, T("yeOrderFac")) : null,
+      h("label", { class: "btn small", title: T("yeOpenT") }, h("span", {}, T("yeOpen")), h("input", { type: "file", accept: ".lnpsound,.json,application/json", hidden: true, onchange: (e) => { if (e.target.files[0]) openFile(e.target.files[0]); e.target.value = ""; } })),
+      inbox.length ? h("div", { class: "yein" }, h("b", {}, T("yeInbox", { n: inbox.length })), inbox.map((f) => h("button", { class: "small", onclick: () => bring(f) }, `${f.engine} · ${f.name}`))) : null);
+  }
+  function view() {
+    const x = c.sed();
+    return [h("section", { class: "card yecard" }, h("div", { class: "yesyn", role: "group", "aria-label": T("yeSynths") }, [...SYNTHS, "J-FAV"].map((s) => h("button", { type: "button", class: s === synth ? "on" : "", style: `--s:${COLORS[s]}`, "aria-pressed": s === synth ? "true" : "false", onclick: () => goSynth(s) }, s))),
+      h("div", { class: "yebody" }, list(), h("div", { class: "yesed" }, x ? c.editor(song) : h("p", { class: "note yehint" }, T(synth === "J-BEAT" ? "yeBeat" : unit.can ? "yePickOne" : "yeOldFw")))))];
+  }
+
+  // ---- backup
+  let rest = null;
+  const stamp = () => new Date().toISOString().slice(0, 10);
+  const backup = () => sq(async () => { c.busy(true); try { await c.close(); const b = await unit.backup(); c.download(JSON.stringify(b, null, 1), `livenperf-yei-backup-${stamp()}.json`, "application/json"); say(T("yeBkOk", { n: b.edited.length + b.fav.length }) + (b.fav.concat(b.edited).some((q) => q.noVoice) ? " " + T("yeBkVoice") : ""), "ok"); } finally { c.busy(false); render(); } });
+  async function pickRestore(file) { let d; try { d = JSON.parse(await file.text()); unit.parseBackup(d); } catch (e) { rest = null; c.sayErr(e.key ? e : Object.assign(e, { key: "badFile" })); render(); return; } rest = { d, name: file.name, n: d.edited.length + (d.fav || []).length }; render(); }
+  const restore = (all) => sq(async () => { c.busy(true); try { await c.close(); const r = await unit.restore(rest.d, all); await unit.readOrder(); if (r.failed.length) say(T("yeRsSome", { n: r.ok, list: r.failed.slice(0, 5).join(", ") }), "err"); else say(T("yeRsOk", { n: r.ok }), "ok"); rest = null; } finally { c.busy(false); render(); } });
+  function backupTab() {
+    return [h("section", { class: "card" }, h("h2", {}, T("bkTitle")), h("p", {}, T("yeBkText", { n: unit.edited.size, f: unit.fav.size })), h("button", { class: "primary", onclick: backup }, T("bkBtn"))),
+      h("section", { class: "card" }, h("h2", {}, T("rsTitle")), h("p", {}, T("yeRsText")), h("label", { class: "btn ghost" }, h("span", {}, T("rsChoose")), h("input", { type: "file", accept: ".json,application/json", hidden: true, onchange: (e) => { if (e.target.files[0]) pickRestore(e.target.files[0]); e.target.value = ""; } })),
+        rest ? h("div", { class: "restore" }, h("p", { class: "note" }, T("rsFile", { name: rest.name, date: String(rest.d.created || "?").slice(0, 10), n: rest.n })), h("div", { class: "row" }, h("button", { class: "primary", onclick: () => restore(false) }, T("yeRsAdd")), h("button", { class: "ghost", onclick: () => { if (confirm(T("yeRsAllQ"))) restore(true); } }, T("yeRsAll")))) : null)];
+  }
+
+  // the first view: what the unit plays, when it can say so (its format 2); before, nothing is loaded over what is on it until a preset is chosen
+  function start() {
+    return sq(async () => { const n = await unit.now(); if (n && n.p != null && unit.opens(n.p)) { await show(await se.openPreset(n.p, true), n.p); if (n.changed) c.sed().d.touched = true; } else { const t = await unit.dump(), s = unit.synthName(t.engine); if (s) synth = s; render(); } });
+  }
+  return { info: se.info, unit, se, view, head, backupTab, start, dirty, list };
+}

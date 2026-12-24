@@ -8,7 +8,7 @@ import { makeMockDevice } from "./mock.js";
 
 export const hasWebMidi = () => typeof navigator !== "undefined" && !!navigator.requestMIDIAccess;
 // the FM-1's own names first; the generic USB names (what some systems call it) only when none of those answers
-const FM1_PORT = /fm-1|fm1|smk|m-vave|felucca|sloop|livenperf/i, GENERIC_PORT = /usb-midi|composite|sinco|clipper/i;
+const FM1_PORT = /fm-1|fm1|smk|m-vave|felucca|sloop|livenperf|yei/i, GENERIC_PORT = /usb-midi|composite|sinco|clipper/i;
 
 // the model and version the unit reports to the update handshake ("SMK-37 Pro_909"), as the installer reads it; null
 // when nothing answers (an older firmware, another port). Only that query is sent: it changes nothing on the unit

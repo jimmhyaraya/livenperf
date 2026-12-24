@@ -1,0 +1,24 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* the Yei Edition's page (js/yepage.js) */
+body.ye .headHelp, body.ye #bRead, body.ye #bSend, body.ye #bSave, body.ye label:has(> #fOpen), body.ye .top .acts > .hlp { display: none; }
+body.ye .tabs button:not([data-tab="ye"], [data-tab="backup"], [data-tab="help"]), body:not(.ye) .tabs button[data-tab="ye"] { display: none; }
+.yesyn { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.yesyn button { border-color: var(--s); color: var(--s); background: transparent; padding: 6px 12px; }
+.yesyn button.on { background: var(--s); color: #12100c; }
+.yebody { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 12px; align-items: start; }
+.yelist { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.yelist ol { list-style: none; margin: 0; padding: 0; max-height: 62vh; overflow: auto; border: 1px solid #33291d; border-radius: 8px; }
+.yelist li button { width: 100%; text-align: left; border: 0; border-radius: 0; background: transparent; padding: 5px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yelist li:nth-child(even) button { background: #ffffff08; }
+.yelist li.on button { background: #ffb54a; color: #1a1206; }
+.yelist li.off button { opacity: .5; }
+.yelist li .n { display: inline-block; min-width: 3ch; opacity: .65; }
+.yelist li i { color: #6FC2C9; font-style: normal; margin-left: 4px; }
+.yelist li.on i { color: inherit; }
+.yelist > input[type="search"] { flex: 0 0 auto; height: 32px; }
+.yein { display: flex; flex-direction: column; gap: 4px; }
+.yehead .crumb button { padding: 2px 10px; }
+.yehead .crumb .chip { margin-left: 6px; }
+.sedhead .chip.yediff { color: #ffc800; border-color: #ffc800; }
+.yehint { padding: 40px 12px; text-align: center; }
+@media (max-width: 860px) { .yebody { grid-template-columns: minmax(0, 1fr); } .yelist ol { max-height: 34vh; } }
