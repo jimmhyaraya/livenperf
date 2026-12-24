@@ -86,3 +86,7 @@
 .panel .pcell .vcval { color: var(--val); }
 .ptabs .psw { min-width: 46px; }
 .p-reed .ptabs .psw .pkey, .p-clav .ptabs .psw .pkey, .p-wave .ptabs .psw .pkey, .p-la .ptabs .psw .pkey { background: linear-gradient(var(--key), color-mix(in srgb, var(--key) 65%, #000)); }
+
+.pgap { width: 66px; flex: 0 0 66px; }
+.p-j-mini .prows { justify-content: flex-start; }
+@media (max-width: 860px) { .yesed .panel .pgap { width: 80px; flex: 0 0 80px; } }
