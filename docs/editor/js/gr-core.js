@@ -184,18 +184,18 @@ export function lfoAt(wave, ph, rnd = 0) {
     default: return sine(ph);
   }
 }
-export function lfoPicture(p, { bpm = 120, seconds = null, law: j = null } = {}) {
+export function lfoPicture(p, { bpm = 120, seconds = null, law: j = null, vals = {} } = {}) {
                                                   // (law, J-106: its own RATE; FADE is a DELAY there: silence, then up)
   const syncK = p[P.LSYNC] | 0, wave = clamp(p[P.LWAVE] | 0, 0, 4), uni = !!p[P.LPOL];
   const hz = syncK ? (24 / LSYNC_PULSES[clamp(syncK, 1, 10)]) * (bpm / 60) : j ? j.hz(p[P.LRATE]) : lfoHz(p[P.LRATE] | 0);
   const span = seconds || clamp(3 / hz, 0.25, 4);                             // (about three cycles, 0.25 .. 4 s)
   const [hold, fadeMs] = !p[P.LFADE] ? [0, 0] : j ? j.delay(p[P.LFADE]) : [0, timeMs(p[P.LFADE])], ph0 = ((p[P.LPHASE] | 0) & 127) / 128;
-  const N = 480, pts = [], env = [], rn = noise(7);
+  const N = 480, pts = [], env = [], rn = noise(7), mix = vals && vals.lfoMix;
   let cyc = -1, r = 0;
   for (let i = 0; i <= N; i++) {
     const tt = (i / N) * span, ph = ph0 + tt * hz, c = Math.floor(ph);
     if (c !== cyc) { cyc = c; r = rn(); }
-    let v = lfoAt(wave, ph, r);
+    let v = mix == null ? lfoAt(wave, ph, r) : [2, 1, 3].reduce((s, w, b) => s + (mix >> b & 1 ? lfoAt(w, ph, r) : 0), 0) / Math.max(1, (mix & 1) + (mix >> 1 & 1) + (mix >> 2 & 1));   // (vals.lfoMix: SAW, TRI, SQUARE summed, a bit each)
     if (uni) v = (v + 1) / 2;
     const f = fadeMs ? clamp((tt * 1000 - hold) / fadeMs, 0, 1) : 1;
     pts.push([i / N, uni ? 0.08 + v * f * 0.84 : 0.5 + v * f * 0.42]);
@@ -205,5 +205,5 @@ export function lfoPicture(p, { bpm = 120, seconds = null, law: j = null } = {})
   const lines = [];
   if (fadeMs) lines.push({ pts: env, ghost: true });
   lines.push({ pts, fill: uni ? "bottom" : undefined });
-  return { lines, label: `${LFO_WAVES[wave]} · ${rate}${uni ? " · UNI" : ""}${fadeMs ? (j ? " · DELAY" : " · FADE") : ""}`, grid: { cols: 8, rows: 4 }, marks: [] };
+  return { lines, label: `${mix == null ? LFO_WAVES[wave] : [2, 1, 3].filter((_, b) => mix >> b & 1).map((w) => LFO_WAVES[w]).join("+") || "OFF"} · ${rate}${uni ? " · UNI" : ""}${fadeMs ? (j ? " · DELAY" : " · FADE") : ""}`, grid: { cols: 8, rows: 4 }, marks: [] };
 }

@@ -16,14 +16,16 @@ import * as PG from "./patgrid.js";
 import * as BK from "./backup.js";
 import { KITS, kitSlots, kitLabel, isUserKit, kitList, kitNm, GM_AS } from "./kits.js";
 import { USER_KINDS } from "./soundfile.js";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, withoutNewer, newerLost, uLabel, mapByCount, upName, fit26, engineLabel, engineIndex, engineChoices, RETIRED, userNow, usersGone, NEAR_CHIP, NEAR_OPS4, is26u, hasOwn, cutP, recsFor, engineAt, oldName, ALIAS, presetChoices, OWN } from "./soundfile.js";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, withoutNewer, newerLost, uLabel, mapByCount, upName, fit26, engineLabel, engineIndex, engineChoices, RETIRED, userNow, usersGone, NEAR_CHIP, NEAR_OPS4, is26u, is27u, hasOwn, cutP, recsFor, engineAt, oldName, ALIAS, presetChoices, OWN } from "./soundfile.js";
 import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P, crc32, DeviceError } from "./proto.js";
 import * as EX from "./examples.js";
 import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js";
 import { FM6 } from "./fm6.js";
+import * as JP from "./jpro27.js";
 import { conv27, placeVoices, sameVoice, farName } from "./conv27.js";
 import { parseJuno, junoParams, junoLabel } from "./juno.js";
 const SMP_SLOTS = SMP_P.SLOTS;
+const P_FTYPE = 58;                 // (ANALOG's filter TYPE)
 const P_TRANS = 28;                 // (the sound's TRANS, semitones; core.h P_TRANS)
 import { SoundEditor, groupsFor } from "./sound.js";
 import * as VZ from "./viz.js";
@@ -50,7 +52,7 @@ import { LANG_STR } from "./i18n-lang.js";
 import { langCard } from "./langcard.js";
 for (const k of Object.keys(KIT_STR)) Object.assign(STR[k], KIT_STR[k], LANG_STR[k]);   // (the user drum kits' page, kept apart)
 
-export const EDITOR_VERSION = "0.40.0";
+export const EDITOR_VERSION = "0.40.1";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -1923,7 +1925,27 @@ function soundEditor(s) {
     for (const k of ids) { hp(el, k, { corner: true }); if (el.dataset.help) break; }
     return el;
   };
+  // (2.7) J-PRO as its panel: groups of the original's switches, dials over more than a value (jpro27.js); what each one moves goes to the unit value by value
+  const jp = eName === "J-PRO" && ownOn(d) && is27u(st.info);
+  const jpSet = (f) => { const p = d.p.slice(); f(p); let n = 0; p.forEach((v, i) => { if (v !== d.p[i]) { d.p[i] = v; live(i, v); n++; } }); if (n) redrawViz(sed); return n; };
+  const jpCell = ([key, label]) => {
+    const tip = (el, k) => el.classList.remove("vc-txt") || hp(el, "sed.jp." + k, { corner: true });
+    if (typeof key === "number") { const q = sed.desc[key]; return q && q.max > q.min ? tip(VZ.knob({ ...q, label, short: label, orig: sed.snap && sed.snap.p ? sed.snap.p[key] : undefined }, d.p[key], (x) => { d.p[key] = x; live(key, x); redrawViz(sed); }), key) : h("span", { class: "vcnone", "aria-hidden": "true" }); }
+    const dl = JP.DIAL[key], sw = JP.SW[key];
+    if (dl) return tip(VZ.knob({ min: 0, max: dl.max, names: [], label, short: label, def: dl.def, text: dl.text, orig: sed.snap && sed.snap.p ? dl.get(sed.snap.p) : undefined }, dl.get(d.p), (x) => jpSet((p) => dl.set(p, x))), key);
+    const m = sw.get(d.p), old = sw.old && sw.old(d.p);
+    return tip(h("div", { class: "vc jpsw", role: "group", "aria-label": label, "data-jp": key }, h("span", { class: "vclab" }, label + (old ? " " + old : "")), h("span", { class: "opbs", style: `grid-template-columns:repeat(${sw.n.length},1fr)` }, sw.n.map((n, i) => {
+      const on = !!(m >> i & 1), w = sw.n.length === 1 ? (old || (on ? "ON" : "OFF")) : n;
+      return h("button", { class: "opb" + (on ? " on" : ""), type: "button", "aria-pressed": on ? "true" : "false", title: `${label}: ${n} ${on ? "ON" : "OFF"}`, onclick: () => { if (jpSet((p) => sw.set(p, sw.get(p) ^ (1 << i)))) render(); } }, w);
+    }))), key);
+  };
   const ctl = (id, scc) => {
+    if (id && id.jp !== undefined) return id.jp ? jpCell(id.jp) : h("span", { class: "vcnone", "aria-hidden": "true" });
+    if (id === P_FTYPE && d.kind === 1 && d.engine !== 0) return null;   // (QW-27-06: the filter's TYPE is ANALOG's; no other engine reads it)
+    if (jp && id === 10) {                                 // (WAVE: the common one or, set by SHAPE, the switches': one cell says which)
+      const w = JP.lfoWord(d.p), q = sed.desc[id], cur = w ? w.wave ?? -1 : d.p[id];
+      return [cellHelp(selCell(fullLabel(q.label, scc, lang), [...(cur === -1 ? [[-1, w.word]] : []), ...q.names.map((n, i) => [q.min + i, n])], cur, (x) => { if (x >= 0 && jpSet((p) => JP.setWave(p, x))) render(); }), id)];
+    }
     if (id === P_AT && st.info.pe0 > P_AT) {               // AFTERTOUCH: one packed value, three fields
       const a = atUnpack(d.p[id]), put = (ch) => { const v = atPack({ ...atUnpack(d.p[id]), ...ch }); d.p[id] = v; live(id, v); };
       return [hp(selCell(T("atSens"), [[0, T("off")], ...Array.from({ length: 10 }, (_, i) => [i + 1, String(i + 1)])], a.sens, (v) => { put({ sens: v }); }), "sed.at.sens", { corner: true }),
@@ -2007,7 +2029,7 @@ function soundEditor(s) {
         const on = shown.includes(w.g.id);
         w.cv.style.display = on ? "" : "none";
         if (!on) return;
-        const r = GR.draw(w.cv, en, eName === en ? d.p : GR.as25(eName, d.p, gdata()), w.g.id, { data: gdata(), color: col, law: eName === "J-106" ? J106_LAW : null, vals: GR.ownOf(eName, d.p) });
+        const r = GR.draw(w.cv, en, eName === en ? d.p : GR.as25(eName, d.p, gdata()), w.g.id, { data: gdata(), color: col, law: eName === "J-106" ? J106_LAW : null, vals: { ...GR.ownOf(eName, d.p), ...(jp ? JP.picture(d.p) : {}) } });
         if (r && r.label) rd.push(String(r.label).toUpperCase());
       });
       grid.style.gridTemplateColumns = shown.length > 1 ? "1fr 1fr" : "1fr";
@@ -2128,7 +2150,14 @@ function soundEditor(s) {
   const SFIRST = new Set(["sc-osc", "sc-flt"]);                 // (cells first, the pictures under them; ENV / LFO: the pictures above)
   // (UX, 2.6) the filter's envelope is the last row of the ENV panel, knob under knob with the volume's
   const fenv = (groups.find((g) => g[3] === "gFenv") || [0, []])[1];
-  const parts = groups.filter((g) => g[3] !== "gFenv").flatMap((g) => (g[3] === "gMore" ? [[g[0], g[1].slice(0, 4), g[2], g[3], 0], [g[0], g[1].slice(4), g[2], g[3], 1]] : [g])).flatMap(([title, ids, scc, gk, pgi]) => {
+  if (jp) {
+    const own = (r) => r.flatMap(([, ...c]) => c.map((x) => ({ jp: x })));
+    for (const [scc, k] of [["sc-osc", "osc"], ["sc-flt", "flt"]]) { const g = groups.find((x) => x[2] === scc); g[1] = own(JP.ROWS[k]); g.rows = JP.ROWS[k].map((r) => r[0]); }
+    const m = groups.findIndex((g) => g[3] === "gMore");
+    if (m >= 0) { if (st.info.board === 1) groups[m] = ["WHEEL-MOD", JP.ROWS.wheel.map((x) => ({ jp: x })), "sc-more", "gWheel"]; else groups.splice(m, 1); const o = groups.findIndex((g) => g[3] === "gOwn"); if (o >= 0) groups.splice(o, 1); }   // (the FM-1 has no wheel: nor its panel)
+  }
+  const parts = groups.filter((g) => g[3] !== "gFenv").flatMap((g) => (g[3] === "gMore" ? [[g[0], g[1].slice(0, 4), g[2], g[3], 0], [g[0], g[1].slice(4), g[2], g[3], 1]] : [g])).flatMap((grp0) => {
+    const [title, ids, scc, gk, pgi] = grp0;
     const isArp = d.kind === 1 && ids[0] === 17;
     const cellOf = new Map();                                   // (a cell -> the engine's value 0..7 it sets, for the pictures that wait for it)
     const c = isArp ? arpCells(ids) : ids.filter((id) => !(d.kind === 1 && id === P_TRANS)).flatMap((id) => { const e = ctl(id, scc) || []; if (id >= st.info.pe0 && id < st.info.pe0 + 8) [].concat(e).forEach((x) => cellOf.set(x, id - st.info.pe0)); return e; });   // (TRANS: at the top, transCtl)
@@ -2150,7 +2179,7 @@ function soundEditor(s) {
     pages.forEach((pg, i) => pg.forEach((el) => { if (el.title !== undefined && !el.dataset.help) el.title = (el.title ? el.title + " · " : "") + kTip(i); }));
     // an engine with no ENV of its own (FM6: its operators' envelopes): the four cells stay, dim, under a line that says so
     const noEnv = scc === "sc-env" && en && eName !== "J-DX7" && GR.ENGINES[en] && (GR.ENGINES[en].hide || []).includes("env");
-    const cells = pages.flatMap((pg, i) => (np > 1 ? [h("span", { class: "pgn", title: kTip(i) }, `${i + 1}/${np}`), ...pg] : pg));
+    const cells = pages.flatMap((pg, i) => (np > 1 ? [h("span", { class: "pgn", title: kTip(i) }, grp0.rows ? grp0.rows[i] : `${i + 1}/${np}`), ...pg] : pg));
     if (fe.length) cells.push(h("span", { class: "pgn", title: "ENV " + feN }, h("span", { class: "pgx" }, "ENV "), feN), ...fe);
     const ctls = h("div", { class: "ctls" + (np > 1 || fe.length ? " mp" : "") + (noEnv ? " noenv" : ""), title: kTip(0) }, cells);
     if (noEnv) ctls.setAttribute("aria-disabled", "true");
@@ -3431,13 +3460,14 @@ function cvCard() {
   const hear = (x) => async () => ({ engine: x.c.engine, name: x.r.name, p: x.c.p, voice: x.c.voice, warn: T(x.c.far ? "cvHearFar" : "cvHear", { e: x.c.was, as: x.c.to }) });
   browseReg("cv", rows.map((x) => x.i), (i) => { const x = rows.find((y) => y.i === i); if (x) libHear("cv", i, hear(x)); });
   return h("section", { class: "card", id: "cv" }, ...head,
+    rows.length > 1 ? h("div", { class: "row" }, h("button", { class: "small", disabled: busy || on.length === rows.length, onclick: () => { cv.off.clear(); render(); } }, T("cvAll")), h("button", { class: "small", disabled: busy || !on.length, onclick: () => { rows.forEach((x) => cv.off.add(x.i)); render(); } }, T("cvNone"))) : null,
     h("div", { class: "tablewrap" }, h("table", { class: "snd" }, h("tbody", {}, rows.map((x) => h("tr", { class: hearingTag("cv") === x.i ? "hearing" : "", "data-hk": "cv:" + x.i },
       h("td", { class: "c" }, h("input", { type: "checkbox", "aria-label": T("sbSelect") + " " + x.r.name, checked: !cv.off.has(x.i), disabled: busy, onchange: (e) => { e.target.checked ? cv.off.delete(x.i) : cv.off.add(x.i); render(); } })),
-      h("td", { class: "n" }, uLabel(x.i)), h("td", {}, h("b", {}, x.r.name)), h("td", { class: "note" }, `${x.c.was} → ${x.c.to}`), h("td", {}, x.c.far ? cvBadge() : null), h("td", { class: "r" }, libHearBtn("cv", x.i, hear(x)))))))),
-    h("p", { class: "note" + (out ? " warn" : "") }, T("cvRoom", { v: f.added.length + out, n: free }) + (out ? " " + T("cvRoomNo", { n: out }) : "")),
+      h("td", { class: "n" }, uLabel(x.i)), h("td", {}, h("b", {}, x.r.name)), h("td", { class: "note" }, `${x.c.was} → ${x.c.to}`), h("td", { class: "m" }, x.c.far ? cvBadge() : null), h("td", { class: "r" }, libHearBtn("cv", x.i, hear(x)))))))),
+    h("div", { class: "cvbar" }, h("p", { class: "note" + (out ? " warn" : "") }, T("cvRoom", { v: f.added.length + out, n: free }) + (out ? " " + T("cvRoomNo", { n: out }) : "")),
     h("div", { class: "row" }, h("button", { class: "primary", disabled: busy || !on.length || !!out, onclick: () => cvDo(on) }, T("cvDo", { n: on.length })),
       h("button", { class: "small", disabled: busy, title: T("cvSaveT"), onclick: () => exportSounds(rows.map((x) => recOut(x.r)), "presets-2.6") }, T("cvSave")),
-      h("button", { class: "small ghost", disabled: busy, onclick: () => { cv = null; render(); } }, T("cvClose"))));
+      h("button", { class: "small ghost", disabled: busy, onclick: () => { cv = null; render(); } }, T("cvClose")))));
 }
 function cvDo(on) {
   return sq(async () => {

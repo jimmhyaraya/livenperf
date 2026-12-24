@@ -98,6 +98,8 @@ export class SoundEditor {
     catch (e) {
       if (!/no answer/.test(e && e.message || "")) throw e;
       a = await this.ask(C.TRACK_PARAM, [this.t, id]);     // no answer: read the value back with a GET (its reply never looks like an echo)
+      // a value it had moments ago (a switch on and off, a knob back): taken for an echo and not set: sent again once that time (250 ms) is over
+      if (a.length >= 4 && v14dec(a[2], a[3]) !== v) { await new Promise((r) => setTimeout(r, 260)); try { a = await this.ask(C.TRACK_PARAM, [this.t, id, ...v14enc(v)]); } catch (e2) { if (!/no answer/.test(e2 && e2.message || "")) throw e2; } }
     }
     const r = a.length >= 4 ? v14dec(a[2], a[3]) : v;
     if (id >= this.info.pe0 && is26u(this.info)) last.clear();   // (2.6: a value of the engine can move others: J-DX7's PATCH brings ALG and FB)

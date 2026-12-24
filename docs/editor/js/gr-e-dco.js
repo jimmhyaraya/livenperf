@@ -7,7 +7,7 @@
 // two delay lines over time (I slow and wide, II faster, I+II a fast shimmer). ENV and LFO stay the common ones: the
 // 106's ENV and LFO are the sound's (VCF, PWM, vibrato).
 import { P, FS, clamp, frac, saw, sine, tri, pulse, sampleWave, waveLines, responsePicture, fmtHz, noise, NOTE16_C4,
-  noteHz, ladder, flat, sumDb, FREQS, RESP_N, F_HI, freqX, dbY, barsPicture, lerp } from "./gr-core.js?v=a51fc1c2";
+  noteHz, ladder, flat, sumDb, FREQS, RESP_N, F_HI, freqX, dbY, barsPicture, lerp } from "./gr-core.js?v=2648a8ad";
 
 // ---- the 106's curves (dco_tables.h, unchanged values) -------------------------------------------------------------
 const JUNO_K106 = [0, 150, 303, 457, 614, 772, 932, 1093, 1256, 1420, 1586, 1753, 1921, 2090, 2260, 2431, 2602, 2775, 2948, 3121, 3295, 3469, 3643, 3818, 3992, 4167, 4341, 4516, 4690, 4864, 5037, 5210, 5383, 5555, 5726, 5897, 6067, 6236, 6404, 6571, 6737, 6903, 7067, 7230, 7391, 7552, 7711, 7869, 8025, 8180, 8333, 8485, 8635, 8783, 8930, 9075, 9218, 9360, 9500, 9637, 9773, 9907, 10039, 10169, 10297, 10423, 10547, 10669, 10788, 10906, 11021, 11134, 11245, 11354, 11461, 11565, 11667, 11767, 11864, 11959, 12052, 12143, 12231, 12317, 12401, 12482, 12561, 12638, 12712, 12784, 12858, 12937, 13020, 13107, 13199, 13295, 13396, 13502, 13612, 13727, 13846, 13970, 14098, 14232, 14369, 14512, 14659, 14812, 14968, 15130, 15223, 15248, 15272, 15293, 15313, 15523, 15741, 15957, 16173, 16387, 16599, 16811, 17021, 17229, 17436, 17642, 17847, 18050];
