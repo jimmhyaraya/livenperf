@@ -33,6 +33,7 @@ if [ "$FLAVOR" = yei ]; then
   sed -i -e 's|<title>LIVEnPERF installer</title>|<title>LIVEnPERF Yei Edition installer</title>|' -e 's|<b>LIVEnPERF</b>|<b>LIVEnPERF Yei Edition</b>|' -e 's|href="\.\./editor/"|href="../editor/"|' -e 's|href="\.\./manual/"|href="../manual/"|' "$OUT/index.html"
   # no examples for the Yei (samples and FM6 voices are LIVEnPERF's; the Yei has neither): box hidden and unticked
   sed -i -e 's|id="exOn" checked|id="exOn"|' -e 's|</head>|<style>#exBox{display:none!important}</style></head>|' "$OUT/index.html"
+  sed -i -e '/id="note26"/d' "$OUT/index.html"   # (2.6's USER > NAME notice: LIVEnPERF's)
   # the Yei's own wording (the common texts name LIVEnPERF and the FM-1)
   sed -i -e 's|title: "Install LIVEnPERF"|title: "Install LIVEnPERF Yei Edition"|' -e 's|Install or update LIVEnPERF on an M-VAVE FM-1, SMK-37 Pro or SMK-37 Elite|Install or update the LIVEnPERF Yei Edition on an SMK-37 Pro or SMK-37 Elite|' \
     -e 's|LIVEnPERF is new firmware\. Install it|the Yei Edition is new firmware. Install it|' -e 's|`Install LIVEnPERF \${v} on the|`Install the Yei Edition ${v} on the|' \

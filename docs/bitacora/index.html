@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-only OR MIT -->
+<!-- The team's private log. This page holds no data: it reads it with the personal key in the link (web/bitacora/schema.sql). -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0d0a08">
+<title>Bitácora</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230d0a08'/%3E%3Cpath d='M3 4h10v2H3zM3 8h7v2H3z' fill='%23ffb54a'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0d0a08;--bg2:#1a120b;--bg3:#251a10;--line:#3a2918;--ink:#f6ead8;--mute:#bfa78a;--amb:#ffb54a;--pale:#ffe2b0;
+ --nueva:#8db4f0;--revision:#e3cf5c;--dato:#ff8d70;--corregida:#7fd3a0;--nofalla:#bfa78a}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "IBM Plex Sans",system-ui,sans-serif;padding-bottom:96px;overflow-wrap:anywhere}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{width:100%;background:var(--bg);border:1px solid #6b4f33;border-radius:8px;padding:10px 12px;min-height:46px}
+textarea{min-height:104px;resize:vertical;display:block}
+button{cursor:pointer;background:none;border:1px solid #6b4f33;border-radius:8px;min-height:44px;padding:0 16px}
+button:hover{border-color:var(--amb)}
+button.main{background:var(--amb);border-color:var(--amb);color:#1a0f02;font-weight:600}
+button.link{border:0;padding:0;color:var(--pale);text-decoration:underline;text-underline-offset:3px}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:2px solid var(--pale);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 16px}
+header{padding:22px 0 8px;display:flex;align-items:end;gap:16px;flex-wrap:wrap}
+h1{font:900 46px/.95 "Big Shoulders Display",Impact,sans-serif;text-transform:uppercase;margin:0;color:var(--pale)}
+.who{color:var(--mute);margin-left:auto;font-size:15px}
+.tools{position:sticky;top:0;z-index:4;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 0;margin-bottom:16px}
+.tools .wrap{display:flex;gap:10px;flex-wrap:wrap}
+.tabs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:2px 16px}
+.tabs button{flex:none;white-space:nowrap;border-radius:99px;padding:0 14px}
+.tabs button[aria-pressed=true]{background:var(--pale);border-color:var(--pale);color:#1a0f02;font-weight:600}
+.tools input{flex:1 1 220px}
+.new{position:fixed;right:16px;bottom:16px;z-index:5;min-height:56px;padding:0 24px;border-radius:99px;box-shadow:0 6px 24px #000c}
+.msg{border-radius:8px;padding:12px 14px;background:#4a1f14;color:#ffe3d9;margin:0 0 14px}
+.item{background:var(--bg2);border:1px solid var(--line);border-radius:12px;margin-bottom:14px;display:grid}
+.item>div{padding:16px}
+.ans{border-top:1px solid var(--line);background:var(--bg3);border-radius:0 0 12px 12px}
+.meta{display:flex;flex-wrap:wrap;gap:2px 12px;color:var(--mute);font-size:15px;margin-bottom:8px}
+.meta b{color:var(--pale);font-weight:600}
+.body{white-space:pre-wrap;margin:0 0 10px}
+.fresh{color:#1a0f02;background:var(--amb);border-radius:4px;padding:0 7px;font-weight:600}
+.st{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.st select{width:auto;font-weight:600;color:var(--c);border-color:var(--c);padding:6px 10px;min-height:44px}
+.st span{color:var(--mute);font-size:15px}
+.none{color:var(--mute)}
+.imgs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+.imgs button{width:92px;height:92px;padding:0;overflow:hidden;background:var(--bg);color:var(--mute);font-size:14px}
+.imgs img{width:100%;height:100%;object-fit:cover;display:block}
+.acts{display:flex;gap:4px 14px;flex-wrap:wrap}
+.notes{margin:12px 0 0;padding:0;list-style:none}
+.notes li{border-top:1px solid var(--line);padding:9px 0;white-space:pre-wrap}
+.notes small{color:var(--mute);font-size:14px;display:block}
+.notes .ch{color:var(--mute);font-size:15px}
+form{display:grid;gap:12px}
+form label{display:grid;gap:4px;font-size:15px;color:var(--mute)}
+form label>*{font-size:17px;color:var(--ink)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+dialog{background:var(--bg2);color:var(--ink);border:1px solid #6b4f33;border-radius:14px;width:min(640px,calc(100vw - 20px));max-height:calc(100dvh - 20px);padding:20px}
+dialog::backdrop{background:#000b}
+dialog h2{font:900 34px/1 "Big Shoulders Display",Impact,sans-serif;text-transform:uppercase;margin:0 0 14px;color:var(--pale)}
+#view{width:auto;max-width:calc(100vw - 12px);padding:10px}
+#view img{display:block;max-width:100%;max-height:calc(100dvh - 110px);margin:0 auto 10px}
+@media(min-width:820px){.item{grid-template-columns:1fr 1fr}.ans{border-top:0;border-left:1px solid var(--line);border-radius:0 12px 12px 0}.item>div{padding:20px}.tabs{margin:0;padding:2px 0}}
+</style>
+</head>
+<body>
+<div class="wrap"><header><h1>Bitácora</h1><span class="who" id="who"></span></header></div>
+<div id="app" hidden>
+<div class="tools"><div class="wrap"><div class="tabs" id="tabs" role="group" aria-label="Filtrar por estado"></div>
+<input id="q" type="search" placeholder="Buscar por sinte, sonido o texto" aria-label="Buscar"></div></div>
+</div>
+<main class="wrap"><p class="msg" id="msg" role="alert" hidden></p><div id="list"><p class="none">Cargando…</p></div></main>
+<button class="main new" id="new" hidden>Nueva observación</button>
+<dialog id="dlg" aria-labelledby="dt"><h2 id="dt"></h2><form id="f">
+<div class="two"><label>Firmware<select name="product"><option>Yei Edition</option><option>LIVEnPERF</option><option>Otro</option></select></label>
+<label>Versión<input name="version" maxlength="40" placeholder="0.7.5" autocomplete="off"></label></div>
+<div class="two"><label>Sinte<input name="synth" list="synths" maxlength="40" placeholder="J-PRO" autocomplete="off"></label>
+<label>Sonido o pantalla<input name="sound" maxlength="80" autocomplete="off"></label></div>
+<label>¿Qué pasó?<textarea name="body" maxlength="4000" required placeholder="Qué hiciste, qué sonó o se vio, y qué esperabas"></textarea></label>
+<div id="pick"><div class="imgs" id="pend"></div><button type="button" id="addimg">Agregar imagen</button></div>
+<p class="msg" id="fmsg" role="alert" hidden></p>
+<div class="row"><button class="main" id="send">Guardar</button><button type="button" id="cancel">Cancelar</button></div></form></dialog>
+<dialog id="view" aria-label="Imagen"><img alt="Imagen de la observación"><div class="row"><button class="main" id="vclose">Cerrar</button><button id="vdel">Quitar imagen</button></div></dialog>
+<datalist id="synths"></datalist><input type="file" id="file" accept="image/*" multiple hidden>
+<script type="module">
+const DB = window.BITACORA_DB || { url: "https://pidychnihavhteqkxjix.supabase.co", key: "sb_publishable_v1PPDZO1IJUdHBmm_CzxaA_QDQWNGsm" };   // (public values)
+const ST = { nueva: "Nueva", revision: "En revisión", dato: "Necesito un dato", corregida: "Corregida", nofalla: "No es falla" };
+const TABS = { abiertas: ["Abiertas", ["nueva", "revision", "dato"]], dato: ["Falta un dato", ["dato"]], cerradas: ["Resueltas", ["corregida", "nofalla"]], todas: ["Todas", Object.keys(ST)] };
+const FIELD = { product: "firmware", version: "versión", synth: "sinte", sound: "sonido", body: "observación", status: "estado", answer: "respuesta", fixed_in: "versión corregida" };
+const SYNTHS = ["Todos", "J-106", "J-8", "J-B3", "J-BEAT", "J-C80", "J-CZ1", "J-DX7", "J-FISA", "J-MINI", "J-OBX", "J-PRO"];
+const $ = id => document.getElementById(id);
+const mem = { get(k) { try { return localStorage.getItem("bitacora-" + k); } catch { return null; } }, set(k, v) { try { v === null ? localStorage.removeItem("bitacora-" + k) : localStorage.setItem("bitacora-" + k, v); } catch { /* private mode */ } } };
+function h(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) k in e && k !== "list" ? e[k] = v : e.setAttribute(k, v);
+  e.append(...kids.flat().filter(x => x !== null && x !== undefined && x !== false));
+  return e;
+}
+const uuid = () => { const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128; return [...b].map((x, i) => ([4, 6, 8, 10].includes(i) ? "-" : "") + x.toString(16).padStart(2, "0")).join(""); };
+// the key stays in the address: an icon added to the phone's home screen opens with it
+const readKey = () => new URLSearchParams(location.hash.slice(1)).get("k") || mem.get("key") || "";
+let key = readKey();
+let items = [], me = "", tab = "abiertas", seen = null, editing = 0, busy = false;
+const open = new Set(), thumbs = new Map();
+
+async function rpc(fn, args) {
+  let r;
+  try { r = await fetch(DB.url + "/rest/v1/rpc/" + fn, { method: "POST", headers: { apikey: DB.key, "Content-Type": "application/json" }, body: JSON.stringify({ k: key, ...args }), signal: AbortSignal.timeout(45000) }); }
+  catch { throw new Error("Sin conexión. Lo escrito sigue aquí; intenta de nuevo."); }
+  if (r.ok) return r.json();
+  const e = await r.json().catch(() => ({}));
+  if (e.code === "42501") throw Object.assign(new Error("Este enlace no da acceso. Pide uno nuevo a Jim."), { denied: true });
+  if (e.code === "P0002") throw new Error("Esa observación ya no existe.");
+  if (e.code === "53100") throw new Error("No queda espacio para más imágenes.");
+  throw new Error("No se pudo completar (" + (e.code || r.status) + "). Intenta de nuevo.");
+}
+function say(t) { $("msg").textContent = t || ""; $("msg").hidden = !t; if (t) $("msg").scrollIntoView({ block: "nearest" }); }
+const put = i => { const n = items.findIndex(x => x.id === i.id); n < 0 ? items.unshift(i) : items[n] = i; };
+const mark = i => { seen[i.id] = i.rev; mem.set("seen", JSON.stringify(seen)); };
+async function load(quiet) {
+  if (busy) return;
+  busy = true;
+  try {
+    const d = await rpc("obs_list", {});
+    mem.set("key", key);
+    items = d.items; me = d.me;
+    if (!seen) { try { seen = JSON.parse(mem.get("seen")); } catch { /* damaged: start again */ } if (!seen) { seen = {}; items.forEach(mark); } }
+    $("who").textContent = "Entraste como " + me; $("app").hidden = $("new").hidden = false;
+    if (!$("dlg").open) say("");
+    if (!editing) draw();
+  } catch (e) {
+    if (e.denied) { items = []; $("app").hidden = $("new").hidden = true; }
+    if (e.denied || !items.length) $("list").replaceChildren();
+    if (!quiet || e.denied) say(e.message);
+  } finally { busy = false; }
+}
+const when = t => new Date(t).toLocaleString("es-CL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
+const isNew = i => i.updated_by !== me && (seen[i.id] || 0) < i.rev;
+
+async function act(btn, fn) {
+  btn.disabled = true;
+  try { await fn(); say(""); return true; } catch (e) { say(e.message); return false; } finally { btn.disabled = false; }
+}
+// base.i is the observation as it was when the person began to write. Someone else's change to other fields does not
+// get in the way; to the same field, it is shown and the second save decides
+async function edit(base, d) {
+  for (let n = 0; n < 4; n++) {
+    const r = await rpc("obs_edit", { id: base.i.id, rev: base.i.rev, d }), was = base.i;
+    put(r.item); base.i = r.item;
+    if (!r.conflict) return mark(r.item);
+    const f = Object.keys(d).find(k => r.item[k] !== was[k]);
+    if (f) throw new Error(`${r.item.updated_by} cambió esto mientras escribías (${FIELD[f]}). Ahora dice: «${f === "status" ? ST[r.item[f]] : r.item[f] || "vacío"}». Si guardas otra vez, queda lo tuyo.`);
+  }
+  throw new Error("Otra persona está escribiendo aquí mismo. Intenta de nuevo.");
+}
+// a small form inside a card; it keeps what was typed if saving fails
+function inline(at, value, label, save, extra) {
+  const ta = h("textarea", { value, maxLength: 4000, "aria-label": label }), ok = h("button", { className: "main" }, "Guardar"), no = h("button", { type: "button" }, "Cancelar");
+  const f = h("form", {}, ta, extra || null, h("div", { className: "row" }, ok, no)), old = [...at.childNodes];
+  editing++;
+  no.onclick = () => { editing--; at.replaceChildren(...old); if (!editing) draw(); };
+  f.onsubmit = async ev => { ev.preventDefault(); if (await act(ok, () => save(ta.value.trim()))) { editing--; if (editing) at.replaceChildren(...old); else draw(); } };
+  at.replaceChildren(f); ta.focus();
+}
+async function thumb(id) {
+  if (!thumbs.has(id)) thumbs.set(id, rpc("obs_image", { id }).then(r => { if (!r) throw 0; return "data:" + r.mime + ";base64," + r.b64; }).catch(e => { thumbs.delete(id); throw e; }));
+  return thumbs.get(id);
+}
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); fill(e.target); } }), { rootMargin: "300px" });
+function fill(b) { thumb(+b.dataset.id).then(src => b.replaceChildren(h("img", { src, alt: "" }))).catch(() => { b.textContent = "Reintentar"; }); }
+function pics(i) {
+  return i.images.length ? h("div", { className: "imgs" }, i.images.map(id => {
+    const b = h("button", { type: "button", "aria-label": "Ver imagen", "data-id": id }, "…");
+    b.onclick = async () => { let src; try { src = await thumb(id); } catch { return fill(b); } if (!b.firstElementChild) b.replaceChildren(h("img", { src, alt: "" })); view(i, id, src); };
+    io.observe(b); return b;
+  })) : null;
+}
+function view(i, id, src) {
+  const v = $("view"), del = $("vdel"); v.querySelector("img").src = src; del.textContent = "Quitar imagen"; v.showModal();
+  $("vclose").onclick = () => v.close();
+  del.onclick = async () => {
+    if (del.textContent === "Quitar imagen") { del.textContent = "Sí, quitarla"; return; }
+    await act(del, async () => { const r = await rpc("obs_image_del", { id }); if (r) { put(r); mark(r); } }); v.close(); if (!editing) draw();
+  };
+}
+function card(i) {
+  const left = h("div"), ansBox = h("div"), noteBox = h("div"), fresh = isNew(i);
+  const meta = h("div", { className: "meta" }, fresh ? h("span", { className: "fresh" }, "Novedad") : null, h("b", {}, "N° " + i.id),
+    [i.product && (i.product + (i.version ? " " + i.version : "")) || i.version, i.synth, i.sound].filter(Boolean).map(t => h("span", {}, t)), h("span", {}, i.author + ", " + when(i.created_at)));
+  const btn = (t, fn) => { const b = h("button", { type: "button", className: "link" }, t); b.onclick = () => fn(b); return b; };
+  const del = btn("Eliminar", async b => {
+    if (b.textContent === "Eliminar") { b.textContent = "Sí, eliminar"; return; }
+    if (await act(b, async () => { await rpc("obs_edit", { id: i.id, rev: cur().rev, d: { deleted: true } }).then(r => { if (r.conflict) { put(r.item); throw new Error("Alguien acaba de cambiar esta observación. Revísala antes de eliminarla."); } }); items = items.filter(x => x.id !== i.id); }) || true) if (!editing) draw();
+  });
+  left.append(meta, h("p", { className: "body" }, i.body), pics(i) || "", h("div", { className: "acts" },
+    btn("Agregar imagen", b => choose(async fs => { await act(b, async () => { for (const f of fs) { const r = await rpc("obs_image_add", { id: i.id, cid: uuid(), ...await shrink(f) }); put(r); mark(r); } }); if (!editing) draw(); })),
+    btn("Editar", () => form(cur())), del));
+  const cur = () => items.find(x => x.id === i.id) || i;
+  const sel = h("select", { "aria-label": "Estado de la observación " + i.id }, Object.entries(ST).map(([v, t]) => h("option", { value: v, selected: v === i.status }, t)));
+  sel.onchange = async () => { const b = { i: cur() }; if (!await act(sel, () => edit(b, { status: sel.value }))) sel.value = cur().status; if (!editing) draw(); };
+  const st = h("div", { className: "st" }, sel, i.fixed_in ? h("span", {}, "Queda en la versión " + i.fixed_in) : null); st.style.setProperty("--c", `var(--${i.status})`);
+  ansBox.append(i.answer ? h("p", { className: "body" }, i.answer) : h("p", { className: "none" }, "Todavía sin respuesta."));
+  const notes = i.notes.filter(n => n.kind === "nota"), log = i.notes.filter(n => n.kind === "cambio");
+  const li = n => n.kind === "nota" ? h("li", {}, h("small", {}, n.author + ", " + when(n.at)), n.body)
+    : h("li", { className: "ch" }, h("small", {}, n.author + ", " + when(n.at)), (([f, ...v]) => { v = v.join(": "); return `Cambió ${FIELD[f] || f}. Antes: ${f === "status" ? ST[v] || v : v || "vacío"}`; })(n.body.split(": ")));
+  const ul = h("ul", { className: "notes" }, (open.has(i.id) ? i.notes : notes).map(li)); if (!ul.children.length) ul.hidden = true;
+  noteBox.append(h("div", { className: "acts" },
+    btn("Comentar", () => { const cid = uuid(); inline(noteBox, "", "Comentario", async t => { if (!t) throw new Error("Escribe el comentario antes de guardar."); const r = await rpc("obs_note", { id: i.id, cid, body: t }); put(r); mark(r); }); }),
+    btn(i.answer ? "Editar respuesta" : "Responder", () => { const b = { i: cur() }, v = h("input", { value: b.i.fixed_in, maxLength: 40, placeholder: "Queda en la versión (opcional)", "aria-label": "Queda en la versión" }); inline(ansBox, b.i.answer, "Respuesta", t => edit(b, { answer: t, fixed_in: v.value }), v); }),
+    log.length ? btn(open.has(i.id) ? "Ocultar cambios" : "Ver cambios", () => { if (editing) return say("Guarda o cancela lo que estás escribiendo."); open.has(i.id) ? open.delete(i.id) : open.add(i.id); draw(); }) : null,
+    fresh ? btn("Marcar como visto", () => { mark(i); if (!editing) draw(); }) : null));
+  return h("article", { className: "item" }, left, h("div", { className: "ans" }, st, ansBox, ul, noteBox));
+}
+function draw() {
+  $("tabs").replaceChildren(...Object.entries(TABS).map(([k, [t, s]]) => { const b = h("button", { type: "button", "aria-pressed": String(k === tab) }, `${t} ${items.filter(i => s.includes(i.status)).length}`);
+    b.onclick = () => { if (editing) return say("Guarda o cancela lo que estás escribiendo."); tab = k; draw(); }; return b; }));
+  const q = $("q").value.trim().toLowerCase(), hit = i => !q || [i.id, i.product, i.version, i.synth, i.sound, i.body, i.answer, i.author, ...i.notes.map(n => n.body)].join(" ").toLowerCase().includes(q);
+  const l = items.filter(i => TABS[tab][1].includes(i.status) && hit(i)).sort((a, b) => isNew(b) - isNew(a) || b.id - a.id);
+  $("list").replaceChildren(...l.length ? l.map(card) : [h("p", { className: "none" }, q ? "Nada coincide con la búsqueda en esta lista." : tab === "abiertas" ? "No hay observaciones abiertas." : "No hay observaciones aquí.")]);
+  $("synths").replaceChildren(...[...new Set([...SYNTHS, ...items.map(i => i.synth)])].filter(Boolean).map(value => h("option", { value })));
+}
+let editTimer;
+$("q").oninput = () => { clearTimeout(editTimer); editTimer = setTimeout(() => { if (editing) return say("Guarda o cancela lo que estás escribiendo."); draw(); }, 150); };
+
+// images: turned upright and brought to 1600 px at most before they are sent
+async function shrink(file) {
+  const url = URL.createObjectURL(file), im = new Image();
+  try { im.src = url; await im.decode(); } catch { throw new Error("No se pudo leer esa imagen. Prueba con una foto o una captura de pantalla."); } finally { setTimeout(() => URL.revokeObjectURL(url), 5000); }
+  for (const [side, q] of [[1600, .84], [1200, .75], [900, .65]]) {
+    const s = Math.min(1, side / Math.max(im.naturalWidth, im.naturalHeight)), c = h("canvas", { width: Math.max(1, im.naturalWidth * s | 0), height: Math.max(1, im.naturalHeight * s | 0) }), g = c.getContext("2d");
+    g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+    const b64 = c.toDataURL("image/jpeg", q).split(",")[1];
+    if (b64.length < 1300000) return { mime: "image/jpeg", b64 };
+  }
+  throw new Error("La imagen es demasiado grande.");
+}
+function choose(fn) { const f = $("file"); f.value = ""; f.onchange = () => f.files.length && fn([...f.files]); f.click(); }
+
+let pend = [], editItem = null, sending = null;
+const F = $("f").elements;
+function drawPend() { $("pend").replaceChildren(...pend.map(p => { const b = h("button", { type: "button", "aria-label": "Quitar esta imagen" }, h("img", { src: "data:" + p.mime + ";base64," + p.b64, alt: "" })); b.onclick = () => { pend = pend.filter(x => x !== p); drawPend(); }; return b; })); }
+function ferr(t) { $("fmsg").textContent = t || ""; $("fmsg").hidden = !t; }
+async function addPend(fs) { ferr(""); for (const f of fs) try { pend.push({ cid: uuid(), ...await shrink(f) }); drawPend(); } catch (e) { ferr(e.message); } }
+function form(i) {
+  editItem = i ? { i } : null; sending = null; pend = []; drawPend(); ferr(""); $("pick").hidden = !!i;
+  $("dt").textContent = i ? "Editar N° " + i.id : "Nueva observación";
+  let d = i; if (!i) { try { d = JSON.parse(mem.get("draft")) || {}; } catch { d = {}; } }
+  for (const n of ["product", "version", "synth", "sound", "body"]) F[n].value = d[n] || "";
+  if (!F.product.value) F.product.value = i ? "Otro" : "Yei Edition";
+  editing++; $("dlg").showModal();
+}
+const vals = () => Object.fromEntries(["product", "version", "synth", "sound", "body"].map(n => [n, F[n].value.trim()]));
+$("f").oninput = () => { if (!editItem && !sending?.id) mem.set("draft", JSON.stringify(vals())); };
+$("dlg").addEventListener("close", () => { editing--; if (!editing) draw(); });
+$("dlg").addEventListener("cancel", e => { if ($("send").disabled) e.preventDefault(); });
+$("cancel").onclick = () => $("dlg").close();
+$("addimg").onclick = () => choose(addPend);
+document.addEventListener("paste", e => { const fs = [...e.clipboardData?.files || []].filter(f => f.type.startsWith("image/")); if ($("dlg").open && !editItem && fs.length) { e.preventDefault(); addPend(fs); } });
+$("f").onsubmit = async ev => {
+  ev.preventDefault(); const d = vals(); if (!d.body) return ferr("Escribe qué pasó antes de guardar.");
+  $("send").disabled = $("cancel").disabled = true; $("send").textContent = "Guardando…"; ferr("");
+  try {
+    if (editItem) { const c = Object.fromEntries(Object.entries(d).filter(([n, v]) => v !== editItem.i[n])); if (Object.keys(c).length) await edit(editItem, c); }
+    else {
+      sending ||= { cid: uuid() };                       // the same number on every retry: it is saved once
+      if (!sending.id) { const r = await rpc("obs_add", { cid: sending.cid, d }); sending.id = r.id; sending.i = r; put(r); mark(r); mem.set("draft", JSON.stringify({ product: d.product, version: d.version })); }
+      else { const c = Object.fromEntries(Object.entries(d).filter(([n, v]) => v !== sending.i[n])); if (Object.keys(c).length) { await edit(sending, c); } }
+      while (pend.length) { const r = await rpc("obs_image_add", { id: sending.id, ...pend[0] }); put(r); mark(r); sending.i = r; pend.shift(); drawPend(); }
+      tab = "abiertas"; $("q").value = "";
+    }
+    $("dlg").close();
+  } catch (e) { ferr(sending?.id && !editItem ? "La observación se guardó, pero falta una imagen. " + e.message : e.message); }
+  finally { $("send").disabled = $("cancel").disabled = false; $("send").textContent = "Guardar"; }
+};
+$("new").onclick = () => form();
+addEventListener("hashchange", () => { key = readKey(); seen = null; load(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && key) load(true); });
+setInterval(() => { if (!document.hidden && key && !editing) load(true); }, 60000);
+if (key) load(); else { $("list").replaceChildren(); say("Para entrar, abre el enlace personal que te enviaron."); }
+</script>
+</body>
+</html>

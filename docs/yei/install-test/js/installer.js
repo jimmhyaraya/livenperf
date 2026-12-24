@@ -5,14 +5,13 @@
 // factory unit: an SMK-37 Elite with an older firmware reports itself as a Pro). A model whose package is not
 // enabled in the manifest is never installed here ("with assistance only").
 
-import { Updater, OUR_LOADER, FM1_PORT } from "./fm1ota.js?v=ce2a3263";
-import { checkPackage, modelOf } from "./pkg.js?v=ce2a3263";
-import * as EX from "./examples.js?v=ce2a3263";
-import { Link, CMD, req, parse, bkList, bkRead, bkWrite } from "./proto.js?v=ce2a3263";
-import { FM6 } from "./fm6.js?v=ce2a3263";
+import { Updater, OUR_LOADER, FM1_PORT, sleep } from "./fm1ota.js?v=ce2a3264";
+import { checkPackage, modelOf } from "./pkg.js?v=ce2a3264";
+import * as EX from "./examples.js?v=ce2a3264";
+import { Link, CMD, req, parse, bkList, bkRead, bkWrite } from "./proto.js?v=ce2a3264";
+import { FM6 } from "./fm6.js?v=ce2a3264";
 
 const $ = (id) => document.getElementById(id);
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const IS_OTA = (id) => /^ota-/i.test(id.model);
 const KEY = { "fm-1": "fm1", "smk-37 pro": "pro", "smk-37 elite": "elite" };
 const keyOf = (model) => KEY[(model || "").toLowerCase()] || null;
@@ -51,6 +50,9 @@ const T = {
     xiaoLink: "Recovery", xiaoAck: "I understand, and I know where the recovery guide is.",
     found: (t) => `Found: <span class="dev">${t}</span>`,
     foundOurs: "It runs LIVEnPERF (or SLOOP on an FM-1): it will be updated with the package for its model.",
+    foundYei: (cur) => `The unit has the Yei Edition ${cur}.`,
+    yeiSame: (pkg) => `This page has the same one, ${pkg}: there is nothing new to install.`,
+    yeiOther: (pkg) => `This page has ${pkg}.`,
     foundStock: "It runs another firmware (factory or third party). Choose the model in your hands.",
     foundLoader: "An earlier update was interrupted: the unit is waiting in update mode. Install to finish it.",
     pickModel: "Choose the model.",
@@ -59,7 +61,7 @@ const T = {
     fm1NotSmk: "The unit reports an FM-1. If it is an SMK-37 running an FM-1 firmware, do not install here: ask for assistance.",
     unknownModel: (dev) => `The unit reports ${dev}. This installer only knows the FM-1, the SMK-37 Pro and the SMK-37 Elite: ask for assistance.`,
     many: (list) => `More than one unit answered (${list}). Unplug all but one and press Connect again.`,
-    busy: "Writing the firmware. Do not unplug the unit or close this tab.",
+    busy: "Writing the firmware. Do not unplug the unit or close this tab. Keep this tab in view and the computer awake until it ends.",
     leave: "The firmware is being written. Leaving now interrupts the update.",
     fetch: "Downloading and checking the package…", start: "Starting the update…", verify: "The unit checks the package…",
     loader: "Switching to update mode (the unit restarts)…", write: (p) => `Writing… ${p}%`, reboot: "Restarting…",
@@ -139,6 +141,9 @@ const T = {
     xiaoLink: "Recuperación", xiaoAck: "Entiendo, y sé dónde está la guía de recuperación.",
     found: (t) => `Encontrado: <span class="dev">${t}</span>`,
     foundOurs: "Tiene LIVEnPERF (o SLOOP en un FM-1): se actualizará con el paquete de su modelo.",
+    foundYei: (cur) => `El equipo tiene la Yei Edition ${cur}.`,
+    yeiSame: (pkg) => `Esta página tiene la misma, la ${pkg}: no hay nada nuevo que instalar.`,
+    yeiOther: (pkg) => `Esta página tiene la ${pkg}.`,
     foundStock: "Tiene otro firmware (de fábrica o de terceros). Elige el modelo que tienes en las manos.",
     foundLoader: "Una actualización anterior se interrumpió: el equipo espera en modo de actualización. Instala para terminarla.",
     pickModel: "Elige el modelo.",
@@ -147,7 +152,7 @@ const T = {
     fm1NotSmk: "El equipo dice FM-1. Si es un SMK-37 con firmware de FM-1, no instales aquí: pide asistencia.",
     unknownModel: (dev) => `El equipo dice ${dev}. Este instalador solo conoce el FM-1, el SMK-37 Pro y el SMK-37 Elite: pide asistencia.`,
     many: (list) => `Respondió más de un equipo (${list}). Deja uno solo conectado y presiona Conectar otra vez.`,
-    busy: "Escribiendo el firmware. No desconectes el equipo ni cierres esta pestaña.",
+    busy: "Escribiendo el firmware. No desconectes el equipo ni cierres esta pestaña. Déjala a la vista y el computador encendido hasta que termine.",
     leave: "Se está escribiendo el firmware. Si sales ahora, la actualización se interrumpe.",
     fetch: "Descargando y revisando el paquete…", start: "Iniciando la actualización…", verify: "El equipo revisa el paquete…",
     loader: "Pasando a modo de actualización (el equipo se reinicia)…", write: (p) => `Escribiendo… ${p}%`, reboot: "Reiniciando…",
@@ -281,7 +286,13 @@ function renderFound() {
   f.hidden = false;
   const k = devKind();
   f.className = "msg" + (k === "foreign" ? " err" : "");
-  const note = k === "foreign" ? t("foreign", dev.text) : t({ ours: "foundOurs", stock: "foundStock", loader: "foundLoader" }[k]);
+  let note = k === "foreign" ? t("foreign", dev.text) : t({ ours: "foundOurs", stock: "foundStock", loader: "foundLoader" }[k]);
+  if (k === "ours" && famOf(dev.text) === "568") {     // (JJ: which build the unit has, and if the page's is another one)
+    const km = keyOf(modelOf(dev.text)), pm = km && manifest && manifest.models[km];
+    note = t("foundYei", verText(dev.text));
+    if (pm && famOf(pm.product) === "568")
+      note += " " + t(verNum(pm.product) === verNum(dev.text) ? "yeiSame" : "yeiOther", verText(pm.product));
+  }
   f.innerHTML = t("found", dev.text.replace(/</g, "&lt;")) + "<br>";
   f.append(note);
 }
@@ -424,6 +435,15 @@ async function connect() {
 
 /* ---------------------------------------------------------------- writing --- */
 async function wake() { try { wakeLock = await navigator.wakeLock?.request("screen"); } catch (_) { wakeLock = null; } }
+// (2026-12-24) a Web Lock held while writing: Chrome does not freeze a hidden tab that holds one (Energy Saver, after five
+// minutes). The waits are on a worker's clock (fm1ota.js). A computer that sleeps, or a phone that closes the tab, still cuts it
+let unhold = null;
+function hold(on) {
+  if (!on) { if (unhold) unhold(); unhold = null; return; }
+  if (unhold || !navigator.locks) return;
+  const until = new Promise((r) => { unhold = r; });
+  try { navigator.locks.request("livenperf-install", { mode: "shared" }, () => until).catch(() => {}); } catch (_) {}
+}
 function onLeave(e) { if (writing) { e.preventDefault(); e.returnValue = t("leave"); return t("leave"); } }
 function lock(on, busy = "busy") {
   writing = on;
@@ -431,6 +451,7 @@ function lock(on, busy = "busy") {
   document.body.classList.toggle("writing", on);
   $("busy").hidden = !on;
   $("connect").disabled = on || installing;
+  hold(on);
   if (on) wake(); else { try { wakeLock?.release(); } catch (_) {} wakeLock = null; }
   renderModels();
 }
