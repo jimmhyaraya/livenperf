@@ -7,13 +7,14 @@
 #ifndef JE_PRO_LAWS_H
 #define JE_PRO_LAWS_H
 /* B in LO FREQ, its rate from B's FREQUENCY value (3.6 a mark of the knob, 0 .. 43), in the phase's step (97391 a Hz).
- * Measured on the sidebands B leaves around a held note: FREQUENCY 0, 0.53 Hz (Sawtooth Arpeggiator: a saw every 1.9 s);
- * 3, 7.75 Hz (Pulse Width Mod); 4, 12.5 Hz (Random Arpeggiator); 5.5, 25.25 Hz (Sweeping Harmonics): 8.2 semitones a
- * mark from 3 up, and so past 5.5 (not measured there, nor between 0 and 3: a straight line in semitones) */
+ * (0.7.9) Measured on one voice of the video: FREQUENCY 0, 0.53 Hz (Sawtooth Arpeggiator: a saw every 1.9 s); 4,
+ * 1.71 Hz (Random Arpeggiator: how often its note shuts); 5.5, 3.6 Hz (Flutes' vibrato). Up to 0.7.8 the points at 3,
+ * 4 and 5.5 were read on chords, where the voices' beats add up: 7 times too fast. Between the points a straight
+ * line in semitones, and the same slope past 5.5: an estimate there (chosen by ear, JJ) */
 static inline uint32_t je_pro_lo(int32_t t)
 {
     static const uint16_t st[13] = { 32768, 34716, 36781, 38968, 41285, 43740, 46341, 49097, 52016, 55109, 58386, 61858, 65535 };
-    static const int16_t K[5][2] = { {0, 0}, {110, 745}, {140, 878}, {200, 1072}, {430, 1908} };   /* (the value x 10, as the sheets store 3, 4 and 5.5: 3.6 a mark; 1/16 semitones over 0.526 Hz) */
+    static const int16_t K[5][2] = { {0, 0}, {110, 256}, {140, 326}, {200, 533}, {430, 1327} };   /* (the value x 10, as the sheets store 3, 4 and 5.5: 3.6 a mark; 1/16 semitones over 0.526 Hz) */
     int32_t n, i = 1;
     uint32_t m;
     t = (t < 0 ? 0 : t > 43 ? 43 : t) * 10;

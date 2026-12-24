@@ -133,6 +133,9 @@ for n, row, lv, tn in zip(NAMES, rows[4:42], LV, TUNE):
         v["P_FM4_DEC"] = (v["P_FM4_DEC"] & 64) | 39
         v["P_E1"], v["P_FM3_ATK"] = 1, (v["P_FM3_ATK"] & ~14) | 4
         v["P_ED_FX"], v["P_E6"] = 38, v["P_E6"] + 3     # (PW A 5.1 and CUTOFF 5.9 on the sheet)
+    if n == "Random Arp":       # (0.7.9, chosen by ear, JJ: "the corrected rate and the pulse the other way round") B's pulse
+        # as the sheet has it shuts the filter most of its cycle; the video's note is open ~83 % of it: the other side
+        v["P_FM3_DEC"] = 128 - v["P_FM3_DEC"]
     out.append((n, [v[i] for i in IDS]))
 print("/* SPDX-License-Identifier: GPL-3.0-only */")
 print("/* J-PRO: the original's factory programs as its panel had them (tools/yei_p5_presets.py; do not edit) */")
