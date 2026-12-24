@@ -290,8 +290,8 @@ static const char *lnp_panel_name(uint32_t i, const char **sec)
         *sec = JE_NAMES[e->panel->k[i].s & 63u];
         if (e->panel->k[i].s >> 6)
             return JE_NAMES[e->panel->k[i].s >> 6 == 1u ? JE_N_ENV : e->panel->k[i].s >> 6 == 2u ? JE_N_LFO : JE_N_DEPTH];
-        if (e->panel->k[i].id == P_LD_SHP)
-            return "PWLFO";
+        if (e->panel->k[i].id == P_LD_SHP && TSEL->eng_req % NENGINES != ENGI_JU8 && TSEL->eng_req % NENGINES != ENGI_FM6)
+            return "PWLFO";                              /* (J-8's is which VCO, J-DX7's the vibrato: their own labels) */
         {                                                /* (the FM-1: the value's own short label, core.h) */
             const param_desc_t *d;
             int16_t *vp;
