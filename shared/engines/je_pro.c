@@ -67,6 +67,11 @@
 #define PRO_FE_VAL ((1 << 25) - 1)
 #define PRO_FE_TOP 21810381            /* the attack's target: 1.3 (Q24) */
 #define PRO_WMAX 15073                 /* the pulse's width: this far from the half (Q15 of a turn: 46 points) */
+#ifndef PRO_WFULL                       /* optional: 1 = the pulse's width goes all the way, as the original's: at 0 and at 10
+                                        * (and where POLY MOD or the wheel push it past) the pulse closes and is silent */
+#define PRO_WFULL(p) 0
+#endif
+#define PRO_WLIM(p) (PRO_WFULL(p) ? 16383 : PRO_WMAX)
 enum { PRO_R_EA, PRO_R_BA, PRO_R_EPW, PRO_R_BPW, PRO_R_BFL, PRO_R_ALL };   /* E>A B>A E>PW B>PW B>FL ALL */
 
 static void pro_note_on(track_t *t, voice_t *v)
@@ -336,7 +341,7 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     /* B's wave: its own; in LO FREQ the ones lit (the triangle if none is, as LO FREQ always was), the first of them here
      * and the others added as above */
     uint32_t we = !low ? wb : !lw || lw & 2u ? 1u : lw & 1u ? 0u : 2u, xb = lw & ~(we == 0u ? 1u : we == 1u ? 2u : 4u);
-    uint32_t wbw = (1u << 31) + ((uint32_t)clamp(PRO_PWBV(p) * 256, -PRO_WMAX, PRO_WMAX) << 17), pa0, w0;
+    uint32_t wbw = (1u << 31) + ((uint32_t)clamp(PRO_PWBV(p) * 256, -PRO_WLIM(p), PRO_WLIM(p)) << 17), pa0, w0;
     int32_t acut = 127 - clamp(p[PRO_MIXA], 0, 127), nl = clamp(p[PRO_NOISE], 0, 127) * 258, mixb0, dmix0, m0 = 0, bs[CTL];
     static uint32_t rng = 22222u;
     uint32_t pmn = (uint32_t)p[PRO_PMDST], pmd = pmn & 7u;   /* (pmn: POLY MOD as the original's, with no destination too) */
@@ -362,7 +367,7 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     if (pmn & 16u)                                      /* A with no wave lit: not heard */
         acut = 127;
     if (more & 16u)                                     /* B's width with A's: what moves A's (the LFO), on its own */
-        wbw = (1u << 31) + ((uint32_t)clamp(PRO_PWBV(p) * 256 + m->shape - (64 << 8), -PRO_WMAX, PRO_WMAX) << 17);
+        wbw = (1u << 31) + ((uint32_t)clamp(PRO_PWBV(p) * 256 + m->shape - (64 << 8), -PRO_WLIM(p), PRO_WLIM(p)) << 17);
 #ifdef PRO_LFS                                          /* optional: 16 .. 63 with bit 3: what moves the widths, not A's */
     if ((p[PRO_LFS] & 0x58) == 0x18)
         pw = p[PRO_PW] * 256;
@@ -433,7 +438,7 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
         dfm = fm, fm = ab0 * 99 * (int32_t)i / 60, dfm = (dfm - fm) / (int32_t)n;
     bl = sync || fm || dfm ? 2 : dc != 0;               /* a synced A has DC, and so has a filter that B moves: out (~14 Hz) */
     if (!wm && !dwm) {
-        pw = clamp(pw, -PRO_WMAX, PRO_WMAX), pw0 = clamp(pw0, -PRO_WMAX, PRO_WMAX);
+        pw = clamp(pw, -PRO_WLIM(p), PRO_WLIM(p)), pw0 = clamp(pw0, -PRO_WLIM(p), PRO_WLIM(p));
         w += (uint32_t)pw0 << 17;
         dw = (pw - pw0) * (1 << 14) / (int32_t)n * 8;
     } else {
@@ -537,7 +542,7 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
             int32_t a;
             ia += (uint32_t)dia;
             if (wm | dwm) {
-                w = (1u << 31) + ((uint32_t)clamp(pw0 + mulq15(bb[i], wm), -PRO_WMAX, PRO_WMAX) << 17);
+                w = (1u << 31) + ((uint32_t)clamp(pw0 + mulq15(bb[i], wm), -PRO_WLIM(p), PRO_WLIM(p)) << 17);
                 pw0 += dw, wm += dwm;
             } else {
                 w += (uint32_t)dw;
