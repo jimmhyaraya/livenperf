@@ -349,15 +349,18 @@ function check() {
   const fd = dev && famOf(dev.text), fp = m && famOf(m.product);
   const switched = why === null && m && m.enabled && k === "ours" && fd && fp && fd !== fp;   // (the other edition: not an older or newer version)
   const older = why === null && m && m.enabled && k === "ours" && m.product && !switched && verNum(dev.text) > verNum(m.product) && verNum(m.product) >= 0;
-  wb.hidden = !(why === null && m && m.enabled && (m.warn === "xiao" || m.warn === "resume" || m.note || older || switched));
+  // the version's note tells what changes from an earlier X.Y: not to a unit that already has it (QA I261-2: 2.6 to 2.6.1)
+  const had = k === "ours" && fd && fd === fp && Math.floor(verNum(dev.text) / 10) === Math.floor(verNum(m.product) / 10);
+  const note = m && m.note && !had ? t(m.note) : "";
+  wb.hidden = !(why === null && m && m.enabled && (m.warn === "xiao" || m.warn === "resume" || note || older || switched));
   $("warnLink").hidden = !m || !m.warn;
   if (!wb.hidden && !m.warn) {                 // a note for this version only (packages.json "note": a key of T)
     $("ack").closest("label").hidden = true;
-    $("warnT").textContent = m.note ? t(m.note) : "";
+    $("warnT").textContent = note;
   } else if (!wb.hidden) {
     const must = m.warn === "xiao";            // "resume" (0.8): a cut install comes back by itself; the XIAO is the last resort
     $("ack").closest("label").hidden = !must;
-    $("warnT").textContent = t(must ? "xiaoWarn" : "resumeWarn", m.name) + (m.note ? "\n\n" + t(m.note) : "");   // (1.4: the version's note too)
+    $("warnT").textContent = t(must ? "xiaoWarn" : "resumeWarn", m.name) + (note ? "\n\n" + note : "");   // (1.4: the version's note too)
     $("warnLink").textContent = t("xiaoLink");
     $("warnLink").href = (manifest.recovery || {})[lang] || "../manual/";
     $("ackT").textContent = t("xiaoAck");
