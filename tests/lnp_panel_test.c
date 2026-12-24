@@ -410,6 +410,47 @@ int main(void)
       CHECK(go(P_SW0 + PRO_SW_WMFREQ) < 4u && go(P_SW0 + PRO_SW_WMREST) < 4u && go(P_X15) < 4u, "the SMK-37: WHEEL-MOD's three places");
 #endif
       CHECK(go(P_SW0 + PRO_SW_REL) == 9u, "no RELEASE switch yet"); }
+    {   /* (QA S27-05) the filter's ATTACK at its end, then turned on ENV > ENV FLT: no steps past 127 left under it */
+        int16_t *p = TSEL->p;
+        uint32_t k = 9u, r, j;
+        p[P_X8] = 127, p[P_X18] = 27;
+        press(B_HOME); press(B_ENV);
+        for (r = 0; r < 8u && k == 9u; r++) {
+            for (j = 0; j < 4u; j++)
+                if (page_id(cur_page(), j) == P_X8)
+                    k = j;
+            if (k == 9u)
+                knob(EN_PRESET, 1);
+        }
+        CHECK(k < 4u, "ENV FLT's ATK found");
+        knob(EN_K1 + k, -1);
+        CHECK(p[P_X8] < 127 && p[P_X18] == 0, "one detent down there: under 127, the steps past it gone (%d, %d)", p[P_X8], p[P_X18]);
+        for (j = 0; j < 40u && p[P_X8] < 127; j++) knob(EN_K1 + k, 1);
+        CHECK(p[P_X8] == 127 && p[P_X18] == 0 && grp(PRO_FATKD - P_SW0) == 127, "and up again: 127, not the end at once (%d, %d)", p[P_X8], p[P_X18]);
+    }
+    {   /* (QA S27-04) a list of names over a 0 .. 127: a name a detent (16 detents a name before) */
+        int16_t *p;
+        uint32_t k, j;
+        char a[16];
+        press(B_HOME); engine(ENGI_PHYS);
+        p = TSEL->p, p[P_E0] = PM_SYMP, p[P_E1] = 0; frames(4);
+        k = go(P_E1);
+        strcpy(a, k < 4u ? shown(k) : "?");
+        knob(EN_K1 + k, 1);
+        CHECK(k < 4u && !strcmp(a, "OCT") && !strcmp(shown(k), "5TH") && p[P_E1] == 16, "PHYS SYMP, CHRD: a detent, the next chord (%s, %s, %d)", a, shown(k), p[P_E1]);
+        for (j = 0; j < 6u; j++) knob(EN_K1 + k, 1);
+        CHECK(!strcmp(shown(k), "ROOT"), "7 detents: the last (%s)", shown(k));
+        knob(EN_K1 + k, 1); knob(EN_K1 + k, -1);
+        CHECK(!strcmp(shown(k), "7TH"), "one back from the end: the one before (%s)", shown(k));
+        press(B_HOME); engine(ENGI_NOISE);
+        p = TSEL->p, p[P_E0] = NZ_META, p[P_E5] = 0; frames(4);
+        k = go(P_E5);
+        strcpy(a, k < 4u ? shown(k) : "?");
+        knob(EN_K1 + k, 1);
+        CHECK(k < 4u && !strcmp(a, "127") && !strcmp(shown(k), "127B"), "NOISE META, LEN: a detent, the next register (%s, %s)", a, shown(k));
+        for (j = 0; j < 6u; j++) knob(EN_K1 + k, 1);
+        CHECK(!strcmp(shown(k), "7"), "7 detents: the last (%s)", shown(k));
+    }
     printf(fails ? "FAILED: %d\n" : "PASS: the synths' panels on the pages\n", fails);
     return fails != 0;
 }

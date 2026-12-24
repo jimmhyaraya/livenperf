@@ -923,3 +923,5 @@ same function, apply it by hand, add a test that fails without it, and add a lin
   (eng_polymod.c lnp_pro_block, as the Yei Edition's 0.7.3 yei_pro_block); at rest the same numbers as before.
 - (2.7) voice.c lfo_wave (marked): J-PRO's SHAPE lamps SAW and SQUARE go from the note up only (the Yei Edition's 0.7.5,
   eef7282a); the sound's LFO > WAVE as it was.
+- (2.7) ui_input.c edit_param (marked): every F_INT with a list of names turns a name a detent (QA S27-04: PHYS's
+  CHRD, NOISE's LEN; LOFI's WAV# and DCY with them); J-PRO's P_X8 turned there clears P_X18 (QA S27-05).
