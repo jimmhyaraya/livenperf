@@ -1222,15 +1222,17 @@ int main(int argc, char **argv)
         yui_button(B_ARP, 100);
         ycheck(TSEL->p[P_AMODE] == AM_OFF && ui.home, "Yei 0.3: ARP tapped again: off");
         yui_button(B_ARP, 800);
-        ycheck(TSEL->p[P_AMODE] == AM_OFF && !ui.home && cur_page()->fam == FAM_ARP,
-               "Yei 0.3: ARP held 0.6 s: its page (the ARP unchanged)");
+        ycheck(TSEL->p[P_AMODE] == AM_OFF && ui.home && jr_arpg && jr_knob(0) && jr_knob(0)->param == P_AMODE,
+               "0.7.6: ARP held 0.6 s: its page of round knobs in the panel (the ARP unchanged)");
         yui_button(B_ARP, 100);
-        ycheck(TSEL->p[P_AMODE] == AM_UP && !ui.home && cur_page()->fam == FAM_ARP,
-               "Yei 0.3: ARP tapped on its page: on, the page stays");
+        ycheck(TSEL->p[P_AMODE] == AM_UP && ui.home && jr_arpg,
+               "0.7.6: ARP tapped on its page: on, the page stays");
         TSEL->p[P_AHOLD] = 0;
         yui_button(B_LFO, 100);
-        ycheck(TSEL->p[P_AHOLD] == 1 && !ui.home && cur_page()->fam == FAM_ARP,
-               "Yei 0.3: NOTE REPEAT tapped on the ARP page: HOLD on, the page stays (no LFO page)");
+        ycheck(TSEL->p[P_AHOLD] == 1 && ui.home && jr_arpg,
+               "0.7.6: NOTE REPEAT tapped on the ARP page: HOLD on, the page stays");
+        jr_page_next();
+        ycheck(!jr_arpg && jr_page == 0u, "0.7.6: KNOB BANK on the ARP page: the page before it");
         TSEL->p[P_AMODE] = 0;
         go_home();
         jr_dirty = 0;
@@ -2396,7 +2398,7 @@ int main(int argc, char **argv)
         for (k = 0; k < 4u; k++) {
             jr_page = 0;
             yui_button(B_ARP, 900);
-            if (ui.home)
+            if (!ui.home || !jr_arpg)
                 printf("yei:   button %u: ARP held, no ARP page\n", (unsigned)k), ok = 0;
             yui_button(B[k], 30);
             yui_button(B[k], 30);
@@ -2406,6 +2408,10 @@ int main(int argc, char **argv)
                        (int)ui.menu, (int)ui.confirm, (int)name_on(), (unsigned)jr_page);
                 ok = 0;
             }
+            if (k == 3u && jr_arpg)
+                printf("yei:   FX left the ARP page open\n"), ok = 0;
+            jr_arpg = 0;
+            jr_write = 0;
         }
         ycheck(ok, "Yei 0.4 (QA UI-01..03): from ARP's page BT, GLOBE, SCALE go to the panel (no SLOT, CONFIRM or NAME), FX its FX page");
         jr_page = 0;
