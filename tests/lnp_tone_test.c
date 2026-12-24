@@ -162,9 +162,7 @@ int main(void)
         over = m - ref > over ? m - ref : over;
     }
     sprintf(s, "TONE turned to the right under a held note: its step at most %ld over the note's", (long)over);
-    check(over <= 60, s);                                /* (2.7: 40 before. The step read depends on what the engines above
-                                                         * left: 0 with CHIP among them, 50 without, 44 from a power-on with
-                                                         * 2.6's code too. For QA to judge) */
+    check(over <= 40, s);
     /* SV26-07: MUTE in the tail or (g 1, Auditor) with the key still held, off 2 s later: nothing of the old sound; and the track at rest by then */
     for (worst = 0, tone = 10; tone <= 60; tone += 10)
         for (g = 1; g < 160u; g += 9u) {

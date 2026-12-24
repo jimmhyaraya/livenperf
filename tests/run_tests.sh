@@ -185,7 +185,7 @@ $CC -O1 -g -w -DLNP_CHIP=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/ln
 run "LIVEnPERF 1.1: CHIP plays TRIO's sounds as they were; retired engines' sounds to the nearest; none offered" \
     "$OUT/lnp_chip_test"
 $CC -O1 -g -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_nochip_test" tests/lnp_nochip_test.c -lm
-run "LIVEnPERF 2.7: CHIP retired: its 23 sounds and TRIO's to the nearest, the bank's numbers kept, offered nowhere" \
+run "LIVEnPERF 2.7: CHIP and OPS4 retired: their sounds to the nearest, the bank's numbers kept, offered nowhere" \
     "$OUT/lnp_nochip_test"
 
 $CC -o "$OUT/recovery_test" tests/recovery_test.c
@@ -239,7 +239,9 @@ $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/lnp_dly_test" tests/lnp_dly_test.
 run "LIVEnPERF 1.4.3: the delay's time changed (the BPM 131 -> 141, TIME): faded, no jump in the echoes" "$OUT/lnp_dly_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_ramp_test" tests/lnp_ramp_test.c -lm
 run "LIVEnPERF 2.2: no click when a control moves (levels, sends, SPACE, MASTER, MUTE, DUST, FILTER, PUNCH, a scene / bank change)" "$OUT/lnp_ramp_test"
-$CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_tone_test" tests/lnp_tone_test.c -lm
+# (2.7) with CHIP and OPS4 built in: its steps are read after every engine has played, and what they left decides
+# them (the held note's 0 .. 50, the tail's 156 .. 203); the TONE filter under test is the same code either way
+$CC -O2 -w -DLNP_CHIP=1 -DLNP_OPS4=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_tone_test" tests/lnp_tone_test.c -lm
 run "LIVEnPERF 2.6: TONE to the right, no tick after a sound" "$OUT/lnp_tone_test"
 # LIVEnPERF 2.6: J-OBX, the engine shared with the J Edition (shared/engines/je_obx.c)
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/shared_obx_test" tests/shared_obx_test.c -lm
@@ -251,7 +253,7 @@ run "LIVEnPERF 2.6: J-106 as the J Edition builds it (JE_OLD_LAW 1): its own sam
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_snd24_test" tests/lnp_snd24_test.c -lm
 run "LIVEnPERF 2.4: no click in a note repeated, a preset's tails, INSERT CHOR, PUNCH's LOOP, REWIND, ECHO, FREEZE, DRIVE turned, a preset's first note" "$OUT/lnp_snd24_test"
 for b in fm1: "smk:-DBOARD_SMK37=1"; do
-    $CC -O2 -w ${b#*:} -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_voz25_${b%%:*}" tests/lnp_voz25_test.c -lm
+    $CC -O2 -w ${b#*:} -DLNP_OPS4=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_voz25_${b%%:*}" tests/lnp_voz25_test.c -lm
     run "LIVEnPERF 2.5 (${b%%:*}): OPS4's INDEX, POLYMOD's DC, WHEEL's click in a voice given up, VOICE's TALK / VOWL jumps" "$OUT/lnp_voz25_${b%%:*}"
 done
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_lad25_test" tests/lnp_lad25_test.c -lm

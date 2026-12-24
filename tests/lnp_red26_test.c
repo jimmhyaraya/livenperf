@@ -73,8 +73,8 @@ static void chosen(const char *what, uint32_t e, uint32_t p, uint32_t su)
 
 int main(void)
 {
-    static const uint8_t RE[4] = {ENGI_TRIO, ENGI_DIGITAL, ENGI_GRAIN, ENGI_CHIP};   /* (2.7: CHIP too, its 23) */
-    const uint32_t nre = LNP_CHIP ? 3u : 4u, ntrio = LNP_CHIP ? ENG_TRIO.npresets : 14u;
+    static const uint8_t RE[5] = {ENGI_TRIO, ENGI_DIGITAL, ENGI_GRAIN, ENGI_CHIP, ENGI_OPS4};   /* (2.7: CHIP's 23, OPS4's 11) */
+    const uint32_t nre = LNP_CHIP ? 3u : LNP_OPS4 ? 4u : 5u, ntrio = LNP_CHIP ? ENG_TRIO.npresets : 14u;
     uint32_t i, p, e, other;
     harness_init();
     frames(30);
@@ -88,7 +88,7 @@ int main(void)
     bk = 1, other = 2;
     /* 1. */
     for (i = 0; i < nre; i++)
-        for (p = 0; p < (i == 0u ? ntrio : i == 1u ? NELEM(LNP_NEAR_DIG) + 1u : i == 2u ? NELEM(LNP_NEAR_GRN) + 1u : 24u); p++)
+        for (p = 0; p < (i == 0u ? ntrio : i == 1u ? NELEM(LNP_NEAR_DIG) + 1u : i == 2u ? NELEM(LNP_NEAR_GRN) + 1u : i == 3u ? 24u : 12u); p++)
             chosen("a retired preset", RE[i], p, 0);
     chosen("a preset gone", ENGI_ACID, 200, 0);
     chosen("a USER sound gone", ENGI_ACID, 0, 41);

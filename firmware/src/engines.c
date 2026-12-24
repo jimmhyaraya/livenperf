@@ -91,7 +91,9 @@ static inline uint32_t cents_inc(int32_t pitch16, int32_t ct, int32_t fine)   /*
 #include "eng_strings.c"
 #include "eng_tine.c"
 #include "eng_clav.c"
+#if LNP_OPS4
 #include "eng_ops4.c"           /* (LIVEnPERF after 1.2.3) OPS4: SLOOP's DIGITAL, its own number and sounds */
+#endif
 #include "eng_wave.c"           /* (after 1.2.3) WAVE: wavetables and vector, our own tables */
 #include "eng_supersaw.c"       /* (after 1.2.3) SUPERSAW: seven saws a voice */
 #include "eng_la.c"             /* (after 1.3, lot B) LA: an attack over a sustain */
@@ -191,6 +193,9 @@ static const engine_t ENG_RETIRED = {
      {"-", F_INT, 0, 0, 0, 0, 0}, {"-", F_INT, 0, 0, 0, 0, 0}, {"-", F_INT, 0, 0, 0, 0, 0}, {"-", F_INT, 0, 0, 0, 0, 0}},
     RETIRED_PRESET, 1, -1, retired_note_on, retired_render, 0x8410, {P_LEVEL, P_LEVEL, P_LEVEL, P_LEVEL},
 };   /* (one empty preset: a part on it until lnp_retired never divides by 0 presets) */
+#if !LNP_OPS4                     /* (2.7: OPS4 retired; its place stays) */
+#define ENG_OPS4 ENG_RETIRED
+#endif
 #if !LNP_CHIP                     /* (2.7: CHIP and its TRIO retired; their places stay) */
 #define ENG_CHIP ENG_RETIRED
 #define ENG_TRIO ENG_RETIRED
@@ -243,6 +248,8 @@ static uint32_t eng_live(uint32_t e)
     e %= NENGINES;
     if (!LNP_CHIP && (e == ENGI_CHIP || e == ENGI_TRIO))   /* (2.7: CHIP's go to ANALOG, the nearest) */
         return 0u;
+    if (!LNP_OPS4 && e == ENGI_OPS4)                     /* (2.7: OPS4's to J-DX7) */
+        return ENGI_FM6;
     return e == ENGI_DIGITAL ? ENGI_FM6 : e == ENGI_TRIO ? ENGI_CHIP : e == ENGI_GRAIN ? ENGI_SAMPLE :
            ENG_LACK(e) ? ENGI_PHYS : e;   /* (REZO's number, never published) */
 }
@@ -258,7 +265,11 @@ static uint32_t eng_live(uint32_t e)
  * each kind's rows: the classic synths, the keys, the digital ones, the rest. The numbers stay (stored) */
 static const uint8_t ENG_ORDER[] = {
     ENGI_LADDER, ENGI_POLYMOD, ENGI_OBX, ENGI_JU8, ENGI_DCO, ENGI_BLADE, ENGI_DRAWBAR, ENGI_FISA, ENGI_FM6, 2u /* PHASE */,
-    0u /* ANALOG */, ENGI_SUPERSAW, ENGI_ACID, ENGI_STRINGS, ENGI_TINE, ENGI_CLAV, ENGI_REED, ENGI_OPS4, ENGI_WAVE, ENGI_LA,
+    0u /* ANALOG */, ENGI_SUPERSAW, ENGI_ACID, ENGI_STRINGS, ENGI_TINE, ENGI_CLAV, ENGI_REED,
+#if LNP_OPS4
+    ENGI_OPS4,
+#endif
+    ENGI_WAVE, ENGI_LA,
 #if LNP_CHIP
     ENGI_CHIP,
 #endif

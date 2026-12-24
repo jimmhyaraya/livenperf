@@ -37,7 +37,12 @@ enum { V_POLY, V_MONO, V_LEGATO, V_UNISON };   /* P_VOICE */
 #ifndef LNP_CHIP
 #define LNP_CHIP 0
 #endif
+/* (2.7, Jim 2026-12-23: OPS4 leaves too: J-DX7 has that FM; its sounds become J-DX7's nearest. 1 brings it back) */
+#ifndef LNP_OPS4
+#define LNP_OPS4 0
+#endif
 #define ENG_HIDDEN(e) ((e) == ENGI_DIGITAL || (e) == ENGI_TRIO || (e) == ENGI_GRAIN || (!LNP_CHIP && (e) == ENGI_CHIP) || \
+                       (!LNP_OPS4 && (e) == 19u /* ENGI_OPS4 */) || \
                        (!LNP_CUERPO && (e) == ENGI_CUERPO) || ((e) >= ENGI_JU8 && !LNP_NEW26(e)) || (!FELUCCA_SLICE && (e) == ENGI_SLICE))   /* never offered (engines.c) */
 #define ENGI_PHYS 10u
 #define ENGI_NOISE 11u

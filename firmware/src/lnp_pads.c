@@ -453,7 +453,9 @@ static const lnp_eg_t LNP_EG[] = {
     EG(LADDER, 1, 4, S_, 7, LNP_EC_O, LNP_EV_P4), EG(LADDER, 5, 4, S_, 8, LNP_EC_O, LNP_EV_P4),   /* (DRV orange as elsewhere, QA ENG-04) */
     EG(NOISE, 9, 4, R_, 1, LNP_EC_B, 0), EG(NOISE, 13, 3, S_, 7, LNP_EC_A, LNP_EV_P3), EG(NOISE, 1, 4, S_, 2, LNP_EC_O, LNP_EV_P4),
     EG(NOISE, 5, 4, S_, 6, LNP_EC_G, LNP_EV_P4),
+#if LNP_OPS4
     EG(OPS4, 9, 7, R_, 1, LNP_EC_B, 0), EG(OPS4, 1, 4, S_, 5, LNP_EC_O, LNP_EV_P4), EG(OPS4, 5, 4, S_, 6, LNP_EC_A, LNP_EV_P4),
+#endif
     EG(PHASE, 9, 7, R_, 1, LNP_EC_B, 0), EG(PHASE, 1, 4, S_, 3, LNP_EC_O, LNP_EV_P4), EG(PHASE, 5, 1, T_, 6, LNP_EC_B, LNP_EV_ON),
     EG(PHASE, 6, 3, S_, 8, LNP_EC_G, LNP_EV_P3),
     EG(PHYS, 9, 4, R_, 1, LNP_EC_B, 0), EG(PHYS, 13, 3, S_, 8, LNP_EC_G, LNP_EV_P3), EG(PHYS, 1, 4, S_, 4, LNP_EC_A, LNP_EV_P4),

@@ -438,7 +438,9 @@ int main(void)
             {ENGI_LADDER, 5, 8, "DRV", 127},
             {ENGI_NOISE, 9, 12, "MODE", 3}, {ENGI_NOISE, 13, 15, "DRFT", 127}, {ENGI_NOISE, 1, 4, "COLR", 127},
             {ENGI_NOISE, 5, 8, "DENS", 127},
+#if LNP_OPS4                     /* (2.7: OPS4 retired; its pads with it) */
             {ENGI_OPS4, 9, 15, "ALG", 6}, {ENGI_OPS4, 1, 4, "IDX", 127}, {ENGI_OPS4, 5, 8, "MDEC", 127},
+#endif
             {ENGI_PHASE, 9, 15, "WAVE", 6}, {ENGI_PHASE, 1, 4, "DCW", 127}, {ENGI_PHASE, 5, 5, "LINE", 1},
             {ENGI_PHASE, 6, 8, "FOLD", 127},
             {ENGI_PHYS, 9, 12, "MODEL", 3}, {ENGI_PHYS, 13, 15, "EXC", 127}, {ENGI_PHYS, 1, 4, "DAMP", 127},
@@ -577,7 +579,7 @@ int main(void)
         CHECK(t->p[P_E1] == 4 && !strcmp(ui.msg, "CHIP WAVE: WRAM"), "CHIP 4BIT, pad 5: WRAM (%d, %s)", t->p[P_E1], ui.msg);
 #else
         for (k = 0; k < NELEM(LNP_EG); k++)
-            CHECK(LNP_EG[k].eng != ENGI_CHIP, "2.7: no pads for CHIP, retired");
+            CHECK(LNP_EG[k].eng != ENGI_CHIP && (LNP_OPS4 || LNP_EG[k].eng != ENGI_OPS4), "2.7: no pads for CHIP or OPS4, retired");
 #endif
         {   /* (2.0.1, QA ENG-03) SAMPLE: a set not installed, its pad dark and taking nothing (not TINE EP under it) */
             uint32_t v, miss = SMP_NSETS;

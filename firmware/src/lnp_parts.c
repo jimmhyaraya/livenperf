@@ -1034,6 +1034,14 @@ static const lnp_near_t LNP_NEAR_GRN[] = {
     {ENGI_SAMPLE, "LOFI KEYS"}, {ENGI_PHYS, "VIBRA BAR"}, {ENGI_SAMPLE, "LOFI FLUTE"}, {ENGI_STRINGS, "BIG STRING"},
     {ENGI_DCO, "PULSE HAZE"}, {ENGI_PHYS, "TANPURA"}, {ENGI_SAMPLE, "GRAND PNO"}, {ENGI_SAMPLE, "HORN STAB"},
 };   /* LOFI CLOUD, VIBE HAZE, FLUTE DUST, STR CLOUD, SHIMMER, DRONE, PNO FREEZE, HORN CLOUD */
+#if !LNP_OPS4
+/* (2.7, Jim 2026-12-23: OPS4 retired) its 11 in its order, each J-DX7's nearest */
+static const lnp_near_t LNP_NEAR_OPS4[] = {
+    {ENGI_FM6, "ROUND BASS"}, {ENGI_FM6, "ROUND BASS"}, {ENGI_FM6, "FM SLAP"}, {ENGI_FM6, "TINE EP"},
+    {ENGI_FM6, "CRYSTAL EP"}, {ENGI_FM6, "FM VIBES"}, {ENGI_FM6, "BRASS SECT"}, {ENGI_FM6, "GLASS BELL"},
+    {ENGI_FM6, "GLASS BELL"}, {ENGI_FM6, "WOOD BARS"}, {ENGI_FM6, "TINE EP"},
+};   /* HOUSE BASS, FM BASS, SLAP BASS, FM EP, HOUSE PNO, AFRO KEYS, FM BRASS, TUBE BELL, MUSIC BOX, FM MARIMBA, INIT */
+#endif
 #if !LNP_CHIP
 /* (2.7, Jim 2026-12-23: CHIP retired) its 23 in its order: the consoles' eight, TRIO's fourteen, INIT. The pulses and
  * the three-oscillator sounds have a near one; the chip arpeggios, the RAM waves and the one-key chords have none */
@@ -1079,6 +1087,10 @@ UI_SMALL static int lnp_fac_live(uint32_t *e, uint32_t *p)
         m = *p < NELEM(LNP_NEAR_DIG) ? &LNP_NEAR_DIG[*p] : 0;
     else if (*e == ENGI_GRAIN)
         m = *p < NELEM(LNP_NEAR_GRN) ? &LNP_NEAR_GRN[*p] : 0;
+#if !LNP_OPS4
+    else if (*e == ENGI_OPS4)
+        m = &LNP_NEAR_OPS4[*p < NELEM(LNP_NEAR_OPS4) ? *p : NELEM(LNP_NEAR_OPS4) - 1u];
+#endif
     else if (!m)
         return 0;
     *e = m ? m->e : eng_live(*e);
@@ -1132,7 +1144,7 @@ UI_SMALL static void lnp_retired(void)
         set_engine_of(t, e);
         apply_preset_to(t, p);
         str_cpy(b, ENGINES[e]->presets[p % ENGINES[e]->npresets].name, 12);
-        str_cpy(b + str_len(b), i == ENGI_DIGITAL ? " (WAS DIGITAL)" : i == ENGI_GRAIN ? " (WAS GRAIN)" : " (WAS CHIP)", 15);
+        str_cpy(b + str_len(b), i == ENGI_DIGITAL ? " (WAS DIGITAL)" : i == ENGI_GRAIN ? " (WAS GRAIN)" : i == ENGI_OPS4 ? " (WAS OPS4)" : " (WAS CHIP)", 15);
         ui_message(b);
         ui.msg_t = 120;
     }
@@ -1843,6 +1855,12 @@ static void lnp_snd_label(char *b, uint32_t k, uint32_t n);
 #define LNP_ATUN 1                                       /* (the host tests: 0, tests/hostsim.c) */
 #endif
 #if LNP_ATUN
+/* (2.7: OPS4 retired) a factory bank's OPS4 sound and J-DX7's nearest, which it names now */
+#if LNP_OPS4
+#define O4(a, b) a
+#else
+#define O4(a, b) b
+#endif
 /* (2.3, Jim 2026-12-19) a first installation ships 3 example banks, the setlist in this order: MYGIRLS, MYATUN, MYMILA
  * (names without spaces; MYATUN was MY ATUN). Each its own sounds (none shared between them), its own groove, kit and
  * tempo, the drums on in PART A: PLAY plays at once. PART A: places 1, 4 and 5 on tracks 1..3 (keys / lead, pad, bass) */
@@ -1859,8 +1877,8 @@ typedef struct {
 #define LNP_FAC_FUNK 6u
 static const lnp_fbank_t LNP_FBANK[] = {
     {"MYGIRLS",                                          /* pop: piano, strings, bass; POP on DISCO, 104 */
-     {"DIGI PIANO", "BALLAD EP", "GOSPEL", "SOFT STR", "NASAL BASS", "SONG LEAD", "POLY BRASS", "SLOW DAWN", "FM BASS",
-      "SUPERSAW", "SOUL OOH", "VIOLINS 8", "STEEL GTR", "MUSIC BOX", "DREAM BELL", 0},
+     {"DIGI PIANO", "BALLAD EP", "GOSPEL", "SOFT STR", "NASAL BASS", "SONG LEAD", "POLY BRASS", "SLOW DAWN", O4("FM BASS", "ROUND BASS"),
+      "SUPERSAW", "SOUL OOH", "VIOLINS 8", "STEEL GTR", O4("MUSIC BOX", "GLASS BELL"), "DREAM BELL", 0},
      LNP_FAC_POP, DRUM_SAMPLED + 15u, 104},
     {"MYATUN",                                           /* (0.7's MY ATUN) EP, pad, bass; ROCK on 80S, 100 */
      {"TINE EP", "STAGE EP", /* (1.1: no sample in the template) */ "SOUL ORGAN", "WARM PAD", "SUB BASS", "SYNC LEAD",
@@ -1868,7 +1886,7 @@ static const lnp_fbank_t LNP_FBANK[] = {
       0},                                                /* (2.0: 15 in a row, place 16 free; the drums the song's own) */
      LNP_ATUN_GRV, LNP_ATUN_KIT, 100},
     {"MYMILA",                                           /* funk: organ, lead, bass; FUNK on VINTAGE, 112 */
-     {"DIRTY B3", "FUNK CLAV", "FM EP", "PROG LEAD", "SLAP BASS", "FAT STAB", "SYN BRASS", "STRINGS", "SNAP FUNK",
+     {"DIRTY B3", "FUNK CLAV", O4("FM EP", "TINE EP"), "PROG LEAD", O4("SLAP BASS", "FM SLAP"), "FAT STAB", "SYN BRASS", "STRINGS", "SNAP FUNK",
       "TALKBOX", "DISCO STR", "MUTED GTR", "G-FUNK LD", "WAH CHORD", "WAH CLAV", 0},
      LNP_FAC_FUNK, DRUM_SAMPLED + 4u, 112},
 };

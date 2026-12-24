@@ -743,6 +743,11 @@ UI_SMALL static void select_engine(uint32_t e)
  * engine's preset table may change order; tests/ui_pages_test.c checks every preset is here once */
 enum { BK_BASS, BK_KEYS, BK_ORGAN, BK_PAD, BK_LEAD, BK_PLUCK, BK_STAB, BK_FX, BK_INIT, BK_GONE };
 /* (2.7: CHIP retired) a CHIP entry and what it is now: the nearest sound of another engine (lnp_parts.c LNP_NEAR_CHIP) */
+#if LNP_OPS4                      /* (2.7: OPS4 retired: J-DX7's nearest) */
+#define BKO(k, n, n2) {k, ENGI_OPS4, n}
+#else
+#define BKO(k, n, n2) {BK_GONE, ENGI_FM6, n2}
+#endif
 #if LNP_CHIP
 #define BKC(k, n, e2, n2) {k, ENGI_CHIP, n}
 #else
@@ -823,10 +828,10 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_INIT, ENGI_CLAV, "INIT"},
     /* (LIVEnPERF after 1.2.3, Jim 2026-12-13: new engines, more factory sounds) appended after 1.2.3's 200; on
      * Program Change from LNP_PC_NEW, in this order (the INITs not) */
-    {BK_BASS, ENGI_OPS4, "HOUSE BASS"}, {BK_BASS, ENGI_OPS4, "FM BASS"}, {BK_BASS, ENGI_OPS4, "SLAP BASS"},
-    {BK_KEYS, ENGI_OPS4, "FM EP"}, {BK_KEYS, ENGI_OPS4, "HOUSE PNO"}, {BK_KEYS, ENGI_OPS4, "AFRO KEYS"},
-    {BK_STAB, ENGI_OPS4, "FM BRASS"}, {BK_PLUCK, ENGI_OPS4, "TUBE BELL"}, {BK_PLUCK, ENGI_OPS4, "MUSIC BOX"},
-    {BK_PLUCK, ENGI_OPS4, "FM MARIMBA"}, {BK_INIT, ENGI_OPS4, "INIT"},
+    BKO(BK_BASS, "HOUSE BASS", "ROUND BASS"), BKO(BK_BASS, "FM BASS", "ROUND BASS"), BKO(BK_BASS, "SLAP BASS", "FM SLAP"),
+    BKO(BK_KEYS, "FM EP", "TINE EP"), BKO(BK_KEYS, "HOUSE PNO", "CRYSTAL EP"), BKO(BK_KEYS, "AFRO KEYS", "FM VIBES"),
+    BKO(BK_STAB, "FM BRASS", "BRASS SECT"), BKO(BK_PLUCK, "TUBE BELL", "GLASS BELL"), BKO(BK_PLUCK, "MUSIC BOX", "GLASS BELL"),
+    BKO(BK_PLUCK, "FM MARIMBA", "WOOD BARS"), BKO(BK_INIT, "INIT", "TINE EP"),
     /* (after 1.2.3) the classic engines' new sounds */
     {BK_BASS, ENGI_LADDER, "ACID BASS"}, {BK_BASS, ENGI_LADDER, "SNAP FUNK"}, {BK_GONE, ENGI_LADDER, "THICK BASS"},
     {BK_LEAD, ENGI_LADDER, "PROG LEAD"}, {BK_LEAD, ENGI_LADDER, "TRI LEAD"}, {BK_LEAD, ENGI_LADDER, "WHISTLE"},

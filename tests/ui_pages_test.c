@@ -1996,10 +1996,12 @@ int main(int argc, char **argv)
             preset_go_to(&trk[2], 0);
         }
         {   /* (after 1.2.3) the sounds after 1.2.3's BANK: Program Change from LNP_PC_NEW (bank 4), the INITs left out */
-            ok &= preset_go_to(&trk[2], LNP_PC_NEW) == 0 && trk[2].eng_req == ENGI_OPS4 &&
-                  !strcmp(ENGINES[ENGI_OPS4]->presets[trk[2].preset].name, "HOUSE BASS");
-            ok &= preset_go_to(&trk[2], LNP_PC_NEW + 9u) == 0 && trk[2].eng_req == ENGI_OPS4 &&
-                  !strcmp(ENGINES[ENGI_OPS4]->presets[trk[2].preset].name, "FM MARIMBA");
+            /* (2.7: OPS4 retired: its numbers stay, each J-DX7's nearest: HOUSE BASS's ROUND BASS, FM MARIMBA's WOOD BARS) */
+            const uint32_t oe = LNP_OPS4 ? ENGI_OPS4 : ENGI_FM6;
+            ok &= preset_go_to(&trk[2], LNP_PC_NEW) == 0 && trk[2].eng_req == oe &&
+                  !strcmp(ENGINES[oe]->presets[trk[2].preset].name, LNP_OPS4 ? "HOUSE BASS" : "ROUND BASS");
+            ok &= preset_go_to(&trk[2], LNP_PC_NEW + 9u) == 0 && trk[2].eng_req == oe &&
+                  !strcmp(ENGINES[oe]->presets[trk[2].preset].name, LNP_OPS4 ? "FM MARIMBA" : "WOOD BARS");
             ok &= preset_go_to(&trk[2], LNP_PC_NEW + (uint32_t)(NBANK - NOLD)) != 0;   /* (past the end: the INIT not one) */
             preset_go_to(&trk[2], 0);
         }
