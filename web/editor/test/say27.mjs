@@ -14,7 +14,7 @@ if (W) {
   const { makeUnits } = await import("./emu-unit.mjs"), { readInfo } = await import("../js/proto.js"), { SoundEditor } = await import("../js/sound.js"), { unitSays } = await import("./say27-c.mjs");
   const u = await (await makeUnits(W))(), info = await readInfo(u.rq), se = new SoundEditor(u.rq, info); await se.borrow(0); const L = [], none = new Set(); let knobs = 0;
   for (let e = 0; e < info.nengines; e++) { const n = info.engines[e]; if (n === "-") continue; await se.ask(8, [e, 0, se.seq()], 1500); const ds = await se.describe(e, Array.from({ length: 96 }, (_, i) => i).filter((i) => i !== 63)), p = (await se.dump(0)).p;
-    for (const [id, d] of Object.entries(ds)) { if (!d || !d.label || d.label === "-" || d.max <= d.min || d.none || (d.fmt === 8 && d.names.length)) continue; const say = sayer(n, +id, d, p); if (!say) { none.add(d.label + ":" + d.fmt); continue; }
+    for (const [id, d] of Object.entries(ds)) { if (!d || !d.label || d.label === "-" || d.max <= d.min || d.none || (d.fmt === 8 && d.names.length)) continue; const say = sayer(n, +id, d, p, 64, info.rel % 100 >= 28); if (!say) { none.add(d.label + ":" + d.fmt); continue; }
       const pn = PANELS[n], on = pn ? id in pn : id >= 64 && id < 72; knobs++; for (let v = d.min; v <= d.max; v++) L.push([on ? (pn ? "p" : "o") : "u", d, v, say(v), n + " " + d.label]); } }
   const o = unitSays(REF, L.map(([m, d, v]) => [m, d, v])); let bad = 0; L.forEach(([m, d, v, s, w], i) => { if (![o[i], o[i] + " " + d.unit].some((x) => x.toUpperCase() === s.toUpperCase()) &&   // (a semitone's ST: the panel has no room for it)
     bad++ < 20) console.log(w, d.fmt, d.min, d.max, v, "editor", s, "unit", o[i]); });

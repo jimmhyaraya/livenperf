@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // J-PRO's and J-106's presets between the Yei Edition and LIVEnPERF (js/ye.js).
 //   node ye.mjs                     the 59 of the YE 0.7.5 (ye-jpro.json) and random ones: there and back
-//   node ye.mjs yei.wasm 2.7.wasm   and stored in the two real firmwares on the way (ye-unit.c)
-import assert from "node:assert/strict"; import fs from "node:fs"; import * as Y from "../js/ye.js"; import * as F from "../js/soundfile.js"; import { XPK } from "../js/xpack.js";
+//   node ye.mjs yei.wasm 2.7.wasm   (or 2.8's) and stored in the two real firmwares on the way (ye-unit.c)
+import assert from "node:assert/strict"; import fs from "node:fs"; import * as Y from "../js/ye.js"; import * as F from "../js/soundfile.js"; import { XPK } from "../js/xpack.js"; import { newKind } from "../js/jpro27.js";
 const [WY, WL] = process.argv.slice(2), S = Y.SYNTHS["J-PRO"], ALL = JSON.parse(fs.readFileSync(new URL("ye-jpro.json", import.meta.url))), E = 13; let n = 0, seed = 11;
 const t = async (w, f) => { await f(); n++; console.log("ok -", w); }, r = (a, b) => a + (seed = (seed * 1664525 + 1013904223) >>> 0) % (b - a + 1), wire = (x) => JSON.parse(JSON.stringify(x));
 const i27 = { nengines: 30, pcount: 72, pe0: 64, engines: Array.from({ length: 30 }, (_, i) => (i === E ? "J-PRO" : [3, 6, 19].includes(i) ? "-" : "E" + i)) };
@@ -48,20 +48,37 @@ await t("J-106, a 106's sound, by its values alone (no file): only what LIVEnPER
 await t("J-106 edited on LIVEnPERF: FREQ and the chorus go back changed, the rest as the original has it", () => {
   for (let i = 0; i < 3000; i++) { const x = yeJ(2 + (i & 1)), f = wire(Y.fileFromYe(x)), o = Y.yeNamed(x.p); f.p[69] = (f.p[69] + 9) % 128; f.p[71] = (f.p[71] + 1) % 4; const b = Y.yeNamed(Y.yeOfFile(f).p); assert.deepEqual([b.P_E4, b.P_CHOR], [f.p[69], f.p[71]]); assert.deepEqual(Y.YE_NAMES.filter((k) => b[k] !== o[k] && k !== "P_E4" && k !== "P_CHOR"), []); }
 });
+// after 2.7: LIVEnPERF has the original's laws (P_X19 bit 0) and RELEASE's switch (bit 1)
+const is28 = (o) => (o.P_FM2_ATK === 3 && o.P_FM1_LEVEL !== 127 ? 1 : 0) | ((o.P_FM3_REL & 72) === 72 ? 2 : 0), LAW28 = [2, 4, 5, 66, 78, 81, 83, 91], as28 = (f) => { const a = Y.at28(f); return { ...f, p: a.p.slice(0, 72), x: a.p.slice(72), p28: undefined, ye: a.ye }; };
+const out28 = (f) => { const c = Y.plain([...f.p, ...f.x]); if (!c) return wire(f); const m = f.ye && Y.plain(f.ye.made); return wire({ ...f, p: c.p.slice(0, 72), x: c.p.slice(72), p28: c.p28, ...(m ? { ye: { ...f.ye, made: m.p } } : {}) }); };
+await t("after 2.7: a preset of the original's laws has the YE's own numbers there; the others as in 2.7", () => {
+  let k = 0; for (const x of [...ALL, ...Array.from({ length: 4000 }, yeRnd)]) { const o = Y.yeNamed(x.p), f = wire(Y.fileFromYe(x)), g = as28(f), q = [...g.p, ...g.x], b = is28(o); assert.ok(okL(q), x.name); assert.equal(q[91], b); if (!b) { assert.deepEqual(q, [...f.p, ...f.x]); continue; } k++;
+    if (b & 1) { assert.deepEqual([q[2], q[4], q[81], q[83], q[5], q[78]], [o.P_DEC, o.P_REL, o.P_FM1_DEC, o.P_FM1_REL, o.P_ED_FLT, o.P_FM4_ATK], x.name); assert.equal(q[66], Math.min(o.P_E2, 36)); } }
+  assert.ok(k > 500); assert.equal(ALL.filter((x) => is28(Y.yeNamed(x.p)) & 1).length, 35); for (const x of ALL) assert.deepEqual(Y.toLnp(S, Y.yeNamed(x.p), true).notes.filter((n) => ["most", "pulse", "bends", "loFreq", "relOff", "unison"].includes(n.why)), [], x.name);
+});
+await t("after 2.7: YE -> it -> a file -> YE, or a 2.7, or another one after 2.7: every value as it was", () => {
+  for (const x of [...ALL, ...Array.from({ length: 4000 }, yeRnd)]) { const f = wire(Y.fileFromYe(x)), g = as28(f), h = out28(g); assert.deepEqual([...h.p, ...h.x], [...f.p, ...f.x], x.name + ": as 2.7 plays it"); assert.deepEqual(Y.yeOfFile(h).p, x.p); const b = as28(h); assert.deepEqual([...b.p, ...b.x, ...b.ye.made], [...g.p, ...g.x, ...g.ye.made]); }
+});
+await t("after 2.7: edited there, what was turned goes back as turned, the rest whole; and a sound with no YE of its own keeps all", () => {
+  for (let i = 0; i < 3000; i++) { const x = i % 2 ? yeRnd() : ALL[r(0, 58)], o = Y.yeNamed(x.p); if (!(is28(o) & 1)) continue; const g = as28(wire(Y.fileFromYe(x))); g.p[2] = (g.p[2] + 9) % 128; g.x[9] = (g.x[9] + 5) % 128; g.x[19] ^= 2; const b = Y.yeNamed(Y.yeOfFile(out28(g)).p);
+    assert.deepEqual([b.P_DEC, b.P_FM1_DEC, b.P_FM2_ATK, (b.P_FM3_REL & 72) === 72], [g.p[2], g.x[9], 3, !!(g.x[19] & 2)], x.name); assert.deepEqual(Y.YE_NAMES.filter((k) => b[k] !== o[k] && !["P_DEC", "P_FM1_DEC", "P_FM3_REL"].includes(k)), [], x.name);
+    const n = { ...g, ye: undefined }, h = as28(out28(n)); assert.deepEqual([...h.p, ...h.x], [...n.p, ...n.x]); const y = Y.yeNamed(Y.yeOfFile(out28(n)).p); assert.deepEqual([y.P_DEC, y.P_FM4_ATK, y.P_FM2_ATK], [n.p[2], n.x[6], 3]); }
+});
+await t("after 2.7: a file whose p28 is damaged goes by its 96 values", () => { const f = out28(as28(wire(Y.fileFromYe(ALL[24])))); assert.ok(f.p28); for (const bad of [[1], "x", f.p28.map(() => 999), [...f.p28.slice(0, 7), 0], null]) { const g = { ...f, p28: bad, ye: undefined }; assert.deepEqual(Y.at28(g).p, [...f.p, ...f.x]); assert.deepEqual(Y.yeOfFile(g).p, Y.yeOfFile({ ...f, p28: undefined, ye: undefined }).p); } });
 // the 12 that both firmwares have: Core brought them to 2.6 by hand; the conversion gives the same values (SCALE and the level's trim apart)
 if (WY) {
   const { yeUnit } = await import("./ye-unit.mjs"), { makeUnits } = await import("./emu-unit.mjs"), { readInfo, bkWrite } = await import("../js/proto.js"), { SoundEditor } = await import("../js/sound.js"), { LNP, decodeBank, encodeBank, SONG_LAY } = await import("../js/format.js");
-  const y = await yeUnit(WY), g = y.ex.x_gp(0), u = await (await makeUnits(WL))(), info = await readInfo(u.rq), se = new SoundEditor(u.rq, info), lay = SONG_LAY[5], b0 = decodeBank(await u.get(LNP.OBJ_SONG0), 0, lay);
+  const y = await yeUnit(WY), g = y.ex.x_gp(0), u = await (await makeUnits(WL))(), info = await readInfo(u.rq), n28 = info.rel % 100 >= 28, se = new SoundEditor(u.rq, info), lay = SONG_LAY[5], b0 = decodeBank(await u.get(LNP.OBJ_SONG0), 0, lay);
   const load = async (user) => { Object.assign(b0[0].v5.pl[0], { on: true, user, e: 12, p: 0 }); await bkWrite(u.rq, LNP.OBJ_SONG0, encodeBank(b0, lay)); u.run(600); return se.dump(0); };
   await t("the 12 that Core brought by hand: the same values", async () => {
-    await se.borrow(0); const N = (await se.presetNames(E)).list; let k = 0; for (let i = 0; i < N.length; i++) { const x = ALL.find((a) => a.name.toUpperCase() === N[i]); if (!x) continue; await se.ask(8, [E, i, se.seq()], 1500); const d = await se.dump(0), p = Y.fileFromYe(x).ye.made; k++;
+    await se.borrow(0); const N = (await se.presetNames(E)).list; let k = 0; for (let i = 0; i < N.length; i++) { const x = ALL.find((a) => a.name.toUpperCase() === N[i]); if (!x) continue; await se.ask(8, [E, i, se.seq()], 1500); const d = await se.dump(0), p = Y.fileFromYe(x).ye.made.slice(); if (n28) newKind(p); k++;
       assert.deepEqual(p.map((v, j) => (v !== d.p[j] && ![8, 26].includes(j) && !(j === 38 && Math.abs(v - d.p[j]) === 1) ? j : -1)).filter((j) => j >= 0), [], N[i]); } assert.equal(k, 12); await se.close();
   });
   await t("a preset of the YE, stored as USER in LIVEnPERF, read back and stored in the YE again: whole", async () => {
     for (const i of [1, 9, 16, 24, 26, 29, 41, 54, 56, 58]) {
-      const f = wire(Y.fileFromYe(ALL[i])), was = [...f.p, ...f.x]; await bkWrite(u.rq, F.UP3.OBJ0, F.encodeUpBank3([{ engine: E, np: 72, name: ALL[i].name, kind: 0, p: was }], null)); await load(0); const d = await load(1); assert.equal(d.engine, E);
+      let f = wire(Y.fileFromYe(ALL[i])); if (n28) { const c = Y.at28(f); newKind(c.p); newKind(c.ye.made); f = { ...f, p: c.p.slice(0, 72), x: c.p.slice(72), ye: c.ye }; } const was = [...f.p, ...f.x]; await bkWrite(u.rq, F.UP3.OBJ0, F.encodeUpBank3([{ engine: E, np: 72, name: ALL[i].name, kind: 0, p: was }], null)); await load(0); const d = await load(1); assert.equal(d.engine, E);
       const c = F.decodeUpBank3(await u.get(F.UP3.OBJ0))[0]; assert.deepEqual(c.p, was, ALL[i].name + ": the record"); f.p = c.p.slice(0, 72); f.x = c.p.slice(72);
-      const b = Y.yeOfFile(f); y.put(g + 2, 15, b.p); assert.deepEqual(y.dump(), { engine: 15, p: ALL[i].p }, ALL[i].name);
+      const b = Y.yeOfFile(n28 ? out28(f) : f); y.put(g + 2, 15, b.p); assert.deepEqual(y.dump(), { engine: 15, p: ALL[i].p }, ALL[i].name);
       const at = [...Array(24).keys()].map((k) => 72 + k); assert.deepEqual(at.map((k) => d.p[k]), at.map((k) => was[k]), ALL[i].name + ": what it plays");
     }
   });

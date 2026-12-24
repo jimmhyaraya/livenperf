@@ -49,7 +49,9 @@ const COMMON = [...same,
 
 // ---- J-PRO (YE eng_polymod.c, engine 15; LIVEnPERF 2.7 eng_polymod.c, 13). The YE's laws, by PM_LAW: 1 the shared engine's, as LIVEnPERF;
 // 2, 3 the original's programs: longer DECAY / RELEASE, more ENV AMOUNT, LO FREQ and B's bends as measured on the original
-const law = (o) => o.P_FM2_ATK, full = (o) => law(o) === 3 && o.P_FM1_LEVEL !== 127, isLow = (w) => (w & 3) === 3;
+// (after 2.7) LIVEnPERF has the original's laws too, a mark of the sound (P_X19 bit 0), and the RELEASE switch (bit 1): such a sound goes over
+// with its values as they are. raw: the conversion of one of these
+const law = (o) => (o.raw ? 1 : o.P_FM2_ATK), orig = (o) => o.P_FM2_ATK === 3, full = (o) => !o.raw && isFull(o), isFull = (o) => orig(o) && o.P_FM1_LEVEL !== 127, isLow = (w) => (w & 3) === 3;
 const FENV3 = (128 + 191) / 256;                                      // (PRO_FENV: 11.2 octaves for 9)
 const loHz = (t) => (Math.trunc(t * t / 4) + 1) * 24348 / 2 ** 32 * 44100;
 const LO = [[0, 0], [11, 745], [14, 878], [20, 1072], [43, 1908]], yeLoHz = (t) => { let i = 1; while (i < 4 && t > LO[i][0]) i++; const [a, b] = LO[i - 1], [c, d] = LO[i]; return 51227 / 2 ** 32 * 44100 * 2 ** ((b + (d - b) * (t - a) / (c - a)) / 192); };
@@ -60,7 +62,7 @@ const T = 165 / 127, stay = (v, note, k, w, a, b) => { const r = clamp(v, a, b);
 const time = (k, n, id) => ({ k, ye: [n], lnp: [id], to(o, x, note) { x[id] = law(o) >= 2 ? stay(o[n] * T, note, k, o[n], 0, 127) : o[n]; }, from(x, o) { o[n] = law(o) >= 2 ? clamp(x[id] / T, 0, 127) : x[id]; } });
 // RELEASE off (PRO_PMDST's bit 6 with 3): the short one, whatever the two knobs say; LIVEnPERF has no switch: both short
 const relOff = (o) => (o.P_FM3_REL & 72) === 72;
-const rel = (k, n, id) => { const t = time(k, n, id); return { ...t, ye: [n, "relOff"], to(o, x, note) { t.to(o, x, relOff(o) ? () => {} : note); if (relOff(o) && x[id] > 40) { x[id] = 40; note("relOff", k, o[n], 40); } }, from(x, o) { t.from(x, o); if (x[id] > 40) o.P_FM3_REL &= ~64; } }; };
+const rel = (k, n, id) => { const t = time(k, n, id); return { ...t, ye: [n, "relOff"], to(o, x, note) { t.to(o, x, relOff(o) ? () => {} : note); if (relOff(o) && !o.sw && x[id] > 40) { x[id] = 40; note("relOff", k, o[n], 40); } }, from(x, o) { t.from(x, o); if (x[id] > 40 && !(x[X(19)] & 2)) o.P_FM3_REL &= ~64; } }; };
 const one = (n, k, f = (v) => v, g = f) => ({ k: n, ye: [n], lnp: [X(k)], to(o, x) { x[X(k)] = f(o[n]); }, from(x, o) { o[n] = g(x[X(k)]); } });
 const PRO = {
   ye: 15, lnp: "J-PRO", own: 24, np: 72, louder: 22,
@@ -70,8 +72,8 @@ const PRO = {
       from(x, o) { o.P_E2 = isLow(x[65]) && full(o) ? near(yeLoHz, loHz(x[66]), 0, 43) : x[66]; } },
     // LO FREQ stored before the YE's 0.7: B not in the mixer, a triangle whatever its waves say
     { k: "MIX B", ye: ["P_E3"], lnp: [67], on: [65], to(o, x) { x[67] = isLow(o.P_E1) && o.P_FM1_LEVEL === 127 ? 0 : o.P_E3; }, from(x, o) { o.P_E3 = x[67]; } },
-    { k: "CUTOFF", ye: ["P_E6", "P_FM1_LEVEL"], lnp: [70, X(17)], to(o, x) { x[70] = o.P_E6; const n = o.P_FM1_LEVEL; x[X(17)] = law(o) === 3 && ((o.P_E6 === 127 && n >= 1 && n <= 40) || (o.P_E6 === 0 && n >= 41 && n <= 80)) ? n : 0; },
-      from(x, o, note) { o.P_E6 = x[70]; o.P_FM1_LEVEL = law(o) === 3 ? x[X(17)] : 0; if (x[X(17)] && law(o) !== 3) note("most", "CUTOFF", x[70] + "+" + x[X(17)], x[70]); } },
+    { k: "CUTOFF", ye: ["P_E6", "P_FM1_LEVEL"], lnp: [70, X(17)], to(o, x) { x[70] = o.P_E6; const n = o.P_FM1_LEVEL; x[X(17)] = orig(o) && ((o.P_E6 === 127 && n >= 1 && n <= 40) || (o.P_E6 === 0 && n >= 41 && n <= 80)) ? n : 0; },
+      from(x, o, note) { o.P_E6 = x[70]; o.P_FM1_LEVEL = orig(o) ? x[X(17)] : 0; if (x[X(17)] && !orig(o)) note("most", "CUTOFF", x[70] + "+" + x[X(17)], x[70]); } },
     time("DECAY", "P_DEC", 2), rel("RELEASE", "P_REL", 4), time("F DECAY", "P_FM1_DEC", X(9)), rel("F RELEASE", "P_FM1_REL", X(11)),
     { k: "ENV AMT", ye: ["P_ED_FLT"], lnp: [5], to(o, x, note) { x[5] = law(o) === 3 ? stay(o.P_ED_FLT * FENV3, note, "ENV AMT", o.P_ED_FLT, -64, 63) : o.P_ED_FLT; }, from(x, o) { o.P_ED_FLT = law(o) === 3 ? clamp(x[5] / FENV3, -64, 63) : x[5]; } },
     { k: "F ATTACK", ye: ["P_FM1_ATK", "P_FM2_LEVEL"], lnp: [X(8), X(18)], to(o, x) { x[X(8)] = o.P_FM1_ATK; const n = o.P_FM2_LEVEL; x[X(18)] = o.P_FM1_ATK === 127 && n >= 1 && n <= 27 ? n : 0; }, from(x, o) { o.P_FM1_ATK = x[X(8)]; o.P_FM2_LEVEL = x[X(18)] || 127; } },
@@ -82,16 +84,17 @@ const PRO = {
       from(x, o) { o.P_FM4_ATK = full(o) ? clamp(pmb(x[X(6)], x[X(5)] & 7, isLow(x[65]), true), 0, 127) : x[X(6)]; } },
     { k: "LFO SHAPE", ye: ["P_FM3_SUS"], lnp: [X(14)], to(o, x, note) { const v = o.P_FM3_SUS; x[X(14)] = v >= 16 && v <= 63 ? v : 0; if ((v & 0x70) === 0x30 && v & 5 && !full(o)) note("lfoUp", "LFO SHAPE", v, v); }, from(x, o, note) { const v = x[X(14)]; o.P_FM3_SUS = v >= 16 ? v : 127; if ((v & 0x70) === 0x30 && v & 5 && !full(o)) note("lfoUp", "LFO SHAPE", v, v); } },
     one("P_FM4_LEVEL", 16, (v) => (v < 8 ? 8 + v : 0), (v) => (v >= 8 ? v - 8 : 127)), one("P_FM4_SUS", 15, (v) => (v >= 1 && v <= 100 ? v : 0), (v) => v || 127),
+    { k: "RELEASE SW", ye: ["relOff"], lnp: [X(19)], to(o, x) { x[X(19)] = o.sw ? (o.raw ? 1 : 0) | (relOff(o) ? 2 : 0) : 0; }, from(x, o) { if (x[X(19)] & 2) o.P_FM3_REL |= 72; else o.P_FM3_REL &= ~64; } },
   ],
   // (T_GLIDE: the original's programs glide in UNISON only; before PM_LAW the filter had the volume's envelope)
   after(o, x, note) {
-    if (law(o) >= 2 && o.P_VOICE !== 3) x[38] = 0;
+    if (o.P_FM2_ATK >= 2 && o.P_VOICE !== 3) x[38] = 0;
     if (!law(o)) { note("law0", "PM_LAW", 0, 1); if (!o.P_FM1_ATK && !o.P_FM1_DEC && o.P_FM1_SUS === 127 && !o.P_FM1_REL) [1, 2, 3, 4].forEach((i, k) => { x[X(8 + k)] = x[i]; }); }
     // the original's pulse closes: at the ends of its width, and where the envelope, B or the wheel push it past; LIVEnPERF's stops at 4 %
     const aP = o.P_E0 & 1 || o.P_FM3_ATK & 1, bP = isLow(o.P_E1) ? o.P_FM3_ATK & 8 : o.P_E1 === 2 || o.P_FM3_ATK & 8, wide = (v) => Math.abs(v) > 58, d = o.P_FM3_REL & 2;
     if (full(o) && aP && (wide(o.P_ED_FX) || (d && (o.P_E4 || o.P_FM4_ATK)))) note("pulse", "PW A", o.P_ED_FX, x[X(0)]);
     if (full(o) && bP && o.P_E3 && o.P_FM3_DEC && wide(o.P_FM3_DEC - 64)) note("pulse", "PW B", o.P_FM3_DEC, x[X(4)]);
-    if (o.P_VOICE === 3) note("unison", "VOICES", 5, 8);
+    if (o.P_VOICE === 3 && !o.sw) note("unison", "VOICES", 5, 8);
   },
   born: (o) => { o.P_FM2_ATK = 1; o.P_FM1_LEVEL = 0; },            // (one that LIVEnPERF made: its law is the YE's 1)
 };
@@ -245,8 +248,9 @@ const up = (s, o) => s.louder + Math.round(s.lift ? s.lift(o) : 0);
 const noter = () => { const l = []; return [l, (why, what, was, now, x) => l.push({ why, what, was, now, ...(x === undefined ? {} : { by: x }) })]; };
 const copy = (o, y0, n) => { if (n === "relOff") o.P_FM3_REL = (o.P_FM3_REL & ~64) | (y0.P_FM3_REL & 64); else if (n === "dst") o.P_FM3_REL = (o.P_FM3_REL & 64) | (y0.P_FM3_REL & ~64); else o[n] = y0[n]; };
 
-// a YE's values (by name) -> {p: LIVEnPERF's 96, notes}
-export function toLnp(s, o) {
+// a YE's values (by name) -> {p: LIVEnPERF's 96, notes}. at28: for a LIVEnPERF after 2.7 (J-PRO: the original's laws and RELEASE's switch)
+export function toLnp(s, o, at28 = false) {
+  if (at28 && s === PRO) o = { ...o, sw: true, raw: isFull(o) };
   const x = new Array(96).fill(0), [notes, note] = noter(); x[0] = LNP_LEVEL; x[63] = AT0;
   for (const g of groups(s)) g.to(o, x, note, up(s, o));
   s.after(o, x, note);
@@ -256,8 +260,9 @@ export function toLnp(s, o) {
 }
 // LIVEnPERF's 96 -> {values (by name), notes}. ye: the record it came from (its law, what LIVEnPERF has no place for); made: the 96 that were made of it: what is still so goes back as it was
 export function toYe(s, x, ye = null, made = null) {
-  const o = yeNamed(yeValues(ye || {})), [notes, note] = noter(); if (!ye) s.born(o);
+  const o = yeNamed(yeValues(ye || {})), [notes, note] = noter(), raw = s === PRO && !!(x[X(19)] & 1); if (!ye) s.born(o); if (raw) { if (!ye) { o.P_FM2_ATK = 3; o.P_FM1_LEVEL = 0; } o.raw = true; }
   for (const g of groups(s)) if (!made || [...g.lnp, ...(g.on || [])].some((id) => x[id] !== made[id])) g.from(x, o, note, up(s, o));
+  delete o.raw;
   if (!ye || (made && x[63] !== made[63])) if (x[63] !== AT0) note("only", "aftertouch", x[63], 0);
   for (const [id, k] of [[50, "TONE"], [51, "STRUM"], [52, "VLEAD"], [6, "ENV PITCH"], ...(s.lost || [])]) if (x[id] && (!made || x[id] !== made[id]) && !s.groups.some((g) => g.lnp.includes(id))) note("only", k, x[id], 0);
   return { values: o, notes };
@@ -268,6 +273,21 @@ export function backToLnp(s, o, x0, made) {
   for (const g of groups(s)) { const mv = (n) => (n === "relOff" ? [o.P_FM3_REL & 64, made.P_FM3_REL & 64] : n === "dst" ? [o.P_FM3_REL & 63, made.P_FM3_REL & 63] : [o[n], made[n]]);
     if (g.ye.some((n) => { const [a, b] = mv(n); return a !== b; }) || (g.on || []).some((id) => groups(s).some((h) => h.lnp.includes(id) && h.ye.some((n) => { const [a, b] = mv(n); return a !== b; })))) { g.to(o, t, note, up(s, o)); for (const id of g.lnp) x[id] = t[id]; } }
   return { p: x, notes };
+}
+
+// ---- a J-PRO sound with the original's laws or RELEASE off, of a LIVEnPERF after 2.7. In a file it goes as 2.7 plays it (p, x), so that any editor has it, with
+// the values that differ as they are beside it: p28, in LAW's order; one after 2.7 takes those
+const LAW = [2, 4, 5, 66, X(6), X(9), X(11), X(19)], LAWR = [[0, 127], [0, 127], [-64, 63], [0, 36], [0, 127], [0, 127], [0, 127], [1, 3]];
+export function plain(p) { if (!(p[X(19)] & 3)) return null; const o = toYe(PRO, p).values, t = toLnp(PRO, o).p, q = p.slice(); for (const id of LAW) q[id] = t[id]; return { p: q, p28: LAW.map((id) => p[id]) }; }
+const has28 = (f) => f.engine === "J-PRO" && Array.isArray(f.p28) && f.p28.length === LAW.length && f.p28.every((v, i) => Number.isInteger(v) && v >= LAWR[i][0] && v <= LAWR[i][1]);
+const whole = (f) => { const x = [...f.p, ...f.x]; if (has28(f)) LAW.forEach((id, i) => { x[id] = f.p28[i]; }); return x; };
+// a file's J-PRO sound for a LIVEnPERF after 2.7: {p: its 96, ye: what it is on the YE, its values here as made}
+export function at28(f) {
+  const x = whole(f), y = f.ye, o = y && !has28(f) ? toYe(PRO, x, y.home === "ye" ? y.values : null, y.home === "ye" ? y.made : null).values : null;
+  if (o) { const t = toLnp(PRO, o, true).p; if (t[X(19)]) for (const id of LAW) x[id] = t[id]; }
+  if (!y) return { p: x };
+  const made = y.made.slice(), t = toLnp(PRO, y.values, true).p; if (t[X(19)]) for (const id of LAW) made[id] = t[id];
+  return { p: x, ye: { ...y, made } };
 }
 
 // ---- J-DX7's voice: PTCH's own ones (F1..F8, F9..F16) or, from anywhere else, one that travels with the sound (B1; the editor gives it a free place)
@@ -298,12 +318,12 @@ export function fileFromYe(r) {
   return { ...snd(s, r.name, c.p), ...v, ye: { v: 1, home: "ye", engine: r.engine, name: r.name, values, note: r.note || [], flags: r.flags || [], cat: r.cat || 0, ...(s.voice ? { voice: r.voice } : {}), made: c.p }, notes: c.notes };
 }
 export function fileFromLnp(d) {
-  const s = SYNTHS[d.engine]; if (!s) return null; const c = toYe(s, d.p), voice = s.voice ? voiceOf(d) : null; if (s.voice) c.values.P_E7 = OWN;
-  return { ...snd(s, d.name, d.p, d.cat), ...(d.attach ? { attach: d.attach } : {}), ye: { v: 1, home: "lnp", engine: s.ye, name: d.name, values: c.values, note: [], flags: [], cat: 0, ...(s.voice ? { voice } : {}), made: d.p.slice() }, notes: c.notes };
+  const s = SYNTHS[d.engine]; if (!s) return null; const c = toYe(s, has28(d) ? whole({ ...d, p: d.p.slice(0, 72), x: d.p.slice(72) }) : d.p), voice = s.voice ? voiceOf(d) : null; if (s.voice) c.values.P_E7 = OWN;
+  return { ...snd(s, d.name, d.p, d.cat), ...(d.attach ? { attach: d.attach } : {}), ...(has28(d) ? { p28: d.p28 } : {}), ye: { v: 1, home: "lnp", engine: s.ye, name: d.name, values: c.values, note: [], flags: [], cat: 0, ...(s.voice ? { voice } : {}), made: d.p.slice() }, notes: c.notes };
 }
 // a file's sound (its p and x maybe edited on a LIVEnPERF) as the YE's record
 export function yeOfFile(f) {
-  const s = SYNTHS[f.engine], x = [...f.p, ...f.x]; const c = f.ye ? (f.ye.home === "ye" ? toYe(s, x, f.ye.values, f.ye.made) : toYe(s, x)) : toYe(s, x);
+  const s = SYNTHS[f.engine], x = [...f.p, ...f.x]; const c = has28(f) ? toYe(s, whole(f), ...(f.ye && f.ye.home === "ye" ? [f.ye.values, at28(f).ye.made] : [])) : f.ye ? (f.ye.home === "ye" ? toYe(s, x, f.ye.values, f.ye.made) : toYe(s, x)) : toYe(s, x);
   let voice = null; if (s.voice) { voice = voiceOf(f); const was = f.ye && f.ye.home === "ye" ? f.ye.voice : null; if (!voice) c.notes.push({ why: "voice", what: "PTCH", was: f.p[71], now: 0 }); if (was && voice && sameVoice(bin(was), bin(voice))) voice = was; else c.values.P_E7 = OWN; }
   return { engine: s.ye, name: f.name, p: yeValues(c.values), ...(s.voice ? { voice } : {}), note: f.ye ? f.ye.note : [], flags: f.ye ? f.ye.flags : [], cat: f.ye ? f.ye.cat : 0, notes: c.notes };
 }

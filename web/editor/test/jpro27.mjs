@@ -36,7 +36,7 @@ if (W) {
   await t("real 2.7: a sound of 2.6's, 120 changes on the panel, one value at a time: the unit has them all", async () => {
     const d = { kind: 1, engine: 13, preset: 0, np: info.pcount, p: (await (async () => { await se.ask(8, [13, 0, se.seq()], 1500); return se.dump(0); })()).p.slice() };
     const clock = setInterval(() => u.run(20), 20);              // (the unit's own time goes on: 250 ms is what it takes a repeat for an echo)
-    for (let i = 0; i < 120; i++) { const p = d.p.slice(), keys = [...Object.keys(SW), ...Object.keys(DIAL)], k = keys[r(0, keys.length - 1)]; SW[k] ? SW[k].set(p, r(0, full(k))) : DIAL[k].set(p, r(DIAL[k].min || 1, DIAL[k].max));
+    for (let i = 0; i < 120; i++) { const p = d.p.slice(), keys = [...Object.keys(SW).filter((g) => g !== "rel" || info.rel % 100 >= 28), ...Object.keys(DIAL)], k = keys[r(0, keys.length - 1)]; SW[k] ? SW[k].set(p, r(0, full(k))) : DIAL[k].set(p, r(DIAL[k].min || 1, DIAL[k].max));
       for (let j = 0; j < 96; j++) if (p[j] !== d.p[j]) { d.p[j] = p[j]; await se.set(d, j, p[j]); }
       assert.deepEqual(d.p, p, k + ": as confirmed"); }
     clearInterval(clock); const now = (await se.dump(0)).p; assert.deepEqual([10, 13, 14, 15, ...Array.from({ length: 32 }, (_, i) => 64 + i)].map((i) => now[i]), [10, 13, 14, 15, ...Array.from({ length: 32 }, (_, i) => 64 + i)].map((i) => d.p[i]));
