@@ -221,8 +221,21 @@ export const upName = (s) => {
 
 // ---- engines retired in 1.1 (Core 3a0eb69): their places stay, named "-" (DIGITAL 1, TRIO 6, GRAIN 8); LOFI's place 3
 // is CHIP (LOFI + TRIO). The unit turns a sound of a retired engine into a factory one when it loads it (lnp_retired)
-export const RETIRED = { 1: "DIGITAL", 3: "LOFI", 6: "TRIO", 8: "GRAIN" };
+// 2.7 (Core df63738b, 5db1fd81; Jim 2026-12-23) retires CHIP, with the TRIO it played, and OPS4, the same way
+export const RETIRED = { 1: "DIGITAL", 3: "CHIP", 6: "TRIO", 8: "GRAIN", 19: "OPS4" };
 const isRetired = (info, i) => (info.engines || [])[i] === "-";
+// their factory presets, as the unit plays them now, by name (lnp_parts.c LNP_NEAR_CHIP, LNP_NEAR_OPS4) CHIP's 23, TRIO's from 8 on, and OPS4's 11; a number past them: the last
+const near = (e, l) => l.split("|").map((x) => (x.includes(":") ? x.split(":") : [e, x]));
+export const NEAR_CHIP = near("ANALOG", "PWM LEAD|PLUGG BASS|TRAP PLUCK|SUB BASS|SYN BRASS|G-FUNK LD|FAT LEAD|NOISE:NZ ARCADE|SAW BASS|SUPERSAW:SAW STAB|SUPERSAW:SAW STAB|SUPERSAW:SAW STAB|SUPERSAW:SAW STAB|SUPERSAW:WARM SAWS|HARD SYNC|SUPERSAW:DETUNE LD|REED:MASTER ACC|SUPERSAW:HYPER PAD|SYN BRASS|PWM LEAD|SUPERSAW:SAW STAB|ATMOS PAD|INIT");
+export const NEAR_OPS4 = near("FM6", "ROUND BASS|ROUND BASS|FM SLAP|TINE EP|CRYSTAL EP|FM VIBES|BRASS SECT|GLASS BELL|GLASS BELL|WOOD BARS|TINE EP");
+// a USER sound of an engine 2.7 retired stays in the unit as it is and plays as a plain sound, without its values (engines.c
+// LNP_LIVE_P): {eng, name}; null: the unit plays it. Told by the unit's own list, not its version: 2.6 has CHIP and OPS4
+const USER_NOW = { 3: { eng: "ANALOG", name: "INIT" }, 6: { eng: "ANALOG", name: "INIT" }, 19: { eng: "J-DX7", name: "TINE EP" } };
+export const userNow = (info, e) => (info && isRetired(info, e) && isRetired(info, e === 6 ? 3 : e) && USER_NOW[e]) || null;
+// of these USER records ([slot, record]), the ones the unit would play so and does not have already (mine: its records by slot)
+const sameRec = (a, b) => !!a && !!b && a.engine === b.engine && a.p.length === b.p.length && a.p.every((v, i) => v === b.p[i]);
+export const usersGone = (info, recs, mine = []) => recs.filter(([, r]) => r && !r.newer && userNow(info, r.engine) && !mine.some((m) => sameRec(m, r)))
+  .map(([slot, r]) => ({ slot, name: r.name, engine: RETIRED[r.engine] }));
 // the name to show and to write in a file: a "-" place by its old name
 export const engineLabel = (info, i) => { const n = (info.engines || [])[i]; return n === "-" ? RETIRED[i] || "-" : n; };
 // (2.6, Jim 2026-12-22) the engines the J Edition has take its names: a file or a table with the other name is the same place. WHEEL is
@@ -257,8 +270,7 @@ export function engineIndex(info, name) {
   if (j >= 0) return j;
   for (const [k, old] of Object.entries(RETIRED)) {
     const j = Number(k);
-    if (old === n && (e[j] === "-" || (n === "LOFI" && e[j] === "CHIP"))) return j;
-    if (n === "CHIP" && old === "LOFI" && e[j] === "LOFI") return j;
+    if (old === (n === "LOFI" ? "CHIP" : n) && (e[j] === "-" || (j === 3 && (e[j] === "CHIP" || e[j] === "LOFI")))) return j;
   }
   return -1;
 }

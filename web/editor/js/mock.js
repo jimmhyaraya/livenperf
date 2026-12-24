@@ -300,7 +300,7 @@ function soundSide(dev) {
 
 // -> {send(bytes), onmessage}: a MIDI port pair in one object
 export function makeMockDevice(opts = {}) {
-  D26 = opts.d26 || null; NENGF = D26 ? D26.ENG26.length : 26;
+  D26 = opts.d26 && opts.d27 ? { ...opts.d26, ENG26: opts.d26.ENG26.map((x) => (x && /^(CHIP|OPS4)$/.test(x[0]) ? null : x)) } : opts.d26 || null; NENGF = D26 ? D26.ENG26.length : 26;
   ENGS = D26 ? D26.ENG26.map((x) => (x ? x[0] : "-")) : opts.engines === "all" ? ENGINE_NAMES.slice(0, NENGF) : DEMO_ENGS;   // (2.0: no REZO, the 2.1 prototype; LNP_CUERPO 0)
   const objs = opts.objects || demoObjects(opts.board, opts.u2, opts.s3);
   if (opts.vel && !objs.has(97)) objs.set(97, encodeVel(Array.from({ length: (opts.nengines || (opts.engines === "all" || D26 ? NENGF : 27)) + 1 }, (_, i) => ({ curve: i % 5, min: 1 + i, max: 127 }))));   // (2.0: GLO > VELO)
@@ -334,7 +334,7 @@ export function makeMockDevice(opts = {}) {
       case CMD.INFO: {
         const s = (t) => [...Array.from(t, (c) => c.charCodeAt(0)), 0];
         reply(CMD.INFO, [...s("FELUCCA SLOOP 2.8.5"), ENGS.length, PCOUNT, 45, 64, PE0, ...ENGS.flatMap(s), 4, 12,
-          ...(opts.legacy ? [] : [opts.lnp ?? (opts.s3 >= 5 ? 2 : 1), opts.s3 >= 4 ? opts.s3 : opts.s3 ? 3 : LNP.VER, 3, ...(opts.board != null || D26 ? [opts.board || 0] : []), ...(D26 ? [26] : [])])]);
+          ...(opts.legacy ? [] : [opts.lnp ?? (opts.s3 >= 5 ? 2 : 1), opts.s3 >= 4 ? opts.s3 : opts.s3 ? 3 : LNP.VER, 3, ...(opts.board != null || D26 ? [opts.board || 0] : []), ...(D26 ? [opts.d27 ? 27 : 26] : [])])]);
         return;
       }
       case 102: {                                                  // (2.5, editor_lang.c: the loaded language)
