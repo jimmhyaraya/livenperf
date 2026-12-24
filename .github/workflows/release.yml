@@ -16,6 +16,10 @@ on:
         type: choice
         options: ['none', 'LNP_CUERPO']
         default: 'none'
+      measure:                   # (2.6.1, the load on the SMK-37 Pro) a build to MEASURE where the code lies: X.Y.Z, Z 1..9
+        description: 'Measuring build X.Y.Z: packages named -MEDIDA-<sha>, symbol tables, NO tests'
+        type: string
+        default: ''
 concurrency:                     # a newer push to the branch replaces a branch build still running
   group: release-${{ github.ref }}
   cancel-in-progress: ${{ github.ref_type == 'branch' && !startsWith(github.ref_name, 'release/v') }}   # (Auditor 3: a release branch's run is never cut)
@@ -38,6 +42,25 @@ jobs:
       build: |
         # (2.1 prototype) a hand-run build with a test flag: the three -test packages with it on, version 0.0-flag
         # (INFO: 0.0-LNP_CUERPO-TEST would not fit the --release pattern: the flag's short name), nothing else
+        # (2.6.1) where each function lies in a package's image, in the run's log: the artifact has the packages alone,
+        # and what a block of audio costs goes with where its code is (app.ld)
+        syms() { echo "::group::lnp_syms $1"
+                 "${JIELI_TOOLCHAIN:-$HOME/.jieli/toolchain}/common/bin/objdump" -t build/felucca.elf | grep -E ' (\.text|\.ram_text|\.c1_text)[[:space:]]' | sort > /tmp/lnp_syms.txt || true
+                 cat /tmp/lnp_syms.txt; echo "::endgroup::"; }
+        # (2.6.1) a measuring build, by hand: the SMK-37 Pro's and the FM-1's packages and their tables in minutes, the
+        # suite NOT run. Its own identity (567XYZ with Z given, never a release's) and the commit in every file's name:
+        # nobody takes one for a version. It is installed on nothing without QA's word on the commit, and what is
+        # released is built again on release/v* with the whole suite
+        M="${{ github.event_name == 'workflow_dispatch' && inputs.measure || '' }}"
+        if [ -n "$M" ]; then
+          case "$M" in [0-9].[0-9].[1-9]) ;; *) echo "measure: X.Y.Z, one digit each, Z 1..9"; exit 1 ;; esac
+          LNP_TEST=1 BOARD=smk37 sh ./build.sh --release "$M" && syms smk37-test &&
+          BOARD=smk37 sh ./build.sh --release "$M" && syms smk37 &&
+          LNP_TEST=1 sh ./build.sh --release "$M" && syms fm1-test &&
+          sh ./build.sh --release "$M" && syms fm1 || exit 1
+          for f in build/*.fwsc; do mv "$f" "${f%.fwsc}-MEDIDA-$(echo "$GITHUB_SHA" | cut -c1-8).fwsc"; done
+          exit 0
+        fi
         F="${{ github.event_name == 'workflow_dispatch' && inputs.test_flag || 'none' }}"
         if [ "$F" != none ]; then
           V="0.0-$(echo "${F#LNP_}" | tr 'A-Z' 'a-z')"
@@ -70,6 +93,8 @@ jobs:
       test: |
         # (2.6) release-check: the packages come out first, as packages to TEST, and the suite runs beside them in four jobs
         # (tests, below): a package of it goes to nobody before those are green
+        if [ -n "${{ github.event_name == 'workflow_dispatch' && inputs.measure || '' }}" ]; then
+          echo "MEASURING build: UNTESTED packages, to measure the load only; never a release"; exit 0; fi
         if [ "$GITHUB_REF_NAME" = release-check ]; then echo "UNTESTED packages: see the jobs 'tests'"; exit 0; fi
         if [ "${GITHUB_REF_NAME#release/v}" != "$GITHUB_REF_NAME" ]; then
           [ ! -f /tmp/lnp_no_beat ] || export LNP_NO_BEAT=1
@@ -148,7 +173,7 @@ jobs:
   # livenperf-vibe, next to the .fwsc packages (and by hand). A push to any other branch that touches the core or
   # the port (livenperf, a port's or a pull request's branch) builds it through vibe.yml's own trigger
   vibe:
-    if: startsWith(github.ref_name, 'release/v') || github.ref_name == 'release-check' || github.event_name == 'workflow_dispatch'
+    if: startsWith(github.ref_name, 'release/v') || github.ref_name == 'release-check' || (github.event_name == 'workflow_dispatch' && inputs.measure == '')
     uses: ./.github/workflows/vibe.yml
     permissions:
       contents: write            # (vibe.yml's release job asks for it, so it must be granted; it runs on a tag vibe-v* only,
