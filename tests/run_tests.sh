@@ -520,7 +520,7 @@ for b in fm1: "smk:-DBOARD_SMK37=1"; do
 done
 # LIVEnPERF 2.7 (Jim 2026-12-23): a synth's panel on the pages, from the list both firmwares read, ASan + UBSan
 for b in short:-DLNP_PANEL_SHORT=1 long:-DLNP_PANEL_SHORT=0; do   # (the FM-1's short names; the list's own, as the SMK-37 shows)
-    [ "${b%%:*}" = long ] && pw=-DLNP_WAVE=1 || pw=   # (after 2.7: the long names' board has WAVE, the FM-1 does not)
+    pw=   # (after 2.7: neither board has WAVE)
     san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} $pw \
         -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_panel_${b%%:*}" tests/lnp_panel_test.c -lm &&
     run "LIVEnPERF 2.7 (${b%%:*} names): the J-106's panel on the pages: its rows, the knobs' values, SELECT and EDIT, no value lost" "$OUT/lnp_panel_${b%%:*}"

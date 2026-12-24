@@ -88,7 +88,7 @@ int main(void)
     }
 #if !LNP_WAVE
     {   /* (after 2.7, Jim 2026-12-24) WAVE off the FM-1: its 10 by name to the nearest there is, a USER sound to J-CZ1's
-         * INIT, the same rules; with -DLNP_WAVE=1 (the SMK-37) it is there as it was: the golden renders */
+         * INIT, the same rules; with -DLNP_WAVE=1 (a port) it is there as it was: the golden renders */
         static const char *const W[10][2] = {
             {"WAVE PAD", "PHASE PAD"}, {"DIGI BELL", "DREAM BELL"}, {"SYNC WAVE", "RESO LEAD"}, {"CHOIR WAVE", "VOX PAD"},
             {"VECTOR PAD", "RESO PAD"}, {"RESO BASS", "DIGI BASS"}, {"DIGI KEYS", "GLASS KEYS"}, {"SLOW PWM", "SLOW DAWN"},
