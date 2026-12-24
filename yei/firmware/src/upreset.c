@@ -467,8 +467,8 @@ static int up_store_cat(uint32_t k, const char *name, uint32_t cat)
     up_rec_from(&r, TSEL);
     up_set_name(&r, k, name);
     up_set_cat(&r, cat ? cat : track_cat(TSEL));
-    if (!up_valid(&r))                                  /* (Yei QA Y74-1: a value no record holds: the slot keeps what it had,
-        return 1;                                       * and the write says it failed) */
+    if (!up_valid(&r))                                  /* (Yei QA Y74-1: a value no record holds: the slot keeps what it had, */
+        return 1;                                       /* and the write says it failed) */
     {
         int rc = up_put(k, &r);                         /* the record first, then its FM6 patch (up_fm6.c) */
         if ((rc == 0 || rc == 3 || rc == UP_LATER) && r.engine == ENGI_FM6) {
