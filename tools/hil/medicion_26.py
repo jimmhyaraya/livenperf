@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cpu_motores import BLOQUE_US, CC_EFECTO, CC_PUNCH, NFX, SET, Equipo, s14, v14  # noqa: E402
 from targets import EmuTarget, FM1Target, TargetError  # noqa: E402
 
-TRACK, TRACK_PARAM, P_MUTE = 27, 31, 40                   # (editor.c ED_TRACK, ED_TRACK_PARAM; core.h)
+TRACK, TRACK_DUMP, TRACK_PARAM, P_MUTE = 27, 29, 31, 40                 # (editor.c ED_TRACK, ED_TRACK_PARAM; core.h)
 P_TFLT, G_FILT, BATERIA = 50, 29, 3                             # (core.h: TONE de una pista, FILTER de GLO, la pista de bateria)
 RMT = bytes([0x7E, 1, 0])                                 # (el mapa remoto en el objeto 40: OK, CONTROL = PLAY, modo 0)
 OCHO = [48, 52, 55, 59, 62, 65, 69, 72]
@@ -188,6 +188,30 @@ class Medidor:
                         k, sum(f["pico_" + k] for f in v) / len(v), max(f["pico_" + k] for f in v),
                         sum(f["shed_" + k] for f in v)) for k in ("antes", "ataque", "resto")))
 
+    def estado(self):
+        """la parte elegida, el motor y el sonido de cada pista y todos los valores de la bateria: lo que PLAY hara sonar"""
+        b, d = self.q.pide(TRACK), self.q.pide(TRACK_DUMP, bytes([BATERIA]))
+        print("estado: parte elegida %d; pistas (motor, sonido) %s; bateria %s; objetos %s" % (
+            b[0] + 1, [(b[2 + 6 * i], b[3 + 6 * i]) for i in range(b[1])], d[1:].hex(),
+            " ".join("%d:%08x" % (x["id"], x["crc"]) for x in self.t.bk_list()[1])), flush=True)
+
+    def curva(self, veces):
+        """sin bateria, de 1 a 8 notas: si la diferencia entre versiones crece con las notas es de la voz; si es fija, del
+        bloque. Con lo ocupado y lo esperado del segundo nucleo"""
+        for i in range(veces):
+            for son, e in [("INIT", 14), ("SHARD BELL", 13), ("ANTHEM", 22)]:
+                x = self.busca(son, e)
+                for n in (1, 2, 4, 6, 8) if x else ():
+                    self.q.carga(*x)
+                    self.t.wait(1200)
+                    self.toca("curva", "%d notas, vez %d" % (n, i + 1), 1, son, n=n)
+                    s = self.t.stats()
+                    self.filas[-1].update({k: round(s.get(k + "_q8", 0) / 2.56, 1) for k in ("c1_busy", "c1_wait")})
+        for k in dict.fromkeys((f["sonido"], f["caso"].split(",")[0]) for f in self.filas):
+            v = [f for f in self.filas if (f["sonido"], f["caso"].split(",")[0]) == k]
+            print("%-11s %s: " % k + "  ".join("%s %.1f" % (z, sum(f[z] for f in v) / len(v))
+                                                 for z in ("pico", "media", "c1_busy", "c1_wait", "shed")))
+
     def otros(self, veces, nums):
         """todos los sonidos de fabrica de esos motores con el banco tocando, en 6 y 4 notas: para comparar por nombre"""
         self.play(True)
@@ -310,6 +334,7 @@ def main():
     a.add_argument("--tono", action="store_true", help="solo TONE y el FILTER de GLO, unos 7 minutos con --veces 2")
     a.add_argument("--pantallas", action="store_true", help="la carga con STAGE y con EDIT a la vista, unos 5 minutos con --veces 2")
     a.add_argument("--ataque", action="store_true", help="el pico del ataque contra el del sostenido, unos 3 minutos con --veces 6")
+    a.add_argument("--curva", action="store_true", help="de 1 a 8 notas sin bateria, unos 2 minutos con --veces 3")
     a.add_argument("--motores", metavar="13,27", help="todos los sonidos de esos motores, con bateria, en 6 y 4 notas")
     a.add_argument("--salida", default="medicion-26")
     o = a.parse_args()
@@ -321,8 +346,9 @@ def main():
         raise SystemExit("no contesta, esta tocando o en SHOW")
     print("%s, reposo %.1f %%" % (i["text"], s["cpu_pct"]))
     m = Medidor(t, o.canal, o.salida)
+    m.estado()
     try:
-        m.ataque(o.veces) if o.ataque else m.otros(o.veces, [int(x) for x in o.motores.split(",")]) if o.motores else m.pantallas(o.veces) if o.pantallas else m.tono(o.veces) if o.tono else m.referencia(o.veces) if o.referencia else m.corre(o.veces)
+        m.curva(o.veces) if o.curva else m.ataque(o.veces) if o.ataque else m.otros(o.veces, [int(x) for x in o.motores.split(",")]) if o.motores else m.pantallas(o.veces) if o.pantallas else m.tono(o.veces) if o.tono else m.referencia(o.veces) if o.referencia else m.corre(o.veces)
     finally:
         m.cierra()
 
