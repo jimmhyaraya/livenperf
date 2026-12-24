@@ -2,7 +2,7 @@
 // Copyright (C) 2026 ARAMAR SpA
 // An engine's panel drawn as the original instrument's: its sections where the player's hands know them, knobs with their marks and
 // switches with their lamp. No maker's name nor logo. The values are the ones of the cells (soundEditor): here only how they are shown.
-import * as VZ from "./viz.js?v=591ab227";
+import * as VZ from "./viz.js?v=eedba4f5";
 
 const NS = "http://www.w3.org/2000/svg", R = 270, polar = (a, r) => { const t = ((a - 90) * Math.PI) / 180; return `${(32 + r * Math.cos(t)).toFixed(1)} ${(32 + r * Math.sin(t)).toFixed(1)}`; };
 const MARKS = Array.from({ length: 11 }, (_, i) => { const a = -R / 2 + (R * i) / 10; return `<path d="M${polar(a, 24)} L${polar(a, i % 5 ? 27 : 30)}"/>`; }).join("");
