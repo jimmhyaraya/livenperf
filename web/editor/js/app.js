@@ -73,7 +73,7 @@ let unitName = null;
 function unitWords(s) {
   if (Array.isArray(s)) return s.map(unitWords);
   if (typeof s !== "string") return s;
-  const u = unitName || UNIT[lang] || UNIT.en, a = unitName ? "an " : "a ";
+  const u = unitName || UNIT[lang] || UNIT.en, a = unitName && unitName !== "LIVEnPERF" ? "an " : "a ";
   return s.replace(/\b([Aa])n FM-1/g, (_, c) => (c === "A" ? a[0].toUpperCase() + a.slice(1) : a) + u)
     .replace(/^FM-1/, u[0].toUpperCase() + u.slice(1)).replace(/FM-1/g, u).replace(/\{fm1\}/g, "FM-1");
 }
@@ -227,9 +227,12 @@ const T = (k, vars) => { const k20 = k + "$20"; if (is20() && (STR[lang][k20] ??
   let s = unitWords((is22() && (ORDER_STR[lang] || ORDER_STR.en)[k]) || (STR[lang][k] ?? STR.en[k] ?? k)); if (!/^(names|tipNames)/.test(k)) s = bankWords(s, TONE.test(k)); if (relOf() >= 26) s = engWords(s); if (vars && typeof s === "string") for (const [a, b] of Object.entries(vars)) s = s.split(`{${a}}`).join(b); return s; };
 // (help, js/help.js) hp(el, "snd.edit"): the text "help.snd.edit" on any control (hover, focus; {corner: true}: a "?" in a value cell); hq: a "?" button
 const hp = (el, id, o) => hOn(el, id, { T, ...o });
+// a question: on board in the page itself (js/box.js: the browser's own box stops everything, and the VIBE's window has none), else the browser's. yes: its button's word
+const ask = async (text, yes) => (BOX ? BOX.ask(text, yes || T("bxYesBtn")) : confirm(text)), askText = async (text, was) => (BOX ? BOX.askText(text, was, T("bxYesBtn")) : prompt(text, was));
 const hq = (id, name, side) => hIcon(id, { h, T, name, side });
 // the connected unit's model: what it reports (USB), else its board (INFO: 0 the FM-1, 1 the SMK-37), with the version
 function unitOf(d, info) {
+  if (HOST === "box") return /yei/i.test((d && d.id && d.id.model) || "") ? "" : "LIVEnPERF";   // (the box is none of the keyboards; what it says it is)
   if (d && d.id && /^(FM-1|SMK-37 Pro|SMK-37 Elite)$/i.test(d.id.model)) return d.id.model;
   return info && info.board === 1 ? "SMK-37" : info && info.board === 2 ? "VIBE" : "FM-1";
 }
@@ -378,7 +381,7 @@ async function connect(how, o = {}) {
     if (BOX) BOX.up();
     if (how === "demo") sayK("demoNote", null, "ok"); else say("");
     busy = false;
-    await read(true, ONBOARD ? st.dirty : st.dirty && !confirm(T("confirmRead")));   // (keep: changes not sent stay, compared with this device)
+    await read(true, ONBOARD ? st.dirty : st.dirty && !(await ask(T("confirmRead"))));   // (keep: changes not sent stay, compared with this device)
     if (BOX && dev) { await readUsers(); render(); SY.back(); }
   } catch (e) { dev = null; if (BOX && /^bx/.test(e.key || "")) { busy = false; BOX.failed(e); } else sayErr(e); }
   finally { busy = false; header(); }
@@ -388,18 +391,18 @@ let ye = null;
 async function yeOpen() {
   const q = new URL(import.meta.url).search; sayK("reading"); st.clear();
   const YP = await import("./yepage.js" + q), id = dev.id;
-  ye = await YP.yePage({ onboard: ONBOARD, model: unitOf(dev, { board: 1 }), h, T, sq, say, sayK, sayErr, render, download, fileSafe, editor: soundEditor, sed: () => sed, abLost, busy: (b) => { busy = b; header(); }, close: soundClose1,
+  ye = await YP.yePage({ onboard: ONBOARD, ask, model: unitOf(dev, { board: 1 }), h, T, sq, say, sayK, sayErr, render, download, fileSafe, editor: soundEditor, sed: () => sed, abLost, busy: (b) => { busy = b; header(); }, close: soundClose1,
     openDemo: async () => PT.openDemo({ d26: await import("./mock26.js" + q), d27: true, u2: true, s3: 5 }),
     open: async (s, se, stay) => {                         // (stay: nobody asked for it, what the keyboard plays on connecting: the page the person went to meanwhile is left as it is)
       patStop(); const d = s.snd[0]; st.info = se.info; sed = { slot: "YE", k: 0, d, t: se.t, se, busy: true, gshow: sed && sed.d.engine === d.engine ? sed.gshow : undefined }; render(); await soundMeta(); sed.snap = structuredClone(d); sed.busy = false; if (!stay) tab = "ye"; render();
     } }, dev);
-  st.info = ye.info; unitName = unitOf(dev, { board: 1 }); dev.label = `${unitName} · Yei Edition ${YP.yeiVersion(id.version)}`.trim(); tab = "ye"; busy = false; say(""); render(); await ye.start();
+  st.info = ye.info; unitName = unitOf(dev, { board: 1 }); dev.label = `${unitName ? unitName + " · " : ""}Yei Edition ${YP.yeiVersion(id.version)}`.trim(); tab = "ye"; busy = false; say(""); render(); await ye.start();
 }
 function yeGone() { if (!ye) return; ye = null; sed = null; st.clear(); st.lay = SONG_LAY[5]; st.setObjects(new Map(), st.lay); tab = "set"; }
-function disconnect() { if (ye && ye.dirty() && !confirm(T("unsaved"))) return; if (dev && st.dirty && !confirm(T("unsaved"))) return; const d0 = dev; sq(async () => { await soundClose1(); await fxStop(); await junoStop(); await placeStop(); if (d0) d0.close(); }); dev = null; kp = null; cm.list = null; cm.engine = ""; yeGone(); unitName = null; smpN = null; fadNames = null; users = null; ex = null; namesOnUnit = false; say(""); render(); }
+async function disconnect() { if (ye && ye.dirty() && !(await ask(T("unsaved")))) return; if (dev && st.dirty && !(await ask(T("unsaved")))) return; const d0 = dev; sq(async () => { await soundClose1(); await fxStop(); await junoStop(); await placeStop(); if (d0) d0.close(); }); dev = null; kp = null; cm.list = null; cm.engine = ""; yeGone(); unitName = null; smpN = null; fadNames = null; users = null; ex = null; namesOnUnit = false; say(""); render(); }
 async function read(force, keep = false) {
   if (!dev || busy) return;
-  if (!force && st.dirty && !confirm(T("confirmRead"))) return;
+  if (!force && st.dirty && !(await ask(T("confirmRead")))) return;
   await sq(soundClose1);
   undo = null; glo = null; if (langC) langC.forget();                                // (QW-D2: the Device tab reads the unit again too)
   busy = true; header(); sayK("reading"); progress(0);
@@ -408,7 +411,7 @@ async function read(force, keep = false) {
     await namesRead();
     unitName = unitOf(dev, st.info);
     const v = dev.id ? lnpVersion(dev.id.version) : "";
-    dev.label = dev.id ? unitName + v : dev.name.includes(unitName) ? dev.name : `${unitName} · ${dev.name}`;
+    dev.label = HOST === "box" ? v.replace(/^ · /, "") || unitName : dev.id ? unitName + v : dev.name.includes(unitName) ? dev.name : `${unitName} · ${dev.name}`;
     const used = st.songs.filter((s) => s.used).length;
     if (st.bad.size) sayK("badObjects", { list: [...st.bad].map(objName).join(", ") }, "err");
     else if (st.carried) { const n = st.setobj.set.slot.length, again = () => say(T("readOk", { songs: used, set: n }) + " " + carriedSaid(), "warn", again); again(); }
@@ -425,7 +428,7 @@ let kp = null;
 async function keepOn() {
   kp = null; if (!dev || !dev.id || !st.info || st.info.board !== 1) return;
   const x = keeper({ h, T, ed: "lnp", model: unitOf(dev, st.info), busy: () => busy, say, render, download: (t, n) => download(t, n, "application/json"),
-    run: async (f) => { if (busy || (st.dirty && !confirm(T("bkDirty")))) return; busy = true; header(); sayK("bkReading"); progress(0); try { await f(); } catch (e) { sayErr(e); } finally { busy = false; progress(null); render(); } },
+    run: async (f) => { if (busy || (st.dirty && !(await ask(T("bkDirty"))))) return; busy = true; header(); sayK("bkReading"); progress(0); try { await f(); } catch (e) { sayErr(e); } finally { busy = false; progress(null); render(); } },
     capture: async () => ({ file: await BK.capture(dev.rq, st.info, progress), what: T("kpBanks", { n: st.songs.filter((s) => s.used).length }) }),
     gone: (f) => BK.noneLeft(dev.rq, BK.objectsOf(f)),
     // (the same restore as from a file: what goes is ticked, and asked)
@@ -457,7 +460,7 @@ async function send() {
       catch (e) {
         if (e.key !== "enginesGone") throw e;
         progress(null); say(""); gone = e.gone;
-        if (!confirm(T("goneQ", { list: goneList(gone) }))) { undo = undo0; sayK("goneNo", null, "warn"); return null; }
+        if (!(await ask(T("goneQ", { list: goneList(gone) })))) { undo = undo0; sayK("goneNo", null, "warn"); return null; }
         sayK("sending"); progress(0);
         return st.send(dev.rq, progress, force, false, true);
       }
@@ -495,7 +498,7 @@ async function openFile(file) {
     // (Designer: a set from someone else would replace this FM-1's pedal and remote maps: asked)
     await sq(soundClose1);
     const f = JSON.parse(await file.text());
-    st.fromFile(f, st.source === "device" && !confirm(T("fileMaps")));
+    st.fromFile(f, st.source === "device" && !(await ask(T("fileMaps"))));
     undo = null;
     cur = st.setobj.set.slot[0] ?? null;
     if (st.carried) { const again = () => say(T(f.kind === "full" ? "fileFull" : "fileOk") + " " + carriedSaid(), "warn", again); again(); }
@@ -581,8 +584,8 @@ function songCard() {
   const empties = () => st.songs.map((x, i) => (x.used || x.bad ? null : i)).filter((i) => i != null);
   const dup = sel([[-1, T("duplicate")], ...empties().map((i) => [i, slotLabel(i)])], -1, (to) => { if (to >= 0) newSong(to, s); });
   dup.title = T("tipDup");
-  const erase = h("button", { class: "small danger", title: T("tipErase"), onclick: () => {
-    if (!confirm(T("eraseQ", { name: s.name }))) return;
+  const erase = h("button", { class: "small danger", title: T("tipErase"), onclick: async () => {
+    if (!(await ask(T("eraseQ", { name: s.name })))) return;
     st.songs[k] = emptySong(k); st.setobj.set.slot = st.setobj.set.slot.filter((x) => x !== k); cur = st.setobj.set.slot[0] ?? null; render(); } }, T("erase"));
   const head = h("section", { class: "card" },
     h("h2", {}, `${T("song")} · ${slotLabel(k)}`, hq("set.song", T("song")), h("span", { class: "sp" }), dup, hq("set.dup", T("duplicate")), erase, hq("set.erase", T("erase"))),
@@ -701,16 +704,16 @@ const lostEdits = (x) => x.d.kind === 1 && ((!!x.edited && [...x.edited].some((i
 const soundClose = () => sq(async () => {
   const x = sed; if (x && x.syn) { await soundClose1(); uSong = null; render(); return; }
   if (x && x.slot === "U") { if (!(await uEditSave(x))) { x.closing = false; return; } await soundClose1(); uSong = null; render(); return; }
-  if (abLost(x) && !confirm(T("abLeave", { v: abLost(x), name: x.d.name || T("tabSounds") }))) { x.closing = false; return; }
+  if (abLost(x) && !(await ask(T("abLeave", { v: abLost(x), name: x.d.name || T("tabSounds") })))) { x.closing = false; return; }
   if (x && mixOnly() && lostEdits(x)) {
     const d = x.d, s = st.songs[x.slot];
     // (Jim 2026-12-13: edited again, it made a second USER sound) a sound the song already plays from a USER place: that
     // place takes the changes (every song that plays it hears them); Cancel: the question for a new one, as before
     const mine = d.user && users && users.recs && users.recs[d.user - 1];
-    if (mine && confirm(T("userUpdQ", { u: uLabel(d.user - 1), name: mine.name }))) {
+    if (mine && (await ask(T("userUpdQ", { u: uLabel(d.user - 1), name: mine.name })))) {
       const i = await songSoundToUser(s, x.k, d.user - 1, true);
       if (i == null) return;
-    } else if (confirm(T("mixOnlyQ"))) {
+    } else if ((await ask(T("mixOnlyQ")))) {
       const i = await songSoundToUser(s, x.k);
       if (i != null) { d.user = i + 1; const r = users && users.recs[i]; if (r && r.name) d.name = cleanName(r.name, 8); touched(); }
       else return;                                       // (no USER written: the sound stays open)
@@ -750,7 +753,7 @@ function moveDone(s, ka, kb) {
   if (ka < LNP.SND) { s.snd[ka] = Object.assign(blankSound(0), { kind: 0, name: "", p: new Array(LNP.UP_PMAX).fill(0) }); s.pat[ka] = []; if (s.raw) s.raw[24 + ka] = 0; }
   else s.ref[ka - LNP.SND] = { kind: 0, a: 0, b: 0 };
 }
-function dropSound(a, ka, b, kb, swap = false, copy = false) {
+async function dropSound(a, ka, b, kb, swap = false, copy = false) {
   if (v5on(a) || v5on(b)) { if (v5on(a) && v5on(b)) dropSound5(a, ka, b, kb, swap, copy); return; }
   if (a === b && ka === kb) return;
   const src = placeOf(a, ka), refsB = b.ver === LNP.VER && b.ref, nm = b.name || slotLabel(b.slot);
@@ -772,7 +775,7 @@ function dropSound(a, ka, b, kb, swap = false, copy = false) {
     } else { const x = a.ref[ka - LNP.SND]; a.ref[ka - LNP.SND] = b.ref[kb - LNP.SND]; b.ref[kb - LNP.SND] = x; }
     a.used = b.used = true; touched(); render(); sayK("dndSwapped", { a: ka + 1, b: kb + 1 }, "ok"); return;
   }
-  if (placeOf(b, kb) && !confirm(T("dndReplaceQ", { n: kb + 1, name: nm }))) return;
+  if (placeOf(b, kb) && !(await ask(T("dndReplaceQ", { n: kb + 1, name: nm })))) return;
   let asRef = false;
   if (ka < LNP.SND && kb < LNP.SND) {                  // (a whole own sound: as it is, its pattern too)
     if (st.info) { songToNp(a, st.info.pcount); songToNp(b, st.info.pcount); }
@@ -1052,7 +1055,7 @@ function soundsCard(s) {
       com.ready ? h("button", { class: "small", title: T("tipShare"), onclick: () => shareFrom(songSoundOut(s, k), s.name || slotLabel(s.slot)) }, T("share")) : null,
         d.kind === 1 ? h("button", { class: "small", disabled: !dev || busy, title: T("toUserT"), onclick: () => { ug = ug && ug.slot === s.slot && ug.k === k ? null : { slot: s.slot, k }; render(); } }, T("toUser") + "...") : null,
         h("button", { class: "small danger", disabled: open, title: T("tipDelSnd"), "aria-label": T("deleteSound"),
-          onclick: () => { if (!confirm(T("deleteSoundQ", { n: k + 1, uses: useText(k) }))) return; if (d.kind === 1) silenceUses(s.slot, k); s.snd[k] = Object.assign(blankSound(0), { kind: 0, name: "", p: new Array(LNP.UP_PMAX).fill(0) }); touched(); render(); } }, "X")));
+          onclick: async () => { if (!(await ask(T("deleteSoundQ", { n: k + 1, uses: useText(k) })))) return; if (d.kind === 1) silenceUses(s.slot, k); s.snd[k] = Object.assign(blankSound(0), { kind: 0, name: "", p: new Array(LNP.UP_PMAX).fill(0) }); touched(); render(); } }, "X")));
   });
   if (refs) refs.forEach((r, i) => {
     const k = LNP.SND + i;
@@ -1065,7 +1068,7 @@ function soundsCard(s) {
       h("td", { class: "note" }, origBadge(r, true), (r.kind === LNP.REF_FAC && facLive(r.a, r.b) ? " " + x.src : "") + " " + useText(k)),
       h("td", { class: "r" }, hearBtn(s, k),
         h("button", { class: "small danger", title: T("tipDelSnd"), "aria-label": T("deleteSound"),
-          onclick: () => { if (!confirm(T("deleteSoundQ", { n: k + 1, uses: useText(k) }))) return; silenceUses(s.slot, k); s.ref[i] = { kind: 0, a: 0, b: 0 }; touched(); render(); } }, "X"))));
+          onclick: async () => { if (!(await ask(T("deleteSoundQ", { n: k + 1, uses: useText(k) })))) return; silenceUses(s.slot, k); s.ref[i] = { kind: 0, a: 0, b: 0 }; touched(); render(); } }, "X"))));
   });
   // (Jim 2026-12-13: what opens from a place opens right under it, in sight)
   const und = [];
@@ -1142,7 +1145,9 @@ function putSound5(s, n, x) {                                          // x: a p
 // (RD-25) the last drop can be undone (a note with Undo beside the song, or Ctrl+Z): the songs it touched go back as they were
 function withUndo5(songs, fn) {
   const snap = songs.filter((x, i) => x && x.v5 && songs.indexOf(x) === i).map((x) => [x, JSON.stringify(x.v5), x.used]);
-  const r = fn();
+  const r = fn(); if (r && r.then) return r.then((v) => { done(); return v; });   // (a question on the way: what changed is known after it)
+  done(); return r;
+  function done() {
   const changed = snap.filter(([x, j]) => JSON.stringify(x.v5) !== j);
   if (changed.length) {
     // (RD-40) only the places the drop touched go back (a level written later elsewhere stays); it stops being offered after any other change
@@ -1156,14 +1161,14 @@ function withUndo5(songs, fn) {
       fn: () => { for (const e of ent) { for (const i of e.pls) e.x.v5.pl[i] = e.a.pl[i]; for (const k of e.keys) e.x.v5[k] = e.a[k]; e.x.used = e.u; proj5(e.x); } } };
   }
   if (changed.length) render();
-  return r;
+  }
 }
 function pickTake5(s, k, x, dropped = false) { return dropped ? withUndo5([s], () => pickTake50(s, k, x, dropped)) : pickTake50(s, k, x, dropped); }
-function pickTake50(s, k, x, dropped = false) {
+async function pickTake50(s, k, x, dropped = false) {
   if (x.user != null && !(users && users.recs && users.recs[x.user])) { sayK("dndNoUser", { u: uLabel(x.user) }, "warn"); return; }
   const n = k != null && k >= 0 ? k : s.v5.pl.findIndex((p) => !p.on);
   if (n < 0) { sayK("v5Full", null, "warn"); return; }
-  if (dropped && s.v5.pl[n].on && !confirm(T("v5ReplaceQ", { name: s.name || slotLabel(s.slot) }))) return;
+  if (dropped && s.v5.pl[n].on && !(await ask(T("v5ReplaceQ", { name: s.name || slotLabel(s.slot) })))) return;
   putSound5(s, n, x);
   if (pick && pick.k != null) pick = null;
   done5(s);
@@ -1200,14 +1205,14 @@ function placeHear5(s, n) {
 // Edit a place's sound: a USER sound opens right under it (Save writes the USER place: every song that plays it follows); a
 // factory preset first becomes a USER sound of its own (asked), as the song keeps only the reference
 let ed5 = null;                                        // {slot, n}: the place whose sound is open
-function edit5(s, n) {
+async function edit5(s, n) {
   const x = s.v5.pl[n];
   if (!dev || !st.info) { sayK("soundNeedsDevice", null, "warn"); return; }
   if (sed) { sayK("closeSoundFirst", null, "warn"); return; }
   const open = (i) => { if (goneU(users.recs[i])) return; uEdit(i); ed5 = { slot: s.slot, n }; };
   if (x.user) { if (!(users && users.recs && users.recs[x.user - 1])) { sayK("dndNoUser", { u: uLabel(x.user - 1) }, "warn"); return; } open(x.user - 1); return; }
   const inf = info5(x);
-  if (!confirm(T("v5FacEditQ", { name: inf.name }))) return;
+  if (!(await ask(T("v5FacEditQ", { name: inf.name })))) return;
   sq(async () => {
     await placeStop();
     if (!users || users.err) await readUsers();
@@ -1226,7 +1231,7 @@ const hearBtn5 = (s, n) => (dev && st.info ? hp(h("button", { class: "small hear
   hs && hs.slot === s.slot && hs.k === n ? "♪ " + T("fm6Hearing") : T("fm6HearBtn")), "snd.hear") : null);
 // drop: a place of this or another song, or a row of the picker, onto a place (kb) or the list (kb < 0: the first empty place)
 function dropSound5(a, ka, b, kb, swap = false, copy = false) { return withUndo5([a, b], () => dropSound50(a, ka, b, kb, swap, copy)); }
-function dropSound50(a, ka, b, kb, swap = false, copy = false) {
+async function dropSound50(a, ka, b, kb, swap = false, copy = false) {
   const src = a.v5.pl[ka];
   if (!src || !src.on) return;
   if (a === b) {
@@ -1242,7 +1247,7 @@ function dropSound50(a, ka, b, kb, swap = false, copy = false) {
   let n = kb;
   if (n < 0 || !b.v5.pl[n]) n = b.v5.pl.findIndex((x) => !x.on);
   if (n < 0) { sayK("v5FullSong", { name: b.name || slotLabel(b.slot) }, "warn"); return; }
-  if (b.v5.pl[n].on && !confirm(T("v5ReplaceQ", { name: b.name || slotLabel(b.slot) }))) return;
+  if (b.v5.pl[n].on && !(await ask(T("v5ReplaceQ", { name: b.name || slotLabel(b.slot) })))) return;
   if (b.v5.pl[n].on) clearPlace5(b, n);
   b.v5.pl[n] = { ...src, layer: 0, mpat: false };
   if (src.mpat) setMpat5(b, n, true);
@@ -1285,7 +1290,7 @@ function soundsCard5(s) {
         h("button", { class: "small", disabled: !dev || !st.info, title: T("tipChooseSnd"), onclick: () => { pick = { slot: s.slot, k: n, eng: pick ? pick.eng : "all", kind: pick ? pick.kind : "all", orig: pick ? pick.orig : "all", q: "" }; render(); inView("#sounds .spick"); } }, T("changeSnd")),
         x.user && users && users.recs && users.recs[x.user - 1] ? hp(h("button", { class: "small", title: T("exportSoundT"), onclick: () => exportSounds([recOut(users.recs[x.user - 1])], users.recs[x.user - 1].name) }, T("exportSound")), "snd.export") : null,
         h("button", { class: "small danger", disabled: !!editing, title: T("tipDelSnd"), "aria-label": T("deleteSound"),
-          onclick: () => { if (!confirm(T("v5RemoveQ", { name: inf.name }))) return; clearPlace5(s, n); done5(s); } }, "X")));
+          onclick: async () => { if (!(await ask(T("v5RemoveQ", { name: inf.name })))) return; clearPlace5(s, n); done5(s); } }, "X")));
     return editing ? [tr, h("tr", { class: "under" }, h("td", { colspan: 10 }, soundEditor(uSong)))] : [tr];
   }).flat();
   const head = h("tr", {}, ...[["#", "thplace"], [T("sbName"), "thname"], [T("engine"), "theng"], [T("v5Level"), "thlevel"], [T("v5Pan"), "thpan"], [T("v5Mute"), "thmute"], [T("v5Pat"), "thpat"], [T("v5Layer"), "thlayer"], [T("v5ModePat"), "thmpat"], ["", "thacts"]].map(([t, id]) => h("th", { style: "white-space:nowrap" }, t, hq("set." + id, t || T("setActs")))));
@@ -1504,10 +1509,10 @@ function soundPicker(s) {
     loading ? h("p", { class: "note" }, T("loadingNames")) : null,
     h("div", { class: "tablewrap spl", "data-hg": "1" }, h("table", { class: "snd" }, h("tbody", {}, rows.length ? rows : [h("tr", {}, h("td", { class: "note" }, loading ? "" : T("noMatch")))]))));
 }
-function pickTake(s, k, x, dropped = false) {
+async function pickTake(s, k, x, dropped = false) {
   if (v5on(s)) { pickTake5(s, k, x, dropped); return; }
   if (x.user != null && k < LNP.SND && !(users && users.recs && users.recs[x.user])) { sayK("dndNoUser", { u: uLabel(x.user) }, "warn"); return; }
-  if (dropped && placeOf(s, k) && !confirm(T("dndReplaceQ", { n: k + 1, name: s.name || slotLabel(s.slot) }))) return;
+  if (dropped && placeOf(s, k) && !(await ask(T("dndReplaceQ", { n: k + 1, name: s.name || slotLabel(s.slot) })))) return;
   if (k >= LNP.SND) {                                  // (a reference: only its number, nothing to ask the unit)
     s.ref[k - LNP.SND] = x.user != null ? { kind: LNP.REF_USR, a: x.user, b: 0 } : { kind: LNP.REF_FAC, a: x.e, b: x.p };
     if (pick && pick.k != null) pick = null; s.used = true; touched(); render(); return;
@@ -1878,9 +1883,9 @@ function patternsTab() {
   if (!dev) return [card(T("patsTitle", { p: pLabel(patL().NPAT - 1) }), h("p", { class: "note" }, T("usersNeedsDevice")))];
   if (!patBankOk()) return [card(T("patsTitle", { p: pLabel(patL().NPAT - 1) }), h("p", { class: "note warn" }, T("patNoBank")))];
   const bank = decodePats(st.pbank), i0 = patTab.sel;
-  const clear = (i) => {
+  const clear = async (i) => {
     const u = patUses(i);
-    if (!confirm(u.length ? T("patClearUsedQ", { p: pLabel(i), c: u.length }) : T("patClearQ", { p: pLabel(i) }))) return;
+    if (!(await ask(u.length ? T("patClearUsedQ", { p: pLabel(i), c: u.length }) : T("patClearQ", { p: pLabel(i) })))) return;
     st.pbank = putPat(st.pbank, i, null);
     for (const x of u) patPoint(x.s, x.k, -1);
     touched(); render();
@@ -2321,7 +2326,7 @@ function partsCard(k) {
     return h("div", { class: "part", style: `--c:${SCOL[col]}` },
       h("header", {}, h("b", {}, `${T("part")} ${j + 1}`),
         h("input", { type: "text", maxLength: 6, value: c.name, placeholder: `PART ${j + 1}`, oninput: (e) => { c.name = cleanName(e.target.value, 6); touched(); }, onchange: (e) => { e.target.value = c.name; } }), hq("set.partname", T("part")),
-        j > 0 ? h("button", { class: "small danger", title: T("tipPDel"), onclick: () => { if (!confirm(T("delPartQ", { n: j + 1 }))) return; row.splice(j, 1); row.push(defaultScene(LNP.SCN)); render(); } }, "X") : null, j > 0 ? hq("set.pdel", T("delPart")) : null),
+        j > 0 ? h("button", { class: "small danger", title: T("tipPDel"), onclick: async () => { if (!(await ask(T("delPartQ", { n: j + 1 })))) return; row.splice(j, 1); row.push(defaultScene(LNP.SCN)); render(); } }, "X") : null, j > 0 ? hq("set.pdel", T("delPart")) : null),
       h("table", { "data-hg": "1" }, h("tbody", {}, trk,
         h("tr", {}, h("td", {}, T("drums")), h("td", { colspan: 2 }, h("label", { class: "chk" }, h("input", { type: "checkbox", checked: !!c.drum, onchange: (e) => { c.drum = e.target.checked ? 1 : 0; render(); } }), "ON"),
           h("label", { class: "chk" + (c.drum ? "" : " off"), title: c.drum ? "" : T("fillNeedsDrums") }, h("input", { type: "checkbox", disabled: !c.drum, checked: !!c.fill, onchange: (e) => { c.fill = e.target.checked ? 1 : 0; touched(); } }), T("fill")))),
@@ -2635,6 +2640,7 @@ const fileSafe = (n) => String(n || "sound").normalize("NFD").replace(/[̀-ͯ]/g
 const SHARED_ENG = new Set(["SAMPLE", "GRAIN", "SLICE", "FM6", "J-DX7", "DRUM"]);
 const engOf = (d) => (d.kind === 2 ? "DRUM" : (st.info && engineLabel(st.info, d.engine)) || "");
 function download(bytes, name, type = "application/octet-stream") {
+  if (HOST === "vibe") { setTimeout(() => sayK("bxNoFiles", null, "warn")); return; }   // (its window lets no file out)
   const a = h("a", { href: URL.createObjectURL(new Blob([bytes], { type })), download: name });
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
@@ -2676,7 +2682,7 @@ async function buildSounds(list) {
       const links = await linksOf(d), x = { ...d, needs: linkNeeds(links), attach: [] };
       const can = links.filter(attachable);
       if (can.length) {
-        if (asked == null) asked = confirm(T("attachQ", { list: [...new Set(list.length > 1 ? [T("theirs")] : can.map((l) => l.name))].join(", ") }));
+        if (asked == null) asked = (await ask(T("attachQ", { list: [...new Set(list.length > 1 ? [T("theirs")] : can.map((l) => l.name))].join(", ") })));
         if (asked) for (const l of can) {
           const data = l.name.startsWith("USR") ? await readSampleImg(slotOf(l.name) - 1) : await readFm6Patch(slotOf(l.name) - 1);
           if (data) x.attach.push({ type: l.name.startsWith("USR") ? "sample" : "fm6", from: l.name, id: l.id, value: l.value, data: b64(data) });
@@ -2692,7 +2698,7 @@ async function buildSounds(list) {
 // a file whose engines are newer than this keyboard's (js/soundver.js): the update first; -> true to go on
 async function verOk(f) {
   const l = dev ? newer(f, await unitVers(dev)) : []; if (!l.length) return true;
-  if (confirm(T("svOlder", { list: l.join(", ") }))) return true;
+  if ((await ask(T("svOlder", { list: l.join(", ") })))) return true;
   sayK("svUpdate", { to: EDITIONS.lnp.name }, "warn"); return false;
 }
 function exportSounds(list, name) {
@@ -2795,11 +2801,11 @@ async function placeAttachments(sounds, notes) {
     const slots = isS ? await readSampleSlots() : (await readFm6()).slots.map((pk, k) => ({ k, name: pk ? FM6.name(FM6.unpack(pk)) : null }));
     const label = (x) => (isS ? "USR" : "B") + (x.k + 1) + ": " + (x.name || T("emptySlot"));
     const free = slots.find((x) => !x.name), what = isS ? slotInfo(data).name : FM6.name(FM6.unpack(data));
-    const ans = prompt(T(isS ? "attachSampleQ" : "attachFm6Q", { name: what, from: a.from, list: slots.map(label).join("\n") }), String(((free || slots[0]).k) + 1));
+    const ans = (await askText(T(isS ? "attachSampleQ" : "attachFm6Q", { name: what, from: a.from, list: slots.map(label).join("\n") }), String(((free || slots[0]).k) + 1)));
     const k = ans == null ? -1 : (+String(ans).replace(/\D/g, "") || 0) - 1;
     if (!slots[k]) { notes.push(T(a.skip || "attachSkipped", { from: a.from })); continue; }
     if (isS && data.length > slotLen(k, st.info.board)) { notes.push(T("attachTooBig", { name: what, to: "USR" + (k + 1) })); continue; }
-    if (slots[k].name && !confirm(T("attachReplace", { slot: label(slots[k]), name: what }))) { notes.push(T(a.skip || "attachSkipped", { from: a.from })); continue; }
+    if (slots[k].name && !(await ask(T("attachReplace", { slot: label(slots[k]), name: what })))) { notes.push(T(a.skip || "attachSkipped", { from: a.from })); continue; }
     if (isS) await smpWrite(dev.rq, k, data, () => {});
     else { const b = await readFm6(); b.slots[k] = FM6.pack(FM6.unpack(data)); await bkWrite(dev.rq, 8, FM6.bankObj(b.slots)); }
     const to = (isS ? "USR" : "B") + (k + 1);
@@ -2964,7 +2970,7 @@ async function writeUsers(recs2, okKey, vars) {
     }
     // (2.7) USER sounds of an engine this unit retired, new to it: said before anything is written
     const gone = usersGone(st.info, recs2.map((r, i) => [i, r === users.recs[i] ? null : r]), users.recs);
-    if (gone.length && !confirm(goneUQ(gone))) { sayK("uGoneNo", null, "warn"); return false; }
+    if (gone.length && !(await ask(goneUQ(gone)))) { sayK("uGoneNo", null, "warn"); return false; }
     const { ids, per } = users.lay;
     for (let b = 0; b < ids.length; b++) {
       const part = recs2.slice(b * per, b * per + per).map((r, i) => (r === users.recs[b * per + i] ? undefined : r && !r.newer ? { ...r, p: fit26(r.engine, r.p, st.info) } : r));
@@ -2972,7 +2978,7 @@ async function writeUsers(recs2, okKey, vars) {
       await unchanged(ids[b], users.raw[b]);
       const bytes = encodeUserBank(users.lay, part, users.raw[b]);
       const less = async (x) => {
-        if (!confirm(T("usersNewerQ", { list: x.left.join(", ") }))) { sayK("usersNewerNo", null, "warn"); return false; }
+        if (!(await ask(T("usersNewerQ", { list: x.left.join(", ") })))) { sayK("usersNewerNo", null, "warn"); return false; }
         await bkWrite(dev.rq, ids[b], x.b); return true;
       };
       if (users.lay.v === 3 && newerLost(bytes, st.info.nengines)) { if (!(await less(withoutNewer(bytes, b)))) return false; continue; }
@@ -3009,7 +3015,7 @@ async function importToUsers(f) {
   if (synth.some((d) => d.ye)) { const YP = await import("./yepage.js" + new URL(import.meta.url).search); synth.forEach((d) => { const t = YP.cameFromYe(T, d, is28u()); if (t) extra.push(`${d.name}: ${t}`); }); }
   if (!slots.length) { say(importNotes(r, extra).join(" "), "warn"); return; }
   const take = synth.slice(0, slots.length), conv = convSaid(take);
-  if (!confirm(T("toUserQ", { n: slots.length, list: slots.map((i) => i + 1).join(", ") }) + (conv ? "\n\n" + conv : ""))) return;
+  if (!(await ask(T("toUserQ", { n: slots.length, list: slots.map((i) => i + 1).join(", ") }) + (conv ? "\n\n" + conv : "")))) return;
   busy = true; busyUsers = true; header(); let back;
   try { back = await placeAttachments(take, extra); } catch (e) { sayErr(e); if (take.some((d) => d.voice)) { header(); return; } } finally { busy = false; busyUsers = false; }
   const recs2 = users.recs.slice();
@@ -3048,10 +3054,10 @@ async function songSoundToUser(s, k, slot = null, update = false, autoName = nul
   if (!users || users.err) return;
   const [i] = slot != null ? [slot] : freeUsers(1);
   if (i == null) { sayK("userFull", null, "warn"); return; }
-  if (slot != null && users.recs[i] && !update && !confirm(T("dndUserQ", { u: uLabel(i), name: users.recs[i].name, j: sndName(s.snd[k]) }))) return;
+  if (slot != null && users.recs[i] && !update && !(await ask(T("dndUserQ", { u: uLabel(i), name: users.recs[i].name, j: sndName(s.snd[k]) })))) return;
   const d = s.snd[k], np = s.np || st.info.pcount;
   if (d.kind === 1 && !d.user) { const lv = facLive(d.engine, d.preset); await facNameNow(lv ? lv.e : d.engine, lv ? lv.p : d.preset); }   // (B12: its preset's name and type, not "FM6" / "----")
-  const name = autoName != null ? autoName : update && users.recs[i] ? users.recs[i].name : prompt(T("toUserName", { n: i + 1 }), upName(sndName(d)));
+  const name = autoName != null ? autoName : update && users.recs[i] ? users.recs[i].name : (await askText(T("toUserName", { n: i + 1 }), upName(sndName(d))));
   if (name == null) return;
   const recs2 = users.recs.slice();
   const kn = update && users.recs[i] ? users.recs[i].kind : d.user && users.recs[d.user - 1] ? users.recs[d.user - 1].kind : USER_KINDS.indexOf(kindOfPreset(d.engine, facName(d.engine, d.preset) || (sed && sed.d === d && sed.names ? sed.names.list[d.preset] : "")) || "") + 1;
@@ -3081,7 +3087,7 @@ async function uploadSample(k, file) {
   try { built = slotImage(fileSafe(base).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8) || "SAMPLE", x, { root: rootFromName(base), loop: smpLoop, size: slotLen(k, st.info.board) }); }
   catch (e) { sayK("smpBadFile", { name: file.name }, "err"); return; }
   const cur = lib.smp[k];
-  if (!confirm(T(cur.name ? "smpReplaceQ" : "smpSendQ", { k: k + 1, old: cur.name || "", name: file.name, s: built.seconds.toFixed(1) }) + (built.cut ? "\n" + T("smpCut", { s: slotSeconds(k, st.info.board).toFixed(1) }) : ""))) return;
+  if (!(await ask(T(cur.name ? "smpReplaceQ" : "smpSendQ", { k: k + 1, old: cur.name || "", name: file.name, s: built.seconds.toFixed(1) }) + (built.cut ? "\n" + T("smpCut", { s: slotSeconds(k, st.info.board).toFixed(1) }) : "")))) return;
   const total = built.img.length - SMP.DATA_OFF;
   let done = 0;
   await libWrite(() => smpWrite(dev.rq, k, built.img, (n) => { done += n; progress(done / total); }), "smpSent", { k: k + 1, s: built.seconds.toFixed(1) });
@@ -3098,7 +3104,7 @@ const exSlots = () => lib.smp.map((x) => ({ k: x.k, name: x.name, cap: slotLen(x
 async function exInstall() {
   const todo = EX.plan(ex.sets, exSlots(), ex.want).filter((p) => p.why === "ok");
   if (!todo.length || !dev || busy) return;
-  if (!confirm(T("exQ", { list: todo.map((p) => `${p.x.name} → USR${p.k + 1}`).join(", ") }))) return;
+  if (!(await ask(T("exQ", { list: todo.map((p) => `${p.x.name} → USR${p.k + 1}`).join(", ") })))) return;
   busy = true; header(); progress(0);
   let r = null;
   try { r = await EX.installSets(dev.rq, st.info.board, EX_BASE, ex.sets, ex.want, progress); } catch (e) { sayErr(e); }
@@ -3239,7 +3245,7 @@ function uToOpen(list) {
   const cur = uTo && st.songs[uTo.s] && st.songs[uTo.s].used ? uTo.s : songs[0].slot;
   uTo = { list, s: cur, k: uTo ? uTo.k : v5on(st.songs[cur]) ? -1 : 0 }; render();
 }
-function uToDo() {
+async function uToDo() {
   const so = st.songs[uTo.s], nPl = v5on(so) ? 16 : so.ver === LNP.VER && so.ref ? LNP.SNDS : LNP.SND, list = uTo.list.slice();
   if (sed) { sayK("closeSoundFirst", null, "warn"); return; }
   let places;
@@ -3248,7 +3254,7 @@ function uToDo() {
     if (list.length === 1) places = [uTo.k >= 0 ? uTo.k : empties[0]];
     else places = (uTo.k >= 0 ? empties.filter((n) => n >= uTo.k) : empties).slice(0, list.length);
     if (places.length < list.length || places[0] == null) { sayK("uToNoRoom", { n: list.length, m: places.filter((n) => n != null).length, name: so.name || slotLabel(so.slot) }, "warn"); return; }
-    if (list.length === 1 && so.v5.pl[places[0]].on && !confirm(T("v5ReplaceQ", { name: so.name || slotLabel(so.slot) }))) return;
+    if (list.length === 1 && so.v5.pl[places[0]].on && !(await ask(T("v5ReplaceQ", { name: so.name || slotLabel(so.slot) })))) return;
     list.forEach((it, j) => { const x = typeof it === "number" ? { user: it } : it; if (x.user != null && !(users && users.recs && users.recs[x.user])) return; clearPlace5(so, places[j]); putSound5(so, places[j], x); });
     uTo = null; done5(so);
     sayK("uToOk5", { list: places.map((n) => n + 1).join(", "), name: so.name || slotLabel(so.slot) }, "ok"); return;
@@ -3256,7 +3262,7 @@ function uToDo() {
   if (list.length === 1) places = [uTo.k];
   else { places = []; for (let k = uTo.k; k < nPl && places.length < list.length; k++) if (!placeName(so, k)) places.push(k); }
   if (places.length < list.length) { sayK("uToNoRoom", { n: list.length, m: places.length, name: so.name || slotLabel(so.slot) }, "warn"); return; }
-  if (list.length === 1 && placeName(so, places[0]) && !confirm(T("dndReplaceQ", { n: places[0] + 1, name: so.name || slotLabel(so.slot) }))) return;
+  if (list.length === 1 && placeName(so, places[0]) && !(await ask(T("dndReplaceQ", { n: places[0] + 1, name: so.name || slotLabel(so.slot) })))) return;
   if (list.length === 1 && typeof list[0] !== "number" && places[0] < LNP.SND) {   // (a factory preset into places 1-7: it opens in the song, Done keeps it)
     uTo = null; tab = "set"; cur = so.slot; pickTake(so, places[0], list[0], false); return;
   }
@@ -3335,7 +3341,7 @@ function fxWrite(whole, only = null) {                   // (only: one voice dro
     const over = rows.filter((r) => slots[r.to]).map((r) => `B${r.to + 1} ${FM6.name(FM6.unpack(slots[r.to]))}${bUsedText(r.to)}`);
     const mk = fx.mkUser !== false, freeU = mk && users && users.recs ? freeUsers(rows.length) : [];
     const userNote = mk ? "\n" + (freeU.length >= rows.length ? T("fm6MakesUsers", { n: rows.length }) : T("fm6FewUsers", { n: freeU.length, m: rows.length })) : "";
-    if (whole ? !confirm(T("fm6WholeQ2", { m: rows.length }) + (over.length ? "\n" + T("fm6Replaces", { list: over.join(", ") }) : "") + userNote) : !confirm(T("fm6WriteQ", { n: rows.length, list: rows.map((r) => `${r.name} → B${r.to + 1}`).join(", ") }) + userNote + (over.length ? "\n" + T("fm6Replaces", { list: over.join(", ") }) : ""))) return;
+    if (whole ? !(await ask(T("fm6WholeQ2", { m: rows.length }) + (over.length ? "\n" + T("fm6Replaces", { list: over.join(", ") }) : "") + userNote)) : !(await ask(T("fm6WriteQ", { n: rows.length, list: rows.map((r) => `${r.name} → B${r.to + 1}`).join(", ") }) + userNote + (over.length ? "\n" + T("fm6Replaces", { list: over.join(", ") }) : "")))) return;
     await fxStop();
     let def = null;
     if (freeU.length) { try { def = await fm6Defaults(); } catch (e) { console.error(e); sayErr(e); } }
@@ -3382,7 +3388,7 @@ function junoWrite() {
     await junoStop();
     const pick = jx.rows.filter((r) => r.on), free = freeUsers(pick.length);
     if (!pick.length) { sayK("fm6PickSome", null, "warn"); return; }
-    if (free.length < pick.length && !confirm(T("junoFew", { n: free.length, m: pick.length }))) return;
+    if (free.length < pick.length && !(await ask(T("junoFew", { n: free.length, m: pick.length })))) return;
     if (!free.length) return;
     let def;
     try { def = await engDefaults("DCO"); } catch (e) { sayErr(e); return; }
@@ -3398,7 +3404,7 @@ function junoTo(i, slot) {
     const r = jx && jx.rows.find((x) => x.i === i);
     if (!r || !users || !users.recs) return;
     if (slot == null) { const f = freeUsers(1); if (!f.length) { sayK("dndUserFull", null, "warn"); return; } slot = f[0]; }
-    else if (users.recs[slot] && !confirm(T("dndUserQ", { u: uLabel(slot), name: users.recs[slot].name, j: r.j.name }))) return;
+    else if (users.recs[slot] && !(await ask(T("dndUserQ", { u: uLabel(slot), name: users.recs[slot].name, j: r.j.name })))) return;
     await junoStop();
     let def;
     try { def = await engDefaults("DCO"); } catch (e) { sayErr(e); return; }
@@ -3540,12 +3546,12 @@ function uDelete(i) {
   const r = users.recs[i];
   return sq(async () => {
     const rf = uUsers(i).filter((x) => x.ref);
-    if (!confirm(T("deleteUserQ", { n: i + 1, name: r.name }) + (rf.length ? "\n\n" + T("deleteUserRefs", { list: rf.map((x) => x.label).join(", ") }) : ""))) return;
+    if (!(await ask(T("deleteUserQ", { n: i + 1, name: r.name }) + (rf.length ? "\n\n" + T("deleteUserRefs", { list: rf.map((x) => x.label).join(", ") }) : "")))) return;
     const recs2 = users.recs.slice(); recs2[i] = null;
     const fm = engineAt(st.info, "FM6"), k = r.engine === fm ? r.p[r.np - 1] - FM6_B0 : -1;
     users.sel.delete(i);
     if (!(await writeUsers(recs2, "deleteUserOk", { n: i + 1 }))) return;
-    if (lib && k >= 0 && k < FM6.BANK_N && lib.fm6.slots[k] && !bUsers(k).length && confirm(T("fm6FreeB", { k: k + 1, name: FM6.name(FM6.unpack(lib.fm6.slots[k])) }))) {   // (Jim, UX A: nothing else plays it)
+    if (lib && k >= 0 && k < FM6.BANK_N && lib.fm6.slots[k] && !bUsers(k).length && (await ask(T("fm6FreeB", { k: k + 1, name: FM6.name(FM6.unpack(lib.fm6.slots[k])) })))) {   // (Jim, UX A: nothing else plays it)
       const s2 = lib.fm6.slots.slice(); s2[k] = null; await libWrite(() => fm6Put(s2), "fm6Cleared", { k: k + 1 });
     }
     render();
@@ -3597,7 +3603,7 @@ function cvCard() {
 function cvDo(on) {
   return sq(async () => {
     await placeStop(); const f = placeVoices(lib.fm6.slots, on.map((x) => x.c.voice)), was = lib.fm6.slots; if (f.to.includes(-1)) return;
-    if (!confirm(T("cvDoQ", { n: on.length, list: nameList(on.map((x) => x.r)) }))) return;
+    if (!(await ask(T("cvDoQ", { n: on.length, list: nameList(on.map((x) => x.r)) })))) return;
     if (f.added.length) { busy = true; header(); try { await fm6Put(f.slots); } catch (e) { sayErr(e); return; } finally { busy = false; header(); } }
     const recs2 = users.recs.slice();
     on.forEach((x, j) => { const p = x.c.p.slice(); if (f.to[j] != null) p[st.info.pcount - 1] = FM6_B0 + f.to[j]; recs2[x.i] = { engine: x.c.engine, np: st.info.pcount, name: x.r.name, p, seq: null, kind: x.r.kind }; });
@@ -3626,8 +3632,8 @@ async function uEditSave(x) {
   if (!r) return true;
   const same = JSON.stringify({ e: d.engine, n: d.name, p: d.p }) === JSON.stringify({ e: x.snap.engine, n: x.snap.name, p: x.snap.p });
   const v = abLost(x), name = d.name || r.name;
-  if (same) return !v || confirm(T("abLeave", { v, name }));   // (nothing changed in the one shown: just closed)
-  if (!confirm(T("uEdSaveQ", { u: uLabel(i), name }) + "\n\n" + uEdUses(i) + (v ? "\n\n" + T("abNotKept", { v }) : ""))) return false;
+  if (same) return !v || (await ask(T("abLeave", { v, name })));   // (nothing changed in the one shown: just closed)
+  if (!(await ask(T("uEdSaveQ", { u: uLabel(i), name }) + "\n\n" + uEdUses(i) + (v ? "\n\n" + T("abNotKept", { v }) : "")))) return false;
   const np = st.info.pcount, recs2 = users.recs.slice(), p = mapByCount(d.p, np, np);
   p[40] = r.p[40] | 0;                                   // (its own MUTE as it was: only off while edited)
   recs2[i] = { ...r, engine: d.engine, np, name: upName(d.name || r.name), p };
@@ -3782,7 +3788,7 @@ function libraryTab() {
     h("td", { class: "note" }, x.name ? x.seconds.toFixed(1) + " s" : ""),
     h("td", { class: "r" }, audioPick(x.k),
       x.name ? h("button", { class: "small danger", disabled: busy, title: T("smpErase"), "aria-label": T("smpErase"),
-        onclick: () => { if (confirm(T("smpEraseQ", { k: x.k + 1, name: x.name }))) libWrite(() => smpWrite(dev.rq, x.k, new Uint8Array(0)), "smpErased", { k: x.k + 1 }); } }, "X") : null)));
+        onclick: async () => { if ((await ask(T("smpEraseQ", { k: x.k + 1, name: x.name })))) libWrite(() => smpWrite(dev.rq, x.k, new Uint8Array(0)), "smpErased", { k: x.k + 1 }); } }, "X") : null)));
   const fmUsed = lib.fm6.slots.filter(Boolean).length;
   const bDrop = (k) => dropOn((d) => !!d && d.type === "fmv" && !!fx && !busy, (d) => { const x = fx.rows[d.i]; if (x) fxWrite(false, { ...x, on: true, to: k }); });
   const fmRows = lib.fm6.slots.map((pk, k) => !pk ? (fx ? h("tr", { class: "empty", ...bDrop(k) }, h("td", { class: "n" }, "B" + (k + 1)), h("td", { class: "note" }, T("empty")), h("td", { class: "note" }, T("dndDropVoice")), h("td", {})) : null)
@@ -3791,7 +3797,7 @@ function libraryTab() {
     h("td", { class: "r" },
       h("button", { class: "small", title: T("tipSyx"), onclick: () => download(FM6.singleSysex(FM6.unpack(pk)), `${fileSafe(FM6.name(FM6.unpack(pk)))}.syx`) }, ".syx"),
       h("button", { class: "small danger", disabled: busy, title: T("fm6Clear"), "aria-label": T("fm6Clear"),
-        onclick: () => { if (!confirm(T("fm6ClearQ", { k: k + 1 }) + bUsedText(k))) return; const s2 = lib.fm6.slots.slice(); s2[k] = null; libWrite(() => fm6Put(s2), "fm6Cleared", { k: k + 1 }); } }, T("fm6ClearBtn"))))).filter(Boolean);
+        onclick: async () => { if (!(await ask(T("fm6ClearQ", { k: k + 1 }) + bUsedText(k)))) return; const s2 = lib.fm6.slots.slice(); s2[k] = null; libWrite(() => fm6Put(s2), "fm6Cleared", { k: k + 1 }); } }, T("fm6ClearBtn"))))).filter(Boolean);
   return [
     // (0.22, Sound Browser) the USER list itself is in the Sounds tab; here: how many, import, and the drop place for files and Juno patches
     h("section", { class: "card", id: "uSum", ...dropOn((d, file) => (file ? !busy : !!d && d.type === "juno" && !busy), (d, file) => (file ? importToUsers(file) : junoTo(d.i, null))) }, h("h2", {}, T("usersTitleN", { n: users.lay.slots }), hq("lib.users", T("tabUsers")), h("span", { class: "sp" }),
@@ -3827,7 +3833,7 @@ const carriedSaid = () => { const c = st.carried; return !c ? "" : [c.down.lengt
 let rs = null;                                         // the backup file picked to restore: {name, f, m, sum, pick}
 async function backupAll() {
   if (!dev || busy) return;
-  if (st.dirty && !confirm(T("bkDirty"))) return;
+  if (st.dirty && !(await ask(T("bkDirty")))) return;
   busy = true; header(); sayK("bkReading"); progress(0);
   try {
     const f = await BK.capture(dev.rq, st.info, progress);
@@ -3857,7 +3863,7 @@ async function restoreNow() {
   try { const g = keys.includes("gSounds") ? await BK.usersGoneIn(dev.rq, rs.m, st.info) : []; if (g.length) overQ += "\n\n" + goneUQ(g); } catch (e) { sayErr(e); return; }
   try { const ov = keys.includes("gSounds") ? await BK.userOver(dev.rq, rs.m) : []; if (ov.length) overQ += "\n\n" + T("userOverQ", { n: ov.length, first: ov[0], last: ov[ov.length - 1], to: unitName }); } catch (_) {}
   try { const kr = keys.includes("gSongs") && !newer ? await BK.kitsReplaced(dev.rq, rs.m) : []; if (kr.length) overQ += "\n\n" + T("kitsReplQ", { list: kr.join(", "), to: unitName }); } catch (_) {}
-  if (!confirm(T("rsConfirm", { list }) + overQ + (newer ? "\n\n" + T("rsSongsNewerQ", { fw: songFw(rs.m) }) : keys.includes("gSongs") && st.dirty ? "\n\n" + T("rsDirty") : ""))) return;
+  if (!(await ask(T("rsConfirm", { list }) + overQ + (newer ? "\n\n" + T("rsSongsNewerQ", { fw: songFw(rs.m) }) : keys.includes("gSongs") && st.dirty ? "\n\n" + T("rsDirty") : "")))) return;
   busy = true; header(); sayK("rsRunning", null, "warn wait"); progress(0);
   const names = (a) => a.map((x) => objName(x.id ?? x)).join(", ");
   let text, kind;                                      // (a function: said again in the other language)
@@ -3895,7 +3901,7 @@ async function restoreNow() {
 let mv = null;                                         // {m, from, at, songs, smp: [names]} taken from a unit
 async function moveTake() {
   if (!dev || busy) return;
-  if (st.dirty && !confirm(T("bkDirty"))) return;
+  if (st.dirty && !(await ask(T("bkDirty")))) return;
   busy = true; header(); sayK("mvTaking"); progress(0);
   try {
     const f = await BK.capture(dev.rq, st.info, progress), m = BK.objectsOf(f);
@@ -3922,7 +3928,7 @@ async function moveSend() {
   try { const ov = await BK.userOver(dev.rq, plan.m); if (ov.length) q.push(T("userOverQ", { n: ov.length, first: ov[0], last: ov[ov.length - 1], to: unitName })); } catch (_) {}
   try { const kr = await BK.kitsReplaced(dev.rq, plan.m); if (kr.length) q.push(T("kitsReplQ", { list: kr.join(", "), to: unitName })); } catch (_) {}
   if (st.dirty) q.push(T("rsDirty"));
-  if (!confirm(q.join("\n\n"))) return;
+  if (!(await ask(q.join("\n\n")))) return;
   busy = true; header(); sayK("mvSending", { to: unitName }, "warn wait"); progress(0);
   const names = (a) => a.map((x) => objName(x.id ?? x)).join(", ");
   let text, kind;
@@ -4042,8 +4048,8 @@ const cmMsg = (e) => {                                    // (QA E16-1: no netwo
 };
 // (Jim 2026-12-11: sharing must be simple) the sound picked to share survives the trip to Google and back
 const CM_PEND = "lnp-cm-pending";
-function cmSignIn() {
-  if (dev && st.dirty && !confirm(T("unsaved"))) return;
+async function cmSignIn() {
+  if (dev && st.dirty && !(await ask(T("unsaved")))) return;
   try { if (cm.pending) sessionStorage.setItem(CM_PEND, JSON.stringify({ p: cm.pending, notes: cm.notes })); } catch (_) {}
   location.href = com.signInUrl(location.origin + location.pathname);
 }
@@ -4162,7 +4168,7 @@ async function packLoad() {
   if (!e) return;
   // a pack that replaces an older one (index.json "replaces": a piece of the older sounds' credit): those go first
   const old = e.replaces ? (await com.mineLike(e.replaces, e.id)).length : 0;
-  if (!confirm(T("packQ", { name: e.name, n: e.count }) + (old ? "\n" + T("packReplaceQ", { n: old }) : ""))) return;
+  if (!(await ask(T("packQ", { name: e.name, n: e.count }) + (old ? "\n" + T("packReplaceQ", { n: old }) : "")))) return;
   pk.busy = true; pk.msg = T("packReading"); render();
   try {
     if (old) await com.removeMineLike(e.replaces, e.id);
@@ -4238,10 +4244,10 @@ function communityTab() {
       ye ? null : libHearBtn("cm", x.id, cmGet(x)),
       ye ? null : hp(h("button", { class: "small", title: T("tipCmUser"), disabled: !dev || busy || cm.busy, onclick: () => cmToUser(x) }, T("toUser")), "snd.c.touser"),
       hp(h("button", { class: "small", title: T("tipCmDownload"), onclick: () => cmDownload(x) }, ".lnpsound"), "snd.c.dl"),
-      me && !mineOf(x) ? h("button", { class: "small ghost", title: T("tipCmReport"), disabled: cm.busy, onclick: () => { if (confirm(T("cmReportQ", { name: x.name }))) cmDo(() => com.report(x.id), "cmReported"); } }, T("cmReport")) : null,
+      me && !mineOf(x) ? h("button", { class: "small ghost", title: T("tipCmReport"), disabled: cm.busy, onclick: async () => { if ((await ask(T("cmReportQ", { name: x.name })))) cmDo(() => com.report(x.id), "cmReported"); } }, T("cmReport")) : null,
       me && me.admin ? h("button", { class: "small ghost", title: T(x.hidden ? "tipCmShow" : "tipCmHide"), disabled: cm.busy, onclick: () => cmDo(() => com.setHidden(x.id, !x.hidden)) }, T(x.hidden ? "cmShow" : "cmHide")) : null,
-      me && me.admin && !mineOf(x) ? h("button", { class: "small danger", title: T("tipCmBan"), disabled: cm.busy, onclick: () => { if (confirm(T("cmBanQ", { name: (x.profiles && x.profiles.name) || "?" }))) cmDo(() => com.ban(x.owner), "cmBanned"); } }, T("cmBan")) : null,
-      me && (mineOf(x) || me.admin) ? h("button", { class: "small danger", title: T("tipCmDelete"), "aria-label": T("tipCmDelete"), disabled: cm.busy, onclick: () => { if (confirm(T("cmDeleteQ", { name: x.name }))) cmDo(() => com.remove(x.id), "cmDeleted"); } }, "X") : null)));
+      me && me.admin && !mineOf(x) ? h("button", { class: "small danger", title: T("tipCmBan"), disabled: cm.busy, onclick: async () => { if ((await ask(T("cmBanQ", { name: (x.profiles && x.profiles.name) || "?" })))) cmDo(() => com.ban(x.owner), "cmBanned"); } }, T("cmBan")) : null,
+      me && (mineOf(x) || me.admin) ? h("button", { class: "small danger", title: T("tipCmDelete"), "aria-label": T("tipCmDelete"), disabled: cm.busy, onclick: async () => { if ((await ask(T("cmDeleteQ", { name: x.name })))) cmDo(() => com.remove(x.id), "cmDeleted"); } }, "X") : null)));
   return [
     h("section", { class: "card" }, h("h2", {}, T("cmTitle"), hq("com.about", T("cmTitle"))), who, h("p", { class: "note" }, T("cmNote"))),
     shareCard,
@@ -4283,7 +4289,7 @@ function render() {
   if (hs && hs.se && (hs.slot === "lib" ? tab !== "users" : hs.slot === "cm" ? tab !== "community" : hs.slot === "snd" || hs.slot === "sbc" || hs.slot === "cv" ? tab !== "sounds" : (tab !== "set" || (hs.slot === "pick" ? !pick : cur !== hs.slot)))) sq(placeStop);   // (a song's sound heard: the track back)            // (a Juno patch heard: the same)              // (a DX7 voice heard: the track back when leaving Library)
   header();
   document.body.dataset.tab = tab;                        // (the Read / Send help shows on SET & SONGS only)
-  document.body.classList.toggle("editing", !!sed && !ye && !sed.syn); document.body.classList.toggle("door", !!BOX && !dev); document.body.classList.toggle("keys", !!BOX && kbOpen && !!sed && !!sed.syn); document.body.classList.toggle("ye", !!ye);       // (the sound editor is its own view: the page's explanations step aside)
+  document.body.classList.toggle("editing", !!sed && !ye && !sed.syn); document.body.classList.toggle("door", !!BOX && !dev); document.body.classList.toggle("keys", !!BOX && kbOpen && !!sed && (!!sed.syn || !!ye && tab === "ye")); document.body.classList.toggle("ye", !!ye);       // (the sound editor is its own view: the page's explanations step aside)
   const m = $("main");
   const y = window.scrollY;
   // (0.18, Jim: Hear on a patch far down sent the list back to its top) the lists that scroll inside a card keep their place
@@ -4334,7 +4340,7 @@ $("bLang").onclick = () => { lang = lang === "es" ? "en" : "es"; localStorage.se
 $("tabs").onclick = (e) => { const t = e.target.dataset.tab; if (t) { if (undo && undo.where === "drop") undo = null; tab = t; render(); if (t === "synth") SY.back(); if (t === "device" && langC && !busy) langC.again(); } };
 window.addEventListener("beforeunload", (e) => { if (dev && (st.dirty || SY.dirty() || SY.waiting || langC && langC.busy())) { e.preventDefault(); e.returnValue = T("unsaved"); } });
 // ---------------------------------------------------------------- on board ---
-const SY = synthPage({ h, T, sq, ask: (t, y) => (BOX ? BOX.ask(t, y) : Promise.resolve(confirm(t))), say, sayK, render, info: () => st.info, users: () => users && users.recs, ready: () => !!(dev && st.info && users && !users.err), sed: () => sed, abLost, uLabel, upName, kinds: USER_KINDS, colors: KCOL, uses: uEdUses,
+const SY = synthPage({ h, T, sq, ask, say, sayK, render, info: () => st.info, users: () => users && users.recs, ready: () => !!(dev && st.info && users && !users.err), sed: () => sed, abLost, uLabel, upName, kinds: USER_KINDS, colors: KCOL, uses: uEdUses,
   names: (e) => { const l = pnOf().map.get(e); if (!l) wantNames([e]); return l || null; }, nameOf: async (e, p) => { await facNameNow(e, p); return facName(e, p); }, kind: (e, n) => kindOfPreset(e, n) || "", kindOf: async (e, p) => kindOfPreset(e, facName(e, p) || "") || "",
   choices: () => engineChoices(st.info).filter(([, n]) => n && n !== "-"), presets: (e, l) => presetChoices(st.info, e, l), usable: (r) => !newerU(r) && !goneU(r), record: (r) => mapByCount(r.p, r.np, st.info.pcount), mix: new Set([0, 39, 40]),
   open: synOpen, editor: () => soundEditor(uSong), write: writeUsers, free: () => freeUsers(1)[0] ?? null,

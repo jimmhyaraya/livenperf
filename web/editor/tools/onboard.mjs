@@ -10,12 +10,12 @@ const mem = `const m = new Map(), s = { getItem: (k) => (m.has(String(k)) ? m.ge
 const swap = { name: "lnp", setup(b) {
   b.onLoad({ filter: /\.js$/ }, (a) => { let t = readFileSync(a.path, "utf8"); const f = path.basename(a.path);
     if (f === "host.js") t = t.replace('HOST = "web"', `HOST = "${host}"`); if (f === "community-config.js") t = 'export const COMMUNITY = { url: "", key: "" };';
-    if (vibe) t = t.replaceAll("globalThis.localStorage", "localStorage");
+    if (vibe) t = t.replaceAll("globalThis.localStorage", "localStorage").replace(/https:\/\/(?=[a-z.]*github)/g, "");   // (no network there: an address is only a name to read)
     return { contents: t.replace(/import\((["'])(\.\/[a-z0-9-]+\.js)\1\s*\+\s*(?:q\b|new URL\(import\.meta\.url\)\.search)\)/g, 'import("$2")'), loader: "js" }; });
   b.onResolve({ filter: /^lnp-mem$/ }, () => ({ path: "lnp-mem", namespace: "lnp" })); b.onLoad({ filter: /.*/, namespace: "lnp" }, () => ({ contents: mem, loader: "js" }));
 } };
-const r = await build({ entryPoints: [path.join(dir, "js/app.js")], bundle: true, format: "iife", target: ["safari15", "chrome90"], charset: "utf8", legalComments: "none", minifyWhitespace: true, minifySyntax: true, write: false, plugins: [swap], define: { "import.meta.url": '"http://editor.local/"' }, ...(vibe ? { inject: ["lnp-mem"] } : {}), logLevel: "error" });
-const js = `// SPDX-License-Identifier: GPL-3.0-only\n// LIVEnPERF's editor ${version} on board. Copyright (C) 2026 ARAMAR SpA. Source: https://github.com/jimmhyaraya/livenperf (web/editor)\n` + r.outputFiles[0].text;
+const r = await build({ entryPoints: [path.join(dir, "js/app.js")], bundle: true, format: "iife", target: ["safari15", "chrome90"], charset: "utf8", legalComments: "none", minifyWhitespace: true, minifySyntax: true, write: false, plugins: [swap], define: { "import.meta.url": '"vibe:/"' }, ...(vibe ? { inject: ["lnp-mem"] } : {}), logLevel: "error" });
+const js = `// SPDX-License-Identifier: GPL-3.0-only\n// LIVEnPERF's editor ${version} on board. Copyright (C) 2026 ARAMAR SpA. Source: ${vibe ? "" : "https://"}github.com/jimmhyaraya/livenperf (web/editor)\n` + r.outputFiles[0].text;
 if (/\bimport\(/.test(js.replace(/`[^`]*`|"[^"\n]*"/g, ""))) throw new Error("a module is still asked for at run time");
 let html = rd("index.html"); const sheets = [...html.matchAll(/<link rel="stylesheet" href="([^"?]+)[^>]*>\n/g)].map((m) => m[1]); const b64 = (f) => readFileSync(path.join(dir, "fonts", f)).toString("base64");
 let css = sheets.map(rd).join("\n").replace(/url\(\.\.\/fonts\/([a-z]+\.ttf)[^)]*\)/g, (_, f) => (vibe ? `url(data:font/ttf;base64,${b64(f)})` : `url(fonts/${f})`));

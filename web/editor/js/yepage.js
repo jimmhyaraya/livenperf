@@ -33,22 +33,22 @@ export async function yePage(c, dev) {
   let synth = "J-PRO", find = "", inbox = [], moved = null;
   const song = { slot: "YE", used: true, np: 72, ref: null, pat: [[]] };
   const dirty = () => { const x = c.sed(); return !!x && !!x.snap && (x.d.name !== x.snap.name || x.d.at == null || x.d.base !== x.snap.base && JSON.stringify(x.d.base.r) !== JSON.stringify(x.snap.base.r) || x.d.p.some((v, i) => v !== x.snap.p[i])); };
-  const leave = () => { const x = c.sed(), v = c.abLost(x), name = x && x.d.name; return dirty() ? confirm(T("yeLeave", { name }) + (v ? "\n\n" + T("abNotKept", { v }) : "")) : !v || confirm(T("abLeave", { v, name })); };
+  const leave = async () => { const x = c.sed(), v = c.abLost(x), name = x && x.d.name; return dirty() ? (await c.ask(T("yeLeave", { name }) + (v ? "\n\n" + T("abNotKept", { v }) : ""))) : !v || (await c.ask(T("abLeave", { v, name }))); };
   const label = (p) => (p == null ? "" : `${p >= FAV && p < FAV + NFAV ? "J-FAV" : unit.synthAt(p)} ${unit.numOf(p) ?? ""}`);
   const freeFav = () => { for (let k = 0; k < NFAV; k++) if (!unit.fav.has(FAV + k)) return FAV + k; return -1; };
 
   const show = (d, at, stay) => { d.at = at; synth = at != null && at >= FAV && at < FAV + NFAV ? "J-FAV" : se.info.engines[d.engine]; song.snd = [d]; return c.open(song, se, stay); };
   // the preset on the unit and here. keep: it is what the unit plays now, maybe edited there
   const open = (p, keep) => sq(async () => { if (!unit.opens(p)) { sayK(unit.synthAt(p) === "J-BEAT" ? "yeBeat" : "yeNoOpen", null, "warn"); return; } const d = await se.openPreset(p, keep); d.base.file = PASS.get(PASS.yeKey(d.base.r)); await show(d, p); if (keep && c.sed()) c.sed().snap.name = c.sed().d.name; });
-  const pick = (p) => { if (!leave()) return; shown = false; open(p); };
-  function goSynth(s) {
+  const pick = async (p) => { if (!(await leave())) return; shown = false; open(p); };
+  async function goSynth(s) {
     if (s === synth && c.sed()) return; find = ""; const l = unit.list(s).filter((p) => unit.opens(p));
-    if (!l.length) { if (s !== "J-BEAT" && !leave()) return; synth = s; if (s === "J-FAV" || s === "J-BEAT") { sq(async () => { await c.close(); render(); }); } return; }
-    if (leave()) open(l[0]);
+    if (!l.length) { if (s !== "J-BEAT" && !(await leave())) return; synth = s; if (s === "J-FAV" || s === "J-BEAT") { sq(async () => { await c.close(); render(); }); } return; }
+    if (await leave()) open(l[0]);
   }
   // a sound of a file: it plays on the unit, and Save puts it in J-FAV's first free place (nothing of the unit's is replaced)
-  const bring = (f) => {
-    if (!leave()) return; const l = newer({ sounds: [f] }, unit.vers || {}); if (l.length && !confirm(T("svOlder", { list: l.join(", ") }))) { sayK("svUpdate", { to: EDITIONS.ye.name }, "warn"); return; }
+  const bring = async (f) => {
+    if (!(await leave())) return; const l = newer({ sounds: [f] }, unit.vers || {}); if (l.length && !(await c.ask(T("svOlder", { list: l.join(", ") })))) { sayK("svUpdate", { to: EDITIONS.ye.name }, "warn"); return; }
     sq(async () => {
       const s = Y.SYNTHS[f.engine], base = unit.list(f.engine).find((p) => unit.opens(p)); await unit.read(base);
       const { notes, ...o } = Y.yeOfFile(f); if (s.voice) o.p[110] = o.voice ? await unit.voiceNo(o.voice) : 0;
@@ -83,7 +83,7 @@ export async function yePage(c, dev) {
     if (d.base.file) PASS.put(PASS.yeKey(o), d.base.file);
     d.at = p; if (p >= FAV && p < FAV + NFAV) synth = "J-FAV"; x.snap = structuredClone(d); x.edited && x.edited.clear(); say(T("yeSaved", { name, at: label(p) }), "ok"); render();
   });
-  const factory = (p) => { if (!confirm(T("yeFactoryQ", { name: unit.nameOf(p), f: unit.factory(p) }))) return; sq(async () => { await unit.reset(p); await show(await se.openPreset(p), p); sayK("yeFactoryOk", null, "ok"); }); };
+  const factory = async (p) => { if (!(await c.ask(T("yeFactoryQ", { name: unit.nameOf(p), f: unit.factory(p) })))) return; sq(async () => { await unit.reset(p); await show(await se.openPreset(p), p); sayK("yeFactoryOk", null, "ok"); }); };
 
   // ---- the header over the panel
   let shown = false;                                       // (on board, a phone: the presets are a sheet over the panel)
@@ -113,7 +113,7 @@ export async function yePage(c, dev) {
       l.length ? null : h("p", { class: "note" }, T(synth === "J-FAV" ? "yeFavNone" : "yeNoOpen")),
       at != null && synth !== "J-FAV" && !q ? h("div", { class: "row" }, h("button", { class: "small", disabled: l[0] === at, onclick: () => shift(at, l[l.indexOf(at) - 1]) }, T("yeUp")), h("button", { class: "small", disabled: l.at(-1) === at, onclick: () => shift(l[l.indexOf(at) + 1], at) }, T("yeDown"))) : null,
       moved ? h("div", { class: "row" }, h("button", { class: "small primary", onclick: () => sq(async () => { await unit.writeOrder(moved); moved = null; sayK("yeOrderOk", null, "ok"); render(); }) }, T("yeOrderSave")), h("button", { class: "small ghost", onclick: () => sq(async () => { moved = null; await unit.readOrder(); render(); }) }, T("yeOrderNo"))) : null,
-      !moved && unit.custom ? h("button", { class: "small ghost", onclick: () => { if (confirm(T("yeOrderFacQ"))) sq(async () => { await unit.writeOrder([]); render(); }); } }, T("yeOrderFac")) : null,
+      !moved && unit.custom ? h("button", { class: "small ghost", onclick: async () => { if ((await c.ask(T("yeOrderFacQ")))) sq(async () => { await unit.writeOrder([]); render(); }); } }, T("yeOrderFac")) : null,
       h("label", { class: "btn small", title: T("yeOpenT") }, h("span", {}, T("yeOpen")), h("input", { type: "file", accept: ".lnpsound,.json,application/json", hidden: true, onchange: (e) => { if (e.target.files[0]) openFile(e.target.files[0]); e.target.value = ""; } })),
       inbox.length ? h("div", { class: "yein" }, h("b", {}, T("yeInbox", { n: inbox.length })), inbox.map((f) => h("button", { class: "small", onclick: () => bring(f) }, `${f.engine} · ${f.name}`))) : null);
   }
@@ -124,7 +124,7 @@ export async function yePage(c, dev) {
   }
 
   // ---- backup
-  const working = (f) => { if (!leave()) return; sq(async () => { c.busy(true); try { await c.close(); await f(); } catch (e) { if (e.result) say(T("yeRsStop", { n: e.result.ok + e.result.same }) + " " + T(e.key || "write", { d: e.message }), "err"); else c.sayErr(e); } finally { c.busy(false); render(); } }); };
+  const working = async (f) => { if (!(await leave())) return; sq(async () => { c.busy(true); try { await c.close(); await f(); } catch (e) { if (e.result) say(T("yeRsStop", { n: e.result.ok + e.result.same }) + " " + T(e.key || "write", { d: e.message }), "err"); else c.sayErr(e); } finally { c.busy(false); render(); } }); };
   const count = (d) => d.edited.length + (d.fav || []).length;
   // a backup back: what would take the place of another of the player's is asked, one by one; what is not ticked stays as it is
   let ask = null;                                          // {d, done, pl, put: the presets ticked, order}
@@ -146,7 +146,7 @@ export async function yePage(c, dev) {
   const stamp = () => new Date().toISOString().slice(0, 10);
   const backup = () => working(async () => { const b = await unit.backup(); c.download(JSON.stringify(b, null, 1), `livenperf-yei-backup-${stamp()}.json`, "application/json"); say(T("yeBkOk", { n: count(b) }) + (b.fav.concat(b.edited).some((q) => q.noVoice) ? " " + T("yeBkVoice") : ""), "ok"); });
   async function pickRestore(file) { let d; try { d = JSON.parse(await file.text()); unit.parseBackup(d); } catch (e) { console.error(e); rest = null; c.sayErr(e.key ? e : Object.assign(e, { key: "badFile" })); render(); return; } rest = { d, name: file.name, n: count(d) }; render(); }
-  const whole = (d) => working(async () => { const pl = await unit.plan(d), n = pl.gone.length + pl.recs.filter((r) => r.has && !(r.state === "same" && r.to === r.preset)).length; if (n && !confirm(T("yeRsAllQ", { n }))) return; await write(d, null, { all: true }); });
+  const whole = (d) => working(async () => { const pl = await unit.plan(d), n = pl.gone.length + pl.recs.filter((r) => r.has && !(r.state === "same" && r.to === r.preset)).length; if (n && !(await c.ask(T("yeRsAllQ", { n })))) return; await write(d, null, { all: true }); });
   function backupTab() {
     return [ask && asking(), keep.card(), h("section", { class: "card" }, h("h2", {}, T("bkTitle")), h("p", {}, T("yeBkText", { n: unit.edited.size, f: unit.fav.size })), h("button", { class: "primary", onclick: backup }, T("bkBtn"))),
       h("section", { class: "card" }, h("h2", {}, T("rsTitle")), h("p", {}, T("yeRsText")), h("label", { class: "btn ghost" }, h("span", {}, T("rsChoose")), h("input", { type: "file", accept: ".json,application/json", hidden: true, onchange: (e) => { if (e.target.files[0]) pickRestore(e.target.files[0]); e.target.value = ""; } })),

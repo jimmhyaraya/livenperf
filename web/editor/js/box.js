@@ -51,7 +51,7 @@ export function boxMidi(b) { if (!out || b.length !== 3 || (b[0] & 15) === 15) r
 // c: {h, T, connect(o), tab(), go(tab), host, sed()}
 export function shell(c) {
   const { h, T } = c, $ = (id) => document.getElementById(id), q = new URLSearchParams(location.hash.slice(1));
-  let pin = (q.get("pin") || "").replace(/\D/g, "").slice(0, 6), state = "", wait = 0, tries = 0, timer = null, open = false; if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+  let pin = (q.get("pin") || "").replace(/\D/g, "").slice(0, 6) || sessionStorage.getItem("lnp-pin") || "", state = "", wait = 0, tries = 0, timer = null, open = false; if (location.hash) history.replaceState(null, "", location.pathname + location.search);
   document.body.classList.add("box", "on-" + c.host);
   // the lesser pages and the files' buttons live in a drawer; the bar keeps the four a player goes to
   const tabs = $("tabs"), MAIN = ["ye", "synth", "sounds", "set", "kits"], more = h("button", { type: "button", class: "mbtn", "aria-haspopup": "true", onclick: (e) => { e.stopPropagation(); drawer(!open); } }), pages = h("div", { class: "mpages" }), files = h("div", { class: "mfiles" }), sheet = h("div", { class: "msheet", hidden: true, role: "dialog", onclick: (e) => { if (e.target.closest("[data-tab], button:not(.hlp)") || e.target === sheet) drawer(false); } }, h("div", { class: "mbox" }, pages, files));
@@ -69,14 +69,15 @@ export function shell(c) {
   // a question in the page itself: the browser's own box stops everything, and a window inside another program may not have it
   const qs = h("div", { class: "msheet askq", hidden: true }); document.body.append(qs); let done = null; const answer = (v) => { const d = done; done = null; qs.hidden = true; qs.replaceChildren(); if (d) d(v); };
   qs.onclick = (e) => { if (e.target === qs) answer(false); }; document.addEventListener("keydown", (e) => { if (e.key === "Escape" && done) answer(false); });
-  const askq = (text, yes) => new Promise((ok) => { answer(false); done = ok; const from = document.activeElement, y = h("button", { type: "button", class: "primary", onclick: () => answer(true) }, yes); qs.append(h("div", { class: "mbox", role: "alertdialog", "aria-modal": "true", "aria-label": text }, text.split("\n\n").map((t) => h("p", {}, t)), h("div", { class: "askb" }, h("button", { type: "button", onclick: () => { answer(false); if (from && from.isConnected) from.focus(); } }, T("bxNoBtn")), y))); qs.hidden = false; y.focus(); });
+  const askq = (text, yes, inp) => new Promise((ok) => { answer(false); done = ok; const from = document.activeElement, y = h("button", { type: "button", class: "primary", onclick: () => answer(inp ? inp.value : true) }, yes); qs.append(h("div", { class: "mbox", role: "alertdialog", "aria-modal": "true", "aria-label": text }, text.split("\n\n").map((t) => h("p", {}, t)), inp || null, h("div", { class: "askb" }, h("button", { type: "button", onclick: () => { answer(false); if (from && from.isConnected) from.focus(); } }, T("bxNoBtn")), y))); qs.hidden = false; if (inp) { inp.onkeydown = (e) => { if (e.key === "Enter") y.click(); }; inp.focus(); inp.select(); } else y.focus(); });
 
   // the door: the code of the box's screen
   const ask = (take) => { clearTimeout(timer); state = "going"; c.connect({ pin, take }); };
   const me = {
-    ask: askq,
-    failed(e) { state = e.key || "bxNo"; wait = e.s || 0; if (state === "bxPin") pin = ""; if (state === "bxWait") { clearTimeout(timer); timer = setTimeout(() => { state = "bxPin"; pin = ""; c.render(); }, wait * 1000); } if (state === "bxNo" && tries) again(); c.render(); },
-    up() { state = "up"; tries = 0; clearTimeout(timer); },
+    ask: askq, askText: (text, was, yes) => askq(text, yes, h("input", { type: "text", class: "askt", value: was ?? "", "aria-label": text })).then((v) => (v === false ? null : v)),
+    failed(e) { state = e.key || "bxNo"; wait = e.s || 0; if (state === "bxPin") { pin = ""; sessionStorage.removeItem("lnp-pin"); } if (state === "bxWait") { clearTimeout(timer); timer = setTimeout(() => { state = "bxPin"; pin = ""; c.render(); }, wait * 1000); } if (state === "bxNo" && tries) again(); c.render(); },
+    up() { state = "up"; sessionStorage.setItem("lnp-pin", pin);   // (a phone drops a page left aside: opened again, it connects by itself)
+      tries = 0; clearTimeout(timer); },
     // cut: the network's or the phone asleep: again by itself; taken by another editor or switched off: the person says
     lost(why) { state = { taken: "bxTaken", off: "bxOff", idle: "bxIdle" }[why] || "bxCut"; if (why === "off") pin = ""; tries = 0; if (state === "bxCut") again(); },
     first() { if (c.host === "vibe" || pin) ask(false); else state = ""; },
