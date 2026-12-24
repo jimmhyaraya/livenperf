@@ -40,6 +40,10 @@ static inline uint32_t je_pro_lomod(uint32_t r, int32_t l)
 static inline int32_t je_pro_bfilt_lo(int32_t pmb) { return 50 * pmb * pmb / 16129; }
 /* B on A's pulse width (PRO_BPW): at its most the original's pulse gets narrow and never closes */
 #define JE_PRO_BPW 57
+/* FILT ENV on A's pulse width (PRO_EPWX): in whole turns at its most */
+#ifndef JE_PRO_EPWX
+#define JE_PRO_EPWX 1
+#endif
 /* DECAY and RELEASE: the value's 0 .. 127 are 165 steps of ENV_EXP; past the table's end the same curve 16 times slower
  * (38 steps back, one block in 16: tick the part's block counter; 0: no step this block) */
 static inline uint32_t je_pro_envk(uint32_t v, uint32_t tick)
