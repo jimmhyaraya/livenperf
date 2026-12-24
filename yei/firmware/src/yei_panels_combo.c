@@ -110,12 +110,12 @@ static void ycombo_seq(int which, int held)
 static const yei_opt_t ycb_opt[] = {{"RANGE", {"RNG 32'", "RNG 16'", "RNG 8'", "RNG 4'"}}, {"ROTARY", {"ROT SLO", "ROT FAST"}}, {0}};
 /* (UX) the knob pages in the order of the original panel, eight round knobs: sections and names */
 static const yei_psec_t YCB_KS_0[] = {{"VIBRATO", 0, 3}, {"EXTRA", 4, 7}, {0}};
-static const yei_psec_t YCB_KS_1[] = {{"VOICES", 0, 3}, {"PERCUSSION", 4, 5}, {"INSERT", 6, 7}, {0}};
-static const yei_psec_t YCB_KS_FX[] = {{"OVERALL", 0, 0}, {"REVERB", 1, 2}, {"DELAY", 3, 5}, {"PRESET", 6, 7}, {0}};
+static const yei_psec_t YCB_KS_1[] = {{"VOICES", 0, 3}, {"PERCUSSION", 4, 5}, {0}};
+static const yei_psec_t YCB_KS_FX[] = {{"TEMPO", 0, 0}, {"REVERB", 1, 2}, {"DELAY", 3, 5}, {"PRESET", 6, 7}, {0}};
 static const char *const YCB_DIAL[YEI_NPG][8] = {
     {"DEPTH", "RATE", "WAVE", "DELAY", "TUNE", "GLIDE", "TREM", "SPREAD"},
-    {"SUB", "BODY", "TOP", "DRIVE", "TYPE", "CLICK", "TYPE", "MIX"},
-    {"VOL", "TYPE", "LEVEL", "TYPE", "TIME", "LEVEL", "DRIVE", "LEVEL"}};
+    {"SUB", "BODY", "TOP", "DRIVE", "TYPE", "CLICK", 0, 0},
+    {"BPM", "TYPE", "LEVEL", "TYPE", "TIME", "LEVEL", "DRIVE", "LEVEL"}};
 const yei_panel_t YEI_PCOMBO = {
     .tint = {{0xFF3C40, 0xFF6618}, {0xFF3C40, 0xFF3C18, 0xFF6618}, {0xFF3C40, 0xFF3C24, 0xFF4918, 0xFF6618}},   /* (0.7, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
     .opt = ycb_opt,
@@ -133,7 +133,7 @@ const yei_panel_t YEI_PCOMBO = {
         {"VOICES", YC_COL0, {{"SUB", "SUB 16'", P_E1, 2, 0}, {"BDY", "BODY 8' 4'", P_E2, 2, 0},
             {"TOP", "TOP", P_E3, 2, 0}, {"DRV", "DRIVE", P_E6, 0, 0},
             {"PRC", "PERCUSSION", P_E4, 1, 0}, {"CLK", "KEY CLICK", P_E5, 0, 0},
-            {"INS", "INSERT", P_ITYPE, 1, YC_COLFX}, {"IMX", "INSERT MIX", P_IMIX, 0, YC_COLFX}}},
+            {"", 0, YEI_K_NONE, 0, 0}, {"", 0, YEI_K_NONE, 0, 0}}},
         YEI_FX_PAGE_C(YC_COLFX),
     },
     .pad = {

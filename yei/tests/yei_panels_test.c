@@ -5,7 +5,8 @@
  * write; yei_manual; ui_say):
  *   1. every knob of the OSC / FILTER .. pages is a real parameter (a track parameter or the engine's E0..E7, or one of
  *      the global codes of yei_panels_common.h), shown in a way its format allows, none twice; the FX page is J-106's;
- *      (0.6) its last knob the preset's LEVEL, on no other page, INSERT on one knob;
+ *      (0.6) its last knob the preset's LEVEL, on no other page; (0.7.3, JJ) its first the tempo,
+ *      INSERT on no knob (a sound stored with one: pad 16);
  *      labels of 3 characters at most, names of 12; logos, models and pad names free of trademarks;
  *      Yei 0.3: an empty knob (lab "": J-FISA VIBRATO K3) is skipped; J-MINI's YEI_K_W2 is OSC 2's wave (P_E1);
  *   2. every pad (1..15; pad 16 is free in the tables, the framework's TAP since 0.6: no name, dark, nothing; 0.6: pads 1
@@ -153,8 +154,8 @@ int main(void)
                 if (seen[id]++)
                     FAIL("%s %s K%u (%s): parameter %u on two knobs", P->logo, P->pg[g].name, k + 1u, K->name, id);
             }
-        if (seen[P_LEVEL] || seen[P_ITYPE] != 1u || np < 3u || P->pg[np - 1u].k[7].param != P_LEVEL)
-            FAIL("%s: LEVEL is the FX page's K8 only, INSERT on one knob (0.6)", P->logo);
+        if (seen[P_LEVEL] || seen[P_ITYPE] || seen[P_IMIX] || np < 3u || P->pg[np - 1u].k[7].param != P_LEVEL || P->pg[np - 1u].k[0].param != YEI_K_BPM)
+            FAIL("%s: LEVEL is the FX page's K8 only, BPM its K1, INSERT on no knob (0.7.3)", P->logo);
         for (k = 0; k < 31u; k++) {         /* (0.7: a second page, where there is one; with it a pad may be free) */
             const yei_pad_t *D = k < 16u ? &P->pad[k] : P->pad2 ? &P->pad2[k - 16u] : 0;
             if (!D || (k != 15u && P->pad2 && !D->name && !D->col && !D->lab))

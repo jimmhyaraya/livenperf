@@ -31,10 +31,10 @@
  * synth, and on no other page */
 #define YEI_FX_PAGE YEI_FX_PAGE_C(YEI_C_FX)
 /* .. in the synth's own colour (Yei 0.1.1: each synth one hue, its FX page a darker shade of it) */
-#define YEI_FX_PAGE_C(col) YEI_FX_PAGE_K1(col, "VOL", "VOLUME", YEI_K_VOLUME, 0)
+#define YEI_FX_PAGE_C(col) YEI_FX_PAGE_K1(col, "BPM", "TEMPO", YEI_K_BPM, 0)
 /* .. with INSERT first, for a panel with no knob free for it on its other pages (LEVEL's place up to 0.5; VOLUME, the
  * overall one, stays on the FX faders); the panels with VOLUME first have INSERT where their LEVEL was */
-#define YEI_FX_PAGE_INS(col) YEI_FX_PAGE_K1(col, "INS", "INSERT", P_ITYPE, 1)
+#define YEI_FX_PAGE_INS(col) YEI_FX_PAGE_K1(col, "BPM", "TEMPO", YEI_K_BPM, 0)
 #define YEI_FX_PAGE_K1(col, lab, name, id, show)                                                       \
     {"FX", col, {{lab, name, id, show, 0}, {"RTY", "REV TYPE", YEI_K_RTYPE, 1, 0},                \
                       {"REV", "REV LEVEL", P_REV, 0, 0}, {"DTY", "DLY TYPE", YEI_K_DTYPE, 1, 0},     \

@@ -141,11 +141,11 @@ static const yei_opt_t yx_opt[] = {{"RANGE", {"RNG 32'", "RNG 16'", "RNG 8'", "R
 /* (UX) the knob pages in the order of the original panel, eight round knobs: sections and names */
 static const yei_psec_t YX_KS_0[] = {{"CONTROL", 0, 1}, {"MOD", 2, 4}, {"OSCILLATORS", 5, 6}, {"EXTRA", 7, 7}, {0}};
 static const yei_psec_t YX_KS_1[] = {{"FILTER", 0, 3}, {"FILTER ENV", 4, 7}, {0}};
-static const yei_psec_t YX_KS_FX[] = {{"INSERT", 0, 0}, {"REVERB", 1, 2}, {"DELAY", 3, 5}, {"PRESET", 6, 7}, {0}};
+static const yei_psec_t YX_KS_FX[] = {{"TEMPO", 0, 0}, {"REVERB", 1, 2}, {"DELAY", 3, 5}, {"PRESET", 6, 7}, {0}};
 static const char *const YX_DIAL[YEI_NPG][8] = {
     {"PORTA", "DETUNE", "RATE", "OSC", "PWM", "WIDTH", "FREQ 2", "MIX 1-2"},
     {"FREQ", "RESO", "ENV", "LFO", "ATTACK", "DECAY", "SUST", "RELEASE"},
-    {"TYPE", "TYPE", "LEVEL", "TYPE", "TIME", "LEVEL", "DRIVE", "LEVEL"}};
+    {"BPM", "TYPE", "LEVEL", "TYPE", "TIME", "LEVEL", "DRIVE", "LEVEL"}};
 const yei_panel_t YEI_POBX = {
     .tint = {{0x2E60FF, 0x8346FF}, {0x2E60FF, 0x4646FF, 0x8346FF}, {0x2E60FF, 0x3E4EFF, 0x5946FF, 0x8346FF}},   /* (0.7, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
     .opt = yx_opt,

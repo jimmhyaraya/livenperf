@@ -80,11 +80,11 @@ static void ybeat_seq(int which, int held)
 /* (UX) the knob pages in the order of the original panel, eight round knobs: sections and names */
 static const yei_psec_t YBEAT_KS_0[] = {{"KIT", 0, 3}, {"SOUND", 4, 7}, {0}};
 static const yei_psec_t YBEAT_KS_1[] = {{"LEVEL", 0, 7}, {0}};
-static const yei_psec_t YBEAT_KS_FX[] = {{"INSERT", 0, 0}, {"REVERB", 1, 2}, {"DELAY", 3, 5}, {"PRESET", 6, 7}, {0}};
+static const yei_psec_t YBEAT_KS_FX[] = {{"TEMPO", 0, 0}, {"REVERB", 1, 2}, {"DELAY", 3, 5}, {"PRESET", 6, 7}, {0}};
 static const char *const YBEAT_DIAL[YEI_NPG][8] = {
     {"KIT", "TUNE", "TONE", "DECAY", "SNAP", "ACCENT", "KICK", "DRIVE"},
     {"KICK", "SNARE", "CLAP", "HAT CL", "HAT OP", "TOM", "RIM", "BELL"},
-    {"TYPE", "TYPE", "LEVEL", "TYPE", "TIME", "LEVEL", "DRIVE", "LEVEL"}};
+    {"BPM", "TYPE", "LEVEL", "TYPE", "TIME", "LEVEL", "DRIVE", "LEVEL"}};
 const yei_panel_t YEI_PBEAT = {
     .tint = {{0xD22DB9, 0xFF2E5C}, {0xD22DB9, 0xFF2D8C, 0xFF2E5C}, {0xD22DB9, 0xF02D9B, 0xFF2D7B, 0xFF2E5C}},   /* (0.7, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
     .engi = ENGI_DRUM,

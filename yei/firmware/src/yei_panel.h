@@ -107,6 +107,7 @@ const yei_panel_t *yei_panel_for(uint8_t engi);   /* 0 = not a Yei synth */
 #define YEI_K_ENV     0xF5u        /* P_ED_FLT's amount 0.0 .. 10.0; its sign is a pad's (yei_env_flip): "ENV -" */
 #define YEI_K_PWM     0xF6u        /* J-106: the pulse width (P_E1, MAN) or its LFO depth (P_LD_SHP, LFO): pad PWM */
 #define YEI_K_OWN     0xE0u        /* .. 0xEF: a panel's own knobs (its kshow / kturn) */
+#define YEI_K_BPM     0xF8u        /* the tempo (G_BPM), global: the arpeggio and the delay */
 #define YEI_K_W2      0xF7u        /* J-MINI (Yei 0.3): OSC 2's wave alone (P_E1's bits 0-1, eng_ladder.c WAV2: SAW TRI SQR
                                     * PLS), its interval (the bits above: pads 9..11) kept */
 

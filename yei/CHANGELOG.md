@@ -1,6 +1,9 @@
 # Changelog
 
-## Next - J-PRO: the two FREQUENCY knobs no longer move each other (each goes its whole way over the other; B up to 60 semitones over the transposition), nor the CUTOFF of a sound whose filter follows the keyboard; B FREQUENCY is accelerated like A; F-ATTACK's top reads 10.0. (JJ: every knob is swept end to end before a build; QA Y70-16, 32, 33, 34.)
+## Next - (0.7.3-test, JJ) The FX page's first knob is the tempo, BPM 40 .. 240, on the 11 synths (an external clock leads: CLOCK IS EXT); INSERT has no knob any more, nor INSERT MIX, and the TAP pad is gone: pad 16 is free and dark. A sound stored with an INSERT sounds as it did, and for it alone pad 16 is INS, to put it out and back.
+- J-PRO: the LEVEL of 13 of the original's programs (QA Y70-39: Muted Clav with its new DECAY reached the limiter with 4 notes; Uni Glide too loud, Harpsichord, Elec Piano, Random Arp and Noise Sweep too quiet).
+- Test page: the install goes on with the tab out of view (the web installer's fix: its waits on a worker's clock, a Web Lock held while writing).
+- J-PRO: the two FREQUENCY knobs no longer move each other (each goes its whole way over the other; B up to 60 semitones over the transposition), nor the CUTOFF of a sound whose filter follows the keyboard; B FREQUENCY is accelerated like A; F-ATTACK's top reads 10.0. (JJ: every knob is swept end to end before a build; QA Y70-16, 32, 33, 34.)
 (in development)
 - J-PRO, the original's programs: LO FREQ's rate follows the knob as a pitch (0.5 Hz at 0, twice every two marks); oscillator B moves A's pulse width and the filter less; DECAY and RELEASE past 7.5 are shorter; Muted Clav has a DECAY (its sheet's drawing has none).
 - J-PRO: the MIX and B PULSE W knobs turn as fast as the others; PULSE W's ends read 0.0 and 10.0.

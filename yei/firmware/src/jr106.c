@@ -581,6 +581,12 @@ static void jr_turn(uint32_t j, int32_t s)
     }
     case YEI_K_DLYTYPE: jr_gstep(G_JDTYPE, s > 0 ? 1 : -1, j); return;
     case YEI_K_DLYTIME: jr_gstep(G_JDTIME, s, j); return;
+    case YEI_K_BPM:                                     /* BPM: the tempo; an external clock leads, said so */
+        if (song.g[G_CLOCK])
+            ui_message("CLOCK IS EXT");
+        else
+            song.g[G_BPM] = (int16_t)clamp(song.g[G_BPM] + jr_kaccel(j, s, 200), GP[G_BPM].min, GP[G_BPM].max);
+        return;
     case YEI_K_TUNE:                                    /* TUNE: global, in cents */
         song.g[G_TUNE] = (int16_t)clamp(song.g[G_TUNE] + s, GP[G_TUNE].min, GP[G_TUNE].max);
         return;
@@ -637,6 +643,9 @@ static int32_t jr_kshow(uint32_t j, char *n, char *v)
     case YEI_K_VOLUME:
         jr_fmt10(v, smk_master, 0, 1023);
         return clamp(smk_master, 0, 1023) * 100 / 1023;
+    case YEI_K_BPM:
+        fmt_int(v, song.g[G_BPM]);
+        return (song.g[G_BPM] - 40) / 2;
     case YEI_K_REVTYPE:
         str_cpy(v, JR_RTN[jr_rtype()], 24);
         return jr_rtype() * 100 / (JR_NRT - 1);
@@ -1189,10 +1198,19 @@ static void jr_tap(uint32_t now)
         ui_message(n == 1u ? "TAP ." : "TAP . .");
     }
 }
-static const yei_pad_t JR_PAD_FW = {"TAP", YEI_PAD_RED, "TAP"};
+static struct { uint32_t gen; int16_t v; } jr_ins;                       /* the INSERT pad 16 put out, until the next load */
+static int jr_ins_on(void) { return TSEL->p[P_ITYPE] != 0 || (jr_ins.gen == jr_load_gen && jr_ins.v); }
+static yei_pad_t JR_PAD_FW;
 static const yei_pad_t *jr_pad_def(const yei_panel_t *pn, uint32_t p)
 {
-    return p == JR_PAD_TAP ? &JR_PAD_FW : jr_pp2 && pn->pad2 && p < 15u ? &pn->pad2[p] : &pn->pad[p & 15u];
+    if (p == JR_PAD_TAP) {                              /* (0.7.3, JJ: TAP gone) pad 16: free and dark, but for a sound stored with
+                                                         * an INSERT (its knob gone too): INS, to put it out and back */
+        JR_PAD_FW = (yei_pad_t){0};
+        if (jr_ins_on())
+            JR_PAD_FW = (yei_pad_t){"INSERT", pn->pad[0].col, "INS"};
+        return &JR_PAD_FW;
+    }
+    return jr_pp2 && pn->pad2 && p < 15u ? &pn->pad2[p] : &pn->pad[p & 15u];
 }
 /* PATCH: "J-MINI 1-24", "J-106 65-128": the 64 its top row shows now (window w) */
 static void jr_say_window(uint32_t l, uint32_t w)
@@ -1290,8 +1308,15 @@ static void jr_pad(uint32_t p)
         }
         return;
     }
-    if (p == JR_PAD_TAP)                                /* (0.4, JJ) TAP TEMPO: the arpeggio's tempo from the taps (from */
-        jr_tap(fm1_ms);                                 /* the pad itself: jr_poll, with the time of each) */
+    if (p == JR_PAD_TAP) {                              /* (0.7.3) INS: the stored INSERT out / back (jr_pad_def) */
+        int32_t now = TSEL->p[P_ITYPE];
+        if (!jr_ins_on())
+            return;
+        if (now)
+            jr_ins.gen = jr_load_gen, jr_ins.v = (int16_t)now;
+        jr_put(TSEL, P_ITYPE, now ? 0 : jr_ins.v);
+        ui_say("INSERT ", now ? "OFF" : "ON");
+    }
     else if (!jr_pad_def(pn, p)->name)                  /* a free pad: nothing */
         return;
     else if (pn->pad_press)
@@ -1712,7 +1737,7 @@ static int jr_poll(uint32_t *kb, uint32_t *home, uint32_t *pressed, int32_t *lr)
     smk_k1_jr = (uint8_t)on;
     smk_pad_fn = jr_pad_fns();
     smk_pad_jr = (uint8_t)on;
-    smk_pad_tap = on && !jr_patch && !jr_write ? JR_PAD_TAP + 1u : 0u;
+    smk_pad_tap = 0u;                                   /* (0.7.3, JJ: no TAP pad; the tempo is the FX page's first knob) */
     k = fm1__lock();
     hits = smk_pad_hits;
     smk_pad_hits = 0;
@@ -1876,10 +1901,10 @@ static uint32_t jr_pad_col(const yei_panel_t *pn, uint32_t p, uint32_t *lit)
     } else {
         c = jr_pad_def(pn, p)->col;
         yei_step_n = 0;
-        pct = p == JR_PAD_TAP ? 1u : pn->pad_lit ? (uint32_t)pn->pad_lit((int)JR_PX(pn, p)) : 0u;
+        pct = p == JR_PAD_TAP ? (uint32_t)(TSEL->p[P_ITYPE] != 0) : pn->pad_lit ? (uint32_t)pn->pad_lit((int)JR_PX(pn, p)) : 0u;
         if (!pct) {                                     /* (0.7, Jim: a pad with a function, off: dim in its colour;
                                                          * one with none, a free pad: dark) */
-            off = p != JR_PAD_TAP && jr_pad_def(pn, p)->name ? YEI_PAD_OFF : 10u;
+            off = jr_pad_def(pn, p)->name ? YEI_PAD_OFF : 10u;
             if (off != 10u && settings_leds == LEDS_DIM_LO)
                 off = YEI_PAD_OFF_LO;
             c = off != 10u ? c : 0;
@@ -2324,7 +2349,7 @@ static void jr_draw_bank(const yei_panel_t *pn)
 /* YEI-P-14: a knob that is not the preset's (VOLUME, REV TYPE, DLY TYPE, DLY TIME, TUNE: globals, not saved with it) */
 static int jr_kglobal(const yei_knob_t *k)
 {
-    return k && (k->param == YEI_K_VOLUME || k->param == YEI_K_REVTYPE || k->param == YEI_K_DLYTYPE ||
+    return k && (k->param == YEI_K_VOLUME || k->param == YEI_K_BPM || k->param == YEI_K_REVTYPE || k->param == YEI_K_DLYTYPE ||
                  k->param == YEI_K_DLYTIME || k->param == YEI_K_TUNE);
 }
 /* .. its label's colour: teal (a G after the long name when it is the one shown); the preset's own: gray / white hot */
