@@ -1861,6 +1861,11 @@ static void lnp_snd_label(char *b, uint32_t k, uint32_t n);
 #else
 #define O4(a, b) b
 #endif
+#if LNP_CHIP                                     /* (.. and CHIP's or TRIO's, and the sound that takes its place) */
+#define C4(a, b) a
+#else
+#define C4(a, b) b
+#endif
 /* (2.3, Jim 2026-12-19) a first installation ships 3 example banks, the setlist in this order: MYGIRLS, MYATUN, MYMILA
  * (names without spaces; MYATUN was MY ATUN). Each its own sounds (none shared between them), its own groove, kit and
  * tempo, the drums on in PART A: PLAY plays at once. PART A: places 1, 4 and 5 on tracks 1..3 (keys / lead, pad, bass) */
@@ -1881,12 +1886,12 @@ static const lnp_fbank_t LNP_FBANK[] = {
       "SUPERSAW", "SOUL OOH", "VIOLINS 8", "STEEL GTR", O4("MUSIC BOX", "GLASS BELL"), "DREAM BELL", 0},
      LNP_FAC_POP, DRUM_SAMPLED + 15u, 104},
     {"MYATUN",                                           /* (0.7's MY ATUN) EP, pad, bass; ROCK on 80S, 100 */
-     {"TINE EP", "STAGE EP", /* (1.1: no sample in the template) */ "SOUL ORGAN", "WARM PAD", "SUB BASS", "SYNC LEAD",
-      "BRASS SECT", "POLY STRGS", "THICK BASS", "ACID SAW", "CHOIR AAH", "80S POLY", "BIG STRING", "NYLON GTR", "8BIT ARP",
+     {"TINE EP", "STAGE EP", /* (1.1: no sample in the template) */ "SOUL ORGAN", "WARM PAD", "SUB BASS", C4("SYNC LEAD", "HARD SYNC"),
+      "BRASS SECT", "POLY STRGS", "THICK BASS", "ACID SAW", "CHOIR AAH", C4("80S POLY", "POLY PAD"), "BIG STRING", "NYLON GTR", C4("8BIT ARP", "TRAP PLUCK"),
       0},                                                /* (2.0: 15 in a row, place 16 free; the drums the song's own) */
      LNP_ATUN_GRV, LNP_ATUN_KIT, 100},
     {"MYMILA",                                           /* funk: organ, lead, bass; FUNK on VINTAGE, 112 */
-     {"DIRTY B3", "FUNK CLAV", O4("FM EP", "TINE EP"), "PROG LEAD", O4("SLAP BASS", "FM SLAP"), "FAT STAB", "SYN BRASS", "STRINGS", "SNAP FUNK",
+     {"DIRTY B3", "FUNK CLAV", O4("FM EP", "CRYSTAL EP"), "PROG LEAD", O4("SLAP BASS", "FM SLAP"), "FAT STAB", "SYN BRASS", "STRINGS", "SNAP FUNK",
       "TALKBOX", "DISCO STR", "MUTED GTR", "G-FUNK LD", "WAH CHORD", "WAH CLAV", 0},
      LNP_FAC_FUNK, DRUM_SAMPLED + 4u, 112},
 };
