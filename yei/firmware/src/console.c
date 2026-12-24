@@ -455,8 +455,11 @@ static void con_exec(const char *p)
 #endif
 #if FELUCCA_CPU2 && YEI
     else if (con_word(&p, "c1v")) {                     /* c1v N: the voices the second core takes (-1 its share, 0 none) */
-        int neg = *p == '-';
+        int neg;
         int32_t v = 0;
+        while (*p == ' ')                               /* (con_word stops at the space: every N read as 0) */
+            p++;
+        neg = *p == '-';
         for (p += neg; *p >= '0' && *p <= '9'; p++)
             v = v * 10 + (*p - '0');
         c1v_set = (int8_t)(neg ? -1 : v > NVOICE ? NVOICE : v);
