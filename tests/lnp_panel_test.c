@@ -348,6 +348,26 @@ int main(void)
           }
       }
       CHECK(!bad && n > 300u && ngrp >= 16u, "drawn in pieces: the screen all of it drawn again gives (%u of %u turns differ; %u of groups)", bad, n, ngrp); }
+    /* (QA S27-10) J-PRO, a sound of before: POLY MOD's one amount shown where the original's kind has it, and the first
+     * turn of FILT ENV or OSC B makes it that kind: OSC B turned stays turned, a switch after it takes nothing back */
+    { uint32_t pi, ke, kb, ks;
+      int16_t *p = TSEL->p;
+      for (pi = 0; pi < ENGINES[ENGI_POLYMOD]->npresets && strcmp(ENGINES[ENGI_POLYMOD]->presets[pi].name, "GROWL BASS"); pi++)
+          ;
+      press(B_HOME); set_engine_of(TSEL, ENGI_POLYMOD); apply_preset_to(TSEL, pi); TSEL->engine = TSEL->eng_req; frames(10);
+      CHECK(p[P_X5] == 0 && p[P_E4] == 76 && p[P_E5] == 1, "GROWL BASS: B > A 76, a sound of before (%d %d %d)", p[P_X5], p[P_E4], p[P_E5]);
+      ke = go(P_E4); CHECK(ke < 4u && !strcmp(shown(ke), "0.0"), "its FILT ENV: 0.0 (%s)", ke < 4u ? shown(ke) : "-");
+      kb = go(P_X6); CHECK(kb < 4u && !strcmp(shown(kb), "6.0"), "its OSC B: 6.0 (%s)", kb < 4u ? shown(kb) : "-");
+      CHECK(p[P_X5] == 0 && p[P_E4] == 76 && p[P_X6] == 0, "looked at: no value changed");
+      knob(EN_K1 + kb, 1);
+      CHECK(p[P_X5] == (1 | 8) && p[P_X6] == 77 && p[P_E4] == 0, "OSC B a detent up: the original's kind, B 77, the envelope 0 (%d %d %d)", p[P_X5], p[P_X6], p[P_E4]);
+      ks = go(P_SW0 + PRO_SW_PMDST); knob(EN_K1 + ks, 1);
+      CHECK(p[P_X6] == 77 && p[P_E4] == 0, "DEST turned after it: OSC B as turned (%d %d)", p[P_X6], p[P_E4]);
+      press(B_HOME); engine(ENGI_POLYMOD);                /* SYNC SWEEP: E > A 70 */
+      kb = go(P_X6); CHECK(kb < 4u && !strcmp(shown(kb), "0.0"), "SYNC SWEEP's OSC B: 0.0 (%s)", kb < 4u ? shown(kb) : "-");
+      ke = go(P_E4); CHECK(ke < 4u && !strcmp(shown(ke), "5.5"), "its FILT ENV: 5.5 (%s)", ke < 4u ? shown(ke) : "-");
+      knob(EN_K1 + ke, -1);
+      CHECK(p[P_X5] == (1 | 8) && p[P_E4] == 69 && p[P_X6] == 0, "FILT ENV a detent down: the original's kind, 69, B 0 (%d %d %d)", p[P_X5], p[P_E4], p[P_X6]); }
     /* 11 */
     { uint32_t h, wk, seq[9], ok = 1;
       static const uint8_t WALK[8] = {1, 2, 4, 3, 5, 6, 7, 7};
