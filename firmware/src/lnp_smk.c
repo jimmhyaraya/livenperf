@@ -268,6 +268,7 @@ static uint32_t lnp_at_dst(uint32_t v)
     uint32_t d = LNP_AT_DST(v) % LNP_AT_NDST;
     return lnp_at_none(d) ? 0u : d;
 }
+static const char *lnp_at_name(uint32_t v) { return LNP_ATN[lnp_at_dst(v)]; }
 UI_SMALL static void lnp_graph_at(void)
 {
     uint32_t v = (uint32_t)TSEL->p[P_AT], on = LNP_AT_SENS(v) && lnp_at_dst(v) && LNP_AT_AMT(v);

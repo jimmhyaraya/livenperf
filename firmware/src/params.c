@@ -280,12 +280,28 @@ static int32_t names_turn(const param_desc_t *d, int32_t v, int32_t steps)
     return d->min + (k * range + n - 1) / n;
 }
 
+/* (LIVEnPERF, after 2.7) -100 .. 100 as 0.0 .. 10 */
+UI_SMALL static void fmt_ten(char *s, int32_t t)
+{
+    uint32_t a = (uint32_t)(t < 0 ? -t : t);
+    if (t < 0)
+        *s++ = '-';
+    if (a >= 100u) {
+        fmt_int(s, 10);
+        return;
+    }
+    s[0] = (char)('0' + a / 10u), s[1] = '.', s[2] = (char)('0' + a % 10u), s[3] = 0;
+}
 /* value string (<= 5 chars) and unit for a parameter value */
 UI_SMALL static void param_format(const param_desc_t *d, int32_t v, char *val, const char **unit)
 {
     *unit = "";
     switch (d->fmt) {
     case F_PCT:                                       /* of the range: 0 .. 100 % */
+        if (!(d >= GP && d < GP + G_COUNT)) {        /* (LIVEnPERF, after 2.7) a sound's value: 0.0 .. 10, as on the panels (Jim, 24-Dec) */
+            fmt_ten(val, d->max > 0 ? (v * 100 + d->max / 2) / d->max : v);
+            break;
+        }
         fmt_int(val, d->max > 0 ? (v * 100 + d->max / 2) / d->max : v);
         *unit = "%";
         break;
@@ -310,6 +326,12 @@ UI_SMALL static void param_format(const param_desc_t *d, int32_t v, char *val, c
     case F_BIPCT:
         if (!d->min)                                  /* (2.6) 0..127, the middle 0 %: J-DX7's DEC SUS REL */
             v -= 64;
+        if (!(d >= GP && d < GP + G_COUNT)) {        /* (LIVEnPERF, after 2.7) -10 .. +10: both ends reached (63 is +10, not +9.8) */
+            if (v > 0)
+                *val++ = '+';
+            fmt_ten(val, v < 0 ? v * 100 / 64 : v * 100 / 63);
+            break;
+        }
         fmt_int(val, v * 100 / 64);
         if (v > 0) {
             char t[8];
@@ -452,8 +474,8 @@ static const char *const JE_NAMES[] = {
 #endif
 };
 static const page_t PAGES[] = {
-    {"ENV", FAM_ENV, SC_TRACK, GR_ADSR, {P_ATK, P_DEC, P_SUS, P_REL}},
     {"ENV FLT", FAM_ENV, SC_TRACK, GR_NONE, {P_X8, P_X9, P_X10, P_X11}},   /* (2.6, UX) the filter's own envelope (page_shown) */
+    {"ENV", FAM_ENV, SC_TRACK, GR_ADSR, {P_ATK, P_DEC, P_SUS, P_REL}},
     {"ENV DEST", FAM_ENV, SC_TRACK, GR_NONE, {P_ED_FLT, P_ED_PIT, P_ED_SHP, P_ESYNC}},   /* (P_ED_FX: the level trim, no
                                                                        * page); 2.6: ESYNC, ENV's times as note values */
     {"LFO", FAM_LFO, SC_TRACK, GR_LFO, {P_LRATE, P_LWAVE, P_LPHASE, P_LFADE}},

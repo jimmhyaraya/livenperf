@@ -315,6 +315,17 @@ int main(void)
     }
 #endif
 
+#if BOARD_SMK37
+    /* 9 (QA S27-09). the SMK's < > with BUTTON MAP's PAGES: in SHOW they choose the preset, as in 2.6; no level moves */
+    FORK(uint32_t p0; int32_t l0;
+         lnp_set.rsv[0] = (uint8_t)((lnp_set.rsv[0] & ~(3u << 3)) | 2u << 3);
+         show(); p0 = lnp_place, l0 = lv(p0);
+         fm1_in.buttons |= 1u << (SMK_BTN_LEFT + 1), fm1_in.pressed |= 1u << (SMK_BTN_LEFT + 1), frames(3);
+         fm1_in.buttons &= ~(1u << (SMK_BTN_LEFT + 1)), frames(6);
+         CHECK(lnp_place != p0, "SHOW, > with PAGES: another preset (%u, was %u)", (unsigned)lnp_place, (unsigned)p0);
+         CHECK(lv(p0) == l0, "SHOW, > with PAGES: the preset's level as it was (%d, was %d)", lv(p0), l0));
+#endif
+
     if (fails)
         printf("lnp_showvol %s: FAIL (%d cases)\n", BOARD_SMK37 ? "smk" : "fm1", fails);
     else

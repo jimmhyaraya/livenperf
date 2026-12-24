@@ -265,6 +265,16 @@ static const param_desc_t POLYMOD_XEDIT[NPX] = {
 #endif
 #include "../../shared/engines/je_pro_sw.h"
 #undef JE_NO_WHEEL
+/* (2.7, QA S27-10) a sound of before has one POLY MOD amount, the envelope's or B's by its route, and reads no P_X6: the
+ * panel's two knobs show that amount where the original's kind will have it (the envelope's, id P_E4; B's: P_X6), and
+ * the first turn of either makes the sound that kind (lnp_ui.c), so OSC B turned is heard and a switch set after it
+ * does not take the turn back */
+static int32_t lnp_pro_pm_old(const int16_t *p, uint32_t id)
+{
+    int32_t rt = p[PRO_ROUT];
+    return (id == P_E4 ? rt == PRO_R_BA || rt == PRO_R_BPW || rt == PRO_R_BFL : rt == PRO_R_EA || rt == PRO_R_EPW) ? 0 : p[PRO_PMOD];
+}
+#define LNP_PRO_PM_OLD(p, id) (!(p)[PRO_PMDST] && ((id) == P_E4 || (id) == P_X6))
 enum { PRO_CUTALL = P_SW0 + PRO_SW_N, PRO_FRQAK, PRO_PWAK, PRO_PWBK, PRO_MIXA, PRO_FATKD };
 _Static_assert(PRO_FATKD < P_SW0 + P_SWN, "the groups' ids");
 #if LNP_PANEL_SHORT

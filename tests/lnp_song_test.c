@@ -3422,39 +3422,13 @@ int main(void)
             lnp_cur = (uint8_t)c0;
         }
     }
-    {   /* (Jim 2026-12-12) a page without a graph: the 2 x 2 until a knob turns, then that knob alone, large */
-        static uint16_t g4[240 * 124];
-        uint8_t e0 = trk[0].eng_req;
-        lnp_stage = 0;
-        song.sel = 0;
-        host_preset(&trk[0], 0, 0);                      /* (ANALOG, engine 0) */
-        open_family(FAM_EDIT);
-        frames(2);
-        while (lnp_panel_row(cur_page()) >= 0 || page_id(cur_page(), 3) == 0xFFu) {   /* (2.7: EDIT's first pages are the
-                                                         * panel's rows; the first page after with four knobs: VOICE) */
-            open_family(FAM_EDIT);
-            frames(2);
-        }
-        CHECK(big_page(cur_page()) && lnp_fk == 0xFFu && !lnp_focus_draw(), "knob view: an EDIT page, the 2 x 2 first");
-        memcpy(g4, screen + 240 * Y_GRAPH, sizeof g4);
-        encs[panel.enc[EN_K3]] += 1;
-        frames(2);
-        CHECK(lnp_fk == 2u && memcmp(g4, screen + 240 * Y_GRAPH, sizeof g4), "knob view: KNOB 3 turned, it alone (%u)", lnp_fk);
-        ui.hot_t = 0;
-        frames(2);
-        CHECK(lnp_fk == 2u, "knob view: it stays after the white is gone");
-        encs[panel.enc[EN_K1]] += 1;
-        frames(2);
-        CHECK(lnp_fk == 0u, "knob view: KNOB 1, it alone (%s)", ui.big_v[0]);   /* (2.7: the wave's shape was EDIT 1's
-                                                         * WAVE, now a knob of the panel) */
-        encs[panel.enc[EN_PRESET]] += 1;
-        frames(2);
-        CHECK(lnp_fk == 0xFFu, "knob view: another page, the 2 x 2 again");
-        encs[panel.enc[EN_PRESET]] -= 1;
-        frames(2);
-        trk[0].eng_req = e0;
-        go_home();
-    }
+    /* (after 2.7: the 2 x 2 of a page without a graph, and its knob alone once turned, have no page left: every page of
+     * a sound is drawn as a panel, tests/lnp_panel_test.c. The checks that stood here went with it) */
+    lnp_stage = 0, song.sel = 0;                         /* (where they left the unit, for what follows) */
+    host_preset(&trk[0], 0, 0);
+    open_family(FAM_EDIT);
+    frames(2);
+    go_home();
     {   /* (1.2.2, Jim 2026-12-12) EDIT > FX, HOME: back on EDIT; each FX page says whose its values are */
         uint32_t pe, i, n = 0, px;
         static const char *const W[][2] = {{"FX", "PRESET"}, {"FILTER", "BANK"}, {"SLICER", "PRESET"}, {"INSERT", "PRESET"},
@@ -3504,10 +3478,15 @@ int main(void)
             frames(2);
             for (k = 0; k < NELEM(W) && !str_eq(W[k][0], PAGES[i].title); k++)
                 ;
-            for (px = 0, y = Y_GRAPH + H_GRAPH - 14; y < Y_GRAPH + H_GRAPH; y++)
-                for (x = PAGES[i].graph == GR_FX ? 156u : 196u; x < (PAGES[i].graph == GR_FX ? 200u : 240u); x++)
-                    px += screen[y * 240 + x] != 0;
-            CHECK(k < NELEM(W) && str_eq(lnp_fx_whose(), W[k][1]) && px, "1.2.2: FX page %s says %s (%s, %u px)", PAGES[i].title,
+            {   /* (after 2.7: the page drawn as a panel, the word in its section's name, over the knobs) */
+                const char *sec = "", *nm = lnp_row_name((uint32_t)(LNP_VP0 + lnp_vp_row(cur_page())) * 4u, &sec);
+                uint32_t ls = (uint32_t)strlen(sec), lw = (uint32_t)strlen(lnp_fx_whose());
+                px = lnp_vp_row(cur_page()) >= 0 && nm && ls >= lw && !strcmp(sec + ls - lw, lnp_fx_whose());
+                for (x = 0, y = (Y_GRAPH + 1) * 240; x < 240u * 12u; x++)
+                    px += px && screen[y + x] != 0;
+                (void)y;
+            }
+            CHECK(k < NELEM(W) && str_eq(lnp_fx_whose(), W[k][1]) && px > 1u, "1.2.2: FX page %s says %s (%s, %u px)", PAGES[i].title,
                   k < NELEM(W) ? W[k][1] : "?", lnp_fx_whose(), px);
             n++;
         }
