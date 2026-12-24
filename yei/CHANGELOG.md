@@ -2,6 +2,9 @@
 
 ## Next 
 - ARP held: the arpeggiator's eight controls are now one page of round knobs in the synth's own panel and colour (ARP: MODE, RATE, OCT, GATE; FEEL: SWING, PROB; KEYS: HOLD, ORDER), instead of the two older pages. KNOB BANK, FX, PATCH or ARP held again go back. A short press of ARP still turns the arpeggio on and off.
+- (0.7.6) J-MINI: the RANGE and WAVE selectors of the three oscillators move one position a click however fast they turn (a quick turn jumped from the first position to the last).
+- (0.7.6) LIM on the pages of round knobs and PADS: a reduction of 10 dB or more is drawn whole (its last digit was cut on redraw and reached FADERS).
+- (0.7.6) J-106, PADS page: PULSE is drawn as its wave, as SAW (the word touched LFO's).
 - (0.7.6) Every synth: while the BPM knob turns, and for 3 s after its last move, pad 16 blinks red on the beat (JJ).
 - (0.7.6) Editor protocol: YEI_LOAD (90), YEI_STORE (91) and YEI_NOW (92) load a preset as < and > do, save what plays as BT does and tell which preset plays; SOUND_VER (103) gives each J- engine's sound version. YEI_INFO answers format 2.
 - (0.7.6) J-PRO, its own sounds: POLY-MOD's FILT ENV and OSC B knobs act from the first turn (OSC B did nothing until a POLY-MOD pad had been pressed, and that pad then dropped what had been turned; QA Y75-3). The sound is the same until a knob moves.

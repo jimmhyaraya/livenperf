@@ -109,10 +109,12 @@ static void ymono_kturn(track_t *t, uint32_t id, int32_t s)
         return;
     x = t->p[pl];
     switch (id) {
-    case YM_KR1: case YM_KR2: case YM_KR3:
+    case YM_KR1: case YM_KR2: case YM_KR3:              /* (a selector: a position a click, however fast the turn: the */
+        s = s > 0 ? 1 : -1;                             /* place's 0..127 makes jr106.c jr_turn accelerate it) */
         yei_put(t, pl, x % 7 + 7 * clamp(x / 7 + s, 0, 5));
         break;
     case YM_KW1: case YM_KW2: case YM_KW3:
+        s = s > 0 ? 1 : -1;
         yei_put(t, pl, x / 7 * 7 + clamp(x % 7 + s, 0, x % 7 == 6 ? 6 : 5));   /* (PULSE, a sound of before's: left, not come back to) */
         break;
     case YM_KF2: case YM_KF3:

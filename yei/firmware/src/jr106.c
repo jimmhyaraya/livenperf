@@ -2302,9 +2302,9 @@ static int32_t jr_draw_fbank(uint16_t bg)              /* -> the pill's left */
 #define JR_LIM_HOLD 1000u
 #define JR_LIM_X 56                    /* in the footer's first row, between KNOBS and the preset's EDITED / 106 */
 #define JR_LIM_W 64
-#define JR_LIMC_X 84                   /* (0.7) .. on the PADS page's thin footer: after the page's name */
+#define JR_LIMC_X 80                   /* (0.7) .. on the PADS page's thin footer: after the page's name */
 #define JR_LIMC_Y (11 - (int32_t)AF_S_CAP_Y)
-#define JR_LIMC_W 50
+#define JR_LIMC_W 56                   /* ("LIM 26.9" whole: 18 + 5 + 31, up to FADERS at 136 with the ENV pill) */
 static struct { uint32_t t, hold; uint16_t db, pk, drawn; } jr_lm;   /* the number shown (tenths of a dB), the peak since t */
 static uint32_t jr_lim_db10(uint32_t e)                 /* 20 log10(e / LIM_T) in tenths, rounded (integers: log2 by squares) */
 {

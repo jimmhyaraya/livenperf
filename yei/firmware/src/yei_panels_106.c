@@ -153,7 +153,7 @@ const yei_panel_t YEI_P106 = {
         YEI_FX_PAGE_INS(J6_COLFX),
     },
     {{"POLY 1", J6_PA, "1"}, {"POLY 2", J6_PA, "2"}, {"16'", J6_PA}, {"8'", J6_PA}, {"4'", J6_PA}, {"PWM LFO", J6_PA, "LFO"},
-     {"PULSE", J6_PA}, {"SAW", J6_PA}, {"VCF INV", J6_PA, "INV"}, {"VCA ENV", J6_PA, "ENV"},
+     {"PULSE", J6_PA, "PLS"}, {"SAW", J6_PA}, {"VCF INV", J6_PA, "INV"}, {"VCA ENV", J6_PA, "ENV"},
      {"CHORUS OFF", J6_PA, "OFF"}, {"CHORUS I", J6_PA, "I"}, {"CHORUS II", J6_PA, "II"}, YEI_PAD_FREE,
      {"PORTA", J6_PA, "POR"}, YEI_PAD_FREE},
     j6_pad, j6_lit, j6_seq, j6_status, {"VIBRATO"},
