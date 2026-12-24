@@ -2,8 +2,6 @@
 
 ## Next 
 - (0.7.6) Every synth: while the BPM knob turns, and for 3 s after its last move, pad 16 blinks red on the beat (JJ).
-- (0.7.6) J-PRO, Descending Bells: as bright as the original (CUTOFF reads 3.8, not the sheet's 2; it was a dull rumble where the original is a clean, bright tone). A version already saved keeps its own value.
-- (0.7.6) J-PRO, Sync I and Sync II: the sweep lasts as long as on the original (the filter envelope's DECAY reads 7.3 and 8.2, not the sheets' 6 and 7). A version already saved keeps its own value.
 - (0.7.6) Editor protocol: YEI_LOAD (90), YEI_STORE (91) and YEI_NOW (92) load a preset as < and > do, save what plays as BT does and tell which preset plays; SOUND_VER (103) gives each J- engine's sound version. YEI_INFO answers format 2.
 - (0.7.6) J-PRO, its own sounds: POLY-MOD's FILT ENV and OSC B knobs act from the first turn (OSC B did nothing until a POLY-MOD pad had been pressed, and that pad then dropped what had been turned; QA Y75-3). The sound is the same until a knob moves.
 - (0.7.6) J-PRO: Random Arpeggiator at the others' level (half a dB up; QA Y75-2).

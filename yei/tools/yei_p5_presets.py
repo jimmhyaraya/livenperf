@@ -60,17 +60,6 @@ for n, row, lv, tn in zip(NAMES, rows[4:42], LV, TUNE):
     if n == "Muted Clav":       # (the one value not the sheet's drawing's, Jim's yes: its AMPLIFIER has DECAY 0 and
         r["V D"] = 7.5          # SUSTAIN 0, a click, and its own text a sound that dies slowly; the rev. 2's falls
                                 # 10 dB in 0.8 s; JJ, by ear on the keyboard, set 7.7)
-    # (0.7.6) Sync I and Sync II: the filter envelope's DECAY as the rev. 2 plays them, not the sheet's 6 and 7: the
-    # slave's pitch, a note at a time, comes down three to four times slower than the sheet's value gives by the law
-    # above (the sweep's height is the same). Either that keyboard's programs differ or the law is short between 6
-    # and 7: if more programs say so, the law is to be corrected and these two go back to the sheet
-    if n in ("Sync I", "Sync II"):
-        r["F D"] = 7.3 if n == "Sync I" else 8.2
-    # (0.7.6) Descending Bells: CUTOFF as the rev. 2 plays it, not the sheet's 2: its spectrum, band by band on seven
-    # notes, is ours with the filter 1.8 octaves more open (the modulation's depth is the same); ours was a dull
-    # rumble where the original is a bright, clean tone (JJ). The same note as above: one program, not a law
-    if n == "Desc Bells":
-        r["CUTOFF"] = 3.8
     bw = [k for k, w in enumerate(("B SAW", "B TRI", "B PLS")) if r[w]]
     aw = r["A SAW"] or r["A PLS"]
     low = r["LO FREQ"] or not r["B KBD"] or tn[1] < 0
