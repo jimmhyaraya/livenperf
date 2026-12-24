@@ -580,6 +580,8 @@ UI_SMALL static int lnp_panel_range(const page_t *pg, uint32_t slot, int32_t ste
             to = steps > 0 ? 2 : v;                      /* one, the LFO's TRI from SINE) */
         if (steps && (to != v || (say && sw->n == 1u)))
             e->sw->v(TSEL->p, g, to, &say);
+        if (steps && sw->ml)                             /* (Auditor A2: MIDI LEARN takes the dial's value, as 2.6 took CUTOFF) */
+            ml_knob(TSEL, sw->ml);
         return 1;
     }
     if (lnp_panel_row(pg) < 0 || page_id(pg, slot) != P_TRANS || !steps)

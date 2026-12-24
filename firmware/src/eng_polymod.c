@@ -26,15 +26,16 @@
  * B (PRO_WMORE bits 5, 6: taken out of the pitch and given here, 1/16 semitones). CUTOFF past the value's 127: PRO_CUTP,
  * 0 .. 40 steps more */
 #define PRO_MORE 1
-static int32_t lnp_pro_lfo16;
-#define PRO_LFO16 lnp_pro_lfo16
+static int32_t lnp_pro_lfo16[NTRK];                    /* (a part each: two J-PRO parts render at once, one a core) */
+#define PRO_TI ((uint32_t)(t - trk) % NTRK)
+#define PRO_LFO16 lnp_pro_lfo16[PRO_TI]
 /* (2.7, the Yei Edition's 0.7.3, JJ: ENV AMOUNT turned was heard as a staircase with the envelope up, as the cutoff's
  * knob was, je_common.h) the envelope's amount and what CUTOFF has past 10 glide as the cutoff's knob does, a block at a
  * time for the whole part (voice.c track_render: lnp_pro_block); a part that is silent: at the knobs at once, so a note
  * after a load starts where the sound has them. At rest the same numbers as before */
-static int32_t lnp_pro_g[NTRK][2], lnp_pro_fa, lnp_pro_cx;   /* q8: ENV AMOUNT, CUT + */
+static int32_t lnp_pro_g[NTRK][2];   /* q8: ENV AMOUNT, CUT + */
 static uint8_t lnp_pro_gon[NTRK];                      /* the part sounded in the block before */
-static uint8_t lnp_pro_tk[NTRK], lnp_pro_tick;         /* the part's blocks counted (F-ATTACK past 127, below) */
+static uint8_t lnp_pro_tk[NTRK];         /* the part's blocks counted (F-ATTACK past 127, below) */
 /* (the Yei Edition's 0.7.4) CUTOFF's steps past its value, P_X17: 1 .. 40 over a CUTOFF at 127; 41 .. 80 under one at 0,
  * to the original's 0.0; anywhere else none (a CC that brings the cutoff down drops them) */
 static inline int32_t lnp_pro_cutn(const int16_t *p)
@@ -54,24 +55,23 @@ static void lnp_pro_block(uint32_t ti, const int16_t *p, int sounding)
         lnp_pro_g[ti][i] = sounding && lnp_pro_gon[ti] ? lnp_pro_g[ti][i] + clamp(d, -r, r) : to[i];
     }
     lnp_pro_gon[ti] = (uint8_t)sounding;
-    lnp_pro_fa = lnp_pro_g[ti][0], lnp_pro_cx = lnp_pro_g[ti][1];
-    lnp_pro_tick = ++lnp_pro_tk[ti];
+    ++lnp_pro_tk[ti];
 }
 /* (2.7, the Yei Edition's 0.7.4) F-ATTACK past the value's 127, to 154: the original's knob from 8.4 to 10. The same
  * curve 16 times slower, the table 39 steps back, one block in 16. A value holds 127 at most (a record, the wire): the
  * steps more are P_X18's 1 .. 27, over an F-ATTACK at 127; its 0, every sound's of before: none. The knob: PRO_FATKD */
 #define PRO_FAP P_X18
 static inline int32_t lnp_pro_fax(const int16_t *p) { return p[P_X8] + (p[P_X8] == 127 ? clamp(p[PRO_FAP], 0, 27) : 0); }
-static inline uint32_t lnp_pro_fak(const int16_t *p)
+static inline uint32_t lnp_pro_fak(const int16_t *p, uint32_t ti)
 {
     int32_t x = lnp_pro_fax(p);
     if (x <= 127)
         return 1u + ((ENV_EXP[x & 127] * 21u) >> 6);
-    return lnp_pro_tick & 15u ? 0u : 1u + ((ENV_EXP[x - 39] * 21u) >> 6);
+    return lnp_pro_tk[ti] & 15u ? 0u : 1u + ((ENV_EXP[x - 39] * 21u) >> 6);
 }
-#define PRO_FATKK(p) lnp_pro_fak(p)
-#define PRO_CUTX(p) lnp_pro_cx
-#define PRO_FENV(e, p) ((int32_t)(((int64_t)(e) * lnp_pro_fa) >> 15))
+#define PRO_FATKK(p) lnp_pro_fak(p, PRO_TI)
+#define PRO_CUTX(p) lnp_pro_g[PRO_TI][1]
+#define PRO_FENV(e, p) ((int32_t)(((int64_t)(e) * lnp_pro_g[PRO_TI][0]) >> 15))
 #define LNP_PRO_WM(p) ((p)[P_X16] >= 8)
 #define PRO_NOISE P_X2
 #define PRO_WMORE P_X3
@@ -248,9 +248,9 @@ static const param_desc_t POLYMOD_XEDIT[NPX] = {
 enum { PRO_CUTALL = P_SW0 + PRO_SW_N, PRO_FRQAK, PRO_PWAK, PRO_PWBK, PRO_MIXA, PRO_FATKD };
 _Static_assert(PRO_FATKD < P_SW0 + P_SWN, "the groups' ids");
 #if LNP_PANEL_SHORT
-#define PRO_DIAL(top, lab) {0, top, lab, {0}}
+#define PRO_DIAL(top, lab, ml) {0, top, ml, lab, {0}}
 #else
-#define PRO_DIAL(top, lab) {0, top, {0}}
+#define PRO_DIAL(top, lab, ml) {0, top, ml, {0}}
 #endif
 #define PRO_SW_PMDST_LAB "DEST"         /* (the FM-1: the names under them) */
 #define PRO_SW_LFO_LAB "SHAPE"
@@ -308,7 +308,8 @@ UI_SMALL static int32_t polymod_swv(int16_t *p, uint32_t g, int32_t set, const c
 static const synsws_t POLYMOD_SW = {polymod_swv, {
 #define JE_PANEL_LIST "../../shared/engines/je_pro_panel.h"
 #include "lnp_panel_sw.h"
-    [PRO_SW_N] = PRO_DIAL(207, "CUT"), PRO_DIAL(48, "FRQA"), PRO_DIAL(127, "PW"), PRO_DIAL(127, "PWB"), PRO_DIAL(127, "MIXA"), PRO_DIAL(154, "FATK"),
+    [PRO_SW_N] = PRO_DIAL(207, "CUT", P_E6), PRO_DIAL(48, "FRQA", 0), PRO_DIAL(127, "PW", 0), PRO_DIAL(127, "PWB", 0), PRO_DIAL(127, "MIXA", 0),
+    PRO_DIAL(154, "FATK", 0),    /* (MIDI LEARN: CUTOFF's value, as 2.6; it takes none of an engine's own values, P_X..) */
 }};
 /* (2.7) the panel, from the shared list (lnp_panel.h) */
 static const synpanel_t POLYMOD_PANEL = {

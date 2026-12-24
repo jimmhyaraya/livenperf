@@ -381,7 +381,7 @@ static void mini_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     s1 = v->s[0], s2 = v->s[1], s3 = v->s[2], s4 = v->s[3];
     i = 0;
     for (sb = 0; sb < nsb; sb++) {
-        int32_t c = c0 + (c1 - c0) * (int32_t)(sb + 1u) / (int32_t)nsb, ci = c >> 8;
+        int32_t c = clamp(c0 + (c1 - c0) * (int32_t)(sb + 1u) / (int32_t)nsb, 0, (128 << 8) - 1), ci = c >> 8;   /* (Auditor A4: in MINI_G) */
         uint32_t end = n * (sb + 1u) / nsb, g = MINI_G[ci], g2, a1;
         int32_t kq = k0 + (k - k0) * (int32_t)(sb + 1u) / (int32_t)nsb;
         if (ci < 127)

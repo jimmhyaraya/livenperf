@@ -13,9 +13,9 @@
 #define JE_NO_WHEEL 1
 #endif
 #if LNP_PANEL_SHORT
-#define JE_SW(lab, name, g, n, ...) [g] = {n, 0, g##_LAB, {__VA_ARGS__}},   /* (the engine's file: its short name) */
+#define JE_SW(lab, name, g, n, ...) [g] = {n, 0, 0, g##_LAB, {__VA_ARGS__}},   /* (the engine's file: its short name) */
 #else
-#define JE_SW(lab, name, g, n, ...) [g] = {n, 0, {__VA_ARGS__}},
+#define JE_SW(lab, name, g, n, ...) [g] = {n, 0, 0, {__VA_ARGS__}},
 #endif
 #include JE_PANEL_LIST
 #undef JE_PANEL

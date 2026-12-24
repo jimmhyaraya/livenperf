@@ -925,3 +925,8 @@ same function, apply it by hand, add a test that fails without it, and add a lin
   eef7282a); the sound's LFO > WAVE as it was.
 - (2.7) ui_input.c edit_param (marked): every F_INT with a list of names turns a name a detent (QA S27-04: PHYS's
   CHRD, NOISE's LEN; LOFI's WAV# and DCY with them); J-PRO's P_X8 turned there clears P_X18 (QA S27-05).
+- (2.7) CHIP (with TRIO) and OPS4 retired, behind LNP_CHIP and LNP_OPS4 (core.h): the guards in engines.c, voice.c and
+  icons.c; ui.c's bank rows BKC / BKO name each retired sound's nearest (BK_GONE); eng_bbd.c lnp_side_rest.
+- (2.7, Auditor A1) eng_polymod.c, voice.c: J-PRO's glides, attack count and the LFO it keeps off an oscillator are a
+  part's each (lnp_pro_g, lnp_pro_tk, lnp_pro_lfo16[NTRK]): two J-PRO parts render at once, one a core.
+- (2.7, Auditor A4) shared/engines/je_mini.c: the cutoff's index kept inside MINI_G (a voice that began in another engine).

@@ -279,6 +279,7 @@ typedef struct synpanel { uint8_t n; synknob_t k[]; } synpanel_t;
 #define P_SWN 16u
 typedef struct {
     uint8_t n, top;
+    uint8_t ml;                                          /* a dial: the value MIDI LEARN takes when it is turned (0: none) */
 #if LNP_PANEL_SHORT
     const char *lab;                                     /* (the FM-1: the name under it) */
 #endif

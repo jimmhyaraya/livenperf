@@ -399,6 +399,9 @@ int main(void)
       for (i = 0; i < 260u; i++) knob(EN_K1 + k, -1);
       frames(2);
       CHECK(p[P_E6] == 0 && p[P_X17] == 80 && !strcmp(shown(k), "0.0"), "to its start: 0 and 40 under, 0.0 (%d, %d, %s)", p[P_E6], p[P_X17], shown(k));
+      mlu.on = 1, mlu.pick = 0; knob(EN_K1 + k, 1);       /* (Auditor A2: 2.6 took CUTOFF from its page) */
+      CHECK(mlu.pick && mlu.id == P_E6, "MIDI LEARN on, the cutoff's dial turned: CUTOFF's value taken (%d, %d)", mlu.pick, mlu.id);
+      mlu.on = 0, mlu.pick = 0;
       k = go(PRO_FRQAK);
       p[P_X13] = 64 | 5; frames(2);
       CHECK(k < 4u && !strcmp(shown(k), "5"), "A's FREQUENCY: its semitones (%s)", shown(k));

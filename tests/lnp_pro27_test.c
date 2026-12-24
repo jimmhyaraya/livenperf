@@ -247,16 +247,16 @@ static void glides(void)
     lnp_pro_block(1, p, 0);
     p[P_ED_FLT] = 127, p[P_E6] = 127, p[P_X17] = 40;
     lnp_pro_block(1, p, 0);
-    CHK(lnp_pro_fa == 127 << 8 && lnp_pro_cx == 40 << 8, "a silent part: at the knobs at once (%d, %d)", lnp_pro_fa, lnp_pro_cx);
+    CHK(lnp_pro_g[1][0] == 127 << 8 && lnp_pro_g[1][1] == 40 << 8, "a silent part: at the knobs at once (%d, %d)", lnp_pro_g[1][0], lnp_pro_g[1][1]);
     lnp_pro_block(1, p, 1);                             /* (its first block sounding: still as loaded) */
     p[P_ED_FLT] = 0;
-    for (n = 0, last = 127 << 8; n < 400 && lnp_pro_fa; n++) {
+    for (n = 0, last = 127 << 8; n < 400 && lnp_pro_g[1][0]; n++) {
         lnp_pro_block(1, p, 1);
-        g = last - lnp_pro_fa, mono &= g > 0, most = g > most ? g : most, last = lnp_pro_fa;
+        g = last - lnp_pro_g[1][0], mono &= g > 0, most = g > most ? g : most, last = lnp_pro_g[1][0];
     }
     CHK(mono && most <= (127 << 8) / 32 + 1 && n > 40 && n < 400, "sounding, 10 to 0: down every block, a 32nd of what is left at most, there in %d blocks (most %d)", n, most);
     p[P_ED_FLT] = 1;
-    for (n = 0; n < 400 && lnp_pro_fa != 256; n++)
+    for (n = 0; n < 400 && lnp_pro_g[1][0] != 256; n++)
         lnp_pro_block(1, p, 1);
     CHK(n > 40 && n < 56, "one step of the knob: a ramp of about 50 blocks (%d)", n);
 }
@@ -288,10 +288,10 @@ static void yei074(void)
     CHK(same(A, B), "the steps under an ATTACK that is not at 127: nothing");
     p[P_X8] = 127, p[P_X18] = 0;                        /* the rise a block: 16 times slower over 16 blocks, the table 39 back */
     for (k0 = 0, i = 0; i < 16u; i++)
-        lnp_pro_block(2, p, 0), k0 += (int32_t)lnp_pro_fak(p);
+        lnp_pro_block(2, p, 0), k0 += (int32_t)lnp_pro_fak(p, 2);
     p[P_X18] = 27;
     for (k1 = 0, n1 = 0, i = 0; i < 16u; i++)
-        lnp_pro_block(2, p, 0), f = (int32_t)lnp_pro_fak(p), k1 += f, n1 += f != 0;
+        lnp_pro_block(2, p, 0), f = (int32_t)lnp_pro_fak(p, 2), k1 += f, n1 += f != 0;
     n0 = (int32_t)(1u + ((ENV_EXP[115] * 21u) >> 6));
     CHK(n1 == 1 && k1 == n0 && k1 < k0 / 4, "at 154: one block in 16 moves, by the table's 115 (%d of 16, %d against %d; 127's sum %d)", n1, k1, n0, k0);
     memset(t->p, 0, sizeof t->p);

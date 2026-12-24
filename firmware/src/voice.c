@@ -1043,9 +1043,9 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     } else
         lnp_lp = (lfo * p[P_LD_PIT] * 3) >> 7;
     if (t->engine == ENGI_POLYMOD) {
-        lnp_pro_lfo16 = 0;
+        lnp_pro_lfo16[(uint32_t)(t - trk) % NTRK] = 0;
         if (p[P_X3] & 96)
-            lnp_pro_lfo16 = lnp_lp >> 8, lnp_lp = 0;
+            lnp_pro_lfo16[(uint32_t)(t - trk) % NTRK] = lnp_lp >> 8, lnp_lp = 0;
     }
     for (i = 0; i < NVOICE; i++) {
         voice_t *v = &t->v[i];
@@ -1148,7 +1148,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         }
         m.cutoff = ((lnp_lf * p[P_LD_FLT]) >> 7) + ((m.envq15 * p[P_ED_FLT]) >> 7);
         if (t->engine == ENGI_POLYMOD)                  /* (LIVEnPERF 2.7: .. its ENV AMOUNT gliding: the same number at rest) */
-            m.cutoff = ((lnp_lf * p[P_LD_FLT]) >> 7) + (int32_t)(((int64_t)m.envq15 * lnp_pro_fa) >> 15);
+            m.cutoff = ((lnp_lf * p[P_LD_FLT]) >> 7) + (int32_t)(((int64_t)m.envq15 * lnp_pro_g[(uint32_t)(t - trk) % NTRK][0]) >> 15);
 #if LNP_VEL_SMK
         {   /* (LIVEnPERF 0.9) the accent's opening by degrees, 64 .. 127 */
             int32_t pv = (int32_t)lnp_vel_played(t, v);
