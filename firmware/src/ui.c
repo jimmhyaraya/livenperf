@@ -508,6 +508,7 @@ UI_SMALL static void note_name(char *b, uint32_t n)
 
 UI_SMALL static void open_family(uint32_t fam)
 {
+    uint32_t was = ui.home ? 0xFFu : ui.page, hot;     /* (LIVEnPERF 2.8: lnp_lfo_open) */
     int st = lnp_on_open_family(fam);                  /* (LIVEnPERF: a page over the stage screen; Jim N6) */
     if (!st && !ui.home && cur_page()->fam == fam) {   /* same button again: next page */
         uint32_t i = ui.page + 1u;
@@ -521,9 +522,12 @@ UI_SMALL static void open_family(uint32_t fam)
                       ? ui.fam_last[fam] : (uint8_t)page_first(fam);
     }
     lnp_on_family_opened(fam);                         /* (LIVEnPERF, review C1-5: the drums' first page) */
+    hot = lnp_lfo_open(fam, st ? 0xFFu : was);         /* (LIVEnPERF 2.8, UX: LFO on a synth with a panel) */
     ui.fam_last[fam] = ui.page;
     ui.home = 0;
     page_entered();
+    if (hot < 4u)
+        ui.hot_col = (uint8_t)hot, ui.hot_t = 40;      /* (RATE shown large with no turn) */
 }
 
 /* SELECT on a page: the previous / next page of its family, as tapping the button again but both ways,

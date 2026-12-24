@@ -208,6 +208,8 @@ seq.c         events_block        #if LNP_AT (was && !SMK)      (2.0, QA MIDI M6
 core.h        LNP_AT              1 on every board              (2.0, QA MIDI M6) the FM-1 too (flash: the Auditor measures)
 ui.c          ui_say              lnp_on_say()                  (0.9) the SMK-37: a hint's button named as printed
 ui.c          page_entered        lnp_on_page()                 (1.4.3, QA QW-E2/E3) a question armed on the page left: gone, KNOB 4 first
+ui.c          open_family         lnp_lfo_open()                (2.8, UX 24-Dec) LFO on a synth with RATE on its panel: EDIT's
+  row with RATE first (RATE lit), then the LFO's pages, then the row again. tests/lnp_panel_test.c.
 ui_draw.c     ui_timers           lnp_on_arm_out()              (1.4.3, QA A2) a question not answered in time: KNOB 4 on ENTER
 ui_studio.c   drum_screen_input   lnp_grid_len()                (0.9) GRID: OCT+ tapped turns the LEN (1-4 pages)
 upreset.c     up_ui               lnp_up_name()                 USER SAVE stores the sound's name (Jim N8)

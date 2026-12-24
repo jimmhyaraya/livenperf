@@ -104,6 +104,32 @@ UI_SMALL static int lnp_on_open_family(uint32_t fam)   /* 1: opened from the sta
         ui.fam_last[fam] = 0;
     return st;
 }
+/* (2.8, UX 24-Dec) LFO on a synth whose panel has the LFO's RATE: the button opens EDIT's row with RATE (the panel's
+ * place of P_LRATE, a row every four), RATE shown large; again on that row, however reached, the LFO's first page; on
+ * through its pages, and after the last back to the row. A synth without RATE on a panel and the drums: as before.
+ * was: the page shown before the button (0xFF: none, HOME or STAGE). Returns RATE's column to light, 4: none */
+UI_SMALL static uint32_t lnp_lfo_open(uint32_t fam, uint32_t was)
+{
+    const engine_t *e = ENGINES[TSEL->eng_req % NENGINES];
+    uint32_t i, pos, rp = NPAGES;
+    if (fam != FAM_LFO || LNP_SEQ_UI || is_drum(TSEL) || !e->panel)
+        return 4u;
+    for (pos = 0; pos < e->panel->n && e->panel->k[pos].id != P_LRATE; pos++)
+        ;
+    for (i = 0; i < NPAGES && pos < e->panel->n; i++)
+        if (PAGES[i].scope == SC_TRACK && PAGES[i].id[0] == P_PK0 + (pos & ~3u))
+            rp = i;
+    if (rp >= NPAGES || !page_shown(&PAGES[rp]))
+        return 4u;
+    if (was == rp) {                                     /* on the row: the LFO's pages */
+        ui.page = (uint8_t)page_first(FAM_LFO);
+        return 4u;
+    }
+    if (was < NPAGES && PAGES[was].fam == FAM_LFO && ui.page > was)
+        return 4u;                                       /* its next page (open_family) */
+    ui.page = (uint8_t)rp;                               /* from elsewhere, or past its last page */
+    return pos & 3u;
+}
 /* open_family, last (review C1-5): the drums open a family on its first page they use (FX: FILTER), not on a
  * "DRUM TRACK" one */
 UI_SMALL static void lnp_on_family_opened(uint32_t fam)

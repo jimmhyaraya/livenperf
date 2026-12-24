@@ -596,6 +596,50 @@ int main(void)
         for (j = 0; j < 6u; j++) knob(EN_K1 + k, 1);
         CHECK(!strcmp(shown(k), "7"), "7 detents: the last (%s)", shown(k));
     }
+    /* (2.8, UX 24-Dec) LFO on a synth with RATE on its panel: the row of EDIT with RATE, then LFO, LFO 2, LFO DEST,
+     * then the row again; RATE's place lit; no value changed; from EDIT's row the button goes to the LFO's pages; HOME
+     * goes back to where the button was pressed; a synth without a panel and the drums as before */
+    for (e = 0; e < NENGINES; e++) {
+        const synpanel_t *q = ENGINES[e]->panel;
+        uint32_t pos, h, first;
+        if (!q || ENG_HIDDEN(e))
+            continue;
+        press(B_HOME); press(B_HOME);
+        engine(e);
+        for (pos = 0; pos < q->n && q->k[pos].id != P_LRATE; pos++)
+            ;
+        CHECK(pos < q->n, "%s has RATE on its panel", ENGINES[e]->name);
+        h = sum();
+        first = ui.home ? 0xFFu : ui.page;
+        bdown(B_LFO); frames(3);
+        CHECK(!ui.home && cur_page()->fam == FAM_EDIT && cur_page()->id[0] == P_PK0 + (pos & ~3u) && ui.hot_t && ui.hot_col == (pos & 3u),
+              "%s: LFO opens EDIT's row with RATE, RATE lit (%s, place %u)", ENGINES[e]->name, cur_page()->title, (unsigned)ui.hot_col);
+        bup(B_LFO); frames(3);
+        { static const uint8_t want[3] = {P_LRATE, P_LSYNC, P_LD_PIT};
+          for (k = 0; k < 3u; k++) {
+              press(B_LFO);
+              CHECK(cur_page()->fam == FAM_LFO && cur_page()->id[0] == want[k], "%s: LFO again %u: the LFO's page %u (%s)", ENGINES[e]->name, (unsigned)k + 1u, (unsigned)k + 1u, cur_page()->title);
+          } }
+        press(B_LFO);
+        CHECK(cur_page()->fam == FAM_EDIT && cur_page()->id[0] == P_PK0 + (pos & ~3u), "%s: after LFO DEST, the row with RATE again (%s)", ENGINES[e]->name, cur_page()->title);
+        CHECK(sum() == h, "%s: the button changed no value", ENGINES[e]->name);
+        press(B_HOME);
+        CHECK((ui.home ? 0xFFu : ui.page) == first || lnp_stage, "%s: HOME goes back to where LFO was pressed", ENGINES[e]->name);
+        press(B_EDIT);                                   /* reached by EDIT: on RATE's row the button goes to the LFO */
+        for (k = 0; k < 8u && !(cur_page()->fam == FAM_EDIT && cur_page()->id[0] == P_PK0 + (pos & ~3u)); k++)
+            press(B_EDIT);
+        if (cur_page()->fam == FAM_EDIT && cur_page()->id[0] == P_PK0 + (pos & ~3u)) {
+            press(B_LFO);
+            CHECK(cur_page()->fam == FAM_LFO && cur_page()->id[0] == P_LRATE, "%s: on RATE's row by EDIT, LFO opens the LFO's first page (%s)", ENGINES[e]->name, cur_page()->title);
+        }
+    }
+    press(B_HOME); press(B_HOME);
+    engine(0);                                           /* ANALOG: no panel */
+    press(B_LFO);
+    CHECK(cur_page()->fam == FAM_LFO && cur_page()->id[0] == P_LRATE, "ANALOG: LFO opens the LFO page, as before (%s)", cur_page()->title);
+    press(B_LFO);
+    CHECK(cur_page()->fam == FAM_LFO && cur_page()->id[0] == P_LSYNC, "ANALOG: again, LFO 2 (%s)", cur_page()->title);
+    press(B_HOME); press(B_HOME);
     printf(fails ? "FAILED: %d\n" : "PASS: the synths' panels on the pages\n", fails);
     return fails != 0;
 }

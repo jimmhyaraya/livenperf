@@ -161,6 +161,7 @@ static const char *lnp_up_name(char *nm);                       /* USER SAVE: th
 /* the hooks: one call each in the interface (UPSTREAM.txt lists where) */
 static int lnp_on_open_family(uint32_t fam);                    /* ui.c */
 static void lnp_on_family_opened(uint32_t fam);
+static uint32_t lnp_lfo_open(uint32_t fam, uint32_t was);   /* (2.8, UX: LFO opens the panel's row with RATE) */
 static int lnp_page_walk(int32_t s);
 static int lnp_page_step(int32_t s);
 static uint8_t lnp_say_n;                                       /* (2.1) the notices said (ui_say), lnp_msg_poll */                            /* (2.1) a step of a level's pages (lnp_ui.c) */
