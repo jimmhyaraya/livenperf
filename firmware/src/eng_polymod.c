@@ -81,6 +81,7 @@ static inline uint32_t lnp_pro_fak(const int16_t *p, uint32_t ti) { return je_pr
 #define PRO_BPW(p) (LNP_PRO_ORIG(p) ? JE_PRO_BPW : 142)
 #define PRO_LORATE(p, t) (LNP_PRO_ORIG(p) ? je_pro_lo(t) : (uint32_t)((t) * (t) / 4 + 1) * 24348u)
 #define PRO_LOMOD(p, r, l) (LNP_PRO_ORIG(p) && (l) ? je_pro_lomod(r, l) : (r))
+#define PRO_EPWX(p) (LNP_PRO_ORIG(p) ? je_pro_epwx(clamp((p)[PRO_PMOD], 0, 127)) : 16)   /* (the Yei Edition 0.7.7: J-PRO's sound 2) */
 /* the RELEASE switch off (P_X19's bit 1; the Yei Edition's PRO_PMDST bit 6): the two envelopes' RELEASE the short
  * one, never past the table's 40, the knobs' values kept. Its 0, every sound of before: RELEASE on */
 #define LNP_PRO_RELOFF(p) (((p)[P_X19] & 2) != 0)
