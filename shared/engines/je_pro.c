@@ -591,9 +591,12 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
                 u = 32767u - tq;
                 a = pro_plain(pls, pa, w) + (both ? pro_plain(!pls, pa, w) : 0) - (((h >> 2) * (int32_t)((u * u) >> 15)) >> 14);
             } else {
-                a = pro_osc(pls, pa, inc, w);
-                if (both)
-                    a += pro_osc(!pls, pa, inc, w);
+                if (both) {                             /* (the two waves: A's saw computed once, the same sample) */
+                    int32_t s = pro_saw(pa, inc);
+                    a = ((s - pro_saw(pa + w, inc)) >> 1) + (s >> 1);
+                } else {
+                    a = pro_osc(pls, pa, inc, w);
+                }
             }
             pa += inc;
             pb += ib;
