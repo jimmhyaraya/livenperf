@@ -46,7 +46,7 @@ static uint32_t pd_case(uint32_t c, int32_t *peak)
 #endif
     for (i = 2; i < NPX; i++)                           /* (2.7) the values 2.6 had not, as a sound of 2.6 has them */
         if (i < 8u || (i >= 12u && i < 18u))
-            t->p[P_X0 + i] = (int16_t)(i == 12u ? 127 : 0);
+            t->p[P_X0 + i] = 0;
     memset(pe_last[0], 0, sizeof pe_last[0]);
     for (i = 0; i < 8u; i++)
         pe_last[0][i] = t->p[P_E0 + i];                 /* (nothing moves) */

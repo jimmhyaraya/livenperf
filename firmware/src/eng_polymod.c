@@ -36,7 +36,9 @@ static int32_t lnp_pro_lfo16;
 #define PRO_PMDST P_X5
 #define PRO_PMB P_X6
 #define PRO_FINEB P_X7
-#define PRO_MIXA P_X12
+/* (A's level is kept as how far it is turned down, 127 - level: 0, what a sound of 2.6 has in every one of these
+ * places, is then A full whatever path brings it: a 2.6 editor's 96 values, a file of before. The knob: PRO_MIXA below) */
+#define PRO_ACUT(p) clamp((p)[P_X12], 0, 127)
 #define PRO_FRQA P_X13
 #define PRO_LFS P_X14
 #define PRO_WMIX P_X15
@@ -177,7 +179,7 @@ static const param_desc_t POLYMOD_XEDIT[NPX] = {
     [10] = {"SUS", F_PCT, 0, 127, 64, 0, 0}, [11] = {"REL", F_TIME, 0, 127, 50, 0, 0},
     [2] = {"NOIS", F_PCT, 0, 127, 0, 0, 0}, [3] = {"WAV+", F_INT, 0, 127, 0, 0, 0}, [4] = {"PWB", F_PCT, 0, 127, 0, 0, 0},
     [5] = {"DEST", F_INT, 0, 63, 0, 0, 0}, [6] = {"OSCB", F_PCT, 0, 127, 0, 0, 0}, [7] = {"FINB", F_PCT, 0, 127, 0, 0, 0},
-    [12] = {"MIXA", F_PCT, 0, 127, 127, 0, 0}, [13] = {"FRQA", F_INT, 0, 112, 0, 0, "st"}, [14] = {"LFS", F_INT, 0, 63, 0, 0, 0},
+    [12] = {"ACUT", F_PCT, 0, 127, 0, 0, 0}, [13] = {"FRQA", F_INT, 0, 112, 0, 0, "st"}, [14] = {"LFS", F_INT, 0, 63, 0, 0, 0},
     [15] = {"MIX", F_INT, 0, 100, 0, 0, "%"}, [16] = {"WMOD", F_INT, 0, 15, 0, 0, 0}, [17] = {"CUT+", F_INT, 0, 40, 0, 0, 0},
 };
 
@@ -200,8 +202,8 @@ static const param_desc_t POLYMOD_XEDIT[NPX] = {
 #include "../../shared/engines/je_pro_sw.h"
 #undef JE_NO_WHEEL
 #define PRO_NO_REL 1
-enum { PRO_CUTALL = P_SW0 + PRO_SW_N, PRO_FRQAK, PRO_PWAK, PRO_PWBK };
-_Static_assert(PRO_PWBK < P_SW0 + P_SWN, "the groups' ids");
+enum { PRO_CUTALL = P_SW0 + PRO_SW_N, PRO_FRQAK, PRO_PWAK, PRO_PWBK, PRO_MIXA };
+_Static_assert(PRO_MIXA < P_SW0 + P_SWN, "the groups' ids");
 #if LNP_PANEL_SHORT
 #define PRO_DIAL(top, lab) {0, top, lab, {0}}
 #else
@@ -238,6 +240,12 @@ UI_SMALL static int32_t polymod_swv(int16_t *p, uint32_t g, int32_t set, const c
             p[PRO_PW] = (int16_t)(set - 64);
         return clamp(p[PRO_PW] + 64, 0, 127);
     }
+    if (g == PRO_MIXA - P_SW0) {                         /* (A's level, kept as 127 - level: PRO_ACUT) */
+        *old = 0;
+        if (set >= 0)
+            p[P_X12] = (int16_t)(127 - set);
+        return 127 - clamp(p[P_X12], 0, 127);
+    }
     if (g == PRO_PWBK - P_SW0) {                         /* (B's: 0, what every sound of before has, is the square, 64) */
         *old = 0;
         if (set >= 0)
@@ -251,7 +259,7 @@ UI_SMALL static int32_t polymod_swv(int16_t *p, uint32_t g, int32_t set, const c
 static const synsws_t POLYMOD_SW = {polymod_swv, {
 #define JE_PANEL_LIST "../../shared/engines/je_pro_panel.h"
 #include "lnp_panel_sw.h"
-    [PRO_SW_N] = PRO_DIAL(167, "CUT"), PRO_DIAL(48, "FRQA"), PRO_DIAL(127, "PW"), PRO_DIAL(127, "PWB"),
+    [PRO_SW_N] = PRO_DIAL(167, "CUT"), PRO_DIAL(48, "FRQA"), PRO_DIAL(127, "PW"), PRO_DIAL(127, "PWB"), PRO_DIAL(127, "MIXA"),
 }};
 /* (2.7) the panel, from the shared list (lnp_panel.h) */
 static const synpanel_t POLYMOD_PANEL = {

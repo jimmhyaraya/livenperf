@@ -137,7 +137,7 @@ static void from26(void)
     }
     CHK(!inv, "%u records of 2.6: valid, J-PRO's, with 2.6's mark alone (%u not)", (unsigned)R26_N, (unsigned)inv);
     CHK(!bad, ".. read: the values 2.6 read (%u differ)", (unsigned)bad);
-    CHK(!badx && def[P_X0 + 12] == 127, ".. the values 2.6 had not: at their defaults, A's level full (%u not)", (unsigned)badx);
+    CHK(!badx && def[P_X0 + 12] == 0, ".. the values 2.6 had not: at their defaults, every one 0 (A full: kept as 127 - level) (%u not)", (unsigned)badx);
     CHK(!again, ".. stored again: packed, the same sound (%u not)", (unsigned)again);
 }
 static void damaged(void)

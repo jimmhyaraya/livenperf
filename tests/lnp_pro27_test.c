@@ -76,8 +76,8 @@ static int same(const int32_t *x, const int32_t *y) { return !memcmp(x, y, sizeo
 
 static void mixer(void)
 {
-    static const set_t S0[] = {END}, A127[] = {{P_X12, 127}, END}, A0[] = {{P_X12, 0}, END}, A60[] = {{P_X12, 60}, END};
-    static const set_t NZ[] = {{P_X12, 0}, {P_X2, 100}, END}, F12[] = {{P_X13, 12}, END};
+    static const set_t S0[] = {END}, A127[] = {{P_X12, 0}, END}, A0[] = {{P_X12, 127}, END}, A60[] = {{P_X12, 67}, END};   /* (kept as 127 - level) */
+    static const set_t NZ[] = {{P_X12, 127}, {P_X2, 100}, END}, F12[] = {{P_X13, 12}, END};
     static const set_t CP[] = {{P_E6, 90}, {P_X1, 2}, END}, CP40[] = {{P_E6, 90}, {P_X1, 2}, {P_X17, 40}, END};
     double r0, r;
     play(A, S0), play(B, S0);
@@ -85,6 +85,10 @@ static void mixer(void)
     CHK(same(A, B) && r0 > 500, "the same sound twice: the same samples (rms %.0f)", r0);
     play(B, A127);
     CHK(same(A, B), "A's level 127: the sound of 2.6");
+    { static const set_t Z[] = {{P_X2, 0}, {P_X3, 0}, {P_X4, 0}, {P_X5, 0}, {P_X6, 0}, {P_X7, 0}, {P_X12, 0}, {P_X13, 0}, {P_X14, 0},
+                                {P_X15, 0}, {P_X16, 0}, {P_X17, 0}, {P_X18, 0}, {P_X19, 0}, {P_X20, 0}, {P_X21, 0}, {P_X22, 0}, {P_X23, 0}, END};
+      play(B, Z);
+      CHK(same(A, B), "every place 2.6 had not at 0 (a 2.6 editor's 96 values, a file of before): the sound of 2.6, A full"); }
     play(B, A0), r = rms(B);
     CHK(r < 2.0, "A's level 0, B and NOISE at 0: silence (rms %.2f)", r);
     play(B, A60), r = rms(B);
@@ -142,7 +146,7 @@ static void vib(void)
     static const set_t NOLFO[] = {{P_E3, 100}, {P_E2, 0}, END}, V[] = {{P_E3, 100}, {P_E2, 0}, {P_LD_PIT, 30}, END};
     static const set_t VA[] = {{P_E3, 100}, {P_E2, 0}, {P_LD_PIT, 30}, {P_X3, 32}, END};
     static const set_t VAB[] = {{P_E3, 100}, {P_E2, 0}, {P_LD_PIT, 30}, {P_X3, 96}, END};
-    static const set_t KB[] = {{P_E3, 100}, {P_E2, 0}, {P_X12, 0}, END}, KB1[] = {{P_E3, 100}, {P_E2, 0}, {P_X12, 0}, {P_X13, 64}, END};
+    static const set_t KB[] = {{P_E3, 100}, {P_E2, 0}, {P_X12, 127}, END}, KB1[] = {{P_E3, 100}, {P_E2, 0}, {P_X12, 127}, {P_X13, 64}, END};
     play(A, NOLFO), play(B, V), play(C, VA);
     CHK(dif(A, B) > 0.05 && dif(A, C) > 0.05 && dif(B, C) > 0.05, "the vibrato kept off A: on B alone (%.3f from none, %.3f from both)",
         dif(A, C), dif(B, C));

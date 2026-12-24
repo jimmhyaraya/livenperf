@@ -27,7 +27,7 @@
     XPK(5, 6, 0)    /* POLY MOD's destinations: bit 0 FREQ A, 1 PW A, 2 FILTER, 3 none, 4 5 (0: the routes of before) */ \
     XPK(6, 7, 0)    /* POLY MOD from B */ \
     XPK(7, 7, 0)    /* B's FINE */ \
-    XPK(12, 7, 0)   /* A's level (127 in a sound of before: its default) */ \
+    XPK(12, 7, 0)   /* A turned down in the mixer, 127 - its level (0 in a sound of before: A full) */ \
     XPK(13, 7, 0)   /* A above the key, semitones 0..48; bit 6 B's KEYBOARD the other way */ \
     XPK(14, 6, 0)   /* the LFO's shapes (0: the sound's LFO as before) */ \
     XPK(15, 7, 0)   /* WHEEL-MOD's SOURCE MIX, noise 0..100 */ \

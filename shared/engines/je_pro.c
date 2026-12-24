@@ -67,6 +67,10 @@
 #define PRO_FE_VAL ((1 << 25) - 1)
 #define PRO_FE_TOP 21810381            /* the attack's target: 1.3 (Q24) */
 #define PRO_WMAX 15073                 /* the pulse's width: this far from the half (Q15 of a turn: 46 points) */
+#ifndef PRO_ACUT                        /* optional (LIVEnPERF 2.7): how far A is turned down in the mixer, 0 .. 127, for a
+                                         * firmware that keeps that and not the level (0 is then a sound of before) */
+#define PRO_ACUT(p) (127 - clamp((p)[PRO_MIXA], 0, 127))
+#endif
 #ifndef PRO_WFULL                       /* optional: 1 = the pulse's width goes all the way, as the original's: at 0 and at 10
                                         * (and where POLY MOD or the wheel push it past) the pulse closes and is silent */
 #define PRO_WFULL(p) 0
@@ -352,7 +356,7 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
      * and the others added as above */
     uint32_t we = !low ? wb : !lw || lw & 2u ? 1u : lw & 1u ? 0u : 2u, xb = lw & ~(we == 0u ? 1u : we == 1u ? 2u : 4u);
     uint32_t wbw = (1u << 31) + ((uint32_t)clamp(PRO_PWBV(p) * 256, -PRO_WLIM(p), PRO_WLIM(p)) << 17), pa0, w0;
-    int32_t acut = 127 - clamp(p[PRO_MIXA], 0, 127), nl = clamp(p[PRO_NOISE], 0, 127) * 258, mixb0, dmix0, m0 = 0, bs[CTL];
+    int32_t acut = PRO_ACUT(p), nl = clamp(p[PRO_NOISE], 0, 127) * 258, mixb0, dmix0, m0 = 0, bs[CTL];
     static uint32_t rng = 22222u;
     uint32_t pmn = (uint32_t)p[PRO_PMDST], pmd = pmn & 7u;   /* (pmn: POLY MOD as the original's, with no destination too) */
     uint32_t kbd = (uint32_t)p[PRO_FRQA] & 64u, lmx = low && pmn && PRO_LOWAVE(p);   /* (B's KEYBOARD the other way; LO FREQ's B in the mixer) */
