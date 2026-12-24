@@ -1015,6 +1015,12 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
      * J-PRO's vibrato kept off A or B: out of the pitch, the engine gives it to the other (lnp_pro_lfo16). Every other
      * sound: lnp_lf and lnp_ls are the LFO, as before */
     lnp_lf = lnp_ls = lfo;
+    if (t->engine == ENGI_POLYMOD) {                    /* (LIVEnPERF 2.7: J-PRO's ENV AMOUNT and CUT + glide, eng_polymod.c) */
+        int on = 0;
+        for (i = 0; i < NVOICE && !on; i++)
+            on = t->v[i].active && ((uint32_t)t->v[i].s[5] >> 15);   /* (a voice past its first block: je_pro.c) */
+        lnp_pro_block((uint32_t)(t - trk) % NTRK, p, on);
+    }
     if (t->engine == ENGI_POLYMOD && LNP_PRO_WM(p)) {
         if (p[P_X15] > 0) {
             static uint32_t wn = 90001u;
@@ -1138,6 +1144,8 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
                 m.inc += (uint32_t)((int32_t)(m.inc >> 12) * m.fine);
         }
         m.cutoff = ((lnp_lf * p[P_LD_FLT]) >> 7) + ((m.envq15 * p[P_ED_FLT]) >> 7);
+        if (t->engine == ENGI_POLYMOD)                  /* (LIVEnPERF 2.7: .. its ENV AMOUNT gliding: the same number at rest) */
+            m.cutoff = ((lnp_lf * p[P_LD_FLT]) >> 7) + (int32_t)(((int64_t)m.envq15 * lnp_pro_fa) >> 15);
 #if LNP_VEL_SMK
         {   /* (LIVEnPERF 0.9) the accent's opening by degrees, 64 .. 127 */
             int32_t pv = (int32_t)lnp_vel_played(t, v);

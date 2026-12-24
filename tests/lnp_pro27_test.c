@@ -18,6 +18,7 @@ static int fails;
 enum { N = 16384 };
 static int32_t A[N], B[N], C[N];
 static int32_t wheel;                                   /* the mod wheel for the next render (the SMK-37's) */
+static uint8_t mid_id; static int16_t mid_v;            /* a value set in the middle of the next render (N / 2), 0: none */
 static void (*after)(int16_t *p);                       /* run on the sound once its settings are in, for the next render */
 typedef struct { uint8_t id; int16_t v; } set_t;
 #define END {0xFF, 0}
@@ -43,11 +44,22 @@ static void play(int32_t *x, const set_t *s)
 #endif
     trk_note_on(t, 57 - t->p[P_TRANS], 100);
     for (f = 0; f < N; f += CTL) {
+        if (mid_id && f == N / 2)
+            t->p[mid_id] = mid_v;
         track_render(t, o, CTL);
         for (i = 0; i < CTL; i++)
             x[f + i] = o[i];
     }
     wheel = 0;
+    mid_id = 0;
+}
+static double difat(const int32_t *x, const int32_t *y, uint32_t at, uint32_t len)   /* as dif, over a stretch */
+{
+    double d = 0, s = 0;
+    uint32_t i;
+    for (i = at; i < at + len; i++)
+        d += ((double)x[i] - y[i]) * ((double)x[i] - y[i]), s += (double)x[i] * x[i];
+    return sqrt(d / (s + 1));
 }
 static double rms(const int32_t *x)
 {
@@ -198,6 +210,40 @@ static void switches(void)
       play(A, s); after = sw_cut, play(B, s); play(C, s2);
       CHK(same(A, B) && same(A, C), "the cutoff as one dial: 100 and 10 more is 110 (%.4f)", dif(A, C)); }
 }
+/* (the Yei Edition's 0.7.3) ENV AMOUNT and CUTOFF past 10 turned while a note sounds: a glide, not a step. The block
+ * after the turn is still nearly the sound it was; later it is the other sound; a silent part takes the knob at once */
+static void glides(void)
+{
+    static const set_t S[] = {{P_E6, 60}, {P_E7, 90}, {P_X10, 127}, {P_ED_FLT, 0}, END};
+    static const set_t S2[] = {{P_E6, 70}, {P_E7, 90}, END};
+    int32_t g, last = 0, n, mono = 1, most = 0;
+    int16_t p[P_NALL];
+    double d0, d1;
+    play(A, S);
+    mid_id = P_ED_FLT, mid_v = 127, play(B, S);
+    d0 = difat(A, B, N / 2, CTL), d1 = difat(A, B, N - 4 * CTL, 4 * CTL);
+    CHK(same(A, B) == 0 && d1 > 0.2 && d0 < d1 / 3, "ENV AMOUNT 0 to 10 in a note: the next block near what it was (%.4f), the end another sound (%.2f)", d0, d1);
+    play(A, S2);
+    mid_id = P_X17, mid_v = 40, play(B, S2);
+    d0 = difat(A, B, N / 2, CTL), d1 = difat(A, B, N - 4 * CTL, 4 * CTL);
+    CHK(d1 > 0.05 && d0 < d1 / 3, "CUTOFF past 10 in a note: the same (%.4f, %.2f)", d0, d1);
+    memset(p, 0, sizeof p);
+    lnp_pro_block(1, p, 0);
+    p[P_ED_FLT] = 127, p[P_X17] = 40;
+    lnp_pro_block(1, p, 0);
+    CHK(lnp_pro_fa == 127 << 8 && lnp_pro_cx == 40 << 8, "a silent part: at the knobs at once (%d, %d)", lnp_pro_fa, lnp_pro_cx);
+    lnp_pro_block(1, p, 1);                             /* (its first block sounding: still as loaded) */
+    p[P_ED_FLT] = 0;
+    for (n = 0, last = 127 << 8; n < 400 && lnp_pro_fa; n++) {
+        lnp_pro_block(1, p, 1);
+        g = last - lnp_pro_fa, mono &= g > 0, most = g > most ? g : most, last = lnp_pro_fa;
+    }
+    CHK(mono && most <= (127 << 8) / 32 + 1 && n > 40 && n < 400, "sounding, 10 to 0: down every block, a 32nd of what is left at most, there in %d blocks (most %d)", n, most);
+    p[P_ED_FLT] = 1;
+    for (n = 0; n < 400 && lnp_pro_fa != 256; n++)
+        lnp_pro_block(1, p, 1);
+    CHK(n > 40 && n < 56, "one step of the knob: a ramp of about 50 blocks (%d)", n);
+}
 static uint32_t rs = 2727u;
 static uint32_t rnd(uint32_t n) { return ((rs = rs * 1664525u + 1013904223u) >> 12) % n; }
 static void bounded(void)
@@ -236,6 +282,7 @@ int main(void)
     wheelmod();
     vib();
     switches();
+    glides();
     bounded();
     printf(fails ? "pro27: %d FAILED\n" : "pro27: passed\n", fails);
     return fails != 0;

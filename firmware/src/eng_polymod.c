@@ -28,7 +28,28 @@
 #define PRO_MORE 1
 static int32_t lnp_pro_lfo16;
 #define PRO_LFO16 lnp_pro_lfo16
-#define PRO_CUTX(p) (clamp((p)[P_X17], 0, 40) << 8)
+/* (2.7, the Yei Edition's 0.7.3, JJ: ENV AMOUNT turned was heard as a staircase with the envelope up, as the cutoff's
+ * knob was, je_common.h) the envelope's amount and what CUTOFF has past 10 glide as the cutoff's knob does, a block at a
+ * time for the whole part (voice.c track_render: lnp_pro_block); a part that is silent: at the knobs at once, so a note
+ * after a load starts where the sound has them. At rest the same numbers as before */
+static int32_t lnp_pro_g[NTRK][2], lnp_pro_fa, lnp_pro_cx;   /* q8: ENV AMOUNT, CUT + */
+static uint8_t lnp_pro_gon[NTRK];                      /* the part sounded in the block before */
+static void lnp_pro_block(uint32_t ti, const int16_t *p, int sounding)
+{
+    int32_t to[2], d, r;
+    uint32_t i;
+    to[0] = p[P_ED_FLT] << 8, to[1] = clamp(p[P_X17], 0, 40) << 8;
+    for (i = 0; i < 2u; i++) {
+        d = to[i] - lnp_pro_g[ti][i], r = (d < 0 ? -d : d) >> 5;
+        if (r < JE_CGL_MIN)
+            r = JE_CGL_MIN;
+        lnp_pro_g[ti][i] = sounding && lnp_pro_gon[ti] ? lnp_pro_g[ti][i] + clamp(d, -r, r) : to[i];
+    }
+    lnp_pro_gon[ti] = (uint8_t)sounding;
+    lnp_pro_fa = lnp_pro_g[ti][0], lnp_pro_cx = lnp_pro_g[ti][1];
+}
+#define PRO_CUTX(p) lnp_pro_cx
+#define PRO_FENV(e, p) ((int32_t)(((int64_t)(e) * lnp_pro_fa) >> 15))
 #define LNP_PRO_WM(p) ((p)[P_X16] >= 8)
 #define PRO_NOISE P_X2
 #define PRO_WMORE P_X3

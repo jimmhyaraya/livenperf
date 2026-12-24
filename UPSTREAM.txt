@@ -919,3 +919,5 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
 
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.
+- (2.7) voice.c track_render (marked): J-PRO's ENV AMOUNT and what CUTOFF has past 10 glide while the part sounds
+  (eng_polymod.c lnp_pro_block, as the Yei Edition's 0.7.3 yei_pro_block); at rest the same numbers as before.
