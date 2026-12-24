@@ -1277,7 +1277,7 @@ was saved on the device's panel and still waits for silence is read back here as
 
 | cmd | Request args | Reply args |
 | --- | --- | --- |
-| 82 YEI_INFO | — | format (1; 2 since 0.7.6: commands 90..92 and 102), presets (2 bytes: `YEI_NPRESETS`), key space (2 bytes: 1024), capacity (2 bytes: 128), edited (2 bytes: how many user's versions there are), custom order (0/1) |
+| 82 YEI_INFO | — | format (1; 2 since 0.7.6: commands 90..92 and 103), presets (2 bytes: `YEI_NPRESETS`), key space (2 bytes: 1024), capacity (2 bytes: 128), edited (2 bytes: how many user's versions there are), custom order (0/1) |
 | 83 YEI_ORDER_GET | start (2 bytes), count 1..64 | start (2 bytes), count, total (2 bytes: = presets), custom (0/1), count × preset (2 bytes). count is cut at 64 and at the end (start ≥ total: 0) |
 | 84 YEI_ORDER_SET | total (2 bytes, 0..presets), chunk 0..10, count 0..96, count × preset (2 bytes) | rc, chunk, in use (1 when this chunk completed the order: it is in use from now on) |
 | 85 YEI_LIST | start (2 bytes: an index among the edited presets, in number order), count 1..32 | start (2 bytes), count, total (2 bytes: edited), count × (preset (2 bytes), engine, name string) |
@@ -1288,7 +1288,7 @@ was saved on the device's panel and still waits for silence is read back here as
 | 90 YEI_LOAD | preset | preset, rc: (0.7.6, format 2) the preset loaded on the selected track as < and > load it: the user's version when there is one, with its voice. rc 1: no such preset, or an empty J-FAV slot (the sound stays) |
 | 91 YEI_STORE | preset, name string ("": the name it has) | preset, rc: (0.7.6, format 2) what the selected track plays, saved as BT saves it, with its voice. preset is the one the track plays (its version), or a J-FAV slot 512..543 (save as: the track plays that slot from then on). rc 1: another preset, or a track that plays none |
 | 92 YEI_NOW | — | preset (2 bytes; 16383: a sound from elsewhere), changed (1: edited since it was loaded): (0.7.6, format 2) what the selected track plays |
-| 102 SOUND_VER | — | 1, n, then n × (engine name string, version 1..127): (0.7.6; the same command in LIVEnPERF) each J- engine's sound version, which goes up by one with every change to how a stored sound plays (`shared/engines/je_sound_ver.h`). By name: the engine numbers differ between the firmwares |
+| 103 SOUND_VER | — | 1, n, then n × (engine name string, version 1..127): (0.7.6; the same command in LIVEnPERF) each J- engine's sound version, which goes up by one with every change to how a stored sound plays (`shared/engines/je_sound_ver.h`). By name: the engine numbers differ between the firmwares |
 
 rc: 0 ok, 1 arguments (a preset ≥ 1024, a malformed record or frame, for `YEI_PUT` also a number with no preset or an
 engine that is not the number's group's (the table above), an order chunk out of turn, a duplicate or a preset

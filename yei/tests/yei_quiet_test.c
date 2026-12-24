@@ -1067,7 +1067,7 @@ static void t_last(void)
     printf("yei quiet: (the autosave alone: chosen, 30 s played, switched off 8 s after: %s)\n", at() == 70u ? "back" : "lost");
 }
 
-/* (0.7.6) the editor's 90 YEI_LOAD, 91 YEI_STORE, 92 YEI_NOW and 102 SOUND_VER */
+/* (0.7.6) the editor's 90 YEI_LOAD, 91 YEI_STORE, 92 YEI_NOW and 103 SOUND_VER */
 static void t_ed76(void)
 {
     uint8_t a[20];
@@ -1105,7 +1105,7 @@ static void t_ed76(void)
     ask(ED_YEI_LOAD, a, 2, &rc);
     CK(rc == 1 && jr_cur(TSEL) == u, "90 YEI_LOAD of an empty J-FAV: rc 1 (%d), the sound stays", rc);
     ask(ED_SOUND_VER, a, 0, &rc);
-    CK(rc == 1, "102 SOUND_VER answers, the last engine's version 1 (%d)", rc);
+    CK(rc == 1, "103 SOUND_VER answers, the last engine's version 1 (%d)", rc);
     ask(ED_YEI_INFO, a, 0, &rc);
     a[0] = 321 & 127, a[1] = 321 >> 7;
     ask(ED_YEI_RESET, a, 2, &rc);

@@ -6,7 +6,7 @@
  * (editor.c ed_service: every cmd from 11 up). */
 enum { ED_YEI_INFO = 82, ED_YEI_ORDER_GET, ED_YEI_ORDER_SET, ED_YEI_LIST, ED_YEI_GET, ED_YEI_PUT, ED_YEI_RESET,
        ED_YEI_RESET_ALL, ED_YEI_LOAD, ED_YEI_STORE, ED_YEI_NOW,   /* (0.7.6, format 2) 90 .. 92: only where jr106.c is built */
-       ED_SOUND_VER = 102 };                                        /* (0.7.6) the engines' sound versions: LIVEnPERF's too */
+       ED_SOUND_VER = 103 };                                        /* (0.7.6) the engines' sound versions: LIVEnPERF's too */
 #include JE_SRC(je_sound_ver.h)
 
 static uint32_t ed_yei_u14(const uint8_t *a) { return (uint32_t)(a[0] & 127u) | (uint32_t)(a[1] & 127u) << 7; }
@@ -24,7 +24,7 @@ static int ed_yei_handle(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 1 = h
         if (na)
             return 0;
 #ifdef JR_ED
-        ed_b(2);                                           /* (0.7.6: with 90 .. 92 and 102) */
+        ed_b(2);                                           /* (0.7.6: with 90 .. 92 and 103) */
 #else
         ed_b(1);
 #endif

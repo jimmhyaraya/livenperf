@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya (LIVEnPERF)
- * The J- engines' sound versions (editor command 102, both firmwares): a number per engine that goes up by one with
+ * The J- engines' sound versions (editor command 103, both firmwares): a number per engine that goes up by one with
  * every change to how a stored sound plays, so that the editor can ask for an update before it moves a preset to a
  * keyboard whose engine is older. The same number means the same sound in LIVEnPERF and in the Yei Edition: a
  * firmware built from an older copy of shared/engines answers the older number. Engines by name (their numbers
