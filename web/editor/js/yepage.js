@@ -23,7 +23,7 @@ export function yeWords(T) {
   return { why, heard, differ };
 }
 // a file's sound opened on a LIVEnPERF: what it does not carry over, "" when it did not come from the Yei Edition
-export const cameFromYe = (T, d) => { if (!d.ye || d.ye.home !== "ye") return ""; const s = Y.synthOf(d.ye.engine); return s && d.ye.values ? yeWords(T).differ(Y.toLnp(s, d.ye.values).notes) : ""; };
+export const cameFromYe = (T, d, at28) => { if (!d.ye || d.ye.home !== "ye") return ""; const s = Y.synthOf(d.ye.engine); return s && d.ye.values ? yeWords(T).differ(Y.toLnp(s, d.ye.values, at28).notes) : ""; };
 export const travels = (engine) => !!Y.SYNTHS[engine];
 
 // c: {h, T, sq, say, sayK, sayErr, render, download, fileSafe, editor(s), open(s), sed(), openDemo, busy(b)}

@@ -7,13 +7,17 @@ const fn = (s, head) => { const a = s.indexOf(head); if (a < 0) throw new Error(
 export function unitSays(ref, list) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "say27-")), put = (n, s) => fs.writeFileSync(path.join(dir, n), s); fs.mkdirSync(path.join(dir, "t/tools"), { recursive: true });
   try {
-    const libc = git(ref, "firmware/src/libc.c"), core = git(ref, "firmware/src/core.h"); put("t/tools/gen_tables.py", git(ref, "tools/gen_tables.py")); execFileSync("python3", [path.join(dir, "t/tools/gen_tables.py"), path.join(dir, "tables.h")]);
+    const libc = git(ref, "firmware/src/libc.c"), core = git(ref, "firmware/src/core.h"), prm = git(ref, "firmware/src/params.c"); put("t/tools/gen_tables.py", git(ref, "tools/gen_tables.py")); execFileSync("python3", [path.join(dir, "t/tools/gen_tables.py"), path.join(dir, "tables.h")]);
     put("h.c", `#include <stdint.h>
 #include <stdio.h>
 #define UI_SMALL
 #define clamp(v,a,b) ((v)<(a)?(a):(v)>(b)?(b):(v))
 #define RATIO(d,v) 0
 #define NENGINES 1
+#define G_COUNT 1
+#define ENGI_POLYMOD 99
+#define LNP_PRO_PM_OLD(p, id) 0
+#define lnp_pro_pm_old(p, id) 0
 enum { P_TRANS = 28 };
 ${core.match(/enum \{\s*F_INT,[\s\S]*?\};/)[0]}
 typedef struct { const char *label; uint8_t fmt; int16_t min, max, def; const char *const *names; const char *unit; } param_desc_t;
@@ -28,8 +32,9 @@ static void fmt_int(char *b, int32_t v) { fmt_fix(b, v, 0); }
 static engine_t E0; static engine_t *const ENGINES[1] = {&E0}; static param_desc_t D; static int16_t V;
 static const param_desc_t *page_desc(const page_t *p, uint32_t s, int16_t **v) { *v = &V; return &D; }
 static uint32_t page_id(const page_t *p, uint32_t s) { return 1; }
+static param_desc_t GP[G_COUNT];
 static const synsw_t *lnp_panel_sw(const page_t *p, uint32_t s, uint32_t *g) { return 0; }
-${fn(git(ref, "firmware/src/params.c"), "UI_SMALL static void param_format(")}${fn(git(ref, "firmware/src/lnp_ui.c"), "UI_SMALL static int32_t lnp_panel_val(")}
+${/fmt_ten\(char/.test(prm) ? fn(prm, "UI_SMALL static void fmt_ten(") : ""}${fn(prm, "UI_SMALL static void param_format(")}${fn(git(ref, "firmware/src/lnp_ui.c"), "UI_SMALL static int32_t lnp_panel_val(")}
 int main(void)
 {
     static char m[8], b[64], ub[64], nb[8192]; static const char *nl[400]; int f, a, z, v; const char *u;

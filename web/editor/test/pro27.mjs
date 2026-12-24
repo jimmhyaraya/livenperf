@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // J-PRO's own values as 2.7 keeps them in a USER record: packed (js/xpack.js, from the firmware's lnp_xpack.h).
 //   node pro27.mjs                      by the spec's words, and records that 2.6 stored (tests/lnp_xpack_r26.h of the firmware)
-//   node pro27.mjs 2.7.wasm 2.6.wasm    and the real firmware: a USER written by the editor loads with its values, and what it packs is read the same
+//   node pro27.mjs 2.7.wasm (or 2.8's)   and the real firmware: a USER written by the editor loads with its values, and what it packs is read the same
 import assert from "node:assert/strict";
-import * as S from "../js/soundfile.js"; import { XPK } from "../js/xpack.js";
+import * as S from "../js/soundfile.js"; import { XPK } from "../js/xpack.js"; import { newKind } from "../js/jpro27.js";
 const [W27, W26] = process.argv.slice(2); let n = 0; const t = async (name, f) => { await f(); n++; console.log("ok -", name); };
 const E = 13, L = XPK["J-PRO"], AT = [25, 26, 27, 29, 30, 31, 32, 49, 50, 51, 52, 40, 0, 39, 58], DEF = { 0: 104, 29: 16, 30: 2, 32: 64 };   // (ROOT SCALE QUANT SLEN SDIV SSWING SGATE CHORD TFLT STRUM VLEAD MUTE LEVEL PAN FTYPE)
 let seed = 27; const rnd = (a, b) => a + (seed = (seed * 1664525 + 1013904223) >>> 0) % (b - a + 1);
@@ -25,8 +25,8 @@ await t("the bits where the spec says; each sound read back the same, at its end
     assert.equal(r[16], 0xC3); assert.deepEqual(AT.map((id) => r[18 + id]), [...want]); const d = S.decodeUpBank3(b)[0]; assert.deepEqual(d.p, p); assert.deepEqual([d.kind, d.own, d.pk, !!d.newer], [3, true, true, false]);
   }
 });
-await t("the frozen form (a141198c): 117 bits, F-ATTACK and ATK+ as one number from bit 9, CUT+ the last 7; ATK+ alone asks for it, and counts only over a 127", () => {
-  assert.equal(L.reduce((s, r) => s + r[1], 0), 117); const bit = (r, at, n) => Array.from({ length: n }, (_, i) => (r[18 + AT[(at + i) >> 3]] >> ((at + i) & 7) & 1) << i).reduce((a, b) => a | b);
+await t("the frozen form (a141198c): 119 bits (after 2.7: two at the end), F-ATTACK and ATK+ as one number from bit 9, CUT+ the last 7; ATK+ alone asks for it, and counts only over a 127", () => {
+  assert.equal(L.reduce((s, r) => s + r[1], 0), 119); const bit = (r, at, n) => Array.from({ length: n }, (_, i) => (r[18 + AT[(at + i) >> 3]] >> ((at + i) & 7) & 1) << i).reduce((a, b) => a | b);
   const p = sound((k, min, max, def) => def), q = (f, c = 0) => { const x = p.slice(); x[80] = Math.min(f, 127); x[90] = Math.max(f - 127, 0); x[89] = c; return x; };
   for (let f = 0; f <= 154; f++) { const b = bank([rec(q(f))]), r = at(b, 0), d = S.decodeUpBank3(b)[0]; assert.equal(r[16], f > 127 ? 0xC3 : 0x83, "ATTACK " + f); if (f > 127) assert.equal(bit(r, 9, 8), f); assert.deepEqual([d.p[80], d.p[90]], [Math.min(f, 127), Math.max(f - 127, 0)]); }
   for (let c = 1; c <= 80; c++) { const b = bank([rec(q(154, c))]); assert.equal(bit(at(b, 0), 110, 7), c); assert.equal(S.decodeUpBank3(b)[0].p[89], c); }
@@ -55,11 +55,11 @@ if (W27) {
   const load = async (user) => { Object.assign(b0[0].v5.pl[0], { on: true, user, e: 12, p: 0 }); await bkWrite(u.rq, LNP.OBJ_SONG0, encodeBank(b0, lay)); u.run(600); return se.dump(0); };
   await t("real 2.7: its own values, by name and range, are the list's", async () => {
     await se.borrow(0); await se.ask(8, [E, 0, se.seq()], 1500); await se.describe(E, [...L.map(([k]) => 72 + k), 90]);
-    for (const [k, , min, max, def] of [...L, ...L.filter((r) => r[5]).map((r) => [r[5], 0, 0, r[6], 0])]) { const q = se.descs.get(`${E}:${72 + k}`); assert.ok(q && q.label !== "-", "P_X" + k); assert.deepEqual([q.min, q.max, q.def], [min, max, def], "P_X" + k); }
+    for (const [k, , min, max, def] of [...L.filter((r) => r[0] !== 19 || info.rel % 100 >= 28), ...L.filter((r) => r[5]).map((r) => [r[5], 0, 0, r[6], 0])]) { const q = se.descs.get(`${E}:${72 + k}`); assert.ok(q && q.label !== "-", "P_X" + k); assert.deepEqual([q.min, q.max, q.def], [min, max, def], "P_X" + k); }
   });
   await t("real 2.7: a USER the editor packs loads with every value; one that 2.6 stored, too", async () => {
-    for (let i = 0; i < 12; i++) { const p = sound((k, a, z) => (i === 0 ? a : i === 1 || (k === 8 && i % 2) ? z : rnd(a, z))), b = bank([rec(p)]); if (i === 11) b.set(R26[0], 4);
-      await bkWrite(u.rq, S.UP3.OBJ0, b); await load(0); const d = await load(1); assert.equal(d.engine, E); const w = S.decodeUpBank3(b)[0].p; assert.deepEqual(own(d.p), own(w), "sound " + i);
+    for (let i = 0; i < 12; i++) { const p = sound((k, a, z) => (k === 19 && info.rel % 100 < 28 ? 0 : i === 0 ? a : i === 1 || (k === 8 && i % 2) ? z : rnd(a, z))), b = bank([rec(p)]); if (i === 11) b.set(R26[0], 4);
+      await bkWrite(u.rq, S.UP3.OBJ0, b); await load(0); const d = await load(1); assert.equal(d.engine, E); const w = S.decodeUpBank3(b)[0].p; if (info.rel % 100 >= 28) newKind(w);   /* (after 2.7 the unit makes each the original's kind as it comes) */ assert.deepEqual([...own(d.p), ...d.p.slice(64, 72)], [...own(w), ...w.slice(64, 72).map((v, j) => Math.max(0, Math.min(v, [3, 3, 36, 127, 127, 5, 127, 127][j])))], "sound " + i);
       assert.deepEqual([...await bkRead(u.rq, (await bkList(u.rq)).find((x) => x.id === S.UP3.OBJ0))], [...b]); }
   });
 }

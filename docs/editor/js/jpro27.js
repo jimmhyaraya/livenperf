@@ -3,13 +3,14 @@
 // (2.7) J-PRO's panel: the original's switches read and set in the sound's values, as the unit does it (shared/engines/je_pro_sw.h
 // and eng_polymod.c polymod_swv, whose logic this is), and its cells in the unit's order and words (je_pro_panel.h).
 // p: the sound's 96 values. A sound of before shows what it has in these words; the first switch set makes it the original's kind.
-import { ten, panelText, unitText } from "./say27.js?v=eedba4f5"; export { panelText, unitText };
+import { ten, panelText, unitText } from "./say27.js?v=4803f62b"; export { panelText, unitText };
 const ED_FLT = 5, WAVA = 64, WAVB = 65, TUNB = 66, MIXB = 67, PMOD = 68, ROUT = 69, CUT = 70, RES = 71, LWAVE = 10, LD_PIT = 13, LD_FLT = 14, LD_SHP = 15;
-const PW = 72, TRK = 73, NOISE = 74, WMORE = 75, PWB = 76, DST = 77, PMB = 78, FINEB = 79, ACUT = 84, FRQA = 85, LFS = 86, WMIX = 87, WM = 88, CUTP = 89, FATK = 80, FATP = 90;
+const PW = 72, TRK = 73, NOISE = 74, WMORE = 75, PWB = 76, DST = 77, PMB = 78, FINEB = 79, ACUT = 84, FRQA = 85, LFS = 86, WMIX = 87, WM = 88, CUTP = 89, FATK = 80, FATP = 90, LAWS = 91;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), low = (p) => (p[WAVB] & 3) === 3;
 
 const dst = (p) => (p[DST] ? p[DST] & 7 : p[PMOD] ? [1, 1, 2, 2, 4, 5][p[ROUT] % 6] : 0);   // bit 0 FREQ A, 1 PW A, 2 FILTER
-function newKind(p) {
+// (after 2.7 the unit has no other kind: it makes each sound this one as it comes)
+export function newKind(p) {
   if (p[DST]) return;
   const rt = p[ROUT], amt = p[PMOD], d = dst(p);
   p[PMB] = rt === 0 || rt === 2 ? 0 : amt;
@@ -50,6 +51,7 @@ const G = {
   wb: { n: ["SAW", "TRI", "PLS"], get: wb, set: (p, m) => setWb(p, m, low(p)) },
   mode: { n: ["LO FRQ", "KBD"], get: (p) => (low(p) ? 1 : 0) | (bKbd(p) ? 2 : 0), set: (p, m) => { if (low(p) !== !!(m & 1)) setWb(p, wb(p), m & 1); if (bKbd(p) !== !!(m & 2)) p[FRQA] ^= 64; } },
   kbd: { n: ["KBD"], get: (p) => (p[TRK] === 2 ? 1 : 0), set: (p, m) => { p[TRK] = m ? 2 : 0; }, old: (p) => (p[TRK] === 1 ? "1/2" : "") },
+  rel: { n: ["REL"], get: (p) => (p[LAWS] & 2 ? 0 : 1), set: (p, m) => { p[LAWS] = (p[LAWS] & 1) | (m ? 0 : 2); } },   // (after 2.7: off, both envelopes' RELEASE short, their knobs' values kept)
 };
 // CUTOFF's steps past its value: 1 .. 40 over a 127, 41 .. 80 under a 0 (40 - them); anywhere else they do not count
 const cutn = (p) => { const n = p[CUTP]; return p[CUT] === 127 && n >= 1 && n <= 40 ? n : p[CUT] === 0 && n >= 41 && n <= 80 ? 40 - n : 0; };

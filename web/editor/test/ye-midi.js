@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// In the page, before its scripts: a Yei Edition on USB-MIDI, its real SysEx code (ye-sysex.c's wasm, served at /ysx.wasm).
+// In the page, before its scripts: a Yei Edition on USB-MIDI, its real SysEx code (ye-sysex.c's wasm, served at /ysx.wasm); or another unit (window.__wasm, __yeId).
 (() => {
   const pack7 = (b) => { const o = []; let a = 0, n = 0; for (const x of b) { a |= x << n; n += 8; while (n >= 7) { o.push(a & 127); a >>>= 7; n -= 7; } } if (n) o.push(a & 127); return o; };
   const idFrame = (t) => { const d = new Uint8Array(34); d[1] = 0x59; d[2] = 0x11; for (let i = 0; i < t.length; i++) d[6 + i] = t.charCodeAt(i); return Uint8Array.from([0xF0, ...pack7(d), 0xF7]); };
   const input = { id: "i", name: "SMK-37 Elite", type: "input", state: "connected", onmidimessage: null, addEventListener() {}, removeEventListener() {}, open: async () => input };
   let ex = null, q = Promise.resolve(); const log = (window.__yeLog = []);
   const start = async () => {
-    const mod = await WebAssembly.compile(await (await fetch("/ysx.wasm")).arrayBuffer()), im = {}; for (const i of WebAssembly.Module.imports(mod)) if (i.kind === "function") (im[i.module] ??= {})[i.name] = () => 0;
+    const mod = await WebAssembly.compile(await (await fetch(window.__wasm || "/ysx.wasm")).arrayBuffer()), im = {}; for (const i of WebAssembly.Module.imports(mod)) if (i.kind === "function") (im[i.module] ??= {})[i.name] = () => 0;
     const e = (await WebAssembly.instantiate(mod, im)).exports; e._initialize(); e.web_nor_erase(); e.web_master && e.web_master(700); e.web_boot(); for (let k = 0; k < 260; k++) e.web_render(512); window.__ye = e; return e;
   };
   const answer = (bytes) => input.onmidimessage && input.onmidimessage({ data: Uint8Array.from(bytes), timeStamp: performance.now() });

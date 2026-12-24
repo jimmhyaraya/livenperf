@@ -13,8 +13,8 @@
 //            attach?: [{type: "sample" | "fm6", from: "USR1" | "B3", id, value, data (base64)}] (what it uses, with it),
 //            x?: [24 values] (2.6: the engine's own values past its eight, ids 72..95; none: a sound of before 2.6) }
 // A value the target firmware lacks takes its default; one it has more of is left out (said in the warnings).
-import { LNP, P_AT, P_AT_DEF } from "./format.js?v=eedba4f5";
-import { XPK } from "./xpack.js?v=eedba4f5";
+import { LNP, P_AT, P_AT_DEF } from "./format.js?v=4803f62b";
+import { XPK } from "./xpack.js?v=4803f62b";
 
 export const SOUND_FORMAT = "livenperf-sound", SOUND_VERSION = 1;
 export const UP = { MAGIC: 0x31425055, RSIZE: 192, NSLOT: 16, BANK: 8 + 16 * 192, SLOTS: 32, USED: 0xA5, VER: 1, PMAX: 72, OBJ0: 6 };
@@ -239,15 +239,16 @@ export const upName = (s) => {
 // ---- engines retired in 1.1 (Core 3a0eb69): their places stay, named "-" (DIGITAL 1, TRIO 6, GRAIN 8); LOFI's place 3
 // is CHIP (LOFI + TRIO). The unit turns a sound of a retired engine into a factory one when it loads it (lnp_retired)
 // 2.7 (Core df63738b, 5db1fd81; Jim 2026-12-23) retires CHIP, with the TRIO it played, and OPS4, the same way
-export const RETIRED = { 1: "DIGITAL", 3: "CHIP", 6: "TRIO", 8: "GRAIN", 19: "OPS4" };
+export const RETIRED = { 1: "DIGITAL", 3: "CHIP", 6: "TRIO", 8: "GRAIN", 19: "OPS4", 21: "WAVE" };   // (after 2.7, Jim 2026-12-24: WAVE too, on the FM-1 and the SMK-37)
 const isRetired = (info, i) => (info.engines || [])[i] === "-";
 // their factory presets, as the unit plays them now, by name (lnp_parts.c LNP_NEAR_CHIP, LNP_NEAR_OPS4) CHIP's 23, TRIO's from 8 on, and OPS4's 11; a number past them: the last
 const near = (e, l) => l.split("|").map((x) => (x.includes(":") ? x.split(":") : [e, x]));
 export const NEAR_CHIP = near("ANALOG", "PWM LEAD|PLUGG BASS|TRAP PLUCK|SUB BASS|SYN BRASS|G-FUNK LD|FAT LEAD|NOISE:NZ ARCADE|SAW BASS|SUPERSAW:SAW STAB|SUPERSAW:SAW STAB|SUPERSAW:SAW STAB|SUPERSAW:SAW STAB|SUPERSAW:WARM SAWS|HARD SYNC|SUPERSAW:DETUNE LD|REED:MASTER ACC|SUPERSAW:HYPER PAD|SYN BRASS|PWM LEAD|SUPERSAW:SAW STAB|ATMOS PAD|INIT");
 export const NEAR_OPS4 = near("FM6", "ROUND BASS|ROUND BASS|FM SLAP|TINE EP|CRYSTAL EP|FM VIBES|BRASS SECT|GLASS BELL|GLASS BELL|WOOD BARS|TINE EP");
+export const NEAR_WAVE = near("PHASE", "PHASE PAD|LA:DREAM BELL|RESO LEAD|LA:VOX PAD|RESO PAD|DIGI BASS|LA:GLASS KEYS|DCO:SLOW DAWN|ICE BELL|INIT");   // (LNP_NEAR_WAVE)
 // a USER sound of an engine 2.7 retired stays in the unit as it is and plays as a plain sound, without its values (engines.c
 // LNP_LIVE_P): {eng, name}; null: the unit plays it. Told by the unit's own list, not its version: 2.6 has CHIP and OPS4
-const USER_NOW = { 3: { eng: "ANALOG", name: "INIT" }, 6: { eng: "ANALOG", name: "INIT" }, 19: { eng: "J-DX7", name: "TINE EP" } };
+const USER_NOW = { 3: { eng: "ANALOG", name: "INIT" }, 6: { eng: "ANALOG", name: "INIT" }, 19: { eng: "J-DX7", name: "TINE EP" }, 21: { eng: "J-CZ1", name: "INIT" } };
 export const userNow = (info, e) => (info && isRetired(info, e) && isRetired(info, e === 6 ? 3 : e) && USER_NOW[e]) || null;
 // of these USER records ([slot, record]), the ones the unit would play so and does not have already (mine: its records by slot)
 const sameRec = (a, b) => !!a && !!b && a.engine === b.engine && a.p.length === b.p.length && a.p.every((v, i) => v === b.p[i]);
@@ -342,7 +343,7 @@ export function readSoundFile(f, info) {
     const attach = Array.isArray(x.attach) ? x.attach.filter((a) => a && (a.type === "sample" ? /^USR\d$/.test(a.from) : a.type === "fm6" && /^B\d+$/.test(a.from))
       && Number.isInteger(a.id) && a.id >= np - 8 && a.id < np && Number.isInteger(a.value) && typeof a.data === "string").map((a) => ({ ...a, id: a.id - np + np2 })) : [];
     sounds.push({ name: String(x.name || "").slice(0, 12), kind, cat: USER_KINDS.includes(x.cat) ? x.cat : "", engine, np: np2, p: p1, pat, seq, needs, attach,
-      engineName: kind === 2 ? "DRUM" : engineLabel(info, engine), ...(kind === 1 && x.ye && typeof x.ye === "object" ? { ye: x.ye } : {}),   // (what it is on the Yei Edition: js/ye.js)
+      engineName: kind === 2 ? "DRUM" : engineLabel(info, engine), ...(kind === 1 && x.ye && typeof x.ye === "object" ? { ye: x.ye } : {}), ...(kind === 1 && Array.isArray(x.p28) ? { p28: x.p28 } : {}),   // (what it is on the Yei Edition; after 2.7, J-PRO's with the original's laws: js/ye.js)
       ...(typeof x.credit === "string" && x.credit ? { credit: x.credit.slice(0, 200) } : {}), ...(typeof x.license === "string" && x.license ? { license: x.license.slice(0, 32) } : {}) });
   }
   if (f.from && f.from.board === 1 && !info.board && sounds.some((d) => d.kind === 1 && d.p[P_AT] !== P_AT_DEF && np2 > P_AT))
