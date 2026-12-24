@@ -45,6 +45,10 @@
  *               (what LO FREQ always was). With POLY MOD as the original has it, LO FREQ's B is in the mixer at PRO_MIXB
  *               PRO_PMOD is the filter envelope's amount and PRO_PMB oscillator B's, both to every destination lit
  * It gives pro_note_on, pro_fenv (engine_t.fenv: Q15), pro_amp (engine_t.amp) and pro_render. */
+#ifndef PRO_FATKK                       /* optional: the filter envelope's ATTACK coefficient a block (Q16), the host's law
+                                         * (a value past 127) */
+#define PRO_FATKK(p) (1u + ((ENV_EXP[(p)[PRO_FATK] & 127] * 21u) >> 6))
+#endif
 #ifndef PRO_EXPK                        /* optional: the filter envelope's DECAY / RELEASE coefficient (Q16), the host's law */
 #define PRO_EXPK(p, id, rel) ENV_EXP[(p)[id] & 127]
 #endif
@@ -120,7 +124,7 @@ static int32_t pro_fenv(track_t *t, voice_t *v, int32_t env)
         atk = 0;
         f -= mulq16(f, PRO_EXPK(p, PRO_FREL, 1));
     } else if (atk) {
-        f = p[PRO_FATK] > 0 ? f + mulq16(PRO_FE_TOP - f, 1u + ((ENV_EXP[p[PRO_FATK] & 127] * 21u) >> 6)) : 1 << 24;
+        f = p[PRO_FATK] > 0 ? f + mulq16(PRO_FE_TOP - f, PRO_FATKK(p)) : 1 << 24;
         if (f >= 1 << 24)
             f = 1 << 24, atk = 0;
     } else {

@@ -94,6 +94,16 @@ static uint32_t yei_pro_k(const int16_t *p, uint32_t id, int rel)
     return i <= 127u ? ENV_EXP[i] : yei_pro_tick & 15u ? 0u : ENV_EXP[i - 38u];
 }
 #define PRO_EXPK(p, id, rel) yei_pro_k(p, id, rel)
+/* (0.7.4) F-ATTACK past the value's 127, to 154 (the original's knob from 8.4 to 10; yei_p5_patches.h P5_T_FATK): the same
+ * curve 16 times slower, the table 39 steps back (twice the time every 9.87), one block in 16. Up to 127: as it was */
+static inline uint32_t yei_pro_fa(const int16_t *p)
+{
+    int32_t x = p[PM_FATK];
+    if (x <= 127)
+        return 1u + ((ENV_EXP[x & 127] * 21u) >> 6);
+    return yei_pro_tick & 15u ? 0u : 1u + ((ENV_EXP[(x > 154 ? 154 : x) - 39] * 21u) >> 6);
+}
+#define PRO_FATKK(p) yei_pro_fa(p)
 /* (0.7) PM_LAW 3: the original's programs as measured on the original, a note at a time (tools/yei_p5_presets.py):
  * its filter envelope reaches 11.2 octaves at full, 1.12 a mark of its ENV AMT; here 94 steps of them, the voice's own
  * 63 (voice.c). (2: 9 octaves, the first test builds' programs and what was saved from them) */
@@ -118,8 +128,8 @@ static void yei_pro_block(uint32_t ti, const int16_t *p, int sounding)
 #define polymod_fenv pro_fenv          /* (voice.c track_render) */
 enum { PMR_EA = PRO_R_EA, PMR_BA = PRO_R_BA, PMR_EPW = PRO_R_EPW, PMR_BPW = PRO_R_BPW, PMR_BFL = PRO_R_BFL, PMR_ALL = PRO_R_ALL };   /* (yei_panels_five.c) */
 /* the values above as the knobs and a load see them (params.c track_desc) */
-static const param_desc_t PRO_PD_FRQA = {"FRQA", F_INT, 0, 112, 0, 0, "st"}, PRO_PD_PWB = {"PWB", F_PCT, 0, 127, 0, 0, 0}   /* (QA Y70-01: 1 .. 127 around 64; a load is fitted to this range) */;
-static const param_desc_t *pro_desc(uint32_t id) { return id == PRO_FRQA ? &PRO_PD_FRQA : id == PRO_PWB ? &PRO_PD_PWB : 0; }
+static const param_desc_t PRO_PD_FRQA = {"FRQA", F_INT, 0, 112, 0, 0, "st"}, PRO_PD_PWB = {"PWB", F_PCT, 0, 127, 0, 0, 0}, PRO_PD_FATK = {"FATK", F_INT, 0, 154, 0, 0, 0}   /* (QA Y70-01: 1 .. 127 around 64; a load is fitted to this range) */;
+static const param_desc_t *pro_desc(uint32_t id) { return id == PRO_FRQA ? &PRO_PD_FRQA : id == PRO_PWB ? &PRO_PD_PWB : id == PM_FATK ? &PRO_PD_FATK : 0; }
 static const char *const N_PM_WA[] = {"SAW", "PLS", "SAWS", "PLSS"};
 static const char *const N_PM_WB[] = {"SAW", "TRI", "PLS", "LOW"};
 static const char *const N_PM_RT[] = {"E>A", "B>A", "E>PW", "B>PW", "B>FL", "ALL"};

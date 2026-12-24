@@ -115,8 +115,11 @@ for n, _ in out:
     print('    {"%s", {0, 0, 7, 60, 0, 0, 70, 16}, {0, 64, 127, 20}, 0, 0, FX(0, 0, 0, 0)}, \\' % n)
 print("")
 # the knobs' laws, for the panel to show a value as the original's knob had it: the value at 0.0, 0.1 .. 10.0
-for nm, f in (("ATK", atk), ("FATK", fatk), ("REL", rel), ("LFO", lfo), ("CUT", lambda k: cl(cut(k), -28, 127))):
-    print("static const int8_t P5_T_%s[101] = {%s};" % (nm, ", ".join(str(f(k / 10)) for k in range(101))))
+# (0.7.4) F-ATTACK's knob goes on past the value's 127 (the original's 8.4) to its 10, 154: the same law, which is
+# measured up to 6 only; past it, the manual's 3.2 a mark: an estimate, ~42 s at 10 (eng_polymod.c PRO_FATKK)
+fatk_t = lambda k: 0 if k < 0.3 else cl(88.3 + 9.87 * math.log2(1.33 * 0.00028 * 3.2 ** k / 0.418), 1, 154)
+for nm, f in (("ATK", atk), ("FATK", fatk_t), ("REL", rel), ("LFO", lfo), ("CUT", lambda k: cl(cut(k), -28, 127))):
+    print("static const %s P5_T_%s[101] = {%s};" % ("int16_t" if nm == "FATK" else "int8_t", nm, ", ".join(str(f(k / 10)) for k in range(101))))
 print("static const uint8_t P5_FQ[11][2] = {%s};   /* FREQUENCY: tenths of the knob, semitones */" % ", ".join("{%d, %d}" % (round(k * 10), s) for k, s in FQ))
 print("static const int8_t P5_V[P5_N][sizeof P5_ID] = {")
 for n, v in out:

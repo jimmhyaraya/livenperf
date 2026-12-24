@@ -55,6 +55,7 @@ static volatile uint8_t smk_pad_tap, smk_tap_n;
 static volatile uint32_t smk_tap_ms[4];
 static int16_t jr_host_fader[4];
 static uint8_t smk_fbank;                             /* (ui_input.c's on the SMK: FADER BANK 0 ENV, 1 FX) */
+static uint8_t smk_fbank_new;
 #define SMK_ENC_MASTER 0u
 #define SMK_BTN_KNOB_BANK 0u
 #define JR_FADER(i) jr_host_fader[i]
@@ -183,7 +184,16 @@ static int jr_track(void) { return jr_pn() != 0; }
 static uint32_t jr_npage(const yei_panel_t *pn);
 static const yei_panel_t *jr_pn(void);
 static uint32_t jr_fxp(void) { const yei_panel_t *pn = jr_pn(); return pn ? jr_npage(pn) - 1u : 2u; }   /* FX: a panel's last page */
-static void jr_fx_page(void) { jr_page = (uint8_t)jr_fxp(); jr_pads = 0; jr_pk = 0; jr_plv = 0; ui.force = 1; }   /* (Yei 0.4: FX, ui_input.c) */
+static void jr_fx_page(void)                            /* (Yei 0.4: FX, ui_input.c) */
+{
+    jr_page = (uint8_t)jr_fxp();
+    jr_pads = 0;
+    jr_pk = 0;
+    jr_plv = 0;
+    if (!smk_fbank)                                     /* (0.7.4, JJ) .. and the faders: REVERB, DELAY, CHORUS, DRIVE at once, as */
+        smk_fbank = 1, smk_fbank_new = 1;               /* FADER BANK would (each fader takes its value once it is moved) */
+    ui.force = 1;
+}
 static int jr_active(void)
 {
     return jr_track() && ui.home && !ui.menu && !ui.confirm && !ui.layer && !ui.ly && !name_on();
