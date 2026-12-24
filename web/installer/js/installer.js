@@ -24,7 +24,7 @@ const OURS = /^(FM-1|SMK-37 Pro|SMK-37 Elite)_(9\d\d|567\d{3}|568\d{3})$/i;   //
 
 const T = {
   en: {
-    other: "Español", title: "Install LIVEnPERF", rename26: "Important for version 2.6. Until 2.7, do not change the name or the TYPE (USER > NAME) of USER sounds made with a J engine (J-MINI, J-PRO, J-106, J-CZ1, J-C80, J-DX7, J-8 or J-OBX): the sound is changed permanently, even though the screen says NAME SAVED. It is recommended to make a full backup with the web editor. A sound already renamed can be recovered from a backup made before.", lead: "Install or update LIVEnPERF on an M-VAVE FM-1, SMK-37 Pro or SMK-37 Elite, from this page. The package is checked byte by byte before anything is sent.",
+    other: "Español", title: "Install LIVEnPERF", rename26: "Version 2.6.1 fixes a fault of 2.6: changing the name or the TYPE of a USER sound made with a J engine changed the sound permanently. A sound already renamed is not repaired; it can be recovered from a backup made before.", lead: "Install or update LIVEnPERF on an M-VAVE FM-1, SMK-37 Pro or SMK-37 Elite, from this page. The package is checked byte by byte before anything is sent.",
     beforeT: "Before you start",
     b1: "Use Chrome or Edge on a computer, or Chrome on Android.",
     b2: "Connect the unit with a USB data cable straight to the computer: no hub, no adapter chain.",
@@ -116,7 +116,7 @@ const T = {
     credits: "Based on SLOOP by isod89 and Felucca by Leo Kuroshita (@kurogedelic), Hügelton Instruments. GPL-3.0, no warranty. M-VAVE, FM-1 and SMK-37 are trademarks of their owners.",
   },
   es: {
-    other: "English", title: "Instalar LIVEnPERF", rename26: "Importante para la versión 2.6. Hasta la 2.7, no cambies el nombre ni el TYPE (USER > NAME) de los sonidos USER hechos con un motor J (J-MINI, J-PRO, J-106, J-CZ1, J-C80, J-DX7, J-8 o J-OBX): el sonido cambia de forma permanente, aunque la pantalla diga NAME SAVED. Se recomienda hacer un respaldo completo con el editor web. Un sonido ya renombrado se puede recuperar desde un respaldo anterior.", lead: "Instala o actualiza LIVEnPERF en un M-VAVE FM-1, SMK-37 Pro o SMK-37 Elite desde esta página. El paquete se revisa byte por byte antes de enviar nada.",
+    other: "English", title: "Instalar LIVEnPERF", rename26: "La versión 2.6.1 corrige una falla de la 2.6: cambiar el nombre o el TYPE de un sonido USER hecho con un motor J cambiaba el sonido de forma permanente. Un sonido ya renombrado no se repara; se puede recuperar desde un respaldo anterior.", lead: "Instala o actualiza LIVEnPERF en un M-VAVE FM-1, SMK-37 Pro o SMK-37 Elite desde esta página. El paquete se revisa byte por byte antes de enviar nada.",
     beforeT: "Antes de empezar",
     b1: "Usa Chrome o Edge en un computador, o Chrome en Android.",
     b2: "Conecta el equipo con un cable USB de datos directo al computador: sin hub ni cadenas de adaptadores.",
