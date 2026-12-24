@@ -427,6 +427,33 @@ static void factory(void)
     }
     CHK(!bad && i <= 17u, "%u factory sounds (16 and INIT at most), every value in range", (unsigned)i);
 }
+/* (QA S27-18) B very slow, LO FREQ's FREQUENCY 2 with the saw or the pulse lit, bending A's pitch: blep leaves 32 bits at
+ * B's wrap, B its range, and A's loop needs its bound. The samples are those of the loop that has it (0344b94c). */
+static void slowb(void)
+{
+    static const uint8_t ch[6] = {40, 47, 52, 55, 59, 64};
+    static const uint32_t H[4] = {0xFB56B645u, 0xD54392DBu, 0xA1FB0087u, 0xDB63F7DBu};
+    uint32_t c, f, i;
+    for (c = 0; c < 4u; c++) {
+        track_t *t = &trk[0];
+        int32_t o[CTL];
+        uint32_t h = 2166136261u;
+        host_tracks_init();
+        memset(t->v, 0, sizeof t->v);
+        load(t, 4);
+        t->p[P_E1] = 3, t->p[P_E2] = 2, t->p[P_X3] = c & 1u ? 8 : 2, t->p[P_X5] = 1, t->p[P_X6] = c & 2u ? 100 : 70;
+        song.sel = 0;
+        for (i = 0; i < 6u; i++)
+            trk_note_on(t, ch[i], 100);
+        for (f = 0; f < 30u * FS / CTL; f++) {
+            track_render(t, o, CTL);
+            for (i = 0; i < CTL; i++)
+                h = (h ^ (uint32_t)o[i]) * 16777619u;
+        }
+        CHK(h == H[c], "a very slow B on A's pitch, %s, amount %d: the bounded loop's samples (%08X)", c & 1u ? "pulse" : "saw", c & 2u ? 100 : 70, h);
+    }
+}
+
 int main(void)
 {
     same();
@@ -441,6 +468,7 @@ int main(void)
     old_sounds();
     chord();
     store();
+    slowb();
     printf("pro: %s (%d FAIL)\n", fails ? "FAILED" : "all ok", fails);
     return fails != 0;
 }
