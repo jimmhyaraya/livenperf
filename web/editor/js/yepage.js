@@ -63,8 +63,9 @@ export async function yePage(c, dev) {
   async function lnpFile(d) { const r = await se.record(d), f = Y.fileFromYe(r), back = d.base.file && d.base.file.ye && d.base.file.ye.home === "lnp" ? Y.lnpOfYe(r, d.base.file) : null; if (back) { f.ye.made = back.p.slice(); f.p = back.p.slice(0, 72); f.x = back.p.slice(72); f.notes = back.notes; if (back.attach) f.attach = back.attach; } if (unit.vers && unit.vers[f.engine]) f.sv = unit.vers[f.engine]; return f; }
   const give = (d) => sq(async () => { const { notes, ...f } = await lnpFile(d); c.download(JSON.stringify(Y.FILE([f]), null, 1), `${c.fileSafe(d.name)}.lnpsound`, "application/json"); said("yeGave", d.name, notes); });
 
-  async function openFile(file) {
-    let f; try { f = JSON.parse(await file.text()); } catch { f = null; }
+  async function openFile(file) { let f; try { f = JSON.parse(await file.text()); } catch { f = null; } take(f); }
+  // a sound file, from the disk or from the Community
+  function take(f) {
     if (!f || f.format !== "livenperf-sound" || !Array.isArray(f.sounds)) { sayK("badSound", null, "err"); return; }
     const good = f.sounds.filter((x) => x && Y.SYNTHS[x.engine] && Array.isArray(x.p) && x.p.length === 72 && [...x.p, ...(x.x || [])].every(Number.isInteger) && (!x.x || x.x.length === 24)).map((x) => ({ ...x, x: x.x || new Array(24).fill(0) })), no = f.sounds.filter((x) => !(x && Y.SYNTHS[x.engine]));
     if (no.length) say(T("yeOnlyLnp", { list: [...new Set(no.map((x) => (x && x.kind === 2 ? "DRUM" : (x && x.engine) || "?")))].join(", ") }), "warn");
@@ -139,5 +140,7 @@ export async function yePage(c, dev) {
   function start() {
     return sq(async () => { const n = await unit.now(); if (n && n.p != null && unit.opens(n.p)) { await show(await se.openPreset(n.p, true), n.p); if (n.changed) c.sed().d.touched = true; } else { const t = await unit.dump(), s = unit.synthName(t.engine); if (s) synth = s; render(); } });
   }
-  return { info: se.info, unit, se, view, head, backupTab, start, dirty, list };
+  // the preset open, for the Community: LIVEnPERF's file, which both editions take
+  const sharing = () => { const x = c.sed(); return x && { name: x.d.name, get: async () => { const { notes, ...f } = await lnpFile(x.d); return { f: Y.FILE([f]), name: x.d.name, engine: f.engine, needs: [] }; } }; };
+  return { synths: SYNTHS.filter((s) => s !== "J-BEAT"), take, sharing, info: se.info, unit, se, view, head, backupTab, start, dirty, list };
 }

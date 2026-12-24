@@ -386,7 +386,7 @@ async function yeOpen() {
   st.info = ye.info; unitName = unitOf(dev, st.info); dev.label = `${unitName} · Yei Edition ${YP.yeiVersion(id.version)}`.trim(); tab = "ye"; busy = false; say(""); render(); await ye.start();
 }
 function yeGone() { if (!ye) return; ye = null; sed = null; st.clear(); st.lay = SONG_LAY[5]; st.setObjects(new Map(), st.lay); tab = "set"; }
-function disconnect() { if (ye && ye.dirty() && !confirm(T("unsaved"))) return; if (dev && st.dirty && !confirm(T("unsaved"))) return; const d0 = dev; sq(async () => { await soundClose1(); await fxStop(); await junoStop(); await placeStop(); if (d0) d0.close(); }); dev = null; kp = null; yeGone(); unitName = null; smpN = null; fadNames = null; users = null; ex = null; namesOnUnit = false; say(""); render(); }
+function disconnect() { if (ye && ye.dirty() && !confirm(T("unsaved"))) return; if (dev && st.dirty && !confirm(T("unsaved"))) return; const d0 = dev; sq(async () => { await soundClose1(); await fxStop(); await junoStop(); await placeStop(); if (d0) d0.close(); }); dev = null; kp = null; cm.list = null; cm.engine = ""; yeGone(); unitName = null; smpN = null; fadNames = null; users = null; ex = null; namesOnUnit = false; say(""); render(); }
 async function read(force, keep = false) {
   if (!dev || busy) return;
   if (!force && st.dirty && !confirm(T("confirmRead"))) return;
@@ -3977,7 +3977,7 @@ async function cmLoad(more = false) {
   cm.busy = true; render();
   try {
     if (cm.me === undefined) cm.me = await com.me();
-    const page = await com.list({ q: cm.q, engine: cm.engine, cat: cm.cat || "", mine: cm.mine, hidden: cm.hidden, offset: more && cm.list ? cm.list.length : 0 });
+    const page = await com.list({ q: cm.q, engine: cm.engine || (ye ? ye.synths : ""), cat: cm.cat || "", mine: cm.mine, hidden: cm.hidden, offset: more && cm.list ? cm.list.length : 0 });
     cm.list = more && cm.list ? cm.list.concat(page) : page; cm.more = page.length >= 40; cm.err = null;
   } catch (e) { console.error(e); cm.err = e; }
   finally { cm.busy = false; render(); }
@@ -4027,6 +4027,7 @@ function cmSources() {
 // (0.18, Jim: USER sounds too, and several at once) every sound that can be shared, ticked in a list; "Share N" makes
 // one entry per sound, each with its own name and the same notes
 function cmSourceList() {
+  if (ye) { const x = ye.sharing(); return h("div", { class: "row" }, h("button", { class: "primary", disabled: !x || cm.busy, onclick: () => sq(async () => { cm.pending = { ...(await x.get()), from: T("yeEdition") }; cm.notes = ""; render(); }) }, x ? T("yeShare", { name: x.name }) : T("yePickOne"))); }
   if (dev && !users && !busy) readUsers();
   const src = cmSources();
   if (!src.length) return null;
@@ -4151,9 +4152,9 @@ function communityTab() {
     h("button", { class: "small ghost", title: T("tipSignOut"), onclick: async () => { await com.signOut(); cm.me = null; render(); } }, T("cmSignOut")), hq("com.signout", T("cmSignOut"))) : null;
   // Share a sound: the three steps always in sight; the sound picked first (Share next to it), then sign in, the
   // community name asked once inside the same form, one button
-  const how = h("ol", { class: "cmHow" }, h("li", {}, T("cmHow1")), h("li", {}, T("cmHow2")), h("li", {}, T("cmHow3")));
+  const how = h("ol", { class: "cmHow" }, h("li", {}, T("cmHow1")), h("li", {}, T(ye ? "yeCmHow" : "cmHow2")), h("li", {}, T("cmHow3")));
   const form = p ? h("div", { class: "cmForm" },
-    p.many ? null : h("div", { class: "row" }, cmSourcePick(), h("span", { class: "note" }, T("cmOther"))),
+    p.many ? null : ye ? null : h("div", { class: "row" }, cmSourcePick(), h("span", { class: "note" }, T("cmOther"))),
     p.many ? h("div", {}, p.many.map((x) => h("div", { class: "row" },
       h("input", { type: "text", class: "cmSound", maxlength: 24, value: x.name, "aria-label": T("cmSoundName"), oninput: (e) => { x.name = e.target.value; } }), hq("com.name", T("cmSoundName")),
       h("span", { class: "note" }, `${x.from} · ${x.engine}` + (x.needs.length ? " · " + T("exportNeeds", { list: x.needs.join(", ") }) : ""))))) : null,
@@ -4167,15 +4168,15 @@ function communityTab() {
     : h("div", {}, me ? null : h("div", { class: "row" }, signIn),
       cmSourceList(),
       h("div", { class: "row" }, soundFilePicker(T("cmPickFile"), cmPick, cm.busy, T("tipCmPick")), hq("com.pickfile", T("cmPickFile"))),
-      h("p", { class: "note" }, T("cmOrShare")));
+      ye ? null : h("p", { class: "note" }, T("cmOrShare")));
   const shareCard = h("section", { class: "card", id: "cmShare" }, h("h2", {}, p ? T("cmShareThis", { name: p.name }) + (p.from ? ` · ${p.from}` : "") : T("cmShareTitle"), hq("com.share", T("cmShareTitle"))), how, form);
-  const engines = [...new Set([...(st.info && st.info.engines ? engineChoices(st.info).map(([, n]) => n) : []), ...(cm.list || []).map((x) => x.engine)])].filter((n) => n && n !== "-");
+  const engines = ye ? ye.synths : [...new Set([...(st.info && st.info.engines ? engineChoices(st.info).map(([, n]) => n) : []), ...(cm.list || []).map((x) => x.engine)])].filter((n) => n && n !== "-");
   const search = h("div", { class: "row" },
     h("input", { type: "search", placeholder: T("cmSearch"), title: T("tipCmSearch"), value: cm.q, onchange: (e) => { cm.q = e.target.value; cmLoad(); } }), hq("com.search", T("cmSearch")),
     sel([["", T("cmAllEngines")], ...engines.map((e) => [e, e])].map(([v, l], i) => [i, l]), Math.max(0, ["", ...engines].indexOf(cm.engine)), (i) => { cm.engine = ["", ...engines][i]; cmLoad(); }, { title: T("tipCmEngine") }), hq("com.engine", T("engine")),
     h("select", { "aria-label": T("kindF"), title: T("kindF"), onchange: (e) => { cm.cat = e.target.value; cmLoad(); } },
       [["", T("allKinds")], ...USER_KINDS.map((k) => [k, k]), ["----", "---- " + T("kindUnknown")]].map(([v, n]) => h("option", { value: v, selected: v === (cm.cat || "") }, n))), hq("com.kind", T("kindF")),
-    browseBtns("cm"),
+    ye ? null : browseBtns("cm"),
     me ? h("label", { class: "f row" }, h("input", { type: "checkbox", checked: cm.mine, onchange: (e) => { cm.mine = e.target.checked; cmLoad(); } }), h("span", {}, T("cmMine")), hq("com.mine", T("cmMine"))) : null,
     me && me.admin ? h("label", { class: "f row" }, h("input", { type: "checkbox", checked: cm.hidden, onchange: (e) => { cm.hidden = e.target.checked; cmLoad(); } }), h("span", {}, T("cmHiddenOnly")), hq("com.hidden", T("cmHiddenOnly"))) : null);
   const mineOf = (x) => me && x.owner === me.user.id;
@@ -4185,8 +4186,9 @@ function communityTab() {
     h("div", { class: "cmInfo", title: comTip(x) }, h("b", {}, x.name), h("div", { class: "note" }, `${x.cat || "----"} · `, ...cmEng(x), ` · ${T("cmBy", { name: comWho(x) })} · ${licShort(x.license)}` + (x.credit ? ` · ${creditShort(x.credit)}` : "") + ` · ${new Date(x.created_at).toLocaleDateString(lang)}` + (x.hidden ? " · " + T("cmHidden") : "")),
       x.notes ? h("div", { class: "note cmNotes" }, x.notes) : null),
     h("div", { class: "cmActs" },
-      libHearBtn("cm", x.id, cmGet(x)),
-      hp(h("button", { class: "small", title: T("tipCmUser"), disabled: !dev || busy || cm.busy, onclick: () => cmToUser(x) }, T("toUser")), "snd.c.touser"),
+      ye ? h("button", { class: "small primary", title: T("yeCmOpenT"), disabled: cm.busy, onclick: () => sq(async () => { const f = await com.file(x.id); if (f && ye) { if (f.sounds && f.sounds.length === 1 && x.name) f.sounds[0].name = x.name; tab = "ye"; render(); ye.take(f); } }) }, T("yeCmOpen")) : null,
+      ye ? null : libHearBtn("cm", x.id, cmGet(x)),
+      ye ? null : hp(h("button", { class: "small", title: T("tipCmUser"), disabled: !dev || busy || cm.busy, onclick: () => cmToUser(x) }, T("toUser")), "snd.c.touser"),
       hp(h("button", { class: "small", title: T("tipCmDownload"), onclick: () => cmDownload(x) }, ".lnpsound"), "snd.c.dl"),
       me && !mineOf(x) ? h("button", { class: "small ghost", title: T("tipCmReport"), disabled: cm.busy, onclick: () => { if (confirm(T("cmReportQ", { name: x.name }))) cmDo(() => com.report(x.id), "cmReported"); } }, T("cmReport")) : null,
       me && me.admin ? h("button", { class: "small ghost", title: T(x.hidden ? "tipCmShow" : "tipCmHide"), disabled: cm.busy, onclick: () => cmDo(() => com.setHidden(x.id, !x.hidden)) }, T(x.hidden ? "cmShow" : "cmHide")) : null,
