@@ -54,6 +54,8 @@ jobs:
         M="${{ github.event_name == 'workflow_dispatch' && inputs.measure || '' }}"
         if [ -n "$M" ]; then
           case "$M" in [0-9].[0-9].[1-9]) ;; *) echo "measure: X.Y.Z, one digit each, Z 1..9"; exit 1 ;; esac
+          # (the version it shows is X.Y, as long as the release's: Z is in the identity alone, tools/build.py LNP_ID_Z)
+          export LNP_ID_Z="${M##*.}"; M="${M%.*}"
           LNP_TEST=1 BOARD=smk37 sh ./build.sh --release "$M" && syms smk37-test &&
           BOARD=smk37 sh ./build.sh --release "$M" && syms smk37 &&
           LNP_TEST=1 sh ./build.sh --release "$M" && syms fm1-test &&
