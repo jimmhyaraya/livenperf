@@ -152,10 +152,21 @@ static const yei_panel_t *jr_force;    /* (tests/yei_render.c: a panel drawn wha
 #define JR_VIEW_T 67u                  /* ~2 s of the envelope view (0.3.1, JJ; 0.3: 50, ~1.5 s), then the bars again */
 /* REV TYPE: ROOM HALL SPRING (G_RTYPE 0, 2, 1), each with its size and damping fixed (as the System-8's types) */
 /* REV TYPE (0.5, JJ: more types): the three models (G_RTYPE 0 ROOM, 1 SPRING, 2 HALL) with their size and damping set */
+/* (0.7.9, JJ by ear) the plate after Dattorro alone, named PLATE: the seven types before "degrade the sound". 0 brings
+ * them back, the plate as PLATE II */
+#ifndef JR_REV_ONE
+#define JR_REV_ONE 1
+#endif
+#if JR_REV_ONE
+#define JR_NRT 1
+static const char *const JR_RTN[JR_NRT] = {"PLATE"};
+static const uint8_t JR_RTG[JR_NRT] = {3}, JR_RSZ[JR_NRT] = {29}, JR_RDP[JR_NRT] = {60};   /* (fx.c rev_plate) */
+#else
 #define JR_NRT 8
 static const char *const JR_RTN[JR_NRT] = {"ROOM", "HALL", "SPRING", "PLATE", "CATHEDRAL", "AMBIENCE", "STUDIO", "PLATE II"};
 static const uint8_t JR_RTG[JR_NRT] = {0, 2, 1, 2, 2, 0, 0, 3}, JR_RSZ[JR_NRT] = {60, 85, 70, 50, 127, 28, 42, 29},
                      JR_RDP[JR_NRT] = {70, 60, 45, 20, 40, 85, 55, 60};   /* (PLATE II: fx.c rev_plate, a prototype) */
+#endif
 static uint8_t jr_caught, jr_fpos[4] = {0xFF, 0xFF, 0xFF, 0xFF};   /* the faders that took over the ADSR; where they stand */
 static uint16_t jr_caught_of = 0xFFFF;                           /* .. for this patch (another one: none) */
 #ifndef JR_SEQ_FN                       /* (0.7.9, JJ) SEQ does nothing for now, on every synth, its light off: what it did is
@@ -1996,6 +2007,10 @@ static int jr_poll(uint32_t *kb, uint32_t *home, uint32_t *pressed, int32_t *lr)
     jr_glide_run();                                     /* (the knobs' values on their way) */
     ypn_poll();                                         /* (0.5: the switches: glide, let go when edited) */
     jr_rot_wheel();
+#if JR_REV_ONE
+    if (song.g[G_RTYPE] != JR_RTG[0])                   /* (a keyboard or a project with a type of before: the plate, */
+        song.g[G_RTYPE] = JR_RTG[0], song.g[G_RSIZE] = JR_RSZ[0], song.g[G_RDAMP] = JR_RDP[0];   /* its own length) */
+#endif
     jr_knobs();
     return 1;
 }

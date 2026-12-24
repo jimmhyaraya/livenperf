@@ -1202,7 +1202,7 @@ int main(void)
                 song.g[G_RTYPE] = JR_RTG[r], song.g[G_RDAMP] = JR_RDP[r], song.g[G_RSIZE] = (int16_t)sz;
                 nb += jr_rtype() != r;
             }
-        CK(nb == 0, "REV TYPE keeps its name at every REV TIME (8 types x 128 sizes):");
+        CK(nb == 0, "REV TYPE keeps its name at every REV TIME (every type x 128 sizes):");
     }
     printf("yei quiet: %s (%d FAIL)\n", bad ? "FAILED" : "all ok", bad);
     return bad != 0;
