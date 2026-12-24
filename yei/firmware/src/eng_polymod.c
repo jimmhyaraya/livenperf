@@ -225,6 +225,21 @@ static const uint8_t POLYMOD_FE[NELEM(POLYMOD_PRESETS)][5] = {
     {0, 80, 60, 30, 0},        /* PULSE BASS */
     {0, 84, 64, 50, 0},        /* WAH CHORD */
 };
+/* (0.7.6, QA Y75-3) a sound of before (PRO_PMDST 0: one route and one amount) as the original's panel has it: the
+ * route's destinations lit and the two amounts, FILT ENV's and OSC B's, each on its knob. The same sound (the 24 own
+ * presets rendered both ways: the same bytes); done when a pad of POLY-MOD's or one of the two knobs is first touched,
+ * not at a load: ROUT set from outside still works on a sound not touched. v[3]: PRO_PMB, P_E4, PRO_PMDST; 0: it is of the new kind already */
+static int pro_newform(const int16_t *p, int16_t *v)
+{
+    static const uint8_t R[6] = {1, 1, 2, 2, 4, 5};    /* PRO_R_EA BA EPW BPW BFL ALL: bit 0 FREQ A, 1 PW A, 2 FILTER */
+    int32_t rt = p[P_E5], amt = p[P_E4];
+    if (p[PRO_PMDST])
+        return 0;
+    v[0] = (int16_t)(rt == PRO_R_EA || rt == PRO_R_EPW ? 0 : amt);
+    v[1] = (int16_t)(rt == PRO_R_BA || rt == PRO_R_BPW || rt == PRO_R_BFL ? 0 : amt);
+    v[2] = (int16_t)((amt ? R[(uint32_t)rt % 6u] : 0) | 8);
+    return 1;
+}
 static void polymod_preset_x(int16_t *p, uint32_t pi)
 {
     uint32_t i;

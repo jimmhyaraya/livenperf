@@ -47,13 +47,13 @@ static uint32_t yf_dst(const track_t *t)            /* bit 0 FREQ A, 1 PW A, 2 F
 }
 static void yf_new(track_t *t)
 {
-    int32_t rt = t->p[P_E5], amt = t->p[P_E4], d = (int32_t)yf_dst(t);
-    if (t->p[PRO_PMDST])
+    int16_t v[3];
+    if (!pro_newform(t->p, v))                          /* (eng_polymod.c: the one conversion, a factory load's too) */
         return;
-    yei_put(t, PRO_PMB, rt == PMR_EA || rt == PMR_EPW ? 0 : amt);
-    if (rt == PMR_BA || rt == PMR_BPW || rt == PMR_BFL)
-        yei_put(t, P_E4, 0);
-    yei_put(t, PRO_PMDST, d | 8);
+    yei_put(t, PRO_PMB, v[0]);
+    if (v[1] != t->p[P_E4])
+        yei_put(t, P_E4, v[1]);
+    yei_put(t, PRO_PMDST, v[2]);
 }
 /* B's KEYBOARD switch (je_pro.c: PRO_FRQA's bit 6, the other way in LO FREQ, so a sound of before is as it was) */
 static int yf_bkbd(const track_t *t) { return (t->p[P_E1] & 3) == 3 ? (t->p[PRO_FRQA] & 64) != 0 : !(t->p[PRO_FRQA] & 64); }

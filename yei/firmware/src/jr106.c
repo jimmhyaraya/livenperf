@@ -623,8 +623,14 @@ static void jr_turn(uint32_t j, int32_t s)
                 jr_put(t, PRO_FAP, c > 127 ? c - 127 : 0);
             jr_glide(t, PM_FATK, c > 127 ? 127 : c);
         }
-        else if (k->param < P_COUNT)
+        else if (k->param < P_COUNT) {
+            if ((k->param == P_E4 || k->param == PRO_PMB) && eng_idx(t->eng_req) == ENGI_POLYMOD) {
+                int16_t v[3];                           /* (0.7.6, QA Y75-3) a saved sound of before: POLY-MOD's two */
+                if (pro_newform(t->p, v))               /* amounts on their knobs before one turns (yei_panels_five.c */
+                    jr_put(t, PRO_PMB, v[0]), jr_put(t, P_E4, v[1]), jr_put(t, PRO_PMDST, v[2]);   /* yf_new) */
+            }
             jr_step(t, k->param, s, j, k->show);
+        }
         else if (k->param >= YEI_K_OWN && k->param < YEI_K_OWN + 16u && jr_pn() && jr_pn()->kturn)
         {                                               /* (JJ: WHEEL-MOD's MIX took many turns: a panel's own knob over a
                                                          * wide value turns as the others do, faster when turned fast) */

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Next 
+- (0.7.6) J-PRO, its own sounds: POLY-MOD's FILT ENV and OSC B knobs act from the first turn (OSC B did nothing until a POLY-MOD pad had been pressed, and that pad then dropped what had been turned; QA Y75-3). The sound is the same until a knob moves.
 - (0.7.6) J-PRO: Random Arpeggiator at the others' level (half a dB up; QA Y75-2).
 - (0.7.6) TUNE on the panels' knob pages turns faster when turned fast, as the other knobs (J-106, J-MINI, J-FISA, J-B3, J-DX7; QA Y70-36).
 - (0.7.5) MENU > BEND: the number on the screen follows the value at once (it changed, and the row kept showing the old one until another row was chosen; JJ, QA Y75-1).
