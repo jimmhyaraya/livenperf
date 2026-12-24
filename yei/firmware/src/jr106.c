@@ -2372,9 +2372,9 @@ static int32_t jr_draw_fbank(uint16_t bg)              /* -> the pill's left */
 #define JR_LIM_HOLD 1000u
 #define JR_LIM_X 56                    /* in the footer's first row, between KNOBS and the preset's EDITED / 106 */
 #define JR_LIM_W 64
-#define JR_LIMC_X 80                   /* (0.7) .. on the PADS page's thin footer: after the page's name */
+#define JR_LIMC_X 84                   /* (0.7) .. on the PADS page's thin footer: after the page's name */
 #define JR_LIMC_Y (11 - (int32_t)AF_S_CAP_Y)
-#define JR_LIMC_W 56                   /* ("LIM 26.9" whole: 18 + 5 + 31, up to FADERS at 136 with the ENV pill) */
+#define JR_LIMC_W 52                   /* ("LIM 26.9" whole: 18 + 2 + 31 (QA Y79-4: clear of PADS 1), up to FADERS at 136 with the ENV pill) */
 static struct { uint32_t t, hold; uint16_t db, pk, drawn; } jr_lm;   /* the number shown (tenths of a dB), the peak since t */
 static uint32_t jr_lim_db10(uint32_t e)                 /* 20 log10(e / LIM_T) in tenths, rounded (integers: log2 by squares) */
 {
@@ -2418,7 +2418,7 @@ static void jr_lim_text(int32_t x, int32_t y, uint16_t bg)   /* "LIM 2.4" on the
         uint32_t n = str_len(b);
         b[n] = '.', b[n + 1u] = (char)('0' + d % 10u), b[n + 2u] = 0;
     }
-    x = cv_text(x, y, &AF_S, "LIM", ux_mix(bg, JR_WHITE, 65)) + 5;
+    x = cv_text(x, y, &AF_S, "LIM", ux_mix(bg, JR_WHITE, 65)) + (jr_cmp() ? 2 : 5);
     cv_text(x, y + AF_S.asc - AF_M.asc, &AF_M, b, c);   /* (a size up, on LIM's baseline) */
     jr_lm.drawn = (uint16_t)d;
 }
@@ -2836,8 +2836,35 @@ static int jr_wave(int32_t x, int32_t y, const char *s)
         cv_rect(x + 19, y, 2, 11, JR_WHITE);
     return 1;
 }
+/* (QA Y79-4) a row of 8 labels (one line of them), each over its pad's middle, moved off it only as far as its neighbour
+ * asks: 3 px between two inks at least (FRQ FRQ), the row inside the screen */
+#define JR_LAB_GAP 3
+static void jr_lab_row(const aafont_t *f, int32_t y, char s[8][12])
+{
+    int32_t x[8], w[8], o[8], b[4], p, e;
+    for (p = 0; p < 8; p++) {
+        w[p] = o[p] = 0;
+        if (s[p][0]) {
+            text_ink(f, s[p], b);
+            w[p] = b[2] - b[0], o[p] = b[0];
+        }
+        x[p] = p * 30 + HALF_UP(30 - w[p]);
+    }
+    for (p = 0, e = -JR_LAB_GAP; p < 8; p++)            /* to the right, as the one before asks .. */
+        if (w[p]) {
+            x[p] = x[p] < e + JR_LAB_GAP ? e + JR_LAB_GAP : x[p];
+            e = x[p] + w[p];
+        }
+    for (p = 7, e = 240 + JR_LAB_GAP; p >= 0; p--)      /* .. and back from the edge */
+        if (w[p]) {
+            x[p] = x[p] + w[p] > e - JR_LAB_GAP ? e - JR_LAB_GAP - w[p] : x[p];
+            e = x[p];
+            cv_text(x[p] - o[p], y, f, s[p], JR_WHITE);
+        }
+}
 static void jr_center_pads(const yei_panel_t *pn)
 {
+    char ls[2][2][8][12];                               /* (the knob-sized page's labels: row, line, pad) */
     uint32_t p, lit, c;
     int32_t cm = jr_cmp(), top = cm ? JR_PADS_TOP : 24, pitch = cm ? JR_PADS_PITCH : 43, sq = cm ? 24 : 18;
     int32_t sx = (30 - sq) / 2, big = cm;
@@ -2869,6 +2896,8 @@ static void jr_center_pads(const yei_panel_t *pn)
                 big = big && (p % 8u == 7u ? w[p][ln] <= 30 : (w[p][ln] + w[p + 1u][ln] + 1) / 2 <= 29) &&
                       (p % 8u || w[p][ln] <= 30);
     }
+    for (p = 0; p < 32u; p++)
+        ls[p / 16u][p / 8u % 2u][p % 8u][0] = 0;
     for (p = 0; p < 16u; p++) {
         const yei_pad_t *pd = jr_pad_def(pn, p);     /* (pad 16: the framework's TAP) */
         const char *s = pd->lab ? pd->lab : pd->name, *sl = s && p < 15u ? jr_pad_opt(pn, pd, p) : 0;
@@ -2900,11 +2929,9 @@ static void jr_center_pads(const yei_panel_t *pn)
         if (cm && jr_wave(x + 5, y + 28, b))            /* (a wave: drawn, as on the panel) */
             continue;
         if (cm) {
-            const aafont_t *lf = big ? &AF_M : &AF_S;
-            int32_t cy = big ? (int32_t)AF_M_CAP_Y : (int32_t)AF_S_CAP_Y, bx = big && p % 8u && p % 8u != 7u ? 8 : 0;
-            cv_text_in(x - bx, y + 27 - cy, 30 + 2 * bx, lf, b, JR_WHITE, JR_BLACK);
+            str_cpy(ls[p / 8u][0][p % 8u], b, 12);
             if (sp >= 0)
-                cv_text_in(x - bx, y + 39 - cy, 30 + 2 * bx, lf, b + sp + 1, JR_WHITE, JR_BLACK);
+                str_cpy(ls[p / 8u][1][p % 8u], b + sp + 1, 12);
             continue;
         }
         y += 20 - (int32_t)AF_S_CAP_Y;                  /* (the capitals 2 px under the square) */
@@ -2912,6 +2939,9 @@ static void jr_center_pads(const yei_panel_t *pn)
         if (sp >= 0)
             cv_text_in(x, y + 10, 30, &AF_S, b + sp + 1, RGB(216, 216, 216), JR_BLACK);
     }
+    for (p = 0; cm && p < 4u; p++)                      /* (.. each line of each row at once: jr_lab_row) */
+        jr_lab_row(big ? &AF_M : &AF_S, top + (int32_t)(p / 2u) * pitch + 27 + (int32_t)(p % 2u) * 12 -
+                   (big ? (int32_t)AF_M_CAP_Y : (int32_t)AF_S_CAP_Y), ls[p / 2u][p % 2u]);
     if (pn->psec) {                                     /* (0.7, UX) the sections' names over their pads, a line under each */
         const yei_psec_t *e;
         for (e = pn->psec; e->name; e++)
