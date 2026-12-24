@@ -1,58 +1,59 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=c9da82d5";
-import { Store } from "./store.js?v=c9da82d5";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0, patNext as patNext0, setPatNext as setPatNext0 } from "./format.js?v=c9da82d5";
+import { STR } from "./i18n.js?v=7a06d254";
+import { Store } from "./store.js?v=7a06d254";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0, patNext as patNext0, setPatNext as setPatNext0 } from "./format.js?v=7a06d254";
 const songFw = (m) => (songLayOf(m).v >= 5 ? "2.0" : "1.4.1");
-import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=c9da82d5";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=c9da82d5";
-import { encode5, decodeSong, songUnpack, songUnpack4, song5to4, emptyPlace, defaultDrums, SONG_LAY } from "./format.js?v=c9da82d5";   // (2.0: the v5 song)
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=c9da82d5";
-import * as PT from "./transport.js?v=c9da82d5";
-import { playPanel } from "./play.js?v=c9da82d5";
-import { J106_LAW } from "./gr-j106.js?v=c9da82d5";
+import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=7a06d254";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=7a06d254";
+import { encode5, decodeSong, songUnpack, songUnpack4, song5to4, emptyPlace, defaultDrums, SONG_LAY } from "./format.js?v=7a06d254";   // (2.0: the v5 song)
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=7a06d254";
+import * as PT from "./transport.js?v=7a06d254";
+import { playPanel } from "./play.js?v=7a06d254";
+import { J106_LAW } from "./gr-j106.js?v=7a06d254";
 let GR = null;                                          // (2.0) graphs.js, loaded (import()) when a sound is opened for editing
-import * as PG from "./patgrid.js?v=c9da82d5";
-import * as BK from "./backup.js?v=c9da82d5";
-import { KITS, kitSlots, kitLabel, isUserKit, kitList, kitNm, GM_AS } from "./kits.js?v=c9da82d5";
-import { USER_KINDS } from "./soundfile.js?v=c9da82d5";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, withoutNewer, newerLost, uLabel, mapByCount, upName, fit26, engineLabel, engineIndex, engineChoices, RETIRED, userNow, usersGone, NEAR_CHIP, NEAR_OPS4, is26u, is27u, hasOwn, cutP, recsFor, engineAt, oldName, ALIAS, presetChoices, OWN } from "./soundfile.js?v=c9da82d5";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P, crc32, DeviceError } from "./proto.js?v=c9da82d5";
-import * as EX from "./examples.js?v=c9da82d5";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=c9da82d5";
-import { FM6 } from "./fm6.js?v=c9da82d5";
-import * as JP from "./jpro27.js?v=c9da82d5";
-import { conv27, placeVoices, sameVoice, farName } from "./conv27.js?v=c9da82d5";
-import { parseJuno, junoParams, junoLabel } from "./juno.js?v=c9da82d5";
+import * as PG from "./patgrid.js?v=7a06d254";
+import * as BK from "./backup.js?v=7a06d254";
+import { KITS, kitSlots, kitLabel, isUserKit, kitList, kitNm, GM_AS } from "./kits.js?v=7a06d254";
+import { USER_KINDS } from "./soundfile.js?v=7a06d254";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, withoutNewer, newerLost, uLabel, mapByCount, upName, fit26, engineLabel, engineIndex, engineChoices, RETIRED, userNow, usersGone, NEAR_CHIP, NEAR_OPS4, is26u, is27u, hasOwn, cutP, recsFor, engineAt, oldName, ALIAS, presetChoices, OWN } from "./soundfile.js?v=7a06d254";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P, crc32, DeviceError } from "./proto.js?v=7a06d254";
+import * as EX from "./examples.js?v=7a06d254";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=7a06d254";
+import { FM6 } from "./fm6.js?v=7a06d254";
+import * as JP from "./jpro27.js?v=7a06d254";
+import { conv27, placeVoices, sameVoice, farName } from "./conv27.js?v=7a06d254";
+import { parseJuno, junoParams, junoLabel } from "./juno.js?v=7a06d254";
 const SMP_SLOTS = SMP_P.SLOTS;
 const P_FTYPE = 58;                 // (ANALOG's filter TYPE)
 const P_TRANS = 28;                 // (the sound's TRANS, semitones; core.h P_TRANS)
-import { SoundEditor, groupsFor } from "./sound.js?v=c9da82d5";
-import * as VZ from "./viz.js?v=c9da82d5";
-import { libWrap } from "./libpanel.js?v=c9da82d5";
-import { fullLabel, tabLabel, KCOL } from "./labels.js?v=c9da82d5";
-import { KINDS, PRESET_KIND, kindOfPreset } from "./kinds.js?v=c9da82d5";
-import { Community, NOTES_MAX } from "./community.js?v=c9da82d5";
-import { COMMUNITY } from "./community-config.js?v=c9da82d5";
-import * as GL from "./glo.js?v=c9da82d5";
-import { helpIcon, helpClose } from "./help.js?v=c9da82d5";
-import { DEV_STR } from "./i18n-device.js?v=c9da82d5";
+import { SoundEditor, groupsFor } from "./sound.js?v=7a06d254";
+import * as VZ from "./viz.js?v=7a06d254";
+import { libWrap } from "./libpanel.js?v=7a06d254";
+import { fullLabel, tabLabel, KCOL } from "./labels.js?v=7a06d254";
+import { sayer, panelName } from "./say27.js?v=7a06d254";
+import { KINDS, PRESET_KIND, kindOfPreset } from "./kinds.js?v=7a06d254";
+import { Community, NOTES_MAX } from "./community.js?v=7a06d254";
+import { COMMUNITY } from "./community-config.js?v=7a06d254";
+import * as GL from "./glo.js?v=7a06d254";
+import { helpIcon, helpClose } from "./help.js?v=7a06d254";
+import { DEV_STR } from "./i18n-device.js?v=7a06d254";
 for (const k of Object.keys(DEV_STR)) Object.assign(STR[k], DEV_STR[k]);   // (the Device tab's words, kept apart)
-import { PED_STR } from "./i18n-pedals.js?v=c9da82d5";
+import { PED_STR } from "./i18n-pedals.js?v=7a06d254";
 for (const k of Object.keys(PED_STR)) Object.assign(STR[k], PED_STR[k]);   // (the words of Pedals, Grooves, Patterns, Backup, the top bar: kept apart)
-import { SETLIB_STR } from "./i18n-setlib.js?v=c9da82d5";
+import { SETLIB_STR } from "./i18n-setlib.js?v=7a06d254";
 for (const k of Object.keys(SETLIB_STR)) Object.assign(STR[k], SETLIB_STR[k]);   // (the help words of Set & songs, Library and Community, kept apart)
-import { SND_STR } from "./i18n-sounds.js?v=c9da82d5";
-import { ENG26_STR } from "./i18n-eng26.js?v=c9da82d5";
-import { helpOn as hOn, helpIcon as hIcon } from "./help.js?v=c9da82d5";
+import { SND_STR } from "./i18n-sounds.js?v=7a06d254";
+import { ENG26_STR } from "./i18n-eng26.js?v=7a06d254";
+import { helpOn as hOn, helpIcon as hIcon } from "./help.js?v=7a06d254";
 for (const k of Object.keys(SND_STR)) Object.assign(STR[k], SND_STR[k], ENG26_STR[k]);   // (the Sounds tab's and the sound editor's help words, kept apart)
-import { KIT_STR } from "./i18n-kits.js?v=c9da82d5";
-import { kitsPage } from "./kitspage.js?v=c9da82d5";
-import { LANG_STR } from "./i18n-lang.js?v=c9da82d5";
-import { langCard } from "./langcard.js?v=c9da82d5";
+import { KIT_STR } from "./i18n-kits.js?v=7a06d254";
+import { kitsPage } from "./kitspage.js?v=7a06d254";
+import { LANG_STR } from "./i18n-lang.js?v=7a06d254";
+import { langCard } from "./langcard.js?v=7a06d254";
 for (const k of Object.keys(KIT_STR)) Object.assign(STR[k], KIT_STR[k], LANG_STR[k]);   // (the user drum kits' page, kept apart)
 
-export const EDITOR_VERSION = "0.40.3";
+export const EDITOR_VERSION = "0.40.4";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -1964,11 +1965,11 @@ function soundEditor(s) {
       }))), id)];
     }
     const v = d.p[id], full = id >= 54 && id <= 56 && q.label.trim().toUpperCase() === "INS" ? "INS " + "ABC"[id - 54] : fullLabel(q.label, scc, lang), tip = (el) => { el.title = q.label.trim(); return cellHelp(el, id); };   // (2.0: plain words; the "?" in its corner says what it does: help.sed.*)
-    if (q.fmt === 8 && q.names.length) return tip(selCell(full, q.names.map((n, i) => [q.min + i, n]), v, (x) => { d.p[id] = x; live(id, x); redrawViz(sed); }));
+    if (q.fmt === 8 && q.names.length) { const nm = d.kind === 1 && is27u(st.info) ? panelName(eName, id, scc) : null, el = tip(selCell(nm || full, q.names.map((n, i) => [q.min + i, n]), v, (x) => { d.p[id] = x; live(id, x); redrawViz(sed); })); if (nm && el.dataset.help) el.dataset.hname = nm; return el; }
     const text = eName === "J-DX7" && id === st.info.pe0 + 7 && GR ? (x) => GR.voiceName(x, gdata()) : undefined;   // (its voice by its name)
-    if (jp) {                                              // (what the unit says: its panel's 0.0 .. 10, or its common pages' ms, Hz, %. Not the INSERT's three, which its TYPE names, nor the times in notes of ENV SYNC)
-      const on = JP.ONPANEL[id], say = on ? (x) => JP.panelText(q, x) : (id >= 54 && id <= 56) || (d.p[59] && [1, 2, 4].includes(id)) || JP.unitText(q, v) === null ? undefined : (x) => JP.unitText(q, x);
-      const el = tip(VZ.knob({ ...q, text: say, label: on || full, short: q.label, orig: sed.snap && sed.snap.p ? sed.snap.p[id] : undefined }, v, (x) => { d.p[id] = x; live(id, x); redrawViz(sed); })); el.classList.remove("vc-txt"); return el;
+    if (d.kind === 1 && is27u(st.info)) {                  // (what the unit says: its panel's 0.0 .. 10, or its common pages' ms, Hz, %; js/say27.js)
+      const nm = panelName(eName, id, scc), el = tip(VZ.knob({ ...q, text: text || sayer(eName, id, q, d.p, st.info.pe0) || undefined, label: nm || full, short: q.label, orig: sed.snap && sed.snap.p ? sed.snap.p[id] : undefined }, v, (x) => { d.p[id] = x; live(id, x); redrawViz(sed); }));
+      if (!text) el.classList.remove("vc-txt"); if (nm && el.dataset.help) el.dataset.hname = nm; return el;
     }
     return tip(VZ.knob({ ...q, text, label: full, short: q.label, orig: sed.snap && sed.snap.p ? sed.snap.p[id] : undefined }, v, (x) => { d.p[id] = x; live(id, x); redrawViz(sed); }));   // (0.19: knobs, the pictures follow them)
   };

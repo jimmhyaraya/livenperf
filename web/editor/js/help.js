@@ -113,7 +113,8 @@ export function helpIcon(id, { h, T, name, side } = {}) {
 //   mode "focus": the keyboard only (a card in a list of 140: a hover text on each would be in the way; the list's "?" explains them).
 let tr = null, hostEl = null, tHost = 0, viaKey = false, hostsWired = false;
 const hostOf = (t) => (t && t.closest ? t.closest("[data-help]") : null);
-const hostText = (h) => (tr ? tr("help." + h.dataset.help) : "");
+// (data-hname: the control's name where it is not the one the text begins with)
+const hostText = (h) => { const t = tr ? tr("help." + h.dataset.help) : ""; return h.dataset.hname ? t.replace(/^[^:.]{1,24}(?=: )/, h.dataset.hname) : t; };
 function wireHosts() {
   if (hostsWired) return; hostsWired = true;
   document.addEventListener("pointermove", (e) => {

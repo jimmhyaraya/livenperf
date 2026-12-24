@@ -324,7 +324,7 @@ body.editing .sed .vc, body.editing .sed fieldset.pg .ctls > label.f { min-heigh
 .sed .sedstrip .scells > .vc, .sed .sedstrip .scells > label.f { flex: 0 0 auto; width: 84px; min-height: 40px; padding: 2px 5px; gap: 1px; border-radius: 6px; }
 .sed .sedstrip .vcval, .sed .sedstrip .scells > label.f select { font: 16px/1.1 LNP, ui-monospace, monospace; }
 .sed .sedstrip .vcbar { height: 3px; }
-.sed .sedstrip .vclab { font-size: 16px; }
+.sed .sedstrip .vclab { font-size: 16px; white-space: normal; line-height: 1.05; }
 .kbfold { margin: 0 0 4px; }
 /* 1280x800 without scrolling: tighter frame, the footer steps aside, back button on the name's line */
 body.editing .foot { display: none; }
