@@ -215,6 +215,17 @@ static void loaded(void)
     CHK(t->p[P_X5] == 10 && t->p[P_X6] == 44 && !t->p[P_E4] && !t->p[P_E3], "one of before into a part: the original's kind (%d %d %d %d)",
         t->p[P_X5], t->p[P_X6], t->p[P_E4], t->p[P_E3]);
 }
+/* (2.8, QA S28-01) an oscillator with none of its waves lit is not heard: with POLY MOD's old kind gone (PRO_NO_ROUT) the
+ * engine read the kind as a constant and lost the two marks beside it (PRO_PMDST's bits 4 and 5) */
+static void unlit(void)
+{
+    static const set_t on[] = {{P_X5, 8}, END}, offa[] = {{P_X5, 8 | 16}, END}, off[] = {{P_X5, 8 | 16 | 32}, END};
+    uint32_t i, n0 = 0, n1 = 0, n2 = 0;
+    play(A, on), play(B, offa), play(C, off);
+    for (i = 0; i < N; i++)
+        n0 += A[i] != 0, n1 += B[i] != A[i], n2 += C[i] != 0;
+    CHK(n0 > N / 2 && n1 > N / 2 && !n2, "no wave lit: A's alone changes the sound (%u of %u samples), A's and B's is silence (%u samples not 0; lit: %u)", n1, (unsigned)N, n2, n0);
+}
 static void switches(void)
 {
     uint32_t rt, wb, bad = 0, bad2 = 0, bad3 = 0;
@@ -495,6 +506,7 @@ int main(void)
     wheelmod();
     vib();
     switches();
+    unlit();
     glides();
     yei074();
     noises();
