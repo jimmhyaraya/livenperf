@@ -641,6 +641,7 @@ static void jr_turn(uint32_t j, int32_t s)
         return;
     case YEI_K_REVTYPE: {                               /* REV TYPE: ROOM HALL SPRING, size and damping fixed */
         int32_t r = clamp(jr_rtype() + (s > 0 ? 1 : -1), 0, JR_NRT - 1);
+        if (r == jr_rtype()) return;                    /* no other type that way (or one type only): REV TIME stays */
         song.g[G_RTYPE] = JR_RTG[r];
         song.g[G_RSIZE] = JR_RSZ[r];
         song.g[G_RDAMP] = JR_RDP[r];
@@ -731,7 +732,7 @@ static int32_t jr_kshow(uint32_t j, char *n, char *v)
         return (song.g[G_BPM] - 40) / 2;
     case YEI_K_REVTYPE:
         str_cpy(v, JR_RTN[jr_rtype()], 24);
-        return jr_rtype() * 100 / (JR_NRT - 1);
+        return JR_NRT > 1 ? jr_rtype() * 100 / (JR_NRT > 1 ? JR_NRT - 1 : 1) : 0;
     case YEI_K_DLYTYPE: case YEI_K_DLYTIME: case YEI_K_REVTIME: case YEI_K_TUNE:
         id = k->param == YEI_K_REVTIME ? G_RSIZE : k->param == YEI_K_DLYTYPE ? G_JDTYPE : k->param == YEI_K_DLYTIME ? G_JDTIME : G_TUNE;
         d = &GP[id];
@@ -784,8 +785,7 @@ static int32_t jr_kshow(uint32_t j, char *n, char *v)
 /* the 8 knobs: K1 (the HAL's virtual MASTER pot, free while the Jr-106 is active) and K2..K8 by their roles */
 /* (0.7.9, JJ) J-B3 and J-FISA: the mod wheel is the rotary's lever: down OFF, the middle SLOW, up FAST, a third of its
  * travel each with a margin between them. It sets the rotary only when it crosses into another third (a sound loaded
- * with FAST and the wheel down stays FAST until the wheel is moved up a third); the ROT pad still works: the last one
- * moved leads. The wheel makes no vibrato there (voice.c VO_ROT_WHEEL) */
+ * with FAST and the wheel down stays FAST until the wheel is moved up a third); there is no ROT pad. The wheel makes no vibrato there (voice.c VO_ROT_WHEEL) */
 static void jr_rot_wheel(void)
 {
     static const char *const ROT[3] = {"OFF", "SLOW", "FAST"};
