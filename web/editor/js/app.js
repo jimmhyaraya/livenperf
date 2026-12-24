@@ -52,6 +52,7 @@ import { kitsPage } from "./kitspage.js";
 import { LANG_STR } from "./i18n-lang.js";
 import { langCard } from "./langcard.js";
 import { YE_STR } from "./i18n-ye.js";
+import * as PASS from "./passport.js";
 for (const k of Object.keys(KIT_STR)) Object.assign(STR[k], KIT_STR[k], LANG_STR[k], YE_STR[k]);   // (the user drum kits' page, kept apart)
 
 export const EDITOR_VERSION = "0.41.0";
@@ -2592,15 +2593,16 @@ async function buildSounds(list) {
       if (x.attach.length) x.needs = x.needs.filter((n) => !x.attach.some((a) => a.from === n || (a.type === "fm6" && n === "FM6 bank")));
       out.push(x);
     }
-    return { f: soundFile(out, st.info || { engines: [], pcount: list[0].np, pe0: list[0].np - 8 }), out };
+    const file = (f) => { f.sounds.forEach((x, i) => { const y = out[i].kind === 1 && PASS.get(PASS.lnpKey(x.engine, [...x.p, ...(x.x || [])])); if (y) x.ye = y; }); return f; };   // (what it was on the Yei Edition goes with it)
+    return { f: file(soundFile(out, st.info || { engines: [], pcount: list[0].np, pe0: list[0].np - 8 })), out };
 }
 function exportSounds(list, name) {
   if (list.some(newerU)) return;
   sq(async () => {
     const { f, out } = await buildSounds(list);
     download(JSON.stringify(f, null, 1), `${fileSafe(name)}.lnpsound`, "application/json");
-    const needs = [...new Set(out.flatMap((d) => d.needs))], took = out.flatMap((d) => d.attach.map((a) => a.from));
-    say(T("exportOk", { n: out.length }) + (took.length ? " " + T("exportTook", { list: took.join(", ") }) : "") + (needs.length ? " " + T("exportNeeds", { list: needs.join(", ") }) : ""), needs.length ? "warn" : "ok");
+    const needs = [...new Set(out.flatMap((d) => d.needs))], took = out.flatMap((d) => d.attach.map((a) => a.from)), stay = [...new Set(out.map(engOf).filter((e) => !/^J-/.test(e)))];
+    say(T("exportOk", { n: out.length }) + (took.length ? " " + T("exportTook", { list: took.join(", ") }) : "") + (needs.length ? " " + T("exportNeeds", { list: needs.join(", ") }) : "") + (is27u(st.info) && stay.length ? " " + T("yeStays", { list: stay.join(", ") }) : ""), needs.length ? "warn" : "ok");
   });
 }
 const songSoundOut = (s, k) => ({ name: s.snd[k].name, kind: s.snd[k].kind, engine: s.snd[k].engine, np: s.np || (st.info && st.info.pcount) || 72,
@@ -2902,6 +2904,7 @@ async function importToUsers(f) {
   let synth = synth0; try { synth = await convFit(synth0, extra); } catch (e) { sayErr(e); return; }
   const slots = freeUsers(synth.length);
   if (slots.length < synth.length) extra.push(T("importFull", { n: synth.length - slots.length }));
+  if (synth.some((d) => d.ye)) { const YP = await import("./yepage.js" + new URL(import.meta.url).search); synth.forEach((d) => { const t = YP.cameFromYe(T, d); if (t) extra.push(`${d.name}: ${t}`); }); }
   if (!slots.length) { say(importNotes(r, extra).join(" "), "warn"); return; }
   const take = synth.slice(0, slots.length), conv = convSaid(take);
   if (!confirm(T("toUserQ", { n: slots.length, list: slots.map((i) => i + 1).join(", ") }) + (conv ? "\n\n" + conv : ""))) return;
@@ -2911,7 +2914,7 @@ async function importToUsers(f) {
   slots.forEach((i, j) => { const d = take[j]; recs2[i] = { engine: d.engine, np: st.info.pcount, name: upName(d.name), p: d.p.slice(), seq: d.seq, kind: USER_KINDS.indexOf(d.cat) + 1 }; });
   const w = importNotes(r, extra);
   if (!(await writeUsers(recs2, "importUserOk", { n: slots.length }))) { if (back) { try { await back(); await readUsers(); } catch (e) { console.error(e); } } }
-  else if (w.length) say(T("importUserOk", { n: slots.length }) + " " + w.join(" "), "warn");
+  else { take.forEach((d) => { if (d.ye) PASS.put(PASS.lnpKey(d.engineName, d.p), d.ye); }); if (w.length) say(T("importUserOk", { n: slots.length }) + " " + w.join(" "), "warn"); }
 }
 // a factory preset's values (np, and its engine's own on 2.6), read from the unit: a track borrowed, put back. On 2.6 a SAMPLE whose set
 // is not there plays as another engine: those are not its values
@@ -3525,7 +3528,9 @@ async function uEditSave(x) {
   const np = st.info.pcount, recs2 = users.recs.slice(), p = mapByCount(d.p, np, np);
   p[40] = r.p[40] | 0;                                   // (its own MUTE as it was: only off while edited)
   recs2[i] = { ...r, engine: d.engine, np, name: upName(d.name || r.name), p };
-  return await writeUsers(recs2, "uEdOk", { u: uLabel(i), name: recs2[i].name });
+  const was = PASS.get(PASS.lnpKey(st.info.engines[r.engine], r.p)), w = await writeUsers(recs2, "uEdOk", { u: uLabel(i), name: recs2[i].name });
+  if (w && was && r.engine === d.engine) PASS.put(PASS.lnpKey(st.info.engines[d.engine], p), was);
+  return w;
 }
 // (P1 redesign) stars (kept in this browser, not on the unit) and the list / cards view of the sound lists
 const starsKey = "lnp.editor.stars", viewKey = "lnp.editor.sndview";

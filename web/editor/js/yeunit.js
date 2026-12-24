@@ -135,7 +135,7 @@ export class YeUnit {
   // what differs from what the track has goes to it
   async play(o) {
     if (o.voice && o.voice !== this.sentVoice) { const k = o.p[E7]; if (k >= OWN_VOICE) { const a = await this.ask(C.FM6_PUT, [0, this.t, ...bin(o.voice)], slow); if (a[2]) throw fail(2); this.sent = (await this.dump()).p; } this.sentVoice = o.voice; }
-    for (let i = 0; i < NP; i++) if (o.p[i] !== this.sent[i] && !(i === E7 && o.p[i] >= OWN_VOICE)) { this.sent[i] = await this.put1(i, o.p[i]); if (i === E7) this.sent = (await this.dump()).p; }
+    for (let i = 0; i < NP; i++) if (o.p[i] !== this.sent[i] && !(o.voice && i === E7 && o.p[i] >= OWN_VOICE)) { this.sent[i] = await this.put1(i, o.p[i]); if (o.voice && i === E7) this.sent = (await this.dump()).p; }
   }
   // the unit's 64 voices, to know one of them by its bytes
   async voiceNo(v) { if (!this.voices) { this.voices = []; for (let k = 0; k < 64; k++) { const a = await this.ask(C.FM6_GET, [2, k]); this.voices.push(a[2] ? "" : txt(Uint8Array.from(a.slice(3)))); } } const k = this.voices.indexOf(v); return k < 0 ? OWN_VOICE : k; }

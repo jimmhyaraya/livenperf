@@ -342,7 +342,7 @@ export function readSoundFile(f, info) {
     const attach = Array.isArray(x.attach) ? x.attach.filter((a) => a && (a.type === "sample" ? /^USR\d$/.test(a.from) : a.type === "fm6" && /^B\d+$/.test(a.from))
       && Number.isInteger(a.id) && a.id >= np - 8 && a.id < np && Number.isInteger(a.value) && typeof a.data === "string").map((a) => ({ ...a, id: a.id - np + np2 })) : [];
     sounds.push({ name: String(x.name || "").slice(0, 12), kind, cat: USER_KINDS.includes(x.cat) ? x.cat : "", engine, np: np2, p: p1, pat, seq, needs, attach,
-      engineName: kind === 2 ? "DRUM" : engineLabel(info, engine),
+      engineName: kind === 2 ? "DRUM" : engineLabel(info, engine), ...(kind === 1 && x.ye && typeof x.ye === "object" ? { ye: x.ye } : {}),   // (what it is on the Yei Edition: js/ye.js)
       ...(typeof x.credit === "string" && x.credit ? { credit: x.credit.slice(0, 200) } : {}), ...(typeof x.license === "string" && x.license ? { license: x.license.slice(0, 32) } : {}) });
   }
   if (f.from && f.from.board === 1 && !info.board && sounds.some((d) => d.kind === 1 && d.p[P_AT] !== P_AT_DEF && np2 > P_AT))

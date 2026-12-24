@@ -4,15 +4,28 @@
 // order, and the same sound editor as LIVEnPERF's (app.js soundEditor) over js/yeunit.js. Nothing is saved on the unit but by Save.
 import { YeUnit, YeSound, SYNTHS, FAV, NFAV, isYei, yeiVersion } from "./yeunit.js";
 import * as Y from "./ye.js";
+import * as PASS from "./passport.js";
 export { isYei, yeiVersion };
 
 const COLORS = { "J-106": "#ff6e14", "J-MINI": "#c98a4b", "J-PRO": "#f2c94c", "J-FISA": "#e05252", "J-C80": "#d0627f", "J-CZ1": "#00d2d2", "J-B3": "#ff8c1e", "J-8": "#ff5050", "J-OBX": "#9696ff", "J-DX7": "#50ffb4", "J-BEAT": "#ff2d8c", "J-FAV": "#e8e8ea" };
 // the notes of a sound that goes to the other edition (js/ye.js) that change how it sounds there; "waits" and "chord" move with it
 const QUIET = new Set(["near", "waits"]);
 
+const bare = (f) => { const { notes, ...x } = f; return x; };
+// what changes on the other side, in words
+export function yeWords(T) {
+  const why = (n) => { const k = "yeN_" + n.why; return `${n.what}: ${T(k) === k ? T("yeN_most") : T(k)}`; };
+  const heard = (notes) => { const seen = new Set(); return notes.filter((n) => !QUIET.has(n.why) && n.why !== "law0" && !seen.has(n.what) && seen.add(n.what)); };
+  const differ = (notes) => { const l = heard(notes); return l.length ? T("yeDiffer", { list: l.slice(0, 4).map(why).join("; ") + (l.length > 4 ? "…" : "") }) : ""; };
+  return { why, heard, differ };
+}
+// a file's sound opened on a LIVEnPERF: what it does not carry over, "" when it did not come from the Yei Edition
+export const cameFromYe = (T, d) => { if (!d.ye || d.ye.home !== "ye") return ""; const s = Y.synthOf(d.ye.engine); return s && d.ye.values ? yeWords(T).differ(Y.toLnp(s, d.ye.values).notes) : ""; };
+export const travels = (engine) => !!Y.SYNTHS[engine];
+
 // c: {h, T, sq, say, sayK, sayErr, render, download, fileSafe, editor(s), open(s), sed(), openDemo, busy(b)}
 export async function yePage(c, dev) {
-  const { h, T, sq, say, sayK, render } = c;
+  const { h, T, sq, say, sayK, render } = c, W = yeWords(T);
   const unit = await new YeUnit(dev).open(), se = await YeSound.make(unit, await c.openDemo());
   let synth = "J-PRO", find = "", inbox = [], moved = null;
   const song = { slot: "YE", used: true, np: 72, ref: null, pat: [[]] };
@@ -23,7 +36,7 @@ export async function yePage(c, dev) {
 
   const show = (d, at) => { d.at = at; synth = at != null && at >= FAV && at < FAV + NFAV ? "J-FAV" : se.info.engines[d.engine]; song.snd = [d]; return c.open(song, se); };
   // the preset on the unit and here. keep: it is what the unit plays now, maybe edited there
-  const open = (p, keep) => sq(async () => { if (!unit.opens(p)) { sayK(unit.synthAt(p) === "J-BEAT" ? "yeBeat" : "yeNoOpen", null, "warn"); return; } await show(await se.openPreset(p, keep), p); if (keep && c.sed()) c.sed().snap.name = c.sed().d.name; });
+  const open = (p, keep) => sq(async () => { if (!unit.opens(p)) { sayK(unit.synthAt(p) === "J-BEAT" ? "yeBeat" : "yeNoOpen", null, "warn"); return; } const d = await se.openPreset(p, keep); d.base.file = PASS.get(PASS.yeKey(d.base.r)); await show(d, p); if (keep && c.sed()) c.sed().snap.name = c.sed().d.name; });
   const pick = (p) => { if (!leave()) return; open(p); };
   function goSynth(s) {
     if (s === synth && c.sed()) return; find = ""; const l = unit.list(s).filter((p) => unit.opens(p));
@@ -36,16 +49,16 @@ export async function yePage(c, dev) {
     sq(async () => {
       const s = Y.SYNTHS[f.engine], base = unit.list(f.engine).find((p) => unit.opens(p)); await unit.read(base);
       const { notes, ...o } = Y.yeOfFile(f); if (s.voice) o.p[110] = o.voice ? await unit.voiceNo(o.voice) : 0;
-      const d = se.shown({ at: null, tail: null, ...o }); d.base.file = f; await unit.play(await se.record(d)); await show(d, null); said("yeBrought", f.name, notes);
+      let d = se.shown({ at: null, tail: null, ...o }); const file = f.ye && f.ye.home ? f : bare(Y.fileFromLnp({ ...f, p: [...f.p, ...f.x] })); const r = await se.record(d); await unit.play(r);
+      if (unit.sent.some((v, i) => v !== r.p[i] && !(s.voice && i === 110))) d = se.shown({ ...r, p: unit.sent.map((v, i) => (s.voice && i === 110 ? r.p[i] : v)) });   // (a value out of the unit's range: what it took)
+      d.base.file = file; await show(d, null); said("yeBrought", f.name, notes);
     });
   };
 
   // ---- what changes on the other side, in words
-  const why = (n) => { const k = "yeN_" + n.why; return `${n.what}: ${T(k) === k ? T("yeN_most") : T(k)}`; };
-  const heard = (notes) => { const seen = new Set(); return notes.filter((n) => !QUIET.has(n.why) && !(n.why === "law0") && !seen.has(n.what) && seen.add(n.what)); };
-  const said = (k, name, notes) => { const l = heard(notes); say(T(k, { name }) + " " + (l.length ? T("yeDiffer", { list: l.slice(0, 4).map(why).join("; ") + (l.length > 4 ? "…" : "") }) : T("yeSameVal")), l.length ? "warn" : "ok"); };
+  const { why, heard } = W, said = (k, name, notes) => { const t = W.differ(notes); say(T(k, { name }) + " " + (t || T("yeSameVal")), t ? "warn" : "ok"); };
   // the sound open, as LIVEnPERF's editor takes it
-  async function lnpFile(d) { const r = await se.record(d), f = Y.fileFromYe(r), back = d.base.file && d.base.file.ye && d.base.file.ye.home === "lnp" ? Y.lnpOfYe(r, d.base.file) : null; if (back) { f.p = back.p.slice(0, 72); f.x = back.p.slice(72); f.notes = back.notes; if (back.attach) f.attach = back.attach; } return f; }
+  async function lnpFile(d) { const r = await se.record(d), f = Y.fileFromYe(r), back = d.base.file && d.base.file.ye && d.base.file.ye.home === "lnp" ? Y.lnpOfYe(r, d.base.file) : null; if (back) { f.ye.made = back.p.slice(); f.p = back.p.slice(0, 72); f.x = back.p.slice(72); f.notes = back.notes; if (back.attach) f.attach = back.attach; } return f; }
   const give = (d) => sq(async () => { const { notes, ...f } = await lnpFile(d); c.download(JSON.stringify(Y.FILE([f]), null, 1), `${c.fileSafe(d.name)}.lnpsound`, "application/json"); said("yeGave", d.name, notes); });
 
   async function openFile(file) {
@@ -62,6 +75,7 @@ export async function yePage(c, dev) {
     if (p == null) p = freeFav(); if (p < 0) { sayK("yeFavFull", null, "err"); return; }
     d.name = name; const o = await se.record(d);
     try { await unit.write(p, o); } catch (e) { c.sayErr(e); return; }
+    if (d.base.file) PASS.put(PASS.yeKey(o), d.base.file);
     d.at = p; if (p >= FAV && p < FAV + NFAV) synth = "J-FAV"; x.snap = structuredClone(d); x.edited && x.edited.clear(); say(T("yeSaved", { name, at: label(p) }), "ok"); render();
   });
   const factory = (p) => { if (!confirm(T("yeFactoryQ", { name: unit.nameOf(p), f: unit.factory(p) }))) return; sq(async () => { await unit.reset(p); await show(await se.openPreset(p), p); sayK("yeFactoryOk", null, "ok"); }); };
