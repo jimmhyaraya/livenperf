@@ -119,6 +119,36 @@ class Medidor:
                     self.toca("ref", "%d notas, bateria" % n, 1, son, n=n)
         self.play(False)
 
+    def pantalla(self, cual):
+        """arriba del todo (STAGE) o en EDIT"""
+        for _ in range(4):
+            self.t.remote_button("HOME")
+            self.t.wait(120)
+        if cual == "EDIT":
+            self.t.remote_button("EDIT")
+            self.t.wait(250)
+
+    def pantallas(self, veces):
+        """los mismos acordes con STAGE y con EDIT a la vista, alternados en cada vuelta para que la deriva no cuente;
+        ANTHEM (motor sin panel nuevo en la 2.7) es el control"""
+        self.play(True)
+        for i in range(veces):
+            for son, e in [("HARD STAB", 14), ("INIT", 14), ("DCO PAD", 14), ("PULSE HAZE", 14), ("ANTHEM", 22)]:
+                x = self.busca(son, e)
+                for n in (6, 5, 4) if x else ():
+                    for cual in ("STAGE", "EDIT") if i % 2 == 0 else ("EDIT", "STAGE"):
+                        self.q.carga(*x)
+                        self.pantalla(cual)
+                        self.t.wait(1700)                 # (el aviso de un boton dura 1,5 s)
+                        self.toca("pant " + cual, "%d notas, vez %d" % (n, i + 1), 1, son, n=n)
+        self.play(False)
+        self.pantalla("STAGE")
+        for son in dict.fromkeys(f["sonido"] for f in self.filas):
+            m = {c: [f for f in self.filas if f["sonido"] == son and f["grupo"] == "pant " + c] for c in ("STAGE", "EDIT")}
+            print("%-12s" % son + "".join("  %s pico %5.1f shed %d late %d" % (
+                c, sum(f["pico"] for f in v) / len(v), sum(f["shed"] for f in v), sum(f["late"] for f in v))
+                for c, v in m.items()))
+
     def filtros(self, parte, bateria, glo):
         """TONE de la parte 1, TONE de la bateria y FILTER de GLO, leidos de vuelta"""
         for cmd, a, v in ((TRACK_PARAM, (0, P_TFLT), parte), (TRACK_PARAM, (BATERIA, P_TFLT), bateria), (SET, (1, G_FILT), glo)):
@@ -227,6 +257,7 @@ def main():
     a.add_argument("--veces", type=int, default=2)
     a.add_argument("--referencia", action="store_true", help="solo con bateria y sin PUNCH: los pesados de antes y los del J-106")
     a.add_argument("--tono", action="store_true", help="solo TONE y el FILTER de GLO, unos 7 minutos con --veces 2")
+    a.add_argument("--pantallas", action="store_true", help="la carga con STAGE y con EDIT a la vista, unos 5 minutos con --veces 2")
     a.add_argument("--salida", default="medicion-26")
     o = a.parse_args()
     if not o.emulador and not o.jim_dijo_si:
@@ -238,7 +269,7 @@ def main():
     print("%s, reposo %.1f %%" % (i["text"], s["cpu_pct"]))
     m = Medidor(t, o.canal, o.salida)
     try:
-        m.tono(o.veces) if o.tono else m.referencia(o.veces) if o.referencia else m.corre(o.veces)
+        m.pantallas(o.veces) if o.pantallas else m.tono(o.veces) if o.tono else m.referencia(o.veces) if o.referencia else m.corre(o.veces)
     finally:
         m.cierra()
 
