@@ -217,9 +217,9 @@ class Medidor:
     def nucleos(self, veces):
         """la bateria sola y el J-106 con el banco, con el segundo nucleo en ON y en OFF, alternados: si dos versiones solo
         se separan en ON, los dos nucleos se estorban; si se separan igual en OFF, es donde quedo el codigo"""
-        self.smk = "SMK" in self.t.info()["text"]
         a = self.objeto(1)
-        if len(a) != (104 if self.smk else 88):
+        self.smk = len(a) == 104                          # (los 16 bytes de sus ruedas)
+        if len(a) not in (88, 104):
             raise TargetError("ajustes de %d bytes: no son los de esta version" % len(a))
         self.ajustes = a
         for i in range(veces):
