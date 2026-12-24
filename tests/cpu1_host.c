@@ -72,6 +72,9 @@ static void cpu1_host_init(void)
     e = getenv("CPU1_UNITS");
     if (e)
         cpu1_units = atoi(e);
+    e = getenv("CPU1_VOICES");                          /* (LIVEnPERF: fx.c vsp) */
+    if (e)
+        cpu1_voices = atoi(e);
     c1h.on = 1;
     pthread_mutex_init(&c1h.mu, 0);
     pthread_cond_init(&c1h.cv, 0);

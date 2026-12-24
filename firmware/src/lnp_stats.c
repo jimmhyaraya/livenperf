@@ -19,7 +19,12 @@ enum { LNP_ST_UPTIME, LNP_ST_CPU_Q8, LNP_ST_AUDIO_MAX_US, LNP_ST_LATE, LNP_ST_HA
        LNP_ST_USB_RETRIES, LNP_ST_USB_STALLS, LNP_ST_USB_MAX_GAP, LNP_ST_MIDI_RX, LNP_ST_MIDI_TX, LNP_ST_FLASH_MAX_MS,
        LNP_ST_FLASH_WRITES, LNP_ST_SHOW, LNP_ST_SONG, LNP_ST_PART, LNP_ST_PLAYING,
        LNP_ST_FLASH_ID, LNP_ST_VOICES, LNP_ST_LOOP_MAX_MS, LNP_ST_LOOP_SLOW, LNP_ST_LOOP_SLOW_AT, LNP_ST_SX_DROPS,
-       LNP_ST_ERASES, LNP_ST_ERASE_MAX_US, LNP_ST_SX_IN, LNP_ST_SX_LOST, LNP_ST_SX_OUT, LNP_ST_N };   /* (0.5: the flash's JEDEC id, after the rest: same version;
+       LNP_ST_ERASES, LNP_ST_ERASE_MAX_US, LNP_ST_SX_IN, LNP_ST_SX_LOST, LNP_ST_SX_OUT,
+       LNP_ST_C1_JOB_MAX_US, LNP_ST_C1_WAIT_MAX_US, LNP_ST_VS_SET, LNP_ST_VS_BLOCKS, LNP_ST_VS_VOICES,   /* (voices over the two
+                                                          * cores, fx.c vsp: core 1's longest job and this core's longest
+                                                          * wait of a block since STATS_CLR, in us; cpu1_voices + 1 (0: the
+                                                          * firmware's share); blocks shared and voices given since then) */
+       LNP_ST_N };   /* (0.5: the flash's JEDEC id, after the rest: same version;
                                                           * 1.1: the voices sounding now, every synth part; 1.4.3: the
                                                           * main loop's longest turn, its turns of 1 s or more and when
                                                           * the last, the replies dropped, every erase and the longest;
@@ -113,6 +118,10 @@ UI_SMALL static int lnp_on_ed_cmd(uint32_t cmd, const uint8_t *a, uint32_t na)  
         felucca_dbg.max_us = 0, felucca_dbg.late = 0;
 #endif
         shed_count = 0, voice_kills = 0, lnp_flash_max = 0, usb.max_gap = 0, lnp_loop_max = 0;
+        cpu1_job_max = cpu1_wait_max = 0, vsp.blocks = vsp.voices = 0;
+        if (na >= 1u)                                    /* (STATS_CLR n: the voices core 1 is given, 0 none (as before
+                                                          * this), 1 .. 8; 127 the firmware's share. Not stored) */
+            cpu1_voices = a[0] == 127u ? -1 : a[0] <= NVOICE ? (int32_t)a[0] : cpu1_voices;
 #if LNP_HW
         lnp_er_max = 0;
 #endif
@@ -167,6 +176,11 @@ UI_SMALL static int lnp_on_ed_cmd(uint32_t cmd, const uint8_t *a, uint32_t na)  
     v[LNP_ST_SX_IN] = lnp_sx_in;
     v[LNP_ST_SX_LOST] = lnp_sx_lost;
     v[LNP_ST_SX_OUT] = lnp_sx_out;
+    v[LNP_ST_C1_JOB_MAX_US] = cpu1_job_max / CPU1_TICKS_PER_US;
+    v[LNP_ST_C1_WAIT_MAX_US] = cpu1_wait_max / CPU1_TICKS_PER_US;
+    v[LNP_ST_VS_SET] = (uint32_t)(cpu1_voices + 1);
+    v[LNP_ST_VS_BLOCKS] = vsp.blocks;
+    v[LNP_ST_VS_VOICES] = vsp.voices;
 #if LNP_HW
     v[LNP_ST_ERASES] = lnp_er_n;
     v[LNP_ST_ERASE_MAX_US] = lnp_er_max;

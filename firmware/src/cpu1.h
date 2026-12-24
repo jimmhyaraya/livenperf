@@ -17,6 +17,9 @@ static int cpu1_on(void);
  * mask of them, bit k = synth part k, bit NPART = the drums; 0 = none (the menu's 2ND CORE OFF, the tests:
  * CPU1_UNITS=mask in the host double). Whatever the value, the output is the same, bit for bit */
 static int32_t cpu1_units = -1;
+/* LIVEnPERF: a part's VOICES for core 1 (fx.c vsp): -1 the firmware's share (three of eight), 0 none, else that many
+ * of the part's sounding voices (the tests: CPU1_VOICES=n in the host double). The same output, bit for bit */
+static int32_t cpu1_voices = -1;
 /* a 24 MHz tick counter for the load figures (fx.c cpu1_load_half): the device's TIMER4, readable by both
  * cores; the host double's is 0 (its figures mean nothing) */
 #define CPU1_TICKS_PER_US 24u

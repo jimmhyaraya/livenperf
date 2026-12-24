@@ -906,6 +906,9 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   under -90 dB. (The first one, with 64-bit states, took a note away on the FM-1 with the drums: DevOps, 386db657.)
   djf_fine, tflt_run, djf_process (marked), djf_t.up: a quiet block is filtered 64 times finer, still in 32 bits (Jim on
   the FM-1, 956abb94: a low whistle as a tail ended; QA's fix: in whole steps the states rang a step at the cutoff).
+- (voices over the two cores) voice.c track_render (marked: track_render_x, its two halves), fx.c mix_part_run (marked:
+  mix_part_run_x), cpu1_units_job, mix_block and cpu1_load_half's figures (marked), cpu1.h cpu1_voices, console.c
+  `cpu1 voices`, tests/cpu1_host.c CPU1_VOICES, tests/cpu1_modes.sh: a part's voices rendered by both cores (fx.c vsp).
 
 - (2.7) a synth's panel on the pages: params.c PAGES' PANEL rows, page_id (page_shown, page_desc through it), ui.c
   page_first (the first page shown), ui_input.c edit_param and ui_draw.c draw_foot by page_id / lnp_panel_count, core.h

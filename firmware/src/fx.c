@@ -902,7 +902,8 @@ static uint8_t snd_rest[NPART];   /* LIVEnPERF 2.2 (the audit's L5): the part si
                                    * byte per part: the two cores never write the same one */
 /* one synth part into the dry mix and the sends; a part with no voice sounding costs
  * the LFO tick and a cleared buffer only (after the DIST tail has run out) */
-static void mix_part_run(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b);
+static void mix_part_run_x(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b, trk_ctx_t *cx, uint32_t ph);   /* (LIVEnPERF: cx, ph) */
+static void mix_part_run(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b) { mix_part_run_x(t, n, mx, b, 0, 0); }
 /* (2.6) a preset's fade (voice.c sound_change): the whole part rendered with the sound it had, then the new one back.
  * The sound set aside per core, as part_buf is (a part may fade on each core at once) */
 static void mix_part(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b)   /* into the set mx, through the scratch b */
@@ -923,17 +924,24 @@ static void mix_part(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b)   /* into
 #define TONE_OUT_LOG2 7u
 #define TONE_OUT (1u << TONE_OUT_LOG2)
 static uint8_t tone_left[NTRK];                         /* the fade's blocks left as the last one was (1: over), 0 not fading */
-static void mix_part_run(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b)
+/* (LIVEnPERF, voices over the two cores: ph as voice.c track_render_x's. 1: up to the voices, what the rest needs kept
+ * in cx; 2: the rest, from cx) */
+static void mix_part_run_x(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b, trk_ctx_t *cx, uint32_t ph)
 {
     uint32_t i;
-    int32_t g0 = 32767 - t->att, g1 = gain_next(t);
-    uint32_t hold = t->xf_on && !t->xf ? xf_hold[(uint32_t)(t - trk) % NTRK] : 0u;   /* LIVEnPERF 2.4 (voice.c xf_hold) */
+    int32_t g0 = ph == 2u ? cx->g0 : 32767 - t->att, g1 = ph == 2u ? cx->g1 : gain_next(t);
+    uint32_t hold = ph == 2u ? cx->hold : t->xf_on && !t->xf ? xf_hold[(uint32_t)(t - trk) % NTRK] : 0u;   /* LIVEnPERF 2.4 (voice.c xf_hold) */
     uint8_t *quiet = &xf_quiet[(uint32_t)(t - trk) % NTRK];
     if (hold == XF_HOLD_OUT)
         g1 = 0;                                         /* the old sound's tail, its last block: out */
     uint8_t *tl = &tone_left[(uint32_t)(t - trk) % NTRK];
     int tone = 0;
-    if (track_render(t, b, n)) {
+    if (ph == 1u) {                                     /* (LIVEnPERF) */
+        cx->g0 = g0, cx->g1 = g1, cx->hold = hold;
+        track_render_x(t, b, n, cx, 1);
+        return;
+    }
+    if (ph == 2u ? track_render_x(t, b, n, cx, 2) : track_render(t, b, n)) {
         for (i = 0; *tl && i < 2u; i++) {               /* (LIVEnPERF 2.6) a note while it fades out: on from there; after: from 0 */
             int32_t *z = &tflt[(uint32_t)(t - trk) % NTRK].z[0][i];
             *z = *z * (int32_t)(*tl - 1u) / (int32_t)TONE_OUT;
@@ -1256,6 +1264,75 @@ static void mix_drums(uint32_t n, mixacc_t *mx)
     click_render(mx->l, mx->r, n);                        /* the metronome: its own voice (drums.c), any kit, any mute */
 }
 
+/* ---- LIVEnPERF: a part's VOICES over the two cores. The units above give core 1 whole parts and the drums; with one
+ * sound and the drums this core has every voice and all the buses, and core 1 the drums alone. Here the first part this
+ * core renders, when its engine allows it (the J-106: eng_dco.c dco_vs_ok), is rendered in two halves (mix_part_run_x):
+ *   before the hand-off  its block up to the voices: each voice's envelope and modulation, this core's voices rendered
+ *                        into b0, the others' vmod_t kept in m[]
+ *   core 1's job         after its units: the kept voices into b1 (vs_run)
+ *   after the wait       b0 += b1, then the part's chorus, DRIVE, INSERT, level, pan and sends, as ever
+ * A voice adds into the buffer it is given and writes its own state alone, and integer sums commute: the same output,
+ * bit for bit, whatever the share (tests/cpu1_modes.sh, tests/lnp_vsplit_test.c). No new hand-off: the voices are in the
+ * job cpu1_run gives; lost or late, this core renders them as it does the units. Only the first part of this core: its
+ * first half ran first before too, so what the parts draw in their order (rng, UNISON's seed) keeps it.
+ * LNP_VSPLIT 0: none of it. */
+#ifndef LNP_VSPLIT
+#define LNP_VSPLIT 1
+#endif
+static struct {
+    track_t *t;                                         /* the part, 0: none this block */
+    uint8_t take, nq, keep, kept;                       /* its first half is running; voices kept for core 1; this core's */
+    uint8_t vi[NVOICE];
+    vmod_t m[NVOICE];
+    trk_ctx_t cx;
+    int32_t b0[CTL], b1[CTL];
+    uint32_t blocks, voices;                            /* (the tests: blocks shared, voices core 1 was given) */
+} vsp;
+static int lnp_vs_take(track_t *t, voice_t *v, const vmod_t *m)
+{
+    if (!vsp.take || t != vsp.t)
+        return 0;
+    if (vsp.kept < vsp.keep || !dco_vs_ok(t, v)) {
+        vsp.kept++;
+        return 0;
+    }
+    vsp.vi[vsp.nq] = (uint8_t)(v - t->v);
+    vsp.m[vsp.nq++] = *m;
+    return 1;
+}
+static void vs_run(uint32_t n)                          /* the kept voices into b1: core 1, or this core when it is not there */
+{
+    uint32_t i;
+    for (i = 0; i < n; i++)
+        vsp.b1[i] = 0;
+    for (i = 0; i < vsp.nq; i++)
+        dco_render_x(vsp.t, &vsp.t->v[vsp.vi[i]], vsp.b1, n, &vsp.m[i], 1);
+}
+/* the part whose voices are shared this block and how many this core keeps: the first part of this core (c1: core 1's
+ * units), a J-106 with nothing fading (an engine or a preset going out renders with its old values: mix_part), a whole
+ * block. 0: none */
+static track_t *vs_pick(uint32_t c1, uint32_t n)
+{
+    uint32_t k, i, nv = 0, give;
+    track_t *t;
+    if (!LNP_VSPLIT || !cpu1_voices || n != CTL)
+        return 0;
+    for (k = 0; k < NPART && (c1 & (1u << k)); k++)
+        ;
+    if (k >= NPART)
+        return 0;
+    t = &trk[k];
+    if (ENGINES[t->engine] != &ENG_DCO || XF_OLD(t) || t->xf_on || t->pold)
+        return 0;
+    for (i = 0; i < NVOICE; i++)
+        nv += t->v[i].active != 0;
+    give = cpu1_voices < 0 ? nv * 3u / 8u : (uint32_t)cpu1_voices < nv ? (uint32_t)cpu1_voices : nv;
+    if (!give)
+        return 0;
+    vsp.keep = (uint8_t)(nv - give);
+    return t;
+}
+
 /* the units of mask into the set mx, in their order. LIVEnPERF 2.3 (audit of 2.2's ramps, L2): while a part renders,
  * its t->p may hold its last block's values (voice.c track_render: an engine's fade, PE_DIP's blocks out; eng_phase.c
  * phase_move), put back after it. Only that part's own render reads them; never read another part's t->p here */
@@ -1273,6 +1350,8 @@ static void mix_units(uint32_t mask, uint32_t n, mixacc_t *mx, int32_t *scratch)
  * cpu1_ticks; the job's are written by core 1, read and cleared by core 0 while core 1 is idle), then as 1/256
  * of the half, smoothed as song.cpu_q8 is (audio.c calls cpu1_load_half after each half; console.c shows them) */
 static uint32_t cpu1_job_ticks, cpu1_wait_ticks, cpu1_busy_q8, cpu1_wait_q8;
+static uint32_t cpu1_job_max, cpu1_wait_max;           /* LIVEnPERF: the longest job and the longest wait of a block, in ticks,
+                                                         * since STATS_CLR (lnp_stats.c): the smoothed two hide a peak */
 static void cpu1_load_half(uint32_t half_us)
 {
     uint32_t per = half_us * CPU1_TICKS_PER_US / 256u;  /* ticks per 1/256 of the half */
@@ -1286,8 +1365,13 @@ static void cpu1_load_half(uint32_t half_us)
 static void cpu1_units_job(uint32_t arg)                /* core 1's job: the units of arg & 0xFF, n = arg >> 8 */
 {
     uint32_t t0 = cpu1_ticks();
-    mix_units(arg & 0xFFu, arg >> 8, &acc[1], part_buf[1]);
-    cpu1_job_ticks += cpu1_ticks() - t0;
+    mix_units(arg & 0x7Fu, arg >> 8, &acc[1], part_buf[1]);
+    if (arg & 0x80u)                                    /* (LIVEnPERF: and the voices kept for it, above) */
+        vs_run(arg >> 8);
+    t0 = cpu1_ticks() - t0;
+    cpu1_job_ticks += t0;
+    if (t0 > cpu1_job_max)
+        cpu1_job_max = t0;
 }
 
 /* the units core 1 renders this block: the last part and the drums (cpu1_units when set: the menu, the tests),
@@ -1566,7 +1650,7 @@ static void texture_mix(int32_t *l, int32_t *r, uint32_t n)
 
 static void mix_block(int32_t *out, uint32_t n)
 {
-    uint32_t i, c1;
+    uint32_t i, c1, vsu = 0, vsj = 0;                   /* (LIVEnPERF: vsu the shared part's unit, vsj its job bit) */
     int32_t m0, m1, u0, u1, *mix_l = acc[0].l, *mix_r = acc[0].r;
     uint8_t mute;                                       /* (LIVEnPERF 2.2) lnp_mute, read once */
     static int16_t mute_g = 4096;                       /* LIVEnPERF 2.5: the MUTE's gain at the block's end */
@@ -1581,22 +1665,46 @@ static void mix_block(int32_t *out, uint32_t n)
     events_block(n);
     duck_block(n * (uint32_t)song.g[G_BPM]);
     c1 = cpu1_on() ? units_split() : 0;                 /* core 1's units this block */
+    vsp.t = c1 ? vs_pick(c1, n) : 0;                    /* LIVEnPERF: a part's voices over the two cores (vsp, above) */
+    vsp.nq = 0;
+    if (vsp.t) {                                        /* .. its first half, before the hand-off */
+        vsp.take = 1, vsp.kept = 0;
+        mix_part_run_x(vsp.t, n, &acc[0], vsp.b0, &vsp.cx, 1);
+        vsp.take = 0;
+        vsu = 1u << (uint32_t)(vsp.t - trk);
+        vsj = vsp.nq ? 0x80u : 0u;
+        vsp.blocks += vsp.nq != 0, vsp.voices += vsp.nq;
+    }
     if (c1) {
         for (i = 0; i < n; i++)
             acc[1].l[i] = acc[1].r[i] = acc[1].sc[i] = acc[1].sd[i] = acc[1].sr[i] = 0;
-        if (!cpu1_run(cpu1_units_job, c1 | n << 8))
+        if (!cpu1_run(cpu1_units_job, c1 | vsj | n << 8)) {
             c1 = 0;
+            if (vsj)
+                vs_run(n);                              /* (LIVEnPERF: core 1 did not take them: here) */
+        }
     }
-    mix_units(U_ALL & ~c1, n, &acc[0], part_buf[0]);    /* this core's units, meanwhile */
+    mix_units(U_ALL & ~c1 & ~vsu, n, &acc[0], part_buf[0]);    /* this core's units, meanwhile */
     if (c1) {
         uint32_t w0 = cpu1_ticks();
         int late = cpu1_wait();
-        cpu1_wait_ticks += cpu1_ticks() - w0;
+        w0 = cpu1_ticks() - w0;
+        cpu1_wait_ticks += w0;
+        if (w0 > cpu1_wait_max)
+            cpu1_wait_max = w0;                         /* (LIVEnPERF) */
         if (late) {                                     /* core 1 did not finish in time: held from now on (cpu1.h);
                                                          * its units here, once (what it half did is this block's glitch) */
             for (i = 0; i < n; i++)
                 acc[1].l[i] = acc[1].r[i] = acc[1].sc[i] = acc[1].sd[i] = acc[1].sr[i] = 0;
             cpu1_units_job(c1 | n << 8);
+            if (vsj) {                                  /* LIVEnPERF (Auditor R5, R6): the voices it had are NOT rendered
+                                                         * again (what it did of them moved their phase and envelope
+                                                         * once already): silent this block and given up, faded as any
+                                                         * voice given up; one core has no room for them anyway */
+                for (i = 0; i < vsp.nq; i++)
+                    voice_kill(&vsp.t->v[vsp.vi[i]]);
+                vsj = 0;
+            }
         }
         for (i = 0; i < n; i++) {
             acc[0].l[i] += acc[1].l[i];
@@ -1605,6 +1713,11 @@ static void mix_block(int32_t *out, uint32_t n)
             acc[0].sd[i] += acc[1].sd[i];
             acc[0].sr[i] += acc[1].sr[i];
         }
+    }
+    if (vsp.t) {                                        /* LIVEnPERF: the shared part's second half */
+        for (i = 0; vsj && i < n; i++)
+            vsp.b0[i] += vsp.b1[i];
+        mix_part_run_x(vsp.t, n, &acc[0], vsp.b0, &vsp.cx, 2);
     }
     if (LNP_TEXTURE)                                    /* (LIVEnPERF: off, not for the stage; its host tests set it) */
         texture_mix(mix_l, mix_r, n);                   /* GLO > TEXTURE (2.6): the bed, dry; after both cores' units

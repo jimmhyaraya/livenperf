@@ -908,7 +908,12 @@ static int32_t env_tick(track_t *t, voice_t *v)
 }
 
 /* render one block of a part into out (cleared here); returns the voices rendered */
-static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
+/* LIVEnPERF (voices over the two cores, fx.c vsp): the render in two halves. ph 0: whole, as it was. ph 1: up to the
+ * voices' end, a voice lnp_vs_take took not rendered here (core 1 renders it, fx.c vs_run); what the rest needs kept in
+ * cx. ph 2: the rest, from cx (out: this core's voices plus core 1's). Between the two nothing reads or writes the part */
+typedef struct { uint32_t nr, fade, held; int32_t g0, g1; uint32_t hold; int16_t pe_new[PE_N], pc_new[2]; } trk_ctx_t;
+static int lnp_vs_take(track_t *t, voice_t *v, const vmod_t *m);   /* fx.c */
+static uint32_t track_render_x(track_t *t, int32_t *out, uint32_t n, trk_ctx_t *cx, uint32_t ph)
 {
     const engine_t *e = ENGINES[t->engine];
     const int16_t *p = t->p;
@@ -930,6 +935,12 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     int16_t *pm = pm_last[(uint32_t)(t - trk) % NTRK], pc_new[2];
     uint8_t *dip = &pe_dip[(uint32_t)(t - trk) % NTRK];
     uint32_t held = 0, pmv = 0;
+    if (ph == 2u) {                                     /* (LIVEnPERF: the second half) */
+        nr = cx->nr, fade = cx->fade, held = cx->held;
+        memcpy(pe_new, cx->pe_new, sizeof pe_new);
+        pc_new[0] = cx->pc_new[0], pc_new[1] = cx->pc_new[1];
+        goto vs_rest;
+    }
     for (i = 0; i < n; i++)
         out[i] = 0;
     if (!pe_on[(uint32_t)(t - trk) % NTRK]) {   /* (LIVEnPERF 2.2: the part's first block: as it is) */
@@ -1121,9 +1132,17 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             m.cut0 += ((lfo * (pm[2] - p[P_LD_FLT])) >> 7) + ((m.envq15 * (pm[0] - p[P_ED_FLT])) >> 7);
             m.shp0 += ((lfo * (pm[3] - p[P_LD_SHP])) >> 7) + ((m.envq15 * (pm[1] - p[P_ED_SHP])) >> 7);
         }
-        e->render(t, v, out, n, &m);
+        if (ph != 1u || !lnp_vs_take(t, v, &m))         /* (LIVEnPERF: or core 1 renders it) */
+            e->render(t, v, out, n, &m);
         nr++;
     }
+    if (ph == 1u) {                                     /* (LIVEnPERF: the first half ends here) */
+        cx->nr = nr, cx->fade = fade, cx->held = held;
+        memcpy(cx->pe_new, pe_new, sizeof pe_new);
+        cx->pc_new[0] = pc_new[0], cx->pc_new[1] = pc_new[1];
+        return nr;
+    }
+vs_rest:
     if (e->post && ENG_POST_LINE(t->engine)) {          /* (LIVEnPERF 2.4: POST_TAIL blocks on, a voice to the mix) */
         uint8_t *pt = &post_tail[(uint32_t)(t - trk) % NTRK];
         if (nr)
@@ -1149,3 +1168,4 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         --*dip;
     return nr;
 }
+static uint32_t track_render(track_t *t, int32_t *out, uint32_t n) { return track_render_x(t, out, n, 0, 0); }   /* LIVEnPERF */
