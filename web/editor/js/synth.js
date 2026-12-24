@@ -16,7 +16,7 @@ export function synthPage(c) {
   let cur = null, eng = null, find = "", list = false, kept = null, why = "";      // cur: {e, p} a factory preset or {u} a USER one, {now} what was playing
   const same = (a, b) => !!a && !!b && a.u === b.u && a.e === b.e && a.p === b.p;
   const dirty = () => { const x = c.sed(); return !!x && !!x.snap && !!cur && (x.d.name !== x.snap.name || x.d.engine !== x.snap.engine || x.d.p.some((v, i) => i !== 40 && v !== x.snap.p[i])); };
-  const leave = async () => !dirty() || c.ask(T("syLeave", { name: c.sed().d.name }), T("syLeaveY"));
+  const lost = () => c.abLost(c.sed()), leave = async () => { const v = lost(), name = c.sed() && c.sed().d.name; return dirty() ? c.ask(T("syLeave", { name }) + (v ? "\n\n" + T("abNotKept", { v }) : ""), T("syLeaveY")) : !v || c.ask(T("abLeave", { v, name }), T("syLeaveY")); };
   const label = (x) => (!x ? "" : x.u != null ? "USER " + c.uLabel(x.u) : x.now ? T("syNow") : "F" + TWO(x.p));
   // the presets of a synth: the factory's in the unit's order, then the player's
   function items(e) {
@@ -68,13 +68,13 @@ export function synthPage(c) {
   }
   let scroll = 0, last = null, qs = false;
   return {
-    head, dirty,
+    head, dirty: () => dirty() || !!lost(),
     // what the instrument plays: the preset it came from when its values say which
     start: () => sq(async () => { const t = await c.playing(); if (!t) { await open({ e: c.choices()[0][0], p: 0 }); return; } const n = await c.nameOf(t.engine, t.preset), u = (c.users() || []).findIndex((r) => r && r.engine === t.engine && c.record(r).every((v, i) => v === t.p[i] || c.mix.has(i))); eng = t.engine; if (u >= 0) { await open({ u }); return; } cur = { now: true, e: t.engine, p: t.preset }; await c.open({ kind: 1, engine: t.engine, preset: t.preset, user: 0, name: n || "", p: t.p.slice() }, { ui: null }); cur = { e: t.engine, p: t.preset }; }),
     // another page: the sound at hand waits here, changes and all; the instrument has its own back
     keep() { const x = c.sed(); if (x && x.slot === "U" && cur) kept = { d: x.d, snap: x.snap, ab: x.ab, gshow: x.gshow }; },
     back() { if (kept && !c.sed()) { const k = kept; kept = null; sq(() => c.open(k.d, { ui: cur.u ?? null, ...k })); } else if (!cur && !why && c.ready()) this.start(); },
-    get waiting() { return !!kept && JSON.stringify([kept.d.name, kept.d.p]) !== JSON.stringify([kept.snap.name, kept.snap.p]); },
+    get waiting() { return !!kept && (kept.ab && c.abLost(kept) !== "") || !!kept && JSON.stringify([kept.d.name, kept.d.p]) !== JSON.stringify([kept.snap.name, kept.snap.p]); },
     gone() { why = ""; cur = eng = null; kept = null; find = ""; list = false; },
     lost() { this.keep(); },
     view() {
