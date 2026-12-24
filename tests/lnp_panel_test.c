@@ -18,7 +18,7 @@
  *  11. (UX 24-Dec) J-PRO's switches as groups, a knob each: looking changes no value; a sound of 2.6 shows what it has in
  *      the groups' words; a detent walks none, each alone, two, all, and the ends hold; the first one set makes the
  *      sound the original's kind; a word of before (the LFO's SINE, the filter's KEYBOARD 1/2) stays until the group is
- *      turned; LO FREQ leaves B's KEYBOARD as it shows; the cutoff one dial over CUT and what is past it, A's FREQUENCY
+ *      turned, and the first detent never leaves none lit; the two WIDTHs 0.0 .. 10 with the square at 5.0; LO FREQ leaves B's KEYBOARD as it shows; the cutoff one dial over CUT and what is past it, A's FREQUENCY
  *      without the bit of B's KEYBOARD; no group of WHEEL-MOD on the FM-1 (no wheel). A value no knob has is one a
  *      group moves (4), ROUT apart: the destinations stand in its place */
 #define LNP_ATUN 1
@@ -85,9 +85,9 @@ static void reached(uint32_t e)
     memcpy(keep, TSEL->p, sizeof keep);
     for (i = 0; q && ENGINES[e]->sw && i < q->n; i++)
         if (q->k[i].id >= P_SW0 && q->k[i].id < P_SW0 + P_SWN) {
-            const synsw_t *w = &ENGINES[e]->sw[q->k[i].id - P_SW0];
+            const synsw_t *w = &ENGINES[e]->sw->sw[q->k[i].id - P_SW0];
             for (s = 0; s <= (w->n ? (1 << w->n) - 1 : w->top); s++) {
-                ENGINES[e]->swv(TSEL->p, q->k[i].id - P_SW0, s, &old);
+                ENGINES[e]->sw->v(TSEL->p, q->k[i].id - P_SW0, s, &old);
                 for (j = 0; j < P_NALL; j++)
                     reach[j] |= TSEL->p[j] != keep[j];
             }
@@ -125,7 +125,7 @@ static uint32_t go(uint32_t id)
     }
     return 9u;
 }
-static int32_t grp(uint32_t g) { const char *o; return ENGINES[ENGI_POLYMOD]->swv(TSEL->p, g, -1, &o); }
+static int32_t grp(uint32_t g) { const char *o; return ENGINES[ENGI_POLYMOD]->sw->v(TSEL->p, g, -1, &o); }
 
 int main(void)
 {
@@ -294,11 +294,11 @@ int main(void)
                   int16_t *vp, keep;
                   const param_desc_t *d = page_desc(cur_page(), k & 3u, &vp);
                   if (id >= P_SW0 && id < P_SW0 + P_SWN && ENGINES[e]->sw) {   /* (11: a group, none lit and all) */
-                      const synsw_t *w = &ENGINES[e]->sw[id - P_SW0];
+                      const synsw_t *w = &ENGINES[e]->sw->sw[id - P_SW0];
                       const char *old;
                       int16_t all[P_NALL];
                       memcpy(all, TSEL->p, sizeof all);
-                      ENGINES[e]->swv(TSEL->p, id - P_SW0, k < 4u ? 0 : w->n ? (1 << w->n) - 1 : w->top, &old);
+                      ENGINES[e]->sw->v(TSEL->p, id - P_SW0, k < 4u ? 0 : w->n ? (1 << w->n) - 1 : w->top, &old);
                       frames(2);
                       memcpy(was, screen, sizeof was);
                       ui.force = 1; frames(2);
@@ -369,7 +369,25 @@ int main(void)
       h = sum();
       CHECK(k < 4u && !strcmp(shown(k), "SINE"), "the LFO's wave of before: SINE (%s)", shown(k));
       knob(EN_K1 + k, -1); CHECK(sum() == h, "turned left: as it is");
-      knob(EN_K1 + k, 1); CHECK(p[P_X14] == (0x30 | 1) && !strcmp(shown(k), "SAW"), "turned right: SAW, the switches' (%d, %s)", p[P_X14], shown(k));
+      knob(EN_K1 + k, 1); CHECK(p[P_X14] == (0x30 | 2) && !strcmp(shown(k), "TRI"), "turned right: TRI, never none lit (UX) (%d, %s)", p[P_X14], shown(k));
+      /* (UX) the two widths on one scale, the square 5.0; B's 0 of before is the square and turns from there */
+      k = go(PRO_PWAK);
+      p[P_X0] = 0, p[P_X4] = 0; frames(2);
+      CHECK(k < 4u && !strcmp(shown(k), "5.0"), "A's width, the square: 5.0 (%s)", shown(k));
+      knob(EN_K1 + k, -1); CHECK(p[P_X0] == -1, "a detent down: -1 (%d)", p[P_X0]);
+      k = go(PRO_PWBK);
+      CHECK(k < 4u && !strcmp(shown(k), "5.0"), "B's width, 0 of before: 5.0 too (%s)", shown(k));
+      knob(EN_K1 + k, 1); CHECK(p[P_X4] == 65, "a detent up: from the square, 65 (%d)", p[P_X4]);
+      for (i = 0; i < 100u; i++) knob(EN_K1 + k, -1);
+      CHECK(p[P_X4] == 1 && !strcmp(shown(k), "0.0"), "to its narrow end: 1, never the 0 that is the square (%d, %s)", p[P_X4], shown(k));
+      for (i = 0; i < 160u; i++) knob(EN_K1 + k, 1);
+      CHECK(p[P_X4] == 127 && !strcmp(shown(k), "10"), "to its wide end: 10 (%d, %s)", p[P_X4], shown(k));
+      /* (UX) the knob last turned an empty place of this row: the large line is the row's first knob, not blank */
+      k = go(P_GLIDE);
+      { uint32_t px = 0, j;
+        ui.hot_col = 3; ui.force = 1; frames(2);
+        for (j = 23u * 240u; j < 49u * 240u; j++) px += screen[j] != 0;
+        CHECK(k == 0u && page_id(cur_page(), 3) == 0xFFu && px > 200u, "the large line over an empty place: the row's first knob (%u px)", (unsigned)px); }
       /* the two dials */
       k = go(PRO_CUTALL);
       p[P_E6] = 100, p[P_X17] = 10; frames(2);

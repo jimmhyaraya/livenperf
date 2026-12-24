@@ -184,7 +184,7 @@ static const param_desc_t POLYMOD_XEDIT[NPX] = {
 /* (2.7, UX 24-Dec) the original's switches as groups, a knob each (shared/engines/je_pro_sw.h: what each means in the
  * values above). WHEEL-MOD is on from PRO_WM 8; the filter's KEYBOARD: TRK's FULL and OFF, its 1/2 a sound of before.
  * Two dials over more than a value: the cutoff, PRO_CUT and PRO_CUTP as one 0 .. 167 (the sound is their sum), and A's
- * FREQUENCY, PRO_FRQA without the bit of B's KEYBOARD. No RELEASE switch yet (it comes with the original's envelope
+ * FREQUENCY, PRO_FRQA without the bit of B's KEYBOARD; and the two WIDTHs, 0.0 .. 10 with the square at 5.0 both. No RELEASE switch yet (it comes with the original's envelope
  * laws) */
 #define PRO_SW_WMON(p) ((p)[PRO_WM] >= 8)
 #define PRO_SW_WM0 8
@@ -194,10 +194,14 @@ static const param_desc_t POLYMOD_XEDIT[NPX] = {
 /* (a sound of before in LO FREQ: B was not in the mixer; the original's kind has it there at its level: that level
  * to 0, the same sound) */
 #define PRO_SW_ONNEW(p) do { if (((p)[PRO_WAVB] & 3) == 3) (p)[PRO_MIXB] = 0; } while (0)
+#if !BOARD_SMK37
+#define JE_NO_WHEEL 1
+#endif
 #include "../../shared/engines/je_pro_sw.h"
+#undef JE_NO_WHEEL
 #define PRO_NO_REL 1
-enum { PRO_CUTALL = P_SW0 + PRO_SW_N, PRO_FRQAK };
-_Static_assert(PRO_FRQAK < P_SW0 + P_SWN, "the groups' ids");
+enum { PRO_CUTALL = P_SW0 + PRO_SW_N, PRO_FRQAK, PRO_PWAK, PRO_PWBK };
+_Static_assert(PRO_PWBK < P_SW0 + P_SWN, "the groups' ids");
 #if LNP_PANEL_SHORT
 #define PRO_DIAL(top, lab) {0, top, lab, {0}}
 #else
@@ -213,11 +217,6 @@ _Static_assert(PRO_FRQAK < P_SW0 + P_SWN, "the groups' ids");
 #define PRO_SW_BMODE_LAB "MODE"
 #define PRO_SW_FKBD_LAB "KBD"
 #define PRO_SW_REL_LAB "REL"
-static const synsw_t POLYMOD_SW[] = {
-#define JE_PANEL_LIST "../../shared/engines/je_pro_panel.h"
-#include "lnp_panel_sw.h"
-    [PRO_SW_N] = PRO_DIAL(167, "CUT"), PRO_DIAL(48, "FRQA"),
-};
 UI_SMALL static int32_t polymod_swv(int16_t *p, uint32_t g, int32_t set, const char **old)
 {
     if (g == PRO_CUTALL - P_SW0) {
@@ -233,10 +232,27 @@ UI_SMALL static int32_t polymod_swv(int16_t *p, uint32_t g, int32_t set, const c
             p[PRO_FRQA] = (int16_t)((p[PRO_FRQA] & 64) | set);
         return clamp(p[PRO_FRQA] & 63, 0, 48);
     }
+    if (g == PRO_PWAK - P_SW0) {                         /* (UX: the two widths on one scale, the square at 5.0) */
+        *old = 0;
+        if (set >= 0)
+            p[PRO_PW] = (int16_t)(set - 64);
+        return clamp(p[PRO_PW] + 64, 0, 127);
+    }
+    if (g == PRO_PWBK - P_SW0) {                         /* (B's: 0, what every sound of before has, is the square, 64) */
+        *old = 0;
+        if (set >= 0)
+            p[PRO_PWB] = (int16_t)(set < 1 ? 1 : set);
+        return p[PRO_PWB] ? clamp(p[PRO_PWB], 1, 127) : 64;
+    }
     if (set >= 0)
         pro_sw_set(p, g, (uint32_t)set);
     return (int32_t)pro_sw_get(p, g, old);
 }
+static const synsws_t POLYMOD_SW = {polymod_swv, {
+#define JE_PANEL_LIST "../../shared/engines/je_pro_panel.h"
+#include "lnp_panel_sw.h"
+    [PRO_SW_N] = PRO_DIAL(167, "CUT"), PRO_DIAL(48, "FRQA"), PRO_DIAL(127, "PW"), PRO_DIAL(127, "PWB"),
+}};
 /* (2.7) the panel, from the shared list (lnp_panel.h) */
 static const synpanel_t POLYMOD_PANEL = {
 #define JE_PANEL_LIST "../../shared/engines/je_pro_panel.h"
@@ -256,6 +272,6 @@ static const engine_t ENG_POLYMOD = {
     },
     POLYMOD_PRESETS, NELEM(POLYMOD_PRESETS), 1, pro_note_on, pro_render,
     0xE8A4, {P_E4, P_E6, P_E7, P_REL}, .amp = pro_amp, .spread = polymod_spread,
-    .xedit = POLYMOD_XEDIT, .xn = NPX, .xpw = POLYMOD_NX, .xpk = POLYMOD_XPK, .xpre = POLYMOD_X[0], .fenv = pro_fenv, .from25 = polymod_from25, .xtitle = {"MORE"}, .sw = POLYMOD_SW, .swv = polymod_swv,
+    .xedit = POLYMOD_XEDIT, .xn = NPX, .xpw = POLYMOD_NX, .xpk = POLYMOD_XPK, .xpre = POLYMOD_X[0], .fenv = pro_fenv, .from25 = polymod_from25, .xtitle = {"MORE"}, .sw = &POLYMOD_SW,
     .panel = &POLYMOD_PANEL,
 };

@@ -4,7 +4,8 @@
  * JE_SW(lab, name, GROUP, n, "word", ..) JE_DIAL(section, name): a group of the original's switches in a knob's place
  * (je_pro_sw.h: GROUP, its n switches, bit 0 the first word; one switch: ON / OFF, no word).
  * PRO_CUTALL: the cutoff as one knob over PRO_CUT and what PRO_CUTX adds; PRO_FRQAK: A's FREQUENCY, PRO_FRQA without
- * the bit of B's KEYBOARD. Both the firmware's own.
+ * the bit of B's KEYBOARD; PRO_PWAK, PRO_PWBK: the two widths as the original's 0 .. 10, the square at 5 (PRO_PWB's 0
+ * is the square too). The firmware's own.
  * A firmware may define JE_NO_WHEEL (a keyboard with no wheel: WHEEL-MOD's three places are left empty) and
  * PRO_NO_REL (no RELEASE switch yet: its place empty). */
 JE_PANEL("J-PRO", "PRO")
@@ -26,12 +27,12 @@ JE_KNOB_NONE
 JE_PAGE("OSC")
 JE_KNOB("FRQ", "FREQ A", PRO_FRQAK, 0) JE_DIAL(OSC_A, FREQ)
 JE_SW("WAV", "WAVE A", PRO_SW_WAVA, 2, "SAW", "PLS") JE_DIAL(OSC_A, WAVE)
-JE_KNOB("WID", "WIDTH A", PRO_PW, 0) JE_DIAL(OSC_A, WIDTH)
+JE_KNOB("WID", "WIDTH A", PRO_PWAK, 0) JE_DIAL(OSC_A, WIDTH)
 JE_SW("SYN", "SYNC", PRO_SW_SYNC, 1, "") JE_DIAL(OSC_A, SYNC)
 JE_KNOB("FRQ", "FREQ B", PRO_TUNB, 0) JE_DIAL(OSC_B, FREQ)
 JE_KNOB("FIN", "FINE B", PRO_FINEB, 0) JE_DIAL(OSC_B, FINE)
 JE_SW("WAV", "WAVE B", PRO_SW_WAVB, 3, "SAW", "TRI", "PLS") JE_DIAL(OSC_B, WAVE)
-JE_KNOB("WID", "WIDTH B", PRO_PWB, 0) JE_DIAL(OSC_B, WIDTH)
+JE_KNOB("WID", "WIDTH B", PRO_PWBK, 0) JE_DIAL(OSC_B, WIDTH)
 JE_PAGE("MIX FILTER")
 JE_SW("MOD", "OSC B MODE", PRO_SW_BMODE, 2, "LO FRQ", "KBD") JE_DIAL(OSC_B, MODE)
 JE_KNOB("MXA", "MIXER OSC A", PRO_MIXA, 0) JE_DIAL(MIXER, OSC_A)

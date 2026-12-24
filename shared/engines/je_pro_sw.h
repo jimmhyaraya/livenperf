@@ -68,6 +68,7 @@ static uint32_t pro_sw_lfo(const int16_t *p)
     return p[P_LWAVE] == 2 ? 1u : p[P_LWAVE] == 1 ? 2u : p[P_LWAVE] == 3 ? 4u : 0u;
 }
 static int32_t pro_sw_lfs(const int16_t *p) { return (p[PRO_LFS] & 0x50) == 0x10 ? p[PRO_LFS] : 16; }
+#ifndef JE_NO_WHEEL                      /* (a keyboard with no wheel: no group of WHEEL-MOD's, je_pro_panel.h) */
 /* WHEEL-MOD: a sound of before has none; the first switch of its own gives it the original's, the LFO's depths the
  * wheel's from there on. Its five: bits 0 FREQ A, 1 FREQ B, 2 PW A, 3 PW B, 4 FILTER */
 static void pro_sw_wm(int16_t *p)
@@ -97,6 +98,7 @@ static void pro_sw_set_wmd(int16_t *p, uint32_t d)
     p[PRO_WMORE] = (int16_t)((p[PRO_WMORE] & ~112) | ((d & 3u) == 1u ? 64 : (d & 3u) == 2u ? 32 : 0) | (d & 8u ? 16 : 0));
     p[PRO_LFS] = (int16_t)((pro_sw_lfs(p) & ~8) | ((d & 12u) == 8u ? 8 : 0));
 }
+#endif
 /* group g: the switches lit. old: a sound of before with what none of the group's switches says (the LFO's SINE or
  * S&H, the filter's KEYBOARD half way): that word, to show in their place until the group is set; else 0 */
 static uint32_t pro_sw_get(const int16_t *p, uint32_t g, const char **old)
@@ -108,8 +110,10 @@ static uint32_t pro_sw_get(const int16_t *p, uint32_t g, const char **old)
         if ((p[PRO_LFS] & 0x70) != 0x30 && (p[P_LWAVE] < 1 || p[P_LWAVE] > 3))
             *old = p[P_LWAVE] ? "S&H" : "SINE";
         return pro_sw_lfo(p);
+#ifndef JE_NO_WHEEL
     case PRO_SW_WMFREQ: return pro_sw_wmd(p) & 3u;
     case PRO_SW_WMREST: return pro_sw_wmd(p) >> 2;
+#endif
     case PRO_SW_WAVA: return pro_sw_wa(p);
     case PRO_SW_SYNC: return (p[PRO_WAVA] & 2) != 0;
     case PRO_SW_WAVB: return pro_sw_wb(p);
@@ -132,8 +136,10 @@ static void pro_sw_set(int16_t *p, uint32_t g, uint32_t m)
     case PRO_SW_LFO:                                /* each on / off, their sum (none: no LFO) */
         p[PRO_LFS] = (int16_t)((pro_sw_lfs(p) & 0x18) | 0x20 | (int32_t)(m & 7u));
         break;
+#ifndef JE_NO_WHEEL
     case PRO_SW_WMFREQ: pro_sw_set_wmd(p, (pro_sw_wmd(p) & ~3u) | (m & 3u)); break;
     case PRO_SW_WMREST: pro_sw_set_wmd(p, (pro_sw_wmd(p) & 3u) | (m & 7u) << 2); break;
+#endif
     case PRO_SW_WAVA:
         m &= 3u;
         pro_sw_new(p);
