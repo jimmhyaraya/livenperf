@@ -2,7 +2,7 @@
 // Copyright (C) 2026 ARAMAR SpA
 // An engine's panel drawn as the original instrument's: its sections where the player's hands know them, knobs with their marks and
 // switches with their lamp. No maker's name nor logo. The values are the ones of the cells (soundEditor): here only how they are shown.
-import * as VZ from "./viz.js?v=5eebef51";
+import * as VZ from "./viz.js?v=5d29aa41";
 
 const NS = "http://www.w3.org/2000/svg", R = 270, polar = (a, r) => { const t = ((a - 90) * Math.PI) / 180; return `${(32 + r * Math.cos(t)).toFixed(1)} ${(32 + r * Math.sin(t)).toFixed(1)}`; };
 const MARKS = Array.from({ length: 11 }, (_, i) => { const a = -R / 2 + (R * i) / 10; return `<path d="M${polar(a, 24)} L${polar(a, i % 5 ? 27 : 30)}"/>`; }).join("");
@@ -40,7 +40,7 @@ export const PANELS = {
     { area: "a", title: "OSCILLATOR A", rows: [{ cells: [["FREQUENCY", "frqa"], { sw: "wa", label: "SHAPE", n: ["SAW", "PULSE"], ic: ["saw", "sqr"] }, ["PULSE WIDTH", "pwa"], { sw: "sync", n: ["SYNC"] }] }] },
     { area: "b", title: "OSCILLATOR B", rows: [{ cells: [["FREQUENCY", 66], ["FINE", 79], { sw: "wb", label: "SHAPE", n: ["SAW", "TRI", "PULSE"], ic: ["saw", "tri", "sqr"] }, ["PULSE WIDTH", "pwb"], { sw: "mode", n: ["LO FRQ", "KEYBD"] }] }] },
     { area: "mix", title: "MIXER", rows: [{ cells: [["OSC A", "mixa"], ["OSC B", 67], ["NOISE", 74]] }] },
-    { area: "gl", title: "GLIDE", rows: [{ cells: [["GLIDE", 38], { voice: "UNISON" }] }] },
+    { area: "gl", title: "GLIDE", rows: [{ cells: [["GLIDE", 38], { voice: "UNISON" }, { sw: "rel", n: ["RELEASE"], since: 28 }] }] },
     { area: "flt", title: "FILTER", rows: [{ cells: [["CUTOFF", "cut"], ["RESONANCE", 71], ["ENV AMOUNT", 5], { sw: "kbd", n: ["KEYBD"] }] }, { cells: [["ATTACK", "fatk"], ["DECAY", 81], ["SUSTAIN", 82], ["RELEASE", 83]] }] },
     { area: "amp", title: "AMPLIFIER", rows: [{ cells: [["ATTACK", 1], ["DECAY", 2], ["SUSTAIN", 3], ["RELEASE", 4]] }] },
   ],
@@ -82,7 +82,7 @@ const idOf = (c) => (Array.isArray(c) ? (typeof c[1] === "number" ? c[1] : -1) :
 export const shown = (e) => new Set(sections(e).flatMap((s) => s.rows.flatMap((r) => r.cells.map(idOf))));
 const WAVE = { saw: "M2 12 L14 3 V12", tri: "M2 12 L8 3 L14 12", sqr: "M2 12 V3 H8 V12 H14 V3" };
 // c: {h, cell(label, key, skin) -> a knob or null, desc(id) -> its description or null, get(id), put(id, value), sw(key) -> {mask, flip(i), old},
-// voice() -> {on, flip, word}, turn(label, words, i, set) -> a knob over a list, wheel}
+// voice() -> {on, flip, word}, turn(label, words, i, set) -> a knob over a list, wheel, rel: the unit's release (27)}
 export function draw(e, c) {
   const { h } = c, P = PANELS[e], skin = P.skin || "k", ico = (k) => { const s = document.createElementNS(NS, "svg"); s.setAttribute("viewBox", "0 0 16 14"); s.classList.add("pwv"); s.innerHTML = `<path d="${WAVE[k]}"/>`; s.setAttribute("aria-hidden", "true"); return s; };
   // lamps: words, the ones on, what each does
@@ -93,6 +93,7 @@ export function draw(e, c) {
   const cell = (t, x) => {
     if (Array.isArray(x)) return c.cell(x[0], x[1], x[2] || skin);
     if (x.voice) { const v = c.voice(); return h("div", { class: "pgrp" }, h("span", { class: "pcap" }, v.word || ""), h("div", { class: "psws" }, lamp(h, x.voice, v.on, v.flip))); }
+    if (x.since > (c.rel || 27)) return null;
     if (x.sw) { const g = c.sw(x.sw); return lamps(t, x, g.mask, g.flip, g.old); }
     const id = idOf(x), q = c.desc(id); if (!q) return null; const v = c.get(id) - q.min;
     if (x.pick !== undefined) return lamps(t, { ...x, n: x.n.slice(0, q.max - q.min + 1) }, 1 << v, (i) => c.put(id, q.min + i));

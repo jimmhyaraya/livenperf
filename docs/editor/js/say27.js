@@ -2,7 +2,7 @@
 // Copyright (C) 2026 ARAMAR SpA
 // (2.7) What a sound's knob says, and its name, as the unit's screens do (lnp_ui.c lnp_panel_val, params.c param_format): the values
 // themselves stay inside. The panels: js/panels27.js.
-import { PANELS } from "./panels27.js?v=5eebef51";
+import { PANELS } from "./panels27.js?v=5d29aa41";
 // (what they say is what the unit's panel says: 0.0 .. 10 of the whole turn, lnp_ui.c lnp_panel_val; the values themselves stay inside)
 const tenths = (a) => (a === 100 ? "10" : a === -100 ? "-10" : (a < 0 ? "-" : "") + Math.trunc(Math.abs(a) / 10) + "." + Math.abs(a) % 10);
 export const ten = (min, max) => (v) => tenths(Math.trunc((v - min) * 100 / (max - min)));
@@ -18,9 +18,12 @@ export function panelText(q, v, own) {
 }
 // any other value, on the unit's common pages (params.c param_format): ms and s, Hz, %, dB. null: as the editor shows every engine's
 const fix = (n, d) => (n / 10 ** d).toFixed(d).replace(/^(-?)0\./, "$1."), expo = (a, b, v) => a * b ** (v / 127);
-export function unitText(q, v) {
+// at28: after 2.7 a sound's percentages are 0.0 .. 10 there too, a signed one -10 .. +10
+export function unitText(q, v, at28) {
   const w = word(q, v); if (w !== undefined) return w;
   const pct = (a) => (a > 0 ? "+" : "") + a + " %";
+  if (at28 && q.fmt === 1) return tenths(q.max > 0 ? Math.trunc((v * 100 + (q.max >> 1)) / q.max) : v);
+  if (at28 && q.fmt === 2) { const x = q.min ? v : v - 64; return (x > 0 ? "+" : "") + tenths(Math.trunc((x * 100) / (x < 0 ? 64 : 63))); }
   switch (q.fmt) {
     case 1: return (q.max > 0 ? Math.trunc((v * 100 + (q.max >> 1)) / q.max) : v) + " %";
     case 2: return pct(Math.trunc((q.min ? v : v - 64) * 100 / 64));
@@ -33,11 +36,11 @@ export function unitText(q, v) {
 }
 // what a value of an engine says: a function of the value, or null (as the editor shows every firmware's). q: its description; p: the sound's.
 // Not the INSERT's three, which its TYPE names, nor the times of ENV SYNC when the description has not its notes
-export function sayer(eName, id, q, p, pe0 = 64) {
+export function sayer(eName, id, q, p, pe0 = 64, at28 = false) {
   const pn = PANELS[eName];
-  if (pn ? id in pn : id >= pe0 && id < pe0 + 8) return (v) => panelText(q, v, !pn);
-  if ((id >= 54 && id <= 56) || (p[59] && [1, 2, 4].includes(id) && !q.names.length) || unitText(q, p[id]) === null) return null;
-  return (v) => unitText(q, v);
+  if (pn ? id in pn : id >= pe0 && id < pe0 + 8) return (v) => panelText(q, v, !pn && !at28);
+  if ((id >= 54 && id <= 56) || (p[59] && [1, 2, 4].includes(id) && !q.names.length) || unitText(q, p[id], at28) === null) return at28 && (q.fmt === 1 || q.fmt === 2) && !(q.names || []).length ? (v) => unitText(q, v, true) : null;
+  return (v) => unitText(q, v, at28);
 }
 // its name on the panel, without what its group already says (LFO; the filter's envelope: its row); null: not there
 export function panelName(eName, id, group) {

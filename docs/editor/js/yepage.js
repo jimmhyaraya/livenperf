@@ -2,11 +2,11 @@
 // Copyright (C) 2026 ARAMAR SpA
 // The page of a unit with the Yei Edition (YE): it opens on a synth's panel. A row of synths, the presets of the one chosen in the unit's
 // order, and the same sound editor as LIVEnPERF's (app.js soundEditor) over js/yeunit.js. Nothing is saved on the unit but by Save.
-import { YeUnit, YeSound, SYNTHS, FAV, NFAV, isYei, yeiVersion } from "./yeunit.js?v=5eebef51";
-import * as Y from "./ye.js?v=5eebef51";
-import * as PASS from "./passport.js?v=5eebef51";
-import { keeper, EDITIONS } from "./keep.js?v=5eebef51";
-import { newer } from "./soundver.js?v=5eebef51";
+import { YeUnit, YeSound, SYNTHS, FAV, NFAV, isYei, yeiVersion } from "./yeunit.js?v=5d29aa41";
+import * as Y from "./ye.js?v=5d29aa41";
+import * as PASS from "./passport.js?v=5d29aa41";
+import { keeper, EDITIONS } from "./keep.js?v=5d29aa41";
+import { newer } from "./soundver.js?v=5d29aa41";
 export { isYei, yeiVersion };
 
 const COLORS = { "J-106": "#ff6e14", "J-MINI": "#c98a4b", "J-PRO": "#f2c94c", "J-FISA": "#e05252", "J-C80": "#d0627f", "J-CZ1": "#00d2d2", "J-B3": "#ff8c1e", "J-8": "#ff5050", "J-OBX": "#9696ff", "J-DX7": "#50ffb4", "J-BEAT": "#ff2d8c", "J-FAV": "#e8e8ea" };
@@ -23,7 +23,7 @@ export function yeWords(T) {
   return { why, heard, differ };
 }
 // a file's sound opened on a LIVEnPERF: what it does not carry over, "" when it did not come from the Yei Edition
-export const cameFromYe = (T, d) => { if (!d.ye || d.ye.home !== "ye") return ""; const s = Y.synthOf(d.ye.engine); return s && d.ye.values ? yeWords(T).differ(Y.toLnp(s, d.ye.values).notes) : ""; };
+export const cameFromYe = (T, d, at28) => { if (!d.ye || d.ye.home !== "ye") return ""; const s = Y.synthOf(d.ye.engine); return s && d.ye.values ? yeWords(T).differ(Y.toLnp(s, d.ye.values, at28).notes) : ""; };
 export const travels = (engine) => !!Y.SYNTHS[engine];
 
 // c: {h, T, sq, say, sayK, sayErr, render, download, fileSafe, editor(s), open(s), sed(), openDemo, busy(b)}

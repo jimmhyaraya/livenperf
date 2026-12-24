@@ -8,7 +8,7 @@
 //   filter  the mix's harmonics at C4 and the ladder's curve over them: what CUT and RES keep (EDIT 2)
 //   out     one cycle of what sounds: the mix through the ladder, MOVE's reach as ghosts (EDIT 2)
 // The common ENV (the amplitude and POS's sweep) and LFO (LFO > SHP moves POS) stay: both shape this engine.
-import { P, FS, clamp, frac, sampleWave, cutoffHz, fmtHz, freqX, FREQS, RESP_N, dbY, NOTE16_C4, noteHz } from "./gr-core.js?v=5eebef51";
+import { P, FS, clamp, frac, sampleWave, cutoffHz, fmtHz, freqX, FREQS, RESP_N, dbY, NOTE16_C4, noteHz } from "./gr-core.js?v=5d29aa41";
 
 const F0 = noteHz(NOTE16_C4);
 const NAMES = ["BASIC", "RESO", "PWM", "SYNC", "VOCAL", "ORGAN", "BELL", "DIGI"];
