@@ -8,7 +8,8 @@ request). LIVEnPERF adds:
    2.0-A: 2 the VIBE); then (2.1) one byte rel: LIVEnPERF's version, major * 10 + minor (21 for 2.1; a release
    build's from its --release X.Y, tools/build.py; 7 bits). (2.2) A development build (no --release) says 100 +
    major * 10 + minor of the version being made (122 while 2.2 is; firmware/src/lnp_ver.h), never a release's
-   number: rel >= 100 is a development build. INFO ends: ..., protocol, lnp_proto, song_ver, set_ver,
+   number: rel >= 100 is a development build (2.2 .. 2.7). From 2.8 a development build says major * 10 + minor
+   as the release will (128 does not fit 7 bits); only its screen says "-DEV". INFO ends: ..., protocol, lnp_proto, song_ver, set_ver,
    board, rel. A firmware before 2.1 ends after board.
    The version string stays the inherited one. No lnp_proto byte: not LIVEnPERF, or a firmware without the door.
    The editor writes nothing to a device whose lnp_proto differs from its own.

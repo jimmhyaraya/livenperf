@@ -135,12 +135,11 @@ int main(void)
               rx_last[rx_n - 4] == 3u && rx_last[rx_n - 3] == 0u && rx_last[rx_n - 2] == LNP_REL && rx_last[rx_n - 7] == ED_PROTO,
           "INFO: SLOOP's protocol byte, then 2 (2.0), LNP_VER5, 3, the board (0: the FM-1), the version (2.1; %u)",
           rx_last[rx_n - 2]);
-#if LNP_REL >= 100u                                     /* (2.2, Auditor L6 of 2.1: no --release: a development build's,
-                                                          * 100 + X * 10 + Y, never a release's X * 10 + Y) */
-    CHECK(LNP_REL == LNP_DEV_REL && LNP_DEV_REL == 100u + LNP_DEV_X * 10u + LNP_DEV_Y && LNP_DEV_REL >= 122u &&
-          LNP_DEV_REL < 128u && !strcmp(lnp_version() + 1, LNP_DEV_VERSION), "INFO: a development build says %u, "
-          "the screen %s (want v%s)", LNP_REL, lnp_version(), LNP_DEV_VERSION);
-#endif
+    /* (2.2, Auditor L6 of 2.1; after 2.7) no --release: a development build says its X * 10 + Y as the release will
+     * (100 + that until 2.7: 2.8 does not fit the byte), and "-DEV" on the screen */
+    CHECK(LNP_DEV_REL == LNP_DEV_X * 10u + LNP_DEV_Y && LNP_DEV_REL >= 28u && LNP_DEV_REL < 100u &&
+          (!strstr(lnp_version(), "-DEV") || (LNP_REL == LNP_DEV_REL && !strcmp(lnp_version() + 1, LNP_DEV_VERSION))),
+          "INFO: a development build says %u, the screen %s (want v%s)", LNP_REL, lnp_version(), LNP_DEV_VERSION);
     CHECK(LNP_DEV_VERSION[0] == '0' + LNP_DEV_X && LNP_DEV_VERSION[1] == '.' && LNP_DEV_VERSION[2] == '0' + LNP_DEV_Y &&
           !strcmp(LNP_DEV_VERSION + 3, "-DEV"), "lnp_ver.h: %s is X.Y-DEV, X %u, Y %u", LNP_DEV_VERSION, LNP_DEV_X,
           LNP_DEV_Y);
