@@ -55,15 +55,17 @@ uint8_t yei_store_gen;
 enum { YK_REC = 1, YK_DEL, YK_CLR, YK_ORD, YK_PCH };
 #define YS_PBASE 960u                           /* PCH: J-DX7's preset numbers (yei_panel.h group Q) */
 #define YS_PN 64u
+#define YS_CBASE 576u                            /* .. and J-CZ1's (group Z): a complete sound's envelopes (eng_phase.c cz_tone) */
 #define YS_KEY(k, n) ((uint16_t)((uint32_t)(k) << 12 | (n)))
 _Static_assert(YS_NSL == 19u && YS_HDR + YS_NSL * YS_ESZ <= YS_SEC, "Yei store: sector layout");
 _Static_assert(YS_NSLOT < YS_NONE, "Yei store: a slot in a byte");
 _Static_assert(sizeof(up_rec_t) == YS_ESZ - 16u && YS_OPC * 2u == YS_ESZ - 16u, "Yei store: entry payload");
 _Static_assert(YS_NSEC >= 4u && (YS_NSEC - 1u) * YS_NSL >= YEI_STORE_MAX + YQ_N + 2u * YS_NOC + 2u,
                "Yei store: room for 128 records and voices (4 more on the way), the order twice, one of each more, a sector spare");
-_Static_assert(YS_PBASE + YS_PN <= YEI_PRESET_MAX && UPF_PK <= YS_ESZ - 16u, "Yei store: J-DX7's voices");
+_Static_assert(YS_PBASE + YS_PN <= YEI_PRESET_MAX && YS_CBASE + YS_PN <= YS_PBASE && UPF_PK <= YS_ESZ - 16u, "Yei store: J-DX7's voices");
 #ifdef YEI_GSIZE
 _Static_assert(YEI_GQ * YEI_GSIZE == YS_PBASE && YEI_GSIZE == YS_PN, "Yei store: J-DX7's preset numbers");
+_Static_assert(YEI_GZ * YEI_GSIZE == YS_CBASE, "Yei store: J-CZ1's preset numbers");
 #endif
 _Static_assert(YEI_NPRESETS <= YEI_PRESET_MAX && YEI_PRESET_MAX <= 0x1000u, "Yei store: preset numbers");
 #if BOARD_SMK37
@@ -78,7 +80,11 @@ typedef struct {
 _Static_assert(sizeof(ys_ent_t) == YS_ESZ, "Yei store: entry");
 
 static uint8_t ys_idx[YEI_PRESET_MAX] __attribute__((section(".pool")));   /* preset -> slot (YS_NONE: factory) */
-static uint8_t ys_pix[YS_PN] __attribute__((section(".pool")));   /* J-DX7's: the slot of its version's voice (YS_NONE: none) */
+static uint8_t ys_pix[2u * YS_PN] __attribute__((section(".pool")));   /* J-DX7's, J-CZ1's: the slot of its version's voice (YS_NONE: none) */
+static uint32_t ys_pq(uint32_t p)               /* preset p's place in it, 2 YS_PN or more: a synth without voices */
+{
+    return p - YS_PBASE < YS_PN ? p - YS_PBASE : p - YS_CBASE < YS_PN ? YS_PN + p - YS_CBASE : 2u * YS_PN;
+}
 static uint8_t ys_obm[YEI_PRESET_MAX / 8u] __attribute__((section(".pool")));   /* presets in the stored order */
 static uint8_t ys_pbm[YEI_PRESET_MAX / 8u] __attribute__((section(".pool")));   /* .. in the one being written */
 static uint8_t ys_ubm[YEI_PRESET_MAX / 8u] __attribute__((section(".pool")));   /* presets whose indexed record this
@@ -170,7 +176,7 @@ static int ys_ent_ok(const ys_ent_t *e)
     case YK_REC: case YK_DEL: return n < YEI_PRESET_MAX;
     case YK_CLR: return n == 0u;
     case YK_ORD: return n < YS_NOC && e->aux <= YEI_PRESET_MAX && n * YS_OPC < (e->aux ? e->aux : 1u) && e->gen;
-    case YK_PCH: return n - YS_PBASE < YS_PN && e->gen;
+    case YK_PCH: return ys_pq(n) < 2u * YS_PN && e->gen;
     default: return 0;
     }
 }
@@ -270,12 +276,12 @@ static void ys_scan_pch(const uint32_t *order, uint32_t n)
     for (j = 0; j < n; j++)
         for (k = 0; k < ys.sfill[order[j]]; k++) {
             uint32_t s = order[j] * YS_NSL + k, p, gen;
-            if (st_read(ys_addr(s), &e, 16u) || e.key >> 12 != YK_PCH || (p = e.key & 0xFFFu) - YS_PBASE >= YS_PN ||
+            if (st_read(ys_addr(s), &e, 16u) || e.key >> 12 != YK_PCH || ys_pq(p = e.key & 0xFFFu) >= 2u * YS_PN ||
                 ys_idx[p] == YS_NONE || st_read(ys_addr(ys_idx[p]) + 4u, &gen, 4u) || gen != e.gen ||
                 st_read(ys_addr(s), &e, sizeof e) || !ys_ent_ok(&e))
                 continue;
-            ys.npch += ys_pix[p - YS_PBASE] == YS_NONE;
-            ys_pix[p - YS_PBASE] = (uint8_t)s;
+            ys.npch += ys_pix[ys_pq(p)] == YS_NONE;
+            ys_pix[ys_pq(p)] = (uint8_t)s;
         }
 }
 /* the whole area -> the index (boot; tests after a simulated power cut) */
@@ -440,7 +446,7 @@ static void ys_context(uint32_t v, ys_ctx_t *c)   /* (headers only: a cut entry 
 }
 static int ys_pch_live(uint32_t s, uint32_t p)  /* slot s, a PCH of preset p: the voice of its version, or of one being saved */
 {
-    return ys.pch_new == s || (p - YS_PBASE < YS_PN && ys_pix[p - YS_PBASE] == s);
+    return ys.pch_new == s || (ys_pq(p) < 2u * YS_PN && ys_pix[ys_pq(p)] == s);
 }
 /* 0 dead, 1 live (to be copied), 2 a CLR still needed (cannot be moved: v is not compacted) */
 static int ys_live(uint32_t s, const ys_ent_t *e, const ys_ctx_t *c)
@@ -520,7 +526,7 @@ static void ys_moved(uint32_t from, uint32_t to)   /* the index follows a copy *
     for (i = 0; i < YEI_PRESET_MAX; i++)
         if (ys_idx[i] == from)
             ys_idx[i] = (uint8_t)to;
-    for (i = 0; i < YS_PN; i++)
+    for (i = 0; i < sizeof ys_pix; i++)
         if (ys_pix[i] == from)
             ys_pix[i] = (uint8_t)to;
     if (ys.pch_new == from)
@@ -664,10 +670,10 @@ static int ys_append(ys_ent_t *e)
 
 static void ys_pch_of(uint32_t p, uint32_t s)   /* preset p's version has its voice in slot s (YS_NONE: none) */
 {
-    if (p - YS_PBASE >= YS_PN)
+    if (ys_pq(p) >= 2u * YS_PN)
         return;
-    ys.npch = (uint16_t)(ys.npch + (s != YS_NONE) - (ys_pix[p - YS_PBASE] != YS_NONE));
-    ys_pix[p - YS_PBASE] = (uint8_t)s;
+    ys.npch = (uint16_t)(ys.npch + (s != YS_NONE) - (ys_pix[ys_pq(p)] != YS_NONE));
+    ys_pix[ys_pq(p)] = (uint8_t)s;
 }
 /* record r as the user's version of p (r valid, upreset.c up_valid), pk its voice (J-DX7's: UPF_PK bytes, up_fm6.c; 0:
  * none), written first: 0 or YEI_E* */
@@ -675,12 +681,12 @@ static int ys_rec_now(uint32_t p, const up_rec_t *r, const uint8_t *pk)
 {
     ys_ent_t e;
     int s;
-    uint32_t q = p - YS_PBASE, more;
+    uint32_t q = ys_pq(p), more;
     if (p >= YEI_PRESET_MAX || !up_valid(r))
         return YEI_EARG;
     if (!ys.ok)
         return YEI_EFLASH;
-    if (q >= YS_PN)
+    if (q >= 2u * YS_PN)
         pk = 0;
     /* (ys_put counts what the whole queue leaves: on the way there may be up to YQ_N more) */
     more = (uint32_t)(ys_idx[p] == YS_NONE) + (pk && ys_pix[q] == YS_NONE);
@@ -730,8 +736,8 @@ static int ys_get_pk(uint32_t p, uint8_t *pk)   /* 1 = its voice (UPF_PK bytes) 
         memcpy(pk, yq_pk[q], UPF_PK);
         return !yq.del[q] && yq.pk[q];
     }
-    p -= YS_PBASE;
-    return ys.ready && !yq.clr && p < YS_PN && ys_pix[p] != YS_NONE && !st_read(ys_addr(ys_pix[p]) + 16u, pk, UPF_PK);
+    p = ys_pq(p);
+    return ys.ready && !yq.clr && p < 2u * YS_PN && ys_pix[p] != YS_NONE && !st_read(ys_addr(ys_pix[p]) + 16u, pk, UPF_PK);
 }
 static int ys_mark(uint32_t kind, uint32_t p)   /* a DEL / CLR entry */
 {
@@ -955,7 +961,7 @@ static int yq_add(uint32_t p, const up_rec_t *r, const uint8_t *pk)   /* p's ver
 }
 
 /* the entries preset p's version takes in the flash (it, its voice), and those of all the others once the queue is written */
-static uint32_t ys_ents(uint32_t p) { return !ys_stored(p) ? 0u : 1u + (p - YS_PBASE < YS_PN && ys_pix[p - YS_PBASE] != YS_NONE); }
+static uint32_t ys_ents(uint32_t p) { return !ys_stored(p) ? 0u : 1u + (ys_pq(p) < 2u * YS_PN && ys_pix[ys_pq(p)] != YS_NONE); }
 static uint32_t ys_others(uint32_t p)
 {
     uint32_t i, n = (yq.clr ? 0u : ys.nrec + ys.npch) - ys_ents(p);
@@ -1238,6 +1244,12 @@ static int ys_own_pk(uint8_t *pk)
     uint8_t v[FM6_PACKED > FP_SIZE + 1u ? FM6_PACKED : FP_SIZE + 1u];
     const uint8_t *own = fm6_patch[(uint32_t)(TSEL - trk) % NTRK];
     int32_t s;
+#if FELUCCA_JUNO
+    if (CZ_HAS_TONE(TSEL->eng_req, TSEL->p)) {          /* a complete J-CZ1 sound: its envelopes */
+        upf_pk_put((const uint8_t *)&cz_tone[(uint32_t)(TSEL - trk) % NTRK], pk);
+        return 1;
+    }
+#endif
     if (TSEL->eng_req != ENGI_FM6)
         return 0;
     fm6_poll();                                         /* (a SLOT turned in this pass: its patch) */
@@ -1342,6 +1354,15 @@ int yei_store_apply(uint16_t preset)
             if (!param_kept(i))
                 t->p[i] = v[i];
         fm1_irq_on();
+#if FELUCCA_JUNO
+        if (CZ_HAS_TONE(r.engine, v)) {
+            uint8_t c[FM6_PACKED];
+            int has = ys_get_pk(preset, pk);
+            if (has)
+                upf_pk_get(pk, c);
+            cz_tone_set((uint32_t)(t - trk), has ? c : 0);
+        }
+#endif
         if (r.engine == ENGI_FM6 && ys_get_pk(preset, pk)) {   /* J-DX7: the version's own voice (SLOT says so) */
             uint8_t c[FM6_PACKED], w[FP_SIZE + 1u];
             uint32_t tr = (uint32_t)(t - trk);

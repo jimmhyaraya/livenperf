@@ -902,7 +902,12 @@ static void project_capture(project_t *p)
         p->t[i].engine = trk[i].eng_req;
         p->t[i].preset = trk[i].preset;
         memcpy(p->t[i].step, trk[i].step, sizeof trk[i].step);
-        fm6_pack(fm6_patch[i], p->fm6[i]);
+#if FELUCCA_JUNO
+        if (CZ_HAS_TONE(trk[i].eng_req, p->t[i].p))     /* a complete J-CZ1 sound: its envelopes go in the voice's place */
+            memcpy(p->fm6[i], &cz_tone[i], FM6_PACKED);
+        else
+#endif
+            fm6_pack(fm6_patch[i], p->fm6[i]);
     }
     p->motion = motion;
     memcpy(p->mch, song.mch, sizeof p->mch);
@@ -1122,7 +1127,14 @@ static int project_restore_runtime(const project_t *input)
         proj_steps(t->step);
         {   /* the project's own FM6 patch, never reloaded from SLOT: F n if it is that factory patch, else OWN */
             uint8_t v[FP_SIZE + 1u];
-            fm6_unpack(p->fm6[k], v);
+            int cz = 0;
+#if FELUCCA_JUNO
+            if (CZ_HAS_TONE(e, t->p)) {                 /* (a complete J-CZ1 sound: its envelopes are there) */
+                cz_tone_set(k, p->fm6[k]);
+                cz = 1;
+            }
+#endif
+            fm6_unpack(cz ? FM6_INIT : p->fm6[k], v);
             fm6_set_patch(k, v);
             fm6_adopt(k);
         }
@@ -1400,6 +1412,9 @@ static uint32_t autosave_sig(void)
 #endif
         h = as_mix(h, t->step, sizeof t->step);
         h = as_mix(h, fm6_patch[i], sizeof fm6_patch[i]);
+#if FELUCCA_JUNO
+        h = as_mix(h, &cz_tone[i], sizeof cz_tone[i]);
+#endif
     }
     for (i = 0; i < G_COUNT; i++)
         if (i != G_SLOT && i != G_NAME && i != G_LOAD && i != G_SAVE)

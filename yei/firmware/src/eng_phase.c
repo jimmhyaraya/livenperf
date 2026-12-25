@@ -86,8 +86,72 @@ static const preset_t PHASE_PRESETS[] = {
 #define CZ_SYNCED(t) 0
 #define CZ_FADING(t) 0
 #define CZ_SOFT_REL 0
+/* The complete instrument (je_cz1.c CZ_FULL): a sound whose CZ_HW is 2. Its waves, LINE SELECT, DETUNE and key follows are
+ * in the track's values, those a sound of the engine before it had other uses for; its six envelopes in cz_tone (a track's
+ * own 128 bytes: a project keeps them where J-DX7's voice goes, a user's preset beside its record, up_fm6.c). Every older
+ * sound has CZ_HW 0 or 1 and plays as it did */
+#define CZ_FULL 1
+#define CZ_POOL __attribute__((section(".pool")))
+#define CZ_ISFULL(p) ((p)[CZ_HW] == 2)
+#define CZ_TONE(t) (&cz_tone[(uint32_t)((t) - trk) % NTRK])
+#define CF_W1A P_E0              /* line 1: FIRST, SECOND */
+#define CF_W1B P_E1
+#define CF_W2A P_FM2_ATK         /* line 2: FIRST 1..8, SECOND 0..8 */
+#define CF_W2B P_FM1_ATK
+#define CF_SEL P_FM1_DEC         /* LINE SELECT */
+#define CF_NEG P_FM1_LEVEL       /* DETUNE: -, OCT, NOTE, FINE */
+#define CF_OCT P_FM1_SUS
+#define CF_NOTE P_FM1_REL
+#define CF_FINE P_E4
+#define CF_KFW(l) ((l) ? P_FM3_DEC : P_FM2_REL)
+#define CF_KFA(l) ((l) ? P_FM3_REL : P_FM3_ATK)
 #include JE_SRC(je_cz1.c)
 ENG_MEM_FITS("CZ", sizeof(cz_part_t));
+/* ---- a track's six envelopes (cz_tone): put, read, stored ---- */
+/* the plain tone's: an organ's gate, DCW open, no pitch envelope */
+static void cz_tone_init(cz_tone_t *q)
+{
+    uint32_t k;
+    memset(q, 0, sizeof *q);
+    for (k = 0; k < CZ_NENV; k++) {
+        q->rate[k][0] = 99;
+        q->rate[k][1] = k % 3u == CZE_DCA ? 60 : 50;
+        q->level[k][0] = k % 3u == CZE_DCO ? 0 : 99;
+        q->sus[k] = k % 3u == CZE_DCO ? 0 : 1;
+        q->end[k] = k % 3u == CZE_DCO ? 1 : 2;
+    }
+    q->sig[0] = 'C', q->sig[1] = 'Z';
+}
+/* 128 bytes from outside -> *q, every one into its range; bytes that are not a tone's: the plain tone, 1 */
+static int cz_tone_read(cz_tone_t *q, const uint8_t *b)
+{
+    uint32_t k, i;
+    if (b[CZ_TONE_LEN - 2u] != 'C' || b[CZ_TONE_LEN - 1u] != 'Z') {
+        cz_tone_init(q);
+        return 1;
+    }
+    memcpy(q, b, sizeof *q);
+    memset(q->rsv, 0, sizeof q->rsv);
+    for (k = 0; k < CZ_NENV; k++) {
+        for (i = 0; i < 8u; i++) {
+            q->rate[k][i] = q->rate[k][i] > 99u ? 99u : q->rate[k][i];
+            q->level[k][i] = q->level[k][i] > 99u ? 99u : q->level[k][i];
+        }
+        q->end[k] = (uint8_t)clamp(q->end[k], 1, 8);
+        q->sus[k] = q->sus[k] >= q->end[k] ? 0u : q->sus[k];
+    }
+    return 0;
+}
+static void cz_tone_set(uint32_t tr, const uint8_t *b)       /* track tr's; b 0: the plain tone */
+{
+    cz_tone_t q;
+    if (b)
+        cz_tone_read(&q, b);
+    else
+        cz_tone_init(&q);
+    cz_tone[tr % NTRK] = q;                                  /* (every byte valid at any moment: the audio ISR may see half) */
+}
+#define CZ_HAS_TONE(e, p) ((e) == ENGI_PHASE && CZ_ISFULL(p))  /* a sound of engine e, values p, has its envelopes beside it */
 #define YEI_SWG CZ_SWG           /* Q8 a block: a switched value's glide in an engine (eng_dual.c's BALANCE too) */
 
 /* the track's values above as the knobs, the editor and a load see them on a J-CZ1 track (params.c track_desc,
@@ -202,6 +266,7 @@ static const engine_t ENG_PHASE = {
     .knob = {P_E2, P_E3, P_E4, P_REL},
 };
 #else
+#define CZ_HAS_TONE(e, p) 0
 static const char *const N_PD_LINE[] = {"MIX", "RING"};
 
 static inline int32_t pd_cos(uint32_t ph16)             /* -cos, Q15, from the 16-bit PD phase */

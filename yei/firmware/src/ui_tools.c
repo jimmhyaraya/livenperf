@@ -42,6 +42,9 @@ static void tl_undo_take(track_t *t)
     memcpy(undo.step, t->step, sizeof undo.step);
     memcpy(undo.fm6, fm6_patch[i], FP_SIZE);
     undo.fm6_slot = fm6_slot[i];
+#if FELUCCA_JUNO
+    undo.cz = cz_tone[i];
+#endif
     undo.pat = pat_sig[i];
     undo.from = pat_from[i];
     undo.from_h = pat_from_h[i];

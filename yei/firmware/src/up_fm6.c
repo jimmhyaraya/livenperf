@@ -84,6 +84,21 @@ static uint32_t upf_tag(const up_rec_t *r)       /* FNV-1a of the record without
 }
 
 static int upf_fm6(uint32_t k) { return up_used(k) && up_rec(k)->engine == ENGI_FM6; }
+/* (Yei) a complete J-CZ1 sound's record: its envelopes (eng_phase.c cz_tone, 128 bytes of 7 bits as well) are its entry */
+static int upf_cz_rec(const up_rec_t *r)
+{
+#if FELUCCA_JUNO
+    int16_t v[P_COUNT];
+    if (r->engine != ENGI_PHASE)
+        return 0;
+    up_values(r, v);
+    return CZ_HAS_TONE(ENGI_PHASE, v);
+#else
+    (void)r;
+    return 0;
+#endif
+}
+static int upf_has(uint32_t k) { return upf_fm6(k) || (up_used(k) && upf_cz_rec(up_rec(k))); }
 
 /* a 128-byte packed record's 7-bit bytes, 8 to 7 bytes (UPF_PK) and back (the voice bank too, fm6_vbank.c) */
 static void upf_pk_get(const uint8_t *d, uint8_t *pk)
@@ -117,7 +132,7 @@ static void upf_pk_put(const uint8_t *pk, uint8_t *d)
 /* slot k's patch -> pk (128 bytes), 0 = it has one */
 static int upf_get(uint32_t k, uint8_t *pk)
 {
-    if (k >= UP_SLOTS || !upf_valid(&upf) || !((upf.used >> k) & 1u) || !upf_fm6(k) ||
+    if (k >= UP_SLOTS || !upf_valid(&upf) || !((upf.used >> k) & 1u) || !upf_has(k) ||
         upf.e[k].tag != upf_tag(up_rec(k)))
         return 1;
     upf_pk_get(upf.e[k].pk, pk);
@@ -132,8 +147,17 @@ static void upf_set(uint32_t k, const uint8_t *pk)
         return;
     if (!upf_valid(&upf))
         upf_empty();
-    fm6_unpack(pk, v);
-    fm6_pack(v, c);
+#if FELUCCA_JUNO
+    if (upf_cz_rec(up_rec(k))) {
+        cz_tone_t q;
+        cz_tone_read(&q, pk);
+        memcpy(c, &q, sizeof c);
+    } else
+#endif
+    {
+        fm6_unpack(pk, v);
+        fm6_pack(v, c);
+    }
     upf_pk_put(c, upf.e[k].pk);
     upf.e[k].tag = upf_tag(up_rec(k));
     upf.used |= 1u << k;
@@ -215,6 +239,12 @@ static void upf_track_load(track_t *t, uint32_t k)
 {
     uint8_t pk[FM6_PACKED], v[FP_SIZE + 1u];
     uint32_t tr = (uint32_t)(t - trk);
+#if FELUCCA_JUNO
+    if (tr < NTRK && CZ_HAS_TONE(t->eng_req, t->p)) {    /* (none stored with it: the plain tone's) */
+        cz_tone_set(tr, upf_get(k, pk) ? 0 : pk);
+        return;
+    }
+#endif
     if (tr >= NTRK || t->eng_req != ENGI_FM6)
         return;
     if (upf_get(k, pk)) {
@@ -230,7 +260,12 @@ static void upf_track_load(track_t *t, uint32_t k)
 static int upf_store(uint32_t k, uint32_t tr)
 {
     uint8_t pk[FM6_PACKED];
-    fm6_pack(fm6_patch[tr % NTRK], pk);
+#if FELUCCA_JUNO
+    if (upf_cz_rec(up_rec(k)))
+        memcpy(pk, &cz_tone[tr % NTRK], sizeof pk);
+    else
+#endif
+        fm6_pack(fm6_patch[tr % NTRK], pk);
     upf_set(k, pk);
     return upf_save();
 }

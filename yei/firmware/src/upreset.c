@@ -471,7 +471,7 @@ static int up_store_cat(uint32_t k, const char *name, uint32_t cat)
         return 1;                                       /* and the write says it failed) */
     {
         int rc = up_put(k, &r);                         /* the record first, then its FM6 patch (up_fm6.c) */
-        if ((rc == 0 || rc == 3 || rc == UP_LATER) && r.engine == ENGI_FM6) {
+        if ((rc == 0 || rc == 3 || rc == UP_LATER) && (r.engine == ENGI_FM6 || upf_cz_rec(&r))) {
             int u = upf_store(k, (uint32_t)(TSEL - trk));
             if (u == 2 || u == UP_LATER)
                 rc = u;
