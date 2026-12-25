@@ -1666,7 +1666,7 @@ int main(int argc, char **argv)
             ;
         song.g[G_JDTYPE] = 1;
         jr_kshow(k, nm, v);
-        ycheck(str_eq(v, "PING-PONG"), "P-11: DLY TYPE: PING-PONG, whole");
+        ycheck(str_eq(v, N_JDTYPE[1]), "P-11: DLY TYPE: its word whole");
         song.g[G_JDTYPE] = 0;
         jr_page = 0;
     }

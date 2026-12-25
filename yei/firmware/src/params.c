@@ -59,7 +59,12 @@ static const char *const N_RTYPE[] = {"ROOM", "SPRING", "HALL", "PLATE"};
 static const char *const N_RTYPE[] = {"ROOM", "SPRING", "HALL"};
 #endif   /* G_RTYPE: the reverb bus's model (fx.c) */
 #if FELUCCA_JUNO
-static const char *const N_JDTYPE[] = {"MONO", "PING-PONG", "STEREO", "ANALOG"};   /* Jr-106: G_JDTYPE */
+/* Jr-106: G_JDTYPE. The Yei's tape echo (fx.c jr_delay): which of the RE-201's playback heads */
+#if YEI && (!defined(YEI_TAPE) || YEI_TAPE)
+static const char *const N_JDTYPE[] = {"HEAD 3", "1+2", "2+3", "123"};
+#else
+static const char *const N_JDTYPE[] = {"MONO", "PING-PONG", "STEREO", "ANALOG"};
+#endif
 #endif
 static const char *const N_GO[] = {"--", "GO"};
 static const char *const N_SLCR[] = {"OFF", "GATE", "STUT"};             /* SL_OFF .. SL_STUT (slicer.c) */

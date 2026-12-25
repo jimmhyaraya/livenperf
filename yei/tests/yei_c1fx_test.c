@@ -81,8 +81,8 @@ static void torn(void)
 {
     static uint32_t r = 7u;
     uint32_t i;
-    jr_delay(c1fx.d, c1fx.w, 13u);
-    fx.dly_w -= 13u;
+    jr_delay(c1fx.d, c1fx.w, 14u);
+    fx.dly_w -= YEI_TAPE ? 7u : 14u;
     for (i = 0; i < 4u; i++) {
         fx.comb_i[i] = REV_COMB[i];                     /* (stored before its wrap) */
         fx.comb_lp[i] = (int32_t)(r = r * 1664525u + 1013904223u) >> 8;
@@ -91,8 +91,15 @@ static void torn(void)
     for (i = 0; i < sizeof rev_cu / 4u; i += 3u)
         ((int32_t *)(void *)&rev_cu)[i] = (int32_t)(r = r * 1664525u + 1013904223u) >> 8;
     for (i = 0; i < CTL; i++)
-        c1fx.w[i] = rev_side[i] = jdly_side[i] = 0x01234567;
-    hl.side = jdly_on = 1;
+        c1fx.w[i] = rev_side[i] = 0x01234567;
+    hl.side = 1;
+#if YEI_TAPE
+    jd.lp = jd.hp = jd.in = 0x01234567;
+#else
+    for (i = 0; i < CTL; i++)
+        jdly_side[i] = 0x01234567;
+    jdly_on = 1;
+#endif
 }
 
 #define NB 2600u

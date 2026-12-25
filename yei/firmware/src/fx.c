@@ -4,7 +4,11 @@
  * shared buses (chorus, tempo delay, reverb). Mono sends, stereo dry mix and wet. */
 #define DLY_LEN 65536u           /* 1.49 s: 1/4 fits from 41 BPM, 1/4D from 61, 1/2 from 81 */
 #define CHO_LEN 2048u
-static int16_t dly_buf[DLY_LEN] __attribute__((section(".pool")));
+#ifndef YEI_TAPE
+#define YEI_TAPE YEI                    /* the Yei's delay is a tape echo, after Roland's RE-201 (jr_delay); 0: 0.8's four types */
+#endif
+#define DLY_N (DLY_LEN >> YEI_TAPE)     /* (the tape: every other sample, the same time in half the memory) */
+static int16_t dly_buf[DLY_N] __attribute__((section(".pool")));
 static int16_t cho_buf[CHO_LEN] __attribute__((section(".pool")));
 static const uint16_t REV_COMB[4] = {1116, 1188, 1277, 1356};
 static const uint16_t REV_AP[2] = {556, 441};
@@ -996,6 +1000,12 @@ static __attribute__((noinline)) void rev_bus(int32_t *in, int32_t *wet, uint32_
 
 /* process the three buses for one block; sends in, wet stereo-equal out */
 #if FELUCCA_JUNO
+static uint32_t jd_samples(int32_t v)                   /* TIME 0..127 -> samples: 882 x 70^(v / 127) */
+{
+    static const uint16_t T8[9] = {882, 1499, 2548, 4331, 7362, 12512, 21265, 36143, 61428};   /* 882 x 70^(k / 8) */
+    int32_t x = clamp(v, 0, 127) * 8, i = x / 127, f = ((x % 127) << 8) / 127;
+    return i >= 8 ? 61428u : (uint32_t)(T8[i] + (((T8[i + 1] - T8[i]) * f) >> 8));
+}
 /* Jr-106's delay (the FX page: DLY TYPE, DLY TIME, the part's DLY send as its LEVEL), in place of the tempo delay.
  * G_JDTYPE / G_JDTIME (params.c: the inert ids of the old GM drum part, kept by projects and the autosave).
  *   MONO       one line, up to 1.49 s, its feedback low-passed (as Felucca's)
@@ -1013,6 +1023,7 @@ static __attribute__((noinline)) void rev_bus(int32_t *in, int32_t *wet, uint32_
  * 12 ms */
 static const int16_t JD_FB[4] = {13107, 14746, 13107, 17039};   /* 0.40, 0.45, 0.40, 0.52 */
 static const int16_t JD_LP[4] = {20000, 18000, 20000, 7000};    /* the feedback's low-pass, Q15 (~6 kHz .. ~1.2 kHz) */
+#if !YEI_TAPE
 static int32_t jdly_side[CTL];
 static uint8_t jdly_on;                                 /* jdly_side holds this block's (a stereo type ran) */
 static struct {
@@ -1026,12 +1037,6 @@ static struct {
 } jd;
 #define JD_FADE 48                                      /* Q16 a sample: 31 ms */
 #define JD_IN 128                                       /* 11.6 ms */
-static uint32_t jd_samples(int32_t v)                   /* TIME 0..127 -> samples: 882 x 70^(v / 127) */
-{
-    static const uint16_t T8[9] = {882, 1499, 2548, 4331, 7362, 12512, 21265, 36143, 61428};   /* 882 x 70^(k / 8) */
-    int32_t x = clamp(v, 0, 127) * 8, i = x / 127, f = ((x % 127) << 8) / 127;
-    return i >= 8 ? 61428u : (uint32_t)(T8[i] + (((T8[i + 1] - T8[i]) * f) >> 8));
-}
 /* above 24000 (rare: a loud chord), 1/16 of it into the line, and back; at most 24000 + (98304 + 15794) / 16 */
 static __attribute__((noinline)) int32_t jd_pack(int32_t x)
 {
@@ -1147,6 +1152,133 @@ static __attribute__((noinline)) void jr_delay(const int32_t *dly_in, int32_t *w
     if (chg && !sig)
         jd.a = 65536;                                   /* (nothing sounds: no need to wait) */
 }
+#else
+/* (Yei, JJ 2026-12-25) the tape echo, after Roland's RE-201 Space Echo, in place of the four types above. One loop of
+ * tape, three playback heads: what the heads read is the echo and goes back on the tape with the new sound, so every
+ * repeat loses highs and a little bass once more and leans on the tape's soft saturation. In the middle, as the original.
+ *   DLY TYPE: the heads, as its MODE SELECTOR: 3 | 1+2 | 2+3 | 1+2+3. Their distances are the original's (head 1 69..177,
+ *   head 2 131..337, head 3 189..489 ms over REPEAT RATE, Universal Audio's manual of its model): 0.363 : 0.691 : 1.
+ *   DLY TIME: head 3's echo, 20 ms .. 1.4 s as before (the original ends at 489 ms).
+ *   Repeats (INTENSITY): fixed, about the old MONO's.
+ * The motor: a new time comes in slowly, bending the pitch; the time sways a little (wow at 0.3 and 0.7 Hz, flutter at
+ * 6 Hz), more the longer the way from the recording head. The amounts of all this, the band and the curve were set by
+ * ear and by measure, not read from a circuit.
+ * It runs at half the rate (22 kHz: the tape's band ends well below): less to compute and half the memory. n is even */
+#define TP_N DLY_N
+#define TP_IN 39600                     /* Q16: the recording amplifier's low-pass at 44.1 kHz, 6.5 kHz */
+#define TP_LP 36000                     /* Q16: the playback head's at 22 kHz, 2.8 kHz */
+#ifndef TP_FB
+#define TP_FB(x) (x)
+#endif
+#define TP_HP 6                         /* its low cut, 2^-6 at 22 kHz: 55 Hz */
+static struct {
+    int32_t t;                                          /* the last head's time, Q8 samples of the tape (22 kHz) */
+    int32_t h[3], g[3];                                 /* each head's time and level (Q15) at the end of the last block */
+    int32_t in, in1, lp, hp, y;                         /* the low-passes, the low cut (Q8), the last echo (for the sample
+                                                         * between two) */
+    uint32_t ph[3];                                     /* wow, wow, flutter */
+    uint32_t old;                                       /* TP_N less the samples recorded since it was blank: a head
+                                                         * further back than those reads nothing */
+    uint32_t rest;                                      /* blocks in a row with only zeros in and written (fx_rests) */
+} jd;
+static void jd_blank(void)
+{
+    uint32_t i;
+    jd.t = jd.in = jd.in1 = jd.lp = jd.hp = jd.y = 0;
+    for (i = 0; i < 3u; i++)
+        jd.g[i] = 0;
+    jd.old = TP_N;
+    jd.rest = 0;
+}
+/* the tape's curve: x - 4/27 x^3 / 32767^2, flat from 49150 up */
+static inline int32_t tp_sat(int32_t x)
+{
+    int32_t a;
+    x = clamp(x, -49150, 49150);
+    a = (int32_t)(((uint32_t)(x < 0 ? -x : x) * (uint32_t)(x < 0 ? -x : x)) >> 16);
+    return x - (((x * a) >> 15) * 9709 >> 15);
+}
+static inline int32_t tp_lp(int32_t lp, int32_t a, int32_t k)   /* (all the way to 0: as jd_lp above) */
+{
+    int32_t s = mulq16(a - lp, (uint32_t)k);
+    return lp + (!s && a > lp ? 1 : s);
+}
+static __attribute__((noinline)) void jr_delay(const int32_t *dly_in, int32_t *wet, uint32_t n)
+{
+    static const uint16_t POS[3] = {93, 177, 256};      /* Q8 of TIME */
+    static const uint8_t HEADS[4] = {4, 3, 6, 7};       /* which play, bits */
+    static const int16_t LEV[4] = {32767, 27853, 27853, 23593};
+    static const int32_t FB[4] = {TP_FB(27000), TP_FB(24500), TP_FB(24500), TP_FB(22000)};   /* INTENSITY, Q16, of the
+                                                         * heads' sum */
+    static const uint32_t PH[3] = {935080u, 2142900u, 17922000u};   /* 0.3, 0.7, 5.8 Hz a block of 32 */
+    uint32_t i, k, nh = 0, m = n >> 1, w = fx.dly_w, ty = (uint32_t)clamp(FXG(JDTYPE, 0), 0, 3);
+    int32_t target = (int32_t)jd_samples(FXG(JDTIME, 0)) << 7, sway = 0, nz = 0, in = jd.in, in1 = jd.in1, lp = jd.lp,
+            hp = jd.hp, y0 = jd.y, fb = FB[ty], d;
+    struct { int32_t t, dt, g, dg; } H[3];
+    d = target - jd.t;
+    if (!jd.t)
+        jd.t = target;
+    else {                                              /* the motor: 0.37 s to 2/3 of the way, at most 1/4 faster */
+        int32_t s = d >> 9;
+        jd.t += clamp(s ? s : (d > 0), -64 * (int32_t)m, 64 * (int32_t)m);
+    }
+    for (i = 0; i < 3u; i++)
+        jd.ph[i] += PH[i];
+    sway = osc_sine(jd.ph[0]) * 3 + osc_sine(jd.ph[1]) * 3 + (osc_sine(jd.ph[2]) >> 1);   /* 0.15 %, 0.15 %, 0.025 %: Q15 x 2^-11 */
+    for (i = 0; i < 3u; i++) {
+        int32_t t = (jd.t >> 8) * (int32_t)POS[i], g = (HEADS[ty] >> i) & 1u ? LEV[ty] : 0;
+        t += (int32_t)(((int64_t)t * sway) >> 26);
+        t = clamp(t, 4 << 8, (int32_t)(TP_N - 40u) << 8);
+        if (((uint32_t)t >> 8) + jd.old + 2u >= TP_N)
+            g = 0;                                      /* (nothing recorded there yet) */
+        if (!(g | jd.g[i])) {
+            jd.h[i] = t;
+            continue;
+        }
+        g = jd.g[i] + clamp(g - jd.g[i], -1024, 1024);  /* a head on or off: 23 ms */
+        if (!jd.g[i])
+            jd.h[i] = t;
+        H[nh].t = jd.h[i], H[nh].dt = (t - jd.h[i]) / (int32_t)m;
+        H[nh].g = jd.g[i], H[nh].dg = (g - jd.g[i]) / (int32_t)m;
+        nh++;
+        jd.h[i] = t, jd.g[i] = g;
+    }
+    if (fx_rests(jd.rest, DLY_LEN / CTL + 1u, dly_in, n)) {      /* (the motor goes on) */
+        fx.dly_w = w + m;
+        jd.old -= jd.old < m ? jd.old : m;
+        return;
+    }
+    for (i = 0; i < m; i++, w++) {
+        int32_t x, a = 0, y, v;
+        in = tp_lp(in, dly_in[2u * i], TP_IN);          /* two samples into one: (1 2 1) / 4 */
+        x = in1 + 2 * in;
+        in1 = tp_lp(in, dly_in[2u * i + 1u], TP_IN);
+        x = (x + in1) / 2;                              /* (the tape holds the send x 2, as before) */
+        in = in1;
+        for (k = 0; k < nh; k++) {
+            uint32_t r = w - ((uint32_t)H[k].t >> 8);
+            int32_t s0 = dly_buf[r & (TP_N - 1u)], s1 = dly_buf[(r - 1u) & (TP_N - 1u)];
+            s0 += ((s1 - s0) * (H[k].t & 255)) >> 8;
+            a += mulq15(s0, H[k].g);
+            H[k].t += H[k].dt, H[k].g += H[k].dg;
+        }
+        lp = tp_lp(lp, a, TP_LP);
+        hp += lp * 4 - (hp >> TP_HP);                   /* (hp / 2^14 .. of lp: the lows) */
+        y = lp - (hp >> (TP_HP + 2));
+        v = tp_sat(x + (y < 0 ? -mulq16(-y, (uint32_t)fb) : mulq16(y, (uint32_t)fb)));
+        dly_buf[w & (TP_N - 1u)] = (int16_t)v;
+        nz |= x | v | lp | y;
+        y = mulq15(y, 13926);                           /* x 0.85, as before */
+        wet[2u * i] += (y0 + y) >> 1;
+        wet[2u * i + 1u] += y;
+        y0 = y;
+    }
+    fx.dly_w = w;
+    jd.old -= jd.old < m ? jd.old : m;
+    jd.in = in, jd.in1 = in1, jd.lp = lp, jd.hp = hp, jd.y = y0;
+    jd.rest = nz ? 0u : jd.rest + 1u;
+}
+#endif
 #endif
 
 /* the chorus line read r (Q8 samples) behind its next write, between two samples */
@@ -1186,6 +1318,11 @@ static void c1fx_take(const int32_t *dly_in, const int32_t *rev_in, uint32_t n)
         c1fx.d[i] = dly_in[i], c1fx.v[i] = rev_in[i];
     c1fx.n = n;
 }
+#if YEI_TAPE
+#define JDLY_SIDE(i) 0                                  /* (the tape echo is in the middle, as the RE-201) */
+#else
+#define JDLY_SIDE(i) (jdly_on ? jdly_side[i] : 0)
+#endif
 static void c1fx_render(void)                           /* on either core */
 {
     uint32_t i;
@@ -1202,7 +1339,7 @@ static __attribute__((noinline)) void c1fx_out(int32_t *wet, uint32_t n, int32_t
     for (i = 0; i < n; i++) {
         w1 = w, s1 = s;
         w = c1fx.w[i];
-        s = (hl.side ? rev_side[i] : 0) + (jdly_on ? jdly_side[i] : 0);
+        s = (hl.side ? rev_side[i] : 0) + JDLY_SIDE(i);
         if (g != 65536 || dg) {
             g += dg;
             w = mulq16(w, (uint32_t)g);
@@ -1229,12 +1366,17 @@ static __attribute__((noinline)) void c1fx_stopped(void)
         hl.i[i] = 0;
     for (i = 0; i < HL_NAP; i++)
         hl.d[i] = 0;
-    hl.side = jdly_on = 0;
+    hl.side = 0;
+#if YEI_TAPE
+    jd_blank();                                         /* the delay: what its tape holds reads as silence */
+#else
+    jdly_on = 0;
     jd.lp[0] = jd.lp[1] = jd.t = jd.a = 0;              /* the delay: what its line holds reads as silence */
     jd.old = DLY_LEN;
     jd.in = 65536;
     jd.rest = 0;
     jd.type = (uint8_t)clamp(song.g[G_JDTYPE], 0, 3);
+#endif
     for (i = 0; i < 2u; i++)
         c1fx.f[i] = c1fx.last[i], c1fx.df[i] = c1fx.dl[i];
     c1fx.rest = C1FX_REST;
@@ -2281,7 +2423,7 @@ static void mix_block(int32_t *out, uint32_t n)
         rev_side_mix(mix_l, mix_r, n);                  /* the reverb: stereo */
 #endif
 #if FELUCCA_JUNO
-#ifndef YEI_C1FX
+#if !defined(YEI_C1FX) && !YEI_TAPE
     if (jdly_on) {                                      /* Jr-106's delay, a stereo type: its side */
         for (i = 0; i < n; i++) {
             mix_l[i] += jdly_side[i];
