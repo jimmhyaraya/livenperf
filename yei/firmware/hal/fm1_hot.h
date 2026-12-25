@@ -11,6 +11,6 @@
 #endif
 #if FELUCCA_CPU2 && YEI_HOT
 #define JE_HOT __attribute__((section(".hot_text"), noinline, flatten))   /* (its helpers inside it) */
-#define JE_FAR(f) ({ __typeof__(&(f)) far_ = &(f); __asm__ volatile("" : "+r"(far_)); far_; })
+#define JE_FAR(f) ({ __typeof__(&(f)) far_ = &(f); __asm__("" : "+r"(far_)); far_; })
 #endif
 #endif
