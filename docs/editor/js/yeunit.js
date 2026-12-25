@@ -6,16 +6,16 @@
 // Commands (web/EDITOR_PROTOCOL.md, "Yei Edition"): INFO 1, PRESET 8, NAMES 10, TRACK 27, TRACK_DUMP 29, TRACK_PARAM 31, FM6_GET 68,
 // FM6_PUT 69, YEI_INFO 82 .. YEI_RESET_ALL 89; from format 2 YEI_LOAD 90, YEI_STORE 91, YEI_NOW 92, SOUND_VER 103. J-FAV's 32 places (numbers
 // 512..543, a sound of any synth) are the unit's user presets: UP_LIST 16, UP_GET 17, UP_PUT 18.
-import { Reader, parse, v14enc, v14dec, DeviceError } from "./proto.js?v=4803f62b";
-import { SoundEditor } from "./sound.js?v=4803f62b";
-import * as Y from "./ye.js?v=4803f62b";
-import { FM6 } from "./fm6.js?v=4803f62b";
-import { J106 } from "./yenames.js?v=4803f62b";
+import { Reader, parse, v14enc, v14dec, DeviceError } from "./proto.js?v=6a4733f8";
+import { SoundEditor } from "./sound.js?v=6a4733f8";
+import * as Y from "./ye.js?v=6a4733f8";
+import { FM6 } from "./fm6.js?v=6a4733f8";
+import { J106 } from "./yenames.js?v=6a4733f8";
 
 export const isYei = (id) => !!id && ((id.version >= 568000 && id.version <= 568999) || /yei/i.test(id.text || ""));
 export const yeiVersion = (n) => (n >= 568000 && n <= 568999 ? `${Math.floor(n / 100) % 10}.${Math.floor(n / 10) % 10}.${n % 10}` : "");
 const C = { INFO: 1, PRESET: 8, NAMES: 10, UP_LIST: 16, UP_GET: 17, UP_PUT: 18, UP_ERASE: 21, TRACK: 27, DUMP: 29, PARAM: 31, FM6_GET: 68, FM6_PUT: 69, YINFO: 82, ORDER_GET: 83, ORDER_SET: 84, LIST: 85, GET: 86, PUT: 87, RESET: 88, RESET_ALL: 89, LOAD: 90, STORE: 91, NOW: 92, VER: 103 };
-const GS = 64, NP = Y.YE_NAMES.length, OWN_VOICE = 64, at = (n) => Y.YE_NAMES.indexOf(n), DRY = ["P_REV", "P_DLY", "P_DIST"].map(at), E7 = at("P_E7");
+const GS = 64, NP = Y.YE_NAMES.length, OWN_VOICE = 64, at = (n) => Y.YE_NAMES.indexOf(n), DRY = ["P_REV", "P_DLY", "P_DIST"].map(at), VI = Y.VINT; export const E7 = at("P_E7");
 // the groups of 64 preset numbers (yei_panel.h): the synth, its engine's name in INFO, its first preset there; dry: its originals had no
 // effects, so their sends are 0 when it loads (jr106.c jr_apply)
 export const FAV = 512, NFAV = 32; const isFav = (p) => p >= FAV && p < FAV + NFAV;
@@ -33,17 +33,19 @@ const RC = ["ok", "arguments", "flash", "full", "stop"];
 const fail = (rc) => new DeviceError(rc === 3 ? "yeFull" : rc === 4 ? "yeBusy" : "write", RC[rc] || "rc " + rc);
 
 // a record as YEI_GET gives it (after preset and used): engine, name, values, 16 x (note, flags), kind [, 16 x hi], category
+// (np: the values of that unit's record; here always 112, VINTAGE 0 where the unit has none: ye.js yeAll)
 export function parseRec(a, np = NP) {
-  const r = new Reader(a), o = { engine: r.b(), name: r.s(), p: Array.from({ length: np }, () => r.v()), note: [], flags: [] };
+  const r = new Reader(a), o = { engine: r.b(), name: r.s(), p: Y.yeAll(Array.from({ length: np }, () => r.v())), note: [], flags: [] };
   for (let i = 0; i < 16; i++) { o.note.push(r.b()); o.flags.push(r.b()); }
   o.tail = a.slice(r.i); o.cat = o.tail.length ? o.tail[o.tail.length - 1] : 0; return o;
 }
 // (two records of the same sound: engine, name, values, pattern and category)
 const sameKey = (b, np) => { const r = parseRec(b, np); return JSON.stringify([r.engine, r.name, r.p, r.note, r.flags, r.cat]); };
-export const recBytes = (o) => [o.engine, ...Array.from(String(o.name).replace(/[^\x20-\x7e]/g, "").slice(0, 12), (c) => c.charCodeAt(0)), 0, ...o.p.flatMap(v14enc), ...Array.from({ length: 16 }, (_, i) => [o.note[i] | 0, o.flags[i] | 0]).flat(), ...(o.tail && o.tail.length ? o.tail : [0, o.cat | 0])];
+const forUnit = (p, np) => (np === NP - 1 ? p.filter((_, i) => i !== VI) : p);
+export const recBytes = (o, np = NP) => [o.engine, ...Array.from(String(o.name).replace(/[^\x20-\x7e]/g, "").slice(0, 12), (c) => c.charCodeAt(0)), 0, ...forUnit(o.p, np).flatMap(v14enc), ...Array.from({ length: 16 }, (_, i) => [o.note[i] | 0, o.flags[i] | 0]).flat(), ...(o.tail && o.tail.length ? o.tail : [0, o.cat | 0])];
 
 // UP_PUT takes the tail whole: kind, 16 x hi, category (UP_GET gives a note pattern's without its hi)
-const upBytes = (b) => { let k = 1; while (b[k]) k++; k += 1 + 2 * NP + 32; const t = b.slice(k); return [...b.slice(0, k), ...(t.length === 18 ? t : [0, ...new Array(16).fill(0), t.length ? t[t.length - 1] : 0])]; };
+const upBytes = (b, np) => { let k = 1; while (b[k]) k++; k += 1 + 2 * np + 32; const t = b.slice(k); return [...b.slice(0, k), ...(t.length === 18 ? t : [0, ...new Array(16).fill(0), t.length ? t[t.length - 1] : 0])]; };
 
 export class YeUnit {
   constructor(dev) { this.dev = dev; this.fav = new Map(); this.rq = dev.rq; this.edited = new Map(); this.cur = null; }
@@ -51,7 +53,7 @@ export class YeUnit {
   async open() {
     this.fw = parse[C.INFO](await this.ask(C.INFO)); const r = new Reader(await this.ask(C.YINFO));
     this.info = { format: r.b(), presets: u14(r), space: u14(r), capacity: u14(r), edited: u14(r), custom: !!r.b() };
-    this.t = (await this.ask(C.TRACK))[0]; this.can = this.fw.pcount === NP;   // (another number of values: another firmware's record; its list, order and backup only)
+    this.t = (await this.ask(C.TRACK))[0]; const np = this.fw.pcount; this.vint = np === NP; this.can = (np === NP || np === NP - 1) && this.fw.pe0 === np - 8;   // (another number of values: another firmware's record; its list, order and backup only)
     this.names = GROUPS.map(() => []);
     for (const [g, G] of GROUPS.entries()) {
       if (!G.engine) continue; const e = this.engineOf(g); if (e < 0) continue;
@@ -96,8 +98,10 @@ export class YeUnit {
   }
 
   // ---- one preset: on the unit's track, as < and > load it
-  async dump() { const r = new Reader(await this.ask(C.DUMP, [this.t])); r.b(); const engine = r.b(); r.b(); const p = []; while (r.more) p.push(r.v()); return { engine, p }; }
-  async put1(i, v, was) {                                  // (a value asked again within 250 ms may be taken for an echo: read back, and sent once more; was: what the unit had, another answer is its nearest)
+  async dump() { const r = new Reader(await this.ask(C.DUMP, [this.t])); r.b(); const engine = r.b(); r.b(); const p = []; while (r.more) p.push(r.v()); return { engine, p: Y.yeAll(p) }; }
+  async put1(k, v, was) {
+    if (k === VI && !this.vint) return 0; const i = this.vint || k < VI ? k : k - 1;
+                                    // (a value asked again within 250 ms may be taken for an echo: read back, and sent once more; was: what the unit had, another answer is its nearest)
     for (let k = 0; ; k++) {
       let a; try { a = await this.ask(C.PARAM, [this.t, i, ...v14enc(v)], { timeout: 500, retries: 0 }); } catch (e) { if (k > 2 || !/no answer/.test(e.message || "")) throw e; a = await this.ask(C.PARAM, [this.t, i]); }
       const got = v14dec(a[2], a[3]); if (got === v || k > 2 || (was !== undefined && got !== was)) return got; await new Promise((r) => setTimeout(r, 260));
@@ -116,7 +120,7 @@ export class YeUnit {
     return this.info.format >= 2 ? (await this.read(p)).voice : null;
   }
   async putFav(p, rec, voice) {
-    const a = await this.ask(C.UP_PUT, [p - FAV, ...upBytes(rec)], slow); if (a[1] || !voice) return a[1];
+    const a = await this.ask(C.UP_PUT, [p - FAV, ...upBytes(rec, this.fw.pcount)], slow); if (a[1] || !voice) return a[1];
     const v = await this.ask(C.FM6_PUT, [3, p - FAV, ...bin(voice)], slow); if (v[2]) return v[2]; const g = await this.ask(C.FM6_GET, [3, p - FAV]); return g[2] || txt(Uint8Array.from(g.slice(3))) !== voice ? 2 : 0;
   }
   // (format 2) what the unit plays now: {p: its number or null, changed}
@@ -140,10 +144,12 @@ export class YeUnit {
   }
   // the player's version of preset p: o as read() gives it
   async write(p, o) {
+    if (!this.vint && o.p[VI]) { o.p = o.p.slice(); o.p[VI] = 0; }
+    const rec = () => recBytes(o, this.fw.pcount);
     if (o.voice && o.p[E7] >= OWN_VOICE && !isFav(p)) {    // (a voice that is none of the unit's: only what sounds can be saved with it)
       if (this.info.format < 2) throw new DeviceError("yeVoiceSave", ""); await this.play(o);
       const a = await this.ask(C.STORE, [...b14(p), ...Array.from(o.name.slice(0, 12), (c) => c.charCodeAt(0)), 0], slow); if (a[2]) throw fail(a[2]);
-    } else { const rc = isFav(p) ? await this.putFav(p, recBytes(o), o.p[E7] >= OWN_VOICE ? o.voice : null) : (await this.ask(C.PUT, [...b14(p), ...recBytes(o)], slow))[2]; if (rc) throw fail(rc); }
+    } else { const rc = isFav(p) ? await this.putFav(p, rec(), o.p[E7] >= OWN_VOICE ? o.voice : null) : (await this.ask(C.PUT, [...b14(p), ...rec()], slow))[2]; if (rc) throw fail(rc); }
     const b = await this.raw(p); if (!b.used || b.engine !== o.engine || b.p.some((v, i) => v !== o.p[i])) throw new DeviceError("yeCheck", b.used ? b.p.map((v, i) => (v !== o.p[i] ? `${Y.YE_NAMES[i]} ${o.p[i]}>${b.p[i]}` : "")).filter(Boolean).join(" ") : "");
     await (isFav(p) ? this.readFav() : this.readEdited()); return b;
   }
@@ -169,16 +175,17 @@ export class YeUnit {
   }
   parseBackup(d) {
     if (!d || d.format !== "livenperf-yei-backup" || !Array.isArray(d.edited) || !Array.isArray(d.order)) throw new DeviceError("badFile", "");
-    if (d.pcount && d.pcount !== this.fw.pcount) throw new DeviceError("yeOther", `${d.pcount} / ${this.fw.pcount}`);
-    const recs = [...d.edited, ...(Array.isArray(d.fav) ? d.fav : [])].map((e) => { const b = typeof e.rec === "string" && /^([0-9a-f]{2})+$/i.test(e.rec) ? e.rec.match(/../g).map((x) => parseInt(x, 16)) : null; if (!b || b.some((v) => v > 127) || !Number.isInteger(e.preset) || e.preset < 0 || e.preset >= this.info.space) throw new DeviceError("badFile", String(e.preset)); return { preset: e.preset, name: e.name, bytes: b, voice: typeof e.voice === "string" ? e.voice : null }; });
+    const np = d.pcount || this.fw.pcount, here = this.fw.pcount, fit = (b) => (np === here ? b : recBytes(parseRec(b, np), here)), vint = [];   // (a YE's before VINTAGE, or after: its values as this one has them)
+    if (np !== here && !(this.can && (np === NP || np === NP - 1))) throw new DeviceError("yeOther", `${d.pcount} / ${this.fw.pcount}`);
+    const recs = [...d.edited, ...(Array.isArray(d.fav) ? d.fav : [])].map((e) => { const b = typeof e.rec === "string" && /^([0-9a-f]{2})+$/i.test(e.rec) ? e.rec.match(/../g).map((x) => parseInt(x, 16)) : null; if (!b || b.some((v) => v > 127) || !Number.isInteger(e.preset) || e.preset < 0 || e.preset >= this.info.space) throw new DeviceError("badFile", String(e.preset)); if (np === NP && !this.vint && parseRec(b, np).p[VI]) vint.push(e.name); return { preset: e.preset, name: e.name, bytes: fit(b), voice: typeof e.voice === "string" ? e.voice : null }; });
     if (d.order.some((p) => !Number.isInteger(p) || p < 0 || p >= this.info.space) || new Set(d.order).size !== d.order.length) throw new DeviceError("badFile", "order");
-    return { recs, order: d.customOrder ? d.order : [] };
+    return { recs, order: d.customOrder ? d.order : [], vint };
   }
   // what bringing a backup back would do, asked to the unit now: nothing of the player's is replaced without a yes.
   // -> {recs: [{preset, name, bytes, voice, to, state: "new" | "same" (it is there) | "clash", has: the name of what is in its place}], order, orderClash, gone}
   // A J-FAV one whose place holds another goes to a free place; all 32 in use: a clash. gone: the player's that the file has not
   async plan(d) {
-    const { recs, order } = this.parseBackup(d); await this.readEdited(); await this.readFav(); await this.readOrder();
+    const { recs, order, vint } = this.parseBackup(d); await this.readEdited(); await this.readFav(); await this.readOrder();
     const at = new Map(), used = new Set(this.fav.keys()), have = async (p) => { if (!at.has(p)) { const r = await this.raw(p); if (r.used) r.key = sameKey(r.bytes, this.fw.pcount) + ((await this.savedVoice(p, r)) || ""); at.set(p, r.used ? r : null); } return at.get(p); }, late = [];
     for (const r of recs) {
       const k = r.key = sameKey(r.bytes, this.fw.pcount) + (r.voice || ""), x = isFav(r.preset) ? used.has(r.preset) : this.edited.has(r.preset), is = x ? await have(r.preset) : null; r.to = r.preset; r.has = is ? is.name || this.nameOf(r.preset) : "";
@@ -190,12 +197,12 @@ export class YeUnit {
       for (let p = FAV; p < FAV + NFAV; p++) if (!used.has(p)) { used.add(p); r.to = p; r.state = "new"; break; }
     }
     const names = new Set(recs.map((r) => r.preset)), gone = [...this.edited.keys(), ...this.fav.keys()].filter((p) => !names.has(p));
-    return { recs, order, orderClash: this.custom && order.length > 0 && String(order) !== String(this.rawOrder), gone };
+    return { recs, order, orderClash: this.custom && order.length > 0 && String(order) !== String(this.rawOrder), gone, vint };
   }
   // -> {ok: written, same, moved: [names], left: [names, the keyboard's stays], failed: [names]}. replace: the presets (numbers of the file)
   // that may take the place of another; order: the file's in place of the player's. all: the unit as the file, and what it has not is erased
   async restore(d, { all = false, replace = new Set(), order: newOrder = false } = {}, progress = () => {}) {
-    const { recs, order, orderClash, gone } = await this.plan(d), out = { ok: 0, same: 0, moved: [], left: [], failed: [] }; let n = 0; const total = (all ? gone.length : 0) + recs.length + 1;
+    const { recs, order, orderClash, gone, vint } = await this.plan(d), out = { ...(vint.length ? { vint } : {}), ok: 0, same: 0, moved: [], left: [], failed: [] }; let n = 0; const total = (all ? gone.length : 0) + recs.length + 1;
     try {
       if (all) for (const p of gone) { const f = isFav(p), a = await this.ask(f ? C.UP_ERASE : C.RESET, f ? [p - FAV] : b14(p), slow); if (a[f ? 1 : 2]) out.failed.push(this.nameOf(p)); progress(++n / total); }
       for (const r of recs) {
@@ -219,14 +226,14 @@ export class YeSound {
   constructor(unit, look, info) { this.u = unit; this.look = look; this.info = info; this.t = unit.t; this.names = new Map(); }
   static async make(unit, demo) {                          // demo: a simulated 2.7 (js/mock.js): it says what each value is called and its range
     const info = parse[C.INFO](await demo.rq([C.INFO, []])), look = new SoundEditor(demo.rq, info); look.t = 0; look.kind = 1; const ten = info.engines.map((n) => (Y.SYNTHS[n] ? n : "-"));
-    return new YeSound(unit, look, { ...info, engines: ten, board: 0 });   // (board 0: the pads' pressure is not in the YE's record)
+    return new YeSound(unit, look, { ...info, engines: ten, board: 0, vint: unit.vint });   // (board 0: the pads' pressure is not in the YE's record)
   }
   // preset p -> d, the sound as the page has it
   async openPreset(p, keep) { return this.shown(await this.u.read(p, keep)); }
-  shown(r) { this.r = r; const f = Y.fileFromYe(r); this.f = f; this.s = Y.SYNTHS[f.engine]; const d = { kind: 1, engine: this.info.engines.indexOf(f.engine), preset: 0, user: 0, name: r.name, p: [...f.p, ...f.x], np: 72, anyPre: true }; d.p[LEVEL] = r.p[P_LEVEL]; if (f.attach) d.attach = f.attach; d.base = { r, f }; return this.d = d; }
+  shown(r) { this.r = r; const f = Y.fileFromYe(r); this.f = f; this.s = Y.SYNTHS[f.engine]; const d = { kind: 1, engine: this.info.engines.indexOf(f.engine), preset: 0, user: 0, name: r.name, p: [...f.p, ...f.x, f.vint | 0], np: 72, anyPre: true }; d.p[LEVEL] = r.p[P_LEVEL]; if (f.attach) d.attach = f.attach; d.base = { r, f }; return this.d = d; }
   // d as the YE's record: what was not touched is as it was read (d.base: that record and what LIVEnPERF makes of it, with the sound and its copies)
   async record(d) {
-    const { r, f } = d.base, g = { ...f, name: d.name, p: d.p.slice(0, 72), x: d.p.slice(72), attach: d.attach }, q = Y.yeOfFile(g), o = { ...r, name: d.name, p: q.p }; o.p[P_LEVEL] = d.p[LEVEL];
+    const { r, f } = d.base, g = { ...f, name: d.name, p: d.p.slice(0, 72), x: d.p.slice(72, 96), vint: d.p[Y.YE_VINT] | 0, attach: d.attach }, q = Y.yeOfFile(g), o = { ...r, name: d.name, p: q.p }; o.p[P_LEVEL] = d.p[LEVEL];
     if (this.s.voice) { o.voice = q.voice || r.voice; o.p[E7] = o.voice === r.voice ? r.p[E7] : await this.u.voiceNo(o.voice); }
     return o;
   }
@@ -236,9 +243,9 @@ export class YeSound {
     const o = await this.record(d); await this.u.voiceNo(""); o.voice = this.u.voices[k]; o.p[E7] = k;
     await this.u.put1(E7, k); const now = await this.u.dump(); this.u.sent = now.p; this.u.sentVoice = o.voice; o.p = now.p.slice(); const x = this.shown(o); Object.assign(d, x); this.d = d; return d;
   }
-  ids() { return Y.idsOf(this.s).map((id) => (id === TRIM ? LEVEL : id)); }
+  ids() { return Y.idsOf(this.s).filter((id) => id !== Y.YE_VINT || this.u.vint).map((id) => (id === TRIM ? LEVEL : id)); }
   async presetNames(e) { const g = GROUPS.findIndex((G) => G.synth === this.info.engines[e]); return { list: this.u.names[g] || [], titles: ["", ""] }; }
-  async describe(e, ids, fresh) { await this.look.put({ engine: e, preset: 0, p: this.d ? this.d.p : new Array(96).fill(0) }); const all = await this.look.describe(e, ids, fresh), ok = new Set(this.ids()); for (const id of ids) if (!ok.has(id)) all[id] = null; return all; }
+  async describe(e, ids, fresh) { await this.look.put({ engine: e, preset: 0, p: this.d ? this.d.p : new Array(97).fill(0) }); const all = await this.look.describe(e, ids, fresh), ok = new Set(this.ids()); for (const id of ids) if (!ok.has(id)) all[id] = null; return all; }
   async set(d, id, v) {
     d.p[id] = v; this.d = d;
     if (this.s.voice && id === 71) { const b = v < 8 || (v >= 35 && v < 43) ? FM6.pack(FM6.factory(v)) : null; if (b) { delete d.attach; d.p[85] = d.p[86] = 0; d.p[64] = (b[110] & 31) + 1; d.p[65] = b[111] & 7; } }   // (another voice brings its ALGORITHM and FEEDBACK, as on a unit)

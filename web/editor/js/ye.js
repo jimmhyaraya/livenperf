@@ -15,10 +15,13 @@ export const YE_NAMES = ("P_LEVEL P_ATK P_DEC P_SUS P_REL P_ED_FLT P_ED_PIT P_ED
   "P_VOICE P_GLIDE P_PAN P_MUTE P_GLMODE P_PRIO P_ALLOC P_DETUNE P_SLCR P_SLPAT P_SLRATE P_SLDEPTH P_M1SRC P_M1DST P_M1AMT P_M2SRC P_M2DST P_M2AMT P_M3SRC P_M3DST P_M3AMT " +
   "P_M4SRC P_M4DST P_M4AMT P_FM1_ATK P_FM1_DEC P_FM1_SUS P_FM1_REL P_FM1_LEVEL P_FM2_ATK P_FM2_DEC P_FM2_SUS P_FM2_REL P_FM2_LEVEL P_FM3_ATK P_FM3_DEC P_FM3_SUS P_FM3_REL P_FM3_LEVEL " +
   "P_FM4_ATK P_FM4_DEC P_FM4_SUS P_FM4_REL P_FM4_LEVEL P_CHRD P_VOIC P_LN0 P_LN1 P_LN2 P_LN3 P_LN4 P_LN5 P_LN6 P_LN7 P_LSYNC P_LTRIG P_LPOL P_SQNT P_SPRD P_ITYPE P_IA P_IB P_IC P_IMIX " +
-  "P_FTYPE P_ESYNC P_E0 P_E1 P_E2 P_E3 P_E4 P_E5 P_E6 P_E7").split(" ");
+  "P_FTYPE P_ESYNC P_VINT P_E0 P_E1 P_E2 P_E3 P_E4 P_E5 P_E6 P_E7").split(" ");
 const DEF = { P_LEVEL: 104, P_ATK: 10, P_DEC: 70, P_SUS: 90, P_REL: 60, P_LRATE: 60, P_ARATE: 2, P_AOCT: 1, P_AGATE: 64, P_APROB: 127, P_SLEN: 16, P_SDIV: 2, P_SGATE: 64, P_DETUNE: 40, P_SLPAT: 1, P_SLRATE: 1,
   P_SLDEPTH: 127, P_SQNT: 1, P_IA: 64, P_IB: 96, P_IC: 96, P_IMIX: 127, ...Object.fromEntries([1, 2, 3, 4].flatMap((k) => [[`P_FM${k}_SUS`, 127], [`P_FM${k}_LEVEL`, 127]])), ...Object.fromEntries(Array.from({ length: 8 }, (_, i) => ["P_LN" + i, 127])) };
-export const yeNamed = (p) => Object.fromEntries(YE_NAMES.map((n, i) => [n, p[i]]));
+// (a record of a YE without VINTAGE has 111 values; here all have 112)
+export const VINT = YE_NAMES.indexOf("P_VINT"), YE_VINT = 96;
+export const yeAll = (p) => (p.length === YE_NAMES.length - 1 ? [...p.slice(0, VINT), 0, ...p.slice(VINT)] : p);
+export const yeNamed = (q, p = yeAll(q)) => Object.fromEntries(YE_NAMES.map((n, i) => [n, p[i]]));
 export const yeValues = (o) => YE_NAMES.map((n) => (o[n] ?? DEF[n] ?? 0));
 
 import { J106_LAW } from "./gr-j106.js";
@@ -32,7 +35,7 @@ const yeGlide = (g) => 192 * 65536 / Math.floor(440 * 2 ** (((1954 - Math.trunc(
 const SAME = [["P_ATK", 1], ["P_SUS", 3], ["P_ED_SHP", 7], ["P_LRATE", 9], ["P_LWAVE", 10], ["P_LPHASE", 11], ["P_LFADE", 12], ["P_LD_PIT", 13], ["P_LD_FLT", 14], ["P_LD_SHP", 15], ["P_LD_AMP", 16],
   ["P_AMODE", 17, 0, 14], ["P_ARATE", 18, 0, 5], ["P_AOCT", 19], ["P_AGATE", 20], ["P_ASWING", 21], ["P_APROB", 22], ["P_AHOLD", 23, 0, 1], ["P_AORDER", 24], ["P_ROOT", 25], ["P_SCALE", 26], ["P_QUANT", 27, 0, 2],
   ["P_TRANS", 28], ["P_SLEN", 29], ["P_SDIV", 30, 0, 8], ["P_SSWING", 31], ["P_SGATE", 32], ["P_DIST", 33], ["P_CHOR", 34], ["P_DLY", 35], ["P_REV", 36], ["P_VOICE", 37], ["P_PAN", 39], ["P_MUTE", 40], ["P_GLMODE", 41], ["P_PRIO", 42], ["P_ALLOC", 43],
-  ["P_DETUNE", 44], ["P_SLCR", 45], ["P_SLPAT", 46], ["P_SLRATE", 47], ["P_SLDEPTH", 48], ["P_ITYPE", 53], ["P_IA", 54], ["P_IB", 55], ["P_IC", 56], ["P_IMIX", 57], ["P_FTYPE", 58], ["P_ESYNC", 59], ["P_LSYNC", 60], ["P_LTRIG", 61], ["P_LPOL", 62]];
+  ["P_DETUNE", 44], ["P_SLCR", 45], ["P_SLPAT", 46], ["P_SLRATE", 47], ["P_SLDEPTH", 48], ["P_ITYPE", 53], ["P_IA", 54], ["P_IB", 55], ["P_IC", 56], ["P_IMIX", 57], ["P_FTYPE", 58], ["P_ESYNC", 59], ["P_LSYNC", 60], ["P_LTRIG", 61], ["P_LPOL", 62], ["P_VINT", YE_VINT, 0, 10]];
 const CHORD = { 0: 0, 1: 1, 2: 2, 8: 4, 9: 5 };                   // (OFF DIA3 DIA7 SUS4 POW)
 // what the YE has and LIVEnPERF does not: said when it is in use
 const ONLY = [["matrix", ["P_M1SRC", "P_M2SRC", "P_M3SRC", "P_M4SRC"]], ["spread", ["P_SPRD"]], ["envPitch", ["P_ED_PIT"]]];
@@ -248,10 +251,11 @@ const up = (s, o) => s.louder + Math.round(s.lift ? s.lift(o) : 0);
 const noter = () => { const l = []; return [l, (why, what, was, now, x) => l.push({ why, what, was, now, ...(x === undefined ? {} : { by: x }) })]; };
 const copy = (o, y0, n) => { if (n === "relOff") o.P_FM3_REL = (o.P_FM3_REL & ~64) | (y0.P_FM3_REL & 64); else if (n === "dst") o.P_FM3_REL = (o.P_FM3_REL & 64) | (y0.P_FM3_REL & ~64); else o[n] = y0[n]; };
 
-// a YE's values (by name) -> {p: LIVEnPERF's 96, notes}. at28: for a LIVEnPERF after 2.7 (J-PRO: the original's laws and RELEASE's switch)
+// a YE's values (by name) -> {p: LIVEnPERF's 96 and VINTAGE, notes}. at28: for a LIVEnPERF after 2.7 (J-PRO: the original's laws and RELEASE's switch)
+const all97 = (p) => Array.from({ length: 97 }, (_, i) => p[i] | 0);
 export function toLnp(s, o, at28 = false) {
   if (at28 && s === PRO) o = { ...o, sw: true, raw: isFull(o) };
-  const x = new Array(96).fill(0), [notes, note] = noter(); x[0] = LNP_LEVEL; x[63] = AT0;
+  const x = new Array(97).fill(0), [notes, note] = noter(); x[0] = LNP_LEVEL; x[63] = AT0;
   for (const g of groups(s)) g.to(o, x, note, up(s, o));
   s.after(o, x, note);
   if (x[38] && o.P_VOICE >= 2) note("glide", "GLIDE", o.P_GLIDE, x[38]);      // (LEGATO, UNISON: the YE glides from the last note too; LIVEnPERF between held keys only)
@@ -260,6 +264,7 @@ export function toLnp(s, o, at28 = false) {
 }
 // LIVEnPERF's 96 -> {values (by name), notes}. ye: the record it came from (its law, what LIVEnPERF has no place for); made: the 96 that were made of it: what is still so goes back as it was
 export function toYe(s, x, ye = null, made = null) {
+  x = all97(x); if (made) made = all97(made);
   const o = yeNamed(yeValues(ye || {})), [notes, note] = noter(), raw = s === PRO && !!(x[X(19)] & 1); if (!ye) s.born(o); if (raw) { if (!ye) { o.P_FM2_ATK = 3; o.P_FM1_LEVEL = 0; } o.raw = true; }
   for (const g of groups(s)) if (!made || [...g.lnp, ...(g.on || [])].some((id) => x[id] !== made[id])) g.from(x, o, note, up(s, o));
   delete o.raw;
@@ -269,7 +274,7 @@ export function toYe(s, x, ye = null, made = null) {
 }
 // a LIVEnPERF preset that went to the YE and comes back: x0, its own 96; made, the YE's values that were made of it
 export function backToLnp(s, o, x0, made) {
-  const x = x0.slice(), t = new Array(96).fill(0), [notes, note] = noter();
+  made = { P_VINT: 0, ...made }; const x = all97(x0), t = new Array(97).fill(0), [notes, note] = noter();
   for (const g of groups(s)) { const mv = (n) => (n === "relOff" ? [o.P_FM3_REL & 64, made.P_FM3_REL & 64] : n === "dst" ? [o.P_FM3_REL & 63, made.P_FM3_REL & 63] : [o[n], made[n]]);
     if (g.ye.some((n) => { const [a, b] = mv(n); return a !== b; }) || (g.on || []).some((id) => groups(s).some((h) => h.lnp.includes(id) && h.ye.some((n) => { const [a, b] = mv(n); return a !== b; })))) { g.to(o, t, note, up(s, o)); for (const id of g.lnp) x[id] = t[id]; } }
   return { p: x, notes };
@@ -280,13 +285,13 @@ export function backToLnp(s, o, x0, made) {
 const LAW = [2, 4, 5, 66, X(6), X(9), X(11), X(19)], LAWR = [[0, 127], [0, 127], [-64, 63], [0, 36], [0, 127], [0, 127], [0, 127], [1, 3]];
 export function plain(p) { if (!(p[X(19)] & 3)) return null; const o = toYe(PRO, p).values, t = toLnp(PRO, o).p, q = p.slice(); for (const id of LAW) q[id] = t[id]; return { p: q, p28: LAW.map((id) => p[id]) }; }
 const has28 = (f) => f.engine === "J-PRO" && Array.isArray(f.p28) && f.p28.length === LAW.length && f.p28.every((v, i) => Number.isInteger(v) && v >= LAWR[i][0] && v <= LAWR[i][1]);
-const whole = (f) => { const x = [...f.p, ...f.x]; if (has28(f)) LAW.forEach((id, i) => { x[id] = f.p28[i]; }); return x; };
+const whole = (f) => { const x = [...f.p, ...f.x, f.vint | 0]; if (has28(f)) LAW.forEach((id, i) => { x[id] = f.p28[i]; }); return x; };
 // a file's J-PRO sound for a LIVEnPERF after 2.7: {p: its 96, ye: what it is on the YE, its values here as made}
 export function at28(f) {
   const x = whole(f), y = f.ye, o = y && !has28(f) ? toYe(PRO, x, y.home === "ye" ? y.values : null, y.home === "ye" ? y.made : null).values : null;
   if (o) { const t = toLnp(PRO, o, true).p; if (t[X(19)]) for (const id of LAW) x[id] = t[id]; }
   if (!y) return { p: x };
-  const made = y.made.slice(), t = toLnp(PRO, y.values, true).p; if (t[X(19)]) for (const id of LAW) made[id] = t[id];
+  const made = all97(y.made), t = toLnp(PRO, y.values, true).p; if (t[X(19)]) for (const id of LAW) made[id] = t[id];
   return { p: x, ye: { ...y, made } };
 }
 
@@ -300,7 +305,7 @@ function bring(p, voice) {      // (P_X13, P_X14: a bank voice's own ALGORITHM a
 const voiceOf = (f) => { const u = ptchVoice(f.p[71]), a = (f.attach || []).find((q) => q.type === "fm6"); return u ? txt(u) : a ? a.data : null; };
 
 // ---- the exchange file's sound (js/soundfile.js: {name, kind, engine, np, p: 72, x: 24}) with its ye
-const snd = (s, name, p, cat) => ({ name, kind: 1, ...(cat ? { cat } : {}), engine: s.lnp, np: s.np, p: p.slice(0, 72), x: p.slice(72) });
+const snd = (s, name, p, cat) => ({ name, kind: 1, ...(cat ? { cat } : {}), engine: s.lnp, np: s.np, p: p.slice(0, 72), x: p.slice(72, 96), ...(p[YE_VINT] ? { vint: p[YE_VINT] } : {}) });
 export const FILE = (sounds) => ({ format: "livenperf-sound", version: 1, from: { firmware: "2.7", board: 1, pcount: 72, pe0: 64 }, sounds });
 // a sound of a file as the editor takes it, null when it is damaged. A ye that is not whole is left out: the sound is its 96 values
 export function soundOf(x) {
@@ -308,8 +313,9 @@ export function soundOf(x) {
   const voice = (t) => { try { return typeof t === "string" && bin(t).length === 128; } catch { return false; } };
   if (!x || typeof x !== "object" || !SYNTHS[x.engine] || !v14(x.p, 72) || (x.x != null && !v14(x.x, 24))) return null;
   const f = { ...x, x: x.x || new Array(24).fill(0), name: (typeof x.name === "string" ? x.name : "").replace(/[^\x20-\x7e]/g, "").trim().slice(0, 12) || x.engine }, y = x.ye;
+  if (!int([x.vint ?? 0], 1, 0, 10)) delete f.vint;
   if (x.attach != null) { f.attach = Array.isArray(x.attach) ? x.attach.filter((q) => q && (q.type !== "fm6" || voice(q.data))) : []; if (!f.attach.length) delete f.attach; }
-  if (y != null && !((y.home === "ye" || y.home === "lnp") && y.engine === SYNTHS[x.engine].ye && y.values && typeof y.values === "object" && Object.entries(y.values).every(([k, v]) => YE_NAMES.includes(k) && v14([v], 1)) && v14(y.made, 96) && few(y.note) && few(y.flags) && (y.cat == null || int([y.cat], 1, 0, 127)) && (y.voice == null || voice(y.voice)))) delete f.ye;
+  if (y != null && !((y.home === "ye" || y.home === "lnp") && y.engine === SYNTHS[x.engine].ye && y.values && typeof y.values === "object" && Object.entries(y.values).every(([k, v]) => YE_NAMES.includes(k) && v14([v], 1)) && (v14(y.made, 96) || v14(y.made, 97)) && few(y.note) && few(y.flags) && (y.cat == null || int([y.cat], 1, 0, 127)) && (y.voice == null || voice(y.voice)))) delete f.ye;
   return f;
 }
 // r: the YE's record {engine, name, p, note, flags, cat, voice: J-DX7's, base64 of its 128 bytes}
@@ -318,12 +324,12 @@ export function fileFromYe(r) {
   return { ...snd(s, r.name, c.p), ...v, ye: { v: 1, home: "ye", engine: r.engine, name: r.name, values, note: r.note || [], flags: r.flags || [], cat: r.cat || 0, ...(s.voice ? { voice: r.voice } : {}), made: c.p }, notes: c.notes };
 }
 export function fileFromLnp(d) {
-  const s = SYNTHS[d.engine]; if (!s) return null; const c = toYe(s, has28(d) ? whole({ ...d, p: d.p.slice(0, 72), x: d.p.slice(72) }) : d.p), voice = s.voice ? voiceOf(d) : null; if (s.voice) c.values.P_E7 = OWN;
-  return { ...snd(s, d.name, d.p, d.cat), ...(d.attach ? { attach: d.attach } : {}), ...(has28(d) ? { p28: d.p28 } : {}), ye: { v: 1, home: "lnp", engine: s.ye, name: d.name, values: c.values, note: [], flags: [], cat: 0, ...(s.voice ? { voice } : {}), made: d.p.slice() }, notes: c.notes };
+  const s = SYNTHS[d.engine]; if (!s) return null; const c = toYe(s, has28(d) ? whole({ ...d, p: d.p.slice(0, 72), x: d.p.slice(72, 96), vint: d.p[YE_VINT] }) : d.p), voice = s.voice ? voiceOf(d) : null; if (s.voice) c.values.P_E7 = OWN;
+  return { ...snd(s, d.name, d.p, d.cat), ...(d.attach ? { attach: d.attach } : {}), ...(has28(d) ? { p28: d.p28 } : {}), ye: { v: 1, home: "lnp", engine: s.ye, name: d.name, values: c.values, note: [], flags: [], cat: 0, ...(s.voice ? { voice } : {}), made: all97(d.p) }, notes: c.notes };
 }
 // a file's sound (its p and x maybe edited on a LIVEnPERF) as the YE's record
 export function yeOfFile(f) {
-  const s = SYNTHS[f.engine], x = [...f.p, ...f.x]; const c = has28(f) ? toYe(s, whole(f), ...(f.ye && f.ye.home === "ye" ? [f.ye.values, at28(f).ye.made] : [])) : f.ye ? (f.ye.home === "ye" ? toYe(s, x, f.ye.values, f.ye.made) : toYe(s, x)) : toYe(s, x);
+  const s = SYNTHS[f.engine], x = [...f.p, ...f.x, f.vint | 0]; const c = has28(f) ? toYe(s, whole(f), ...(f.ye && f.ye.home === "ye" ? [f.ye.values, at28(f).ye.made] : [])) : f.ye ? (f.ye.home === "ye" ? toYe(s, x, f.ye.values, f.ye.made) : toYe(s, x)) : toYe(s, x);
   let voice = null; if (s.voice) { voice = voiceOf(f); const was = f.ye && f.ye.home === "ye" ? f.ye.voice : null; if (!voice) c.notes.push({ why: "voice", what: "PTCH", was: f.p[71], now: 0 }); if (was && voice && sameVoice(bin(was), bin(voice))) voice = was; else c.values.P_E7 = OWN; }
   return { engine: s.ye, name: f.name, p: yeValues(c.values), ...(s.voice ? { voice } : {}), note: f.ye ? f.ye.note : [], flags: f.ye ? f.ye.flags : [], cat: f.ye ? f.ye.cat : 0, notes: c.notes };
 }

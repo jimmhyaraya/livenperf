@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The editor with a Yei Edition (js/yeunit.js), against its real firmware (ye-sysex.c's wasm).   node yeunit.mjs yei-sysex.wasm
 import assert from "node:assert/strict"; import * as U from "../js/yeunit.js"; import * as Y from "../js/ye.js"; import { makeUnits } from "./emu-unit.mjs"; import { openDemo } from "../js/transport.js"; import * as d26 from "../js/mock26.js"; import { groupsFor } from "../js/sound.js";
-const W = process.argv[2]; if (!W) { console.log("yeunit: skipped (no wasm)"); process.exit(0); } const parseO = (x) => { const o = U.parseRec(x.rec.match(/../g).map((h) => parseInt(h, 16))); return o; }; let n = 0; const t = async (w, f) => { await f(); n++; console.log("ok -", w); };
+const W = process.argv[2]; if (!W) { console.log("yeunit: skipped (no wasm)"); process.exit(0); } const parseO = (x) => { const o = U.parseRec(x.rec.match(/../g).map((h) => parseInt(h, 16)), y.fw.pcount); return o; }; let n = 0; const t = async (w, f) => { await f(); n++; console.log("ok -", w); };
 const x = await (await makeUnits(W))(), y = await new U.YeUnit({ rq: x.rq }).open(), S = await U.YeSound.make(y, await openDemo({ d26, d27: true, u2: true, s3: 5 })), key = (s, k) => U.GROUPS.findIndex((G) => G.synth === s) * 64 + k;
 await t("its synths and presets by name, in the unit's order", () => { assert.deepEqual(U.SYNTHS.map((s) => y.list(s).length), [256, 24, 59, 24, 24, 24, 24, 64, 48, 64, 24]); assert.equal(y.nameOf(y.list("J-MINI").at(-1)), "Init"); assert.equal(y.numOf(y.list("J-MINI")[3]), 4); assert.ok(y.can); });
 const T1 = { "J-MINI": 70, "J-8": 64, "J-OBX": 71, "J-C80": 70, "J-CZ1": 66, "J-DX7": 66, "J-B3": 69, "J-FISA": 69, "J-PRO": 71, "J-106": 68 };

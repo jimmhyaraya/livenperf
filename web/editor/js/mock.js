@@ -238,9 +238,11 @@ const DESC0 = [[6,0,127,104,"LVL",""],[3,0,127,10,"ATK",""],[3,0,127,70,"DEC",""
 const enumD = (label, names) => ({ fmt: 8, min: 0, max: names.length - 1, def: 0, label, names });
 const ENG_LABELS = ["WAVE", "SHAPE", "DETUNE", "SUB", "CUTOFF", "RESO", "ENV AMT", "DRIVE"];
 const PHYS_INIT = 5;                                           // (the simulated unit's; a real one's is its own number)
+let VINT = false;                                               // (makeMockDevice({ vint }): a unit with VINTAGE, id 96)
 let D26 = null;                                                // (makeMockDevice({ d26 }): mock26.js, the engines of 2.6 as its firmware describes them)
 const desc26 = (a, id) => (a ? { fmt: a[0], min: a[1], max: a[2], def: a[3], label: a[4], names: a[5] ? a[5].split("|") : [], unit: a[6] } : { fmt: 0, min: 0, max: 0, def: 0, label: "--", names: [] });
 const descOf = (t, id, eng) => {
+  if (VINT && id === 96) return { fmt: 0, min: 0, max: 10, def: 0, label: "VINTAGE", names: [] };
   if (D26 && t !== 3) return desc26(D26.ENG26[eng][3][id] || (id < PE0 && D26.BASE26[id]), id);
   const en = t === 3 ? "" : ENGS[eng];                        // (the engine of the track, by name: its labels are its own)
   if (en === "SAMPLE" && id === PE0) return enumD("SET", ["PIANO", "STRINGS", "USR1", "USR2", "USR3", "USR4"]);
@@ -254,7 +256,7 @@ const v14 = (v) => { const x = Math.max(0, Math.min(16383, v + 8192));   // (ed_
   return [x & 127, x >> 7]; };
 const str = (t) => [...Array.from(t, (c) => c.charCodeAt(0)), 0];
 function soundSide(dev) {
-  const NP = D26 ? 96 : PCOUNT, list = (e) => D26.ENG26[e][1].split("|");
+  const NP = D26 ? (VINT ? 97 : 96) : PCOUNT, list = (e) => D26.ENG26[e][1].split("|");
   const fresh = (t) => ({ engine: t === 3 ? (D26 ? ENGS.length : 12) : t && D26 ? [0, 2, 12][t] : t, preset: 0, p: Array.from({ length: t === 3 ? PCOUNT : NP }, (_, i) => descOf(t, i, [0, 2, 12][t]).def) });
   dev.trk = [0, 1, 2, 3].map(fresh); dev.sel = 0;
   return (cmd, r, a, reply) => {
@@ -301,6 +303,7 @@ function soundSide(dev) {
 
 // -> {send(bytes), onmessage}: a MIDI port pair in one object
 export function makeMockDevice(opts = {}) {
+  VINT = !!(opts.d26 && opts.vint);
   D26 = opts.d26 && opts.d27 ? { ...opts.d26, ENG26: opts.d26.ENG26.map((x) => (x && /^(CHIP|OPS4)$/.test(x[0]) ? null : x && XPK[x[0]] ? [...x.slice(0, 3), { ...Object.fromEntries(XPK[x[0]].flatMap(([k, , min, max, def, y, ymax]) => [[72 + k, [0, min, max, def, "X" + k, "", ""]], ...(y === undefined ? [] : [[72 + y, [0, 0, ymax, 0, "X" + y, "", ""]]])])), ...x[3] }, ...x.slice(4)] : x)) } : opts.d26 || null; NENGF = D26 ? D26.ENG26.length : 26;
   ENGS = D26 ? D26.ENG26.map((x) => (x ? x[0] : "-")) : opts.engines === "all" ? ENGINE_NAMES.slice(0, NENGF) : DEMO_ENGS;   // (2.0: no REZO, the 2.1 prototype; LNP_CUERPO 0)
   const objs = opts.objects || demoObjects(opts.board, opts.u2, opts.s3);

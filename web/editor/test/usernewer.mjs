@@ -7,7 +7,7 @@ import { makeMockDevice } from "../js/mock.js";
 import { capture, objectsOf, restore, moveObjects } from "../js/backup.js";
 import { UP3, anyUserBank, encodeUpBank3, encodeUserBank, userBanksFor, decodeUsers, userLayout, newerLost, recsFor } from "../js/soundfile.js";
 let n = 0; const t = async (name, f) => { await f(); n++; console.log("ok -", name); };
-const rec = (name, engine, kind) => ({ engine, np: UP3.NP, name, kind, p: Array.from({ length: UP3.NP }, (_, i) => (i * 7 % 200) - 100) });
+const rec = (name, engine, kind) => ({ engine, np: UP3.NP, name, kind, p: Array.from({ length: UP3.NP }, (_, i) => (i === 42 ? 1 : (i * 7 % 200) - 100)) });
 const at = (b, k) => b.slice(4 + k * UP3.RSIZE, 4 + (k + 1) * UP3.RSIZE);
 // places 0..5: known, bit 7, an engine and a bit of later, another version, another count, no name; the rest empty
 const bank = () => { const b = encodeUpBank3([rec("OLD ONE", 0, 4), rec("MINI", 12, 3), rec("J8", 27, 5), rec("VER 4", 2, 1), rec("LONG", 2, 1), rec("X", 2, 1)]), o = (k) => 4 + k * UP3.RSIZE;

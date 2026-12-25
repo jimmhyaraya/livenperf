@@ -20,11 +20,12 @@ const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 // the panel's pages, by parameter id (P_* of core.h; 0.6: P_AT 63, P_E0 64, P_COUNT 72; before: P_E0 63, P_COUNT 71)
 // at: the sound's AFTERTOUCH (P_AT, packed: the editor shows it as three fields), on the SMK-37 (its pads' pressure)
 // own (2.6): the engine's own values (ids 72..95): EDIT 3 and 4, ENV 2 (its filter's), and the ones only the editor shows
-export function groupsFor(kind, pe0 = 64, at = false, own = false) {
+// vint: VINTAGE (id 96), after the voice's, on a unit that has it
+export function groupsFor(kind, pe0 = 64, at = false, own = false, vint = false) {
   const fx = [...range(33, 36), ...range(53, 57)];
   if (kind === 2) return [["gKit", [pe0]], ["gMix", MIX], ["gFx", fx]];
   return [["gEngine", range(pe0, pe0 + 7)], ...(own ? [["gMore", range(72, 79)], ["gFenv", range(80, 83)], ["gOwn", range(84, 95)]] : []), ["gEnv", range(1, 8)], ["gLfo", [...range(9, 16), ...range(59, 62)]],
-    ["gArp", range(17, 24)], ["gVoice", [28, 37, 38, 41, 42, 43, 44, 58]], ["gSlicer", range(45, 48)], ["gFx", fx], ["gMix", MIX],
+    ["gArp", range(17, 24)], ["gVoice", [28, 37, 38, 41, 42, 43, 44, 58, ...(vint ? [OWN.VINT] : [])]], ["gSlicer", range(45, 48)], ["gFx", fx], ["gMix", MIX],
     ...(at && pe0 > 63 ? [["gAt", [63]]] : [])];
 }
 // the ids a sound carries to the FM-1 (and back)
@@ -150,7 +151,7 @@ export class SoundEditor {
     if (NO_PUT.has(this.rq) || this.t == null || this.kind !== 1) return false;
     const np = this.info.pcount, p = d.p.length >= np ? d.p : [...d.p, ...new Array(np - d.p.length).fill(0)];
     // (2.6) a sound with its engine's own values: all of them; one of before: a byte 1, the unit makes it its engine's as it is now
-    const n = is26u(this.info) && hasOwn(p) ? OWN.ID0 + OWN.N : np, old = is26u(this.info) && n === np ? [1] : [];
+    const n = is26u(this.info) && hasOwn(p) ? (this.info.vint && p.length > OWN.VINT ? OWN.VINT + 1 : OWN.VINT) : np, old = is26u(this.info) && n === np ? [1] : [];
     this._last = null;                                      // (QW-26-2: Undo puts all the values: none is what was confirmed before)
     const p26 = is26u(this.info);
     try {

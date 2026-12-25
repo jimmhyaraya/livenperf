@@ -22,6 +22,7 @@ node test/jpro27.mjs
 node test/say27.mjs
 node test/ye.mjs
 node test/ye8.mjs
+node test/vint.mjs
 OUT=${OUT:-../../docs/editor}
 VERSION=$(sed -n 's/^export const EDITOR_VERSION = "\([^"]*\)".*/\1/p' js/app.js)
 BUILD=$(cat index.html css/*.css js/*.js pick.svg fonts/*.ttf | sha256sum | cut -c1-8)

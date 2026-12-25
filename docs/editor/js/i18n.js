@@ -331,7 +331,7 @@ Object.assign(STR.en, {
   importNeeds: "The file says the sound uses {list} of the unit it came from: here it plays whatever this unit has there.",
   importMayNeed: "A sound that uses a sample, a drum kit or a FM6 voice plays what this unit has in that place.",
   importDrumsHas: "{name}: this song already has drums.", importFull: "{n} sound(s) did not fit: no free slot.", importNoDrumsUser: "Drum sounds cannot be USER sounds: they were left out.",
-  soundBad: "{name}: damaged, left out.", soundNoEngine: "{name}: this firmware has no {engine} engine, left out.", soundNewerParams: "{name}: made with a newer firmware; parameters this one lacks were left out.", soundNewerEngine: "{name}: made with firmware 2.6 or later. Here it plays on {engine} without the newer settings, so it may sound different.",
+  soundNoVint: "{name}: VINTAGE {v} left out, this firmware does not have it.", vintLeft: "Without their VINTAGE, which this firmware does not have: {list}. The file keeps it.", soundBad: "{name}: damaged, left out.", soundNoEngine: "{name}: this firmware has no {engine} engine, left out.", soundNewerParams: "{name}: made with a newer firmware; parameters this one lacks were left out.", soundNewerEngine: "{name}: made with firmware 2.6 or later. Here it plays on {engine} without the newer settings, so it may sound different.",
   soundPressure: "Pad pressure comes from an SMK-37: kept, but the {fm1} does not use it.",
   badSound: "This file is not a LIVEnPERF sound.", soundNewer: "This sound file is from a newer editor: reload the page to update it.",
 });
@@ -354,7 +354,7 @@ Object.assign(STR.es, {
   importNeeds: "El archivo indica que el sonido usa {list} del equipo de origen: aquí suena lo que este equipo tenga en ese lugar.",
   importMayNeed: "Un sonido que usa un sample, un kit de batería o una voz FM6 suena con lo que este equipo tenga en ese lugar.",
   importDrumsHas: "{name}: esta canción ya tiene batería.", importFull: "{n} sonido(s) no cupieron: no hay espacio libre.", importNoDrumsUser: "Los sonidos de batería no pueden ser USER: se omitieron.",
-  soundBad: "{name}: dañado, se omitió.", soundNoEngine: "{name}: este firmware no tiene el motor {engine}, se omitió.", soundNewerParams: "{name}: hecho con un firmware más nuevo; se omitieron parámetros que este no tiene.", soundNewerEngine: "{name}: hecho con el firmware 2.6 o posterior. Aquí suena en {engine} sin los ajustes nuevos, así que puede sonar distinto.",
+  soundNoVint: "{name}: quedó sin su VINTAGE {v}, este firmware no lo tiene.", vintLeft: "Quedaron sin su VINTAGE, que este firmware no tiene: {list}. El archivo lo conserva.", soundBad: "{name}: dañado, se omitió.", soundNoEngine: "{name}: este firmware no tiene el motor {engine}, se omitió.", soundNewerParams: "{name}: hecho con un firmware más nuevo; se omitieron parámetros que este no tiene.", soundNewerEngine: "{name}: hecho con el firmware 2.6 o posterior. Aquí suena en {engine} sin los ajustes nuevos, así que puede sonar distinto.",
   soundPressure: "La presión de pads viene de un SMK-37: se conserva, pero el {fm1} no la usa.",
   badSound: "Este archivo no es un sonido de LIVEnPERF.", soundNewer: "Este archivo de sonido es de un editor más nuevo: recarga la página para actualizarlo.",
 });
