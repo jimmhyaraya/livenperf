@@ -12,11 +12,15 @@
   AUDIO PERDIDO  la grabacion nueva queda corrida: faltan (o sobran) 9 ms o mas. Menos que eso no se distingue
                  de los 5,8 ms con que el teclado lee el MIDI; el corte mismo sale como CLIC
   NIVEL          mas de 3 dB (6 en una sola banda) de diferencia por 0,3 s o mas, ya descontado un cambio de MASTER
-  NOTA FALTA / NOTA CORTADA   los armonicos propios de esa nota caen 10 dB o mas, entera o desde esa hora
+  NOTA FALTA / NOTA CORTADA   los armonicos propios de esa nota caen 10 dB o mas, entera o desde esa hora. Si no tiene propios que
+                 se oigan, se mira por todos los suyos, con 4,5 dB («en armonicos que comparte»): la hora es segura, pero
+                 la nota puede ser otra del mismo acorde
   nota de mas    al reves: suena en la nueva y no en las buenas. No es falla: puede ser la polifonia que se gano
 
 Las grabaciones nunca son iguales muestra a muestra (LFO, ruido y reloj cambian). Por eso cada hallazgo tiene que salir contra
 TODAS las buenas, y las buenas se comparan antes entre ellas: esa linea dice cuantas falsas alarmas da este equipo hoy.
+En el simulador, borrando a proposito cada nota del pasaje: halla 4 de cada 5 (acordes de 4 a 6 casi todas; se le escapan notas
+tapadas por otras una octava o una quinta mas abajo) y no marca nada en una toma sana. «Nota falta 0» no prueba que no falte.
 Solo necesita numpy."""
 import argparse
 import csv
@@ -258,14 +262,16 @@ def atraso(a):
     return d / 1000
 
 
-def armonicos(notas):
-    """de cada nota, los armonicos que ninguna otra que suene a la vez pisa (tampoco su suboctava, que casi todos llevan)"""
+def armonicos(notas, lejos=9.5):
+    """de cada nota, sus armonicos, y cuales son propios: ninguna otra que suene a la vez los pisa (tampoco su suboctava, que casi
+    todos llevan). 9,5 Hz es lo que separa la ventana de 0,2 s"""
     r = []
     for e in notas:
         g = f_de(e["n"])
         otros = np.array([f_de(o["n"]) / 2 * h for o in notas if o is not e and o["ini"] < e["fin"] + 200 and o["fin"] + 200 > e["ini"]
                           for h in range(1, 25)] or [0.0])
-        r.append([g * h for h in range(1, 13) if g * h < 6000 and np.abs(otros - g * h).min() > max(11, 0.011 * g * h)])
+        f = np.array([g * h for h in range(1, 13) if g * h < 6000])
+        r.append((f, np.array([np.abs(otros - v).min() > max(lejos, 0.011 * v) for v in f])))
     return r
 
 
@@ -278,77 +284,90 @@ def mide_nota(a, fs_arm, t):
     i = int(t * a.fs)
     if i < 0 or i + n > len(a.x):
         return None
-    s = np.abs(np.fft.rfft(a.x[i:i + n] * np.hanning(n)[:, None], 2 * n, axis=0)).max(1) / (n / 4)
+    c = a.__dict__.setdefault("_espectros", {})            # (las notas de un acorde miran las mismas ventanas)
+    if i not in c:
+        if len(c) > 200:
+            c.clear()
+        c[i] = np.abs(np.fft.rfft(a.x[i:i + n] * np.hanning(n)[:, None], 2 * n, axis=0)).max(1) / (n / 4)
+    s = c[i]
     paso = a.fs / (2 * n)
     r = []
     for f in fs_arm:
-        k, w = int(round(f / paso)), max(2, int(0.007 * f / paso))
+        k, w = int(round(f / paso)), max(1, int(0.005 * f / paso))
         v = s[k - w:k + w + 1].max()
         r.append((v, v / (np.median(s[max(1, k - w - 16):k + w + 17]) + 1e-9)))
     return db(np.array(r))
 
 
+def cambio(A, B, general):
+    """dB que cambia una nota: la mediana de sus armonicos que se oyen en A; nan si ninguno"""
+    u = (A[:, 1] > 7) & (A[:, 0] > -68) & (A[:, 0] > A[:, 0].max() - 24)
+    return np.median((B - A)[u, 0]) - general if u.any() else np.nan
+
+
 def notas(b, buenas, pares, atrasos):
+    """cada nota por sus armonicos propios, ventana a ventana; si no tiene o no se oyen, por todos los suyos, en promedio de la nota
+    y con un limite mas bajo: ahi las otras notas tapan parte de la caida"""
     base = b.j["notas"]
-    arm = armonicos(base)
-    ev, medidas, usables = [], 0, 0
-    b.desvios = []
-    for e, fa in zip(base, arm):
-        if not fa:
-            continue
-        usables += 1
+    ev, medidas = [], 0
+    b.desvios, b.tapadas, b.sin_medir = [], 0, []
+    for e, (fa, propio) in zip(base, armonicos(base)):
         t0 = np.arange(e["ini"] + 30, e["fin"] - 1000 * VN + 60, 100) / 1000
-        if not len(t0):
-            continue
-        filas = []
-        for a, p, l in zip(buenas, pares, atrasos):
-            f = []
-            for t in t0:
-                A, B = mide_nota(a, fa, t + l), mide_nota(b, fa, float(p.en_b(t + l)))
-                if A is None or B is None:
-                    f.append(np.nan)
-                    continue
-                f.append((A, B))
-            filas.append(f)
-        # solo cuentan los armonicos que se oyen: a menos de 24 dB del mas fuerte de la nota, y 9 sobre lo que los rodea
-        c = []
-        for f in filas:
-            v = []
-            for z in f:
-                if not isinstance(z, tuple):
-                    v.append((np.nan, np.nan))
-                    continue
-                A, B = z
-                w = []
-                for q in (A, B):
-                    u = (q[:, 1] > 9) & (q[:, 0] > -65) & (q[:, 0] > q[:, 0].max() - 24)
-                    w.append(np.median((B - A)[u, 0]) if u.any() else np.nan)
-                v.append(tuple(w))
-            c.append(v)
-        c = np.array(c, float)                             # [buena][ventana][falta, sobra]
+        filas = [[(mide_nota(a, fa, t + l), mide_nota(b, fa, float(p.en_b(t + l)))) for t in t0] for a, p, l in zip(buenas, pares, atrasos)]
+        filas = [[z if z[0] is not None and z[1] is not None else None for z in f] for f in filas]
+        t = lambda k: float(pares[0].en_b(t0[k] + atrasos[0]))  # noqa: E731
+        nn = "%s%d (%d)" % ("C C# D D# E F F# G G# A A# B".split()[e["n"] % 12], e["n"] // 12 - 1, e["n"])
         with np.errstate(all="ignore"):
-            falta = np.where(np.isnan(c[:, :, 0]).any(0), np.nan, c[:, :, 0].max(0)) - b.general
-            sobra = np.where(np.isnan(c[:, :, 1]).any(0), np.nan, c[:, :, 1].min(0)) - b.general
-        ok = ~np.isnan(falta)
-        if ok.sum() == 0:
-            continue
-        medidas += 1
-        b.desvios.append(float(np.median(c[:, ok, 0].mean(0))) - b.general)   # (contra el promedio de las buenas)
-        cae = np.where(ok, falta < -10, False)
-        t = lambda k: float(pares[0].en_b(t0[k] + atrasos[0]))
-        nn = "%s%d" % ("C C# D D# E F F# G G# A A# B".split()[e["n"] % 12], e["n"] // 12 - 1)
-        q = np.nonzero(ok)[0]
-        if cae[q].mean() >= 0.8:
-            ev.append((t(q[0]), "NOTA FALTA", "%s (%d), %.0f dB menos" % (nn, e["n"], -np.median(falta[q]))))
-        else:
+            c = np.array([[(np.nan, np.nan) if z is None or not propio.any() else (
+                cambio(z[0][propio], z[1][propio], b.general), -cambio(z[1][propio], z[0][propio], -b.general)) for z in f] for f in filas], float)
+            falta, sobra = np.max(c[:, :, 0], 0), np.min(c[:, :, 1], 0)    # (nan si en alguna de las buenas no se oye)
+        q = np.nonzero(~np.isnan(falta))[0]
+        hallado = None
+        if len(q):
+            medidas += 1
+            b.desvios.append(float(np.median(c[:, q, 0].mean(0))))   # (contra el promedio de las buenas)
+            cae = falta[q] < -10
             k = len(q)
-            while k and cae[q[k - 1]]:
+            while k and cae[k - 1]:
                 k -= 1
-            if len(q) - k >= 3:
-                ev.append((t(q[k]) + VN / 2, "NOTA CORTADA", "%s (%d), %.0f dB menos desde aqui" % (nn, e["n"], -np.median(falta[q[k:]]))))
+            if cae.mean() >= 0.8:
+                hallado = (t(q[0]), "NOTA FALTA", "%s, %.0f dB menos" % (nn, -np.median(falta[q])))
+            elif len(q) - k >= CORTE:
+                hallado = (t(q[k]) + VN / 2, "NOTA CORTADA", "%s, %.0f dB menos desde aqui" % (nn, -np.median(falta[q[k:]])))
             elif (np.where(np.isnan(sobra), 0, sobra) > 10).mean() >= 0.7:
-                ev.append((t(0), "nota de mas", "%s (%d), %.0f dB mas" % (nn, e["n"], np.nanmedian(sobra))))
+                hallado = (t(0), "nota de mas", "%s, %.0f dB mas" % (nn, np.nanmedian(sobra)))
+        if hallado is None and len(q) < 0.6 * len(t0):       # por todos sus armonicos
+            def junto(k0, k1):
+                """el cambio contra la buena mas cercana, de la ventana k0 a la k1; None si no se oye en todas"""
+                v = []
+                for f in filas:
+                    z = [w for w in f[k0:k1] if w is not None]
+                    if len(z) < 2:
+                        return None
+                    P = [db(np.sqrt(np.mean([10 ** (w[j][:, 0] / 10) for w in z], 0))) for j in (0, 1)]
+                    s = np.median([w[0][:, 1] for w in z], 0)
+                    v.append(cambio(np.stack([P[0], s], 1), np.stack([P[1], s], 1), b.general))
+                return None if np.isnan(v).any() else max(v)
+
+            n = len(t0)
+            v = junto(0, n)
+            if v is not None:
+                medidas += not len(q)
+                b.tapadas += not len(q)
+                fin = [(junto(n - m, n), m) for m in (2, n // 2) if n >= 5]
+                fin = [(x, m) for x, m in fin if x is not None and x < TAPADA - 2 and (junto(0, n - m) or 0) > x / 2]
+                if v < TAPADA and not fin:
+                    hallado = (t(0), "NOTA FALTA", "%s, %.0f dB menos en armonicos que comparte" % (nn, -v))
+                elif fin:
+                    hallado = (t(n - fin[-1][1]) + VN / 2, "NOTA CORTADA", "%s, %.0f dB menos desde aqui en armonicos que comparte" % (nn, -fin[-1][0]))
+            elif not len(q):
+                b.sin_medir.append(nn)
+        if hallado:
+            ev.append(hallado)
     return ev, medidas, len(base)
+
+
+CORTE, TAPADA = 2, -4.5
 
 
 def compara(b, buenas):
@@ -362,7 +381,7 @@ def compara(b, buenas):
     c = [z for z in clics(b, buenas, pares) if not any(abs(z[0] - y[0]) < 0.02 for y in h)]
     n, med, tot = notas(b, buenas, pares, atr)
     ev = sorted(ev + h + c + n)
-    res = {"calce": min(q.calce for q in pares), "deriva": p.deriva, "general": b.general, "medidas": med, "notas": tot,
+    res = {"tapadas": b.tapadas, "sin": b.sin_medir, "calce": min(q.calce for q in pares), "deriva": p.deriva, "general": b.general, "medidas": med, "notas": tot,
            "desvio": tuple(np.percentile(np.abs(b.desvios), (50, 95))) if b.desvios else (0, 0)}
     return ev, res
 
@@ -437,8 +456,8 @@ def main():
         ev, r = compara(x, A)
         p = Par(A[0], x)
         print("\n%s contra %s" % (x.nombre, ", ".join(y.nombre for y in A)))
-        print("  calce %.2f, deriva %.0f por millon, nivel general %+.1f dB, notas medidas %d de %d" % (
-            r["calce"], r["deriva"], r["general"], r["medidas"], r["notas"]))
+        print("  calce %.2f, deriva %.0f por millon, nivel general %+.1f dB, notas medidas %d de %d (%d solo por armonicos que comparten)%s" % (
+            r["calce"], r["deriva"], r["general"], r["medidas"], r["notas"], r["tapadas"], "; sin medir: " + ", ".join(r["sin"]) if r["sin"] else ""))
         print("  nivel de cada nota: la mitad a menos de %.1f dB, 95 de cada 100 a menos de %.1f" % r["desvio"])
         print("  " + cuenta(ev))
         z = [(float(p.en_a(t)), t, k, d) for t, k, d in ev]

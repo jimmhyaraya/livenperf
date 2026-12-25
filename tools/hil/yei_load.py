@@ -17,6 +17,8 @@ USB-MIDI: nothing is saved, nothing is installed, the keyboard's memory is not w
            part, 0 none .. 8, auto its own share; auto+fx: its reverb and delay on the second core too; so many times as
            long. At the end it is left on auto)
 
+           --set 61=8,66=2 (parameters of the sound's, after each load: editor.c ED_SET), --gset 25=7 (global ones, put back at the end),
+           --only 640 (one preset),
            --sends 100 (REV LEVEL and DLY LEVEL of every sound at this, by CC91 and CC94, nothing saved: with both at
            work. Without it each sound has its own, and most have none: the effects rest, and cost nothing)
 
@@ -40,6 +42,7 @@ import sys
 import time
 
 HDR = [0x7D, 0x46, 0x4C]
+SET = 3
 PING, YEI_INFO, YEI_LOAD, YEI_NOW, YEI_LOADSTAT = 25, 82, 90, 92, 93
 # yei_panel.h YEI_G*: the first preset number of each synth (64 a group; J-106 has four groups)
 SYNTHS = [("J-106", 0, 256), ("J-MINI", 256, 64), ("J-PRO", 320, 64), ("J-FISA", 384, 64), ("J-C80", 448, 64),
@@ -130,6 +133,22 @@ class Unit:
 
 
 SENDS = None                                         # --sends: CC91 (REV) and CC94 (DLY) of every sound measured
+SETS = []                                            # --set, --gset: (0 the sound's, 1 global; its number; its value)
+
+
+def pairs(text):
+    """--set's list, 61=8,62=8 -> [(61, 8), (62, 8)]"""
+    try:
+        return [(int(p), int(v)) for p, v in (x.split("=") for x in text.split(","))]
+    except ValueError:
+        raise argparse.ArgumentTypeError("P=V,P=V: whole numbers")
+
+
+def put(u, kind, p, v):
+    """one value (editor.c ED_SET); what the keyboard then has, None: no reply"""
+    x = (v + 8192) & 0x3FFF
+    r = u.ask(SET, [kind, p, x & 127, x >> 7])
+    return None if r is None or len(r) < 4 else (r[2] | r[3] << 7) - 8192
 
 
 def case(u, w, synth, p, n, rep, hold, c1v=None):
@@ -139,6 +158,10 @@ def case(u, w, synth, p, n, rep, hold, c1v=None):
     if SENDS is not None:                            # (the sound's own values again with the next load)
         for cc in (91, 94):
             u.o.send(u.mido.Message("control_change", control=cc, value=SENDS))
+    for kind, p2, v in SETS:                         # (.. these too, but the global ones: put back at the end)
+        got = put(u, kind, p2, v)
+        if got != v:
+            sys.exit("%s %d = %d: the keyboard has %s" % ("global" if kind else "parameter", p2, v, got))
     time.sleep(0.8)                                  # (the sound's load, its voice, the screen; and past yei_last.c's
                                                      # record of it 0.4 s after, 2-3 ms with the interrupts off: a late
                                                      # buffer that is not the sound's)
@@ -153,51 +176,24 @@ def case(u, w, synth, p, n, rep, hold, c1v=None):
     return row
 
 
-def sueltos(u, ps, veces, hold):
-    """each preset chosen again and again, another one in between (a preset is kept in the flash only when it changes): the
-    late blocks from its choice to the chord, and from the chord to its release"""
-    antes = despues = 0
-    for p in ps:
-        a = d = 0
-        for _ in range(veces):
-            if not u.load(p ^ 1):
-                sys.exit("preset %d does not load" % (p ^ 1))
-            time.sleep(1.5)
-            u.stat(True)
-            if not u.load(p):
-                sys.exit("preset %d does not load" % p)
-            if SENDS is not None:
-                for cc in (91, 94):
-                    u.o.send(u.mido.Message("control_change", control=cc, value=SENDS))
-            time.sleep(0.8)
-            a += u.stat(True)["late"]
-            u.notes(8, True)
-            time.sleep(hold)
-            s = u.stat(False)
-            u.notes(8, False)
-            d += s["late"]
-            time.sleep(1.2)
-        print("preset %4d, %d times: late before the chord %d, with it %d" % (p, veces, a, d), flush=True)
-        antes, despues = antes + a, despues + d
-    print("in all: before the chord %d, with it %d" % (antes, despues))
-
-
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--list", action="store_true")
     ap.add_argument("--port", default="")
     ap.add_argument("--quick", action="store_true")
-    ap.add_argument("--again", default="", metavar="77,197", help="only these presets, --times each, late blocks before and in the chord")
-    ap.add_argument("--times", type=int, default=10)
     ap.add_argument("--synth", default="")
     ap.add_argument("--hold", type=float, default=3.0)
     ap.add_argument("--reps", type=int, default=2)
     ap.add_argument("--c1v", type=c1v_list, default=None, metavar="0,auto,4")
     ap.add_argument("--sends", type=int, choices=range(128), default=None, metavar="0..127")
+    ap.add_argument("--set", type=pairs, default=[], metavar="P=V,..", help="values of the sound's, after each load")
+    ap.add_argument("--gset", type=pairs, default=[], metavar="G=V,..", help="global values (the echo's), after each load")
+    ap.add_argument("--only", type=int, default=None, metavar="PRESET", help="this preset number alone, 1 to 8 notes")
     ap.add_argument("-o", "--out", default="yei-load.csv")
     a = ap.parse_args()
-    global SENDS
+    global SENDS, SETS
     SENDS = a.sends
+    SETS = [(0, p, v) for p, v in a.set] + [(1, p, v) for p, v in a.gset]
     if a.list:
         import mido
         print("in: ", mido.get_input_names())
@@ -211,13 +207,11 @@ def main():
     sets = a.c1v or [None]
     now = u.ask(YEI_NOW)
     back = (now[0] | now[1] << 7) if now and len(now) >= 2 else 16383
-    if a.again:
-        try:
-            return sueltos(u, [int(p) for p in a.again.split(",")], a.times, min(a.hold, 2.0))
-        finally:
-            u.notes(8, False)
-            if back != 16383:
-                u.load(back)
+    was = []                                         # (the global values as they were)
+    for p, _ in a.gset:
+        r = u.ask(2, [1, p])                         # (ED_GET)
+        if r and len(r) >= 4:
+            was.append((p, (r[2] | r[3] << 7) - 8192))
     f = open(a.out, "w", newline="")
     w = csv.DictWriter(f, fieldnames=FIELDS)
     w.writeheader()
@@ -227,6 +221,8 @@ def main():
             if a.synth and a.synth.upper() != name:
                 continue
             have = [p for p in range(first, first + span) if u.load(p)]   # (the presets this synth has)
+            if a.only is not None:
+                have = [p for p in have if p == a.only]
             if not have:
                 continue
             if a.quick:
@@ -259,6 +255,8 @@ def main():
         u.notes(8, False)
         if a.c1v:
             u.ask(YEI_LOADSTAT, [0, C1V_AUTO, 0])    # (the second core's own share again, no effects there)
+        for p, v in was:
+            put(u, 1, p, v)
         if back != 16383:
             u.load(back)                             # (the sound it was playing)
         f.close()
