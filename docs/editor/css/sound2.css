@@ -253,7 +253,7 @@ body.editing .sed .sedgrid, body.editing .sed .sedstrip { gap: 6px; margin-botto
 body.editing .sed fieldset.pg.vzp .viz, body.editing .sed fieldset.pg .viz { flex: 1 1 100px; min-height: 100px; }
 body.editing .sed .vc, body.editing .sed fieldset.pg .ctls > label.f { min-height: 56px; padding: 4px 10px; gap: 2px; }
 body.editing .sed .vcval, body.editing .sed fieldset.pg .ctls > label.f select { line-height: 1; }
-@media (max-width: 999px) { body.editing .top { flex-wrap: wrap; } body.editing .top .conn, body.editing .top .acts { flex-wrap: wrap; } }
+@media (max-width: 999px) { body.editing .top .acts > :not(#bLang) { display: none; } body.editing .top { flex-wrap: wrap; } body.editing .top .conn, body.editing .top .acts { flex-wrap: wrap; } }
 @media (max-width: 700px) { .sedhead .chips select.chipsel { max-width: 100%; } .sed fieldset.pg .ctls > .pagecap.pc1 { white-space: normal; } }
 
 /* Sounds tab: type chips */

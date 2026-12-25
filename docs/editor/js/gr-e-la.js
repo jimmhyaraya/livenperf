@@ -6,7 +6,7 @@
 // after the filter; (2) the sustain's harmonics (WAVE) under the 4-pole low-pass (lad4: CUT, RES); (3) the structure:
 // the attack goes round the filter, only the AMP ENV takes both. At C4, where the attack lasts its 2048 samples at
 // 22050 Hz (92.9 ms). A faithful approximation, not a simulation (the ladder as its analog prototype, prewarped).
-import { P, FS, clamp, saw, sine, tri, pulse, cutoffHz, FREQS, freqX, dbY, fmtHz, NOTE16_C4, noteHz } from "./gr-core.js?v=cda1c6b5";
+import { P, FS, clamp, saw, sine, tri, pulse, cutoffHz, FREQS, freqX, dbY, fmtHz, NOTE16_C4, noteHz } from "./gr-core.js?v=a9d001ae";
 
 const ATK = ["BRTH", "MLLT", "BELL", "PLCK", "HAMR", "SLAP", "BOW", "VOX"];
 const WAVE = ["SAW", "SQR", "SINE", "TRI"];

@@ -11,29 +11,30 @@ const BASE = process.env.BASE || "http://localhost:8766/editor/";
     const shot = async (n) => { if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/${name}-${lang}-${n}.png` }); };
     const tab = async (t) => { await p.locator(`#tabs button[data-tab="${t}"]`).click(); await p.waitForTimeout(120); }, bar = p.locator("#savebar"), bpm = p.locator("#song input[type=number]").first();
     const src = () => p.locator("#song .src").first().textContent(), text = async () => (await bar.locator(".what").textContent()).replace(/\s+/g, " ").trim();
-    await p.goto(BASE + "?demo&fw=2.6"); await p.waitForTimeout(1500); await tab("set");
+    await p.goto(BASE + "?demo&fw=2.6"); await p.waitForTimeout(1500); await tab("set"); await p.waitForFunction(() => !document.querySelector("#bRead").disabled);
     assert.ok(!await bar.isVisible(), "nothing changed: no bar"); assert.equal(await src(), en ? "ON THE UNIT" : "EN EL EQUIPO"); assert.equal(await p.locator("#lists .chdot:visible").count(), 0);
     // one change: the bar, the top button, the bank's cards and its two rows say it while it is typed
     await p.locator("#lists .list li", { hasText: "CONVERSION" }).first().click(); await bpm.fill("117");
     assert.equal(await text(), en ? "1 change not saved to your FM-1: bank CONVERSION" : "1 cambio sin guardar en tu FM-1: banco CONVERSION"); assert.equal(await bar.locator("button:visible").textContent(), en ? "Save to FM-1" : "Guardar en el FM-1");
     assert.equal(await p.textContent("#bSend"), en ? "Save to FM-1 (1)" : "Guardar en el FM-1 (1)"); assert.equal(await p.textContent("#bSave"), en ? "Download file" : "Descargar archivo");
-    assert.equal(await src(), en ? "NOT SAVED" : "SIN GUARDAR"); assert.equal(await p.locator("#lists .chdot:visible").count(), 2); await shot("1-one");
+    assert.equal(await src(), en ? "NOT SAVED" : "SIN GUARDAR"); assert.equal(await p.locator("#lists .chdot:visible").count(), 2); assert.match(await p.locator("#lists ol.list li").first().locator(".meta").textContent(), /^117 /, "the row too, while it is typed"); await shot("1-one");
     // on every tab, one bar; the last thing of the page can be scrolled over it
     for (const t of ["sounds", "pedals", "device", "grooves", "kits", "patterns", "users", "backup", "community", "help", "set"]) {
-      await tab(t); assert.ok(await bar.isVisible(), t); assert.equal(await p.locator(".savebar:visible, .ktbar:visible").count(), 1, t); assert.equal(await p.locator("#bBarUndo").isVisible(), t === "kits", t);
+      await tab(t); assert.ok(await bar.isVisible(), t); assert.equal(await p.locator(".savebar:visible, .ktbar:visible").count(), 1, t); assert.equal(await p.locator("#bBarUndo").isVisible(), false, t + ": Undo is for a kit's change");
       await p.waitForFunction(() => { scrollTo(0, 1e6); return document.querySelector("footer.foot").getBoundingClientRect().bottom <= document.querySelector("#savebar").getBoundingClientRect().top + 1; }, null, { timeout: 8000 }).catch(() => assert.fail(t + ": the footer is above the bar"));   // (a list may still be loading)
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), t + ": no wider than the screen");
-      if (t === "kits") await shot("2-kits");
     }
+    // a kit's change: its Undo is there, and gone with it
+    await tab("kits"); await p.locator('[data-kk="k0"]').click(); await p.locator('[data-kk="0.tune.up"]').evaluate((e) => e.click()); assert.ok(await p.locator("#bBarUndo").isVisible()); assert.match(await text(), /: \S+ CONVERSION, kit K1 /i); await shot("2-kits"); await p.locator("#bBarUndo").click(); assert.ok(!await p.locator("#bBarUndo").isVisible()); await tab("set");
     // the sound editor has its own Save: no bar there, and it is back after it
     const n1 = await text(); await p.waitForFunction(() => !document.querySelector("#bSend").disabled); await p.locator("#song button", { hasText: en ? /^Edit$/ : /^Editar$/ }).first().click(); await p.waitForSelector("body.editing .sedhead", { timeout: 15000 }); await p.waitForTimeout(500);
-    assert.ok(!await bar.isVisible(), "a sound open: no bar over its Save"); assert.equal(await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--bar-h").trim()), "0px"); await shot("3-sound");
+    assert.ok(!await bar.isVisible(), "a sound open: no bar over its Save"); assert.equal(await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--bar-h").trim()), "0px"); assert.ok(!await p.isVisible("#bSend"), "one Save while a sound is open"); await shot("3-sound");
     await p.locator(".sedhead button.primary").first().click(); await p.waitForFunction(() => !document.body.classList.contains("editing"), null, { timeout: 15000 }); await p.waitForTimeout(300); await tab("set"); assert.ok(await bar.isVisible(), "closed: the bar is back"); assert.ok((await text()).startsWith(n1.slice(0, 1)));
     // several: the first three by name and how many more; a notice stands over the bar
     const rows = p.locator("#lists > section").nth(1).locator("li:not(.empty)"); for (let i = 0; i < await rows.count(); i++) { await rows.nth(i).click(); await bpm.fill(String(90 + i)); await bpm.press("Tab"); }
     await bpm.press("Tab"); assert.match(await text(), en ? /^\d+ changes not saved to your FM-1: bank \S.*, bank \S.*, bank \S.* \+\d+$/ : /^\d+ cambios sin guardar en tu FM-1: banco \S.*, banco \S.*, banco \S.* \+\d+$/); await shot("4-many");
     // a field typed and Save clicked at once: the click is not lost; saved: said, no bar, nothing marked
-    await bpm.fill("133"); await p.locator("#bBarSave").click(); await p.waitForTimeout(2500);
+    await bpm.fill("133"); await p.locator("#bBarSave").click(); assert.deepEqual(await p.$eval("#bBarSave", (e) => [e.disabled, e.textContent]), [true, en ? "Saving..." : "Guardando..."]); await p.waitForTimeout(2500);
     assert.equal(await p.textContent("#msg"), en ? "Saved to your FM-1." : "Guardado en tu FM-1."); assert.ok(!await bar.isVisible()); assert.equal(await src(), en ? "ON THE UNIT" : "EN EL EQUIPO"); assert.equal(await p.locator("#lists .chdot:visible").count(), 0); assert.ok(await p.isDisabled("#bSend")); await shot("5-saved");
     // the order alone, and a notice over the bar
     await p.locator("#lists ol.list li").nth(0).locator(".ctl button").nth(1).evaluate((e) => e.click());
@@ -49,7 +50,10 @@ const BASE = process.env.BASE || "http://localhost:8766/editor/";
     const n0 = asked.length; await p.locator("#bOff").click(); await p.waitForTimeout(400); assert.equal(asked.length, n0 + 1, "Disconnect asks"); assert.equal(await text(), en ? "Connect your device to save: bank order" : "Conecta tu equipo para guardar: orden de bancos"); assert.equal(await bar.locator("button:visible").textContent(), en ? "Connect" : "Conectar"); await shot("7-none");
     await c.close();
   }
+  // changed while the unit is still being read: the button says so, and goes on by itself
+  { const q = await b.newPage(); q.on("pageerror", (e) => errs.push(e.message)); await q.goto(BASE + "?demo&fw=2.6"); await q.waitForFunction(() => document.querySelector("#song input[type=number]")); await q.locator("#song input[type=number]").first().fill("118");
+    await q.waitForFunction(() => { const e = document.querySelector("#bBarSave"); return e.disabled && e.textContent === "Reading..."; }, null, { timeout: 5000 }); if (process.env.SHOTS) await q.screenshot({ path: process.env.SHOTS + "/pc-en-8-reading.png" }); await q.waitForFunction(() => { const e = document.querySelector("#bBarSave"); return !e.disabled && e.textContent === "Save to FM-1"; }, null, { timeout: 15000 }); await q.close(); }
   // an SMK: by its name
-  const p = await b.newPage(); await p.goto(BASE + "?demo&fw=2.6&board=1"); await p.waitForTimeout(1500); await p.locator("#song input[type=number]").first().fill("99"); assert.match(await p.textContent("#savebar"), /not saved to your SMK-37:.*Save to SMK-37/s); assert.equal(await p.textContent("#bSend"), "Save to SMK-37 (1)");
+  const p = await b.newPage(); await p.goto(BASE + "?demo&fw=2.6&board=1"); await p.waitForTimeout(1500); await p.waitForFunction(() => !document.querySelector("#bRead").disabled); await p.locator("#song input[type=number]").first().fill("99"); assert.match(await p.textContent("#savebar"), /not saved to your SMK-37:.*Save to SMK-37/s); assert.equal(await p.textContent("#bSend"), "Save to SMK-37 (1)");
   assert.deepEqual(errs, []); await b.close(); console.log("savebar OK");
 })().catch((e) => { console.error(e.message.slice(0, 900), e.stack.split("\n").filter((x) => /savebar/.test(x)).join()); process.exit(1); });

@@ -16,7 +16,7 @@ export const KIT_STR = {
     ktKillT: "Empty {k}?", ktKillP: "These banks go back to {o}:", ktKillNone: "No bank uses it.", ktKillOk: "Empty", ktStill: "Nothing changes on the unit until you save. Until then you can undo it.",
     ktUndoT: "Undo the changes of {k}?", ktUndoP: "It goes back to what the unit had when it was read.", ktUndoB: "These banks go back to it:", ktUndoOk: "Undo changes",
     ktUndo: "Undo", ktUndone: "Undone.",
-    ktSendT: "Save to the FM-1?", ktMoved: "The unit changed since the editor read it: something was saved on it. Saving writes over it. Reading it again loses your changes not sent.", ktReadAgain: "Read again",
+    ktSendT: "Save to the FM-1?", ktMoved: "The unit changed since the editor read it: something was saved on it. Saving writes over it. Reading it again loses your changes not saved.", ktReadAgain: "Read again",
     ktSendP: "This writes the kits and the banks that change with them. A change in a kit is heard in every bank that uses it.", ktSendOk: "Save",
     ktChg: "edited", ktAdd: "new", ktRep: "replaced", ktDel: "emptied", ktGone: "{b}: erased", ktGoes: "{b}: drums on {o}", ktFell: "{b}: goes back to {o}, because {k} is emptied",
     ktPlay: "The unit is playing. Stop it to save. Your changes stay here.", ktShow: "The unit is in SHOW. Leave SHOW to save. Your changes stay here.",
