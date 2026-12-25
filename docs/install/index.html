@@ -30,8 +30,6 @@ button:disabled { opacity: .45; cursor: default; }
 .msg { padding: 9px 12px; border-radius: 8px; background: var(--panel2); border-left: 3px solid var(--amber); margin: 10px 0 0; }
 .msg.err { border-left-color: var(--red); color: #ffd0c8; } .msg.ok { border-left-color: var(--ok); } .msg.warn { color: var(--amber2); }
 .dev { font-family: ui-monospace, "SF Mono", Consolas, monospace; color: var(--amber2); }
-.exlist { margin: 6px 0 0 26px; display: flex; flex-wrap: wrap; gap: 4px 16px; } .exlist label { display: flex; gap: 6px; align-items: center; }
-.exlist small { opacity: .7; } #exResult { white-space: pre-line; }
 .check { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0 0; }
 .prog { height: 8px; background: var(--panel2); border-radius: 4px; overflow: hidden; margin: 12px 0 4px; }
 .prog i { display: block; height: 100%; width: 0; background: var(--amber); transition: width .2s; }
@@ -69,30 +67,23 @@ body.writing main { padding-top: 70px; }
     <p class="small" data-t="modelHelp"></p>
     <div class="models" id="models"></div>
     <label class="check" id="otherBox" hidden><input type="checkbox" id="other"><span id="otherT"></span></label>
-    <div id="warnBox" class="msg warn" hidden><span id="warnT" style="white-space:pre-line"></span> <a id="warnLink" target="_blank" rel="noopener"></a>
+    <div id="warnBox" class="msg warn" hidden><span id="warnT"></span> <a id="warnLink" target="_blank" rel="noopener"></a>
       <label class="check"><input type="checkbox" id="ack"><span id="ackT"></span></label></div>
     <div id="modelMsg" class="msg" hidden></div>
   </section>
 
   <section class="card off" id="step3">
     <h2 data-t="s3"></h2>
-    <div id="exBox" hidden>
-      <label class="check"><input type="checkbox" id="exOn" checked><span data-t="exOn"></span></label>
-      <div id="exList" class="exlist"></div>
-      <p class="small" data-t="exNote"></p>
-      <p class="small warn" id="exOff" data-t="exOff" hidden></p>
-    </div>
     <button class="primary" id="go" disabled></button>
     <div class="prog"><i id="bar"></i></div>
     <div id="status" class="small"></div>
     <div id="result" class="msg" hidden></div>
-    <div id="exResult" class="msg" hidden></div>
   </section>
 
   <p class="small"><a href="../editor/" data-t="editor"></a> · <a href="../manual/" data-t="manual"></a></p>
   <p class="small" data-t="beta"></p>
   <p class="small" data-t="credits"></p>
 </main>
-<script type="module" src="js/installer.js?v=01d03ba4"></script>
+<script type="module" src="js/installer.js?v=a90ef7f1"></script>
 </body>
 </html>
