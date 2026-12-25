@@ -66,6 +66,7 @@ static const int16_t *chip_trio_p(const track_t *t);
 #include "eng_trio.c"
 #include "eng_chip.c"           /* LIVEnPERF 1.1: LOFI + TRIO */
 #include "../../shared/engines/je_common.h"   /* (2.6) the engines shared with the J Edition */
+#include "../../shared/engines/je_vint.h"     /* VINTAGE (P_VINT; voice.c) */
 static inline uint32_t cents_inc(int32_t pitch16, int32_t ct, int32_t fine)   /* (Felucca-Engines dsp.c, MIT) */
 {
     int32_t d16 = ct * 16 / 100, rem = ct * 16 - d16 * 100;          /* rem: 1/1600 semitone */
@@ -265,7 +266,8 @@ static uint32_t eng_ord_next(int32_t i, int32_t d)
 static const param_desc_t *eng_x(const engine_t *e, uint32_t i)
 {
     static const param_desc_t NONE = {"-", F_INT, 0, 0, 0, 0, 0};
-    return i < e->xn && e->xedit[i].label ? &e->xedit[i] : &NONE;
+    static const param_desc_t VINT = {"VINTAGE", F_INT, 0, JE_VINT_MAX, 0, 0, 0};
+    return i == P_VINT - P_X0 ? &VINT : i < e->xn && e->xedit[i].label ? &e->xedit[i] : &NONE;   /* (P_VINT: any engine's) */
 }
 /* (2.6) preset pi of engine e: its own values P_X0.. -> v[P_X0..] (0 for an engine with none) */
 static void preset_x(int16_t *v, uint32_t e, uint32_t pi)
@@ -274,6 +276,7 @@ static void preset_x(int16_t *v, uint32_t e, uint32_t pi)
     uint32_t i;
     for (i = 0; i < NPX; i++)
         v[P_X0 + i] = (int16_t)(en->xpre && pi < en->npresets && i < en->xn ? en->xpre[pi * en->xn + i] : eng_x(en, i)->def);
+    v[P_VINT] = 0;                                      /* (no factory sound has it) */
 }
 static int16_t preset_trim(uint32_t e, uint32_t pi)
 {

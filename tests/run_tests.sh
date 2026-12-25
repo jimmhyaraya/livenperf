@@ -327,6 +327,9 @@ else
     echo "(stress under ASan: this compiler has no AddressSanitizer, skipped)"
 fi
 
+# VINTAGE (P_VINT, shared/engines/je_vint.h): every engine, the USER record, the two cores
+$CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_vint_test" tests/lnp_vint_test.c -lm
+run "VINTAGE: every engine's page and sound, small, kept in a USER sound's record as it was, the same over the two cores" env CORES=2 "$OUT/lnp_vint_test"
 $CC -o "$OUT/upreset_test" tests/upreset_test.c
 run "user presets (UP_PUT parser, bank round trip, versions)" "$OUT/upreset_test"
 

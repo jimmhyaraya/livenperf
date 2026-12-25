@@ -167,6 +167,7 @@ UI_SMALL static void up_pack(up_crec_t *c, uint32_t e, const char *name, const i
     c->p[UP_ATI] = (int8_t)(uint8_t)v[UP_ATI];
     c->athi = (int8_t)((int32_t)v[UP_ATI] >> 8);
 #ifndef UP_HOST
+    c->p[P_PRIO] = (int8_t)(v[P_PRIO] - 4 * v[P_VINT]);   /* (up_vint) */
     if (LNP_FISA && e == ENGI_FISA)                  /* (2.6: as 2.5 kept it, up_eng) */
         c->engine = ENGI_DRAWBAR, c->p[P_E0] = (int8_t)(v[P_E0] + 16);
     if (e < NENGINES && ENGINES[e]->xedit) {         /* (2.6) */
@@ -259,12 +260,18 @@ UI_SMALL static void up_defs(uint32_t e, int16_t *def)
     for (i = 0; i < P_NALL; i++)
         def[i] = up_desc(e, i)->def;
 }
+/* VINTAGE (P_VINT, 0..10) in PRIO's place, the format and its size as they were: PRIO (0..2) - 4 x VINTAGE. A sound stored
+ * before has 0; a firmware before it reads any other as PRIO LAST, and the rest of the sound as it is */
+UI_SMALL static int16_t up_vint(int32_t prio) { return (int16_t)(prio < 0 ? (3 - prio) / 4 : 0); }
 /* (2.6) the engine's own values: the record's (x: its kind says so), or the defaults, a sound of before made the engine's */
 UI_SMALL static void up_xvals(uint32_t e, const up_crec_t *c, const int16_t *x, int16_t *v, const int16_t *def)
 {
     uint32_t i;
     for (i = 0; i < NPX; i++)
         v[P_X0 + i] = c && (c->kind & UP_KIND_X) && i < up_xn(e) ? c->p[up_xat(e, i)] : x ? x[i] : def[P_X0 + i];
+    v[P_VINT] = c ? up_vint(v[P_PRIO]) : x ? x[P_VINT - P_X0] : 0;
+    if (c)
+        v[P_PRIO] = (int16_t)(v[P_PRIO] + 4 * v[P_VINT]);
     if (c && (c->kind & UP_KIND_X))
         for (i = 0; i < up_xn(e); i++)               /* (their places: nothing of the sound's) */
             v[up_xat(e, i)] = def[up_xat(e, i)];

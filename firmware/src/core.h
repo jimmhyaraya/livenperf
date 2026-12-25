@@ -146,6 +146,8 @@ enum {                          /* per-track parameters */
      * (upreset.c UP_XAT, then the engine's own list, engine_t.xat); a bank's sound is a reference */
     P_X0 = P_COUNT, P_X1, P_X2, P_X3, P_X4, P_X5, P_X6, P_X7, P_X8, P_X9, P_X10, P_X11,
     P_X12, P_X13, P_X14, P_X15, P_X16, P_X17, P_X18, P_X19, P_X20, P_X21, P_X22, P_X23,
+    P_VINT,                                    /* VINTAGE, every engine's (shared/engines/je_vint.h): 0..10, 0 as before it. A
+                                                * USER record keeps it with PRIO (upreset.c up_vint) */
     P_NALL
 };
 #define NPX 24u

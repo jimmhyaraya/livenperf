@@ -861,11 +861,33 @@ static uint32_t lnp_vel_played(const track_t *t, const voice_t *v)
     return pv > 127u ? 127u : pv;
 }
 #endif
+/* VINTAGE (P_VINT, shared/engines/je_vint.h): each voice's own tuning, cutoff and envelope speed. By what the engine makes a
+ * note with: a generator a key (TINE CLAV REED PHYS REZO), a note's name (STRINGS, J-FISA), J-B3's wheels; SAMPLE, SLICE
+ * and CHIP take their pitch in 1/16 semitones; the rest a voice */
+static uint32_t vint_clk[NTRK];                         /* each part's blocks (its drift) */
+#define VINT_IN(e, set) (((set) >> (e)) & 1u)
+static uint32_t vint_how(uint32_t e)
+{
+    return VINT_IN(e, 1u << ENGI_TINE | 1u << ENGI_CLAV | 1u << ENGI_REED | 1u << ENGI_PHYS | 1u << ENGI_CUERPO) ? JE_VINT_KEYS :
+           VINT_IN(e, 1u << ENGI_STRINGS | 1u << ENGI_FISA) ? JE_VINT_NOTES : e == ENGI_DRAWBAR ? JE_VINT_KEYS | JE_VINT_GEARS :
+           VINT_IN(e, 1u << ENGI_SAMPLE | 1u << ENGI_SLICE | 1u << ENGI_CHIP | 1u << ENGI_NOISE) ? JE_VINT_STEP : 0u;
+}
+static __attribute__((noinline)) void vint_voice(const track_t *t, const voice_t *v, int32_t *q, int32_t *cut)
+{
+    uint32_t k = (uint32_t)(t - trk) % NTRK;
+    je_vint(t->p[P_VINT], vint_how(t->engine), k, (uint32_t)(v - t->v), v->note, v->age, vint_clk[k], q, cut);
+}
 /* one control tick (CTL samples) of the amplitude envelope; returns Q15 */
 static int32_t env_tick(track_t *t, voice_t *v)
 {
     const uint32_t *ek = esync_k[(uint32_t)(t - trk) % NTRK];   /* the part's steps (esync_coef) */
+    uint32_t vk[3];
     int32_t sus = sus_g[(uint32_t)(t - trk) % NTRK] << 9;   /* Q24 */
+    if (t->p[P_VINT] && v->stage - 1u < 3u) {           /* (VINTAGE: this voice's own) */
+        uint32_t s = v->stage - 1u;
+        vk[s] = je_vint_env(t->p[P_VINT], (uint32_t)(t - trk), (uint32_t)(v - t->v), ek[s], s ? 65535u : 1u << 24);
+        ek = vk;
+    }
     switch (v->stage) {
     case 1:
         v->env += (int32_t)ek[0];                       /* ATK's step (esync_coef: the table's, or ENV SYNC's) */
@@ -966,6 +988,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         pmv |= (uint32_t)(t->p[PM_IDS[i]] != pm[i]);
     track_lfo_tick(t);
     esync_coef(t);                                      /* this block's envelope steps for env_tick (ENV SYNC) */
+    vint_clk[(uint32_t)(t - trk) % NTRK]++;
     t->bend_s = (int16_t)(t->bend_s + ((t->bend - t->bend_s) >> 2) + (t->bend > t->bend_s) - (t->bend < t->bend_s));
     bendq = ((int32_t)t->bend_s * clamp(song.g[G_BEND], 1, 12)) >> 1;   /* MIDI pitch bend (2.6): 1/4096 semitone,
                                                                          * gliding (a quarter of the way a block) */
@@ -995,7 +1018,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     for (i = 0; i < NVOICE; i++) {
         voice_t *v = &t->v[i];
         vmod_t m;
-        int32_t env, pitch;
+        int32_t env, pitch, vq = 0, vc = 0;
         if ((v->pend & VP_ON) && !v->active && !fade) {   /* (2.8.3) faded out: the sample's note, from silence */
             uint32_t pf = v->pend;
             v->pend = 0;
@@ -1060,6 +1083,8 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             v->penv = (int16_t)(v->penv - ((v->penv * 590 + 32767) >> 15));
         if (!env && !m.amp0 && v->stage == 2 && !eng_sampled(e))
             continue;                                   /* held at a silent sustain (SUS 0): nothing to render */
+        if (p[P_VINT] && !is_drum(t))
+            vint_voice(t, v, &vq, &vc);
         {   /* the pitch in 1/4096 semitone: glide, LFO, the pitch envelope; the fraction goes into the increment */
             int32_t q = (v->pitch_cur << 8) + v->pitch_frac + (lnp_b3_law(t) ? (lfo * p[P_LD_PIT] * 45) >> 12 : (lfo * p[P_LD_PIT] * 3) >> 7) +   /* (2.6: J-B3) */
                         ((v->penv * p[P_ED_PIT] * 3) >> 7) + bendq;
@@ -1083,6 +1108,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             }
             q += at_q;
 #endif
+            q += vq;                                    /* VINTAGE */
             pitch = (q >> 8) + tune;
             m.pitch16 = clamp(pitch, 0, 2047);
             m.inc = pitch_inc(m.pitch16);
@@ -1105,6 +1131,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 #if LNP_AT
         m.cutoff += at_c;                               /* LIVEnPERF: AFTERTOUCH */
 #endif
+        m.cutoff += vc;                                 /* VINTAGE */
         m.shape = (64 << 8) + ((lfo * p[P_LD_SHP]) >> 7) + ((m.envq15 * p[P_ED_SHP]) >> 7);
 #if LNP_AT
         m.shape += at_s;                                /* LIVEnPERF: AFTERTOUCH */
