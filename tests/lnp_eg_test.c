@@ -8,7 +8,10 @@
  *   4. SAVE held on STAGE: the preset stored as heard (a USER), the bank on it; SAVE with nothing moved: only the bank
  *   5. Show writes nothing; the drums: dark, NO ENGINE
  *   6. away from STAGE and Show the pads are the screen's: a switch a pad, where it is; GROOVE the drums, BANK PRESETS
- *      its presets; the rest dark; the modes do not step */
+ *      its presets; the rest dark; the modes do not step
+ *   7. Show: the next part, another bank and back, a fader and a pad on one value in either order; the web editor's
+ *      writes under the pads; a SAMPLE set not installed
+ *   8. a tap under a chord: no step in the wave (QA PE-1) */
 #if !(defined(BOARD_SMK37) && BOARD_SMK37)
 #define LNP_PADS 1
 #define LNP_FADERS 1
@@ -260,6 +263,117 @@ int main(void)
         CHECK(lnp_smk_play == i, "the modes: STAGE's and Show's");
         home(), frames(2);
         CHECK(lnp_smk_stage == 4u, "back on STAGE: its mode again (%u)", lnp_smk_stage);
+    }
+    /* 7. what else moves the sound under the pads (QA a4f6cc9b): the part changed and another bank, both in Show; a fader
+     * and a pad on one value, in either order; the web editor's own write; a SAMPLE set not installed */
+    {
+        uint32_t o, c0, c1, q;
+        home(), lnp_load_now(lnp_cur), frames(3);
+        c0 = lnp_cur, c1 = c0 ? 0u : 1u;
+        if (!lnp_used(c1))
+            CHECK(!lnp_put(c1, 1), "a second bank");
+        lnp_play_place(lnp_place_of(1)), frames(3);
+        lnp_play_place(lnp_place_of(0)), frames(3);
+        t = &trk[song.sel % NTRK], snap(t);
+        lnp_scn[1] = lnp_scn[0];
+        for (o = 0; o < 4u; o++) {
+            lnp_show_enter(), lnp_smk_play = 4, frames(3);
+            CHECK(!diff(t), "7.%u: Show starts as stored", o);
+            e0 = fl_erases, p0 = fl_progs;
+            if (o == 0) {                                /* the part */
+                for (p = 0; p < 13u; p++) lnp_eg_tap(p);
+                CHECK(lnp_eg_on(), "Show: moved");
+                lnp_scene_apply(1, 0), frames(3);
+                CHECK(lnp_scene == 1u && !lnp_eg_on() && !diff(&trk[song.sel % NTRK]), "Show, the next part: as stored (%u, %u differ)", lnp_scene, diff(&trk[song.sel % NTRK]));
+                lnp_scene_apply(0, 0), frames(3);
+            } else if (o == 1u) {                        /* another bank and back */
+                for (p = 0; p < 13u; p++) lnp_eg_tap(p);
+                lnp_load_now(c1), frames(4);
+                CHECK(lnp_cur == c1 && !lnp_eg_on(), "Show, another bank: nothing kept");
+                lnp_load_now(c0), frames(4);
+                lnp_play_place(lnp_place_of(0)), frames(3);
+                t = &trk[song.sel % NTRK];
+                CHECK(!diff(t), "Show, the bank again: as stored (%u differ)", diff(t));
+            } else {                                     /* ENG-01: SUS by a fader and by VOL ENV */
+                int16_t *v = &t->p[P_SUS];
+                if (o == 3u)
+                    lnp_eg_tap(EG_VENV), frames(1);
+                lnp_fsv_keep(v), *v = 33, frames(1);
+                if (o == 2u)
+                    lnp_eg_tap(EG_VENV), frames(1);
+            }
+            CHECK(fl_erases == e0 && fl_progs == p0, "7.%u: Show writes nothing", o);
+            lnp_show_exit(), frames(3);
+            t = &trk[song.sel % NTRK];
+            CHECK(!diff(t) && !lnp_eg_on() && !lnp_unsaved(), "7.%u: Show left: as before (%u differ, unsaved %d)", o, diff(t), lnp_unsaved());
+        }
+        home(), frames(2);
+        for (e = 0; e < NENGINES; e++) {                 /* the editor writes a value the pads hold, or another sound */
+            if (ENG_HIDDEN(e) || ENG_LACK(e))
+                continue;
+            set_engine_of(t, e), apply_preset_to(t, 0), frames(1), snap(t);
+            for (p = 0; p < 13u; p++) lnp_eg_tap(p);
+            for (q = 0; q < lnp_eg.n && lnp_eg.m[q].id != P_REL; q++)
+                ;
+            t->p[P_REL] = 77, t->p[P_PAN] = 9, frames(1);
+            lnp_eg_tap(15);
+            CHECK(t->p[P_REL] == 77 && t->p[P_PAN] == 9, "%s: the editor's values stay after RESET (%d %d)", ENGINES[e]->name, t->p[P_REL], t->p[P_PAN]);
+            t->p[P_REL] = a[P_REL], t->p[P_PAN] = a[P_PAN];
+            CHECK(!diff(t), "%s: and the rest as it was (%u differ)", ENGINES[e]->name, diff(t));
+            for (p = 0; p < 13u; p++) lnp_eg_tap(p);
+            apply_preset_to(t, 1u % ENGINES[e]->npresets), snap(t), frames(2);
+            CHECK(ENGINES[e]->npresets < 2u || (!lnp_eg_on() && !diff(t)), "%s: another sound under the pads: that one (%u differ)", ENGINES[e]->name, diff(t));
+            lnp_eg_tap(15);
+        }
+        set_engine_of(t, ENGI_SAMPLE), apply_preset_to(t, 0), frames(1);   /* ENG-03 */
+        for (q = 0; q < SMP_NALL; q++) {
+            t->p[P_E0] = (int16_t)q, snap(t);
+            for (p = 0; p < 15u; p++) {
+                lnp_eg_tap(p);
+                CHECK(t->p[P_E0] == (int16_t)q, "SAMPLE pad %u: its SET stays (%u, %d)", p + 1u, q, t->p[P_E0]);
+            }
+            lnp_eg_tap(15);
+            CHECK(!diff(t), "SAMPLE set %u, RESET: as it was (%u differ)", q, diff(t));
+        }
+    }
+    /* 8. (QA PE-1) a tap under a chord: the value at once for every reader, the wave without a step: the fourth
+     * difference of the output over the 50 ms from it, against the sound's own at rest, before, on and back */
+    {
+        static const struct { uint8_t eng; const char *pre; uint8_t pad; } C[] = {
+            {ENGI_PHASE, "RESO SWEEP", 9}, {ENGI_ACID, "ACID DEEP", 2}, {ENGI_ACID, "TECHNO BAS", 2}, {ENGI_LADDER, "WHISTLE", 8},
+            {ENGI_LA, "VOX PAD", 8}, {ENGI_ANALOG, "SUB BASS", 8}, {ENGI_DCO, "PALE AIR", 5}, {ENGI_PHYS, "STEEL GTR", 11}};
+        static int32_t out[2 * CTL];
+        const uint32_t S = 44100u / CTL;
+        uint32_t q, b, k, y, w;
+        for (q = 0; q < NELEM(C); q++) {
+            int64_t d[2][5] = {{0}}, x, top[5] = {0}, rest;   /* rest, the tap, on, the tap back, back */
+            for (pi = 0; pi < ENGINES[C[q].eng]->npresets && strcmp(ENGINES[C[q].eng]->presets[pi].name, C[q].pre); pi++)
+                ;
+            CHECK(pi < ENGINES[C[q].eng]->npresets, "%s: a preset", C[q].pre);
+            home(), set_engine_of(t, C[q].eng), apply_preset_to(t, pi), frames(2), snap(t);
+            for (b = 0; b < 4u; b++) input_on(t, 48 + (int)b * 5, 100);
+            for (b = 0; b < S * 3u / 2u; b++) {
+                if (b == S * 3u / 4u || b == S * 21u / 20u)
+                    lnp_eg_tap(C[q].pad);
+                if (b == S * 3u / 4u)
+                    CHECK(diff(t) && pad_gl.n, "%s: at once in t->p, the render on its way", C[q].pre);
+                w = b < S / 2u ? 9u : b < S * 3u / 4u ? 0u : b < S * 4u / 5u ? 1u : b < S * 21u / 20u ? 2u : b < S * 11u / 10u ? 3u : 4u;
+                mix_block(out, CTL);
+                for (k = 0; k < 2u * CTL; k++) {
+                    int64_t *z = d[k & 1u];
+                    for (y = 4; y; y--) z[y] = z[y - 1u];
+                    z[0] = out[k], x = z[0] - 4 * z[1] + 6 * z[2] - 4 * z[3] + z[4], x = x < 0 ? -x : x;
+                    if (w < 5u && x > top[w])
+                        top[w] = x;
+                }
+            }
+            rest = top[0] > top[2] ? top[0] : top[2], rest = top[4] > rest ? top[4] : rest;
+            printf("lnp_eg: %s pad %u: %d and %d, at rest %d\n", C[q].pre, C[q].pad + 1u, (int)top[1], (int)top[3], (int)rest);
+            CHECK(!pad_gl.n && !diff(t), "%s: there, and back as it was (%u left)", C[q].pre, pad_gl.n);
+            CHECK((top[1] > top[3] ? top[1] : top[3]) <= rest * 3 + 600, "%s pad %u: a step in the wave", C[q].pre, C[q].pad + 1u);
+            for (b = 0; b < 4u; b++) input_off(t, 48 + (int)b * 5);
+            for (b = 0; b < S * 2u; b++) mix_block(out, CTL);
+        }
     }
     song.sel = TRK_DRUM;
     lnp_eg_tap(8);

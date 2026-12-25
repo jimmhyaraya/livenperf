@@ -929,6 +929,57 @@ static int32_t env_tick(track_t *t, voice_t *v)
     return v->env >> 9;
 }
 
+#if LNP_PADS
+/* LIVEnPERF 2.7 (QA PE-1): the ENGINE pads (lnp_eg.c) turn a value the whole way at a tap; under sounding voices the
+ * engine gets there over PAD_GL blocks (23 ms), no step in the wave. t->p has the new value at once, for every other
+ * reader: the render alone sees the way (pad_gl_in .. pad_gl_out, the part's own core; pads move one part at a time).
+ * The list is changed with the IRQs off. A value with names goes by PE_DIP, as from a knob */
+#define PAD_GL 32
+#define PAD_GLN 24u
+static struct {
+    uint8_t t, n, eng;
+    struct { uint8_t id, k; int16_t was, now; } m[PAD_GLN];   /* k: blocks left; was: where it came from */
+} pad_gl;
+static int32_t pad_gl_at(int32_t v, uint32_t i) { return v + (pad_gl.m[i].was - v) * pad_gl.m[i].k / PAD_GL; }
+UI_SMALL static void pad_glide(const track_t *t, uint32_t id)   /* t->p[id] is about to change (IRQs off) */
+{
+    uint32_t i;
+    if (pad_gl.t != (uint8_t)(t - trk) || pad_gl.eng != t->engine)
+        pad_gl.t = (uint8_t)(t - trk), pad_gl.eng = t->engine, pad_gl.n = 0;
+    for (i = 0; i < pad_gl.n && pad_gl.m[i].id != id; i++)
+        ;
+    if (i == PAD_GLN)
+        return;
+    pad_gl.m[i].was = (int16_t)(i < pad_gl.n ? pad_gl_at(t->p[id], i) : t->p[id]);
+    pad_gl.m[i].id = (uint8_t)id, pad_gl.m[i].k = PAD_GL;
+    pad_gl.n += i == pad_gl.n;
+}
+static __attribute__((noinline)) void pad_gl_in(track_t *t)
+{
+    uint32_t i;
+    if (t->xf_on || t->engine != pad_gl.eng)             /* (another sound: its own fade) */
+        pad_gl.n = 0;
+    for (i = 0; i < pad_gl.n; i++) {
+        pad_gl.m[i].now = t->p[pad_gl.m[i].id];
+        t->p[pad_gl.m[i].id] = (int16_t)pad_gl_at(pad_gl.m[i].now, i);
+    }
+}
+static __attribute__((noinline)) void pad_gl_out(track_t *t)
+{
+    uint32_t i;
+    for (i = 0; i < pad_gl.n; i++)
+        t->p[pad_gl.m[i].id] = pad_gl.m[i].now;
+    for (i = pad_gl.n; i-- > 0;)
+        if (!--pad_gl.m[i].k)
+            pad_gl.m[i] = pad_gl.m[--pad_gl.n];
+}
+#define PAD_GL_IN(t) do { if (pad_gl.n && pad_gl.t == (uint8_t)((t) - trk)) pad_gl_in(t); } while (0)
+#define PAD_GL_OUT(t) do { if (pad_gl.n && pad_gl.t == (uint8_t)((t) - trk)) pad_gl_out(t); } while (0)
+#else
+#define PAD_GL_IN(t) do { } while (0)
+#define PAD_GL_OUT(t) do { } while (0)
+#endif
+
 /* render one block of a part into out (cleared here); returns the voices rendered */
 static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 {
@@ -952,6 +1003,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     int16_t *pm = pm_last[(uint32_t)(t - trk) % NTRK], pc_new[2];
     uint8_t *dip = &pe_dip[(uint32_t)(t - trk) % NTRK];
     uint32_t held = 0, pmv = 0;
+    PAD_GL_IN(t);                                       /* (LIVEnPERF 2.7) a pad's value on its way */
     for (i = 0; i < n; i++)
         out[i] = 0;
     if (!pe_on[(uint32_t)(t - trk) % NTRK]) {   /* (LIVEnPERF 2.2: the part's first block: as it is) */
@@ -1174,5 +1226,6 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         t->xf -= t->xf != 0;                            /* (LIVEnPERF 2.4: 0 while xf_hold) */
     else if (*dip)
         --*dip;
+    PAD_GL_OUT(t);
     return nr;
 }

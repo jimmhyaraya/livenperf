@@ -157,6 +157,13 @@ UI_SMALL static int lnp_eg_same(void)                    /* the player still on 
     const track_t *t = &trk[lnp_eg.t % NTRK];
     return lnp_tsnd[lnp_eg.t % NPART] == lnp_eg.snd && t->eng_req == lnp_eg.eng && t->preset == lnp_eg.pre && t->user == lnp_eg.user;
 }
+/* value id is about to change: under sounding voices over 23 ms (voice.c pad_glide), but what is a choice, not an amount */
+UI_SMALL static void lnp_eg_go(const track_t *t, uint32_t id)
+{
+    const param_desc_t *d = track_desc(t, id);
+    if (d && !d->names && d->max - d->min > 9 && !(id == P_X12 && t->eng_req == ENGI_FM6) && !(id == P_E0 && t->eng_req == ENGI_FISA))
+        pad_glide(t, id);
+}
 UI_SMALL static void lnp_eg_back(void)                   /* the values as they were (Show's end calls it: lnp_stage.c) */
 {
     track_t *t = &trk[lnp_eg.t % NTRK];
@@ -167,7 +174,7 @@ UI_SMALL static void lnp_eg_back(void)                   /* the values as they w
         fm1_irq_off();
         for (i = 0; i < lnp_eg.n; i++)
             if (t->p[lnp_eg.m[i].id] == lnp_eg.m[i].now)
-                t->p[lnp_eg.m[i].id] = lnp_eg.m[i].was;
+                lnp_eg_go(t, lnp_eg.m[i].id), t->p[lnp_eg.m[i].id] = lnp_eg.m[i].was;
         fm1_irq_on();
     }
     lnp_eg.n = 0;
@@ -208,6 +215,7 @@ UI_SMALL static void lnp_eg_set(track_t *t, uint32_t id, int32_t v)
     if (i == lnp_eg.n)
         lnp_eg.m[i].id = (uint8_t)id, lnp_eg.m[i].was = t->p[id], lnp_eg.n++;
     lnp_eg.m[i].now = (int16_t)v;
+    lnp_eg_go(t, id);
     t->p[id] = (int16_t)v;
     if (lnp_eg.m[i].was == v)                            /* (as it was: nothing of the pads') */
         lnp_eg.m[i] = lnp_eg.m[--lnp_eg.n];
