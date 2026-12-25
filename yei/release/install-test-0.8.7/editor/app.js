@@ -383,7 +383,10 @@ function parseBackup(text) {
     e.bytes = unhex(e.rec);
     if (e.bytes.some((v) => v > 127)) throw new Error("a preset record in the file is not valid");
     try { dev.toPut(e.bytes, d.pcount || dev.P); } catch { throw new Error(`${label(e.preset)} in the file does not fit this firmware`); }
-    if ((d.pcount || dev.P) !== dev.P) throw new Error(`the file is from a firmware with ${d.pcount} parameters (this one: ${dev.P})`);
+    if ((d.pcount || dev.P) !== dev.P) {
+      e.bytes = dev.upRec(e.bytes, d.pcount);
+      if (!e.bytes) throw new Error(`the file is from a firmware with ${d.pcount} parameters (this one: ${dev.P})`);
+    }
   }
   return d;
 }

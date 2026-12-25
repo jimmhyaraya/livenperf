@@ -191,6 +191,25 @@ try {
   await page.screenshot({ path: shot });
   console.log(`yei editor: screenshot ${shot}`);
 
+  /* a backup of a version before VINTAGE: 111 values a record, this one's 112 (VINTAGE just before the engine's eight) */
+  const old = structuredClone(bk);
+  ok(old.pcount === 112, "the firmware's records have 112 values");
+  old.pcount = 111;
+  for (const e of old.edited) {
+    const at = 2 * (1 + [...e.name].length + 1 + 2 * 103);
+    ok(e.rec.slice(at, at + 4) === "0040", `${e.label}: VINTAGE is 0 in the backup`);
+    e.rec = e.rec.slice(0, at) + e.rec.slice(at + 4);
+  }
+  const ofile = join(YEI_ROOT, "build", "host", "yei-editor-backup-111.json");
+  (await import("node:fs")).writeFileSync(ofile, JSON.stringify(old));
+  await page.click("#resetAll");
+  await confirmDlg();
+  await waitStatus(/Every preset is factory again/);
+  await page.setInputFiles("#restoreFile", ofile);
+  await confirmDlg();
+  await waitStatus(/Restore done/);
+  ok((await snapshot()) === before, "restore: a backup with 111 values (before VINTAGE): every record as before, VINTAGE 0");
+
   /* a bad file */
   const bad = join(YEI_ROOT, "build", "host", "yei-editor-bad.json");
   (await import("node:fs")).writeFileSync(bad, '{"format":"something else"}');
