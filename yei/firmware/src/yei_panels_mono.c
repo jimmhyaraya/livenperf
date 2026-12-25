@@ -124,7 +124,7 @@ static uint32_t ymono_kparam(uint32_t id) { return ym_place(id); }
  * KEYB, 6 7 8 9 the mixer's OSC 1 2 3 NOISE, 10 PINK, 11 FILTER MOD, 12 13 KEYBOARD CONTROL 1 and 2 (1/3 and 2/3, summed),
  * 14 POLY (ours: off, one note as the original; 0.9.1, JJ: VOICE before) */
 static const struct { uint8_t sw2, bit; const char *say; } YM_SW[15] = {
-    {1, 2, "MOD SRC FLT EG "}, {1, 4, "MOD SRC LFO "}, {2, 0, 0}, {2, 0, 0}, {0, 32, "OSC MOD "}, {1, 1, "OSC 3 KEYB "},
+    {1, 2, "FltEG "}, {1, 4, "LFO "}, {2, 0, 0}, {2, 0, 0}, {0, 32, "OSC MOD "}, {1, 1, "OSC 3 KEYB "},
     {0, 1, "OSC 1 "}, {0, 2, "OSC 2 "}, {0, 4, "OSC 3 "}, {0, 8, "NOISE "}, {0, 16, "PINK "}, {0, 64, "FILTER MOD "},
     {2, 0, 0}, {2, 0, 0}, {2, 0, 0}};
 static uint32_t ym_trk(const track_t *t) { return t->p[MINI_TRK] > 0 ? (uint32_t)clamp(t->p[MINI_TRK] - 1, 0, 3) : 1u; }
@@ -153,7 +153,7 @@ static void ymono_press(int p)
         static const char *const N[4] = {"OFF", "1/3", "2/3", "FULL"};
         uint32_t k = ym_trk(t) ^ (p == 12 ? 1u : 2u);
         yei_put(t, MINI_TRK, (int32_t)k + 1);
-        ui_say("KEYB CONTROL ", N[k]);
+        ui_say("KeyCtl ", N[k]);
     } else {                                    /* POLY: ours; off, the original: one note, the lowest key, no new attack */
         int on = t->p[P_VOICE] != V_POLY;       /* while a key is held (a sound saved MONO stays so until it is pressed) */
         yei_put(t, P_VOICE, on ? V_POLY : V_LEGATO);

@@ -41,7 +41,7 @@
  *               (seq.c seq_play), nothing is recorded (song.rec off)
  *   SEQ REC     held 2 s: BACK TO FACTORY (yei_store_reset: the preset's user's version deleted, the factory sound
  *               loaded again; refused: it says so); (0.6) a tap: the next synth
- *   WRITE       an occupied USER slot: the first tap asks ("FAV 23 USED: TAP AGAIN"), the second replaces it
+ *   WRITE       an occupied USER slot: the first tap asks ("23: REPLACE?"), the second replaces it
  *   MOD wheel   vibrato from the LFO (voice.c), as pushing the Juno's bender lever
  * Every preset load goes through yei_store_load first (the user's version, when there is one; the EDITED tag).
  * Preset numbers (yei_panel.h; inside, never shown since 0.3): group * 64 + bank * 8 + number, groups A B C D M P O E U. */
@@ -1159,12 +1159,14 @@ static void jr_synth_jump(int32_t d)
     idx = jr_synth_entry(s);
     if (s == JR_LUSER && idx == YEI_NONE && s != s0) {  /* (JJ never found the favourites: an empty J-FAV shows) */
         jr_fav_stop = jr_load_gen + 1u;
-        ui_message("J-FAV EMPTY: HOLD BT");
+        ui_message("FAV: HOLD BT");
         return;
     }
     if (s == s0 || idx == YEI_NONE || !jr_load_q(idx, 1))
         return;
-    ui_message(JR_SYN_NAME[s]);
+    ui.msg_t = 0;                                       /* (what was said was of the synth before) */
+    if (s == JR_LUSER)                                  /* (the others: the panel's name, top left, says it) */
+        ui_message(JR_SYN_NAME[s]);
 }
 /* (0.6, Jim) SEQ PLAY + SEQ REC together: straight to J-FAV (its sound played last, else its first), from any synth */
 static void jr_fav_jump(void)
@@ -1180,7 +1182,7 @@ static void jr_fav_jump(void)
     idx = jr_synth_entry(JR_LUSER);
     if (idx == YEI_NONE) {
         jr_fav_stop = jr_load_gen + 1u;
-        ui_message("J-FAV EMPTY: HOLD BT");
+        ui_message("FAV: HOLD BT");
         return;
     }
     if (jr_load_q(idx, 1))
@@ -1251,7 +1253,7 @@ static void jr_save_here(void)
     track_t *t = TSEL;
     uint32_t cur = jr_cur(t);
     if (cur == YEI_NONE) {
-        ui_message("NOTHING TO SAVE");
+        ui_message("NO CHANGES");
         return;
     }
     if (jr_save_of != cur + 1u || fm1_ms - jr_save_ms >= JR_SAVE_MS) {
@@ -1281,7 +1283,7 @@ static void jr_save_here(void)
             else
                 ui_message("SAVED");
         } else {
-            ui_message(rc == YEI_EBUSY ? "SAVE: STOP FIRST" : rc == YEI_EFULL ? "SAVE: 128 EDITED: FULL"
+            ui_message(rc == YEI_EBUSY ? "STOP FIRST" : rc == YEI_EFULL ? "SAVE: FULL 128"
                                                                                   : "SAVE FAILED");
         }
     }
@@ -1297,9 +1299,9 @@ static void jr_write_toggle(void)
     if (jr_write) {
         uint32_t c = jr_cur(TSEL);
         jr_ppage = (uint8_t)(c != YEI_NONE && c / YEI_GSIZE == YEI_GU ? (c % YEI_GSIZE) / 8u : 0u);
-        ui_message("WRITE: FAV PAGE, NUMBER");
+        ui_message("PAGE, NUMBER");
     } else {
-        ui_message("WRITE CANCELLED");
+        ui_message("CANCELLED");
     }
     ui.force = 1;
 }
@@ -1310,7 +1312,7 @@ static void jr_factory(void)
     jr_stop_first();                                    /* (QA YEI-A-11) */
     uint32_t cur = jr_cur(TSEL);
     if (cur == YEI_NONE || cur / YEI_GSIZE == YEI_GU) {
-        ui_message(cur == YEI_NONE ? "NO PRESET" : "FAV: NO FACTORY SOUND");
+        ui_message(cur == YEI_NONE ? "NO PRESET" : "FAV: NO SOUND");
         return;
     }
     int rc;
@@ -1319,16 +1321,16 @@ static void jr_factory(void)
         rc = yei_store_reset((uint16_t)cur);           /* 0 ok (or nothing to delete), YEI_LATER, < 0 YEI_E*: kept as it was */
         st_defer = 0;
         if (rc < YEI_OK) {
-            ui_message(rc == YEI_EBUSY ? "RESET: STOP FIRST" : "FACTORY FAILED");
+            ui_message(rc == YEI_EBUSY ? "STOP FIRST" : "FACTORY FAILED");
             ui.force = 1;
             return;
         }
     }
     jr_load_q(cur, 1);
     if (rc)
-        sv_say("FACTORY: WHEN QUIET", "BACK TO FACTORY", "");
+        sv_say("FACTORY: WHEN QUIET", "FACTORY", "");
     else
-        ui_message("BACK TO FACTORY");
+        ui_message("FACTORY");
 }
 
 /* MENU > RESTORE ALL, after its dialog: every preset back to factory, the one playing loaded again as it came */
@@ -1342,15 +1344,15 @@ static void jr_restore_all(void)
     rc = yei_store_reset_all();
     st_defer = 0;
     if (rc < YEI_OK) {
-        ui_message(rc == YEI_EBUSY ? "RESTORE: STOP FIRST" : "RESTORE FAILED");
+        ui_message(rc == YEI_EBUSY ? "STOP FIRST" : "RESTORE FAILED");
         return;
     }
     if (cur != YEI_NONE && cur / YEI_GSIZE != YEI_GU)
         jr_load_q(cur, 1);
     if (rc)
-        sv_say("RESTORE: WHEN QUIET", "ALL PRESETS: FACTORY", "");
+        sv_say("RESTORE: WHEN QUIET", "ALL: FACTORY", "");
     else
-        ui_message("ALL PRESETS: FACTORY");
+        ui_message("ALL: FACTORY");
 }
 
 /* (the panels' MANUAL pad) the ADSR where the faders stand, all four taken over */
@@ -1386,7 +1388,7 @@ static int jr_pad_go(uint32_t p)
     }
     jr_arm_key_v = (uint16_t)key;
     jr_arm_t = fm1_ms;
-    ui_message("NOT SAVED: AGAIN TO GO");
+    ui_message("LOSE? AGAIN");
     return 0;
 }
 #define JR_MSG_MS 2500u                       /* (0.3.1, JJ: 1.5 s was short) */
@@ -1491,7 +1493,7 @@ static void jr_pad(uint32_t p)
             jr_ppage = (uint8_t)p;
             jr_wr_arm = 0;
             jr_range(r, p, JR_NUSER);
-            ui_say("WRITE TO FAV ", r);
+            ui_say("FAV ", r);
         } else {
             uint32_t k = jr_ppage * 8u + (p - 8u), cur = jr_cur(TSEL);
             char n[17], l[12];
@@ -1499,9 +1501,9 @@ static void jr_pad(uint32_t p)
                 return;
             if (jr_user_info(k, n) && cur != YEI_GU * YEI_GSIZE + k && jr_wr_arm != k + 1u) {
                 jr_wr_arm = (uint8_t)(k + 1u);          /* an occupied slot (not the sound's own): the first tap asks */
-                jr_label(YEI_GU * YEI_GSIZE + k, l);
-                ui_say(l, " USED: TAP AGAIN");
-                str_cpy(ui.msg2, "TAP AGAIN TO REPLACE", sizeof ui.msg2);
+                fmt_int(l, (int32_t)k + 1);
+                ui_say(l, ": REPLACE?");
+                str_cpy(ui.msg2, "TAP AGAIN", sizeof ui.msg2);
                 ui.force = 1;
                 return;
             }
@@ -1641,15 +1643,15 @@ static int jr_drums(void) { return eng_idx(TSEL->eng_req) == ENGI_DRUM; }   /* (
 static void jr_fbank_say(void)                  /* FADER BANK (ui_input.c): what the four faders set now */
 {
     if (smk_fbank)
-        ui_say("FX: VOL REV ECHO ", jr_drums() ? "DRV" : "CHO");
+        ui_message("FADERS: FX");
     else if (jr_pn() && jr_pn()->fbank)
-        ui_say("FADER BANK ", jr_pn()->fbank);
+        ui_say("FADERS: ", jr_pn()->fbank);
     else
-        ui_say("FADER BANK ", "ENV  A D S R");
+        ui_message("FADERS: ENV");
 }
 static void jr_ffx(uint32_t i, uint32_t v)
 {
-    static const char *const N[4] = {"VOLUME ", "REV LEVEL ", "ECHO LEVEL ", "CHORUS "};
+    static const char *const N[4] = {"VOL ", "REV ", "ECO ", "CH "};
     static const uint8_t ID[4] = {YEI_K_VOLUME, P_REV, P_DLY, P_CHOR};
     track_t *t = TSEL;
     const yei_knob_t *kn;
@@ -1774,7 +1776,7 @@ static void jr_buttons_m(uint32_t *pressed, uint32_t mask)
                     jr_factory();                       /* SEQ REC held: back to factory */
             } else if (i < 2u && held >= 600u && !jr_bt[i].hint) {
                 jr_bt[i].hint = 1;
-                ui_message(i == 0u ? jr_write ? "HOLD: CANCEL WRITE" : "HOLD: SAVE AS" : "HOLD: BACK TO FACTORY");
+                ui_message(i == 0u ? jr_write ? "HOLD: CANCEL" : "HOLD: SAVE AS" : "HOLD: FACTORY");
             }
             continue;
         }
@@ -1788,7 +1790,7 @@ static void jr_buttons_m(uint32_t *pressed, uint32_t mask)
                 jr_save_here();
         } else if (i == 1u) {                           /* (0.6, JJ) SEQ REC tapped: the next synth */
             if (jr_bt[i].hint)
-                ui_message("HOLD 2 S: TO FACTORY");
+                ui_message("2 S: FACTORY");
             else
                 jr_synth_jump(1);
         } else if (i == 3u) {                           /* (0.6, JJ) SEQ PLAY tapped: the synth before */
@@ -1868,7 +1870,7 @@ static void jr_hold_btn(uint32_t *pressed, int ok)
         return;
     *pressed &= ~bit;
     if (!YEI_HOLD_SOLO && !t->p[P_AMODE] && !t->p[P_AHOLD]) {   /* (0.5, JJ: HOLD only with the ARP) */
-        ui_message("HOLD: ARP IS OFF");
+        ui_message("HOLD: NO ARP");
         return;
     }
     yei_put_moment(t, P_AHOLD, !t->p[P_AHOLD]);
@@ -1886,7 +1888,7 @@ static void jr_para_btn(uint32_t *pressed, int ok)
     *pressed &= ~bit;
     jr_plv = !jr_plv;
     jr_pads = jr_pk = 0;
-    ui_message(jr_plv ? "PARA: ALL PARAMETERS" : "PARA: OFF");
+    ui_message(jr_plv ? "ALL VALUES" : "PARA: OFF");
     ui.force = 1;
 }
 
@@ -2076,7 +2078,7 @@ static int jr_poll(uint32_t *kb, uint32_t *home, uint32_t *pressed, int32_t *lr)
         *home = BT_NONE;
         if (jr_write) {
             jr_write = 0;
-            ui_message("WRITE CANCELLED");
+            ui_message("CANCELLED");
         } else if (ui.ml.on) {                          /* (0.5, QA M-1: PATCH ends MIDI LEARN, only that) */
             ml_off();
             ui_message("LEARN DONE");
@@ -2089,7 +2091,7 @@ static int jr_poll(uint32_t *kb, uint32_t *home, uint32_t *pressed, int32_t *lr)
                 jr_plist = (uint8_t)jr_list_cur(TSEL);
                 jr_ppage = (uint8_t)(c == YEI_NONE ? 0u : jr_lin(c) / 8u);
             }
-            ui_message(jr_patch ? "PADS: PATCH" : "PADS: SWITCHES");
+            ui_message(jr_patch ? "PADS: PATCH" : "SWITCHES");
         }
         ui.force = 1;
     }
@@ -2302,7 +2304,7 @@ static void jr_draw_status(const yei_panel_t *pn)
     cv_begin(240, JR_HEAD_H, JR_BLACK);
     /* Yei 0.4, screen B (UX's mock-up B, edicion-especial/distintivo/pantalla-0.3.1): one line, the synth's name
      * (Rajdhani 24) and the "Yei" signature, its state right (CH I, HOLD, ARP) up to 4 px before the battery.
-     * A message (2.5 s at least) takes the whole line, amber, the synth's name left out while it shows (JJ) */
+     * A message (2.5 s at least), amber, takes the signature's and the state's place: the name never leaves (JJ, 25-Dec) */
     jr_draw_batt(bat);
     jr_arp_txt[0] = 0;
     if (ui.msg_t || ui.ml.on) {                         /* (0.5, QA M-1: MIDI LEARN on: its line stays, amber) */
@@ -2311,17 +2313,16 @@ static void jr_draw_status(const yei_panel_t *pn)
         const aafont_t *f;
         if (!ui.msg_t) {
             if (ui.ml.pick) {
-                str_cpy(lb, "LEARN ", sizeof lb);
-                ml_name(lb + 6);
+                ml_name(lb);
                 str_cpy(lb + str_len(lb), ": SEND CC", sizeof lb - str_len(lb));
             } else {
-                str_cpy(lb, "LEARN: TURN A KNOB", sizeof lb);
+                str_cpy(lb, "LEARN: KNOB", sizeof lb);
             }
             m = lb;
         }
-        f = text_w(&AF_M, m) <= JR_BAT_X - 8 ? &AF_M : &AF_S;
-        cv_text_in(4, CAP_IN(S, JR_HEAD_H) + (f == &AF_M ? (int32_t)AF_S_CAP_Y - AF_M_CAP_Y - 1 : 0),
-                   JR_BAT_X - 4, f, m, JR_AMBER, JR_BLACK);
+        x = jr_draw_logo(pn, 0) + 8;                    /* (the notices fit AF_M, 114 px, beside the longest name) */
+        f = text_w(&AF_M, m) <= JR_BAT_X - 4 - x ? &AF_M : &AF_S;
+        cv_text(x, CAP_IN(S, JR_HEAD_H) + (f == &AF_M ? (int32_t)AF_S_CAP_Y - AF_M_CAP_Y - 1 : 0), f, m, JR_AMBER);
     } else {
         int32_t xr = JR_BAT_X - 4, xl, sw = st && st[0] ? text_w(&AF_S, st) + 8 : 0, k;
         int sig = 1;
@@ -3232,7 +3233,7 @@ static void jr_boot(void)
     if (jr_old_cleared) {                               /* YEI-G-10: the first boot after another firmware (LIVEnPERF)
                                                          * cleared its data: said once (the tag is ours from now on) */
         jr_old_cleared = 0;
-        ui_message("OLD DATA CLEARED");
+        ui_message("OLD DATA GONE");
         ui.msg_t = 250;
     }
 }

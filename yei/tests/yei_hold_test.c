@@ -598,9 +598,9 @@ static void t_synth_jump(void)
         uint32_t want = (i + 1u) % NL;
         jr_synth_jump(1);
         if (want == JR_LUSER)
-            ok &= ysynth() == i && !strcmp(ui.msg, "J-FAV EMPTY: HOLD BT");
+            ok &= ysynth() == i && !strcmp(ui.msg, "FAV: HOLD BT");
         else
-            ok &= ysynth() == want && jr_cur(TSEL) == jr_synth_first(want) && !strcmp(ui.msg, JR_SYN_NAME[want]);
+            ok &= ysynth() == want && jr_cur(TSEL) == jr_synth_first(want) && !ui.msg_t;
         str_cpy(seen + str_len(seen), ui.msg, sizeof seen - str_len(seen));
         str_cpy(seen + str_len(seen), " ", sizeof seen - str_len(seen));
     }
@@ -611,7 +611,7 @@ static void t_synth_jump(void)
         uint32_t want = (NL - 1u - i) % NL;
         jr_synth_jump(-1);
         if (want == JR_LUSER)
-            ok &= ysynth() == 0u && !strcmp(ui.msg, "J-FAV EMPTY: HOLD BT");
+            ok &= ysynth() == 0u && !strcmp(ui.msg, "FAV: HOLD BT");
         else
             ok &= ysynth() == want && jr_cur(TSEL) == jr_synth_first(want);
         str_cpy(seen + str_len(seen), ui.msg, sizeof seen - str_len(seen));
@@ -653,7 +653,7 @@ static void t_synth_jump(void)
     i = jr_cur(TSEL);
     ybtn(3, 0);
     ypoll(0);
-    CK(c1 == c0 && i == jr_synth_first(1) && jr_cur(TSEL) == i && !strcmp(ui.msg, "J-MINI"), "SYN-1",
+    CK(c1 == c0 && i == jr_synth_first(1) && jr_cur(TSEL) == i && !ui.msg_t, "SYN-1",
        "> held 1.5 s: nothing before 0.6 s, then J-MINI's first preset once, its release nothing (%s)", ui.msg);
     ybtn(2, 1);
     ypoll(-1);
@@ -684,7 +684,7 @@ static void t_hold_arp_only(void)
         t->p[P_AHOLD] = 0;
         ui.msg[0] = 0;
         yhold_btn();
-        CK(!t->p[P_AHOLD] && strstr(ui.msg, "ARP IS OFF"), "HOLD-B", "%s: ARP off: NOTE REPEAT leaves HOLD off, says "
+        CK(!t->p[P_AHOLD] && strstr(ui.msg, "NO ARP"), "HOLD-B", "%s: ARP off: NOTE REPEAT leaves HOLD off, says "
            "'%s'", SYN[s].name, ui.msg);
         ykey(0, 1);
         ykey(4, 1);

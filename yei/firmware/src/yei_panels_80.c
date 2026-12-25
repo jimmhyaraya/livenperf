@@ -75,7 +75,7 @@ static void y80_press(int p)
     case 3: case 4: case 5: case 6: case 7: case 8: {   /* a layer's wave on / off (N_DUAL_W: the bits of v + 1) */
         uint32_t id = p < 6 ? P_E0 : P_E1, bit = 1u << ((p - 3) % 3), b = DUAL_WB(t->p[id]);
         if ((b ^ bit) == 0u) {
-            ui_say(p < 6 ? "LAYER I " : "LAYER II ", "ONE WAVE STAYS");
+            ui_message("ONE STAYS ON");
             break;
         }
         b ^= bit;

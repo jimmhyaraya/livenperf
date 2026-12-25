@@ -213,7 +213,7 @@ static void ycz_tmix(track_t *t, int32_t n, int32_t lv, int on)
     yei_put(t, CF_MIX, n);
     yei_put(t, CF_MIXL, on ? lv : lv + 16);
     if (n && jr_name_of(YEI_GZ * YEI_GSIZE + (uint32_t)n - 1u, b))
-        ui_say(on ? "TONE MIX " : "OFF ", b);
+        ui_say(on ? "MIX " : "OFF ", b);
     else
         ui_message("TONE MIX OFF");
 }
@@ -255,7 +255,7 @@ static void ycz_kturn(track_t *t, uint32_t id, int32_t s)
         case YZ_RATE: q->rate[e][st] = (uint8_t)clamp(q->rate[e][st] + jr_kaccel(jr_hot, s, 99), 0, 99); break;
         case YZ_LEVEL:
             if (st + 1u >= q->end[e]) {
-                ui_message("END: LEVEL IS 0");
+                ui_message("END: LEVEL 0");
                 return;
             }
             q->level[e][st] = (uint8_t)clamp(q->level[e][st] + jr_kaccel(jr_hot, s, 99), 0, 99);
@@ -440,7 +440,7 @@ static void ycz_press(int p)
     switch (f) {
     case YZ_NONE: return;
     case YZ_VIBON: ypn_switch(t, P_LD_PIT, &ycz_vib, YZ_VIB_DEF, "VIBRATO "); return;
-    case YZ_PON: ypn_switch(t, P_GLIDE, &ypn_glide_k, YPN_GLIDE_DEF, "PORTAMENTO "); return;
+    case YZ_PON: ypn_switch(t, P_GLIDE, &ypn_glide_k, YPN_GLIDE_DEF, "Porta "); return;
     case YZ_TMON:
         m = cz_mix_lv(t->p) != 0;
         ycz_tmix(t, CZ_ISFULL(t->p) && t->p[CF_MIX] ? t->p[CF_MIX] : 1, ycz_tmlv(t), !m);
@@ -459,7 +459,7 @@ static void ycz_press(int p)
     }
     case YZ_RING: case YZ_NOISE:
         if (ycz_sel(t) < 2) {
-            ui_message("NEEDS 1+2' OR 1+1'");
+            ui_message("USE 1+2' 1+1'");
             return;
         }
         (void)ycz_full(t);

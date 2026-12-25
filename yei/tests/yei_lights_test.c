@@ -167,7 +167,7 @@ int main(void)
                         memcpy(p0, t->p, sizeof p0);
                         z = velo_get(0);
                         jr_pad(p);
-                        if (K[p] == 'S' && strstr(ui.msg, "ONE WAVE STAYS")) {
+                        if (K[p] == 'S' && strstr(ui.msg, "ONE STAYS ON")) {
                             for (z = 0, on = 0; z < 3u; z++)
                                 on += lvl((p - 3u) / 3u * 3u + 3u + z) != 0u;
                             if (on != 1u || lvl(p) != 100u)

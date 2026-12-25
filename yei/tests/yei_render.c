@@ -206,11 +206,11 @@ static void ychorus(void)
         jr_fseed(3, 0);
         jr_dirty = 0;
         jr_ffx(3, 10);
-        ok &= jr_target(t, P_CHOR) == 50 && !jr_dirty && !strcmp(ui.msg, "CHORUS 3.9 UP");
+        ok &= jr_target(t, P_CHOR) == 50 && !jr_dirty && !strcmp(ui.msg, "CH 3.9 UP");
         jr_ffx(3, 49);
         jr_ffx(3, 127);
         jr_glide_flush(t);
-        ok &= t->p[P_CHOR] == 127 && jr_dirty && !strcmp(ui.msg, "CHORUS 10.0") && t->p[P_DIST] == d0;
+        ok &= t->p[P_CHOR] == 127 && jr_dirty && !strcmp(ui.msg, "CH 10.0") && t->p[P_DIST] == d0;
         jr_ffx(3, 0);
         jr_glide_flush(t);
         ok &= t->p[P_CHOR] == 0;
@@ -236,18 +236,18 @@ static void ychorus(void)
     jr_fseed(3, 0);
     jr_dirty = 0;
     jr_ffx(3, 5);
-    ok = t->p[P_CHOR] == 2 && !jr_dirty && !strcmp(ui.msg, "CHORUS II UP");
+    ok = t->p[P_CHOR] == 2 && !jr_dirty && !strcmp(ui.msg, "CH II UP");
     jr_ffx(3, 40);
-    ok &= t->p[P_CHOR] == 2 && !strcmp(ui.msg, "CHORUS II UP");
+    ok &= t->p[P_CHOR] == 2 && !strcmp(ui.msg, "CH II UP");
     jr_ffx(3, 70);
-    ok &= t->p[P_CHOR] == 2 && !jr_dirty && !strcmp(ui.msg, "CHORUS II");
+    ok &= t->p[P_CHOR] == 2 && !jr_dirty && !strcmp(ui.msg, "CH II");
     ycheck(ok, "0.6 FX bank: J-106's CHORUS II: fader 4 says II UP until its zone, no jump, no asterisk");
     jr_ffx(3, 127);
-    ok = t->p[P_CHOR] == 3 && jr_dirty && !strcmp(ui.msg, "CHORUS I+II");
+    ok = t->p[P_CHOR] == 3 && jr_dirty && !strcmp(ui.msg, "CH I+II");
     jr_ffx(3, 45);
-    ok &= t->p[P_CHOR] == 1 && !strcmp(ui.msg, "CHORUS I");
+    ok &= t->p[P_CHOR] == 1 && !strcmp(ui.msg, "CH I");
     jr_ffx(3, 0);
-    ok &= t->p[P_CHOR] == 0 && !strcmp(ui.msg, "CHORUS OFF");
+    ok &= t->p[P_CHOR] == 0 && !strcmp(ui.msg, "CH OFF");
     ycheck(ok, "0.6 FX bank: .. then I+II at the top, I, OFF at the bottom");
     for (v = 0, was = 0, flips = 0; v <= 127u; v++) {    /* slowly up, each step shaken by one back: 3 changes */
         jr_ffx(3, v);
@@ -279,14 +279,14 @@ static void ychorus(void)
         || printf("yei:   %s\n", ui.msg);
     smk_fbank = 1;
     jr_fbank_say();
-    ok = !strcmp(ui.msg, "FX: VOL REV ECHO DRV");
+    ok = !strcmp(ui.msg, "FADERS: FX");
     yload(0);
     jr_fbank_say();
-    ok &= !strcmp(ui.msg, "FX: VOL REV ECHO CHO");
+    ok &= !strcmp(ui.msg, "FADERS: FX");
     smk_fbank = 0;
     jr_fbank_say();
-    ok &= !strcmp(ui.msg, "FADER BANK ENV  A D S R");
-    ycheck(ok, "0.6 FADER BANK says what the four faders are: FX: VOL REV ECHO CHO (J-BEAT: DRV)");
+    ok &= !strcmp(ui.msg, "FADERS: ENV");
+    ycheck(ok, "0.6 FADER BANK says which bank the four faders are");
     jr_fx_reset();                                      /* QA YEI-F-01: a new bank, the fader at the bottom, CHORUS OFF */
     yload(YEI_GE * 64u);
     t->p[P_CHOR] = 0;
@@ -826,7 +826,7 @@ int main(int argc, char **argv)
         for (i = 0; i < YR_LLAST + 2u; i++) {
             uint32_t want = i < YR_LLAST ? JR_LMINI + i : i == YR_LLAST ? YR_LLAST : JR_L106;
             ysynth();
-            ok &= jr_synth_of(TSEL) == want && !strcmp(ui.msg, i == YR_LLAST ? "J-FAV EMPTY: HOLD BT" : JR_SYN_NAME[want]);
+            ok &= jr_synth_of(TSEL) == want && (i == YR_LLAST ? !strcmp(ui.msg, "FAV: HOLD BT") : !ui.msg_t);
             strcat(seen, ui.msg);
             strcat(seen, " ");
         }
@@ -866,7 +866,7 @@ int main(int argc, char **argv)
         ycheck(jr_cur(TSEL) == c0 && jr_dirty, "Yei 0.3: PATCH, the same preset over its edit: asks first");
         fm1_ms += 2500u;
         jr_pad(8u + 2u);
-        ycheck(jr_cur(TSEL) == c0 && jr_dirty && !strcmp(ui.msg, "NOT SAVED: AGAIN TO GO"),
+        ycheck(jr_cur(TSEL) == c0 && jr_dirty && !strcmp(ui.msg, "LOSE? AGAIN"),
                "Yei 0.3: .. the second tap after 2 s: asks again");
         jr_pad(8u + 2u);
         ycheck(jr_cur(TSEL) == c0 && !jr_dirty, "Yei 0.3: PATCH, second tap: loaded again (edit dropped)");
@@ -1142,16 +1142,16 @@ int main(int argc, char **argv)
     /* (0.6, JJ) SEQ PLAY tapped: the synth before, SEQ REC tapped: the one after; (Jim) both together: J-FAV */
     ysetup();
     ybutton(B_PLAY, 100);
-    ycheck(jr_synth_of(TSEL) == JR_L106 && jr_cur(TSEL) == 0u && str_eq(ui.msg, "J-FAV EMPTY: HOLD BT"),
+    ycheck(jr_synth_of(TSEL) == JR_L106 && jr_cur(TSEL) == 0u && str_eq(ui.msg, "FAV: HOLD BT"),
            "0.6: SEQ PLAY from J-106: J-FAV empty, says so, the sound kept");
     ybutton(B_PLAY, 100);
-    ycheck(jr_synth_of(TSEL) == YR_LLAST && str_eq(ui.msg, JR_SYN_NAME[YR_LLAST]), "0.6: SEQ PLAY again: the last synth (the stop passed)");
+    ycheck(jr_synth_of(TSEL) == YR_LLAST && !ui.msg_t, "0.6: SEQ PLAY again: the last synth (the stop passed)");
     ybutton(B_REC, 100);
-    ycheck(jr_synth_of(TSEL) == YR_LLAST && str_eq(ui.msg, "J-FAV EMPTY: HOLD BT"), "0.6: SEQ REC from the last synth: J-FAV empty");
+    ycheck(jr_synth_of(TSEL) == YR_LLAST && str_eq(ui.msg, "FAV: HOLD BT"), "0.6: SEQ REC from the last synth: J-FAV empty");
     ybutton(B_REC, 100);
     ycheck(jr_synth_of(TSEL) == JR_L106 && jr_cur(TSEL) == 0u, "0.6: SEQ REC again: J-106 on its A11");
     ybutton(B_REC, 100);
-    ycheck(jr_synth_of(TSEL) == JR_LMINI && str_eq(ui.msg, "J-MINI"), "0.6: SEQ REC: J-MINI");
+    ycheck(jr_synth_of(TSEL) == JR_LMINI && !ui.msg_t, "0.6: SEQ REC: J-MINI");
     jr_store(3u, 0);                                    /* (J-MINI's sound into FAV 4) */
     yload(YEI_GP * YEI_GSIZE + 1u);                     /* J-PRO */
     ybtn_down(B_PLAY);
@@ -1344,8 +1344,8 @@ int main(int argc, char **argv)
         yui_button(B_LFO, 100);
         ycheck(TSEL->p[P_AHOLD] == 0 && ui.home && !jr_dirty, "Yei 0.3: NOTE REPEAT tapped on the panel: HOLD off, not marked *");
         yui_button(B_LFO, 100);
-        ycheck(TSEL->p[P_AHOLD] == 0 && ui.home && !jr_dirty && !strcmp(ui.msg, "HOLD: ARP IS OFF"),
-               "0.5 (JJ): NOTE REPEAT tapped with the ARP off: HOLD stays off (HOLD: ARP IS OFF said)");
+        ycheck(TSEL->p[P_AHOLD] == 0 && ui.home && !jr_dirty && !strcmp(ui.msg, "HOLD: NO ARP"),
+               "0.5 (JJ): NOTE REPEAT tapped with the ARP off: HOLD stays off (HOLD: NO ARP said)");
         TSEL->p[P_AMODE] = AM_UP;
         yui_button(B_LFO, 100);
         ycheck(TSEL->p[P_AHOLD] == 1 && ui.home && !jr_dirty && !strcmp(ui.msg, "HOLD ON"),
@@ -1492,7 +1492,7 @@ int main(int argc, char **argv)
         jr_fx_reset();
         jr_dirty = 0;
         jr_ffx(0, 0);
-        ycheck(smk_master == 724 && strstr(ui.msg, "VOLUME") && strstr(ui.msg, " UP"),
+        ycheck(smk_master == 724 && strstr(ui.msg, "VOL ") && strstr(ui.msg, " UP"),
                "FX bank: fader 1 far below VOLUME: nothing yet, VOLUME .. UP");
         for (v = 0; v <= 127; v += 4)
             jr_ffx(0, (uint32_t)v);
@@ -1532,7 +1532,7 @@ int main(int argc, char **argv)
         jr_page = 0;
         t->p[P_DLY] = 127;                              /* (a long message: DLY LEVEL 10.0 UP) */
         jr_ffx(2, 20);
-        ycheck(!strcmp(ui.msg, "ECHO LEVEL 10.0 UP"), "FX bank: the status bar says what fader 3 has to reach");
+        ycheck(!strcmp(ui.msg, "ECO 10.0 UP"), "FX bank: the status bar says what fader 3 has to reach");
         ui.force = 1;
         ui_draw();
         yshot("j106_fx_fader_msg");                     /* the VCF page, the FX fader's value on the status bar */
@@ -1697,7 +1697,7 @@ int main(int argc, char **argv)
     ybutton(B_SAVE, 50);
     ycheck(yei_store_edited(0), "G-03: A11 saved (EDITED)");
     ybutton(B_REC, 2100);
-    ycheck(!yei_store_edited(0) && str_eq(ui.msg, "BACK TO FACTORY"), "G-03: BACK TO FACTORY when it did");
+    ycheck(!yei_store_edited(0) && str_eq(ui.msg, "FACTORY"), "G-03: BACK TO FACTORY when it did");
 
     /* ---- the screens ---- */
     ysetup();
@@ -2159,7 +2159,7 @@ int main(int argc, char **argv)
     {   /* YEI-G-10: the first boot after another firmware's data was cleared says so, once */
         jr_old_cleared = 1;
         jr_boot();
-        ycheck(ui.msg_t && !strcmp(ui.msg, "OLD DATA CLEARED") && !jr_old_cleared,
+        ycheck(ui.msg_t && !strcmp(ui.msg, "OLD DATA GONE") && !jr_old_cleared,
                "YEI-G-10: OLD DATA CLEARED on the boot that cleared another firmware's data");
         ui.msg_t = 0;
         jr_boot();
@@ -2197,7 +2197,7 @@ int main(int argc, char **argv)
             jr_plv = 0;                                 /* (it stays across loads: off for each) */
             pressed = 1u << panel.btn[B_EDIT];
             jr_para_btn(&pressed, 1);
-            ok &= jr_plv && !pressed && !strcmp(ui.msg, "PARA: ALL PARAMETERS");
+            ok &= jr_plv && !pressed && !strcmp(ui.msg, "ALL VALUES");
             ui.msg_t = 0;
             if (g == 3u)                                /* (QA Y70-19: ANALOG in four letters) */
                 song.g[G_DRLVL] = 3;

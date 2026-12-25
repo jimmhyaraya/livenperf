@@ -210,11 +210,11 @@ static void ychorus(void)
         jr_fseed(3, 0);
         jr_dirty = 0;
         jr_ffx(3, 10);
-        ok &= jr_target(t, P_CHOR) == 50 && !jr_dirty && !strcmp(ui.msg, "CHORUS 3.9 UP");
+        ok &= jr_target(t, P_CHOR) == 50 && !jr_dirty && !strcmp(ui.msg, "CH 3.9 UP");
         jr_ffx(3, 49);
         jr_ffx(3, 127);
         jr_glide_flush(t);
-        ok &= t->p[P_CHOR] == 127 && jr_dirty && !strcmp(ui.msg, "CHORUS 10.0") && t->p[P_DIST] == d0;
+        ok &= t->p[P_CHOR] == 127 && jr_dirty && !strcmp(ui.msg, "CH 10.0") && t->p[P_DIST] == d0;
         jr_ffx(3, 0);
         jr_glide_flush(t);
         ok &= t->p[P_CHOR] == 0;
@@ -240,18 +240,18 @@ static void ychorus(void)
     jr_fseed(3, 0);
     jr_dirty = 0;
     jr_ffx(3, 5);
-    ok = t->p[P_CHOR] == 2 && !jr_dirty && !strcmp(ui.msg, "CHORUS II UP");
+    ok = t->p[P_CHOR] == 2 && !jr_dirty && !strcmp(ui.msg, "CH II UP");
     jr_ffx(3, 40);
-    ok &= t->p[P_CHOR] == 2 && !strcmp(ui.msg, "CHORUS II UP");
+    ok &= t->p[P_CHOR] == 2 && !strcmp(ui.msg, "CH II UP");
     jr_ffx(3, 70);
-    ok &= t->p[P_CHOR] == 2 && !jr_dirty && !strcmp(ui.msg, "CHORUS II");
+    ok &= t->p[P_CHOR] == 2 && !jr_dirty && !strcmp(ui.msg, "CH II");
     ycheck(ok, "0.6 FX bank: J-106's CHORUS II: fader 4 says II UP until its zone, no jump, no asterisk");
     jr_ffx(3, 127);
-    ok = t->p[P_CHOR] == 3 && jr_dirty && !strcmp(ui.msg, "CHORUS I+II");
+    ok = t->p[P_CHOR] == 3 && jr_dirty && !strcmp(ui.msg, "CH I+II");
     jr_ffx(3, 45);
-    ok &= t->p[P_CHOR] == 1 && !strcmp(ui.msg, "CHORUS I");
+    ok &= t->p[P_CHOR] == 1 && !strcmp(ui.msg, "CH I");
     jr_ffx(3, 0);
-    ok &= t->p[P_CHOR] == 0 && !strcmp(ui.msg, "CHORUS OFF");
+    ok &= t->p[P_CHOR] == 0 && !strcmp(ui.msg, "CH OFF");
     ycheck(ok, "0.6 FX bank: .. then I+II at the top, I, OFF at the bottom");
     for (v = 0, was = 0, flips = 0; v <= 127u; v++) {    /* slowly up, each step shaken by one back: 3 changes */
         jr_ffx(3, v);
@@ -283,14 +283,14 @@ static void ychorus(void)
         || printf("yei:   %s\n", ui.msg);
     smk_fbank = 1;
     jr_fbank_say();
-    ok = !strcmp(ui.msg, "FX: VOL REV ECHO DRV");
+    ok = !strcmp(ui.msg, "FADERS: FX");
     yload(0);
     jr_fbank_say();
-    ok &= !strcmp(ui.msg, "FX: VOL REV ECHO CHO");
+    ok &= !strcmp(ui.msg, "FADERS: FX");
     smk_fbank = 0;
     jr_fbank_say();
-    ok &= !strcmp(ui.msg, "FADER BANK ENV  A D S R");
-    ycheck(ok, "0.6 FADER BANK says what the four faders are: FX: VOL REV ECHO CHO (J-BEAT: DRV)");
+    ok &= !strcmp(ui.msg, "FADERS: ENV");
+    ycheck(ok, "0.6 FADER BANK says which bank the four faders are");
     jr_fx_reset();                                      /* QA YEI-F-01: a new bank, the fader at the bottom, CHORUS OFF */
     yload(YEI_GE * 64u);
     t->p[P_CHOR] = 0;

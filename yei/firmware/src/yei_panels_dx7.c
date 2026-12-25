@@ -62,7 +62,7 @@ static void ydx_press(int p)
         static const char *const N[6] = {"OP 1 ", "OP 2 ", "OP 3 ", "OP 4 ", "OP 5 ", "OP 6 "};
         int32_t off = (t->p[P_ED_FX] & 63) ^ (1 << (p - 3));
         yei_put(t, P_ED_FX, off);
-        ui_say(N[p - 3], (off >> (p - 3)) & 1 ? "OFF" : ydx_op(t, p - 2) == 1 ? "ON CARRIER" : "ON MODULATOR");
+        ui_say(N[p - 3], (off >> (p - 3)) & 1 ? "OFF" : ydx_op(t, p - 2) == 1 ? "CARRIER" : "MODUL");
         return;
     }
     switch (p) {
@@ -73,7 +73,7 @@ static void ydx_press(int p)
             ypn_keep(&ydx_mtm, (int16_t)(t->p[P_E4] + 100));
         k = (k + 1u) % 3u;
         yei_put(t, P_E4, k == 0u ? -64 : k == 2u ? 63 : ypn_kept(&ydx_mtm, 100) - 100);
-        ui_say("MOD TIME ", MT[k]);
+        ui_say("ModT ", MT[k]);
         break;
     }
     case 2: ypn_switch(t, P_LD_SHP, &ydx_vib, YDX_VIB, "VIBRATO "); break;

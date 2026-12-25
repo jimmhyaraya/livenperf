@@ -44,7 +44,7 @@ static uint32_t yx_lw(const track_t *t) { return t->p[P_LWAVE] == 3 ? 1u : t->p[
 static void yx_press(int p)
 {
     track_t *t = TSEL;
-    static const char *const WN[4] = {"TRIANGLE", "SAW", "PULSE", "SAW+PULSE"};
+    static const char *const WN[4] = {"TRIANGLE", "SAW", "PULSE", "SAW+PLS"};
     if (ypn_common_pad(t, p, -1))
         return;
     switch (p) {
@@ -68,7 +68,7 @@ static void yx_press(int p)
         static const char *const FN[4] = {"OFF", "+12", "+24", "+36"};
         uint32_t k = (yx_fenv(t) + 1u) % 4u;
         yei_put(t, OBX_PENV, YX_FE[k]);
-        ui_say("F-ENV > OSC 2 ", FN[k]);
+        ui_say("FEnv Osc2 ", FN[k]);
         break;
     }
     case 9:
@@ -76,7 +76,7 @@ static void yx_press(int p)
         break;
     case 10:
         yei_put(t, OBX_POLE, !t->p[OBX_POLE]);
-        ui_say("FILTER ", t->p[OBX_POLE] ? "4 POLE 24 DB" : "2 POLE 12 DB");
+        ui_say("FILTER ", t->p[OBX_POLE] ? "4 POLE" : "2 POLE");
         break;
     case 11:
         ypn_switch(t, OBX_TRK, &yx_trk, 127, "TRACK ");

@@ -36,12 +36,12 @@ static void j6_pad(int p)
     int saw = w == 0 || w == 2, pls = w == 1 || w == 2;
     switch (p) {
     case 0: case 1: {
-        static const char *const N[4] = {"", "POLY 1", "POLY 2", "POLY 1+2 UNISON"};
+        static const char *const N[4] = {"", "POLY 1", "POLY 2", "1+2 UNISON"};
         uint32_t m = t->p[P_VOICE] == V_UNISON ? 3u : t->p[P_VOICE] == V_POLY ? 1u : 2u, k = m ^ (p ? 2u : 1u);
         if (!k)                                         /* (one of the two stays on) */
             k = p ? 2u : 1u;
         yei_put(t, P_VOICE, k == 3u ? V_UNISON : k == 1u ? V_POLY : V_MONO);
-        ui_say("ASSIGN ", N[k]);
+        ui_message(N[k]);
         break;
     }
     case 2: case 3: case 4:
@@ -69,7 +69,7 @@ static void j6_pad(int p)
     case 8: {                                           /* (the amount at 0: + <-> the least -, so the pad does something) */
         int32_t e = t->p[P_ED_FLT];
         yei_put(t, P_ED_FLT, e == 0 ? -1 : e == -1 ? 0 : clamp(-e, -64, 63));
-        ui_say("VCF ENV ", t->p[P_ED_FLT] < 0 ? "INVERTED" : "NORMAL");
+        ui_say("VCF Env ", t->p[P_ED_FLT] < 0 ? "INV" : "NORMAL");
         break;
     }
     case 9:

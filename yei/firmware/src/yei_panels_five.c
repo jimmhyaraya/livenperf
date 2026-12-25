@@ -170,9 +170,9 @@ static void yf_set_wmd(track_t *t, uint32_t d)
 static void yfive_press(int p)
 {
     track_t *t = TSEL;
-    static const char *const SAY[YF_NFN] = {"POLY-MOD FREQ A ", "POLY-MOD PW A ", "POLY-MOD FILTER ", "LFO SAW ", "LFO TRIANGLE ",
-        "LFO SQUARE ", "WHEEL-MOD FREQ A ", "WHEEL-MOD FREQ B ", "WHEEL-MOD PW A ", "WHEEL-MOD PW B ", "WHEEL-MOD FILTER ",
-        "OSC A SAW ", "OSC A PULSE ", "SYNC ", "OSC B SAW ", "OSC B TRI ", "OSC B PULSE ", "OSC B LO FREQ ", "", "RELEASE ", "FILTER KEYBOARD ", "OSC B KEYBOARD "};
+    static const char *const SAY[YF_NFN] = {"PMod FrqA ", "PMod PwA ", "PMod Filt ", "LFO SAW ", "LFO Tri ",
+        "LFO SQUARE ", "WMod FrqA ", "WMod FrqB ", "WMod PwA ", "WMod PwB ", "WMod Filt ",
+        "OSC A SAW ", "OSC A PULSE ", "SYNC ", "OSC B SAW ", "OSC B TRI ", "OSC B PULSE ", "OscB LoFq ", "", "RELEASE ", "FltKeyb ", "OscB Keyb "};
     uint32_t w, f = p >= 0 && p < 31 ? YF_AT[p] : YF_NONE;
     int on = 0;
     switch (f) {

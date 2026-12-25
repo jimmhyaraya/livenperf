@@ -70,7 +70,7 @@ static void ycombo_press(int p)
             yei_put(t, P_E1, 0);
             yei_put(t, P_E2, 0);
             yei_put(t, P_E3, 0);
-            ui_say("REGISTRATION ", JR_CRN[yc_reg_of(p)]);
+            ui_say("Reg ", JR_CRN[yc_reg_of(p)]);
         }
         break;
     }

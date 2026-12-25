@@ -70,7 +70,7 @@ static int32_t yb3_bar(track_t *t, uint32_t i, int32_t v)
 /* the pads: B3_PERC's bit, 0: VIBRATO's */
 static const struct { uint8_t bit; const char *say, *on, *off; } YB_SW[7] = {
     {16, "VOLUME ", "SOFT", "NORMAL"}, {0, "VIBRATO ", "ON", "OFF"}, {0, 0, 0, 0}, {1, "PERCUSSION ", "ON", "OFF"},
-    {2, "PERC VOLUME ", "SOFT", "NORMAL"}, {4, "PERC DECAY ", "FAST", "SLOW"}, {8, "PERC HARMONIC ", "THIRD", "SECOND"}};
+    {2, "PercVol ", "SOFT", "NORMAL"}, {4, "PercDec ", "FAST", "SLOW"}, {8, "Perc ", "THIRD", "SECOND"}};
 static int yb3_lit(int p)
 {
     const int16_t *q = TSEL->p;
