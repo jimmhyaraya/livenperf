@@ -1,0 +1,362 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 Jimmhy Araya */
+/* LIVEnPERF 2.0: an SMK-37 in CONTROL mode (lnp_ctl.c) heard here, any board (the VIBE, an FM-1, an SMK in SYNTH). The
+ * contract: vibe/contrato-smk-controlador-core-es.txt, lnp_ctl.c's header. While its HELLO comes (F0 7D 4C 50 07 ...,
+ * over USB, or the TRS jack's: midi_uart.c LNP_UM_HELLO), at most 5 s apart, channel 16 is the controller's, whatever
+ * GLO says, and nothing saved changes:
+ *   notes 36..51         the pads (pad 0 bottom left): lnp_pads.c's modes where the board has them (LNP_PADS), else
+ *                        the white keys F3..G5 as the FM-1's own (keyboard_block: lnp_ctlh_kb)
+ *   poly aftertouch      their pressure (LNP_PADS)
+ *   CC 102..115          the FM-1's buttons, the remote's order (lnp_seq.c lnp_rmt_btn): holds and layers as the panel's
+ *   CC 86 / 87 / 88      SELECT (PAGES), PRESETS (LEVELS), ALGORITHM; CC 116..119 KNOB 1-4: relative, two's complement
+ *   CC 89                MASTER, relative (ed_master, as the editor's LIVE page: until the unit's own knob turns)
+ *   CC 90 / 91           < >: on STAGE and in Show the previous / next song, elsewhere a page (as the SMK's own)
+ *   CC 92                the pads' mode (STAGE -> PLAY -> SOUNDS -> SONG+TRACKS; LNP_PADS)
+ *   CC 41..48            the faders, A1..B4: GLO > FADERS (LNP_FADERS), picked up where the value is
+ *   CC 23                the pedal: REH a press the next part; SHOW let go before 1 s the next part, held 1 s the next song
+ * Channel 1 (the keys, the wheels) is the PLAY channel's as any keyboard's. Back to the SMK (USB only, ed_service's
+ * time, as STATE's pushes: lnp_ctlh_out), changes only, at most 30 messages a second, all again at its HELLO and every
+ * 2 s: 02 PADS (the colours, 0..127), 04 BUTTONS (15 levels: the B_* order, then PLAY's red), 06 STATE, 05 TEXT (0 song,
+ * 1 sound, 2 the screen, 3 the message, 4 the track, 5 the control touched); 07 HELLO once, when it is first heard */
+#define LNP_CH_HOST 5000u
+#define LNP_CH_NL (NB + 1u)
+static const uint8_t LNP_CH_PAL[NTRK][3] = {{40, 124, 255}, {30, 204, 112}, {255, 198, 24}, {255, 98, 26}};
+static volatile uint32_t lnp_ctlh_t;                     /* the last HELLO (fm1_ms | 1; 0 none) */
+#define LNP_CH_AGO(t) ((fm1_ms - ((t) & 0xFFFFFEu)) & 0xFFFFFFu)
+static uint8_t lnp_ctlh_hi, lnp_ctlh_pdn, lnp_ctlh_plong, lnp_ctlh_rr;
+static uint32_t lnp_ctlh_pt, lnp_ctlh_ot, lnp_ctlh_rt;
+static uint8_t lnp_ctlh_lvl[LNP_CH_NL];                  /* the buttons' lights now (lnp_ctlh_leds) */
+static uint8_t lnp_ctlh_rgb[16][3];                      /* the pads' colours now, by pad number (without LNP_PADS) */
+static uint8_t lnp_ctlh_s_rgb[16][3], lnp_ctlh_s_lvl[LNP_CH_NL], lnp_ctlh_s_st[8];   /* as sent */
+static char lnp_ctlh_s_txt[6][21];
+static uint16_t lnp_ctlh_due;                            /* what goes again: 1 PADS, 2 BUTTONS, 4 STATE, 8 << n TEXT n
+                                                          * (0..4; 5 only when touched: lnp_ctlh_m5d) */
+static char lnp_ctlh_msg5[21], lnp_ctlh_lastmsg[sizeof ui.msg];   /* TEXT 5, and the message last seen */
+static uint32_t lnp_ctlh_m5t, lnp_ctlh_m5s;               /* (when it was made from a message; sent) */
+static uint8_t lnp_ctlh_m5d;                             /* TEXT 5 to send (it shows ~2 s there, so only when touched) */
+
+static uint32_t lnp_ctlh_trs;                            /* the TRS jack's last HELLO (fm1_ms | 1; one way: nothing goes back) */
+/* hosted: 0 no, 1 by USB, 2 by the TRS jack (QA, coordinator 16-dic: channel 16 is the controller's only from the
+ * input its HELLO came by, lnp_seq.c lnp_ctlh_msg) */
+static int lnp_ctlh_hosted(void)
+{
+    uint32_t t = lnp_ctlh_t;
+#ifdef LNP_UM_HELLO
+    static uint8_t seen;
+    if (lnp_um_hello != seen)                            /* (midi_uart.c counts them) */
+        seen = lnp_um_hello, lnp_ctlh_trs = fm1_ms | 1u;
+#endif
+    if (LNP_CTL_ON())
+        return 0;
+    if (t && fm1_ms - (t & ~1u) < LNP_CH_HOST)
+        return 1;                                        /* (USB first: both cables in, it stays put) */
+    t = lnp_ctlh_trs;
+    return t && fm1_ms - (t & ~1u) < LNP_CH_HOST ? 2 : 0;
+}
+
+/* the audio side (lnp_ctlh_msg, lnp_on_show_msg's first): lnp_seq.c, with the remote it shares */
+
+/* SysEx F0 7D 4C 50 cmd ... F7 (without F0 / F7), editor.c ed_service (the SMK's: lnp_ctl.c, in SYNTH): 1 ours */
+static int lnp_ctlh_frame(const uint8_t *p, uint32_t n)
+{
+    if (n < 4u || p[0] != 0x7Du || p[1] != 0x4Cu || p[2] != 0x50u)
+        return 0;
+    if (p[3] == 7u && n >= 6u && p[5] >= 1u && !LNP_CTL_ON()) {   /* an SMK's HELLO (model 1, 2): all again */
+        if (!lnp_ctlh_hosted())
+            lnp_ctlh_hi = 1;                             /* (ours back once: its reply is not answered, no ping-pong) */
+        lnp_ctlh_t = fm1_ms | 1u;
+        lnp_ctlh_due = 0xFFFFu;
+    }
+    return 1;
+}
+
+/* the main loop (lnp_poll): connected or gone, then what the audio side left */
+static uint32_t lnp_ctlh_isqrt(uint32_t x)
+{
+    uint32_t r = 0, b = 1u << 30;
+    while (b > x)
+        b >>= 2;
+    for (; b; b >>= 2)
+        if (x >= r + b)
+            x -= r + b, r = (r >> 1) + b;
+        else
+            r >>= 1;
+    return r;
+}
+UI_SMALL static void lnp_ctlh_input(void)
+{
+    uint32_t h = (uint32_t)lnp_ctlh_hosted(), ev, f, i;
+    int32_t m;
+    if (h != lnp_ctlh_on) {
+        lnp_ctlh_on = (uint8_t)h;
+        f = irq_save();
+        lnp_ctlh_ev = 0, lnp_ctlh_mst = 0, lnp_ctlh_kb = 0, lnp_ctlh_touch = 0;   /* (gone: the white keys it held let go) */
+        for (i = 0; i < 8u; i++)
+            lnp_ctlh_fad[i] = 0;
+        for (i = 0; i < NB; i++)                         /* (Auditor M1: its buttons and pads let go too, their own */
+            if ((lnp_ctlh_bt >> i) & 1u)                 /* release lost with it: a held FX / HOME, a PLAY pad's note) */
+                lnp_rmt_btn(i, 0);
+#if LNP_PADS
+        for (i = 0; i < 16u; i++)
+            if ((lnp_ctlh_pd >> i) & 1u)
+                lnp_pad_in(i, 0);
+#endif
+        lnp_ctlh_bt = 0, lnp_ctlh_pd = 0;
+        irq_restore(f);
+        lnp_ctlh_pdn = 0, lnp_ctlh_due = 0xFFFFu;
+#if LNP_FADERS
+        lnp_fsig = ~0u;                                  /* (its faders caught again) */
+#endif
+        ui_message(h ? "SMK CONTROLLER" : "SMK CONTROLLER GONE");
+        ui.force = 1;
+    }
+    if (!h)
+        return;
+    f = irq_save();
+    ev = lnp_ctlh_ev, lnp_ctlh_ev = 0;
+    m = lnp_ctlh_mst, lnp_ctlh_mst = 0;
+    irq_restore(f);
+    for (i = 0; i < 2u; i++) {                           /* < > (lnp_smk.c's, BUTTON MAP's default) */
+        if (!((ev >> i) & 1u) || ui.menu)
+            continue;
+        if (lnp_stage || lnp_show) {
+            lnp_song_dir(i ? 1 : -1);
+            lnp_show_list = 0;
+        } else {
+            lnp_rmt_steps(EN_SELECT, i ? 1 : -1);
+        }
+    }
+#if LNP_PADS
+    if (ev & 4u)
+        lnp_pads_mode_next();
+#endif
+    if (ev & 8u) {                                       /* the pedal (lnp_smk.c lnp_smk_pedal's) */
+        lnp_ctlh_pdn = 1, lnp_ctlh_plong = 0, lnp_ctlh_pt = fm1_ms;
+        if (!lnp_show)
+            lnp_scene_step(1);
+    }
+    if (ev & 16u) {
+        if (lnp_ctlh_pdn && lnp_show && !lnp_ctlh_plong)
+            lnp_scene_step(1);
+        lnp_ctlh_pdn = 0;
+    }
+    if (lnp_ctlh_pdn && lnp_show && !lnp_ctlh_plong && fm1_ms - lnp_ctlh_pt >= 1000u) {
+        lnp_ctlh_plong = 1;
+        lnp_step(1);                                     /* held 1 s in SHOW: the next song */
+    }
+    if (m) {                                             /* MASTER: from where it is now, as the editor's LIVE page */
+        int32_t v = ed_master ? ((int32_t)ed_master - 1) * 127 / 126
+                              : (int32_t)(lnp_ctlh_isqrt(song.master_q12 << 8) * 127u / 1023u);
+        char b[8];
+        v = clamp(v + m, 0, 127);
+        ed_master_k = 0xFFFFu;
+        ed_master = (uint8_t)(1 + v * 126 / 127);
+        fmt_int(b, v * 100 / 127);
+        str_cpy(b + str_len(b), "%", 2);
+        ui_say("MASTER ", b);
+        lnp_ctlh_touch = ((fm1_ms | 1u) & 0xFFFFFFu) | 0xFFu << 24;
+    }
+    for (i = 0; i < 8u; i++) {
+        uint32_t v = lnp_ctlh_fad[i];
+        if (!(v & 0x80u))
+            continue;
+        lnp_ctlh_fad[i] = (uint8_t)(v & 127u);
+#if LNP_FADERS
+        lnp_fader_in(i, v & 127u);
+        lnp_ctlh_touch = ((fm1_ms | 1u) & 0xFFFFFFu) | 0xFEu << 24;
+#endif
+    }
+}
+
+/* ui_leds (lnp_stage.c lnp_on_leds' last): the buttons' lights by the FM-1 button, three levels; the pads without
+ * LNP_PADS, the white keys as lnp_pads.c lights them */
+#if BOARD_SMK37
+#define LNP_CH_LIT(l, id) ((id) < LED_BUF && (l)[id])
+#else
+#define LNP_CH_LIT(l, id) ((id) < sizeof led_pos && led_pos[id] != 0xFFu && (((l)[led_pos[id] >> 3] >> (led_pos[id] & 7u)) & 1u))
+#endif
+UI_SMALL static void lnp_ctlh_leds(const uint8_t *nl, const uint8_t *dl, const uint8_t *bl)
+{
+    uint32_t k, id;
+    if (!lnp_ctlh_on)
+        return;
+    for (k = 0; k < NB; k++) {
+        id = panel.btn[k];
+        lnp_ctlh_lvl[k] = (uint8_t)(LNP_CH_LIT(nl, id) ? 3u : LNP_CH_LIT(dl, id) ? 2u : LNP_CH_LIT(bl, id) ? 1u : 0u);
+    }
+    if (lnp_pled)                                        /* PLAY with the beat (lnp_seq.c lnp_pled_blk): not sampled at */
+        lnp_ctlh_lvl[B_PLAY] = 4u;                       /* 30 a second (it came out 0 1 2 at random): the SMK's own */
+                                                         /* even blink (coordinator, 16-dic, QA C1) */
+    lnp_ctlh_lvl[NB] = (uint8_t)(song.playing && SONG_REC ? 3u : 0u);   /* (PLAY's red: recording) */
+#if !LNP_PADS
+    {
+        const uint8_t *c = LNP_CH_PAL[song.sel % NTRK];
+        for (k = 0; k < 16u; k++) {
+            uint32_t sh = 0;
+            id = LED_KEY(LNP_CH_WHITE[k]);
+            if (LNP_CH_LIT(nl, id))
+                sh = 1u;
+            else if (LNP_CH_LIT(dl, id))
+                sh = 4u;
+            if (sh)
+                lnp_ctlh_rgb[k][0] = (uint8_t)(c[0] >> sh), lnp_ctlh_rgb[k][1] = (uint8_t)(c[1] >> sh),
+                lnp_ctlh_rgb[k][2] = (uint8_t)(c[2] >> sh);
+            else
+                lnp_ctlh_rgb[k][0] = lnp_ctlh_rgb[k][1] = lnp_ctlh_rgb[k][2] = LNP_CH_LIT(bl, id) ? 5u : 0u;
+        }
+    }
+#endif
+}
+
+/* editor.c ed_service, after STATE's pushes: one message at a time, 33 ms apart, while USB is up and has room */
+static void lnp_ctlh_text(uint32_t f, char *b)           /* TEXT field f now, b holds 21 */
+{
+    static const char *const TN[NTRK] = {"T1", "T2", "T3", "DR"};
+    b[0] = 0;
+    switch (f) {
+    case 0:
+        if (lnp_cur < LNP_SONGS)
+            lnp_name(lnp_cur, b);
+        break;
+    case 1: trk_short_name(song.sel % NTRK, b); break;
+    case 2: str_cpy(b, lnp_sv_screen(), 21); break;
+    case 3:
+        if (ui.msg_t)
+            str_cpy(b, ui.msg, 21);
+        break;
+    case 4: str_cpy(b, TN[song.sel % NTRK], 21); break;
+    default: str_cpy(b, lnp_ctlh_msg5, 21); break;
+    }
+}
+UI_SMALL static void lnp_ctlh_touched(void)              /* TEXT 5: what the controller's knob, fader, MASTER moved */
+{
+    static const char *const SK[4] = {"FILTER", "SPACE", "DUST", "PUNCH"};
+    uint32_t t = lnp_ctlh_touch, r = t >> 24;
+    const param_desc_t *d = 0;
+    int16_t *vp = 0;
+    char v[8];
+    const char *u = "";
+    char b[21];
+    if (ui.msg_t && memcmp(ui.msg, lnp_ctlh_lastmsg, sizeof ui.msg)) {
+        memcpy(lnp_ctlh_lastmsg, ui.msg, sizeof ui.msg);
+        if (t && LNP_CH_AGO(t) < 300u) {               /* (a message it made: MASTER's, a fader's) */
+            str_cpy(lnp_ctlh_msg5, ui.msg, sizeof lnp_ctlh_msg5);
+            lnp_ctlh_m5t = fm1_ms, lnp_ctlh_m5d = 1;
+            return;
+        }
+    }
+    if (!t || r < EN_K1 || r > EN_K1 + 3u || LNP_CH_AGO(t) > 1500u || fm1_ms - lnp_ctlh_m5t < 300u)
+        return;                                          /* (KNOB 1-4: its parameter, while it turns) */
+    str_cpy(b, lnp_ctlh_msg5, sizeof b);
+    if (lnp_stage || lnp_show) {
+        uint8_t s[LNP_SV_N];
+        lnp_sv_fill(s);
+        str_cpy(lnp_ctlh_msg5, SK[r - EN_K1], sizeof lnp_ctlh_msg5);
+        str_cpy(lnp_ctlh_msg5 + str_len(lnp_ctlh_msg5), " ", 2);
+        fmt_int(lnp_ctlh_msg5 + str_len(lnp_ctlh_msg5), s[14u + r - EN_K1]);
+    } else {
+        if (ui.menu)
+            return;
+        if (ui.home)
+            d = home_param(r - EN_K1, &vp);
+        else if (!LNP_PAGE(cur_page()))
+            d = page_desc(cur_page(), r - EN_K1, &vp);
+        if (!d || !vp || !d->label)
+            return;
+        param_format(d, *vp, v, &u);
+        str_cpy(lnp_ctlh_msg5, d->label, sizeof lnp_ctlh_msg5);
+        str_cpy(lnp_ctlh_msg5 + str_len(lnp_ctlh_msg5), " ", 2);
+        str_cpy(lnp_ctlh_msg5 + str_len(lnp_ctlh_msg5), v, sizeof lnp_ctlh_msg5 - str_len(lnp_ctlh_msg5));
+        str_cpy(lnp_ctlh_msg5 + str_len(lnp_ctlh_msg5), u, sizeof lnp_ctlh_msg5 - str_len(lnp_ctlh_msg5));
+    }
+    if (!str_eq(b, lnp_ctlh_msg5) || fm1_ms - lnp_ctlh_m5s > 1500u)   /* (a new value; or the same, touched again) */
+        lnp_ctlh_m5d = 1;
+}
+static int lnp_ctlh_send(uint32_t cmd, const uint8_t *a, uint32_t na)   /* F0 7D 4C 50 cmd a F7, whole or not at all */
+{
+    uint8_t f[64];
+    uint32_t i;
+    if (na + 6u > sizeof f || so_w - so_r + (na + 8u) / 3u + 1u + 16u > SXQ)
+        return 0;                                        /* (room kept for the editor's replies) */
+    f[0] = 0xF0u, f[1] = 0x7Du, f[2] = 0x4Cu, f[3] = 0x50u, f[4] = (uint8_t)cmd;
+    for (i = 0; i < na; i++)
+        f[5u + i] = a[i] & 127u;
+    f[5u + na] = 0xF7u;
+    return ota_wire_send(f, na + 6u) == 0;
+}
+/* kind w (0 PADS, 1 BUTTONS, 2 STATE, 3.. TEXT w - 3), if it changed or is due: 1 sent */
+UI_SMALL static int lnp_ctlh_one(uint32_t w)
+{
+    uint8_t a[48], s[LNP_SV_N];
+    char b[21];
+    uint32_t i, k;
+    if (w == 0u) {
+#if LNP_PADS
+        lnp_pads_rgb(lnp_ctlh_rgb);
+#endif
+        for (i = 0; i < 16u; i++)
+            for (k = 0; k < 3u; k++)
+                a[i * 3u + k] = (uint8_t)(lnp_ctlh_rgb[i][k] >> 1);
+        if ((!(lnp_ctlh_due & 1u) && !memcmp(a, lnp_ctlh_s_rgb, 48)) || !lnp_ctlh_send(2u, a, 48u))
+            return 0;
+        memcpy(lnp_ctlh_s_rgb, a, 48);
+    } else if (w == 1u) {
+        if ((!(lnp_ctlh_due & 2u) && !memcmp(lnp_ctlh_lvl, lnp_ctlh_s_lvl, LNP_CH_NL)) ||
+            !lnp_ctlh_send(4u, lnp_ctlh_lvl, LNP_CH_NL))
+            return 0;
+        memcpy(lnp_ctlh_s_lvl, lnp_ctlh_lvl, LNP_CH_NL);
+    } else if (w == 2u) {
+        lnp_sv_fill(s);
+        a[0] = (uint8_t)((uint32_t)song.g[G_BPM] >> 7), a[1] = (uint8_t)((uint32_t)song.g[G_BPM] & 127u);
+        a[2] = (uint8_t)(lnp_show != 0), a[3] = (uint8_t)(song.sel % NTRK), a[4] = s[18];
+        a[5] = (uint8_t)((song.playing != 0) | (SONG_REC != 0u) << 1 | (lnp_pon != 0) << 2 | (lnp_drop != 0) << 3 |
+                         (lnp_latch != 0) << 4);
+        a[6] = s[8], a[7] = (uint8_t)(song.playing ? s[10] / 4u : 0u);   /* (the bar, the beat in it) */
+        if ((!(lnp_ctlh_due & 4u) && !memcmp(a, lnp_ctlh_s_st, 8)) || !lnp_ctlh_send(6u, a, 8u))
+            return 0;
+        memcpy(lnp_ctlh_s_st, a, 8);
+    } else {
+        i = w - 3u;
+        lnp_ctlh_text(i, b);
+        if (i == 5u ? !lnp_ctlh_m5d || !b[0]
+                    : (!((lnp_ctlh_due >> (3u + i)) & 1u) && !memcmp(b, lnp_ctlh_s_txt[i], str_len(b) + 1u)))
+            return 0;
+        a[0] = (uint8_t)i;
+        k = str_len(b);
+        memcpy(a + 1, b, k);
+        if (!lnp_ctlh_send(5u, a, k + 1u))
+            return 0;
+        str_cpy(lnp_ctlh_s_txt[i], b, 21);
+        if (i == 5u)
+            lnp_ctlh_m5d = 0, lnp_ctlh_m5s = fm1_ms;
+    }
+    lnp_ctlh_due &= (uint16_t)~(w < 3u ? 1u << w : 8u << (w - 3u));
+    return 1;
+}
+UI_SMALL static void lnp_ctlh_out(void)
+{
+    uint32_t j;
+    if (lnp_ctlh_on != 1u || !usb.config || fm1_ms - lnp_ctlh_ot < 33u)   /* (by TRS: one way, nothing back) */
+        return;
+    lnp_ctlh_touched();
+    if (fm1_ms - lnp_ctlh_rt >= 2000u)                   /* (every 2 s all again: the SMK may have come back) */
+        lnp_ctlh_rt = fm1_ms, lnp_ctlh_due = 0xFFFFu;
+    if (lnp_ctlh_hi) {
+        uint8_t a[2] = {1, 0};                           /* (HELLO: version 1, model 0: a unit) */
+        if (lnp_ctlh_send(7u, a, 2u))
+            lnp_ctlh_hi = 0, lnp_ctlh_ot = fm1_ms;
+        return;
+    }
+    if (lnp_ctlh_m5d && lnp_ctlh_one(8u)) {              /* (the control touched first: it is shown while it turns) */
+        lnp_ctlh_ot = fm1_ms;
+        return;
+    }
+    for (j = 0; j < 9u; j++) {                           /* (by turns from the one after the last sent: a light that
+                                                          * blinks never holds the rest back) */
+        uint32_t w = (lnp_ctlh_rr + 1u + j) % 9u;
+        if (lnp_ctlh_one(w)) {
+            lnp_ctlh_rr = (uint8_t)w, lnp_ctlh_ot = fm1_ms;
+            return;
+        }
+    }
+}

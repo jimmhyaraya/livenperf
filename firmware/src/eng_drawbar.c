@@ -27,6 +27,11 @@
  * modulation whose depth follows its speed. All of it is folded into the per-block partial
  * gains and increments: no delay line, no per-sample cost. OFF fades it out and stops them.
  *
+ * COMBO (LIVEnPERF after 1.2.3, Jim 2026-12-13): REG 16..23 are the transistor combo organ's registrations (the
+ * 60s' portable organs: garage, ska, surf, psych). The same nine footages, each a soft square of 7 harmonics
+ * (wave_tables.h WT_COMBO) instead of a sine, below ~3 kHz (above it the sine: nothing aliases); its vibrato is the
+ * track's LFO > PITCH (the presets set it). PERC, CLICK, DRIVE and ROTR work as on the wheels.
+ *
  * Envelope: an organ gate (the presets set A 0, S 127, a short R); the track ADSR still applies.
  * Cost: per sample and partial one table lookup and a multiply-add (a gain ramp only for the
  * partials whose gain moved: percussion, rotary, knobs); the bar levels, the rotor and the
@@ -35,14 +40,19 @@
 #define DRW_NP 9                 /* partials */
 #define DRW_FOLD 584366000u      /* ~6 kHz as a phase increment: partials above fold down an octave */
 #define DRW_XOVER 77915000u      /* ~800 Hz: below the low rotor, above the high rotor */
+#define DRW_NREG 24u             /* (LIVEnPERF after 1.2.3) 16 wheel registrations, then 8 COMBO ones */
+#define DRW_COMBO 16u
+#define DRW_CMB_LIM 292183000u   /* ~3 kHz: a COMBO partial above it is a sine (WT_COMBO's 7th harmonic < Nyquist) */
+#include "wave_tables.h"
 
 /* drawbar level 0..8 -> Q15, 3 dB a step */
 static const uint16_t DRW_LV[9] = {0, 2920, 4125, 5827, 8231, 11627, 16423, 23198, 32767};
 
 /* the 16 registrations, one digit per bar: 16' 5 1/3' 8' 4' 2 2/3' 2' 1 3/5' 1 1/3' 1' */
 static const char *const N_DRW_REG[] = {"FLUTE", "MELLO", "HOLLW", "SMOOT", "3BAR", "BLUES", "GOSPL", "ROCK",
-                                        "TOPS", "CLARI", "REED", "STRNG", "CHAPL", "BRITE", "BASS", "FULL"};
-static const char DRW_REG[16][DRW_NP + 1] = {
+                                        "TOPS", "CLARI", "REED", "STRNG", "CHAPL", "BRITE", "BASS", "FULL",
+                                        "C-FLT", "C-248", "C-STR", "C-RED", "C-FUL", "C-BAS", "C-MIX", "C-SFT"};
+static const char DRW_REG[DRW_NREG][DRW_NP + 1] = {
     "008000000", /* FLUTE  one soft flute */
     "008400000", /* MELLO  flute and octave */
     "800800000", /* HOLLW  sub and octave, hollow */
@@ -59,6 +69,14 @@ static const char DRW_REG[16][DRW_NP + 1] = {
     "008888000", /* BRITE  even bars, bright */
     "858000000", /* BASS   for the left hand */
     "888888888", /* FULL   everything */
+    "008000000", /* C-FLT  COMBO (LIVEnPERF after 1.2.3): one 8' tab */
+    "008808000", /* C-248  8' 4' 2' */
+    "008606060", /* C-STR  thin and bright */
+    "008080800", /* C-RED  odd footages, reedy */
+    "808888888", /* C-FUL  all but the fifth below */
+    "808000000", /* C-BAS  16' and 8', the bass keys */
+    "008000888", /* C-MIX  8' and the mixture */
+    "006400000", /* C-SFT  soft */
 };
 static const char *const N_DRW_PERC[] = {"OFF", "2ND", "3RD", "2SOFT", "3SOFT", "2SLOW", "3SLOW"};
 static const char *const N_DRW_ROTR[] = {"OFF", "SLOW", "FAST"};
@@ -94,6 +112,7 @@ static const int32_t DRW_ROT_SPD[2][3] = {
 typedef struct {                 /* per part, once per block (drawbar_block) */
     int32_t g[DRW_NP];           /* bar gains, Q15, normalised */
     int32_t pk, plev;            /* percussion: partial (DRW_NP = off), level Q15 */
+    int32_t combo;               /* (LIVEnPERF after 1.2.3) a COMBO registration: WT_COMBO below DRW_CMB_LIM */
     uint32_t pdec;               /* its decay per block, Q16 */
     int32_t clk;                 /* click level Q15 */
     int32_t dg, dcomp;           /* drive gain, Q8; output compensation, Q8 (0 = no drive) */
@@ -124,7 +143,7 @@ static drw_part_t *drw_of(const track_t *t) { return (drw_part_t *)eng_arena_of(
 /* the bar level 0..8 of partial k: the registration plus SUB / BODY / TOP */
 static int32_t drw_level(const int16_t *p, uint32_t k)
 {
-    int32_t d = DRW_REG[(uint32_t)p[P_E0] & 15u][k] - '0';
+    int32_t d = DRW_REG[(uint32_t)p[P_E0] % DRW_NREG][k] - '0';   /* (LIVEnPERF after 1.2.3: 24) */
     d += k < 2u ? p[P_E1] : k < 4u ? p[P_E2] : p[P_E3];
     return clamp(d, 0, 8);
 }
@@ -149,6 +168,7 @@ static void drawbar_block(track_t *t)
     for (k = 0; k < DRW_NP; k++)
         T->g[k] = (int32_t)(((uint32_t)lv[k] * norm) >> 15);
     T->pk = perc ? (int32_t)(3u + ((perc - 1u) & 1u)) : DRW_NP;   /* 2ND: 4', 3RD: 2 2/3' */
+    T->combo = (uint32_t)p[P_E0] % DRW_NREG >= DRW_COMBO;
     T->plev = perc == 3u || perc == 4u ? 12000 : 24000;
     T->pdec = perc >= 5u ? 65457u : 65219u;             /* tau 0.6 s / 0.15 s */
     T->clk = p[P_E5] * 180;
@@ -211,11 +231,13 @@ static void drawbar_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     for (k = 0; k < DRW_NP; k++) {
         uint32_t x = m->inc, inc, ph = V->ph[k];
         int32_t g1 = T->g[k], g0 = V->gp[k], r;
+        const int16_t *tb;
         if ((int32_t)k == T->pk)
             g1 += mulq15(T->plev, perc1);
         while (x > DRW_FOLD_LIM[k])                     /* fold back above ~6 kHz */
             x >>= 1;
         inc = drw_ratio(k, x);
+        tb = T->combo && inc < DRW_CMB_LIM ? WT_COMBO : SINE;   /* (LIVEnPERF after 1.2.3: COMBO) */
         r = inc < DRW_XOVER;                            /* 1: the low rotor */
         g1 = mulq15(g1, T->am[r]);
         inc += (uint32_t)((int32_t)(inc >> 16) * T->fm[r]);
@@ -227,14 +249,14 @@ static void drawbar_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
         if (g0 == g1) {
             for (i = 0; i < n; i++) {
                 ph += inc;
-                acc[i] += (SINE[ph >> 22] * g1) >> 15;
+                acc[i] += (tb[ph >> 22] * g1) >> 15;
             }
         } else {                                        /* gain ramp over the block (CTL = 32) */
             int32_t gq = g0 << 5, dg = g1 - g0;
             for (i = 0; i < n; i++) {
                 ph += inc;
                 gq += dg;
-                acc[i] += (SINE[ph >> 22] * (gq >> 5)) >> 15;
+                acc[i] += (tb[ph >> 22] * (gq >> 5)) >> 15;
             }
         }
         V->ph[k] = ph;
@@ -282,12 +304,21 @@ static const preset_t DRAWBAR_PRESETS[] = {
     {"ROCK ORGAN", {7, 0, 0, 0, 0, 50, 80, 2}, {0, 64, 127, 40}, 0, 0, FX(20, 0, 6, 20)},
     {"CHAPEL", {12, 0, 0, 0, 0, 10, 0, 1}, {20, 64, 127, 60}, 0, 0, FX(0, 0, 0, 50)},
     {"REGGAE ORG", {2, 0, 0, 0, 0, 60, 10, 0}, {0, 52, 0, 24}, 0, 0, FX(0, 0, 10, 15)},
+    {"INIT", {4, 0, 0, 0, 0, 40, 0, 1}, {0, 64, 127, 16}, 0, 0, FX(0, 0, 0, 0)},   /* (LIVEnPERF 1.1, Jim: INIT, the engine as it starts) */
+    /* (LIVEnPERF after 1.2.3, Jim 2026-12-13) COMBO: after INIT, so the stored numbers stay; vibrato: LFO > PITCH */
+    {"COMBO ORG", {17, 0, 0, 0, 0, 20, 0, 0}, {0, 64, 127, 30}, 0, 0, FX(0, 0, 10, 20), XP(P_LD_PIT + 1, 2, P_LRATE + 1, 90)},
+    {"GARAGE ORG", {20, 0, 0, 0, 0, 40, 60, 0}, {0, 64, 127, 30}, 0, 0, FX(20, 0, 6, 16), XP(P_LD_PIT + 1, 2, P_LRATE + 1, 90)},
+    {"SKA ORGAN", {18, 0, 0, 0, 0, 30, 10, 0}, {0, 70, 40, 20}, 0, 0, FX(0, 0, 14, 16)},
+    {"SURF ORGAN", {19, 0, 0, 0, 0, 20, 0, 1}, {0, 64, 127, 40}, 0, 0, FX(0, 0, 30, 40)},
+    {"PSYCH ORG", {22, 0, 0, 0, 0, 30, 30, 2}, {0, 64, 127, 40}, 0, 0, FX(0, 0, 20, 30), XP(P_LD_PIT + 1, 3, P_LRATE + 1, 94)},
+    {"60S COMBO", {16, 0, 0, 0, 0, 10, 0, 0}, {0, 64, 127, 30}, 0, 0, FX(0, 0, 12, 24), XP(P_LD_PIT + 1, 2, P_LRATE + 1, 90)},
+    {"COMBO BASS", {21, 0, 0, 0, 0, 30, 20, 0}, {0, 64, 127, 16}, 0, 1, FX(0, 0, 0, 8), XP(P_TRANS + 1, -12)},
 };
 
 static const engine_t ENG_DRAWBAR = {
     "WHEEL", {"BARS", "TONE"},
     {
-        {"REG", F_ENUM, 0, 15, 4, N_DRW_REG, 0},
+        {"REG", F_ENUM, 0, DRW_NREG - 1u, 4, N_DRW_REG, 0},   /* (LIVEnPERF after 1.2.3: + COMBO) */
         {"SUB", F_INT, -8, 8, 0, 0, 0},
         {"BODY", F_INT, -8, 8, 0, 0, 0},
         {"TOP", F_INT, -8, 8, 0, 0, 0},

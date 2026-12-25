@@ -38,8 +38,7 @@ static uint32_t lnp_level(const page_t *p)
     case GR_LSCNN:
         return lnp_parts_on ? 3u : LNP_LV_OFF;
     case GR_LSND:
-    case GR_BROWSE:                                      /* (PRESETS, USER: beside SOUNDS; UX Expert, Jim 2026-12-05) */
-    case GR_USER:
+    case GR_BROWSE:                                      /* (BROWSE: beside SOUNDS; UX Expert, Jim 2026-12-05, 1.4.1) */
         return 4;
     case GR_LGRV:
         return 5;
@@ -63,8 +62,13 @@ UI_SMALL static int lnp_on_open_family(uint32_t fam)   /* 1: opened from the sta
                                                          * STAGE opens on GLO 1, not on the page after the one left) */
 {
     int st = lnp_stage;
+    uint32_t f = cur_page()->fam;
     if (st)
         lnp_from_stg = 1;
+    if (!(fam == FAM_FX && f == FAM_FX && !ui.home))     /* (1.2.2, Jim 2026-12-12: EDIT > FX, then HOME: back on EDIT; FX
+                                                         * again, the next FX page, keeps it) */
+        lnp_fx_back = (uint8_t)(!LNP_SEQ_UI && !st && !ui.home && !ui.menu && fam == FAM_FX &&
+                                (f == FAM_EDIT || f == FAM_ENV || f == FAM_LFO || f == FAM_ARP || f == FAM_SCL) ? ui.page + 1u : 0u);
     lnp_stage = 0;
     if (!LNP_SEQ_UI && fam != FAM_SAVE)
         ui.fam_last[fam] = 0;
@@ -82,6 +86,21 @@ UI_SMALL static void lnp_on_family_opened(uint32_t fam)
     if (i < NPAGES && PAGES[i].fam == fam)
         ui.page = (uint8_t)i;
 }
+/* (1.2.1, Jim 2026-12-12) with NAMES = BANKS the setlist means little: on its level the banks' list (SONGS) comes
+ * first, the setlist (LIST) second. The pages' order as SELECT and the page counter walk them: i -> the page there */
+UI_SMALL static uint32_t lnp_pg_ord(uint32_t i)
+{
+    static uint8_t a = 0xFFu, b;
+    uint32_t k;
+    if (a == 0xFFu)
+        for (a = b = 0, k = 0; k < NPAGES; k++) {
+            if (PAGES[k].graph == GR_LSET)
+                a = (uint8_t)k;
+            if (PAGES[k].graph == GR_LLIB)
+                b = (uint8_t)k;
+        }
+    return !lnp_banks || LNP_SEQ_UI ? i : i == a ? b : i == b ? a : i;
+}
 /* page_walk (LIVEnPERF; on STAGE too): SELECT within a level of the SAVE pages; TRACKS is MIX, the song's level's
  * last page, after NAME */
 UI_SMALL static int lnp_page_walk(int32_t s)
@@ -96,12 +115,13 @@ UI_SMALL static int lnp_page_walk(int32_t s)
         fam = FAM_SAVE;
     lv = trk ? 2u : lnp_level(pg);
     for (i = 0; i < NPAGES && n < 16u; i++) {
-        if (PAGES[i].fam != fam || PAGES[i].scope == SC_SONG || PAGES[i].scope == SC_DRUM || !page_shown(&PAGES[i]) ||
-            lnp_level(&PAGES[i]) != lv)
+        uint32_t o = lnp_pg_ord(i);                /* (1.2.1: BANKS, the banks' list first) */
+        if (PAGES[o].fam != fam || PAGES[o].scope == SC_SONG || PAGES[o].scope == SC_DRUM || !page_shown(&PAGES[o]) ||
+            lnp_level(&PAGES[o]) != lv)
             continue;
-        if (!trk && i == ui.page)
+        if (!trk && o == ui.page)
             cur = (int32_t)n;
-        idx[n++] = (uint8_t)i;
+        idx[n++] = (uint8_t)o;
     }
     all = n + (trk ? 1u : 0u);                     /* (LIVEnPERF: MIX is gone, Jim 2026-12-04; from TRACKS, out) */
     if (trk)
@@ -116,6 +136,7 @@ UI_SMALL static int lnp_page_walk(int32_t s)
         return 1;
     }
     ui.home = 0;
+    lnp_spk = 0;                                        /* (1.2.1: SELECT out of SETLIST's picker) */
     ui.page = idx[to];
     ui.fam_last[fam] = ui.page;
     page_entered();
@@ -157,8 +178,12 @@ UI_SMALL static const char *lnp_bw(const char *s)
 }
 UI_SMALL static int lnp_on_draw_graph(void)
 {
+    if (!LNP_SEQ_UI && lnp_pon_on())                     /* (1.4.1) PUT ON: the tracks */
+        return lnp_pon_box();
+    if (!LNP_SEQ_UI && !ui.home && lnp_usub_on() == 1u)   /* (1.4) SEND TO: what goes where, always */
+        return lnp_lib_box();
     if (!LNP_SEQ_UI && lnp_lconf) {                      /* LIBRARY's question (0.7); another page: forgotten */
-        if (!ui.home && cur_page()->graph == GR_BROWSE)
+        if (!ui.home && cur_page()->graph == GR_BROWSE && !lnp_urn_on())
             return lnp_lib_box();
         lnp_lconf = 0;
         ui.force = 1;
@@ -172,19 +197,8 @@ UI_SMALL static int lnp_on_columns_top(void)
 {
     if (LNP_SEQ_UI)
         return 0;
-    if (!ui.home && cur_page()->graph == GR_BROWSE && !on_drum_page()) {   /* LIBRARY (UX Expert, Jim 2026-12-05): FAV
-                                                         * on KNOB 3, SAVE's action in column 4, as USER */
-        uint32_t total, cur = preset_pos(&total);
-        char v[8], u[8];
-        fmt_int(v, (int32_t)cur + 1);
-        str_cpy(u, "OF ", 8);                            /* (0.9: "157 /158" did not fit: "OF 158" over it) */
-        fmt_int(u + 3, (int32_t)total);
-        draw_column(0, u, v, "", VAL(0u), -1, ICON_NONE);
-        draw_column(1, "ENG", lnp_lib_eng ? N_ENGNAME[(lnp_lib_eng - 1u) % NENGINES] : "ALL", "", VAL(1u), -1,
-                    lnp_lib_eng ? engine_icon(ENGINES[(lnp_lib_eng - 1u) % NENGINES]->name) : ICON_NONE);   /* (1.0: the
-                                                         * filter) */
-        draw_column(2, "FAV", fav_has(fav_key()) ? "ON" : "--", "", VAL(2u), -1, ICON_NONE);
-        lnp_lib_col();                                   /* (0.7: KNOB 4, where SAVE stores it) */
+    if (!ui.home && cur_page()->graph == GR_BROWSE && !on_drum_page()) {   /* (1.4.1) BROWSE (lnp_pages.c) */
+        lnp_brw_cols();
         return 1;
     }
     if (!on_drum_page())
@@ -195,7 +209,8 @@ UI_SMALL static int lnp_on_columns_top(void)
 /* a page the drum track has no use for, its second line (C1-5: FX, the drums' sends are on KIT) */
 UI_SMALL static const char *lnp_drum_hint(const page_t *pg, const char *l1)
 {
-    return !LNP_SEQ_UI && pg->graph == GR_FX ? "SENDS: KIT  SELECT >" : l1;
+    return !LNP_SEQ_UI && pg->graph == GR_FX ? (BOARD_SMK37 ? "SENDS: KIT  SELECT >" : "SENDS: KIT  PRESETS >") : l1;   /* (1.4.2: the
+                                                         * FM-1's knob printed PRESETS turns the pages; the SMK's K3 by lnp_bw) */
 }
 UI_SMALL static void lnp_on_graph(uint32_t g)       /* its pages' graph (lnp_pages.c), from the top */
 {
@@ -215,13 +230,15 @@ UI_SMALL static int lnp_on_columns(const page_t *pg)
     }
     return 0;
 }
-UI_SMALL static int lnp_on_user_cols(void)          /* USER: KNOB 4 ACTION, SAVE runs it */
+/* (1.1, Jim 2026-12-11) NEW SOUND in USER: on an empty slot KNOB 2 picks an engine (at first the track's) and EDIT
+ * (shown NEW) starts it from its INIT, then its EDIT pages; SAVE in USER stores it in that slot */
+static uint8_t lnp_new_e = 0xFFu;
+UI_SMALL static uint32_t lnp_new_eng(void)
 {
-    if (LNP_SEQ_UI)
-        return 0;
-    lnp_act_cols(1);
-    return 1;
+    return lnp_new_e < NENGINES && !ENG_HIDDEN(lnp_new_e) ? lnp_new_e : eng_live(TSEL->eng_req) % NENGINES;
 }
+UI_SMALL static int lnp_on_user_cols(void) { return 0; }    /* (1.4.1: no USER page, BROWSE has it) */
+UI_SMALL static int lnp_on_user_graph(void) { return 0; }
 UI_SMALL static int lnp_glo_page(void)                   /* a GLO page shown (not HOME, the menu): its title in the */
 {                                                        /* footer (lnp_pages.c LNP_GLO_TI) */
     return !LNP_SEQ_UI && !ui.home && !ui.menu && cur_page()->fam == FAM_GLO;
@@ -242,6 +259,8 @@ UI_SMALL static void lnp_foot_title(const page_t *pg, char *ti, uint32_t *k, uin
     if (pg->fam == FAM_SAVE) {
         if (LVN[lnp_level(pg) % 6u][0])
             str_cpy(ti, LVN[lnp_level(pg) % 6u], 10);
+        if (pg->graph == GR_LLIB || (pg->graph == GR_LSET && lnp_banks))   /* (1.2.3, Jim 2026-12-12: the setlist's level's */
+            str_cpy(ti, pg->graph == GR_LLIB ? "ALL SONGS" : "SET ORDER", 10);   /* two pages told apart; BANKS: ALL BANKS) */
     } else if (pg->fam == FAM_GLO) {
         str_cpy(ti, "GLO", 10);
     } else if (pg->fam == FAM_FX && str_eq(pg->title, "FILTER")) {
@@ -276,7 +295,8 @@ UI_SMALL static int32_t lnp_foot_badge(const track_t *t, char *en)
  * (level 0), Show, GLO, the menu. Its shape a table (the pick's outline, variant 2): each bar two rows of 1 px, every
  * 3 px, centred. Its tones the palette's, top to bottom C_HI .. C_GRAY with the halves between (in AMBER #FFE2B0
  * #FFCB7D #FFB54A #D8922F #B07020); unlit C_LINE */
-static const uint8_t LNP_PICK_W[10] = {9, 11, 11, 11, 11, 9, 7, 5, 3, 1};
+/* LIVEnPERF 1.4.2 (Jim 2026-12-15, the insignia M2): the mic's head, a round base where the pick had its point */
+static const uint8_t LNP_PICK_W[10] = {9, 11, 11, 11, 11, 11, 11, 9, 7, 5};
 UI_SMALL static uint16_t lnp_mix565(uint16_t a, uint16_t b)     /* halfway between two RGB565 colours */
 {
     return (uint16_t)((((a & 0xF7DEu) >> 1) + ((b & 0xF7DEu) >> 1)));
@@ -308,7 +328,7 @@ UI_SMALL static int32_t lnp_pick_draw(uint32_t lv)            /* drawn in the ca
     c[1] = lnp_mix565(c[0], c[2]), c[3] = lnp_mix565(c[2], c[4]);
     if (!lnp_parts_on) {                                 /* (0.7: the parts hidden, four bars: SETLIST, SONG, SOUNDS,
                                                          * the sound's pages; the third bar left out) */
-        static const uint8_t W4[8] = {9, 11, 11, 9, 7, 5, 3, 1}, C4[4] = {0, 1, 3, 4};
+        static const uint8_t W4[8] = {9, 11, 11, 11, 11, 9, 7, 5}, C4[4] = {0, 1, 3, 4};   /* (1.4.2 M2) */
         for (i = 0; i < 8u; i++)
             cv_rect(2 + (11 - W4[i]) / 2, 1 + 3 * (int32_t)(i >> 1) + (int32_t)(i & 1u), W4[i], 1,
                     i >> 1 < lv ? c[C4[i >> 1]] : C_LINE);
@@ -482,13 +502,19 @@ UI_SMALL static void drum_std_pads(void)
 UI_SMALL static int lnp_on_draw(void)
 {
 #if BOARD_SMK37
+    if (LNP_CTL_ON()) {                                  /* (2.0) the SMK-37 as a controller */
+        lnp_ctl_draw();
+        ui_timers();
+        ui.force = 0;
+        return 1;
+    }
+#endif
     if (lnp_gd && !lnp_show) {                           /* (1.0) the GUIDE (lnp_stage.c) */
         lnp_gd_draw();
         ui_timers();
         ui.force = 0;
         return 1;
     }
-#endif
     if (lnp_stage) {
         if (!lnp_stage_last)
             lcd_fill(0, 0, 240, 240, C_BLACK);
@@ -613,11 +639,72 @@ UI_SMALL static void lnp_drum_leave(void)          /* off the drums: SLOOP's HOM
 }
 
 /* ------------------------------------------------------------- ui_layers.c --- */
-UI_SMALL static int lnp_on_tap_tempo(void)          /* an external clock rules the tempo (UX v0.2, RF-07) */
+/* (1.0.1, Jim 2026-12-10) TAP: a tap at ms now (the press's, not the UI frame's), by the song's figure (lnp_tapu). A
+ * burst (taps less than 2 s apart): a line fitted to its last 16 taps (least squares) gives the tempo from its 3rd tap
+ * (BPM in beats, 40-240) and the phase: its first tap the 1, each tap a figure on, the line's own time for it (an
+ * uneven tap weighs little). A tap off the line by more than 30 %: the line again from the last two; two in a row off
+ * by 15 % the same way, from the last three (the count goes on). A tap or two: the pulse onto the nearest figure, the 1 where it was; stopped with no clock, nothing. Three
+ * stopped: the background clock starts (lnp_seq.c lnp_tap_apply). An external clock rules the tempo (RF-07) */
+static uint32_t lnp_tp_t[16], lnp_tp_j, lnp_tap_t = 0x80000000u;   /* (lnp_tap_t: the last, REC's flash in Show) */
+static uint8_t lnp_tp_n, lnp_tp_dv;
+UI_SMALL static void lnp_tap(uint32_t now)
 {
-    if (!mclk_on())
-        return 0;
-    ui_message("EXT CLOCK");
+    uint32_t n = lnp_tp_n, j = lnp_tp_j, i, t0, x, y, sx = 0, sy = 0, sxx = 0, sxy = 0, u = lnp_tapu ? lnp_tapu : 4u,
+             uu = u * (BEAT_U / 4u), tpb = 2u * lnp_bar_e / u, run = song.playing || lnp_bg, p;
+    int32_t num, den, b16, a16, d;
+    if (mclk_on()) {
+        ui_message("EXT CLOCK");
+        return;
+    }
+    lnp_tap_t = fm1_ms;
+    if (n && now - lnp_tp_t[j & 15u] > 2000u)
+        n = 0;                                          /* a pause: a new burst */
+    if (n >= 2u) {
+        uint32_t iv = now - lnp_tp_t[j & 15u], m = (lnp_tp_t[j & 15u] - lnp_tp_t[(j + 1u - n) & 15u]) / (n - 1u),
+                 dv = iv * 100u > m * 115u ? 1u : iv * 100u < m * 85u ? 2u : 0u;
+        if (iv * 10u > m * 13u || iv * 10u < m * 7u)
+            n = 1;                                      /* off the line: again from the last two */
+        else if (dv && dv == lnp_tp_dv && n > 2u)
+            n = 2;                                      /* (two in a row off by 15 % the same way: a new tempo, the
+                                                         * line from the last three) */
+        lnp_tp_dv = (uint8_t)dv;
+    }
+    j = n ? j + 1u : 0u;
+    lnp_tp_t[j & 15u] = now;
+    n = n < 16u ? n + 1u : 16u;
+    lnp_tp_n = (uint8_t)n, lnp_tp_j = j;
+    lnp_tpu = uu;
+    if (n < 3u) {
+        if (run)
+            lnp_tpq = 1;
+        return;
+    }
+    t0 = lnp_tp_t[(j + 1u - n) & 15u];
+    for (i = 0; i < n; i++) {
+        x = i, y = lnp_tp_t[(j + 1u - n + i) & 15u] - t0;
+        sx += x, sy += y, sxx += x * x, sxy += x * y;
+    }
+    num = (int32_t)(n * sxy) - (int32_t)(sx * sy);
+    den = (int32_t)(n * sxx) - (int32_t)(sx * sx);
+    b16 = num * 16 / den;                               /* (ms x 16 a figure) */
+    if (b16 <= 0)
+        return;
+    a16 = ((int32_t)sy * 16 - b16 * (int32_t)sx) / (int32_t)n;   /* (the line at the series' first tap) */
+    song.g[G_BPM] = (int16_t)clamp((int32_t)((240000u * u + (uint32_t)b16 / 2u) / (uint32_t)b16), 40, 240);
+    ui.bpm_t = 40;
+    d = (int32_t)(now - t0) * 16 - a16;
+    p = (j + 1u - n) * 1024u + (uint32_t)(d > 0 ? d : 0) * 1024u / (uint32_t)b16;   /* (figures since the 1, x 1024) */
+    p %= (tpb ? tpb : 4u) * 1024u;
+    lnp_tph = (p >> 10) * uu + (p & 1023u) * (uu >> 10);
+    lnp_tpq = (uint8_t)(run ? 2u : 3u);
+}
+UI_SMALL static uint32_t lnp_press_ms(void)          /* a button's press, its ms (the input's scan, not the frame) */
+{
+    return fm1_ms - fm1_press_ms < 200u ? fm1_press_ms : fm1_ms;
+}
+UI_SMALL static int lnp_on_tap_tempo(void)          /* (SLOOP's tap_tempo: LIVEnPERF's, above) */
+{
+    lnp_tap(lnp_press_ms());
     return 1;
 }
 
@@ -668,8 +755,14 @@ UI_SMALL static void lnp_on_drum_open(void)        /* EDIT on the drums: their K
 UI_SMALL static int lnp_on_ui_input(uint32_t pressed, uint32_t home)
 {
 #if BOARD_SMK37
-    if (lnp_gd_eat) {                                    /* (1.0) the GUIDE left with HOME + SAVE: HOME's release eaten */
-        lnp_gd_eat = (uint8_t)((fm1_in.buttons >> panel.btn[B_HOME]) & 1u);
+    if (LNP_CTL_ON()) {                                  /* (2.0) the SMK-37 as a controller: its own (lnp_ctl.c) */
+        lnp_ctl_input();
+        return 1;
+    }
+#endif
+    if (lnp_gd_eat) {                                    /* (1.0) the GUIDE left with HOME + SAVE: HOME's release eaten
+                                                          * (1.2.3: SAVE's too) */
+        lnp_gd_eat = (uint8_t)((fm1_in.buttons & (1u << panel.btn[B_HOME] | 1u << panel.btn[B_SAVE])) != 0u);
         return 1;
     }
     if (lnp_gd && !lnp_show) {
@@ -677,7 +770,6 @@ UI_SMALL static int lnp_on_ui_input(uint32_t pressed, uint32_t home)
         lnp_gd_input(pressed, home);
         return 1;
     }
-#endif
     if (lnp_home_poll())
         return 1;
     if (lnp_ask) {
@@ -719,8 +811,7 @@ UI_SMALL static uint32_t lnp_on_rec_tap(uint32_t pressed)
             lnp_knob_pat(0u, arp_prec ? -1 : 1);         /* (0.9) ARP PAT: REC as KNOB 1 */
             ui.force = 1;
         } else {
-            tap_tempo();
-            lnp_rsq = 1;
+            lnp_tap(lnp_press_ms());
         }
     }
     (void)holds_input;
@@ -758,16 +849,14 @@ UI_SMALL static int lnp_on_knob(uint32_t k, int32_t s)   /* on STAGE, the perfor
 {
     if (LNP_SEQ_UI)
         return 0;
-    if (!lnp_stage && !ui.home && cur_page()->graph == GR_BROWSE) {   /* LIBRARY: KNOB 3 FAV, KNOB 4 where SAVE stores it
-                                                         * (0.7); 1.0: KNOB 1 the sounds the filter shows, KNOB 2 it */
-        if (k == 0u && s && !is_drum(TSEL))
-            lnp_lib_walk(s);
-        else if (k == 1u && s && !is_drum(TSEL))
-            lnp_lib_filter(s);
-        else if (k == 2u && !is_drum(TSEL))
-            fav_toggle(s > 0);
-        else if (k == 3u && s)
-            lnp_ldst_knob(s);
+    if (lnp_pon_on()) {                                  /* (1.4.1) PUT ON: KNOB 1 the track; the others nothing */
+        if (k == 0u && s)
+            lnp_pon_knob(s);
+        return 1;
+    }
+    if (!lnp_stage && !ui.home && cur_page()->graph == GR_BROWSE) {   /* (1.4.1) BROWSE: KNOB 1 the rows, 2 TYPE, 3 the
+                                                         * engine, 4 the action (lnp_pages.c) */
+        lnp_brw_knob(k, s);
         return 1;
     }
     if (!lnp_stage)
@@ -781,6 +870,8 @@ static int16_t lnp_kit_step(int32_t k, int32_t s)       /* kit k moved s kits, t
 {
     int32_t d = s > 0 ? 1 : -1, n = s > 0 ? s : -s, j;
     k = clamp(k, 0, DRUM_KITS - 1);
+    if (k < (int32_t)DRUM_SAMPLED)                       /* (1.1: a GM kit, out: from the kit it plays, drums.c) */
+        k = (int32_t)(DRUM_SAMPLED + LNP_GM_DS[k]);
     while (n-- > 0) {
         for (j = k + d; j >= 0 && j < (int32_t)DRUM_KITS && LNP_KIT_OFF((uint32_t)j); j += d)
             ;

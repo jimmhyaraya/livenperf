@@ -4,12 +4,16 @@
  * (lnp_qpoll), END, and lnp_poll (the main loop's tick: the pedal, the cue, saving SONG / NAME by themselves). Was
  * lnp_song.c (split 2026-12-05, no change). */
 
-/* LATCH: a key held for the selected track (the song's key, C4 up): its sound sustained, or its arpeggio / PAT going */
+/* LATCH (1.4.2, Jim 2026-12-15: armed, nothing sounds): the keys played on the selected track go on sounding, each until
+ * it is played again (HOLD TGL, lnp_seq.h LNP_AHOLD); with its arp, they join and leave the arpeggio. Off, or another
+ * song: what it held ends. (Up to 1.4.1 it held the song's key, C4 up, at once) */
 static void lnp_set_go(uint32_t n);                      /* (lnp_stage.c) */
 UI_SMALL static void lnp_latch_off(void)
 {
-    if (lnp_latch)
-        lnp_lreq = (uint16_t)(lnp_latch & ~0x4000u);
+    if (lnp_latch) {
+        lnp_lat_p = 0;
+        lnp_lat_rel = (uint8_t)(((lnp_latch >> 8) & 3u) + 1u);
+    }
     lnp_latch = 0;
 }
 UI_SMALL static void lnp_latch_tgl(void)
@@ -20,8 +24,8 @@ UI_SMALL static void lnp_latch_tgl(void)
     } else if (song.sel >= NPART) {
         ui_message("NOT ON DRUMS");
     } else {
-        lnp_latch = (uint16_t)(0xC000u | song.sel << 8 | (60u + (uint32_t)TSEL->p[P_ROOT] % 12u));
-        lnp_lreq = lnp_latch;
+        lnp_latch = (uint16_t)(0xC000u | song.sel << 8);
+        lnp_lat_p = TSEL;
         ui_message("LATCH ON");
     }
 }
@@ -70,11 +74,8 @@ UI_SMALL static void lnp_midi_poll(void)
         }
         e = lnp_mfirst - LNP_BURST;                      /* (a CC / NOTE not mapped from LNP_BURST before the first) */
         burst |= n && lnp_munm - e <= fm1_ms - e;
-        if (burst) {
-            lnp_tq = 0;
+        if (burst)
             ui_message("MIDI BURST IGNORED");
-        } else if (lnp_tq == 1u)
-            lnp_tq = 2;
     }
     while (lnp_mq_r != w) {
         uint32_t e = lnp_mq[lnp_mq_r % LNP_MQ], c = (e >> 7) & 0xFFu, v = e & 0x7Fu, a, m;
@@ -82,9 +83,10 @@ UI_SMALL static void lnp_midi_poll(void)
         if (burst && v && !(e & 0x8000u))
             continue;
         if (e & 0x8000u) {                               /* PC n: the set's song n + 1 (playing: CUE) */
-            if (v < lnp_set.n)
-                lnp_want = (uint8_t)v, lnp_go(lnp_set.slot[v]);   /* (that place: a song can be there twice) */
-            else
+            if (v < lnp_set.n) {
+                if (!lnp_nsv_hold())                     /* (1.4.4, QF-04: rehearsal, NOT SAVED: a second PC goes) */
+                    lnp_want = (uint8_t)v, lnp_go(lnp_set.slot[v]);   /* (that place: a song can be there twice) */
+            } else
                 ui_message("NO SUCH SONG");
             continue;
         }
@@ -148,7 +150,7 @@ UI_SMALL static void lnp_midi_poll(void)
             else if (a <= LNP_PA_SCNU)
                 lnp_scene_step(a == LNP_PA_SCNU ? 1 : -1);
             else if (a == LNP_PA_TAP)
-                tap_tempo();
+                lnp_tap(lnp_tq_ms);                      /* (its press's ms: the burst filter held it) */
             else if (a <= LNP_PA_SNDU)
                 lnp_snd_step(a == LNP_PA_SNDU ? 1 : -1);
             else if (a == LNP_PA_LATCH)
@@ -163,18 +165,35 @@ UI_SMALL static void lnp_midi_poll(void)
 /* v0.3: what waits for its bar comes on it, the moment its last sixteenth is nearly over (a frame of the main loop
  * early at most: LNP_QLEAD ms, so the notes of the one are the new part's); stopped: at once */
 #define LNP_QLEAD 30u
+UI_SMALL static int lnp_q_due(uint32_t at)             /* stopped, or at's sixteenth all but here */
+{
+    int32_t d = (int32_t)(at - lnp_six());
+    return !song.playing || !(d > 1 || (d == 1 && (BEAT_U / 4u - clk_pos % (BEAT_U / 4u)) / ((uint32_t)FS / 1000u) >
+                                                       LNP_QLEAD * (uint32_t)song.g[G_BPM]));
+}
 UI_SMALL static void lnp_qpoll(void)
 {
-    int32_t d;
-    lnp_ci_e = lnp_cin ? LNP_SIGE[lnp_sig_now % LNP_NSIG] : 0u;   /* (seq.c: the count-in's bar) */
-    lnp_ci_c = LNP_SIGC[lnp_sig_now % LNP_NSIG];
+    {   /* (seq.c: the count-in's bar, its clicks; 1.0.1: the background clock's bar, TAP's figure, Jim 2026-12-10: a
+         * beat of x/4, a dotted beat of 6/8 and 12/8 (or an eighth, GLO > PEDAL MAP's TAP 8THS, the count-in's clicks
+         * too), an eighth of 5/8 and 7/8) */
+        uint32_t g = lnp_sig_now % LNP_NSIG, e = LNP_SIGE[g], c = LNP_SIGC[g];
+        lnp_bar_e = (uint8_t)e;
+        lnp_tapu = (uint8_t)(c == 3u ? (LNP_TAP8() ? 2u : 6u) : e & 1u ? 2u : 4u);
+        lnp_ci_e = lnp_cin ? e : 0u;
+        lnp_ci_c = c == 3u && LNP_TAP8() ? 1u : c;
+    }
+    {
+        uint32_t t, m = 0;                               /* (1.2: the tracks whose sound's arp waits for the 1) */
+        for (t = 0; t < NPART; t++)
+            if (lnp_cur != LNP_NONE && lnp_tsnd[t] < LNP_SNDS && LNP_ENTRY(lnp_tsnd[t]))
+                m |= 1u << t;
+        lnp_arp_bar = (uint8_t)m;
+    }
     if (lnp_qsong && lnp_cue == LNP_NONE)
         lnp_qsong = 0;
     if (lnp_qscn == LNP_NONE && !lnp_qsong)
         return;
-    d = (int32_t)(lnp_qat - lnp_six());
-    if (song.playing && (d > 1 || (d == 1 && (BEAT_U / 4u - clk_pos % (BEAT_U / 4u)) / ((uint32_t)FS / 1000u) >
-                                                 LNP_QLEAD * (uint32_t)song.g[G_BPM])))
+    if (!lnp_q_due(lnp_qat))
         return;
     if (lnp_qsong) {
         lnp_load_now(lnp_cue);
@@ -203,35 +222,72 @@ UI_SMALL static void lnp_end_tgl(void)                   /* (v0.3) END: a crash 
     }
     lnp_gen++;
 }
-#if LNP_TEST && FELUCCA_FLASH
+#ifndef LNP_BL   /* (1.0) the battery log (-test): the SMK-37's only, its sector 0xBA000 (the FM-1 has none left: the user
+                  * presets took SLOOP's; its curve from 0.9.2 -test). The host test asks for it (its flash is RAM) */
+#define LNP_BL (LNP_TEST && FELUCCA_FLASH && BOARD_SMK37)
+#endif
+#if LNP_BL
 static void lnp_bl_poll(void);
 #endif
+#include "lnp_batt.c"                                   /* (1.0) the time left on the battery */
+static void lnp_brw_poll(void);
+static void lnp_arm_poll(void);
+static void lnp_vel_poll(void);
+/* (1.4.3, DevOps 2026-12-16: the Pro and the Elite left a request unanswered 2 s, now and then, the Elite at rest every
+ * ~3 min; the FM-1 never) STATS: the main loop's longest turn (between two lnp_poll), the turns of 1 s or more and the
+ * uptime of the last; the editor's replies dropped (editor.c ed_send: USB's ring full 200 ms) */
+static uint32_t lnp_loop_t, lnp_loop_max, lnp_loop_slow, lnp_loop_slow_at, lnp_sx_drops, lnp_sx_out;
+static uint8_t lnp_loop_on;                              /* (the first turn: no gap yet) */
 UI_SMALL static void lnp_poll(void)
 {
     static uint8_t lib_was;
+    {
+        uint32_t now = fm1_ms, d = now - lnp_loop_t;   /* (DevOps on the Elite: "now | 1" as the mark made d -1 in the
+                                                          * same ms: a turn of 4294967295 ms; a plain flag now) */
+        if (lnp_loop_on) {
+            if (d > lnp_loop_max)
+                lnp_loop_max = d;
+            if (d >= 1000u)
+                lnp_loop_slow++, lnp_loop_slow_at = now;
+        }
+        lnp_loop_t = now, lnp_loop_on = 1;
+    }
     int lib = !ui.home && !lnp_stage && !ui.menu && cur_page()->graph == GR_LLIB;
+    AUDIO_DUCK_TICK();                                   /* (1.4.2: the output back after a flash write, felucca.c) */
     if (lib && !lib_was && lnp_cur != LNP_NONE)
         lnp_slot = lnp_cur, ui.force = 1;                /* (Jim N9: SONGS opens on the song loaded, as SETLIST) */
     lib_was = (uint8_t)lib;
-    if (!LNP_SEQ_UI) {                                   /* (1.0, Jim on the Pro) back on LIBRARY: the list where KNOB 1
-                                                          * left it (lnp_lib_walk) for this track and song, heard again
-                                                          * (EDIT held: the track's own sound, lnp_stage.c) */
-        static uint8_t brw_was;
-        int brw = !ui.home && !lnp_stage && !ui.menu && cur_page()->graph == GR_BROWSE;
-        if (brw && !brw_was && lnp_lib_pos && lnp_lib_trk == song.sel && lnp_lib_song == lnp_cur && !is_drum(TSEL))
-            preset_go(lnp_lib_pos - 1u);
-        brw_was = (uint8_t)brw;
+    if (!LNP_SEQ_UI)
+        lnp_brw_poll();                                  /* (1.4.1: BROWSE entered, its row) */
+    lnp_arm_poll();                                      /* (1.4.3: a question armed and left behind: gone) */
+    lnp_vel_poll();                                      /* (1.2: VELO opens on the track's engine) */
+    lnp_retired();                                       /* (1.1: DIGITAL, TRIO, GRAIN retired) */
+    lnp_smp_fb();                                        /* (1.1: a SAMPLE sound without its set: FM6) */
+    if (lnp_bgev) {                                      /* (1.0.1: the background clock, seq.c's side) */
+        ui_message(lnp_bgev == 1u ? "WAIT 1" : "CLOCK OFF");
+        lnp_bgev = 0;
     }
     lnp_midi_poll();
     lnp_rmt_poll();
+    lnp_ctlh_input();                                    /* (2.0: an SMK-37 controller, lnp_ctlh.c) */
+#if LNP_BT_N
+    lnp_bt_poll();                                       /* (1.0: the battery's warnings) */
+#endif
 #if LNP_TEST
     lnp_t_poll();
-#if FELUCCA_FLASH
+#if LNP_BL
     lnp_bl_poll();                                       /* (0.9.1: the battery log, lnp_pages.c) */
 #endif
 #endif
     lnp_qpoll();
     lnp_factory_poll();
+    if (!(lnp_set.rsv[0] & LNP_R0_LT11)) {               /* (1.1, Jim 2026-12-11: once, LIGHTS OFF to LOW, the factory's
+                                                          * since 1.0.1: OFF was never a choice before; OFF after it kept) */
+        lnp_set.rsv[0] = (uint8_t)(LNP_R0_UP(lnp_set.rsv[0]) | LNP_R0_LT11);
+        if (lights_lvl == LIGHTS_OFF)
+            lights_lvl = LIGHTS_LOW, settings_later = 1;
+        lnp_set_touch();
+    }
     if (!(lnp_set.rsv[2] & 0x80u)) {                     /* (once, after the boot's settings: the AMBER identity over a
                                                           * palette kept from before; COLOR picks another after, kept) */
         lnp_set.rsv[2] |= 0x80u;
@@ -246,7 +302,8 @@ UI_SMALL static void lnp_poll(void)
     if (lnp_rst.cur != lnp_cur || lnp_rst.scene != lnp_scene || lnp_rst.show != lnp_show ||
         (lnp_rst.tries && fm1_ms >= 10000u) || !lnp_rst_ok())
         lnp_rst_put(lnp_rst.tries && fm1_ms < 10000u);   /* (10 s up: the resume worked, a later reset may again) */
-    if (lnp_mode_pend && !song.playing && !transport_req) {   /* (the mode, changed while playing) */
+    if (lnp_mode_pend && !lnp_show && !song.playing && !transport_req && AUDIO_OUT_QUIET()) {   /* (the mode, changed while playing; 1.4.2:
+                                                         * after the tail, Auditor M1) */
         lnp_mode_pend = 0;
         lnp_set_save();
     }
@@ -288,8 +345,8 @@ UI_SMALL static void lnp_poll(void)
         pg0 = (uint8_t)pg;
     }
     if ((lnp_pv.on || lnp_pv_osel) && (lnp_stage || ui.home || ui.menu || cur_page()->graph != GR_LSND)) {
-        lnp_pv_end(1);                                   /* (SOUNDS left: the track given back, */
-        lnp_pv_keys(LNP_SND_EMPTY);                      /* and the keys to the track selected before) */
+        lnp_pv_keep();                                   /* (SOUNDS left: what was heard stays, 1.2, Jim; */
+        lnp_pv_keys(LNP_SND_EMPTY);                      /* the keys to the track selected before) */
     }
     if (lnp_gpv.on && (lnp_stage || ui.home || ui.menu || cur_page()->graph != GR_LGRV))
         lnp_gpv_end(1);                                  /* (GROOVES left: the drum steps given back) */
@@ -299,13 +356,14 @@ UI_SMALL static void lnp_poll(void)
         arp_prec = 0;                                    /* (6.3: REC only on ARP PAT, on its track) */
     if (lnp_cue != LNP_NONE && !song.playing)
         lnp_load_now(lnp_cue);
-    if (lnp_set_dirty && !song.playing && !lnp_show && fm1_ms - lnp_set_t0 > 1500u)
+    if (lnp_set_dirty && !song.playing && !lnp_show && fm1_ms - lnp_set_t0 > 1500u && AUDIO_OUT_QUIET())   /* (1.4.2: silent, no click) */
         lnp_set_save();
     if (lnp_grid_sel && (lnp_stage || ui.home || ui.menu || !on_drum_page())) {   /* the GRID left (not for KIT): */
         if (is_drum(TSEL))
             track_select(lnp_grid_sel - 1u);            /* the track selected before it, back (Jim N3) */
         lnp_grid_sel = 0;
     }
-    if (lnp_hdr_t0 && !song.playing && !lnp_show && fm1_ms - lnp_hdr_t0 > 1500u)
+    if (lnp_hdr_t0 && !song.playing && (!lnp_bg || (fm1_ms - ui_input_ms >= LNP_BG_IDLE && audio_quiet())) && !lnp_show &&
+        fm1_ms - lnp_hdr_t0 > 1500u && AUDIO_OUT_QUIET())   /* (1.2.3: the clock on, 30 s untouched, nothing sounding: Auditor R1; 1.4.2 silent) */
         lnp_put_hdr(lnp_cur);                            /* (SONG, NAME: by themselves, Jim O1 O2) */
 }

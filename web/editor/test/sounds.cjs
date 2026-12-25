@@ -1,0 +1,21 @@
+const { chromium } = require("playwright");
+const assert = require("node:assert/strict");
+(async () => {
+  const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1400, height: 1100 } });
+  const errs = []; p.on("pageerror", (e) => errs.push(e.message)); p.on("console", (m) => { if (m.type() === "error" && !/Failed to (load resource|fetch)/.test(m.text())) errs.push(m.text()); }); p.on("dialog", (d) => d.accept());
+  await p.goto("http://localhost:8766/editor/?demo&fw=1.4"); await p.waitForTimeout(1500);
+  await p.click('#tabs button[data-tab="sounds"]'); await p.waitForTimeout(6000);
+  const n = await p.locator("#sb tbody tr, #sb .scard").count(); console.log("rows", n, await p.textContent("#sb p.note >> nth=-1"));
+  await p.screenshot({ path: "/tmp/smk/sb.png" });
+  await p.selectOption("#sb select.origsel", "user"); await p.waitForTimeout(400);
+  console.log("user rows", await p.locator("#sb tbody tr, #sb .scard").count());
+  await p.click("#sb h2", { position: { x: 6, y: 6 } }); await p.keyboard.press("ArrowDown"); await p.waitForTimeout(2500); console.log(await p.textContent("#msg"));
+  await p.keyboard.press("Enter"); await p.waitForTimeout(300); assert.equal(await p.locator(".uto").count(), 1, "Enter opens To song");
+  await p.selectOption("#sb select.origsel", "fac"); await p.waitForTimeout(400);
+  await p.fill("#sb input[type=search]", "preset 2"); await p.waitForTimeout(300);
+  console.log("fac rows", await p.locator("#sb tbody tr, #sb .scard").count());
+  await p.locator("#sb tbody tr, #sb .scard").first().locator("button.hear").click(); await p.waitForTimeout(2500); console.log(await p.textContent("#msg"));
+  await p.click('#tabs button[data-tab="users"]'); await p.waitForTimeout(1500);
+  console.log(await p.textContent("#uSum"));
+  assert.deepEqual(errs, []); console.log("sb ok"); await b.close();
+})().catch((e) => { console.error(e); process.exit(1); });
