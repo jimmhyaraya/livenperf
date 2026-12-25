@@ -482,6 +482,35 @@ static void t_lfo_again(void)                            /* (QA CT-2) */
         CHECK(TSEL->p[P_LD_PIT] == q + 1 && TSEL->p[P_LD_FLT] == f, "K4 kept turning: its target changed under it");
     }
 }
+static void t_mix(void)                                  /* (QA, f775bb36's review: MIX, reached by the wheel from the bank's page) */
+{
+    uint32_t i, r, n;
+    int32_t pan;
+    press(B_HOME), frames(20);
+    lnp_stage = 0;
+    for (i = 0; i < NPAGES && PAGES[i].graph != GR_LSONG; i++)
+        ;
+    ui.page = (uint8_t)i, ui.force = 1, frames(5);
+    for (i = 0; i < 9u && !ui.home && cur_page()->scope != SC_TRK; i++)
+        knob(K2, 1), frames(3);
+    CHECK(ui.home || cur_page()->scope == SC_TRK, "no MIX from the bank's page ('%s')", cur_page()->title);
+    for (r = 0; r < 4u; r++) {
+        int32_t v[LNP_SNDS + 1];
+        uint32_t ch = 0, pl = lnp_place, was = 0;
+        int16_t bpm = song.g[G_BPM];
+        rest(2500);
+        for (n = 0; n <= LNP_SNDS; n++)
+            v[n] = (int32_t)lnp_mix_val(n, &pan);
+        knob(K4, -5), frames(3);
+        for (n = 0; n <= LNP_SNDS; n++)
+            if ((int32_t)lnp_mix_val(n, &pan) != v[n])
+                ch++, was = n;
+        CHECK(ch == 1u && (int32_t)lnp_mix_val(was, &pan) == v[was] - 5 && song.g[G_BPM] == bpm && lnp_place == pl,
+              "MIX, row %u, K4 -5: %u levels changed (%d, was %d), tempo %d (%d), preset %u (%u)", r, ch,
+              (int)lnp_mix_val(was, &pan), (int)v[was], song.g[G_BPM], bpm, (unsigned)lnp_place, (unsigned)pl);
+        knob(EN_K1, 1), frames(3);
+    }
+}
 static void t_save(void)
 {
     char said[48] = "";
@@ -539,6 +568,7 @@ int main(void)
     FORK(t_shift_line());
     FORK(t_shift_after());
     FORK(t_lfo_again());
+    FORK(t_mix());
     FORK(t_save());
     printf("the wheels: %s\n", fails ? "FAILED" : "ok");
     return fails != 0;
