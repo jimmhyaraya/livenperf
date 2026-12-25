@@ -57,7 +57,12 @@
  * so that a repeated note (line 2's fade starting over), a turned value or a voice taken back goes on from there. */
 #include "je_cz1_tables.h"
 #ifndef JE_HOT
-#define JE_HOT                                  /* the host's: where a voice's loop goes (fast memory) */
+#define JE_HOT                                  /* the host's: where a voice's loop goes (fast memory) .. */
+#define JE_FAR(f) f                             /* .. and a call from there to a function that stays in the flash */
+#endif
+#ifndef JE_CLAMP
+#define JE_CLAMP
+static inline __attribute__((always_inline)) int32_t je_clamp(int32_t v, int32_t lo, int32_t hi) { return v < lo ? lo : v > hi ? hi : v; }   /* (never a call: JE_HOT) */
 #endif
 
 /* CZ_FULL 1 (the host's; 0: none of this): the instrument complete, in the sounds that ask for it (CZ_ISFULL(p)); the
@@ -94,7 +99,7 @@ _Static_assert(sizeof(cz_tone_t) == CZ_TONE_LEN, "a CZ tone's envelopes: 128 byt
 static cz_tone_t cz_tone[NTRK] CZ_POOL;      /* the tracks' */
 static inline uint32_t cz_line_of(const int16_t *p, uint32_t i)      /* the i-th line heard: 0 line 1, 1 line 2 */
 {
-    int32_t s = clamp(p[CF_SEL], 0, 3);
+    int32_t s = je_clamp(p[CF_SEL], 0, 3);
     return s == 1 || (s == 2 && i) ? 1u : 0u;
 }
 #endif
@@ -283,7 +288,7 @@ static inline int32_t cz_xexp(int32_t x) { return cz_exp((((x >> 7) * 13417) >> 
 static inline const cz_mix_t *cz_mx(track_t *t, const cz_vst_t *z) { return z->mx ? &CZ_MEM(t)->mix[(z->mx - 1u) & 1u] : 0; }
 /* TONE MIX on in values p: its LEVEL 1..9, else 0 */
 static inline int32_t cz_mix_lv(const int16_t *p) { return CZ_ISFULL(p) && p[CF_MIX] > 0 && p[CF_MIXL] > 0 && p[CF_MIXL] < 10 ? p[CF_MIXL] : 0; }
-static inline uint32_t cz_nlines(const int16_t *p) { return clamp(p[CF_SEL], 0, 3) > 1 ? 2u : 1u; }
+static inline uint32_t cz_nlines(const int16_t *p) { return je_clamp(p[CF_SEL], 0, 3) > 1 ? 2u : 1u; }
 static inline int cz_full_on(track_t *t)
 {
     const cz_tone_t *q = CZ_TONE(t);
@@ -690,9 +695,9 @@ static JE_HOT void cz_lines(const cz_blk_t *b, voice_t *v, int32_t *buf, uint32_
  * of it is crossfaded over a block (the wave pads, RING / NOISE, DETUNE crossing 0) */
 static inline int32_t cz_sig(const int16_t *p)
 {
-    int32_t mode = clamp(p[CZ_LINE], 0, 2), l2w = clamp(p[CZ_L2W], 0, 8);
+    int32_t mode = je_clamp(p[CZ_LINE], 0, 2), l2w = je_clamp(p[CZ_L2W], 0, 8);
     int32_t two = (p[CZ_DTN] != 0 || mode || l2w || p[CZ_L2P] != 0) && p[CZ_L2L] > 0;
-    return 1 + (p[CZ_W1] & 7) + ((clamp(p[CZ_W2], 0, 8) & 15) << 3) + (mode << 7) + (two << 9) + (l2w << 10);
+    return 1 + (p[CZ_W1] & 7) + ((je_clamp(p[CZ_W2], 0, 8) & 15) << 3) + (mode << 7) + (two << 9) + (l2w << 10);
 }
 static inline uint32_t cz_tf(uint32_t w) { return w > 5u ? 5u : w; }     /* RSAW RTRI RTRP: the resonance function */
 static inline uint32_t cz_win(uint32_t w1, uint32_t w2)                  /* the pair's window: the resonant one's */
@@ -723,22 +728,22 @@ static JE_HOT void cz_cfg(cz_blk_t *b, int32_t sg, int legacy)
 #if CZ_FULL
 /* a complete tone's: 1 + the waves of the first line heard (3 + 4 bits), of the second (3 + 4), RING / NOISE (2), two lines */
 #define CZ_SGF (1 << 20)
-static int32_t cz_fsig(const int16_t *p)
+static JE_HOT int32_t cz_fsig(const int16_t *p)
 {
     int32_t s = CZ_SGF, two = cz_nlines(p) > 1u;
     uint32_t i;
     for (i = 0; i < 2u; i++) {
         uint32_t l = cz_line_of(p, i);
-        int32_t a = l ? clamp(p[CF_W2A], 1, 8) - 1 : clamp(p[CF_W1A], 0, 7), b = clamp(l ? p[CF_W2B] : p[CF_W1B], 0, 8);
+        int32_t a = l ? je_clamp(p[CF_W2A], 1, 8) - 1 : je_clamp(p[CF_W1A], 0, 7), b = je_clamp(l ? p[CF_W2B] : p[CF_W1B], 0, 8);
         s |= (a | b << 3) << (i * 7u);
     }
-    return 1 + (s | (two ? clamp(p[CZ_LINE], 0, 2) << 14 | 1 << 16 : 0));
+    return 1 + (s | (two ? je_clamp(p[CZ_LINE], 0, 2) << 14 | 1 << 16 : 0));
 }
 static inline int cz_noisy(int32_t sg)                   /* a voice's waves (s[7]): NOISE among them */
 {
     return sg && (((sg - 1) & CZ_SGF ? (sg - 1) >> 14 : (sg - 1) >> 7) & 3) == 2;
 }
-static void cz_fcfg(cz_blk_t *b, int32_t sg)
+static JE_HOT void cz_fcfg(cz_blk_t *b, int32_t sg)
 {
     uint32_t s = (uint32_t)sg - 1u, i;
     for (i = 0; i < 2u; i++, s >>= 7) {
@@ -783,7 +788,7 @@ static inline uint32_t cz_lim(uint32_t inc)
 /* the two lines' levels (Q15 << 5) in a voice at level e, its note's age in blocks */
 static JE_HOT void cz_levels(const int16_t *p, int32_t e, int32_t age, int32_t *a)
 {
-    int32_t l1 = clamp(p[CZ_L1L], 0, 127), l2 = clamp(p[CZ_L2L], 0, 127);
+    int32_t l1 = je_clamp(p[CZ_L1L], 0, 127), l2 = je_clamp(p[CZ_L2L], 0, 127);
     a[0] = ((e * (l1 + (l1 >> 6))) >> 7) << 5;
     if (p[CZ_L2T] < 127) {                                   /* line 2's own fade: 40 dB in its time, from the note-on */
         int32_t st = (int32_t)(((uint32_t)ENV_EXP[p[CZ_L2T] & 127] * 23637u) >> 14) + 1;
@@ -820,7 +825,7 @@ static JE_HOT void cz_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, c
 #endif
     cz_blk_t b;
     int32_t buf[CTL];
-    int32_t sg = cz_sig(p), old = v->s[7], fold = clamp(p[CZ_FOLD], 0, 127) << 8, sub = clamp(p[CZ_SUB], 0, 127) << 8;
+    int32_t sg = cz_sig(p), old = v->s[7], fold = je_clamp(p[CZ_FOLD], 0, 127) << 8, sub = je_clamp(p[CZ_SUB], 0, 127) << 8;
     int32_t legacy, age = v->s[3] & CZ_AGE, depth, dq1, pe = 0, fine = m->fine, p16, det;
     int32_t a1[2], d1[2], xd[2] = {0, 0}, cut, fold0, sub0;
 #if JE_OLD_LAW
@@ -850,8 +855,8 @@ static JE_HOT void cz_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, c
     z->sub = sub, z->fold = fold;                            /* (SUB and FOLD at the knobs, always) */
 #endif
     sub0 = z->sub, fold0 = z->fold;
-    z->sub = sub = sub0 + clamp(sub - sub0, -CZ_SWG, CZ_SWG);
-    z->fold = fold = fold0 + clamp(fold - fold0, -CZ_SWG, CZ_SWG);
+    z->sub = sub = sub0 + je_clamp(sub - sub0, -CZ_SWG, CZ_SWG);
+    z->fold = fold = fold0 + je_clamp(fold - fold0, -CZ_SWG, CZ_SWG);
     legacy = fold > 0 || sub > 0 || fold0 > 0 || sub0 > 0;
     cut = !legacy && (v->stage == 4u || !v->active || CZ_FADING(t));
     /* the pitch: the envelope's rise above the note (1/256 semitone), falling to it over its time */
@@ -861,7 +866,7 @@ static JE_HOT void cz_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, c
     else
 #endif
     if (p[CZ_PA] > 0) {
-        int32_t a = clamp(p[CZ_PA], 0, 127), fr;
+        int32_t a = je_clamp(p[CZ_PA], 0, 127), fr;
         uint32_t st = ENV_LIN[p[CZ_PT] & 127];
         a = a <= 64 ? a * 16 : (64 + (a - 64) * 16) * 16;    /* to 4 semitones in 1/16s, then in semitones */
         fr = (uint32_t)age >= (1u << 24) / st + 1u ? 0 : (1 << 24) - (int32_t)((uint32_t)age * st);
@@ -871,33 +876,33 @@ static JE_HOT void cz_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, c
     inc = m->inc;
     if (pe || mp != m->pitch16) {
         fine += ((pe & 15) * 15) >> 4;
-        inc = pitch_inc((uint32_t)clamp(p16, 0, 2047));
+        inc = pitch_inc((uint32_t)je_clamp(p16, 0, 2047));
         if (fine)
             inc += (uint32_t)((int32_t)(inc >> 12) * fine);
     }
-    det = clamp(p[CZ_DTN], 0, 127);
+    det = je_clamp(p[CZ_DTN], 0, 127);
     {
-        int32_t d16 = det * 16 / 100, rem = det * 16 - d16 * 100, q = p16 + clamp(p[CZ_L2P], 0, 48) * 16 + d16;
+        int32_t d16 = det * 16 / 100, rem = det * 16 - d16 * 100, q = p16 + je_clamp(p[CZ_L2P], 0, 48) * 16 + d16;
         int32_t f2 = rem * 2367 / 16000 + fine;
-        inc2 = pitch_inc((uint32_t)clamp(q, 0, 2047));
+        inc2 = pitch_inc((uint32_t)je_clamp(q, 0, 2047));
         inc2 += (uint32_t)((int32_t)(inc2 >> 12) * f2);
         b.inc_n = inc2;
         if (p[CZ_LINE] == 2 || (old && ((old - 1) >> 7 & 3) == 2)) {                        /* (NOISE, or it was) */
-            b.inc_n = pitch_inc((uint32_t)clamp(q + 32 * 16, 0, 2047));
+            b.inc_n = pitch_inc((uint32_t)je_clamp(q + 32 * 16, 0, 2047));
             b.inc_n += (uint32_t)((int32_t)(b.inc_n >> 12) * f2);
         }
     }
 #if CZ_FULL
     if (full) {                                              /* the second line heard: its own envelope, DETUNE */
-        int32_t d = (clamp(p[CF_OCT], 0, 3) * 12 + clamp(p[CF_NOTE], 0, 11)) * 256 + clamp(p[CF_FINE], 0, 60) * 256 / 60, q, f2;
+        int32_t d = (je_clamp(p[CF_OCT], 0, 3) * 12 + je_clamp(p[CF_NOTE], 0, 11)) * 256 + je_clamp(p[CF_FINE], 0, 60) * 256 / 60, q, f2;
         d = cz_epitch(z->ev[3u * lb + CZE_DCO]) + (p[CF_NEG] ? -d : d);
         q = mp + (d >> 4);
         f2 = m->fine + (((d & 15) * 15) >> 4);
-        inc2 = pitch_inc((uint32_t)clamp(q, 0, 2047));
+        inc2 = pitch_inc((uint32_t)je_clamp(q, 0, 2047));
         inc2 += (uint32_t)((int32_t)(inc2 >> 12) * f2);
         b.inc_n = inc2;
         if (p[CZ_LINE] == 2 || ((old - 1) >> 14 & 3) == 2) {
-            b.inc_n = pitch_inc((uint32_t)clamp(q + 32 * 16, 0, 2047));
+            b.inc_n = pitch_inc((uint32_t)je_clamp(q + 32 * 16, 0, 2047));
             b.inc_n += (uint32_t)((int32_t)(b.inc_n >> 12) * f2);
         }
     }
@@ -910,22 +915,22 @@ static JE_HOT void cz_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, c
     b.inc_n >>= 1;
     /* DCW: the knob (gliding), the envelope by ENV, the LFO / the matrix (cutoff, shape), key follow; then a line
      * from the last block's to this one's */
-    v->s[2] += clamp((p[CZ_DCW] << 8) - v->s[2], -CZ_SWG, CZ_SWG);
+    v->s[2] += je_clamp((p[CZ_DCW] << 8) - v->s[2], -CZ_SWG, CZ_SWG);
     depth = v->s[2] + m->cutoff + (m->shape - (64 << 8)) + mulq15(v->s[1] >> 9, p[CZ_ENV] * 256);
-    depth = clamp(depth, 0, 127 << 8);
+    depth = je_clamp(depth, 0, 127 << 8);
     if (p[CZ_KFW] > 0)
-        depth -= (depth * ((CZ_KFW_AMT[clamp(p[CZ_KFW], 0, 9)] * clamp(m->pitch16 - 36 * 16, 0, 1024)) >> 10)) >> 8;
+        depth -= (depth * ((CZ_KFW_AMT[je_clamp(p[CZ_KFW], 0, 9)] * je_clamp(m->pitch16 - 36 * 16, 0, 1024)) >> 10)) >> 8;
     dq1 = depth << 11;                                       /* 127 << 8 -> 1016 << 16 */
-    d1[0] = clamp(p[CZ_L1D], 0, 127);                        /* each line's share of it (127: all) */
-    d1[1] = clamp(p[CZ_L2D], 0, 127);
+    d1[0] = je_clamp(p[CZ_L1D], 0, 127);                        /* each line's share of it (127: all) */
+    d1[1] = je_clamp(p[CZ_L2D], 0, 127);
     d1[0] = (dq1 >> 7) * (d1[0] + (d1[0] >> 6));
     d1[1] = (dq1 >> 7) * (d1[1] + (d1[1] >> 6));
 #if CZ_FULL
     if (full)                                                /* each line's own envelope and key follow; the LFO's, the */
         for (i = 0; i < 2u; i++) {                           /* matrix's added */
             uint32_t l = i ? lb : la;
-            depth = clamp((z->ev[3u * l + CZE_DCW] >> 8) + m->cutoff + (m->shape - (64 << 8)), 0, 127 << 8);
-            depth -= (depth * ((CZ_KFW_AMT[clamp(p[CF_KFW(l)], 0, 9)] * clamp(mp - 36 * 16, 0, 1024)) >> 10)) >> 8;
+            depth = je_clamp((z->ev[3u * l + CZE_DCW] >> 8) + m->cutoff + (m->shape - (64 << 8)), 0, 127 << 8);
+            depth -= (depth * ((CZ_KFW_AMT[je_clamp(p[CF_KFW(l)], 0, 9)] * je_clamp(mp - 36 * 16, 0, 1024)) >> 10)) >> 8;
             d1[i] = depth << 11;
         }
 #endif
@@ -996,12 +1001,12 @@ static JE_HOT void cz_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, c
     if (!legacy) {                                           /* the output's AC coupling: y += x - x' - y / 512 */
         int32_t x1 = v->s[4], y = v->s[5];
 #if JE_OLD_LAW                                              /* a cut voice: the host's fade, of the level held (Q15) */
-        int32_t g = cut && z->lv > 0 ? clamp((m->amp0 << 15) / z->lv, 0, 32768) : 32768, gd = 32768;
+        int32_t g = cut && z->lv > 0 ? je_clamp((m->amp0 << 15) / z->lv, 0, 32768) : 32768, gd = 32768;
 #else                                                       /* .. from the last block's; one taken back: up to full */
         int32_t g = z->g, gd = 32768;                       /* again in a block */
 #endif
         if (cut)
-            gd = z->lv > 0 ? clamp((m->amp1 << 15) / z->lv, 0, 32768) : v->active ? 32768 : 0;
+            gd = z->lv > 0 ? je_clamp((m->amp1 << 15) / z->lv, 0, 32768) : v->active ? 32768 : 0;
         z->g = gd;
 #if !JE_OLD_LAW
         cut = (g & gd) != 32768;
@@ -1032,7 +1037,7 @@ static JE_HOT void cz_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, c
         uint32_t ph2 = v->ph[2];
         z->g = 32768;
         for (i = 0; i < n; i++) {
-            int32_t s = clamp(buf[i], -32767, 32767), f = s;
+            int32_t s = je_clamp(buf[i], -32767, 32767), f = s;
             if (folds) {
                 fg += fd, mix += md;
                 f = sine_i((uint32_t)(s * (fg >> 8)) << 7);
@@ -1047,7 +1052,7 @@ static JE_HOT void cz_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, c
                 sg1 += sd;
                 s += mulq15(osc_sine(ph2), sg1 >> 8);
             }
-            s = clamp(s, -65535, 65535);
+            s = je_clamp(s, -65535, 65535);
             out[i] += voice_amp(s, m, i) << 1;
         }
         v->ph[2] = ph2;

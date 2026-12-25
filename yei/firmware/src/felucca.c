@@ -56,15 +56,6 @@
 #endif
 #define FM1_CPU1_USED FELUCCA_CPU2   /* hal/fm1_sys.h: the second core is built in; every reset holds it first (its
                                       * waiting loop is in RAM the ROM and the SPL use at boot) */
-/* the heaviest voices' loops (J-PRO, J-CZ1) in RAM, .hot_text (app.ld): the cores share a 16 KiB cache of the flash, and
- * with both rendering, two copies of these and the mix do not fit in it; where the linker put them moved the load by
- * points. 0: in the flash, as before */
-#ifndef YEI_HOT
-#define YEI_HOT 1
-#endif
-#if FELUCCA_CPU2 && YEI_HOT
-#define JE_HOT __attribute__((section(".hot_text")))
-#endif
 #ifndef FELUCCA_VERSION
 #define FELUCCA_VERSION "v1.6.1" /* shown in the menu, the console and the editor; build.py --release X.Y */
 #endif
@@ -78,6 +69,7 @@
 #include "fm1_sys.h"
 #include "fm1_irq.h"
 #include "fm1_guard.h"
+#include "fm1_hot.h"
 #if FELUCCA_CPU2
 #include "fm1_cpu1.h"
 #define C1_ON() fm1_c1_on                    /* fx.c mix_block: a second core is answering */

@@ -177,6 +177,10 @@ static inline int32_t pro_track(const int16_t *p, int32_t d)
 }
 
 /* mulq16 for a k under 2^16 (these): one 64-bit product, not two and their sum; the same result */
+#ifndef JE_HOT
+#define JE_HOT                                  /* the host's: where a voice's loop goes (fast memory) .. */
+#define JE_FAR(f) f                             /* .. and a call from there to a function that stays in the flash */
+#endif
 static inline __attribute__((always_inline)) int32_t pro_mul(int32_t a, uint32_t k) { return (int32_t)(((int64_t)a * (int32_t)k) >> 16); }
 
 /* one TPT one-pole stage (LIVEnPERF 1.1's ladder) */
@@ -342,9 +346,6 @@ static inline int32_t pro_saw(uint32_t ph, uint32_t inc)
     int32_t s = (int32_t)(ph >> 16) - 32768;
     return ph + inc < inc + inc ? s - blep(ph, inc) : s;
 }
-#ifndef JE_HOT
-#define JE_HOT                                  /* the host's: where a voice's loop goes (fast memory) */
-#endif
 /* the pulse, W wide: two saws (the same to the last bit). Its plain part stays in the loop and the samples beside an edge,
  * a few in a hundred, go out of it: a call at every sample cost the instrument 3 % of its time, both edges' divides
  * inside every loop are 1.4 KB more of code to fetch */
@@ -733,7 +734,7 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     if (nl) {                                           /* white noise, as high as the saw at full */
         uint32_t rng;
         if (!PRO_SPLIT(t))
-            pro_prep(t, v, n);
+            JE_FAR(pro_prep)(t, v, n);
         rng = pro_vrng[(uint32_t)(t - trk) % NTRK][(uint32_t)(v - t->v) % NVOICE];
         for (i = 0; i < n; i++) {
             rng = rng * 1664525u + 1013904223u;

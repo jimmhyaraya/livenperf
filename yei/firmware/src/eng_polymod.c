@@ -74,7 +74,7 @@ static int32_t yei_pro_pmodc(const track_t *t)
     int32_t c0 = a * (4936 - 16 * a) / 30, c1 = (a + 1) * (4936 - 16 * (a + 1)) / 30;
     return c0 + (((c1 - c0) * f) >> 12);
 }
-#define PRO_PMODC(t, p, a) yei_pro_pmodc(t)
+#define PRO_PMODC(t, p, a) JE_FAR(yei_pro_pmodc)(t)
 /* (.. and LO FREQ's rate as the original's knob has it. (0.7.5) Measured on the rev. 2, on the sidebands B leaves around
  * a held note: FREQUENCY 0, 0.53 Hz (Sawtooth Arpeggiator: a saw every 1.9 s); 3, 7.75 Hz (Pulse Width Mod); 4, 12.5 Hz
  * (Random Arpeggiator); 5.5, 25.25 Hz (Sweeping Harmonics): 8.2 semitones a mark from 3 up, and so past 5.5 (not
