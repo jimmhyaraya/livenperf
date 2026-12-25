@@ -402,6 +402,8 @@ static void ypad3(void)
             int d3;
             yload(YG11[g] * 64u + pi);
             pn = jr_pn();
+            if (pn == &YEI_PCZ)                         /* (J-CZ1 complete: its pads are the original's; tests/yei_czpanel_test.c) */
+                break;
             memcpy(p0, t->p, sizeof p0);
             v0 = velo_get(0);
             jr_dirty = 0;
@@ -664,6 +666,7 @@ static void ylim(void)
     yload(0);
 }
 
+#ifndef YEI_RENDER_LIB                                  /* (tests/yei_czpanel_test.c: its helpers alone) */
 int main(int argc, char **argv)
 {
     uint32_t i, c;
@@ -1290,11 +1293,11 @@ int main(int argc, char **argv)
                 nf += !jr_pn()->pad[q].name;
                 ok = ok && (!jr_pn()->pad[q].name || jr_pn()->pad[q].col == jr_pn()->pad[0].col);
             }
-            ok = ok && jr_pn()->pad[2].name && !jr_pn()->pad[15].name && jr_pn()->pad[0].name &&
+            ok = ok && (jr_pn()->pad[2].name || jr_pn() == &YEI_PCZ) && !jr_pn()->pad[15].name && jr_pn()->pad[0].name &&
                  strcmp(jr_pn()->pad[0].name, "KNOBS") && nf == (YG11[g] == YEI_GA ? 2u : YG11[g] == YEI_GP ? 5u :
-                        jr_pn() == &YEI_PB3 || jr_pn() == &YEI_PCOMBO ? 2u : 1u);   /* (0.7.9, JJ: no ROT pad, the wheel) */
+                        jr_pn() == &YEI_PB3 || jr_pn() == &YEI_PCOMBO ? 2u : jr_pn() == &YEI_PCZ ? 4u : 1u);   /* (0.7.9, JJ: no ROT pad, the wheel) */
         }
-        ycheck(ok, "Yei 0.7: pad 16 free in the 11 tables, 1 and 3 the synth's, one colour; free pads: J-106's 14, J-PRO's 4, 5, 14, 15, J-B3's 5, J-FISA's 6");
+        ycheck(ok, "Yei 0.7: pad 16 free in the 11 tables, 1 and 3 the synth's, one colour; free pads: J-106's 14, J-PRO's 4, 5, 14, 15, J-B3's 5, J-FISA's 6, J-CZ1's 3, 4, 12");
         ysetup();
         TSEL->p[P_AMODE] = 0;
         yui_button(B_ARP, 100);
@@ -1439,7 +1442,7 @@ int main(int argc, char **argv)
             }
         }
         ysetup();
-        ycheck(ok && n == 8u, "P-03: RANGE pad lit 10 / 26 / 55 / 100 % on the eight synths that have it");
+        ycheck(ok && n == 7u, "P-03: RANGE pad lit 10 / 26 / 55 / 100 % on the seven synths that have it");
     }
 
     /* YEI-P-04: the faders pick the value up again after the same preset is loaded again (A12 Brass Swell: A11's
@@ -2327,6 +2330,8 @@ int main(int argc, char **argv)
                 int16_t before[P_COUNT], on[P_COUNT];
                 uint32_t b = w ? B_PLAY : B_SEQ, i, diff = 0;
                 yload(G[g] * YEI_GSIZE + 2u);
+                if (!jr_pn()->seq_btn)                  /* (J-CZ1 complete: SEQ is nothing of the original's) */
+                    continue;
                 jr_dirty = 0;
                 memcpy(before, TSEL->p, sizeof before);
                 ybtn_down(b);
@@ -2401,6 +2406,10 @@ int main(int argc, char **argv)
                     snprintf(a, sizeof a, "%.*s", sp ? (int)(sp - s) : (int)strlen(s), s);
                 w[p][0] = jr_wave(0, -99, a) ? 17 : text_w(fo, a);
                 w[p][1] = sp ? text_w(fo, sp + 1) : 0;
+                if (pn == &YEI_PCZ && w[p][0] <= 34) {  /* (its page of drawn names: jr_lab_row moves them aside; the most
+                                                         * they are moved, and that the row holds: tests/yei_czpanel_test.c) */
+                    continue;
+                }
                 for (ln = 0; ln < 2u; ln++)
                     if (w[p][ln] > 32 || (p % 8u && (w[p][ln] + w[p - 1u][ln] + 1) / 2 > 28)) {
                         if (fo == &AF_M) {              /* (not a size up: the page draws this synth's in AF_S) */
@@ -2437,7 +2446,7 @@ int main(int argc, char **argv)
             yshot(N[g]);
             {   /* a pad pressed: the page drawn again (its LED changed) */
                 static uint16_t s0[240 * 240];
-                uint32_t q = g == 0u ? 4u : pn == &YEI_PFIVE ? 0u : 3u;   /* (SAW / PM FREQ A / VIB ON / I SAW / SAW) */
+                uint32_t q = g == 0u || pn == &YEI_PCZ ? 4u : pn == &YEI_PFIVE ? 0u : 3u;   /* (SAW / PM FREQ A / VIB ON / I SAW / SAW) */
                 memcpy(s0, host_screen, sizeof s0);
                 jr_pad(q);
                 ui_draw();
@@ -2719,3 +2728,4 @@ int main(int argc, char **argv)
     printf("yei: %s\n", yfail ? "FAILED" : "all ok");
     return yfail;
 }
+#endif

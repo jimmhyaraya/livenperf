@@ -94,6 +94,18 @@ typedef struct yei_panel {
     /* (0.7, JJ) optional: the knob pages as eight round knobs, four over four, each with its value inside and this name
      * under it (a word of up to ~58 px of AF_M; 0: an empty knob), its sections' names over them; 0: the bars */
     const char *const (*kdial)[8];   /* (QA Y70-08) an own knob's parameter for MIDI LEARN (P_COUNT: none) */
+    /* (J-CZ1 complete) optional, 0 = none:
+     * pgname  knob page pg's name as it stands now (the envelope chosen: "DCW 1"); a section named "\1 ENV STEP" has it too */
+    const char *(*pgname)(uint32_t pg);
+    /* kicon   a knob's value drawn inside it instead of written (a wave, as the original's panel has it): points x y, pairs
+     *         round the knob's centre, ended by YEI_ICON_END; 0: the text */
+    const int8_t *(*kicon)(const track_t *t, uint32_t param);
+    /* adsr    a sound whose volume is not the host's ADSR: fader i (0 A .. 3 R): v 0..127 sets it, v < 0 reads; what it is
+     *         now, -1: the host's */
+    int32_t (*adsr)(track_t *t, uint32_t i, int32_t v);
+    /* curve   a drawing in the place of the lower row's last three knobs (x 60 .. 239, y 94 .. 153 of the centre; dx: the
+     *         canvas's left edge): draw 0: only what it shows, as a number (0: none on this page) */
+    uint32_t (*curve)(int32_t dx, int draw);
 } yei_panel_t;
 extern const yei_panel_t YEI_P106, YEI_PMONO, YEI_PFIVE, YEI_PCOMBO, YEI_P80, YEI_PCZ, YEI_PB3, YEI_PBEAT, YEI_PJ8, YEI_PDX7, YEI_POBX;   /* yei_panels_*.c */
 const yei_panel_t *yei_panel_for(uint8_t engi);   /* 0 = not a Yei synth */
@@ -107,7 +119,11 @@ const yei_panel_t *yei_panel_for(uint8_t engi);   /* 0 = not a Yei synth */
 #define YEI_K_ENV     0xF5u        /* P_ED_FLT's amount 0.0 .. 10.0; its sign is a pad's (yei_env_flip): "ENV -" */
 #define YEI_K_PWM     0xF6u        /* J-106: the pulse width (P_E1, MAN) or its LFO depth (P_LD_SHP, LFO): pad PWM */
 #define YEI_K_REVTIME 0xF9u        /* the reverb's TIME (G_RSIZE), global; REV TYPE loads its own */
-#define YEI_K_OWN     0xE0u        /* .. 0xEF: a panel's own knobs (its kshow / kturn) */
+#define YEI_K_OWN     0xE0u        /* .. 0xEF: a panel's own knobs (its kshow / kturn); from 0xC0 where 16 are too few */
+#define YEI_K_OWN0    0xC0u
+#define YEI_IS_OWN(id) ((id) >= YEI_K_OWN0 && (id) < YEI_K_OWN + 16u)
+#define YEI_K_BEND    0xDFu        /* (.. one of them) the synth's BEND, not the preset's */
+#define YEI_ICON_END  127
 #define YEI_K_BPM     0xF8u        /* the tempo (G_BPM), global: the arpeggio and the delay */
 #define YEI_K_W2      0xF7u        /* J-MINI (Yei 0.3): OSC 2's wave alone (P_E1's bits 0-1, eng_ladder.c WAV2: SAW TRI SQR
                                     * PLS), its interval (the bits above: pads 9..11) kept */
