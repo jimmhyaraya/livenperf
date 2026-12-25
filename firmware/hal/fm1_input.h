@@ -136,10 +136,19 @@ static void fm1__sr_latch(void)                 /* the outputs change here only 
     FM1_PR(FM1_PA, FM1_OUT) |= 1u << 1;
     FM1_PR(FM1_PA, FM1_OUT) &= ~(1u << 1);
 }
+static uint32_t fm1__sr_w;                       /* (LIVEnPERF, after felucca-bsp 7b1d4cb) what the 595s hold */
+/* the first bit to shift for the word w: the 595s keep their bits, so one more is the next column on 9 ticks of 11; the
+ * whole word at columns 0 and 2, so a bit lost to noise is back within a frame */
+static uint32_t fm1__sr_from(uint32_t w)
+{
+    uint32_t one = ((fm1__sr_w << 1 | 1u) & 0xFFFFu) == w;
+    fm1__sr_w = w;
+    return one ? 15u : 0u;
+}
 static void fm1__sr_word(uint32_t w)
 {
     uint32_t i;
-    for (i = 0; i < 16u; i++)
+    for (i = fm1__sr_from(w); i < 16u; i++)
         fm1__sr_bit(w, i);
     fm1__sr_latch();
 }
@@ -320,7 +329,7 @@ static void fm1_input_tick(void)
     if (tmax) {
         uint32_t t0 = fm1_ticks(), cur = lit | a | (tb ? b : 0u), on, d;
         fm1__led_lines(cur);                       /* (the 595 still drives column p) */
-        for (i = 0; i < 16u || cur; i++) {         /* the shift; then wait if the pulse is longer */
+        for (i = fm1__sr_from(w); i < 16u || cur; i++) {   /* the shift; then wait if the pulse is longer */
             if (i < 16u)
                 fm1__sr_bit(w, i);
             d = fm1_ticks() - t0;
