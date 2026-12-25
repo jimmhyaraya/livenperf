@@ -255,6 +255,72 @@ static int32_t dly_fb_last = -1, dly_mix_last;
  * over the block (rev_g_last, rev_k_last, cho_d_last; -1: none yet). At rest: the same */
 static int32_t rev_g_last = -1, rev_k_last, cho_d_last;
 
+/* LIVEnPERF (CPU, FXR): a bus nothing is sent to and whose tail is over costs nothing, the same samples. "Over" is not
+ * "at 0": the sums round down, so what a reverb or a delay leaves after a sound is a small constant in each line (-1 to
+ * -50, for ever: the DC blocker takes it out), never 0. At rest is then: nothing coming in, every cell of the lines the same, and
+ * one step of the loop giving back what it had, so any number of steps does. Its return is that constant and its lines are left
+ * as they are. Counted on what the loop wrote (fxr_rev_ran, fxr_dly_ran; the first cell that differs ends the look: nothing to
+ * pay while a tail rings), and looked at again every block: a send, SIZE, DARK, REPEAT, TONE, LEVEL, TIME, a THROW or
+ * FREEZE wakes it at that block, from the state it would have had. The chorus has no loop: its line is what it was given */
+static struct {
+    uint32_t cho, dly, rev;                             /* samples: given 0 (chorus), written the same (delay, reverb) */
+    int32_t d, c[4];                                    /* what the delay's cells and each reverb line's hold */
+} fxr;
+#define FXR_REV 2791u                                   /* the longest line */
+static uint32_t fx_none(const int32_t *in, uint32_t n)  /* 1: nothing sent */
+{
+    uint32_t i;
+    for (i = 0; i < n && !in[i]; i++)
+        ;
+    return i >= n;
+}
+/* one step of the four lines at rest gives back what they hold (g, lpk: this block's gain and damping, not moving) */
+static uint32_t fxr_rev_still(int32_t g, int32_t lpk)
+{
+    const int32_t *c = fxr.c, *lp = fx.line_lp;
+    int32_t s0 = c[0] + c[1], d0 = c[0] - c[1], s1 = c[2] + c[3], d1 = c[2] - c[3], m[4], k;
+    m[0] = (s0 + s1) >> 1, m[1] = (d0 + d1) >> 1, m[2] = (s0 - s1) >> 1, m[3] = (d0 - d1) >> 1;
+    for (k = 0; k < 4; k++)
+        if (mulq15(clamp(m[k] - lp[k], -65535, 65535), lpk) || mulq15(lp[k], g) != c[k])
+            return 0;
+    return 1;
+}
+/* after a block the reverb's loop ran: did it write what its lines held? The diffusers hold -1 or 0 when they give 0 on
+ * nothing (v = b >> 1, b - (v >> 1)) */
+static void fxr_rev_ran(uint32_t n)
+{
+    static const uint16_t len[4] = {1559 + REV_MOD + 2, 1931, 2389, 2791};   /* (REV_LINE, line 0 with its modulation) */
+    const int16_t *c = rev_line;
+    uint32_t k, i, j, same = 1;
+    for (k = 0; k < 4u && same; c += len[k++])
+        for (i = 0, j = fx.line_i[k]; i < n; i++) {
+            j = j ? j - 1u : len[k] - 1u;
+            if (c[j] != fxr.c[k]) {
+                fxr.c[k] = c[j];
+                same = 0;
+                break;
+            }
+        }
+    for (k = 0, c = rev_ap; k < 2u && same; c += REV_AP[k++])
+        for (i = 0, j = fx.ap_i[k]; i < n && same; i++) {
+            j = j ? j - 1u : REV_AP[k] - 1u;
+            same = (uint32_t)(c[j] + 1) <= 1u;
+        }
+    fxr.rev = same ? (fxr.rev < FXR_REV ? fxr.rev + n : fxr.rev) : 0u;
+}
+static void fxr_dly_ran(uint32_t n)                     /* the same for the delay's line */
+{
+    uint32_t i, same = 1;
+    for (i = 1; same && i <= n; i++) {
+        int32_t v = dly_buf[(fx.dly_w - i) & (DLY_LEN - 1u)];
+        if (v != fxr.d) {
+            fxr.d = v;
+            same = 0;
+        }
+    }
+    fxr.dly = same ? (fxr.dly < DLY_LEN ? fxr.dly + n : fxr.dly) : 0u;
+}
+
 /* process the three buses for one block; sends in, wet out (stereo). The LFOs (chorus, reverb line)
  * are computed per block and ramped: no sine per sample */
 #define HALF0(v) ((v) >= 0 ? (v) >> 1 : -(-(v) >> 1))   /* v / 2 towards zero */
@@ -309,90 +375,128 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
         ma = (REV_MOD << 8) + ((m0 * REV_MOD) >> 7), mb = (REV_MOD << 8) + ((m1 * REV_MOD) >> 7);
         dca = (ca1 - ca0) >> CTL_LOG2, dcb = (cb1 - cb0) >> CTL_LOG2;
     }
-    for (i = 0; i < n; i++) {
-        int32_t yl, yr, x, a, o0, o1, o2, o3;
-        /* chorus: two modulated short delays, 5..15 ms, the LFO half a turn apart: left and right move apart */
-        cho_buf[fx.cho_w & (CHO_LEN - 1u)] = (int16_t)clamp(cho_in[i] >> 1, -32768, 32767);
-        {
-            int32_t r0 = ca0 + dca * (int32_t)i, r1 = cb0 + dcb * (int32_t)i;
-            uint32_t i0 = (uint32_t)r0 >> 8, i1 = (uint32_t)r1 >> 8;
-            int32_t c0 = cho_buf[(fx.cho_w - i0) & (CHO_LEN - 1u)], c1 = cho_buf[(fx.cho_w - i0 - 1u) & (CHO_LEN - 1u)];
-            int32_t d0 = cho_buf[(fx.cho_w - i1) & (CHO_LEN - 1u)], d1 = cho_buf[(fx.cho_w - i1 - 1u) & (CHO_LEN - 1u)];
-            yl = (c0 + (((c1 - c0) * (r0 & 255)) >> 8)) << 1;
-            yr = (d0 + (((d1 - d0) * (r1 & 255)) >> 8)) << 1;
+    /* what each bus gets this block, and whether it stays at rest (LIVEnPERF: FXR, above) */
+    {
+        uint32_t cn = fx_none(cho_in, n), dn = fx_none(dly_in, n), rn = fx_none(rev_in, n);
+        rn = rn && !rev_frz && !frz_in && !(dgq | dkq);
+        dn = dn && !dly_xf && !(dfb | ddm);
+        /* ---- reverb: two diffusers, then the four lines (first: it writes the returns, the others add to them) */
+        if (rn && fxr.rev >= FXR_REV && fxr_rev_still(g, lpk)) {
+            const int32_t *c = fxr.c;
+            int32_t rl = c[0] + c[2], rr = c[1] - c[3];
+            for (i = 0; i < n; i++) {
+                wet_l[i] = rev_l[i] = rl;
+                wet_r[i] = rev_r[i] = rr;
+            }
+            for (k = 0; k < 4u; k++)
+                if ((fx.line_i[k] = (uint16_t)(fx.line_i[k] + n)) >= (k ? REV_LINE[k] : L0))
+                    fx.line_i[k] = (uint16_t)(fx.line_i[k] - (k ? REV_LINE[k] : L0));
+            for (k = 0; k < 2u; k++)
+                if ((fx.ap_i[k] = (uint16_t)(fx.ap_i[k] + n)) >= REV_AP[k])
+                    fx.ap_i[k] = (uint16_t)(fx.ap_i[k] - REV_AP[k]);
+        } else {
+            for (i = 0; i < n; i++) {
+                int32_t a, o0, o1, o2, o3;
+                a = mulq15(clamp(rev_in[i], -165000, 165000), 13000);   /* (LIVEnPERF 2.4: 32 bits; past it the sign turned) */
+                {
+                    int16_t *c = rev_ap;
+                    for (k = 0; k < 2u; k++) {
+                        int32_t b = c[fx.ap_i[k]], v = a + (b >> 1);
+                        c[fx.ap_i[k]] = (int16_t)clamp(v, -32768, 32767);
+                        a = b - (v >> 1);
+                        if (++fx.ap_i[k] >= REV_AP[k])
+                            fx.ap_i[k] = 0;
+                        c += REV_AP[k];
+                    }
+                }
+                {
+                    int16_t *c = rev_line;
+                    int32_t s0, s1, d0, d1, r = ma + (((mb - ma) * (int32_t)i) >> CTL_LOG2);   /* (between the two: never below 0) */
+                    uint32_t ri = fx.line_i[0] + ((uint32_t)r >> 8), rj;
+                    if (ri >= L0)                                   /* (the oldest sample is at line_i: reading */
+                        ri -= L0;                                   /* past it shortens line 0 by 0..2 REV_MOD) */
+                    rj = ri + 1u >= L0 ? 0u : ri + 1u;
+                    o0 = c[ri] + (((c[rj] - c[ri]) * (r & 255) + frnd) >> 8);
+                    o1 = c[B1 + fx.line_i[1]];
+                    o2 = c[B2 + fx.line_i[2]];
+                    o3 = c[B3 + fx.line_i[3]];
+                    s0 = o0 + o1, d0 = o0 - o1, s1 = o2 + o3, d1 = o2 - o3;   /* Hadamard / 2: each feeds all four */
+                    if (!frnd) {
+                        lpk = kq >> CTL_LOG2, g = gq >> CTL_LOG2;   /* (LIVEnPERF 2.2: SIZE and DAMP ramped) */
+                                                                /* (LIVEnPERF 2.4: clamped, 32 bits: full lines turned the sign) */
+                        fx.line_lp[0] += mulq15(clamp(((s0 + s1) >> 1) - fx.line_lp[0], -65535, 65535), lpk);
+                        fx.line_lp[1] += mulq15(clamp(((d0 + d1) >> 1) - fx.line_lp[1], -65535, 65535), lpk);
+                        fx.line_lp[2] += mulq15(clamp(((s0 - s1) >> 1) - fx.line_lp[2], -65535, 65535), lpk);
+                        fx.line_lp[3] += mulq15(clamp(((d0 - d1) >> 1) - fx.line_lp[3], -65535, 65535), lpk);
+                        c[fx.line_i[0]] = (int16_t)clamp(mulq15(fx.line_lp[0], g) + a, -32768, 32767);
+                        c[B1 + fx.line_i[1]] = (int16_t)clamp(mulq15(fx.line_lp[1], g) - a, -32768, 32767);
+                        c[B2 + fx.line_i[2]] = (int16_t)clamp(mulq15(fx.line_lp[2], g) + a, -32768, 32767);
+                        c[B3 + fx.line_i[3]] = (int16_t)clamp(mulq15(fx.line_lp[3], g) - a, -32768, 32767);
+                    } else {                                    /* FREEZE: a loop gain of exactly 1, so no rounding that
+                                                                 * leans one way (a DC that would grow while held): the
+                                                                 * halves towards zero, no damping or gain multiply */
+                        fx.line_lp[0] = HALF0(s0 + s1), fx.line_lp[1] = HALF0(d0 + d1);
+                        fx.line_lp[2] = HALF0(s0 - s1), fx.line_lp[3] = HALF0(d0 - d1);
+                        c[fx.line_i[0]] = (int16_t)clamp(fx.line_lp[0] + a, -32768, 32767);
+                        c[B1 + fx.line_i[1]] = (int16_t)clamp(fx.line_lp[1] - a, -32768, 32767);
+                        c[B2 + fx.line_i[2]] = (int16_t)clamp(fx.line_lp[2] + a, -32768, 32767);
+                        c[B3 + fx.line_i[3]] = (int16_t)clamp(fx.line_lp[3] - a, -32768, 32767);
+                    }
+                    gq += dgq, kq += dkq;
+                    if (++fx.line_i[0] >= L0) fx.line_i[0] = 0;
+                    if (++fx.line_i[1] >= REV_LINE[1]) fx.line_i[1] = 0;
+                    if (++fx.line_i[2] >= REV_LINE[2]) fx.line_i[2] = 0;
+                    if (++fx.line_i[3] >= REV_LINE[3]) fx.line_i[3] = 0;
+                }
+                wet_l[i] = rev_l[i] = o0 + o2;
+                wet_r[i] = rev_r[i] = o1 - o3;
+            }
+            fxr_rev_ran(n);
         }
-        fx.cho_w++;
-        /* delay with a low-passed feedback (in the middle) */
-        x = dly_buf[(fx.dly_w - dl) & (DLY_LEN - 1u)];
-        if (dly_xf) {                                   /* (LIVEnPERF 2.0: the old read fading out) */
-            int32_t xo = dly_buf[(fx.dly_w - dly_old) & (DLY_LEN - 1u)];
-            dly_xf--;
-            x += ((xo - x) * (int32_t)dly_xf) >> DLY_XF_LOG2;
-        }
-        fx.dly_lp += mulq15(x - fx.dly_lp, col);
-        dly_buf[fx.dly_w & (DLY_LEN - 1u)] =
-            (int16_t)clamp((dly_in[i] >> 1) + mulq15(fx.dly_lp, fbr >> CTL_LOG2), -32768, 32767);
-        fx.dly_w++;
-        x = mulq15(x << 1, dmr >> CTL_LOG2);
-        fbr += dfb, dmr += ddm;
-        yl += x;
-        yr += x;
-        /* reverb: two diffusers, then the four lines */
-        a = mulq15(clamp(rev_in[i], -165000, 165000), 13000);   /* (LIVEnPERF 2.4: 32 bits; past it the sign turned) */
-        {
-            int16_t *c = rev_ap;
-            for (k = 0; k < 2u; k++) {
-                int32_t b = c[fx.ap_i[k]], v = a + (b >> 1);
-                c[fx.ap_i[k]] = (int16_t)clamp(v, -32768, 32767);
-                a = b - (v >> 1);
-                if (++fx.ap_i[k] >= REV_AP[k])
-                    fx.ap_i[k] = 0;
-                c += REV_AP[k];
+        /* ---- chorus: two modulated short delays, 5..15 ms, the LFO half a turn apart: left and right move apart */
+        if (cn && fxr.cho >= CHO_LEN) {
+            fx.cho_w += n;                              /* (its line all 0: nothing out) */
+        } else {
+            fxr.cho = cn ? fxr.cho + n : 0u;
+            for (i = 0; i < n; i++) {
+                cho_buf[fx.cho_w & (CHO_LEN - 1u)] = (int16_t)clamp(cho_in[i] >> 1, -32768, 32767);
+                {
+                    int32_t r0 = ca0 + dca * (int32_t)i, r1 = cb0 + dcb * (int32_t)i;
+                    uint32_t i0 = (uint32_t)r0 >> 8, i1 = (uint32_t)r1 >> 8;
+                    int32_t c0 = cho_buf[(fx.cho_w - i0) & (CHO_LEN - 1u)], c1 = cho_buf[(fx.cho_w - i0 - 1u) & (CHO_LEN - 1u)];
+                    int32_t d0 = cho_buf[(fx.cho_w - i1) & (CHO_LEN - 1u)], d1 = cho_buf[(fx.cho_w - i1 - 1u) & (CHO_LEN - 1u)];
+                    wet_l[i] += (c0 + (((c1 - c0) * (r0 & 255)) >> 8)) << 1;
+                    wet_r[i] += (d0 + (((d1 - d0) * (r1 & 255)) >> 8)) << 1;
+                }
+                fx.cho_w++;
             }
         }
-        {
-            int16_t *c = rev_line;
-            int32_t s0, s1, d0, d1, r = ma + (((mb - ma) * (int32_t)i) >> CTL_LOG2);   /* (between the two: never below 0) */
-            uint32_t ri = fx.line_i[0] + ((uint32_t)r >> 8), rj;
-            if (ri >= L0)                                   /* (the oldest sample is at line_i: reading */
-                ri -= L0;                                   /* past it shortens line 0 by 0..2 REV_MOD) */
-            rj = ri + 1u >= L0 ? 0u : ri + 1u;
-            o0 = c[ri] + (((c[rj] - c[ri]) * (r & 255) + frnd) >> 8);
-            o1 = c[B1 + fx.line_i[1]];
-            o2 = c[B2 + fx.line_i[2]];
-            o3 = c[B3 + fx.line_i[3]];
-            s0 = o0 + o1, d0 = o0 - o1, s1 = o2 + o3, d1 = o2 - o3;   /* Hadamard / 2: each feeds all four */
-            if (!frnd) {
-                lpk = kq >> CTL_LOG2, g = gq >> CTL_LOG2;   /* (LIVEnPERF 2.2: SIZE and DAMP ramped) */
-                                                        /* (LIVEnPERF 2.4: clamped, 32 bits: full lines turned the sign) */
-                fx.line_lp[0] += mulq15(clamp(((s0 + s1) >> 1) - fx.line_lp[0], -65535, 65535), lpk);
-                fx.line_lp[1] += mulq15(clamp(((d0 + d1) >> 1) - fx.line_lp[1], -65535, 65535), lpk);
-                fx.line_lp[2] += mulq15(clamp(((s0 - s1) >> 1) - fx.line_lp[2], -65535, 65535), lpk);
-                fx.line_lp[3] += mulq15(clamp(((d0 - d1) >> 1) - fx.line_lp[3], -65535, 65535), lpk);
-                c[fx.line_i[0]] = (int16_t)clamp(mulq15(fx.line_lp[0], g) + a, -32768, 32767);
-                c[B1 + fx.line_i[1]] = (int16_t)clamp(mulq15(fx.line_lp[1], g) - a, -32768, 32767);
-                c[B2 + fx.line_i[2]] = (int16_t)clamp(mulq15(fx.line_lp[2], g) + a, -32768, 32767);
-                c[B3 + fx.line_i[3]] = (int16_t)clamp(mulq15(fx.line_lp[3], g) - a, -32768, 32767);
-            } else {                                    /* FREEZE: a loop gain of exactly 1, so no rounding that
-                                                         * leans one way (a DC that would grow while held): the
-                                                         * halves towards zero, no damping or gain multiply */
-                fx.line_lp[0] = HALF0(s0 + s1), fx.line_lp[1] = HALF0(d0 + d1);
-                fx.line_lp[2] = HALF0(s0 - s1), fx.line_lp[3] = HALF0(d0 - d1);
-                c[fx.line_i[0]] = (int16_t)clamp(fx.line_lp[0] + a, -32768, 32767);
-                c[B1 + fx.line_i[1]] = (int16_t)clamp(fx.line_lp[1] - a, -32768, 32767);
-                c[B2 + fx.line_i[2]] = (int16_t)clamp(fx.line_lp[2] + a, -32768, 32767);
-                c[B3 + fx.line_i[3]] = (int16_t)clamp(fx.line_lp[3] - a, -32768, 32767);
+        /* ---- delay with a low-passed feedback (in the middle) */
+        if (dn && fxr.dly >= DLY_LEN && fx.dly_lp + mulq15(fxr.d - fx.dly_lp, col) == fx.dly_lp &&
+            mulq15(fx.dly_lp, fb) == fxr.d) {
+            fx.dly_w += n;
+            int32_t dc = mulq15(fxr.d * 2, dmix);       /* (0, or the last bit its rounding keeps) */
+            for (i = 0; dc && i < n; i++)
+                wet_l[i] += dc, wet_r[i] += dc;
+        } else {
+            for (i = 0; i < n; i++) {
+                int32_t x = dly_buf[(fx.dly_w - dl) & (DLY_LEN - 1u)];
+                if (dly_xf) {                                   /* (LIVEnPERF 2.0: the old read fading out) */
+                    int32_t xo = dly_buf[(fx.dly_w - dly_old) & (DLY_LEN - 1u)];
+                    dly_xf--;
+                    x += ((xo - x) * (int32_t)dly_xf) >> DLY_XF_LOG2;
+                }
+                fx.dly_lp += mulq15(x - fx.dly_lp, col);
+                dly_buf[fx.dly_w & (DLY_LEN - 1u)] =
+                    (int16_t)clamp((dly_in[i] >> 1) + mulq15(fx.dly_lp, fbr >> CTL_LOG2), -32768, 32767);
+                fx.dly_w++;
+                x = mulq15(x << 1, dmr >> CTL_LOG2);
+                fbr += dfb, dmr += ddm;
+                wet_l[i] += x;
+                wet_r[i] += x;
             }
-            gq += dgq, kq += dkq;
-            if (++fx.line_i[0] >= L0) fx.line_i[0] = 0;
-            if (++fx.line_i[1] >= REV_LINE[1]) fx.line_i[1] = 0;
-            if (++fx.line_i[2] >= REV_LINE[2]) fx.line_i[2] = 0;
-            if (++fx.line_i[3] >= REV_LINE[3]) fx.line_i[3] = 0;
+            fxr_dly_ran(n);
         }
-        wet_l[i] = yl + o0 + o2;
-        wet_r[i] = yr + o1 - o3;
-        rev_l[i] = o0 + o2;
-        rev_r[i] = o1 - o3;
     }
 }
 
