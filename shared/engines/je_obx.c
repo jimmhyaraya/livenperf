@@ -2,13 +2,14 @@
  * Copyright (C) 2026 Jimmhy Araya */
 /* J-OBX, the engine LIVEnPERF and the J Edition share (README.md). Origin: the J Edition's eng_obx.c (0.6.4), written
  * for it from scratch, in fixed point. Inspired by a classic 1980 eight-voice American polysynth: two oscillators a
- * voice (saw, pulse, both, or a triangle with neither; the second synced to the first, its pitch swept by the filter
+ * voice (each a saw or a pulse, always one of them: its voice card has one line an oscillator to choose; the second synced to the first, its pitch swept by the filter
  * envelope), noise, a 2-pole (12 dB) state-variable low-pass, its signature, or a 4-pole (24 dB) one, a filter
  * envelope of its own beside the amplitude's, one LFO to the pitch, the pulse width and the filter, UNISON, and the
  * voices never quite alike: each a little off in pitch and cutoff, and wandering (DRIFT).
  *
  * The values (the host defines each as its parameter's id, before the include):
- *   OBX_WAV1 WAV2  0..3 TRI SAW PLS S+P (bit 0 the saw, bit 1 the pulse; neither: a triangle)
+ *   OBX_WAV1 WAV2  0..3 TRI SAW PLS S+P (bit 0 the saw, bit 1 the pulse). The original has SAW and PLS alone; TRI (neither)
+ *                  and S+P are this engine's, for sounds of before: no pad gives them
  *   OBX_FRQ2       oscillator 2 above oscillator 1, semitones (-24 .. +36); OBX_DET .. and cents (0 .. 60)
  *   OBX_CUT RES    0..127 (neither mode self-oscillates, as the original)
  *   OBX_MIX        0 oscillator 1 alone, 64 both at full level, 127 oscillator 2 alone
