@@ -909,3 +909,4 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
 
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.
+  firmware/src/punch.c punch_process: the idle ring write as one store a sample (CPU; the same values).

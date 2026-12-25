@@ -322,6 +322,15 @@ static void punch_process(int32_t *l, int32_t *r, uint32_t n)
         punch.fg = clamp(punch.fg, 1024, 16384);
     }
     if (punch.cur < 0 && want < 0) {                   /* idle: only the ring */
+        if (!punch.frn && punch.hw == 64) {             /* LIVEnPERF (CPU): at rest punch_rec is one store a sample
+                                                         * (no feedback let go, nothing held to fade from): the same
+                                                         * values, without its tests and its state written 128 times */
+            uint32_t w = punch.w;
+            for (i = 0; i < n; i++, w++)
+                punch_ring[w & (PUNCH_N - 1u)] = (int16_t)clamp((l[i] + r[i]) >> 4, -32768, 32767);
+            punch.w = w;
+            return;
+        }
         for (i = 0; i < n; i++)
             punch_rec((l[i] + r[i]) >> 4, 0), punch.w++;
         return;
