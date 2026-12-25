@@ -1,0 +1,12 @@
+# Known data races of lnp-host under the QA harness in real time (run.sh tsan, QA_REALTIME=1; Auditor 2 M6).
+# Each line has its owner; a race not listed here fails the run. Remove a line when its owner fixes it: run.sh tsan
+# prints "Suppressions used" at the end, so a line nobody uses any more shows by its absence.
+#
+# VIBE FM SDK (third party, vibe_sdk.c af3ca4e): the MIDI-out ring between the flows (mout_push / mout_frames,
+# vibe_sdk.c:841/857 against vibe_wasm_audio 1097/1099). Not ours to change; reported by Auditor 2.
+race:mout_push
+race:vibe_midi_send_sysex
+# Port (targets/vibe, QA L3b): drawing reads the firmware's clock outside the lock (lnp_mt.h): vibe_on_draw reads
+# web_boot_ms after V_MT_LEAVE (livenperf.c), vs_draw -> lnp_home_held reads fm1_ms (lnp_stage.c).
+race:web_boot_ms
+race:lnp_home_held

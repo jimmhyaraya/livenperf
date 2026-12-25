@@ -182,6 +182,7 @@ static void job_preset(const job_t *j)
     track_t *t = &trk[0];
     host_tracks_init();
     host_preset(t, j->e, j->pi);
+    host_example_preset(0, j->e, j->pi, 1);         /* (1.1) its sample set from USR1 */
     phrase(t, 60);
 }
 
@@ -190,6 +191,7 @@ static void job_mode(const job_t *j)            /* arg: the voice mode, ARP off,
     track_t *t = &trk[0];
     host_tracks_init();
     host_preset(t, j->e, j->pi);
+    host_example_preset(0, j->e, j->pi, 1);         /* (1.1) its sample set from USR1 */
     t->p[P_VOICE] = j->arg;
     t->p[P_AMODE] = 0;
     t->p[P_GLIDE] = j->arg == V_MONO || j->arg == V_LEGATO ? 30 : 0;
@@ -205,6 +207,7 @@ static void job_sends(const job_t *j)           /* arg: 0 dry, 1 chorus, 2 delay
     uint32_t i;
     host_tracks_init();
     host_preset(t, j->e, j->pi);
+    host_example_preset(0, j->e, j->pi, 1);         /* (1.1) its sample set from USR1 */
     t->p[P_AMODE] = 0;
     for (i = 0; i < 4u; i++)
         t->p[P_DIST + i] = S[j->arg][i];
@@ -242,6 +245,7 @@ static void job_slicer(const job_t *j)
     uint32_t i;
     host_tracks_init();
     host_preset(t, j->e, j->pi);
+    host_example_preset(0, j->e, j->pi, 1);         /* (1.1) its sample set from USR1 */
     t->p[P_AMODE] = 0;
     for (i = 0; i < 4u; i++)
         t->p[P_SLCR + i] = S[j->arg][i];
@@ -263,7 +267,7 @@ static void job_song(const job_t *j)
     host_tracks_init();
     song.g[G_BPM] = 120;
     host_preset(t1, 0, 4);
-    host_preset(t2, 1, 5);
+    host_preset(t2, ENGI_TINE, 1);                       /* (1.1: SUITCASE; DIGITAL AFRO KEYS retired) */
     host_preset(t3, 3, 0);
     for (i = 0; i < 16u; i++) {
         uint8_t n = ACID[i];
@@ -355,6 +359,7 @@ static void job_cpu(const job_t *j)
     host_tracks_init();
     for (p = 0; p < NPART; p++) {
         host_preset(&trk[p], parts[p][0], parts[p][1]);
+        host_example_preset(p, parts[p][0], parts[p][1], 1);   /* (1.1) its sample set, slot p */
         trk[p].p[P_VOICE] = V_POLY;
         trk[p].p[P_SUS] = 127;
         trk[p].p[P_AMODE] = 0;
@@ -521,7 +526,7 @@ static void midi_pkt(uint32_t st, uint32_t d1, uint32_t d2)   /* as usb.c: the q
  * (a stolen voice fades out), the VOICE part at most 4; then all off: every voice free */
 static int chk_budget(char *msg, uint32_t n)
 {
-    static const uint8_t E[3] = {0, 1, 5};
+    static const uint8_t E[3] = {0, ENGI_FM6, 5};          /* (1.1: DIGITAL retired) */
     uint8_t held[NPART][128] = {{0}};
     uint32_t p, k, worst = 0, vworst = 0, fading = 0, kills0 = voice_kills;
     host_tracks_init();
@@ -629,7 +634,7 @@ static int chk_keep(char *msg, uint32_t n, uint32_t mode)
     trk[0].p[P_AMODE] = 0;
     trk[0].p[P_SUS] = 100;
     for (k = 1; k < NPART; k++) {
-        host_preset(&trk[k], 1, 1);
+        host_preset(&trk[k], ENGI_FM6, 1);               /* (1.1: DIGITAL retired) */
         trk[k].p[P_VOICE] = V_POLY;
         trk[k].p[P_AMODE] = 0;
         trk[k].p[P_SUS] = 100;
@@ -698,7 +703,7 @@ static int chk_hang(char *msg, uint32_t n)
     for (round = 0; round < 3u && !bad; round++) {
         host_tracks_init();
         for (k = 0; k < NPART; k++) {
-            host_preset(&trk[k], rnd(NENGINES), rnd(4));
+            host_preset(&trk[k], eng_live(rnd(NENGINES)), rnd(4));   /* (1.1: not a retired engine) */
             trk[k].p[P_VOICE] = (int16_t)rnd(4);
             trk[k].p[P_AMODE] = rnd(3) == 0 ? (int16_t)(1 + rnd(4)) : 0;
             trk[k].p[P_AHOLD] = 0;
@@ -795,12 +800,17 @@ static void slug(char *d, const char *s, size_t n)
 }
 
 /* ------------------------------------------------------------- main --- */
-#define MAXJ 512
+#define MAXJ 1024                                  /* (LIVEnPERF after 1.2.3: ~300 presets, a golden and a CPU job each) */
 static job_t J[MAXJ];
 static uint32_t nj;
 static job_t *add(uint32_t kind, const char *name)
 {
-    job_t *j = &J[nj++];
+    job_t *j;
+    if (nj >= MAXJ) {
+        fprintf(stderr, "regress: over %u jobs (MAXJ)\n", MAXJ);
+        exit(2);
+    }
+    j = &J[nj++];
     memset(j, 0, sizeof *j);
     j->kind = (uint8_t)kind;
     snprintf(j->name, sizeof j->name, "%s", name);
@@ -821,8 +831,8 @@ int main(int argc, char **argv)
     uint32_t jobs_at_once = getenv("JOBS") ? (uint32_t)atoi(getenv("JOBS")) : 8u;
     static const char *const MN[4] = {"POLY", "MONO", "LEGATO", "UNISON"};
     static const char *const SN[6] = {"dry", "chorus", "delay", "reverb", "all", "dist"};
-    static const uint8_t MODE_E[3][2] = {{0, 0}, {1, 1}, {5, 0}};   /* engine, preset */
-    static const uint8_t SEND_E[2][2] = {{0, 7}, {1, 0}};   /* ANALOG TRAP PLUCK, DIGITAL RHODES */
+    static const uint8_t MODE_E[3][2] = {{0, 0}, {ENGI_TINE, 0}, {5, 0}};   /* engine, preset (1.1: DIGITAL retired) */
+    static const uint8_t SEND_E[2][2] = {{0, 7}, {ENGI_TINE, 0}};   /* ANALOG TRAP PLUCK, TINE STAGE EP (DIGITAL RHODES) */
     static uint8_t cpu_parts[MAXJ][NPART + 1][3];
     static kv_t gold[MAXJ], cpu[MAXJ];
     uint32_t ng, nc, e, pi, i, g0, g1, c0, c1, k0, ncpu = 0;
@@ -838,8 +848,10 @@ int main(int argc, char **argv)
     /* 1 + 2: the golden renders */
     g0 = nj;
     for (e = 0; e < NENGINES; e++)
-        for (pi = 0; pi < ENGINES[e]->npresets; pi++) {
+        for (pi = 0; pi < (ENG_HIDDEN(e) ? 0u : ENGINES[e]->npresets); pi++) {   /* (1.1: not a retired engine) */
             job_t *j;
+            if (!host_example_preset(0, e, pi, 0))      /* (1.1) a set no example holds (PERC): the unit */
+                continue;                                /* plays TINE EP instead (lnp_parts.c lnp_smp_fb) */
             slug(s, ENGINES[e]->presets[pi].name, sizeof s);
             snprintf(name, sizeof name, "preset/%s/%02u_%s", ENGINES[e]->name, pi, s);
             j = add(J_PRESET, name);
@@ -870,8 +882,8 @@ int main(int argc, char **argv)
     {   /* the SLICER */
         job_t *j = add(J_SLICER, "slicer/gate/ANALOG_DARK_STR");
         j->e = 0, j->pi = 10, j->arg = 0;
-        j = add(J_SLICER, "slicer/stut/DIGITAL_RHODES");
-        j->e = 1, j->pi = 0, j->arg = 1;
+        j = add(J_SLICER, "slicer/stut/TINE_STAGE_EP");   /* (1.1: DIGITAL RHODES retired) */
+        j->e = ENGI_TINE, j->pi = 0, j->arg = 1;
         if (LNP_SEQ_UI)
             add(J_SONG, "slicer/song_gate_stut")->arg = 1;
     }
@@ -896,8 +908,10 @@ int main(int argc, char **argv)
     /* 3: CPU, one child at a time (the ns are for information; the instruction counts do not care) */
     c0 = nj;
     for (e = 0; e < NENGINES; e++)
-        for (pi = 0; pi < ENGINES[e]->npresets; pi++) {
+        for (pi = 0; pi < (ENG_HIDDEN(e) ? 0u : ENGINES[e]->npresets); pi++) {   /* (1.1: not a retired engine) */
             job_t *j;
+            if (!host_example_preset(0, e, pi, 0))      /* (1.1) as the golden renders */
+                continue;
             slug(s, ENGINES[e]->presets[pi].name, sizeof s);
             snprintf(name, sizeof name, "cpu/%s/%02u_%s", ENGINES[e]->name, pi, s);
             j = add(J_CPU, name);
@@ -1124,6 +1138,7 @@ int main(int argc, char **argv)
     printf("regress: CPU, one part with 8 notes held (VOICE 4), heaviest preset per engine (%s / ns per sample):\n",
            J[c0].r.ipc ? "instructions" : "per mille");
     for (e = 0; e < NENGINES; e++)
+        if (!ENG_HIDDEN(e))
         printf("regress:   %-8s %-14s %6.0f %s  %6.1f ns\n", ENGINES[e]->name, ENGINES[e]->presets[heavy_p[e]].name,
                J[c0].r.ipc ? heavy[e] : heavy[e] / cpu_cost(&J[c1 - 2u]) * 1000.0, J[c0].r.ipc ? "instr" : "/1000", heavy_ns[e]);
     for (i = c1 - 3u; i < c1; i++)
