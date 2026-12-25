@@ -657,12 +657,21 @@ static void cz_line(cz_line_t *l, uint32_t *php, int32_t *out, uint32_t n)
     }
 }
 
+static inline __attribute__((always_inline)) void cz_line_cp(cz_line_t *d, const cz_line_t *l)   /* (a struct's = is a call to memcpy: JE_HOT) */
+{
+    d->inc = l->inc, d->lim = l->lim;
+    d->dq = l->dq, d->dd = l->dd;
+    d->aq = l->aq, d->ad = l->ad;
+    d->w[0] = l->w[0], d->w[1] = l->w[1], d->win = l->win;
+}
 /* a block of the lines, mixed, at the block's gain (a full line: +-4096 x gain); the phases move on */
 static JE_HOT void cz_lines(const cz_blk_t *b, voice_t *v, int32_t *buf, uint32_t n, uint32_t *rng)
 {
-    cz_line_t a = b->l[0], c = b->l[1];
+    cz_line_t a, c;
     int32_t s2[CTL], g = b->gain;
     uint32_t i;
+    cz_line_cp(&a, &b->l[0]);
+    cz_line_cp(&c, &b->l[1]);
     cz_line(&a, &v->ph[0], buf, n);
     if (!b->two) {
         for (i = 0; i < n; i++)
