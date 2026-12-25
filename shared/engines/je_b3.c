@@ -17,7 +17,7 @@
  *     a resistor in series with the line, not scanned: as much as the scanned one (E)
  *   - percussion: into the amplifier after the scanner, so no vibrato on it; on with it the 1' bar is off. Its times and
  *     SLOW's level as je_organ.c's; against the bars (E)
- *   - amplifier: one for the whole organ, so a chord growls and a note does not. Its curve (E)
+ *   - amplifier: one for the whole organ, so a chord growls and a note does not. Its curve (E). DRIVE 0: not there at all
  *   - cabinet: horn 48 / 400 rpm, drum 40 / 342, 800 Hz at 12 dB an octave (Leslie 147, measured); the horn there in ~1 s,
  *     the drum in ~5 (measured on a 122XB). The horn's circle (0.18 m), how much louder and brighter it is when it points at
  *     the microphone, and the drum's swell (E); one microphone each side, opposite
@@ -39,7 +39,7 @@ typedef struct {
     uint32_t w, vph;
     int32_t vd, vg, vt;                                 /* the scan's width; direct and scanned gains, Q15, at the block's end */
     int32_t tap, hd[2], hg[2], dg[2];                   /* .. the taps and the rotors' gains there */
-    int32_t dr;                                         /* .. the amplifier's gain */
+    int32_t dr;                                         /* .. DRIVE, Q8 */
     int32_t pg;                                         /* .. the percussion's */
     uint8_t up;                                         /* the above are of the block before */
     struct {
@@ -218,6 +218,17 @@ static inline int32_t b3_tap(const int32_t *q, uint32_t w, int32_t d)
     return a + (((b - a) >> 4) * (d & 255) >> 4);
 }
 
+/* DRIVE d (Q8, 0..127): the gain into the curve and the one after it, Q12. The knob goes from as good as clean, 1/8, to 8,
+ * an octave of gain every 21 of it, and what it takes in it gives back: a chord with three bars stays within 3 dB from end
+ * to end */
+static void b3_drive(int32_t d, int32_t *a, int32_t *m)
+{
+    static const uint16_t M[8] = {33300, 16900, 9300, 6000, 4100, 3500, 3500, 3500};
+    int32_t q = clamp(d, 0, 127 << 8) * 6 / 127, i = q >> 8, f = q & 255;
+    *a = (512 << i) + ((512 << i) * f >> 8);
+    *m = M[i] + (((int32_t)M[i + 1] - M[i]) * f >> 8);
+}
+
 /* the whole organ's sound b (the voices' sum): the scanner, the percussion, the amplifier */
 static void b3_amp(track_t *t, int32_t *b, uint32_t n)
 {
@@ -233,7 +244,7 @@ static void b3_amp(track_t *t, int32_t *b, uint32_t n)
     B->vph += B3_VRATE;
     B->vd += B->up ? (dep - B->vd) / 16 : dep - B->vd;
     t1 = 256 + ((((32767 - sine_i(B->vph)) >> 2) * B->vd) >> 14);
-    r1 = p[ORG_DRIVE] ? 256 + p[ORG_DRIVE] * 14 : 0;    /* the amplifier's gain, Q8 */
+    r1 = clamp(p[ORG_DRIVE], 0, 127) << 8;
     if (!B->up)
         g = g1, h = h1, tap = t1, r = r1;
     r1 = r + (r1 - r) / 8 + (r1 > r) - (r1 < r);        /* (~6 ms) */
@@ -273,14 +284,17 @@ static void b3_amp(track_t *t, int32_t *b, uint32_t n)
     }
     B->pg = e;
     if (r | r1) {                                       /* a triode's curve, a little to one side: its even harmonics too */
-        int32_t dr = r1 - r, q = r << CTL_LOG2;
+        int32_t a0, a1, m0, m1, w0 = r < 256 ? r : 256, w1 = r1 < 256 ? r1 : 256, dw;
+        b3_drive(r, &a0, &m0), b3_drive(r1, &a1, &m1);
+        a1 = (a1 - a0) / (int32_t)CTL, m1 = (m1 - m0) / (int32_t)CTL;
+        w0 <<= CTL_LOG2, dw = w1 - (w0 >> CTL_LOG2);
         for (i = 0; i < n; i++) {
             int32_t x = clamp(b[i], -262144, 262143), y;
-            q += dr, r = q >> CTL_LOG2;
-            y = softclip(((x >> 3) * r >> 6) + 4915) - 4879;
-            y = (y * 5) >> 2;
-            /* (from nothing: its share comes in with its gain) */
-            b[i] = r >= 256 ? y : x + ((y - x) >> 8) * r;
+            a0 += a1, m0 += m1, w0 += dw;
+            y = softclip(((x >> 3) * a0 >> 9) + 4915) - 4879;
+            y = (y * (m0 >> 4)) >> 8;
+            /* (from nothing: its share comes in with the knob) */
+            b[i] = w0 >= 256 << CTL_LOG2 ? y : x + ((y - x) >> 8) * (w0 >> CTL_LOG2);
         }
     }
     B->dr = r1;
