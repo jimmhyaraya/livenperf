@@ -253,6 +253,16 @@ static __attribute__((noinline)) int32_t juno_sub_edge(uint32_t ph, uint32_t inc
     return (juno_edge(ph, inc) - juno_edge(ph + 0x80000000u, inc)) >> 1;
 }
 
+/* where the samples from i on that no band-limited edge touches end (n at most): the edge is w of phase away, and from one inc before it
+ * on they are its. One division a run, not a test a sample */
+static inline uint32_t juno_run(uint32_t w, uint32_t inc, uint32_t i, uint32_t n)
+{
+    uint32_t e = (w - 1u) / inc;
+    return e < n - i ? i + e : n;
+}
+/* the pulse of two saws (+ 32768), +3.4 dB over the saw, as the 106; with SAW (sm, so) the first one too */
+#define JPLS(a, b) (((a) & sm) - so + (((((a) - (b)) >> 1) * 53084) >> 15))
+
 /* the filter's levels: the KR-106's units (an oscillator's saw peaks at 0.6) in Q18 (the states' resolution: at a
  * low cutoff a one-pole's rounding noise grows as 1 / sqrt(g); Q15 left the passband ~50 dB over it) */
 #define JKR_IN 4915                 /* our oscillator units (a saw's peak 32768) to the KR's, x 0.6, Q13 (>> 10: Q18) */
@@ -394,13 +404,18 @@ static void juno_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
      * is not run: the DCO, SUB, NOISE, the filter, the HPF, the VCA */
     if (on_pls) {
         int32_t sm = on_saw ? -1 : 0, so = on_saw ? 32768 : 0;
-        uint32_t two = 2u * inc;
-        for (i = 0; i < n; i++, ph0 += inc) {              /* (osc_pulse, its first saw this one; both + 32768) */
-            uint32_t q = ph0 + pw;
-            int32_t a = (int32_t)(ph0 >> 16), b = (int32_t)(q >> 16);
-            if (ph0 + inc <= two || q + inc <= two)        /* (JSAW's test: a band-limited edge) */
-                a = juno_edge(ph0, inc) + 32768, b = juno_edge(q, inc) + 32768;
-            x[i] = (a & sm) - so + ((((a - b) >> 1) * 53084) >> 15);   /* +3.4 dB over the saw, as the 106 */
+        for (i = 0; i < n;) {                              /* (osc_pulse, its first saw this one; both + 32768) */
+            uint32_t q = ph0 + pw, w = -ph0 < -q ? -ph0 : -q, e;
+            if (ph0 + inc <= 2u * inc || q + inc <= 2u * inc) {   /* (JSAW's test: a band-limited edge) */
+                int32_t a = juno_edge(ph0, inc) + 32768, b = juno_edge(q, inc) + 32768;
+                x[i++] = JPLS(a, b);
+                ph0 += inc;
+                continue;
+            }
+            for (e = juno_run(w, inc, i, n); i < e; i++, ph0 += inc) {
+                int32_t a = (int32_t)(ph0 >> 16), b = (int32_t)((ph0 + pw) >> 16);
+                x[i] = JPLS(a, b);
+            }
         }
     } else if (on_saw) {
         for (i = 0; i < n; i++, ph0 += inc)
@@ -410,11 +425,22 @@ static void juno_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
             x[i] = 0;
         ph0 += inc * n;
     }
-    if (sub) {
-        for (i = 0; i < n; i++, ph1 += inc2)
-            x[i] += ((ph1 + inc2) & 0x7FFFFFFFu) > inc ? (ph1 >> 31 ? 2 * sub : -2 * sub)   /* (away from its edges: flat) */
-                                                       : (juno_sub_edge(ph1, inc2) * sub) >> 13;
-    } else
+    if (sub)
+        for (i = 0; i < n;) {
+            int32_t lv = ph1 >> 31 ? 2 * sub : -2 * sub;
+            uint32_t e;
+            if (((ph1 + inc2) & 0x7FFFFFFFu) <= inc) {     /* an edge: every half cycle */
+                x[i++] += (juno_sub_edge(ph1, inc2) * sub) >> 13;
+                ph1 += inc2;
+                continue;
+            }
+            e = juno_run(0x80000000u - (ph1 & 0x7FFFFFFFu), inc2, i, n);
+            ph1 += inc2 * (e - i);
+            do                                             /* (away from its edges: flat) */
+                x[i++] += lv;
+            while (i < e);
+        }
+    else
         ph1 += inc2 * n;
     if (nz) {
         int32_t r = f.nst;                                 /* (the filter's dither below: the same draws) */
