@@ -43,7 +43,7 @@ static __attribute__((noinline)) void jch_feed(juno_chorus_t *c, const int32_t *
 }
 
 /* the block into the line, through the filters in front of it (Q14; both poles pairs at 44.1 kHz) */
-static void jch_line(juno_chorus_t *c, const int32_t *in, uint32_t n)
+static __attribute__((noinline)) void jch_line(juno_chorus_t *c, const int32_t *in, uint32_t n)
 {
     int32_t z0 = c->lp[0], z1 = c->lp[1], z2 = c->lp[2], z3 = c->lp[3], z4 = c->lp[4], z5 = c->lp[5];
     uint32_t i, w = c->w;
@@ -59,6 +59,48 @@ static void jch_line(juno_chorus_t *c, const int32_t *in, uint32_t n)
     c->lp[0] = z0, c->lp[1] = z1, c->lp[2] = z2, c->lp[3] = z3, c->lp[4] = z4, c->lp[5] = z5;
 }
 
+/* the line d (Q8) samples back from w */
+static inline __attribute__((always_inline)) int32_t jch_tap(const int32_t *buf, uint32_t w, int32_t d)
+{
+    int32_t a, b;
+    w -= (uint32_t)d >> 8;
+    a = buf[w & (JCH_LEN - 1u)];
+    b = buf[(w - 1u) & (JCH_LEN - 1u)];
+    return (a + (((b - a) * (d & 255)) >> 8)) << 1;
+}
+/* .. and its part of an output (LIVEnPERF 2.6, Jim on the FM-1: in 64 bits, rounded. >> 6 first left dry and wet in steps of 64: a hiss,
+ * -53 dB under full scale at any level, bare as a note died). By the manual (hw) the dry is whole: the wet alone in 64 bits */
+static inline __attribute__((always_inline)) int32_t jch_out(int32_t *z, int32_t x, int32_t wet, int32_t kd, int32_t kw, uint32_t hw)
+{
+    if (hw)
+        return x + (int32_t)(((int64_t)wet * kw + 8192) >> 14);
+    z[0] += ((wet - z[0]) >> 5) * 24445 >> 10;        /* ~9.6 kHz (>> 5 first: six loud voices fit) */
+    z[1] += ((z[0] - z[1]) >> 5) * 24445 >> 10;
+    return (int32_t)(((int64_t)x * kd + (int64_t)z[1] * kw + 8192) >> 14);
+}
+/* the two taps into l and r, n samples from the one at w: the LFO goes on by inc, tri and sin its depths (Q8 samples), on the wet's share.
+ * A call of its own: juno_chorus' variables took registers from the loop */
+static __attribute__((noinline)) void jch_taps(juno_chorus_t *c, uint32_t w, const int32_t *in, int32_t *l, int32_t *r, uint32_t n, uint32_t inc,
+                                               int32_t tri, int32_t sin, int32_t on, uint32_t hw)
+{
+    const int32_t center = 37255;                     /* 3.30 ms, Q8 */
+    int32_t kd = 16384 - ((16384 - JCH_DRY) * on >> 14), kw = (hw ? JCH_WET_HW : JCH_WET) * on >> 14;
+    uint32_t ph = c->ph;
+    do {
+        int32_t x = *in++, lfo, o;
+        ph += inc;
+        lfo = osc_tri(ph) * tri;
+        if (sin)
+            lfo += osc_sine(ph) * sin;
+        lfo >>= 15;                                   /* Q8 samples */
+        o = jch_out(c->lp, x, jch_tap(c->buf, w, center + lfo), kd, kw, hw);
+        *r++ = jch_out(c->lp + 2, x, jch_tap(c->buf, w, center - lfo), kd, kw, hw);
+        *l++ = o;
+        w++;
+    } while (--n);
+    c->ph = ph;
+}
+
 /* mode: 0 off, 1 I, 2 II, 3 I+II. Nothing steps when it changes with notes sounding (the pads): OFF <-> ON the wet comes
  * in over the dry and goes out in 15 ms; I <-> II <-> I+II the LFOs' depths glide. l (or r) may be in itself */
 static void juno_chorus(juno_chorus_t *c, uint32_t mode, uint32_t hw, const int32_t *in, int32_t *l, int32_t *r, uint32_t n)
@@ -66,7 +108,6 @@ static void juno_chorus(juno_chorus_t *c, uint32_t mode, uint32_t hw, const int3
     /* the LFO's increment (2^32 / FS x Hz) and the depth in samples, Q8 */
     static const uint32_t INC[4] = {0, 50059u, 82002u, 764528u};
     static const int32_t DEPTH[4] = {0, 24037, 19297, 2663};   /* ms x 44.1 x 256 */
-    const int32_t center = 37255;                     /* 3.30 ms, Q8 */
     uint32_t i, m = mode ? mode : c->pm;
     int32_t tri = m == 3u ? 0 : DEPTH[hw && m ? 1u : m] << 8, sin = m == 3u ? DEPTH[3] << 8 : 0, end = mode ? JCH_ON : 0;
     if (!m) {
@@ -89,48 +130,18 @@ static void juno_chorus(juno_chorus_t *c, uint32_t mode, uint32_t hw, const int3
         jch_feed(c, in, n);
         c->w -= n;
     }
-    {
-        int32_t on = c->on, ct = c->tri, cs = c->sin;
-        uint32_t w = c->w, ph = c->ph;
-        /* the depths and the wet's share, moving or at rest (it stays so for the block) */
-        int32_t mv = (on ^ end) | ((tri - ct) >> JCH_GLIDE) | ((sin - cs) >> JCH_GLIDE);
-        int32_t kd = 0, kw = 0;
-        for (i = 0; i < n; i++, w++) {
-            int32_t x = in[i], lfo, tap;
-            ph += INC[m];
-            if (mv || !i) {
-                ct += (tri - ct) >> JCH_GLIDE;
-                cs += (sin - cs) >> JCH_GLIDE;
-                on = on < end ? (on + JCH_FADE < end ? on + JCH_FADE : end) : (on - JCH_FADE > end ? on - JCH_FADE : end);
-                kd = 16384 - ((16384 - JCH_DRY) * on >> 14);
-                kw = (hw ? JCH_WET_HW : JCH_WET) * on >> 14;
-            }
-            lfo = (osc_tri(ph) * (ct >> 8) + (cs >> 8 ? osc_sine(ph) * (cs >> 8) : 0)) >> 15;   /* Q8 samples */
-            for (tap = 0; tap < 2; tap++) {
-                int32_t d = center + (tap ? -lfo : lfo);
-                uint32_t di = w - ((uint32_t)d >> 8);
-                int32_t f = d & 255;
-                int32_t a = c->buf[di & (JCH_LEN - 1u)];
-                int32_t b = c->buf[(di - 1u) & (JCH_LEN - 1u)];
-                int32_t wet = (a + (((b - a) * f) >> 8)) << 1;
-                /* (LIVEnPERF 2.6, Jim on the FM-1: in 64 bits, rounded. >> 6 first left both in steps of 64: a hiss, -53 dB under
-                 * full scale at any level, bare as a note died) */
-                if (hw)                                /* (the dry whole: the wet alone in 64 bits) */
-                    wet = x + (int32_t)(((int64_t)wet * kw + 8192) >> 14);
-                else {
-                    int32_t *z = c->lp + 2 * tap;
-                    z[0] += ((wet - z[0]) >> 5) * 24445 >> 10;   /* ~9.6 kHz (>> 5 first: six loud voices fit) */
-                    z[1] += ((z[0] - z[1]) >> 5) * 24445 >> 10;
-                    wet = (int32_t)(((int64_t)x * kd + (int64_t)z[1] * kw + 8192) >> 14);
-                }
-                if (tap)
-                    r[i] = wet;
-                else
-                    l[i] = wet;
-            }
+    if ((c->on ^ end) | ((tri - c->tri) >> JCH_GLIDE) | ((sin - c->sin) >> JCH_GLIDE)) {
+        int32_t on = c->on;
+        for (i = 0; i < n; i++) {                     /* the depths and the wet's share move: each sample its own */
+            c->tri += (tri - c->tri) >> JCH_GLIDE;
+            c->sin += (sin - c->sin) >> JCH_GLIDE;
+            on = on < end ? (on + JCH_FADE < end ? on + JCH_FADE : end) : (on - JCH_FADE > end ? on - JCH_FADE : end);
+            jch_taps(c, c->w + i, in + i, l + i, r + i, 1, INC[m], c->tri >> 8, c->sin >> 8, on, hw);
         }
-        c->on = on, c->tri = ct, c->sin = cs, c->w = w, c->ph = ph;
-    }
+        c->on = on;
+    } else                                            /* .. at rest (it stays so for the block) */
+        jch_taps(c, c->w, in, l, r, n, INC[m], c->tri >> 8, c->sin >> 8, c->on, hw);
+    c->w += n;
     c->pm = c->on || mode ? m : 0u;
 }
 #endif
