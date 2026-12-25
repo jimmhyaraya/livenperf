@@ -10,6 +10,9 @@ static void master_poll(void)
     int32_t a = fm1_adc_read(FM1_ADC_MASTER);
     if (a >= 0) {
         master_knob += (a * 16 - master_knob) / 8;
+#if YEI_FM1
+        smk_master = master_knob / 16;                  /* (what the Yei's VOLUME shows) */
+#endif
         song.master_q12 = master_of_pot((uint32_t)(master_knob / 16));
     }
 }

@@ -1605,7 +1605,7 @@ static void style_apply(void)
     }
 }
 
-#if (BOARD_SMK37 || defined(JR_HOST)) && FELUCCA_JUNO
+#if (BOARD_SMK37 || YEI_FM1 || defined(JR_HOST)) && FELUCCA_JUNO
 static int jr_track(void);                              /* (jr106.c) */
 static void jr_draw(void);
 #endif
@@ -1675,7 +1675,7 @@ static void ui_draw_page(uint32_t counting)
         ui.page = (uint8_t)page_first(FAM_EDIT);
         page_entered();
     }
-#if (BOARD_SMK37 || defined(JR_HOST)) && FELUCCA_JUNO
+#if (BOARD_SMK37 || YEI_FM1 || defined(JR_HOST)) && FELUCCA_JUNO
     if (ui.home && jr_track()) {                        /* Jr-106: the Juno screen on HOME (jr106.c) */
         jr_draw();
         return;

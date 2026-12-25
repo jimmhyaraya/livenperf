@@ -1251,7 +1251,7 @@ static __attribute__((noinline)) void seq_play(track_t *t, uint32_t idx, uint32_
     const step_t *s = &seq_steps(t)[idx];
     const motion_store_t *m = chain_motion(t);
     uint32_t skip = SEQ_ROLLED, i, k;
-#if FELUCCA_JUNO && (BOARD_SMK37 || defined(JR_HOST))
+#if FELUCCA_JUNO && (BOARD_SMK37 || YEI_FM1 || defined(JR_HOST))
     if (1)                                          /* Yei Edition: no sequencer. A transport started by any path (a DAW's */
         return;                                     /* MIDI Start, the editor) plays no step: no loop the panel can't stop */
 #endif
@@ -1723,7 +1723,12 @@ static void events_block(uint32_t n)
                 else
                     midi_clock_transport(status, ms);
             }
-        } else
+        }
+#if YEI_FM1
+        else if (fm1y_midi(st, ch, d1, d2))
+            ;                                           /* a control surface's pads and faders (channel 16) */
+#endif
+        else
             midi_event(st, ch, d1, d2);
     }
     if (clock_mode) {

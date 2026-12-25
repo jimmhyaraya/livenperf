@@ -13,7 +13,7 @@ static const char *const B_NAME[NB] = {"FX", "SCL", "ENV", "LFO", "EDIT", "GLO",
                                         "ARP", "SEQ", "PLAY", "REC", "OCT-", "OCT+"};
 static const char *const E_NAME[NE] = {"SELECT", "ALGORITHM", "PRESETS", "KNOB 1", "KNOB 2",
                                         "KNOB 3", "KNOB 4"};
-#if YEI                                 /* (0.7.7, JJ) HARDWARE CALIBRATION asks for each control by the name printed on
+#if YEI && !YEI_FM1                     /* (0.7.7, JJ) HARDWARE CALIBRATION asks for each control by the name printed on
                                          * the SMK-37 where the factory map has it (PANEL_DEFAULT), not the FM-1's */
 static const char *const B_CAL[NB] = {"FX", "SCALE", "CHORD", "NOTE REPEAT", "PARA", "GLOBE", "PATCH", "BT",
                                        "ARP", "SEQ", "SEQ PLAY", "SEQ REC", "OCTAVE-", "OCTAVE+"};

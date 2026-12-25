@@ -1,0 +1,30 @@
+name: yei-fm1
+# LIVEnPERF Yei Edition on the FM-1 (a test port, nothing is published): the size, then the package when it fits.
+on:
+  push:
+    branches: ['claude/project-thread-rkvfc2']
+    paths: ['yei/**', 'shared/engines/**', '.github/workflows/yei-fm1.yml']
+concurrency:
+  group: yei-fm1-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    uses: zvenson/fm1-build/.github/workflows/build.yml@v1
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    with:
+      build: |
+        python3 -m pip install -q fonttools Pillow
+        cd yei
+        OD="${JIELI_TOOLCHAIN:-$HOME/.jieli/toolchain}/common/bin/objdump"
+        export FELUCCA_SLICE=0 FELUCCA_CPU2=1 FELUCCA_JUNO=1
+        BOARD=fm1 sh ./build.sh --release 0.9.0 --measure
+        "$OD" -h build/felucca.elf | grep -E "^ +[0-9]" || true
+        echo "=== map"; "$OD" -t build/felucca.elf | sort | grep -v "\.debug" || true
+        echo "=== end map"
+        BOARD=fm1 sh ./build.sh --release 0.9.0
+        mv build/felucca-0.9.0.fwsc build/yei-fm1-0.9.0-test.fwsc
+        ls -la build
+      packages: yei/build/*.fwsc

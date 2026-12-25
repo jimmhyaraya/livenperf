@@ -254,7 +254,7 @@ static void boot_leds(void)
                        ;
     crash_seen = fm1_crash.count;
     boot_clean = !crashed && !bootguard.failed && !(fm1_boot.p3_rst & 4u);
-#if YEI && FELUCCA_FLASH && BOARD_SMK37
+#if YEI && FELUCCA_FLASH && (BOARD_SMK37 || YEI_FM1)
     last_skip = crashed || (fm1_boot.p3_rst & 4u);  /* (0.6.1: a boot cut short by the power switch is no crash) */
 #endif
     fm1_led_dim_level(settings_leds == LEDS_DIM_LO);
@@ -357,7 +357,7 @@ static void fm1_main(void)
         settings_save();
     }
     autosave_boot(boot_clean);                /* (1.2) the last session's music, under the splash */
-#if BOARD_SMK37 && FELUCCA_JUNO
+#if (BOARD_SMK37 || YEI_FM1) && FELUCCA_JUNO
     yei_store_init();                         /* Yei Edition: the user's versions of the presets, the order (yei_store.c) */
 #if FELUCCA_FLASH
     jr_old_cleared = st_owner_cleared;        /* (YEI-G-10: jr_boot says OLD DATA CLEARED, once) */
@@ -475,7 +475,7 @@ static void fm1_main(void)
         ui_input();
         settings_poll();                              /* queued saves: once it is quiet (quiet.c) */
         autosave_poll();                              /* (1.2) the music, stopped and idle: project.c */
-#if BOARD_SMK37 && FELUCCA_JUNO
+#if (BOARD_SMK37 || YEI_FM1) && FELUCCA_JUNO
         last_poll();                                  /* (Yei 0.6.1) the preset playing: yei_last.c */
 #endif
         yei_idle_poll();                              /* (YEI-G-05) a store sector erased ahead: project.c */
@@ -484,6 +484,9 @@ static void fm1_main(void)
         smk_grid();
 #endif
         ui_leds();
+#if YEI_FM1
+        jr_surface();                                   /* (a control surface's pads and faders: jr106.c) */
+#endif
 #if BOARD_SMK37
         smk_faders();
         smk_wheels();

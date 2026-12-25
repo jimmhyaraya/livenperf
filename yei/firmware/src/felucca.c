@@ -83,6 +83,9 @@
 #include "smk_compat.h"          /* (the FM-1 LED glow and animations: none on the SMK) */
 #else
 #include "fm1_input.h"
+#if YEI_FM1
+#include "fm1_yei.h"             /* the Yei on the FM-1: what the framework asks of the SMK-37 */
+#endif
 #endif
 #include "fm1_timer.h"
 #include "fm1_audio.h"

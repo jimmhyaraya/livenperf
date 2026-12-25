@@ -454,8 +454,11 @@ static void smk_leds(const uint8_t *nl, const uint8_t *nb, const uint8_t *nm, co
 }
 #endif
 
-#if FELUCCA_JUNO && (BOARD_SMK37 || defined(JR_HOST))
+#if FELUCCA_JUNO && (BOARD_SMK37 || YEI_FM1 || defined(JR_HOST))
 static int jr_track(void);                              /* (jr106.c: the selected track plays a Yei synth) */
+#if YEI_FM1
+static uint8_t fm1y_k1, fm1y_env;                       /* (jr_fm1.c) */
+#endif
 static void jr_fx_page(void);                           /* (jr106.c, Yei 0.4: the panel's FX page) */
 static uint8_t jr_plv;                                  /* (jr106.c, Yei 0.4: PARA's list shown; 0.5 its LED) */
 static int ypn_seq_lit(uint32_t w);                     /* (yei_panels_common.h, 0.5: a SEQ / SEQ PLAY switch on) */
@@ -480,7 +483,7 @@ static void ui_leds(void)
     if (!ui.layer || FAM_BTN[fam] != layer_btn())
         led_put(nl, panel.btn[FAM_BTN[fam]], 1);
     k = arp_led();
-#if FELUCCA_JUNO && (BOARD_SMK37 || defined(JR_HOST))
+#if FELUCCA_JUNO && (BOARD_SMK37 || YEI_FM1 || defined(JR_HOST))
     if (k == 2u && jr_track() && TSEL->p[P_AMODE])      /* Yei 0.3: the ARP button switches it: lit while it is on */
         k = 1u;                                         /* (no note held: steady; playing: the beat, as ever) */
     if (jr_track())                                     /* .. NOTE REPEAT is HOLD (jr106.c jr_hold_btn): lit while on */
@@ -491,6 +494,10 @@ static void ui_leds(void)
         led_put(nl, panel.btn[B_GLO], ui.ml.on != 0);
     if (jr_track())                                     /* (0.5, JJ) SEQ: lit while its switch is on ((0.6) not SEQ PLAY, */
         led_put(nl, panel.btn[B_SEQ], ypn_seq_lit(0));  /* which steps the synths: its old switch may be pad 3's) */
+#if YEI_FM1
+    if (jr_track())                                     /* the FM-1: SEQ, SELECT turns K1; ENV, KNOB 1..4 the envelope */
+        led_put(nl, panel.btn[B_SEQ], fm1y_k1), led_put(nl, panel.btn[B_ENV], fm1y_env);
+#endif
 #endif
     if (k != 2u && (!ui.layer || layer_btn() != B_ARP))
         led_put(nl, panel.btn[B_ARP], FAM_BTN[fam] == B_ARP ? !k : (int)k);   /* (on ARP's page: dark flashes) */
@@ -1470,7 +1477,7 @@ static int page_tap(uint32_t b)
     }
     for (f = FAM_HOME + 1u; f < FAM_COUNT; f++)        /* (GLO SEQ SAVE ..: HOME is ui_input's, home_tap) */
         if (FAM_BTN[f] == b && b != B_HOME) {
-#if FELUCCA_JUNO && (BOARD_SMK37 || defined(JR_HOST))
+#if FELUCCA_JUNO && (BOARD_SMK37 || YEI_FM1 || defined(JR_HOST))
             if (jr_track() && (f == FAM_ENV || f == FAM_LFO || f == FAM_EDIT ||
                                (YEI && f != FAM_ARP))) {   /* Jr-106: the envelope, the LFO and the sound are on */
                 go_home();                              /* its knobs, faders and pads. Yei 0.4 (QA UI-01..03): only */
@@ -1682,6 +1689,15 @@ static void ui_input(void)
     }
     home = btn_hold(&ui.home_t0, B_HOME, now, 1);
     jrown = 0;                                          /* (the Jr-106 owns the knobs this pass: none read below) */
+#if YEI_FM1
+    {   /* the FM-1 has no KNOB BANK, < or >: SCL is KNOB BANK on a Yei synth */
+        uint32_t scl = 1u << panel.btn[B_SCL], kbk = (pressed & scl) != 0u && jr_track() && !ui.menu && !ui.confirm && !name_on();
+        int32_t nolr = 0;
+        if (kbk)
+            pressed &= ~scl;
+        jrown = jr_poll(&kbk, &home, &pressed, &nolr);
+    }
+#endif
 #if JR106 && BOARD_SMK37
     jrown = jr_poll(&smk_kb, &home, &pressed, &smk_lr);   /* Jr-106: pads, knobs, KNOB BANK, PATCH, < > (jr106.c) */
 #endif

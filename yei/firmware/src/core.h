@@ -21,7 +21,7 @@
 #endif
 /* LIVEnPERF Yei Edition: the panel framework (jr106.c, yei_*.c) is in: the SMK-37 build of Jr-106 (or the host's
  * screen renderer, tests/yei_render.c: JR_HOST) */
-#if (BOARD_SMK37 || defined(JR_HOST)) && FELUCCA_JUNO
+#if (BOARD_SMK37 || YEI_FM1 || defined(JR_HOST)) && FELUCCA_JUNO
 #define YEI 1
 #ifndef YEI_HOLD_SOLO
 #define YEI_HOLD_SOLO 0               /* (0.5, JJ) HOLD only with the ARP; 1: HOLD holds the notes without it (0.2-0.4) */

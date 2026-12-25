@@ -12,7 +12,12 @@
  * Flash access goes through three hooks (also used by the host test):
  *   st_read(off, dst, n)   st_erase(off)   st_prog(off, src, n)
  */
+#if YEI_FM1
+#define ST_MAGIC 0x31494559u                   /* "YEI1": the FM-1's store has no owner tag, and LIVEnPERF keeps its objects in the
+                                                * same sectors: neither reads the other's (an empty store) */
+#else
 #define ST_MAGIC 0x554C4546u                   /* "FELU" */
+#endif
 #define ST_SECTOR 4096u
 #define ST_PAYLOAD_OFF 256u
 #define ST_PAYLOAD_MAX (ST_SECTOR - ST_PAYLOAD_OFF)

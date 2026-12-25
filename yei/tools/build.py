@@ -69,6 +69,7 @@ VERSION = None                      # FELUCCA_VERSION for release builds (defaul
 # stacks (firmware/hal/fm1_cpu1.S) linked and its waiting loop (.c1_text) checked; MENU > SYSTEM > 2ND CORE starts it
 # (OFF by default: one core, as 1.6). FELUCCA_CPU2=0: none of it is built (1.6's one-core code and RAM)
 CPU2 = os.environ.get("FELUCCA_CPU2") != "0"
+MEASURE = False                     # --measure
 
 
 def toolchain():
@@ -245,7 +246,10 @@ def build_app():
            OUT / "felucca_size.ll", "-o", OUT / "felucca.o")
     elf = OUT / "felucca.elf"
     ld = FW / "app.ld"
-    if APP_SLOT != 0x8DFBC:          # another board's app slot (SMK-37 Pro): the same script, its XIP length
+    if MEASURE:                      # room to spare: the size alone is wanted (the image is not for a keyboard)
+        ld = OUT / "app-measure.ld"
+        ld.write_text(re.sub(r"(XIP +\(rx\) +: ORIGIN = 0x02000120, LENGTH = )\w+", r"\g<1>0xB0000", (FW / "app.ld").read_text()))
+    elif APP_SLOT != 0x8DFBC:          # another board's app slot (SMK-37 Pro): the same script, its XIP length
         txt = ld.read_text()
         if txt.count("LENGTH = 0x8DFBC") != 1:
             raise SystemExit("app.ld: the XIP LENGTH line was not found")
@@ -404,12 +408,16 @@ def main():
     global PRODUCT, VERSION, BOARD, APP_SLOT
     ap = argparse.ArgumentParser()
     ap.add_argument("--release", metavar="X.Y", help="release build: identity FM-1_9XY, version string vX.Y")
+    ap.add_argument("--measure", action="store_true",
+                    help="link with room to spare and only report the size (no package): how much an app is over its slot")
     ap.add_argument("--board", choices=sorted(BOARD_PREFIX), default=None,
                     help="target board: fm1 (default) or smk37 (default: $BOARD, else fm1)")
     ap.add_argument("--model", choices=sorted(MODELS), default=None,
                     help="smk37: the model name, pro (default), elite or mke (default: $MODEL, else pro)")
     ap.add_argument("--sdk", type=Path, help="JieLi AC79 SDK checkout (default: $AC79_SDK)")
     a = ap.parse_args()
+    global MEASURE
+    MEASURE = a.measure
     BOARD = (a.board or os.environ.get("BOARD") or "fm1").lower().replace("-", "")
     if BOARD not in BOARD_PREFIX:
         raise SystemExit(f"BOARD={BOARD}: use fm1 or smk37")
@@ -417,6 +425,8 @@ def main():
     if model not in MODELS or (model != "pro" and BOARD != "smk37"):
         raise SystemExit(f"MODEL={model}: pro, elite or mke, with BOARD=smk37")
     fm1pkg_make.set_board(BOARD)
+    if BOARD == "fm1" and os.environ.get("FELUCCA_JUNO") == "1":     # Yei Edition on the FM-1 (firmware/hal/fm1_yei.h)
+        BOARD_DEFS["fm1"] = [*BOARD_DEFS["fm1"], "-DYEI_FM1=1"]
     global CPU2                     # LIVEnPERF Yei Edition (smk37 with JUNO, the default): one core unless
     if BOARD == "smk37" and os.environ.get("FELUCCA_JUNO") != "0" and os.environ.get("FELUCCA_CPU2") is None:
         CPU2 = False                # FELUCCA_CPU2=1 asks (firmware/src/felucca.c: the same default)
@@ -449,6 +459,9 @@ def main():
         gen.result()
         ota = ldr.result()
     img, syms, dis, rt = build_app()
+    if MEASURE:
+        print(f"measure  board {BOARD}: image {len(img)} B, slot {APP_SLOT} B, {APP_SLOT - len(img):+d} B free")
+        return
     errors, notes = check(img, syms, dis, rt)
     hal_err = mmio_check()
     errors += hal_err

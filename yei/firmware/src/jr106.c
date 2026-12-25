@@ -45,9 +45,9 @@
  *   MOD wheel   vibrato from the LFO (voice.c), as pushing the Juno's bender lever
  * Every preset load goes through yei_store_load first (the user's version, when there is one; the EDITED tag).
  * Preset numbers (yei_panel.h; inside, never shown since 0.3): group * 64 + bank * 8 + number, groups A B C D M P O E U. */
-#if (BOARD_SMK37 || defined(JR_HOST)) && FELUCCA_JUNO
+#if (BOARD_SMK37 || YEI_FM1 || defined(JR_HOST)) && FELUCCA_JUNO
 #define JR106 1
-#if defined(JR_HOST) && !BOARD_SMK37                /* tests/yei_render.c: the screen alone, on the host */
+#if defined(JR_HOST) && !BOARD_SMK37 && !YEI_FM1                /* tests/yei_render.c: the screen alone, on the host */
 static int32_t smk_master = 724;
 static volatile uint8_t smk_pad_jr, smk_k1_jr;
 static volatile uint16_t smk_pad_hits, smk_pad_fn;
@@ -65,7 +65,12 @@ static uint8_t smk_fbank_new;
 #define padled_set(...) ((void)0)
 #endif
 #else
+#if YEI_FM1
+#define JR_FADER(i) fm1y_fader[i]                    /* (hal/fm1_yei.h: a control surface's) */
+#define padled_set(...) ((void)0)
+#else
 #define JR_FADER(i) fm1_in.fader[i]
+#endif
 #endif
 #include "yei_panel.h"
 #define YEI_NPRESETS YEI_NPRESET                     /* the store's key space: every preset number (yei_panel.h) */
@@ -837,6 +842,9 @@ static void jr_rot_wheel(void)
         ui_say("ROTARY ", ROT[z]);
     }
 }
+#if YEI_FM1
+static void jr_knobs(void);                             /* (below jr_pad: it presses the pads) */
+#else
 static void jr_knobs(void)
 {
     static const uint8_t ROLE[8] = {EN_SELECT, EN_SELECT, EN_ALGO, EN_PRESET, EN_K1, EN_K2, EN_K3, EN_K4};
@@ -854,6 +862,7 @@ static void jr_knobs(void)
         jr_turn(j, s);                                  /* (jr_kaccel: the Jr-106's own acceleration) */
     }
 }
+#endif
 
 /* the first knob of the page that is not empty */
 static uint8_t jr_first_knob(void)
@@ -1130,7 +1139,7 @@ static void jr_synth_jump(int32_t d)
     idx = jr_synth_entry(s);
     if (s == JR_LUSER && idx == YEI_NONE && s != s0) {  /* (JJ never found the favourites: an empty J-FAV shows) */
         jr_fav_stop = jr_load_gen + 1u;
-        ui_message("J-FAV EMPTY: HOLD BT");
+        ui_message(YEI_FM1 ? "J-FAV EMPTY: HOLD SAVE" : "J-FAV EMPTY: HOLD BT");
         return;
     }
     if (s == s0 || idx == YEI_NONE || !jr_load_q(idx, 1))
@@ -1151,7 +1160,7 @@ static void jr_fav_jump(void)
     idx = jr_synth_entry(JR_LUSER);
     if (idx == YEI_NONE) {
         jr_fav_stop = jr_load_gen + 1u;
-        ui_message("J-FAV EMPTY: HOLD BT");
+        ui_message(YEI_FM1 ? "J-FAV EMPTY: HOLD SAVE" : "J-FAV EMPTY: HOLD BT");
         return;
     }
     if (jr_load_q(idx, 1))
@@ -1228,7 +1237,7 @@ static void jr_save_here(void)
     if (jr_save_of != cur + 1u || fm1_ms - jr_save_ms >= JR_SAVE_MS) {
         jr_save_of = (uint16_t)(cur + 1u);
         jr_save_ms = fm1_ms;
-        ui_message("SAVE? BT AGAIN");
+        ui_message(YEI_FM1 ? "SAVE? SAVE AGAIN" : "SAVE? BT AGAIN");
         return;
     }
     jr_save_of = 0;
@@ -1529,6 +1538,15 @@ static void jr_pad(uint32_t p)
     ui.force = 1;
 }
 
+#if YEI_FM1
+static int32_t jr_adsr(track_t *t, uint32_t i);
+static void jr_fader(uint32_t i, uint32_t v);
+static void jr_ffx(uint32_t i, uint32_t v);
+static int jr_active(void);
+static uint8_t jr_caught, jr_fpos[4], jr_fxpos[4];
+#include "jr_fm1.c"                                     /* the FM-1's controls: its knobs, ENV, SEQ, SCALE, a control surface */
+#endif
+
 /* another patch (by any path), or the same one loaded again (BACK TO FACTORY, PATCH to it, RESTORE ALL): no fader
  * has its ADSR yet */
 static void jr_catch_check(const track_t *t)
@@ -1750,7 +1768,9 @@ static void jr_buttons_m(uint32_t *pressed, uint32_t mask)
         if (jr_bt[i].done)
             continue;
         if (i == 0u) {                                  /* BT tapped: SAVE (in WRITE: cancel) */
-            if (jr_write)
+            if (YEI_FM1 && jr_write)
+                jr_pad(8u + fm1y_slot % 8u);            /* (the FM-1: into the slot PRESETS chose; HOME cancels) */
+            else if (jr_write)
                 jr_write_toggle();
             else
                 jr_save_here();
@@ -1993,6 +2013,9 @@ static int jr_poll(uint32_t *kb, uint32_t *home, uint32_t *pressed, int32_t *lr)
         jr_page_for(jr_pshown);
         ui.force = 1;
     }
+#if YEI_FM1
+    fm1y_buttons(pressed);                              /* ENV, SEQ (jr_fm1.c) */
+#endif
     jr_buttons(pressed);
     jr_polled = 1;
     /* KNOB BANK: the knobs' next page. (0.7, Jim) Where the synth has a second page of pads, twice within JR_KB_DBL: the
@@ -2169,7 +2192,8 @@ static void jr_pad_leds(void)
         uint32_t on = beat_pos < (beat / 4u > q ? beat / 4u : q) && !(song.g[G_CLOCK] && !song.playing);
         padled_set(JR_PAD_TAP, on ? 255u : 0u, 0u, 0u);
     }
-    fm1_led[SMK_BTN_KNOB_BANK] = jr_page != 0u || (jr_pads && !jr_pk);   /* KNOB BANK lit: a page other than the first */
+    if (!YEI_FM1)
+        fm1_led[SMK_BTN_KNOB_BANK] = jr_page != 0u || (jr_pads && !jr_pk);   /* KNOB BANK lit: a page other than the first */
 }
 
 /* ------------------------------------------------------------------ the screen --- */

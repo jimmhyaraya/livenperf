@@ -33,7 +33,7 @@
 
 uint8_t yei_store_gen;
 
-#if FELUCCA_FLASH && (BOARD_SMK37 || defined(YEI_STORE_FORCE))
+#if FELUCCA_FLASH && (BOARD_SMK37 || YEI_FM1 || defined(YEI_STORE_FORCE))
 #ifdef FL_YEI_LO
 #define YS_BASE FL_YEI_LO
 #define YS_NSEC ((FL_YEI_HI - FL_YEI_LO) / 0x1000u)

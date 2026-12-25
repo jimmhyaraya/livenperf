@@ -16,7 +16,7 @@
  * ID: 0xeb6014"). The driver uses only generic SPI NOR commands (9F, 05/35, 06, 20, 02, 0B). */
 #define FL_JEDEC_OK(id) ((id) == 0xEB6014u || (id) == 0x856014u)
 #else
-#define FL_JEDEC_OK(id) ((id) == 0x856014u)
+#define FL_JEDEC_OK(id) ((id) == 0x856014u || (id) == 0xB36014u)   /* P25Q80, UC25HQ80 (units from late 2026), as LIVEnPERF */
 #endif
 
 #if BOARD_SMK37
@@ -100,6 +100,11 @@ _Static_assert(FL_DATA_HI <= FL_OTA_LO && FL_APP_HI <= FL_DATA_LO, "SMK: windows
 #define FL_PLAIN_LO     0x00093000u                /* plain XIP window from the FM-1 VM start */
 #define FL_DATA_LO      0x00097000u                /* Felucca main store */
 #define FL_DATA_HI      0x000E0000u
+#if YEI_FM1
+#define FL_YEI_LO       0x000C8000u                /* Yei Edition: the preset store (yei_store.c), in the user sample slot */
+#define FL_YEI_HI       0x000D2000u                /* USR3's place (the Yei has no SAMPLE engine; eng_sample.c) */
+_Static_assert(FL_YEI_LO >= FL_DATA_LO && FL_YEI_HI <= FL_DATA_HI, "FM-1: the Yei store must lie inside FL_DATA");
+#endif
 #define FL_GLOB_LO      0x000FC000u                /* Felucca superblock / globals */
 #define FL_GLOB_HI      0x000FF000u
 #define FL_OTA_LO       0x000E0000u                /* M-UPGRADE loader staging, ota.c */

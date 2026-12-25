@@ -11,6 +11,11 @@
 
 /* Target board: 0 = FM-1 (default), 1 = SMK-37 Pro (same AC791N, SPL and update loader; different
  * panel wiring). build.py sets it from BOARD=smk37. */
+/* YEI_FM1: LIVEnPERF Yei Edition on the FM-1 (build.py BOARD=fm1 with FELUCCA_JUNO): the panel framework on the FM-1's
+ * seven encoders, MASTER pot and fourteen buttons (hal/fm1_yei.h) */
+#ifndef YEI_FM1
+#define YEI_FM1 0
+#endif
 #ifndef BOARD_SMK37
 #define BOARD_SMK37 0
 #endif
