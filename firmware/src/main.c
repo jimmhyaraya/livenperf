@@ -100,7 +100,7 @@ void fm1_timer5_irq(void)
     if (felucca_dbg.in_audio) {
         felucca_dbg.nested++;
 #if FELUCCA_UAC
-        if (usb_due) {
+        if (usb_due && !(lnp_pf_sw & LNP_PF_SW_NONEST)) {   /* (LIVEnPERF, LNP_PROF: the switch, cpu1.h) */
             PF_T(pf_a);
             uac_service();
             PF_ADD(PF_UAC, pf_a);

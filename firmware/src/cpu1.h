@@ -29,8 +29,16 @@ static uint32_t cpu1_ticks(void);
 #define LNP_PROF 0
 #endif
 enum { PF_EVENTS, PF_UNITS0, PF_WAIT, PF_BUSES, PF_DUST, PF_PUNCH, PF_TAIL, PF_BLOCK, PF_CLICK, PF_DRUMS,
-       PF_T5_IN, PF_T5_HALF, PF_UAC, PF_USB, PF_UART, PF_T5_OUT, PF_LEDS, PF_PADS, PF_DRAW, PF_INPUT, PF_N };
+       PF_T5_IN, PF_T5_HALF, PF_UAC, PF_USB, PF_UART, PF_T5_OUT, PF_LEDS, PF_PADS, PF_DRAW, PF_INPUT,
+       PF_TAP,                                           /* (the USB audio's copy of a block, usb.c uac_tap) */
+       PF_N };
+/* the USB audio's two switches of a measuring build (STATS_CLR's byte, lnp_stats.c; 0 at power on, never stored): with
+ * each on, the same recording costs what is left, so the difference is that piece's cost. The recording itself is
+ * then of no use: NONEST loses the packets due while a half renders, NOTAP sends what the ring held before */
+#define LNP_PF_SW_NONEST 1u                              /* (uac_service not nested in the render: after it, usb_poll) */
+#define LNP_PF_SW_NOTAP 2u                               /* (uac_tap moves the ring's index without copying the block) */
 #if LNP_PROF
+static uint8_t lnp_pf_sw;
 static struct { uint32_t sum, max, n; } lnp_pf[PF_N];
 #define PF_T(x) uint32_t x = cpu1_ticks()
 #define PF_ADD(id, t0) do { uint32_t pf_d = cpu1_ticks() - (t0); lnp_pf[id].sum += pf_d, lnp_pf[id].n++; \
@@ -38,6 +46,7 @@ static struct { uint32_t sum, max, n; } lnp_pf[PF_N];
 #define PF_VAL(id, d) do { uint32_t pf_d = (d); lnp_pf[id].sum += pf_d, lnp_pf[id].n++; \
                            if (pf_d > lnp_pf[id].max) lnp_pf[id].max = pf_d; } while (0)
 #else
+#define lnp_pf_sw 0u
 #define PF_T(x) do { } while (0)
 #define PF_ADD(id, t0) do { } while (0)
 #define PF_VAL(id, d) do { } while (0)
