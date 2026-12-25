@@ -18,6 +18,8 @@ enum {                                                   /* a pad's kind, the 3 
     EG_AB,                                               /* bit 0 of the value: arg (J-PRO's wave A) */
     EG_XOR,                                              /* lit from 2 up; tapped: value ^ 3 (J-8's envelope, inverted) */
     EG_PRC,                                              /* the organs' percussion: arg 0 SOFT, 1 FAST, 2 3RD */
+    EG_NEG,                                              /* lit under 0; tapped: the other way (J-106's ENV) */
+    EG_LIN,                                              /* J-CZ1's lines: arg 0 LINE 1, 1 LINE 2, 2 1+2', 3 1+1' */
 };
 #define EG_NO 0xFFu                                      /* no pad */
 #define SW(i, on) {P_##i, EG_SW, (on)}
@@ -25,6 +27,7 @@ enum {                                                   /* a pad's kind, the 3 
 #define ONE(i, v) RO(i, v, v)
 #define BIT(i, n, f) {P_##i, EG_BIT, (uint8_t)((n) | (f))}
 #define NONE {EG_NO, 0, 0}
+#define LIN(n) {P_X2, EG_LIN, (n)}
 #define EG_P1 16u                                        /* (the value + 1: 1 the first wave, 2 the second, 3 both) */
 #define EG_KEEP 32u
 #define EG_INV 64u
@@ -52,8 +55,8 @@ static const lnp_egt_t EG_T[] = {
      {NONE, SW(E3, 100), SW(E4, 100), NONE, SW(LD_PIT, 4), SW(LD_FLT, 20), BIT(X2, 0, 0), BIT(X2, 1, 0)}},
     {ENGI_POLYMOD, 0, P_E6, P_E7, P_NO, 10,              /* J-PRO */
      {{P_E0, EG_AB, 0}, {P_E0, EG_AB, 1}, BIT(E0, 1, 0), ONE(E1, 0), ONE(E1, 1), ONE(E1, 2), RO(E1, 3, 0), SW(E4, 64)}},
-    {ENGI_DCO, 0, P_E5, P_E6, P_NO, 5,                   /* J-106 (PWM LFO, ENV INV: not yet) */
-     {NONE, BIT(E0, 1, EG_P1), BIT(E0, 0, EG_P1), SW(E2, 90), SW(E3, 40), NONE, BIT(E7, 0, 0), BIT(E7, 1, 0)}},
+    {ENGI_DCO, 0, P_E5, P_E6, P_NO, 5,                   /* J-106 (PWM by hand and by the LFO add up here) */
+     {SW(LD_SHP, 40), BIT(E0, 1, EG_P1), BIT(E0, 0, EG_P1), SW(E2, 90), SW(E3, 40), {P_ED_FLT, EG_NEG, 0}, BIT(E7, 0, 0), BIT(E7, 1, 0)}},
     {ENGI_BLADE, 0, P_E6, P_E7, P_NO, 0,                 /* J-C80: a layer keeps one wave */
      {SW(X3, 64), BIT(E1, 0, EG_P1 | EG_KEEP), BIT(E1, 1, EG_P1 | EG_KEEP), BIT(E2, 0, EG_P1 | EG_KEEP),
       BIT(E2, 1, EG_P1 | EG_KEEP), SW(X2, 90), SW(E5, 64), SW(CHOR, 64)}},
@@ -66,8 +69,8 @@ static const lnp_egt_t EG_T[] = {
     {ENGI_FM6, N9 | N10, P_NO, P_NO, P_NO, 0,            /* J-DX7 */
      {BIT(X12, 0, EG_INV), BIT(X12, 1, EG_INV), BIT(X12, 2, EG_INV), BIT(X12, 3, EG_INV), BIT(X12, 4, EG_INV),
       BIT(X12, 5, EG_INV), SW(E1, 5), RO(LTRIG, 0, 1)}},
-    {ENGI_PHASE, N9, P_NO, P_NO, P_E3, 0,                /* J-CZ1: pad 10 the DCW's (the lines, TONE MIX: not yet) */
-     {NONE, NONE, NONE, NONE, RO(E5, 1, 0), RO(E5, 2, 0), NONE, NONE}},
+    {ENGI_PHASE, N9, P_NO, P_NO, P_E3, 0,                /* J-CZ1: pad 10 the DCW's (TONE MIX, two sounds at once: LAYER's) */
+     {LIN(0), LIN(1), LIN(2), LIN(3), RO(E5, 1, 0), RO(E5, 2, 0), NONE, NONE}},
 #if LNP_OBX
     {ENGI_OBX, 0, P_E0, P_E1, P_E2, 3,                   /* J-OBX */
      {BIT(E4, 0, 0), BIT(E4, 1, 0), BIT(E5, 0, 0), BIT(E5, 1, 0), SW(X1, 1), SW(X3, 40), SW(X5, 1), SW(X6, 64)}},
@@ -111,6 +114,7 @@ static const lnp_egt_t EG_T[] = {
 #undef ONE
 #undef BIT
 #undef NONE
+#undef LIN
 #undef P_NO
 enum { EG_FILT = 8, EG_FENV, EG_VENV, EG_LFO, EG_GLIDE, EG_MONO, EG_UNI, EG_RESET };   /* the slots of pads 9-16 */
 #define EG_LOG 24u                                       /* the most a sound's pads can move: 8 of the engine's, the common
@@ -241,6 +245,36 @@ UI_SMALL static uint32_t lnp_eg_vals(const lnp_egt_t *g, uint32_t p, lnp_ego_t *
     }
     return n;
 }
+/* J-CZ1's lines as they sound now (eng_phase.c: line 2 plays when it has something of its own), 0..3 as EG_LIN's */
+UI_SMALL static uint32_t lnp_eg_line(const track_t *t)
+{
+    const int16_t *v = t->p;
+    if (v[P_X2] <= 0 || (!v[P_E4] && !v[P_E5] && !v[P_X0] && !v[P_X1]))
+        return 0;
+    return v[P_X14] <= 0 ? 1u : v[P_X0] || v[P_X1] ? 2u : 3u;
+}
+UI_SMALL static void lnp_eg_line_set(track_t *t, uint32_t n)   /* the sound's own values where they do; else 127, SQR, 12 ct */
+{
+    int32_t l1 = lnp_eg_was(t, P_X14), l2 = lnp_eg_was(t, P_X2), w = lnp_eg_was(t, P_X0), h = lnp_eg_was(t, P_X1);
+    int32_t c = lnp_eg_was(t, P_E4);
+    lnp_eg_set(t, P_X14, n == 1u ? 0 : l1 > 0 ? l1 : 127);
+    lnp_eg_set(t, P_X2, n == 0u ? 0 : l2 <= 0 ? 127 : n == 1u && l2 < l1 ? l1 : l2);   /* (alone: as loud as line 1) */
+    if (n == 1u)
+        lnp_eg_set(t, P_E5, 0);                          /* (RING, NOISE: line 1's too) */
+    else
+        lnp_eg_set(t, P_E5, lnp_eg_was(t, P_E5));
+    lnp_eg_set(t, P_X0, n == 3u ? 0 : n && !w && !h ? 2 : w);
+    lnp_eg_set(t, P_X1, n == 3u ? 0 : h);
+    lnp_eg_set(t, P_E4, n == 3u && !c ? 12 : c);
+}
+/* the J-106's ENV inverted by its pad: FREQ up by what ENV adds at its top (juno_cut_mod: 2 steps a step), so the sweep
+ * is the same one, backwards; without it most sounds would be silent. 126: 127 is FILTER open */
+UI_SMALL static void lnp_eg_inv(track_t *t, const lnp_egt_t *g)
+{
+    int32_t c, e = t->p[P_ED_FLT];
+    if (g->eng == ENGI_DCO && t->p[g->cut] != 127)
+        c = lnp_eg_was(t, g->cut), lnp_eg_set(t, g->cut, e < 0 && lnp_eg_was(t, P_ED_FLT) >= 0 && c < 126 ? clamp(c - 2 * e, 0, 126) : c);
+}
 UI_SMALL static int lnp_eg_lit(const track_t *t, const lnp_egt_t *g, uint32_t p)   /* 1 on, 0 off, -1 dark */
 {
     const param_desc_t *d;
@@ -278,6 +312,8 @@ UI_SMALL static int lnp_eg_lit(const track_t *t, const lnp_egt_t *g, uint32_t p)
         if (v <= 0)
             return -1;
         return a == 2 ? !(v & 1) : a ? v < 5 : v == 3 || v == 4;
+    case EG_NEG: return v < 0;
+    case EG_LIN: return lnp_eg_line(t) == (uint32_t)a;
     default: return v != 0;
     }
 }
@@ -310,6 +346,7 @@ UI_SMALL static void lnp_eg_leds(void)
 UI_SMALL static void lnp_eg_tap(uint32_t p)
 {
     static const char C[8][11] = {"FILTER", "FILTER ENV", "VOL ENV", "LFO", "GLIDE", "MONO", "UNISON", "RESET"};
+    static const char L[4][10] = {"LINE 1", "LINE 2", "LINE 1+2'", "LINE 1+1'"};
     track_t *t = lnp_eg_trk();
     const lnp_egt_t *g = lnp_eg_of(t);
     const param_desc_t *d;
@@ -353,6 +390,8 @@ UI_SMALL static void lnp_eg_tap(uint32_t p)
         }
         if (p == EG_FILT || p == EG_VENV)
             lnp_eg_trim(t, g);
+        if (p == EG_FILT || p == EG_FENV)
+            lnp_eg_inv(t, g);
     } else {
         id = g->p[p].id, a = g->p[p].a, v = t->p[id], w = lnp_eg_was(t, id);
         switch (g->p[p].k) {
@@ -377,9 +416,16 @@ UI_SMALL static void lnp_eg_tap(uint32_t p)
             i = (uint32_t)v - 1u, n = i >> 1;
             v = (int32_t)(1u + (a == 2 ? i ^ 1u : (i & 1u) | (n == (a ? 2u : 1u) ? 0u : a ? 2u : 1u) << 1));
             break;
+        case EG_NEG: v = k ? (w > 0 ? w : -w) : w < 0 ? w : w ? -w : -30; break;
+        case EG_LIN:
+            lnp_eg_line_set(t, (uint32_t)a);
+            v = t->p[id];
+            break;
         default: v = k ? 0 : w ? w : a; break;
         }
         lnp_eg_set(t, id, v);
+        if (id == P_ED_FLT)
+            lnp_eg_inv(t, g);
     }
     fm1_irq_on();
     if (p >= 8u) {
@@ -387,14 +433,15 @@ UI_SMALL static void lnp_eg_tap(uint32_t p)
         str_cpy(b + str_len(b), k ? " OFF" : " ON", 5);
     } else {
         d = track_desc(t, id = g->p[p].id);
-        str_cpy(b, id == P_LD_PIT ? "OSC MOD" : id == P_LD_FLT ? "FLT MOD" : id == P_X12 ? "OP" : d ? d->label : "", 10);
+        str_cpy(b, g->p[p].k == EG_LIN ? L[g->p[p].a & 3u] : id == P_LD_PIT ? "OSC MOD" : id == P_LD_FLT ? "FLT MOD" :
+                   id == P_LD_SHP ? "PWM LFO" : id == P_ED_FLT ? "ENV INV" : id == P_X12 ? "OP" : d ? d->label : "", 10);
         if (id == P_X12)
             fmt_int(b + str_len(b), (int32_t)p + 1);
         str_cpy(b + str_len(b), " ", 2);
         if (d && d->names)
             param_format(d, t->p[id], val, &u);
         else
-            str_cpy(val, k ? "OFF" : "ON", 4);
+            str_cpy(val, g->p[p].k == EG_LIN ? "" : k ? "OFF" : "ON", 4);
         str_cpy(b + str_len(b), val, 8);
     }
     ui_message(b);

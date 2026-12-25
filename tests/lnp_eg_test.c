@@ -58,7 +58,7 @@ int main(void)
             CHECK(!lnp_eg_on() && !lnp_snd_edited(song.sel), "%s %s: as stored", ENGINES[e]->name, nm);
             for (p = 0; p < 15u; p++) {
                 int k = lnp_eg_lit(t, g, p), k2;
-                int sel = p < 8u && ((g->p[p].k == EG_RO && (g->p[p].a >> 4) == (g->p[p].a & 15)) || g->p[p].k == EG_AB);
+                int sel = p < 8u && ((g->p[p].k == EG_RO && (g->p[p].a >> 4) == (g->p[p].a & 15)) || g->p[p].k == EG_AB || g->p[p].k == EG_LIN);
                 lnp_eg_tap(p);
                 k2 = lnp_eg_lit(t, g, p);
                 n++;
@@ -100,6 +100,29 @@ int main(void)
     }
     printf("lnp_eg: %u taps (%u dark), at most %u of %u values kept\n", n, dark, most, EG_LOG);
     CHECK(most < EG_LOG, "the log full");
+    /* J-CZ1's lines, one lit at a time and each playing; J-106's ENV inverted: FREQ up with it, FILTER over it and back */
+    set_engine_of(t, ENGI_PHASE);
+    for (i = 0; i < ENGINES[ENGI_PHASE]->npresets; i++) {
+        apply_preset_to(t, i), frames(1);
+        for (p = 0; p < 4u; p++) {
+            uint32_t q, lit = 0;
+            lnp_eg_tap(p);
+            for (q = 0; q < 4u; q++)
+                lit |= (uint32_t)(lnp_eg_lit(t, lnp_eg_of(t), q) == 1) << q;
+            CHECK(lit == 1u << p && (t->p[P_X14] > 0 || (t->p[P_X2] > 0 && !t->p[P_E5])), "J-CZ1 %u: line %u alone lit (%x)", i, p, lit);
+        }
+        lnp_eg_tap(15);
+    }
+    set_engine_of(t, ENGI_DCO), apply_preset_to(t, 0), frames(1);
+    t->p[P_ED_FLT] = 20, t->p[P_E5] = 40, t->p[P_E6] = 0;
+    lnp_eg_tap(5);
+    CHECK(t->p[P_ED_FLT] == -20 && t->p[P_E5] == 80, "ENV INV: %d, FREQ %d", t->p[P_ED_FLT], t->p[P_E5]);
+    lnp_eg_tap(8);
+    CHECK(t->p[P_E5] == 127, "FILTER open over it");
+    lnp_eg_tap(8);
+    CHECK(t->p[P_E5] == 80, "FILTER back: inverted's (%d)", t->p[P_E5]);
+    lnp_eg_tap(5);
+    CHECK(t->p[P_ED_FLT] == 20 && t->p[P_E5] == 40 && !lnp_eg.n, "ENV INV off: as it was (%d)", t->p[P_E5]);
     /* a knob after a pad: that value the knob's, an edit; RESET leaves it */
     set_engine_of(t, ENGI_DCO), apply_preset_to(t, 0), frames(2);
     snap(t);
