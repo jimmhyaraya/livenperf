@@ -230,6 +230,26 @@ int main(void)
             if (h[j])
                 trk_note_off(T, h[j]);
     }
+    {                                                   /* DRIVE: 0 clean, then little by little, the chord as loud */
+        static const int D[6] = {0, 1, 25, 64, 100, 127};
+        double im[6], lv[6], a = 1e9, b = -1e9;
+        int up = 1;
+        for (i = 0; i < 6; i++) {
+            double e = 0;
+            init("888000000", 0, 0, D[i], 0, 0);
+            trk_note_on(T, 55, 100), trk_note_on(T, 58, 100), trk_note_on(T, 62, 100), trk_note_on(T, 65, 100);
+            run(0, 0.3), run(y, 0.7);
+            for (j = 0; j < 22050; j++)
+                e += y[j] * y[j];
+            lv[i] = db(sqrt(e / 22050));
+            im[i] = db(tone(y, 22050, 2 * HZ(65) - HZ(58))) - lv[i];    /* 2 f1 - f2: no wheel there */
+            up &= !i || im[i] > (i < 4 ? im[i - 1] : im[2]) + 3;
+            a = fmin(a, lv[i]), b = fmax(b, lv[i]);
+        }
+        CHK(im[0] < -60 && im[1] < -40 && up, "DRIVE 0 1 25 64 100 127: the chord's intermodulation %.0f %.0f %.0f %.0f %.0f %.0f dB",
+            im[0], im[1], im[2], im[3], im[4], im[5]);
+        CHK(fabs(lv[1] - lv[0]) < 0.3 && b - a < 4, "DRIVE its level: %.1f dB at its first step, %.1f between the ends", lv[1] - lv[0], b - a);
+    }
     CHK(m > 1000 && m < 60000, "WILD  peak %.0f", m);
     printf(fails ? "yei b3 real: %d FAIL\n" : "yei b3 real: all ok\n", fails);
     return fails != 0;
