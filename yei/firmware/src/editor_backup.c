@@ -82,16 +82,17 @@ static uint32_t ed_bk_capture(void)
     ed_bk_put = 0; ed_bk_valid = 1; ed_bk_usb = usb.resets;
     return 0;
 }
+/* the ids are the matrix's, the SMK-37's 18 and 8 (DevOps, 25-Dec: against the FM-1's 14 and 7 its own were refused) */
 static int ed_bk_panel_valid(const panel_t *p)
 {
     uint32_t b = 0, e = 0;
     if (p->magic != PANEL_MAGIC) return 0;
     for (uint32_t i = 0; i < NB; i++) {
-        if (p->btn[i] >= NB || (b & (1u << p->btn[i]))) return 0;
+        if (p->btn[i] >= FM1_NBTN || (b & (1u << p->btn[i]))) return 0;
         b |= 1u << p->btn[i];
     }
     for (uint32_t i = 0; i < NE; i++) {
-        if (p->enc[i] >= NE || (e & (1u << p->enc[i])) || (p->dir[i] != 1 && p->dir[i] != -1)) return 0;
+        if (p->enc[i] >= FM1_NENC || (e & (1u << p->enc[i])) || (p->dir[i] != 1 && p->dir[i] != -1)) return 0;
         e |= 1u << p->enc[i];
     }
     return 1;
@@ -114,7 +115,9 @@ static uint32_t ed_bk_commit(void)
         }
         obj = OBJ_PROJECT0 + ed_bk_id - 2u;
     } else if (ed_bk_id == 1u) {
-        const persist_t *p = (const persist_t *)raw;
+        persist_t *p = (persist_t *)raw;
+        if (ed_bk_len == sizeof *p && p->panel.magic == PANEL_MAGIC_OTHER)
+            p->panel = panel;                       /* the other keyboard's: its settings, this one's own buttons and knobs */
         if (ed_bk_len != sizeof *p || p->magic != PERSIST_MAGIC || !palette_stored_ok(p->palette) ||
             p->lowcut > 2u || !leds_stored_ok(p->zoom) || !hold_stored_ok(p->bold) || p->favorites.filter > 1u || !ed_bk_panel_valid(&p->panel)) return 2;
         obj = OBJ_SETTINGS;

@@ -30,8 +30,10 @@ static const char *const E_CAL[NE] = {"K2", "K3", "K4", "K5", "K6", "K7", "K8"};
 #endif
 #if BOARD_SMK37
 #define PANEL_MAGIC 0x504E5334u          /* "PNS4" (SMK-37 Pro): bump when PANEL_DEFAULT changes */
+#define PANEL_MAGIC_OTHER 0x50414E35u    /* .. the FM-1's */
 #else
 #define PANEL_MAGIC 0x50414E35u          /* "PAN5": bump when PANEL_DEFAULT changes */
+#define PANEL_MAGIC_OTHER 0x504E5334u    /* .. the SMK-37's */
 #endif
 
 typedef struct {

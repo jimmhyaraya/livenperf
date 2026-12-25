@@ -19,7 +19,17 @@ static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint1
 { (void)x; (void)y; (void)w; (void)h; (void)p; }
 #define FELUCCA_FLASH 1
 #include "../firmware/src/gfx.c"
+#ifdef BK_SMK                            /* the SMK-37's panel: 18 buttons, 8 knobs, its own map */
+#define FM1_NBTN 18u
+#define FM1_NENC 8u
+#pragma push_macro("BOARD_SMK37")
+#undef BOARD_SMK37
+#define BOARD_SMK37 1
 #include "../firmware/src/panel.c"
+#pragma pop_macro("BOARD_SMK37")
+#else
+#include "../firmware/src/panel.c"
+#endif
 #include "../firmware/src/ui.c"
 static void panel_setup(void) {}
 
@@ -242,6 +252,27 @@ int main(void)
     /* malformed requests */
     bad += check("an unknown object id is refused", put_begin(8, sizeof ps, 0) == 1u);
     bad += check("a project of the wrong length is refused", put_begin(2, sizeof(project_store_t) - 4u, 0) == 1u);
+    {   /* the other keyboard's (FM-1 <-> SMK-37): its settings come, this one keeps its own buttons and knobs */
+        static const panel_t FM1 = {0x50414E35u, {2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 0, 1}, {0, 1, 6, 2, 3, 4, 5}, {1, 1, 1, 1, 1, 1, 1}};
+        static const panel_t SMK = {0x504E5334u, {14, 8, 9, 7, 13, 10, 12, 11, 6, 15, 16, 17, 4, 5}, {1, 2, 3, 4, 5, 6, 7}, {1, 1, 1, 1, 1, 1, 1}};
+        panel_t mine;
+        persist_t pq = ps;
+        pq.zoom = 0, pq.lowcut = 1;
+        panel.dir[3] = -1;                              /* (calibrated) */
+        mine = panel;
+        pq.panel = PANEL_MAGIC == FM1.magic ? SMK : FM1;
+        bad += check("settings of the other keyboard restore, this one's panel stays",
+                     put_all(1, &pq, sizeof pq, st_crc32(&pq, sizeof pq)) == 0 && settings.lowcut == 1u &&
+                     !memcmp(&panel, &mine, sizeof panel) && !memcmp(&persist_saved.panel, &mine, sizeof panel));
+        pq.panel = PANEL_MAGIC == FM1.magic ? FM1 : SMK;
+        bad += check("settings with this keyboard's own panel, every id it has",
+                     put_all(1, &pq, sizeof pq, st_crc32(&pq, sizeof pq)) == 0 && !memcmp(&panel, &pq.panel, sizeof panel));
+        pq.panel.btn[2] = pq.panel.btn[3];
+        bad += check("a button twice is refused", put_all(1, &pq, sizeof pq, st_crc32(&pq, sizeof pq)) == 2u);
+        pq.panel = PANEL_DEFAULT, pq.panel.btn[2] = FM1_NBTN;
+        bad += check("a button it does not have is refused", put_all(1, &pq, sizeof pq, st_crc32(&pq, sizeof pq)) == 2u);
+        before = erases;
+    }
     bad += check("settings of the wrong length are refused", put_begin(1, sizeof ps + 4u, 0) == 1u);
     bad += check("a chunk without a begin is refused (5)", (ed_bk_put = 0, put_chunk(1, 0, (const uint8_t *)&ps, 16)) == 5u);
     put_begin(1, sizeof ps, st_crc32(&ps, sizeof ps));
