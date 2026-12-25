@@ -15,30 +15,10 @@ UI_SMALL static int is_eng_name(const char *s)                 /* one of the ENG
     return 0;
 }
 
-/* (LIVEnPERF 2.4, QA M-1; 2.5, QA's walk) values of 7 letters drawn whole: GLO SETUP's FACTORY, DRUM's RST ALL */
-UI_SMALL static int lnp_val7(const char *s)
-{
-    uint32_t k;
-    for (k = 0; k < DS_NKITS; k++)                       /* (2.5, QA Web QW-25-14: a kit's FROM, VINTAGE; its own string) */
-        if (s == DRUM_KIT_NAMES[DRUM_SAMPLED + k])
-            return 1;
-    return str_eq(s, "FACTORY") || str_eq(s, "RST ALL");
-}
 /* at most 6 characters, and no wider than maxw */
 UI_SMALL static void fit(char *d, const char *src, const felucca_font_t *f, int32_t maxw)
 {
-    if (lng_ref(d, src)) {                                /* (LIVEnPERF 2.5) the loaded language's: made to fit (tools/lang_pack.py) */
-        if (text_w(f, d) <= maxw)
-            return;
-        LNP_CUT("fit", src, maxw, text_w(f, d));         /* (else the English one, marked: not looked up again) */
-        d[0] = LNG_ASIS;
-        str_cpy(d + 1, src, 7);
-        while (d[1] && text_w(f, d) > maxw)
-            d[str_len(d) - 1u] = 0;
-        return;
-    }
-    str_cpy(d, src, is_eng_name(src) || lnp_val7(src) ? 8 : 7);   /* engine names are kept whole (else 6: REMOVE,
-                                                          * CHANGE; LIVEnPERF 2.4, QA M-1: FACTORY whole too) */
+    str_cpy(d, src, is_eng_name(src) ? 8 : 7);           /* engine names are kept whole (else 6: REMOVE, CHANGE) */
     while (d[0] && text_w(f, d) > maxw)
         d[str_len(d) - 1u] = 0;
     if (!str_eq(d, src))                                 /* (LIVEnPERF: host check, gfx.c LNP_CUT) */
@@ -47,7 +27,7 @@ UI_SMALL static void fit(char *d, const char *src, const felucca_font_t *f, int3
 
 UI_SMALL static int32_t batt_level(void)                         /* ADC ch3 thresholds */
 {
-    return song.batt_raw >= LNP_BT_L3 ? 3 : song.batt_raw >= LNP_BT_L2 ? 2 : song.batt_raw >= LNP_BT_L1 ? 1 : 0;   /* (LIVEnPERF 1.0: lnp_ui.h) */
+    return song.batt_raw >= 591 ? 3 : song.batt_raw >= 561 ? 2 : song.batt_raw >= 531 ? 1 : 0;
 }
 /* charging (a USB host powers us; there is no charger status line): bars fill 1, 2, 3
  * every 0.6 s, so the header is redrawn twice a second at most; else the level */
@@ -117,7 +97,6 @@ UI_SMALL static void draw_head(void)
         b[2] = 0;
         cv_text(158, 1, &FONT_S, b, C_HI);
     }
-#if !defined(LNP_NO_BATT) || !LNP_NO_BATT              /* LIVEnPERF 2.0: a port without either (the VIBE) */
     {   /* battery, 3 bars; USB when a host is there */
         int32_t lvl = batt_shown(), k;
         int32_t bx = 236 - 19;                          /* right edge (the CPU figure is in the console) */
@@ -131,7 +110,6 @@ UI_SMALL static void draw_head(void)
         if (usb.config && !usb.suspended)
             cv_text(bx - 28, 1, &FONT_S, "USB", C_DIM);
     }
-#endif
     cv_blit(0, Y_HEAD);
 }
 /* full redraw: the strips (head, columns, graph, foot) cover the rest, so only
@@ -158,17 +136,12 @@ UI_SMALL static void draw_column(uint32_t c, const char *label, const char *val,
 {
     char l[8], v[8], u[8], key[32];
     int32_t x, gw = 52, fx;
-#ifdef LNP_COL_HOOK
-    LNP_COL_HOOK(c, label, val, unit, vc);              /* LIVEnPERF 2.0: a port reads each column (the VIBE's GLO) */
-#endif
-    LNP_VIEW_COL(c, label, val, unit, vc, ratio);        /* LIVEnPERF 2.0-A: the page's model for a port (lnp_view.h) */
     if (icon == ICON_AUTO)
         icon = icon_for_label(label);
     if (FELUCCA_ICONS && text_w(&FONT_S, label) > 54 - LABEL_X)
         icon = ICON_NONE;                               /* (LIVEnPERF 0.9: a 6-letter label whole, without its icon) */
     fit(l, label, &FONT_S, icon == ICON_NONE ? 54 : 54 - LABEL_X);
-    fit(v, val, &FONT_S, is_eng_name(val) || lnp_val7(val) ? 56 : unit[0] ? 40 : 48);   /* engine names whole; no unit:
-                                                          * 6 letters (LIVEnPERF 2.4, QA M-1: GLO SETUP's FACTORY whole) */
+    fit(v, val, &FONT_S, is_eng_name(val) ? 56 : unit[0] ? 40 : 48);   /* engine names whole; no unit: 6 letters */
     fit(u, unit, &FONT_S, 54 - text_w(&FONT_S, v) - 3);
     str_cpy(key, l, 8);                                 /* cache key: texts + colour + gauge */
     str_cpy(key + str_len(key), "|", 2);
@@ -183,7 +156,6 @@ UI_SMALL static void draw_column(uint32_t c, const char *label, const char *val,
         key[n + 3] = 0;
     }
     if (c < 4u) {                                       /* (the big values: their own fit) */
-        lnp_big_r[c] = (int16_t)ratio;                  /* (LIVEnPERF: the gauge, for the knob's view) */
         str_cpy(ui.big_l[c], l, 8);
         fit(ui.big_v[c], val, &FONT_L, 112 - (unit[0] ? 4 : 0));
         str_cpy(ui.big_u[c], unit, 8);
@@ -205,10 +177,9 @@ UI_SMALL static void draw_column(uint32_t c, const char *label, const char *val,
     cv_text(x + 3, Y_VALUE - Y_LABEL, &FONT_S, u, C_DIM);
     if (ratio >= 0) {                                   /* gauge: track, fill, 1 px end line */
         int32_t gy = Y_GAUGE - Y_LABEL;
-        int32_t zx = lnp_col_z * gw / 1000;             /* (LIVEnPERF 2.5: filled from here, 0: the left end) */
         fx = ratio * gw / 1000;
         cv_rect(0, gy + 1, gw, 1, C_LINE);
-        cv_rect(fx < zx ? fx : zx, gy, fx < zx ? zx - fx : fx - zx, 3, vc == C_DIM ? C_DIM : LNP_SEQ_UI ? TE_DIM[c & 3u] : TE_COL[c & 3u]);
+        cv_rect(0, gy, fx, 3, vc == C_DIM ? C_DIM : LNP_SEQ_UI ? TE_DIM[c & 3u] : TE_COL[c & 3u]);
         cv_rect(fx, gy - 1, 1, 5, vc == C_DIM ? C_HI : vc);
     }
     cv_blit(c * 60u + 4u, Y_LABEL);
@@ -408,9 +379,8 @@ UI_SMALL static void graph_fx(const track_t *t, uint16_t c)
     for (i = 0; i < 4u; i++) {
         int32_t h = t->p[P_DIST + i] * 80 / 127, x = (int32_t)i * 60 + 28;
         cv_rect(x, 10, 1, 80, C_LINE);
-        cv_rect(x - 4, 90 - h, 9, h, LNP_SEQ_UI ? c : TE_COL[i]);   /* LIVEnPERF (Jim 2026-12-12: the 1 px bar on the rail
-                                                         * did not show moving): the value a filled bar, the knob's colour */
-        cv_rect(x - 4, 89, 9, 1, LNP_SEQ_UI ? c : TE_COL[i]);
+        cv_rect(x, 90 - h, 1, h, c);
+        cv_rect(x - 3, 90 - h, 7, 1, c);
     }
 }
 /* SLICER page: the pattern's 16 steps, a 'x' step a full bar; a '.' step: GATE a bar as high as
@@ -468,7 +438,7 @@ UI_SMALL static uint32_t graph_signature(void)
     if (ui.hot_t && settings.zoom)
         h = str_hash(str_hash(str_hash(h ^ 0x5555u, ui.focus_v), ui.focus_l), ui.focus_u);
     if (!ui.home && big_page(pg))                    /* the big values: as the columns show them */
-        for (h ^= lnp_focus_sig(), i = 0; i < 4u; i++)   /* (LIVEnPERF: the knob turned, large) */
+        for (i = 0; i < 4u; i++)
             h = str_hash(str_hash(str_hash(h ^ ui.big_c[i] * 31u, ui.big_v[i]), ui.big_l[i]), ui.big_u[i]);
     if (ui.home)
         return h ^ (ui.frame / 2u);                  /* scope: redraw every other frame */
@@ -536,12 +506,10 @@ UI_SMALL static void graph_browse(void)
 UI_SMALL static void graph_user(void)
 {
     int32_t row, first = clamp((int32_t)ui.uslot - 3, 0, UP_SLOTS - 7);
-    if (lnp_on_user_graph())                             /* (LIVEnPERF 1.0: USER > NAME) */
-        return;
     for (row = 0; row < 7; row++) {
         uint32_t k = (uint32_t)(first + row);
         int32_t y = 4 + row * 17;
-        char tag[5], nm[13];                             /* (LIVEnPERF 1.0: "U144") */
+        char tag[4], nm[13];
         int sel = k == ui.uslot, used = up_used(k);
         up_slot_label(tag, k);
         if (used)
@@ -770,8 +738,6 @@ UI_SMALL static void graph_scope(uint16_t c)
 UI_SMALL static void graph_big(void)
 {
     uint32_t c, n = 0;
-    if (lnp_focus_draw())                               /* LIVEnPERF (Jim 2026-12-12): a knob turned, it alone, large */
-        return;
     for (c = 0; c < 4u; c++)
         n += ui.big_l[c][0] != 0;
     if (n > 1u) {
@@ -787,13 +753,10 @@ UI_SMALL static void graph_big(void)
             y0 = 30;
         }
         cv_text(x0, y0 + 2, &FONT_S, ui.big_l[c], TE_COL[c & 3u]);
-        if (n > 1u && lnp_alg_cell(c, x0, y0))         /* LIVEnPERF 2.0: FM6's ALG, the algorithm drawn (lnp_pages.c) */
-            continue;
         x = cv_text(x0, y0 + 20, &FONT_L, ui.big_v[c], ui.big_c[c] == C_DIM ? C_DIM : ui.big_c[c] == C_WHITE ? C_WHITE : C_HI);
         if (ui.big_u[c][0])
             cv_text(x + 4, y0 + 34, &FONT_S, ui.big_u[c], C_GRAY);
     }
-    lnp_ops_draw();                                    /* (2.6) J-DX7's EDIT 3: the six operators (lnp_pages.c) */
 }
 
 UI_SMALL static void draw_graph(void)
@@ -813,14 +776,12 @@ UI_SMALL static void draw_graph(void)
     if (!ui.force && sig == ui.graph_sig)
         return;
     ui.graph_sig = sig;
-    LNP_VIEW_GRAPH();                                /* LIVEnPERF 2.0-A: a list's rows start again (lnp_view.h) */
     cv_begin(240, H_GRAPH, C_BLACK);
     cv_oy = G_OY;
     if (ui.home) {
         graph_scope(c);
     } else if (drum_note) {                          /* a page the drum track has no use for */
-        static const char *const L[2] = {"DRUM TRACK", LNP_SEQ_UI ? "SEQ  TRACKS  GLO DRUMS" : "DRUMS: PRESS SEQ"};   /* (LIVEnPERF 2.0:
-                                                           * no T1-T3 in sight) */
+        static const char *const L[2] = {"DRUM TRACK", LNP_SEQ_UI ? "SEQ  TRACKS  GLO DRUMS" : "SELECT T1, T2 OR T3"};
         const char *l1 = lnp_drum_hint(pg, L[1]);    /* (LIVEnPERF, C1-5: FX, the drums' sends are on KIT) */
         cv_text((240 - text_w(&FONT_S, L[0])) / 2, 26, &FONT_S, L[0], C_HI);
         cv_text((240 - text_w(&FONT_S, l1)) / 2, 52, &FONT_S, l1, C_DIM);
@@ -877,8 +838,6 @@ UI_SMALL static void draw_graph(void)
     top = !ui.home && !drum_note && (pg->graph == GR_BROWSE || pg->graph == GR_SLOTS || pg->graph == GR_USER || LNP_PAGE(pg) ||
                                      pg->graph == GR_ROLL || big_page(pg));   /* these draw from the top */
     cv_oy = 0;
-    if (!LNP_SEQ_UI && !ui.home && !drum_note && pg->fam == FAM_FX)
-        lnp_fx_tag();                                /* LIVEnPERF 1.2.2 (Jim): whose it is, SOUND / SONG / GLOBAL */
     if (ui.hot_t && settings.zoom && !(top && (big_page(pg) || pg->graph == GR_ROLL) && !drum_note)) {   /* (the big values show it already) */                 /* focus (menu ZOOM): the touched value, large and white */
         int32_t x;
         top = 1;
@@ -899,14 +858,13 @@ UI_SMALL static uint32_t page_pos(uint32_t *n)
     const page_t *pg = cur_page();
     uint32_t i, k = 0;
     *n = 0;
-    for (i = 0; i < NPAGES; i++) {
-        if (PAGES[i].fam == pg->fam && lnp_level(&PAGES[i]) == lnp_level(pg) &&   /* (LIVEnPERF: a SAVE page's level) */
+    for (i = 0; i < NPAGES; i++)
+        if (PAGES[i].fam == pg->fam && lnp_level(&PAGES[i]) == lnp_level(pg) &&
             (i == ui.page || (page_shown(&PAGES[i]) && PAGES[i].scope != SC_SONG && PAGES[i].scope != SC_DRUM))) {
             (*n)++;
             if (i == ui.page)
                 k = *n;
         }
-    }
     return k;
 }
 
@@ -923,7 +881,7 @@ UI_SMALL static void draw_foot(void)
     if (!LNP_SEQ_UI && lnp_foot_name(song.sel, pn))
         ;                                              /* (a song's sound: its name in the song) */
     else if (is_drum(t))
-        str_cpy(pn, lnp_kit_nm(drum_kit()), sizeof pn);
+        str_cpy(pn, DRUM_KIT_NAMES[drum_kit()], sizeof pn);
     else if (user_of(t) < UP_SLOTS)
         up_name(user_of(t), pn);                       /* a user preset */
     else if (e->npresets)
@@ -932,13 +890,11 @@ UI_SMALL static void draw_foot(void)
         str_cpy(ti, "HOME", sizeof ti);
     } else {                                           /* page title + number in its family: "ENV DEST 2/2" */
         uint32_t n, k = page_pos(&n);
-        const char *pt = pg->scope == SC_ENGINE ? e->page_title[pg->id[0] != P_E0] :   /* EDIT: the engine's */
-                         pg->scope == SC_TRACK && pg->id[0] >= P_X0 && pg->id[0] < P_VINT ? e->xtitle[(pg->id[0] - P_X0) / 4u] : 0;
+        const char *pt = pg->scope == SC_ENGINE ? e->page_title[pg->id[0] != P_E0] : 0;   /* EDIT: the engine's */
         str_cpy(ti, pt ? pt : pg->title, 10);
         if (!LNP_SEQ_UI)
             lnp_foot_title(pg, ti, &k, &n);            /* LIVEnPERF: the level's (or button's) name, not the page's */
-        lnp_panel_count(pg, ti, &k, &n);               /* (2.7) a panel's two rows: one page */
-        if (n > 1 || (!LNP_SEQ_UI && n)) {             /* (LIVEnPERF: always, 1/1 too: where am I, how many; 0: a kit's NAME, no number) */
+        if (n > 1 || !LNP_SEQ_UI) {                    /* (LIVEnPERF: always, 1/1 too: where am I, how many) */
             str_cpy(ti + str_len(ti), " ", 4);
             fmt_int(ti + str_len(ti), (int32_t)k);
             str_cpy(ti + str_len(ti), "/", 4);
@@ -947,11 +903,6 @@ UI_SMALL static void draw_foot(void)
     }
     if (!LNP_SEQ_UI && ui.menu)
         str_cpy(ti, lnp_menu_ti, sizeof ti);
-    if (!LNP_SEQ_UI && lnp_spk && !lnp_stage)          /* LIVEnPERF 1.2.1: SETLIST's picker, not the songs' list (2.1: LIST) */
-        str_cpy(ti, "ADD TO LIST", sizeof ti);
-    LNP_VIEW_FOOT(ti, pn, ename);                       /* LIVEnPERF 2.0-A: the title, k / n, the sound (lnp_view.h) */
-    if (!LNP_SEQ_UI && lnp_ft_bare)
-        pn[0] = 0;                                     /* LIVEnPERF 2.2: ALL PRESETS, BANK PRESETS whole, no name (lnp_ui.c) */
     str_cpy(s, ename, sizeof s);
     s[str_len(s) + 1u] = 0;
     s[str_len(s)] = (char)('1' + song.sel);
@@ -1133,27 +1084,16 @@ UI_SMALL static void draw_columns(void)
 
 /* the UI's timers, once a frame whatever the screen (a message, the BPM highlight, an armed GO, the
  * white value of the knob just turned) */
-UI_SMALL static uint8_t ui_tdown(uint8_t t, uint32_t n) { return (uint8_t)(t > n ? t - n : 0u); }
 UI_SMALL static void ui_timers(void)
 {
-#if UI_MS_TICKS                                         /* (LIVEnPERF 1.4.2: ticks of the clock, lnp_ui.h) */
-    static uint32_t t0;
-    uint32_t n = (fm1_ms - t0) / UI_TICK_MS;
-    if (!n)
-        return;
-    t0 += n * UI_TICK_MS;
-    if (n > 255u)
-        n = 255u;
-#else
-    uint32_t n = 1;
-#endif
-    ui.msg_t = ui_tdown(ui.msg_t, n);
-    ui.bpm_t = ui_tdown(ui.bpm_t, n);
-    if (ui.arm_t && !(ui.arm_t = ui_tdown(ui.arm_t, n)))
-        lnp_on_arm_out(ui.arm), ui.arm = 0;          /* (LIVEnPERF 1.4.3: KNOB 4 back on ENTER) */
-    if (ui.msg_t && ui.arm && ui.msg_t < ui.arm_t)     /* (LIVEnPERF 1.4.2: the question shown while it is armed) */
-        ui.msg_t = ui.arm_t;
-    ui.hot_t = ui_tdown(ui.hot_t, n);
+    if (ui.msg_t)
+        ui.msg_t--;
+    if (ui.bpm_t)
+        ui.bpm_t--;
+    if (ui.arm_t && !--ui.arm_t)
+        ui.arm = 0;
+    if (ui.hot_t)
+        ui.hot_t--;
 }
 
 static void vis_draw(void);                     /* ui_vis.c */

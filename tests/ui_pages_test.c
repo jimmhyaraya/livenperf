@@ -90,12 +90,6 @@ static void settings_save(void) {}
 #include "../firmware/src/splash.c"
 /* LIVEnPERF's song pages (lnp_song.c): doubles here (tests/lnp_song_test.c runs the real ones) */
 static uint32_t lnp_sig(void) { return 0; }
-static int lnp_focus_draw(void) { return 0; }   /* (the knob's view: lnp_song_test runs the real one) */
-static int lnp_alg_cell(uint32_t c, int32_t x0, int32_t y0) { (void)c; (void)x0; (void)y0; return 0; }   /* (2.0: lnp_alg_test) */
-static void lnp_ops_draw(void) {}                       /* (2.6: J-DX7 OPS, lnp_pages.c) */
-static uint32_t lnp_wave_k(const char *v) { (void)v; return 0; }   /* (2.7: a wave's shape, lnp_pages.c; lnp_song_test the real one) */
-static void lnp_fx_tag(void) {}
-static uint32_t lnp_focus_sig(void) { return 0; }
 static void lnp_graph(uint32_t g) { (void)g; }
 static void lnp_columns(uint32_t g) { (void)g; }
 static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps) { (void)g; (void)slot; (void)steps; }
@@ -105,69 +99,30 @@ static int lnp_home_poll(void) { return 0; }
 static void lnp_show_input(uint32_t pressed, uint32_t home) { (void)pressed; (void)home; }
 static void lnp_ask_input(uint32_t pressed, uint32_t home) { (void)pressed; (void)home; }
 static void lnp_scene_step(int32_t d) { (void)d; }
-static void lnp_on_leds(uint8_t *nl, uint8_t *dl, uint8_t *bl) { (void)nl; (void)dl; (void)bl; }
+static void lnp_show_leds(uint8_t *nl, uint8_t *dl) { (void)nl; (void)dl; }
 static int lnp_stage_tap(uint32_t layer) { (void)layer; lnp_stage = 0; return 0; }
 static void lnp_stage_knob(uint32_t k, int32_t st) { (void)k; (void)st; }
 static void lnp_grid_title(char *b) { b[0] = 0; }
-static uint32_t lnp_drum_ix(void) { return 2; }             /* (2.3: lnp_parts.c, the bank's drums: ROCK) */
-/* (2.5: lnp_dtw.c, lnp_kit.c, the user's kits: none here) */
-static uint32_t lnp_kit_bank(void) { return DRUM_KITS; }
-static int lnp_kin(void) { return 0; }
-static int lnp_kit_page(int32_t s) { (void)s; return 0; }
-static void lnp_kit_input(void) {}
-static void lnp_kit_cols(void) {}
-static void lnp_kit_graph(void) {}
-static const char *lnp_kit_hint(char *b, uint32_t sz) { (void)b; (void)sz; return ""; }
-static void lnp_kq_draw(void) {}
-static void lnp_kq_input(uint32_t pressed, uint32_t home) { (void)pressed; (void)home; }
-static int lnp_dtw_tuned(uint32_t kit) { (void)kit; return 0; }   /* (2.3: lnp_dtw.c) */
-static uint32_t lnp_drum_grv(void) { return 1; }
-static void lnp_grv_none(int32_t x, int32_t y, uint32_t ix) { (void)x; (void)y; (void)ix; }
-static int lnp_armed(uint32_t id, const char *what) { (void)id; (void)what; return 1; }
 static int lnp_save_tap(void) { return 0; }
 static void lnp_home_tap(void) {}
 static void lnp_snd_step(int32_t d) { (void)d; }
 static void lnp_lvl_wheel(void) {}
-static void lnp_prst_wheel(int32_t s) { (void)s; }               /* (2.5: lnp_stage.c, the presets' wheel off STAGE) */
-static void lnp_bun_back(void) {}                /* (2.1: PRESETS left by the pages knob: the audition undone) */
-static int lnp_lists_wheel(uint32_t role, int32_t s) { (void)role; (void)s; return 0; }   /* (2.1: lnp_stage.c, the lists' wheels swapped) */
-static void lnp_nsv_touch(uint32_t id) { (void)id; }                      /* (2.1, S21-10: lnp_parts.c, NOT SAVED answered by the one that asked) */
 static void lnp_head_state(void) {}
 static uint32_t lnp_head_sig(void) { return 0; }
 static void lnp_row(int32_t y, const char *tag, const char *nm, int sel, uint16_t c, int cur, int cue) { (void)y; (void)tag; (void)nm; (void)sel; (void)c; (void)cur; (void)cue; }
 static void lnp_seq_tap(void) {}
 static int lnp_act_knob(uint32_t slot, int32_t steps) { (void)slot; (void)steps; return 0; }
 static void lnp_act_cols(uint32_t from) { (void)from; }
-static int lnp_urn_on(void) { return 0; }                        /* (1.0: USER > NAME) */
-static void lnp_urn_knob(uint32_t slot, int32_t steps) { (void)slot; (void)steps; }
-static void lnp_urn_graph(void) {}
-static void lnp_urn_cols(void) {}
 static int lnp_foot_name(uint32_t t, char *b) { (void)t; (void)b; return 0; }
-static uint32_t lnp_pv_place(const track_t *t) { (void)t; return 0xFFu; }   /* (2.0: lnp_pages.c) */
 static uint16_t lnp_trk_label(uint32_t i, char *b, char *e) { (void)i; (void)b; (void)e; return 0; }
 static void lnp_trk_snd(int32_t d) { (void)d; }
-static uint32_t lnp_nsounds(void) { return 0; }            /* (2.0: lnp_play.c; lnp_song_test runs the real ones) */
-static void lnp_sound_step(int32_t d) { (void)d; }
-static void lnp_sound_knob(int32_t d) { (void)d; }               /* (2.0.1: STAGE's sound knob, lnp_play.c) */
-static void lnp_tempo_step(int32_t d) { (void)d; }
-static int lnp_on_tracks_draw(void) { return 0; }
-static void lnp_drums_open(uint32_t page) { (void)page; }
-static void lnp_drums_back(void) {}
-static int lnp_mix_knob(uint32_t slot, int32_t steps) { (void)slot; (void)steps; return 0; }
 static void lnp_hold(uint32_t l, uint32_t d, uint32_t dt, uint8_t *used, uint32_t *pressed) { (void)l; (void)d; (void)dt; (void)used; (void)pressed; }
-static void lnp_lib_col(void) {}                        /* (0.7: SEND TO's TO, its box) */
+static void lnp_lib_col(void) {}                        /* (0.7: LIBRARY's TO, its box) */
 static void lnp_ldst_knob(int32_t s) { (void)s; }
-static int lnp_lib_store(void) { return 0; }
 static int lnp_lib_box(void) { return 0; }
-static uint32_t lnp_usub_on(void) { return 0; }             /* (1.4: SEND TO, NEW) */
-static uint32_t lnp_pon_on(void) { return 0; }              /* (1.4.1: PUT ON) */
-static int lnp_pon_box(void) { return 0; }
-static void lnp_pon_knob(int32_t s) { (void)s; }
-static void lnp_graph_browse(void) {}                  /* (1.4.1: BROWSE's list, its knobs, its columns) */
-static void lnp_on_page(void) {}
-static void lnp_on_arm_out(uint32_t id) { (void)id; }                       /* (1.4.3: ui.c page_entered; lnp_song_test runs the real one) */
-static void lnp_brw_knob(uint32_t k, int32_t s) { (void)k; (void)s; }
-static void lnp_brw_cols(void) {}
+static void lnp_graph_browse(void) {}                  /* (1.0: LIBRARY's list, its engine filter) */
+static void lnp_lib_walk(int32_t s) { (void)s; }
+static void lnp_lib_filter(int32_t s) { (void)s; }
 /* (2.7) the theme's CRC: storage.c's st_crc32 (its flash hooks unused here) */
 static int st_read(uint32_t off, void *dst, uint32_t n) { (void)off, (void)dst, (void)n; return -1; }
 static int st_erase(uint32_t off) { (void)off; return -1; }
@@ -199,19 +154,6 @@ static void ppm(const char *name) {
     fclose(f);
 }
 /* one UI frame (~16 ms): the audio between (as the ISR does), then input, LEDs, draw */
-/* (LIVEnPERF 1.2.3, Jim's "B") LIGHTS OFF: no backlight but PLAY's low level while the clock runs (lnp_pled) */
-static int bg_dark(void)
-{
-    uint32_t c, id = panel.btn[B_PLAY], pc = led_pos[id] >> 3, pb = 1u << (led_pos[id] & 7u);
-    if (fm1_led_bg_ns == 0u)
-        return 1;
-    if (!lnp_pled)
-        return 0;
-    for (c = 0; c < FM1_NCOL; c++)
-        if (fm1_led_bg[c] & ~(c == pc ? pb : 0u))
-            return 0;
-    return 1;
-}
 static void frame(void)
 {
     uint32_t q;
@@ -250,46 +192,13 @@ int main(int argc, char **argv)
                 fails++;
             }
         for (e = 0; e < NENGINES; e++)
-            for (k = 0; k < (ENG_HIDDEN(e) ? 0u : ENGINES[e]->npresets); k++) {   /* (1.1: TRIO's place, never offered) */
+            for (k = 0; k < ENGINES[e]->npresets; k++) {
                 for (hits = 0, n = 0; n < NBANK; n++)
-                    hits += BANK[n].kind != BK_GONE && BANK[n].e == e && bank_pi[n] == k;
-                /* (2.6) J-B3's 9..15 are 2.5's places of J-FISA's 0..6: in the list as J-FISA's */
-                /* and eight sounds of 2.5's, kept for the banks that have them */
-                if (hits != ((LNP_FISA && e == 7u && k >= 9u && k <= 15u) || (e == 12u && (k == 2u || k == 6u)) ||
-                             (e == 14u && (k == 2u || k == 6u || k == 8u || k == 11u)) || (e == 25u && (k == 4u || k == 7u)) ? 0u : 1u)) {
+                    hits += BANK[n].e == e && bank_pi[n] == k;
+                if (hits != 1) {
                     printf("ui: preset %s (engine %u) is %u times in BANK\n", ENGINES[e]->presets[k].name, e, hits);
                     fails++;
                 }
-            }
-        for (n = 0; n < NOLD; n++)                   /* (1.1) the INITs: 1.2.3's last NINIT entries */
-            if ((BANK[n].kind == BK_INIT || (n >= NBASE && BANK[n].kind == BK_GONE)) != (n >= NBASE)) {   /* (2.7: a retired
-                                                      * engine's INIT keeps its place there, GONE: CHIP's is ANALOG's) */
-                printf("ui: BANK %s (engine %u): the INITs must be the last %u entries\n", BANK[n].name, BANK[n].e, NINIT);
-                fails++;
-            }
-        for (e = 0; e < NENGINES; e++)               /* every engine offered but FM6 has its INIT */
-            if (!ENG_HIDDEN(e) && e != ENGI_FM6) {   /* (after 1.2.3: SLICE's too) */
-                for (hits = 0, n = 0; n < NBANK; n++)
-                    hits += BANK[n].kind == BK_INIT && BANK[n].e == e;
-                if (hits != 1) {
-                    printf("ui: engine %s has %u INIT entries\n", ENGINES[e]->name, hits);
-                    fails++;
-                }
-            }
-        for (hits = 0, n = 0; n < NBANK; n++)
-            hits += BANK[n].kind == BK_INIT;
-        for (n = 0; n < bank_n; n++)                 /* (2.6) by kind, by ENG_ORDER in each, the INITs last */
-            if ((BANK[bank_list[n]].kind == BK_INIT) != (n >= bank_n - hits) ||
-                (n && (BANK[bank_list[n - 1u]].kind > BANK[bank_list[n]].kind ||
-                       (BANK[bank_list[n - 1u]].kind == BANK[bank_list[n]].kind &&
-                        eng_ord(BANK[bank_list[n - 1u]].e) > eng_ord(BANK[bank_list[n]].e))))) {
-                printf("ui: the PRESETS list out of order at %u (%s)\n", n, BANK[bank_list[n]].name);
-                fails++;
-            }
-        for (n = 0; n < NBANK; n++)                  /* (1.1) every entry listed once, a GONE one as its sound */
-            if (bank_pos[n] == BANK_NONE || (BANK[n].kind != BK_GONE && bank_list[bank_pos[n]] != n)) {
-                printf("ui: BANK %s (engine %u): not on the list\n", BANK[n].name, BANK[n].e);
-                fails++;
             }
     }
     panel = PANEL_DEFAULT;
@@ -1067,7 +976,7 @@ int main(int argc, char **argv)
             frame(); frame();
             ok &= t->p[P_AMODE] == 1 && t->p[P_ARATE] == 3 && t->p[P_AHOLD] == 1 && t->p[P_AORDER] == 1 && t->nheld == 2;
             for (k = 0; k < NENGINES; k++)
-                if (!strcmp(ENGINES[k]->name, "CHIP"))   /* (1.1: LOFI's sounds) */
+                if (!strcmp(ENGINES[k]->name, "LOFI"))
                     eng = k;
             if (eng < NENGINES)
                 for (k = 0; k < ENGINES[eng]->npresets; k++)
@@ -1080,8 +989,7 @@ int main(int argc, char **argv)
                 uint8_t er = t->eng_req;
                 t->eng_req = (uint8_t)eng;
                 apply_preset_to(t, pi);
-                /* (2.7: CHIP retired, and 8BIT ARP was the one factory sound with an arp of its own: with LNP_CHIP) */
-                ok &= eng < NENGINES ? t->p[P_AMODE] == 1 && t->p[P_ARATE] == 2 : !LNP_CHIP;
+                ok &= eng < NENGINES && t->p[P_AMODE] == 1 && t->p[P_ARATE] == 2;
                 t->eng_req = er;
                 t->p[P_AMODE] = 0, t->p[P_AHOLD] = 0, t->nheld = 0;
                 apply_preset_to(t, 0);
@@ -1171,9 +1079,7 @@ int main(int argc, char **argv)
     {   /* menu LIGHTS / KEYS: the backlight for playing in the dark */
         uint32_t m, nbits;
         go_home(); ui.force = 1; frame();
-        check(lights_lvl == LIGHTS_LOW && fm1_led_bg_ns == 500u && lights_keys_mask() == 0u,
-              "LIGHTS: LOW by default, the keys off (LIVEnPERF 1.0.1, the lights' rule)");
-        lights_lvl = LIGHTS_OFF; ui.force = 1; frame();
+        check(lights_lvl == LIGHTS_OFF && fm1_led_bg_ns == 0u && lights_keys_mask() == 0u, "LIGHTS: off by default");
         ui.menu = 1; ui.menu_sel = MI_LIGHTS; ui.force = 1; frame();
         encs[panel.enc[EN_K1 + mi_row(ui.menu_sel)]] = 1; frame();
         check(lights_lvl == LIGHTS_LOW && fm1_led_bg_ns == 500u, "LIGHTS: KNOB 1 right: LOW (a 0.5 us pulse a frame)");
@@ -1187,7 +1093,7 @@ int main(int argc, char **argv)
         tap(B_OCTUP);
         check(lights_lvl == LIGHTS_HIGH && ui.menu == 1, "LIGHTS: OCT+ steps round, the menu stays");
         tap(B_OCTUP);
-        check(lights_lvl == LIGHTS_OFF && bg_dark(), "LIGHTS: ... back to OFF (PLAY's low beat alone)");
+        check(lights_lvl == LIGHTS_OFF && fm1_led_bg_ns == 0u, "LIGHTS: ... back to OFF");
         ui.menu_sel = MI_KEYS; ui.force = 1; frame();
         encs[panel.enc[EN_K1 + mi_row(ui.menu_sel)]] = 1; frame();
         m = lights_keys_mask();
@@ -1208,7 +1114,7 @@ int main(int argc, char **argv)
         lights_from_word(lights_word());
         check(lights_keys == KEYS_ALL, "KEYS: ALL KEYS read back");
         lights_lvl = LIGHTS_OFF; frame();
-        check(lights_keys_mask() == 0u && bg_dark(), "KEYS: nothing lit while LIGHTS is OFF (PLAY's low beat alone)");
+        check(lights_keys_mask() == 0u && fm1_led_bg_ns == 0u, "KEYS: nothing lit while LIGHTS is OFF");
         lights_keys = KEYS_OFF;
         ui.menu = 0; ui.force = 1; go_home(); frame();
     }
@@ -1355,7 +1261,7 @@ int main(int argc, char **argv)
         tap(B_EDIT); SEL(-9);
         check(!strcmp(PT(), "EDIT 1"), "SELECT on EDIT: back to the first page");
         SEL(9);
-        check(!strcmp(PT(), "VINTAGE"), "SELECT on EDIT: up to the last page, VINTAGE");
+        check(!strcmp(PT(), "VOICE 2"), "SELECT on EDIT: up to VOICE 2");
         tap(B_SEQ); SEL(9);
         check(!strcmp(PT(), "PATTERN"), "SELECT on SEQ: STEP <-> PATTERN, not into the SONG screen");
         tap(B_ENV);
@@ -1582,9 +1488,7 @@ int main(int argc, char **argv)
             for (k = 0; k < 4u; k++) trk[k].seq_active = 1;
         }
         go_home(); frames(20);                      /* (the knobs quiet after the layers above) */
-        transport_req = 1;
-        for (j = 0; j < 400u && !song.playing; j++) frames(1);   /* (LIVEnPERF 2.5: WAIT 1, up to a bar) */
-        frames(30);
+        transport_req = 1; frames(30);
         check(!vis_shown(), "visualiser: closed on the TRACKS screen");
         tap(B_HOME); frames(2);
         check(vis_shown() && vis_on, "visualiser: HOME on HOME opens it");
@@ -1750,17 +1654,13 @@ int main(int argc, char **argv)
             pc_req[1] = 1;                                /* PC 0 on track 2's channel: the first sound of the list */
             frame();
             check(trk[1].eng_req == BANK[0].e && trk[1].preset == bank_pi[0] && !strncmp(ui.msg, "T2 PROG 0", 9),
-                  "MIDI Program Change 0: track 2 takes the first factory sound (T2 PROG 0; 1.1: the INITs are not on PC)");
-            pc_req[3] = 8;                                /* PC 7 on the drum channel: kit 7 (1.1: 0..4, the GM kits, out) */
+                  "MIDI Program Change 0: track 2 takes the first sound of the PRESETS list (T2 PROG 0)");
+            pc_req[3] = 3;                                /* PC 2 on the drum channel: kit 2 */
             frame();
-            check(TDRUM->p[P_E0] == 7, "MIDI Program Change on the drum channel: kit 7");
-            (void)tot;                                    /* (after 1.2.3: BANK over 255 entries, a byte no longer
-                                                           * reaches past it) bank 3 PC 127 = 511: past 1.2.3's list and
-                                                           * the USER numbers, below LNP_PC_NEW: nothing */
-            pc_bank[1] = 3, pc_req[1] = 128;
+            check(TDRUM->p[P_E0] == 2, "MIDI Program Change on the drum channel: kit 2");
+            pc_req[1] = (uint8_t)(tot + 1u);              /* past the end: nothing */
             k = trk[1].eng_req;
             frame();
-            pc_bank[1] = 0;
             check(trk[1].eng_req == k && trk[1].preset == bank_pi[0], "MIDI Program Change past the list: ignored (no wrap)");
             TDRUM->p[P_E0] = k0;
             set_engine_of(&trk[1], e0); apply_preset_to(&trk[1], p0); trk[1].engine = trk[1].eng_req;
@@ -1943,7 +1843,7 @@ int main(int argc, char **argv)
         ui.force = 1; frame(); ppm("page-project-erase");
         encs[panel.enc[EN_K2]] = 1; frames(2);
         check(erases == e0 + 1u && !ui.arm && !strcmp(ui.msg, "ERASED"), "PROJECT, KNOB 2 again: the slot erased");
-        encs[panel.enc[EN_K2]] = 1; frames(UI_ARM_T + 10u);   /* (1.4.2: UI_ARM_T, lnp_ui.h) */
+        encs[panel.enc[EN_K2]] = 1; frames(100);
         encs[panel.enc[EN_K2]] = 1; frames(2);
         check(erases == e0 + 1u && ui.arm == 0xE8u, "  the arm runs out (~1.5 s): a detent after it arms again");
         ui.arm = 0; song.g[G_SLOT] = 1;
@@ -1981,8 +1881,8 @@ int main(int argc, char **argv)
         ok &= total1 == total0 + 1u && !strcmp(ui.msg, "FAV REMOVED") && fav[1] == FAV_NONE && fav_dirty;
         {   /* Program Change: the n-th sound of the list without the favourites, as before */
             uint32_t kk;
-            (void)kk;                                  /* (2.6: BANK's order, whatever the list shows: 0 is 808 BOOM) */
-            ok &= preset_go_to(&trk[2], 0) == 0 && trk[2].eng_req == BANK[0].e && trk[2].preset == bank_pi[0];
+            e = preset_at(1, &kk);
+            ok &= preset_go_to(&trk[2], 0) == 0 && trk[2].eng_req == base_at(0, &kk);
         }
         {   /* (2.7.2) Bank Select: bank 1 + PC 0 loads list index 128, past the 7-bit Program Change range (pc_poll) */
             uint32_t e128, p128;
@@ -1993,16 +1893,6 @@ int main(int argc, char **argv)
             pc_poll();
             ok &= trk[2].eng_req == e128 && trk[2].preset == p128;
             pc_bank[2] = 0; pc_req[2] = 0;
-            preset_go_to(&trk[2], 0);
-        }
-        {   /* (after 1.2.3) the sounds after 1.2.3's BANK: Program Change from LNP_PC_NEW (bank 4), the INITs left out */
-            /* (2.7: OPS4 retired: its numbers stay, each J-DX7's nearest: HOUSE BASS's ROUND BASS, FM MARIMBA's WOOD BARS) */
-            const uint32_t oe = LNP_OPS4 ? ENGI_OPS4 : ENGI_FM6;
-            ok &= preset_go_to(&trk[2], LNP_PC_NEW) == 0 && trk[2].eng_req == oe &&
-                  !strcmp(ENGINES[oe]->presets[trk[2].preset].name, LNP_OPS4 ? "HOUSE BASS" : "ROUND BASS");
-            ok &= preset_go_to(&trk[2], LNP_PC_NEW + 9u) == 0 && trk[2].eng_req == oe &&
-                  !strcmp(ENGINES[oe]->presets[trk[2].preset].name, LNP_OPS4 ? "FM MARIMBA" : "WOOD BARS");
-            ok &= preset_go_to(&trk[2], LNP_PC_NEW + (uint32_t)(NBANK - NOLD)) != 0;   /* (past the end: the INIT not one) */
             preset_go_to(&trk[2], 0);
         }
         check(ok, "favourites (2.7): PRESETS page KNOB 4 adds / removes, at the top of the list in order; Program Change as before, Bank Select reaches index 128 (2.7.2)");
@@ -2039,7 +1929,6 @@ int main(int argc, char **argv)
         int ok = 1, bpm;
         go_home(); frames(2);
         song.playing = 0; transport_req = 0; song.rec = 0; REC_WAIT_SET(0); arrangement_enabled = 0; live_req = -1;
-        lnp_bg = lnp_w1 = 0;                          /* (1.0.1: no background clock left by a test before) */
         live(0, 0, 0, 0);
         bpm = (int)(lv_out[3] | lv_out[4] << 7) - 8192;
         ok &= lv_n == 50u && lv_out[0] == 0 && !(lv_out[1] & 1u) && bpm == song.g[G_BPM] && lv_out[12] == song.sel && lv_out[32] == 0u
