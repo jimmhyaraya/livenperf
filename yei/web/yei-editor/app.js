@@ -6,7 +6,7 @@
 // synth's presets numbered 1..N in a row (J-106: A B C D, 1..256), the favourites J-FAV 1..32 (0.6; USER before), as the keyboard shows them
 // (jr106.c jr_lin); the list shows the synth and that number.
 import { YEI_NAMES } from "./names.js";
-import { Link, YeiDevice, rcText } from "./yei-proto.js";
+import { Link, YeiDevice, rcText, FAV0, FAV_N, VOICE_ENG } from "./yei-proto.js";
 
 const $ = (id) => document.getElementById(id);
 const GS = YEI_NAMES.gsize, GROUPS = YEI_NAMES.groups;
@@ -340,24 +340,50 @@ async function resetAll() {
 
 const hex = (a) => a.map((v) => v.toString(16).padStart(2, "0")).join("");
 const unhex = (s) => { if (!/^([0-9a-f]{2})*$/i.test(s)) throw new Error("bad record"); return s.match(/../g)?.map((h) => parseInt(h, 16)) || []; };
+const b64 = (a) => btoa(String.fromCharCode(...a));
+/** a backup's voice (base64 of 128 seven-bit bytes, as the LIVEnPERF editor writes it) */
+function unb64(s) {
+  let a;
+  try { a = Array.from(atob(s), (c) => c.charCodeAt(0)); } catch { a = []; }
+  if (a.length !== 128 || a.some((v) => v > 127)) throw new Error("a voice in the file is not valid");
+  return a;
+}
+const plural = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
+const isFav = (p) => p >= FAV0 && p < FAV0 + FAV_N;
 const prog = (v, max) => { const p = $("prog"); p.hidden = false; p.max = max || 1; p.value = v; };
 
 async function backup() {
   await guarded("Backup", async () => {
     $("summary").textContent = "";
     const list = await dev.list();
-    const presets = [];
-    prog(0, list.length + 1);
+    const presets = [], fav = [], total = list.length + FAV_N + 1;
+    let step = 0, noVoice = 0;
+    const add = async (to, p, g) => {
+      const e = { preset: p, label: label(p), engine: g.engine, name: g.name, rec: hex(g.rec) };
+      if (VOICE_ENG.includes(g.engine)) {
+        const v = await dev.voiceGet(p);
+        if (v) e.voice = b64(v);
+        else if (dev.ownVoice(g.rec)) { e.noVoice = true; noVoice++; }
+      }
+      to.push(e);
+    };
+    prog(0, total);
     for (const [i, e] of list.entries()) {
       status(`Reading ${label(e.preset)} (${i + 1}/${list.length})…`);
       const g = await dev.get(e.preset);
-      if (g.used) presets.push({ preset: e.preset, label: label(e.preset), engine: g.engine, name: g.name, rec: hex(g.rec) });
-      prog(i + 1, list.length + 1);
+      if (g.used) await add(presets, e.preset, g);
+      prog(++step, total);
+    }
+    for (let p = FAV0; p < FAV0 + FAV_N; p++) {
+      status(`Reading ${label(p)}…`);
+      const g = await dev.favGet(p);
+      if (g.used) await add(fav, p, g);
+      prog(++step, total);
     }
     const o = await dev.orderGet();
-    prog(list.length + 1, list.length + 1);
+    prog(total, total);
     const data = { format: BACKUP_FORMAT, version: 1, created: new Date().toISOString(), firmware: version,
-      presets: info.presets, pcount: dev.P, customOrder: o.custom, order: o.custom ? o.order : [], edited: presets };
+      presets: info.presets, pcount: dev.P, customOrder: o.custom, order: o.custom ? o.order : [], edited: presets, fav };
     const blob = new Blob([JSON.stringify(data, null, 1)], { type: "application/json" });
     const a = document.createElement("a");
     const t = new Date(), z = (n) => String(n).padStart(2, "0");
@@ -367,7 +393,8 @@ async function backup() {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-    $("summary").textContent = `Backup saved: ${presets.length} edited preset${presets.length === 1 ? "" : "s"}, ${o.custom ? "custom" : "factory"} order.`;
+    $("summary").textContent = `Backup saved: ${plural(presets.length, "edited preset")}, ${plural(fav.length, "favourite")}, ${o.custom ? "custom" : "factory"} order.` +
+      (noVoice ? `\n${plural(noVoice, "J-DX7 sound")} went without the voice you sent to the keyboard: this firmware cannot read it back. Keep its .syx file.` : "");
     status("Backup saved.", "ok");
   });
 }
@@ -378,7 +405,10 @@ function parseBackup(text) {
   const seen = new Set();
   for (const p of d.order)
     if (!Number.isInteger(p) || p < 0 || p >= info.presets || seen.has(p) || !seen.add(p)) throw new Error("the order in the file is not valid for this device");
-  for (const e of d.edited) {
+  if (d.fav === undefined) d.fav = [];             // (a file from before the favourites were in it)
+  if (!Array.isArray(d.fav) || d.fav.some((e) => !isFav(e.preset))) throw new Error("a favourite in the file is not valid");
+  for (const e of [...d.edited, ...d.fav]) {
+    e.half = e.voice === undefined ? null : unb64(e.voice);
     if (!Number.isInteger(e.preset) || e.preset < 0 || e.preset >= info.keySpace || typeof e.rec !== "string") throw new Error("a preset in the file is not valid");
     e.bytes = unhex(e.rec);
     if (e.bytes.some((v) => v > 127)) throw new Error("a preset record in the file is not valid");
@@ -390,16 +420,30 @@ function parseBackup(text) {
   }
   return d;
 }
+/** the other half of a sound just written (YEI_VOICE_PUT), read back -> true when the device has it */
+async function putHalf(e) {
+  try {
+    if (dev.voices === undefined) await dev.voiceGet(e.preset);   // (does this firmware have the command?)
+    if (await dev.voicePut(e.preset, e.half)) return false;
+    const v = await dev.voiceGet(e.preset);               // (envelopes it cannot read, it takes as plain ones and says nothing)
+    return !!v && b64(v) === e.voice;
+  } catch (x) { console.error(x); return false; }
+}
 async function restore(file) {
   let d;
   try { d = parseBackup(await file.text()); } catch (e) { status(`Restore: ${e.message}`, "err"); return; }
   const keep = new Set(d.edited.map((e) => e.preset));
   const drop = [...edited.keys()].filter((p) => !keep.has(p));
-  if (!(await ask(`Restore ${d.edited.length} edited preset${d.edited.length === 1 ? "" : "s"} and the ${d.customOrder ? "custom" : "factory"} order from “${file.name}”?` +
-    (drop.length ? ` ${drop.length} preset${drop.length === 1 ? "" : "s"} edited on the device but not in the file go back to factory.` : ""), "Restore"))) return;
+  const over = [];
+  if (d.fav.length) await guarded("Restore", async () => {
+    for (const e of d.fav) { const g = await dev.favGet(e.preset); if (g.used && hex(g.rec) !== hex(e.bytes)) over.push(`${label(e.preset)} “${g.name}”`); }
+  });
+  if (!(await ask(`Restore ${plural(d.edited.length, "edited preset")}${d.fav.length ? `, ${plural(d.fav.length, "favourite")}` : ""} and the ${d.customOrder ? "custom" : "factory"} order from “${file.name}”?` +
+    (drop.length ? ` ${drop.length} preset${drop.length === 1 ? "" : "s"} edited on the device but not in the file go back to factory.` : "") +
+    (over.length ? ` These favourites on the device are replaced: ${over.join(", ")}.` : ""), "Restore"))) return;
   await guarded("Restore", async () => {
-    const total = drop.length + d.edited.length + 1;
-    let step = 0, okN = 0;
+    const sounds = [...d.edited, ...d.fav], total = drop.length + sounds.length + 1;
+    let step = 0, okN = 0, favN = 0, half = 0, cz = 0, dx = 0;
     const fails = [];
     $("summary").textContent = "";
     prog(0, total);
@@ -409,10 +453,15 @@ async function restore(file) {
       if (rc) fails.push(`${label(p)} back to factory: ${rcText(rc)}`);
       prog(++step, total);
     }
-    for (const e of d.edited) {
-      status(`Writing ${label(e.preset)} “${e.name}” (${step - drop.length + 1}/${d.edited.length})…`);
-      const rc = await dev.put(e.preset, e.bytes);
-      if (rc) fails.push(`${label(e.preset)} “${e.name}”: ${rcText(rc)}`); else okN++;
+    for (const e of sounds) {
+      status(`Writing ${label(e.preset)} “${e.name}” (${step - drop.length + 1}/${sounds.length})…`);
+      const rc = isFav(e.preset) ? await dev.favPut(e.preset, e.bytes) : await dev.put(e.preset, e.bytes);
+      if (rc) fails.push(`${label(e.preset)} “${e.name}”: ${rcText(rc)}`);
+      else {
+        if (isFav(e.preset)) favN++; else okN++;
+        if (e.half && !(await putHalf(e))) { if (e.engine === VOICE_ENG[0]) dx++; else cz++; }
+        else if (!e.half && dev.ownVoice(e.bytes)) half++;
+      }
       prog(++step, total);
     }
     status("Writing the order…");
@@ -420,7 +469,10 @@ async function restore(file) {
     try { await dev.orderSet(d.customOrder ? d.order : []); } catch (e) { orderOk = false; fails.push(`order: ${e.message}`); }
     prog(++step, total);
     await refresh();
-    $("summary").textContent = `Restored ${okN} of ${d.edited.length} edited presets` + (drop.length ? `, ${drop.length} back to factory` : "") +
+    if (cz) fails.push(`${plural(cz, "J-CZ1 sound")} came back without ${cz === 1 ? "its" : "their"} envelopes`);
+    if (dx) fails.push(`${plural(dx, "J-DX7 sound")} came back without ${dx === 1 ? "its" : "their"} own voice`);
+    if (half) fails.push(`${plural(half, "J-DX7 sound")}: the backup does not have the voice you had sent to the keyboard`);
+    $("summary").textContent = `Restored ${okN} of ${d.edited.length} edited presets` + (d.fav.length ? `, ${favN} of ${plural(d.fav.length, "favourite")}` : "") + (drop.length ? `, ${drop.length} back to factory` : "") +
       `; order ${orderOk ? "written" : "NOT written"} (${d.customOrder ? "custom" : "factory"}).` + (fails.length ? "\nProblems:\n" + fails.join("\n") : "");
     status(fails.length ? `Restore finished with ${fails.length} problem${fails.length === 1 ? "" : "s"}.` : "Restore done.", fails.length ? "err" : "ok");
   });
