@@ -14,7 +14,8 @@ USB-MIDI: nothing is saved, nothing is installed, the keyboard's memory is not w
   options: --port NAME (default: the first port with "Felucca" or "LIVEnPERF" in its name), --synth J-PRO (one synth),
            --hold 3.0 (seconds a chord sounds), --reps 2
            --c1v 0,auto,4 (a two-core build: every case once with each setting: the voices the second core takes of a
-           part, 0 none .. 8, auto its own share; so many times as long. At the end it is left on auto)
+           part, 0 none .. 8, auto its own share; auto+fx: its reverb and delay on the second core too; so many times as
+           long. At the end it is left on auto)
 
 A case: the sound is loaded, the counters are set to zero, the notes go down together (velocity 110), sound for --hold
 seconds and go up; then the counters are read. Per case the CSV has: the load the screen's MENU shows (cpu, %), the
@@ -46,16 +47,17 @@ C1V_AUTO = 127                                      # the second core's own shar
 
 
 def c1v_list(text):
-    """--c1v's list -> [(its name in the CSV, the request's byte)]"""
+    """--c1v's list -> [(its name in the CSV, the request's two bytes: the voices, the effects)]"""
     out = []
     for w in text.split(","):
         w = w.strip().lower()
-        if w == "auto":
-            out.append((w, C1V_AUTO))
-        elif w in list("012345678"):
-            out.append((w, int(w)))
+        n, fx = (w[:-3], 1) if w.endswith("+fx") else (w, 0)
+        if n == "auto":
+            out.append((w, (C1V_AUTO, fx)))
+        elif n in list("012345678") and n:
+            out.append((w, (int(n), fx)))
         else:
-            raise argparse.ArgumentTypeError("%r: 0 .. 8 or auto, with commas between" % w)
+            raise argparse.ArgumentTypeError("%r: 0 .. 8 or auto, +fx after it for the effects there too, with commas between" % w)
     return out
 
 
@@ -96,7 +98,7 @@ class Unit:
 
     def stat(self, reset, c1v=None):
         """the counters (reset: then from zero); c1v: the voices the second core takes from now on (a two-core build)"""
-        r = self.ask(YEI_LOADSTAT, [1 if reset else 0] + ([] if c1v is None else [c1v]))
+        r = self.ask(YEI_LOADSTAT, [1 if reset else 0] + list(c1v or []))
         if r is None or len(r) < 12 or r[0] != 1:
             sys.exit("the keyboard does not answer command 93: it needs Yei Edition 0.7.6 or later")
         v = [r[2 + 2 * k] | r[3 + 2 * k] << 7 for k in range(5)]
@@ -190,7 +192,7 @@ def main():
     finally:
         u.notes(8, False)
         if a.c1v:
-            u.ask(YEI_LOADSTAT, [0, C1V_AUTO])       # (the second core's own share again)
+            u.ask(YEI_LOADSTAT, [0, C1V_AUTO, 0])    # (the second core's own share again, no effects there)
         if back != 16383:
             u.load(back)                             # (the sound it was playing)
         f.close()

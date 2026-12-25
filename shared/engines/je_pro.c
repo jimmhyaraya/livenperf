@@ -404,6 +404,32 @@ static inline int32_t pro_plain(uint32_t pls, uint32_t ph, uint32_t w)
  * QA S27-06). Kept as the state ^ its seed, so a part starts at its seed with no table: the first part's 22222 and
  * sequence are what they always were */
 static uint32_t pro_rngs[NTRK];
+/* .. and the voices of a part draw from it one after the other, so where a voice's draws start depends on the ones before
+ * it. pro_prep takes them for a voice's block (n steps in one, the same sequence to the last bit): a host that renders a
+ * part's voices on both cores defines PRO_SPLIT(t) as 1 while it does, and calls pro_prep itself for each voice it is
+ * going to render, in the voices' order, on one core, before the first render. Else pro_render_new calls it */
+#ifndef PRO_SPLIT
+#define PRO_SPLIT(t) 0
+#endif
+static uint32_t pro_vrng[NTRK][NVOICE];                 /* a voice's block: the state its first draw starts from */
+static void pro_prep(track_t *t, voice_t *v, uint32_t n)
+{
+    uint32_t ti = (uint32_t)(t - trk) % NTRK, rk = 22222u + ti * 0x9E3779B9u, x, a = 1664525u, c = 1013904223u;
+    if (t->p[PRO_NOISE] <= 0)
+        return;
+#if JE_OLD_LAW
+    if (!t->p[PRO_LAW])
+        return;
+#endif
+    pro_vrng[ti][(uint32_t)(v - t->v) % NVOICE] = x = pro_rngs[ti] ^ rk;
+    for (; n; n >>= 1) {                                /* x after n steps: the step doubled, taken where n has a bit */
+        if (n & 1u)
+            x = x * a + c;
+        c *= a + 1u;
+        a *= a;
+    }
+    pro_rngs[ti] = x ^ rk;
+}
 static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     const int16_t *p = t->p;
@@ -429,7 +455,6 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     uint32_t we = !low ? wb : !lw || lw & 2u ? 1u : lw & 1u ? 0u : 2u, xb = lw & ~(we == 0u ? 1u : we == 1u ? 2u : 4u);
     uint32_t wbw = (1u << 31) + ((uint32_t)clamp(PRO_PWBV(p) * 256, -PRO_WLIM(p), PRO_WLIM(p)) << 17), pa0, w0;
     int32_t acut = PRO_ACUT(p), nl = clamp(p[PRO_NOISE], 0, 127) * 258, mixb0, dmix0, m0 = 0, bs[CTL];
-    uint32_t rk = 22222u + (uint32_t)((t - trk) % NTRK) * 0x9E3779B9u, rng = pro_rngs[(t - trk) % NTRK] ^ rk;
 #ifdef PRO_NO_ROUT                                      /* a host with no sound of PRO_ROUT's kind left (each made the */
     uint32_t pmn = (uint32_t)p[PRO_PMDST] | 8u, pmd = (uint32_t)p[PRO_PMDST] & 7u;   /* original's as it is loaded, je_pro_sw.h pro_sw_new) */
 #else
@@ -647,11 +672,14 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
             mix[i + 1u] = bs[i] + mulq15(mix[i + 1u], ga);
     }
     if (nl) {                                           /* white noise, as high as the saw at full */
+        uint32_t rng;
+        if (!PRO_SPLIT(t))
+            pro_prep(t, v, n);
+        rng = pro_vrng[(uint32_t)(t - trk) % NTRK][(uint32_t)(v - t->v) % NVOICE];
         for (i = 0; i < n; i++) {
             rng = rng * 1664525u + 1013904223u;
             mix[i + 1u] += mulq15((int32_t)(rng >> 16) - 32768, nl) >> 1;
         }
-        pro_rngs[(t - trk) % NTRK] = rng ^ rk;
     }
 #endif
     prev = mix[n];

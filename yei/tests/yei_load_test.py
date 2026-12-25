@@ -62,7 +62,7 @@ class Keyboard:
             self.reply(cmd, a + [0 if 320 <= p < 323 else 1])
         elif cmd == yl.YEI_LOADSTAT:
             self.reqs.append(a)
-            if self.two and len(a) == 2:
+            if self.two and len(a) in (2, 3):
                 self.set, a = -1 if a[1] == 127 else min(a[1], 8), a[:1]
             if len(a) != 1 or a[0] > 1:
                 return                                  # (no reply: as the one-core build with two bytes)
@@ -142,8 +142,12 @@ rows, err = run(kb, "--quick", "--c1v", "0,auto,4")
 ck(err is None and len(rows) == 3 * 8 * 3, "two cores, --c1v 0,auto,4: every case three times (%d rows)" % len(rows))
 ck([r["c1v"] for r in rows[:6]] == ["0", "auto", "4"] * 2, "the c1v column")
 ck([r["c1_peak_us"] for r in rows if r["notes"] == "8"][:3] == ["0", "1000", "800"], "each case with its setting")
-ck([a for a in kb.reqs if a[0] == 1][:3] == [[1, 0], [1, 127], [1, 4]], "the setting goes with the reset")
-ck(kb.reqs[-1] == [0, 127], "left on its own share at the end")
+ck([a for a in kb.reqs if a[0] == 1][:3] == [[1, 0, 0], [1, 127, 0], [1, 4, 0]], "the setting goes with the reset")
+ck(kb.reqs[-1] == [0, 127, 0], "left on its own share at the end")
+kb = Keyboard(True)
+rows, err = run(kb, "--quick", "--c1v", "auto,auto+fx")
+ck([r["c1v"] for r in rows[:2]] == ["auto", "auto+fx"] and [a for a in kb.reqs if a[0] == 1][:2] == [[1, 127, 0], [1, 127, 1]],
+   "auto+fx: the effects on the second core too")
 
 rows, err = run(Keyboard(True), "--c1v", "0,auto", "--reps", "2")
 ck(err is None and len(rows) == 3 * 2 + 2 * 8 * 2 * 2, "two cores, the long run: 8 notes, then the two dearest (%d rows)"

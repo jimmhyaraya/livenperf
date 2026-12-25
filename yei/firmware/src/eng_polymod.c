@@ -152,6 +152,10 @@ static void yei_pro_block(uint32_t ti, const int16_t *p, int sounding)
 }
 #define PRO_FENV(e, p) ((p)[PM_LAW] == 3 ? JE_PRO_FENV(e, pro_fa_now) : (int32_t)(((int64_t)(e) * pro_fa_now) >> 15))
 #define PRO_TRACK(p) ((p)[PM_TRK] == 1 ? 0 : (p)[PM_TRK] == 2 ? 2 : 1)
+#if FELUCCA_CPU2
+static uint8_t c1v_on;                                 /* voice.c: this block's voices are rendered on both cores */
+#define PRO_SPLIT(t) c1v_on
+#endif
 #include JE_SRC(je_pro.c)
 #define polymod_fenv pro_fenv          /* (voice.c track_render) */
 enum { PMR_EA = PRO_R_EA, PMR_BA = PRO_R_BA, PMR_EPW = PRO_R_EPW, PMR_BPW = PRO_R_BPW, PMR_BFL = PRO_R_BFL, PMR_ALL = PRO_R_ALL };   /* (yei_panels_five.c) */

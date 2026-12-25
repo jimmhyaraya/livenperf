@@ -114,6 +114,7 @@ static void play(const scene_t *s, rec_t *R)
     every = s->every, stop_at = s->stop_at, stop_how = s->stop_how;
     c1v_set = -1;
     host_preset(t, s->eng, s->pi);
+    yei_preset_x((t)->p, s->eng, s->pi);
     t->p[P_VOICE] = V_POLY;
     t->p[P_SPRD] = s->spread;
     song.g[G_RTYPE] = 3, song.g[G_RSIZE] = 29, song.g[G_RDAMP] = 60;
@@ -121,6 +122,7 @@ static void play(const scene_t *s, rec_t *R)
     scope_mix = 1;
     if (s->two) {                                       /* part 2 as well: its voices find the second core busy */
         host_preset(&trk[1], ENGI_LADDER, 1);
+        yei_preset_x((&trk[1])->p, ENGI_LADDER, 1);
         trk[1].p[P_VOICE] = V_POLY;
         trk[1].p[P_REV] = trk[1].p[P_DLY] = s->dry ? 0 : 80;
     }

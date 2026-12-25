@@ -1029,12 +1029,12 @@ static int8_t c1v_set = -1;                             /* the console's "c1v N"
 #define C1V_TICKS() 0u
 #endif
 /* the engines whose voices may be shared (bit e: engine e), each one after tests/yei_c1v_test.c passed with it, under
- * ThreadSanitizer too: J-FISA (WHEEL), J-106, J-MINI, J-PRO, J-C80, J-B3, J-OBX, J-8. Not J-DX7 (FM6: its operators'
- * buses are one for the part, je_dx7_core.c), nor J-CZ1 (PHASE: the noise modulation draws from one generator a part,
+ * ThreadSanitizer too: J-FISA (WHEEL), J-106, J-MINI, J-PRO, J-C80, J-B3, J-OBX, J-8, J-DX7 (FM6). J-MINI and J-OBX
+ * with their noise on stay here (c1v_noise). Not J-CZ1 (PHASE: the noise modulation draws from one generator a part,
  * je_cz1.c cz_lines), nor J-BEAT (nothing to gain) */
 #ifndef C1V_ENGINES
 #define C1V_ENGINES (1u << ENGI_WHEEL | 1u << ENGI_JUNO | 1u << ENGI_LADDER | 1u << ENGI_POLYMOD | 1u << ENGI_DUAL | \
-                     1u << ENGI_TONE | 1u << ENGI_OBX | 1u << ENGI_JU8)
+                     1u << ENGI_TONE | 1u << ENGI_OBX | 1u << ENGI_JU8 | 1u << ENGI_FM6)
 #endif
 typedef struct { voice_t *v; vdc_t *d; vmod_t m; uint8_t left, i; } c1v_rec_t;
 static c1v_rec_t c1v_q[NVOICE];
@@ -1048,6 +1048,12 @@ static int32_t c1v_step[2];                             /* where the voices lent
                                                          * the step they leave if they are lost */
 int32_t yei_pro_l16[NVOICE];                            /* (eng_polymod.c PRO_LFO16: each voice's, not one for all) */
 
+/* a noise the part's voices draw one after the other (je_obx.c ps->nz, je_mini.c mini_noise): on one core, in order */
+static int c1v_noise(const track_t *t)
+{
+    return (t->engine == ENGI_OBX && (t->p[OBX_NOISE] > 0 || !obx_part(t)->nz)) ||
+           (t->engine == ENGI_LADDER && MINI_V2(t->p) && t->p[MINI_SW] & 8 && t->p[MINI_NL] > 0);
+}
 static void c1v_do(uint32_t core, uint32_t a, uint32_t b, int32_t *out, int32_t *left)
 {
     track_t *t = c1v_t;
@@ -1340,6 +1346,8 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         (void)b0, (void)b1;
         c1v_q[nr].v = v, c1v_q[nr].d = d, c1v_q[nr].m = m;   /* rendered below, with the others */
         c1v_q[nr].left = vb != out, c1v_q[nr].i = (uint8_t)i;
+        if (t->engine == ENGI_POLYMOD)                  /* its noise: each voice's place in the part's sequence, in order */
+            c1v_on = 1, pro_prep(t, v, n);
         nr++;
     }
     {
@@ -1348,7 +1356,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         c1v_r[0][0] = c1v_r[0][1] = c1v_r[1][0] = c1v_r[1][1] = 0;
         if (nr && !c1fx_busy && C1_ON()) {              /* (busy: another part's job has the effects still) */
             uint32_t fxj = c1fx_due;
-            if (nr >= 2u && (C1V_ENGINES >> (t->engine & 31u) & 1u))
+            if (nr >= 2u && (C1V_ENGINES >> (t->engine & 31u) & 1u) && !c1v_noise(t))
                 k1 = fxj ? C1FX_SHARE(nr) : C1V_SHARE(nr);
             k1 = k1 >= nr ? nr - 1u : k1;
             arg = (nr - k1) | nr << 8 | fxj << 16;

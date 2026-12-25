@@ -36,6 +36,7 @@ static uint64_t render(uint32_t idx, int dual, uint32_t *taken)
     c1h_off = !dual;
 #endif
     host_preset(t, e, pi);
+    yei_preset_x(t->p, e, pi);                      /* the rest of the factory sound, as ui.c apply_preset_rec */
     if (pi & 1u)
         t->p[P_SPRD] = 100;
     for (b = 0; b < 60u; b++)

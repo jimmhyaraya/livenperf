@@ -224,9 +224,12 @@ static int ed_yei_handle(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 1 = h
                                                             * shed, voices given up. Measuring only: no sound path */
         uint32_t v[5], k;
 #if FELUCCA_CPU2
-        if (na == 2u && a[0] <= 1u) {                      /* (two cores) a second byte: the voices the second core takes of
-                                                            * a part, 0 none .. 8, 127 its own share (voice.c c1v_set) */
+        if ((na == 2u || na == 3u) && a[0] <= 1u) {        /* (two cores) a second byte: the voices the second core takes of
+                                                            * a part, 0 none .. 8, 127 its own share (voice.c c1v_set); a
+                                                            * third: 1 the reverb and the delay there too, 0 not (c1fx_on) */
             c1v_set = (int8_t)(a[1] == 127u ? -1 : a[1] > NVOICE ? NVOICE : a[1]);
+            if (na == 3u)
+                c1fx_on = a[2] != 0u;
             na = 1;
         }
 #endif

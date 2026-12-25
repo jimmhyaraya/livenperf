@@ -386,7 +386,7 @@ static __attribute__((noinline)) void fm6_op_fb(int32_t *out, int32_t phase, int
 }
 
 /* msfa FmCore::render: the six operators of algorithm alg into out (Q24), through the two modulator buses
- * bus (scratch: the part's, je_dx7.c fm6_part_t, so that parts render on both cores). Unlike msfa, out
+ * bus (scratch: the voice's, je_dx7.c fm6_part_t, so that voices render on both cores). Unlike msfa, out
  * starts empty: the first carrier sounding writes it, the next ones add. Returns 0 when none sounded (out untouched) */
 static int fm6_core_render(int32_t *out, int32_t (*bus)[FM6_N], fm6_op_t *op, uint32_t alg, int32_t *fb, int32_t fb_shift,
                            int32_t fb_was)
