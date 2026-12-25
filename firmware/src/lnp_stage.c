@@ -1444,7 +1444,7 @@ UI_SMALL static void lnp_stage_knob(uint32_t k, int32_t st)
 
 UI_SMALL static int lnp_shf_line(void)                   /* the message up is the shift's ("DRUMS n  PRESET n") */
 {
-    return ui.msg[0] == 'D' && ui.msg[1] == 'R' && ui.msg[2] == 'U' && ui.msg[5] == ' ' && ui.msg[6] != 'V';
+    return ui.msg[0] == 'D' && ui.msg[1] == 'R' && ui.msg[2] == 'U' && ui.msg[5] == ' ' && ui.msg[6] >= '0' && ui.msg[6] <= '9';
 }
 UI_SMALL static void lnp_shf_off(void)
 {

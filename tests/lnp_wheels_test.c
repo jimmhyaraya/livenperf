@@ -418,6 +418,17 @@ static void t_shift_line(void)
         frames(2);
         CHECK(i < 400u && !(ui.msg_t && !strncmp(ui.msg, "DRUMS ", 6)), "the shift over: its line still up");
     }
+    press(B_SAVE), knob(K3, 1);                          /* (UX: another notice that starts as its line is not the shift's) */
+    ui_message("DRUMS MUTED");
+    {
+        uint32_t t0 = ui.msg_t;
+        frames(4);
+        CHECK(lnp_shf_on() && ui.msg_t && ui.msg_t < t0 && !strcmp(ui.msg, "DRUMS MUTED"),
+              "the shift on, DRUMS MUTED said: held up as its line (%u of %u, '%s')", (unsigned)ui.msg_t, (unsigned)t0, ui.msg);
+        ui_message("DRUMS ON");
+        lnp_shf_off();
+        CHECK(ui.msg_t && !strcmp(ui.msg, "DRUMS ON"), "the shift over: DRUMS ON taken down with it");
+    }
 }
 static void t_save(void)
 {
