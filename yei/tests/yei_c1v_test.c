@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya (LIVEnPERF) */
 /* Yei Edition, two cores: a part's voices rendered on both (voice.c c1v_job). Every factory sound of every synth plays
- * a phrase (a chord of six, struck again while it sounds, released, another), some with SPREAD, with the mod wheel up
+ * a phrase (a chord of six, struck again while it sounds, released, another), some with SPREAD, some with VINTAGE, with the mod wheel up
  * in the second half; rendered with no second core and again with a thread as the second core (tests/c1_host.h)
  * taking every share of the voices in turn. The two must be bit for bit the same. Built without FELUCCA_CPU2 (ONE=1)
  * it prints the one-core firmware's hashes, to compare with (tests/yei_c1v.sh). Under -fsanitize=thread anything two
@@ -51,6 +51,8 @@ static uint64_t render(uint32_t idx, int dual, uint32_t *taken)
     yei_preset_x(t->p, e, pi);                      /* the rest of the factory sound, as ui.c apply_preset_rec */
     if (pi & 1u)
         t->p[P_SPRD] = 100;
+    if (pi % 3u == 2u)
+        t->p[P_VINT] = 10;                          /* VINTAGE: worked out before the voices are shared */
     for (b = 0; b < 60u; b++)
         mix_block(o, CTL);
     for (b = 0; b < 520u; b++) {                    /* 1.5 s */

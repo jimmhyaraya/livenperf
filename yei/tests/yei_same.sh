@@ -9,8 +9,9 @@ here=$(cd "$(dirname "$0")/.." && pwd); ref=$(cd "$1" && pwd); n=${2:-400}; list
 o=$(mktemp -d /tmp/yeisameXXXX); half=100
 for t in ref here; do
     eval d=\$$t
+    v=; grep -q "P_VINT," "$d/firmware/src/core.h" && v=-DSAME_VINT
     (cd "$d" && cp "$here/tests/yei_same_test.c" tests/.yei_same.c &&
-        cc -O2 -w -DFELUCCA_JUNO=1 -Ibuild/gen -Ifirmware/src -Itests -o "$o/$t" tests/.yei_same.c -lm; rm -f tests/.yei_same.c)
+        cc -O2 -w $v -DFELUCCA_JUNO=1 -Ibuild/gen -Ifirmware/src -Itests -o "$o/$t" tests/.yei_same.c -lm; rm -f tests/.yei_same.c)
 done
 for s in $list; do c=0; while [ $c -lt "$n" ]; do echo "$s $c"; c=$((c + half)); done; done >"$o/jobs"
 for t in ref here; do

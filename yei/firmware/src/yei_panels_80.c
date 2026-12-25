@@ -145,11 +145,11 @@ static const yei_opt_t y80_opt[] = {{"RANGE", {"RNG 32'", "RNG 16'", "RNG 8'", "
 /* (UX) the knob pages in the order of the original panel, eight round knobs: sections and names */
 static const yei_psec_t Y80_KS_0[] = {{"PORTA", 0, 0}, {"PITCH II", 1, 1}, {"SUB OSC", 2, 4}, {"VCO", 5, 6}, {"VCF", 7, 7}, {0}};
 static const yei_psec_t Y80_KS_1[] = {{"VCF", 0, 0}, {"VCF ENV", 1, 4}, {"VCA", 5, 5}, {"MIX", 6, 6}, {"OVERALL", 7, 7}, {0}};
-static const yei_psec_t Y80_KS_FX[] = {{"TEMPO", 0, 0}, {"REVERB", 1, 3}, {"DELAY", 4, 6}, {"OUTPUT", 7, 7}, {0}};
+static const yei_psec_t Y80_KS_FX[] = {{"TEMPO", 0, 0}, {"SOUND", 1, 1}, {"REVERB", 2, 3}, {"DELAY", 4, 6}, {"OUTPUT", 7, 7}, {0}};
 static const char *const Y80_DIAL[YEI_NPG][8] = {
     {"TIME", "DETUNE", "SPEED", "VCO", "VCF", "PWM", "WIDTH", "HPF"},
     {"RESO", "INITIAL", "ATT LVL", "ATTACK", "DECAY", "SINE", "I - II", "BRILL"},
-    {"BPM", "TYPE", "TIME", "LEVEL", "TYPE", "TIME", "LEVEL", "LEVEL"}};
+    {"BPM", "VINTAGE", "TIME", "LEVEL", "TYPE", "TIME", "LEVEL", "LEVEL"}};
 const yei_panel_t YEI_P80 = {
     .tint = {{0x8F00FF, 0xEC00B2}, {0x8F00FF, 0xCF00FF, 0xEC00B2}, {0x8F00FF, 0xB800FF, 0xD900E4, 0xEC00B2}},   /* (0.7, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
     .opt = y80_opt,

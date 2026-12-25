@@ -27,6 +27,7 @@
 # YEI LEVEL (tests/yei_level_test.c, 0.6): every factory preset of the 11 synths as the keyboard loads and plays it: its
 #                   loudness (LUFS) inside its synth's band, 4 notes at velocity 127 (five voicings) under the limiter
 #                   at VOLUME 10. tools/yei_levels.py measures with it and writes each preset's LEVEL.
+# YEI VINTAGE (tests/yei_vint_test.c): VINTAGE on the ten synths with voices (yei_render.c: its knob, FX K2).
 # YEI RAMP (tests/yei_ramp_test.c, 0.2): a part's LEVEL, PAN, sends and MASTER ramped per sample (fx.c tr_begin,
 #                   master_ramp): a knob jumping between blocks, the output's largest sample-to-sample jump ramped vs
 #                   stepped (as before), plain / SPREAD / Jr-106's chorus, every gain exactly at its target after.
@@ -517,6 +518,8 @@ if [ -f build/gen/felucca_tables.h ]; then
     $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recover=all -w -Ibuild/gen -Ifirmware/src -Itests \
         -o "$OUT/yei_dx7_san" tests/yei_dx7_test.c -lm
     run "the same under ASan + UBSan (no -fwrapv; without the CPU part)" env CPU=0 ASAN_OPTIONS=detect_leaks=0 "$OUT/yei_dx7_san"
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_vint_test" tests/yei_vint_test.c -lm
+    run "Yei Edition: VINTAGE (each voice's own tuning, filter and envelope times) on the ten synths: heard at 10, as loud, the same twice; J-BEAT without it" "$OUT/yei_vint_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/yei_ramp_test" tests/yei_ramp_test.c -lm
     run "Yei Edition 0.2: LEVEL / PAN / sends / MASTER ramped per sample (no zipper clicks), ramped vs stepped jumps, SPREAD, Jr-106 chorus, exact at target" "$OUT/yei_ramp_test"
     $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recover=all -w -Ibuild/gen -Ifirmware/src \

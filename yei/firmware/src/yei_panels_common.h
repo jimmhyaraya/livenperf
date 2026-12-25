@@ -37,8 +37,12 @@
 /* .. with INSERT first, for a panel with no knob free for it on its other pages (LEVEL's place up to 0.5; VOLUME, the
  * overall one, stays on the FX faders); the panels with VOLUME first have INSERT where their LEVEL was */
 #define YEI_FX_PAGE_INS(col) YEI_FX_PAGE_K1(col, "BPM", "TEMPO", YEI_K_BPM, 0)
-#define YEI_FX_PAGE_K1(col, lab, name, id, show)                                                       \
-    {"FX", col, {{lab, name, id, show, 0}, {"RTY", "REV TYPE", YEI_K_RTYPE, 1, 0},                \
+#define YEI_FX_PAGE_K1(col, lab, name, id, show) YEI_FX_PAGE_K12(col, lab, name, id, show, "VIN", "VINTAGE", P_VINT)
+/* .. K2 is VINTAGE (Jim; REV TYPE's place, that has one type left): the sound's, on the ten synths with voices. J-BEAT
+ * has none: its K2 is empty */
+#define YEI_FX_PAGE_DRUM(col) YEI_FX_PAGE_K12(col, "BPM", "TEMPO", YEI_K_BPM, 0, "", 0, YEI_K_NONE)
+#define YEI_FX_PAGE_K12(col, lab, name, id, show, lab2, name2, id2)                                    \
+    {"FX", col, {{lab, name, id, show, 0}, {lab2, name2, id2, 0, 0},                                 \
                       {"RTM", "REV TIME", YEI_K_RTIME, 0, 0}, {"REV", "REV LEVEL", P_REV, 0, 0},     \
                       {"DTY", "DLY TYPE", YEI_K_DTYPE, 1, 0}, {"DTM", "DLY TIME", YEI_K_DTIME, 0, 0}, \
                       {"DLY", "DLY LEVEL", P_DLY, 0, 0}, {"LVL", "LEVEL", P_LEVEL, 0, 0}}}

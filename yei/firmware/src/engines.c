@@ -99,6 +99,7 @@ YEI_GONE(ENG_NOISE);
 static inline int32_t yei_key16(const track_t *t, const voice_t *v) { return t->p[P_GLIDE] ? v->pitch_cur : v->pitch16; }
 #include "je.h"
 #include JE_SRC(je_common.h)     /* the engines shared with LIVEnPERF (shared/engines, one copy for both) */
+#include JE_SRC(je_vint.h)       /* VINTAGE (P_VINT; voice.c) */
 #include "eng_juno.c"           /* JUNO: the Juno-106 (Jr-106; the KR-106's constants, GPL-3.0) */
 #include "eng_ladder.c"         /* Yei Edition: LADDER (J-MINI), from LIVEnPERF (GPL-3.0-only) */
 #include "eng_polymod.c"        /* Yei Edition: POLYMOD (J-PRO), from LIVEnPERF; its sound: shared je_pro.c */

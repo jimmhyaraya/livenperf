@@ -98,11 +98,11 @@ static const yei_opt_t yb3_opt[] = {{"RANGE", {"RNG 32'", "RNG 16'", "RNG 8'", "
 /* (UX) the knob pages in the order of the original panel, eight round knobs: sections and names */
 static const yei_psec_t YB3_KS_0[] = {{"VIBRATO", 0, 3}, {"EXTRA", 4, 7}, {0}};
 static const yei_psec_t YB3_KS_1[] = {{"DRAWBARS", 0, 3}, {"PERCUSS", 4, 5}, {"AMP", 6, 6}, {0}};
-static const yei_psec_t YB3_KS_FX[] = {{"TEMPO", 0, 0}, {"REVERB", 1, 3}, {"DELAY", 4, 6}, {"OUTPUT", 7, 7}, {0}};
+static const yei_psec_t YB3_KS_FX[] = {{"TEMPO", 0, 0}, {"SOUND", 1, 1}, {"REVERB", 2, 3}, {"DELAY", 4, 6}, {"OUTPUT", 7, 7}, {0}};
 static const char *const YB3_DIAL[YEI_NPG][8] = {
     {"WAVE", "DEPTH", "RATE", "DELAY", "GLIDE", "TREM", "SPREAD", "TUNE"},
     {"PRESET", "SUB", "BODY", "TOP", "TYPE", "CLICK", "DRIVE", 0},
-    {"BPM", "TYPE", "TIME", "LEVEL", "TYPE", "TIME", "LEVEL", "LEVEL"}};
+    {"BPM", "VINTAGE", "TIME", "LEVEL", "TYPE", "TIME", "LEVEL", "LEVEL"}};
 const yei_panel_t YEI_PB3 = {
     .tint = {{0xFFB51E, 0xFF5D1E}, {0xFFB51E, 0xFF8C1E, 0xFF5D1E}, {0xFFB51E, 0xFF991E, 0xFF7B1E, 0xFF5D1E}},   /* (0.7, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
     .opt = yb3_opt,
