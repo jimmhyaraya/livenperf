@@ -67,6 +67,9 @@ jobs:
             if LNP_TEST=1 BOARD=$b sh ./build.sh --release "$M" > /tmp/lnp_mt.log 2>&1; then syms $b-test
             else echo "measure: the $b -test package did not build"; tail -20 /tmp/lnp_mt.log; fi
           done
+          # the SMK-37 Elite's too (the Pro's build under its name, no -test); the Pro's and the FM-1's come out without it
+          BOARD=smk37 MODEL=elite sh ./build.sh --release "$M" > /tmp/lnp_me.log 2>&1 && syms smk37-elite ||
+            { echo "measure: the Elite's package did not build"; tail -20 /tmp/lnp_me.log; }
           for f in build/*.fwsc; do mv "$f" "${f%.fwsc}-MEDIDA-$(echo "$GITHUB_SHA" | cut -c1-8).fwsc"; done
           exit 0
         fi
