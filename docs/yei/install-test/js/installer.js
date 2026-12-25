@@ -5,14 +5,13 @@
 // factory unit: an SMK-37 Elite with an older firmware reports itself as a Pro). A model whose package is not
 // enabled in the manifest is never installed here ("with assistance only").
 
-import { Updater, OUR_LOADER, FM1_PORT } from "./fm1ota.js?v=ce2a3263";
-import { checkPackage, modelOf } from "./pkg.js?v=ce2a3263";
-import * as EX from "./examples.js?v=ce2a3263";
-import { Link, CMD, req, parse, bkList, bkRead, bkWrite } from "./proto.js?v=ce2a3263";
-import { FM6 } from "./fm6.js?v=ce2a3263";
+import { Updater, OUR_LOADER, FM1_PORT, sleep } from "./fm1ota.js?v=ce2a3264";
+import { checkPackage, modelOf } from "./pkg.js?v=ce2a3264";
+import * as EX from "./examples.js?v=ce2a3264";
+import { Link, CMD, req, parse, bkList, bkRead, bkWrite } from "./proto.js?v=ce2a3264";
+import { FM6 } from "./fm6.js?v=ce2a3264";
 
 const $ = (id) => document.getElementById(id);
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const IS_OTA = (id) => /^ota-/i.test(id.model);
 const KEY = { "fm-1": "fm1", "smk-37 pro": "pro", "smk-37 elite": "elite" };
 const keyOf = (model) => KEY[(model || "").toLowerCase()] || null;
@@ -46,11 +45,16 @@ const T = {
     v141Note: "1.4.1 stores songs as references to their sounds, in a new format: they are converted the first time the unit starts. Going back to 1.4 or an earlier version afterwards loses them: 1.4 erases, as soon as it starts and without asking, the 27 songs and the USER sounds past U336 (FM-1) or U504 (SMK-37); 1.3 and earlier show the songs empty. Before updating, save a full backup with the editor (Backup tab): it opens on any version.",
     olderPkg: (cur, pkg) => `The unit has ${cur}, newer than this package (${pkg}). Installing an older version can erase songs and USER sounds when the unit starts (1.4 over 1.4.1 erases all 27 songs). Save a full backup with the editor (Backup tab) first.`,
     olderAck: "I have a backup, or I accept losing the songs and USER sounds.",
-    famSwitch: (cur, pkg) => `The unit runs ${cur}. This package is ${pkg}: it replaces it, and ${cur}'s songs, USER presets and settings in that area are erased. Back them up first (the editor's Backup tab).`,
+    famSwitch: (cur, pkg) => `The unit runs ${cur}. This package is ${pkg}. The first time it starts, ${pkg} erases what you saved with ${cur}: ${cur === "LIVEnPERF" ? "banks, presets and settings" : "presets and settings"}. Save a backup first. That backup only loads in ${cur}: keep it for when you go back.`,
+    famLink: (cur) => `Open the ${cur} editor`,
     famAck: "I have a backup, or I accept losing that data.",
     xiaoLink: "Recovery", xiaoAck: "I understand, and I know where the recovery guide is.",
     found: (t) => `Found: <span class="dev">${t}</span>`,
+    found1: (cur) => `It runs ${cur}.`, found2: "It runs another firmware (factory or third party).", onlySmk: "The Yei Edition is only for the SMK-37 Pro and the SMK-37 Elite. For an FM-1, install LIVEnPERF: ", foundFam: (cur, pkg) => `It runs ${cur}. This page installs ${pkg}: read the notice below.`,
     foundOurs: "It runs LIVEnPERF (or SLOOP on an FM-1): it will be updated with the package for its model.",
+    foundYei: (cur) => `The unit has the Yei Edition ${cur}.`,
+    yeiSame: (pkg) => `This page has the same one, ${pkg}: there is nothing new to install.`,
+    yeiOther: (pkg) => `This page has ${pkg}.`,
     foundStock: "It runs another firmware (factory or third party). Choose the model in your hands.",
     foundLoader: "An earlier update was interrupted: the unit is waiting in update mode. Install to finish it.",
     pickModel: "Choose the model.",
@@ -59,7 +63,7 @@ const T = {
     fm1NotSmk: "The unit reports an FM-1. If it is an SMK-37 running an FM-1 firmware, do not install here: ask for assistance.",
     unknownModel: (dev) => `The unit reports ${dev}. This installer only knows the FM-1, the SMK-37 Pro and the SMK-37 Elite: ask for assistance.`,
     many: (list) => `More than one unit answered (${list}). Unplug all but one and press Connect again.`,
-    busy: "Writing the firmware. Do not unplug the unit or close this tab.",
+    busy: "Writing the firmware. Do not unplug the unit or close this tab. Keep this tab in view and the computer awake until it ends.",
     leave: "The firmware is being written. Leaving now interrupts the update.",
     fetch: "Downloading and checking the package…", start: "Starting the update…", verify: "The unit checks the package…",
     loader: "Switching to update mode (the unit restarts)…", write: (p) => `Writing… ${p}%`, reboot: "Restarting…",
@@ -134,11 +138,16 @@ const T = {
     v141Note: "La 1.4.1 guarda las canciones como referencias a sus sonidos, en un formato nuevo: se convierten la primera vez que el equipo arranca. Volver después a la 1.4 o a una versión anterior las pierde: la 1.4 borra, apenas arranca y sin preguntar, las 27 canciones y los sonidos USER sobre U336 (FM-1) o U504 (SMK-37); la 1.3 y anteriores muestran las canciones vacías. Antes de actualizar, guarda un respaldo completo con el editor (pestaña Respaldo): se abre en cualquier versión.",
     olderPkg: (cur, pkg) => `El equipo tiene ${cur}, más nueva que este paquete (${pkg}). Instalar una versión anterior puede borrar canciones y sonidos USER al arrancar (la 1.4 sobre la 1.4.1 borra las 27 canciones). Guarda antes un respaldo completo con el editor (pestaña Respaldo).`,
     olderAck: "Tengo un respaldo, o acepto perder las canciones y los sonidos USER.",
-    famSwitch: (cur, pkg) => `El equipo tiene ${cur}. Este paquete es ${pkg}: lo reemplaza, y las canciones, los presets USER y los ajustes de ${cur} en esa zona se borran. Haz antes un respaldo (pestaña Respaldo del editor).`,
+    famSwitch: (cur, pkg) => `El equipo tiene ${cur}. Este paquete es ${pkg}. Al arrancar por primera vez, ${pkg} borra lo que guardaste con ${cur}: ${cur === "LIVEnPERF" ? "bancos, presets y ajustes" : "presets y ajustes"}. Guarda antes un respaldo. Ese respaldo solo se carga en ${cur}: guárdalo para cuando vuelvas.`,
+    famLink: (cur) => `Abrir el editor de ${cur}`,
     famAck: "Tengo un respaldo, o acepto perder esos datos.",
     xiaoLink: "Recuperación", xiaoAck: "Entiendo, y sé dónde está la guía de recuperación.",
     found: (t) => `Encontrado: <span class="dev">${t}</span>`,
+    found1: (cur) => `Tiene ${cur}.`, found2: "Tiene otro firmware (de fábrica o de terceros).", onlySmk: "La Yei Edition es solo para SMK-37 Pro y SMK-37 Elite. Para un FM-1, instala LIVEnPERF: ", foundFam: (cur, pkg) => `Tiene ${cur}. Esta página instala ${pkg}: lee el aviso de más abajo.`,
     foundOurs: "Tiene LIVEnPERF (o SLOOP en un FM-1): se actualizará con el paquete de su modelo.",
+    foundYei: (cur) => `El equipo tiene la Yei Edition ${cur}.`,
+    yeiSame: (pkg) => `Esta página tiene la misma, la ${pkg}: no hay nada nuevo que instalar.`,
+    yeiOther: (pkg) => `Esta página tiene la ${pkg}.`,
     foundStock: "Tiene otro firmware (de fábrica o de terceros). Elige el modelo que tienes en las manos.",
     foundLoader: "Una actualización anterior se interrumpió: el equipo espera en modo de actualización. Instala para terminarla.",
     pickModel: "Elige el modelo.",
@@ -147,7 +156,7 @@ const T = {
     fm1NotSmk: "El equipo dice FM-1. Si es un SMK-37 con firmware de FM-1, no instales aquí: pide asistencia.",
     unknownModel: (dev) => `El equipo dice ${dev}. Este instalador solo conoce el FM-1, el SMK-37 Pro y el SMK-37 Elite: pide asistencia.`,
     many: (list) => `Respondió más de un equipo (${list}). Deja uno solo conectado y presiona Conectar otra vez.`,
-    busy: "Escribiendo el firmware. No desconectes el equipo ni cierres esta pestaña.",
+    busy: "Escribiendo el firmware. No desconectes el equipo ni cierres esta pestaña. Déjala a la vista y el computador encendido hasta que termine.",
     leave: "Se está escribiendo el firmware. Si sales ahora, la actualización se interrumpe.",
     fetch: "Descargando y revisando el paquete…", start: "Iniciando la actualización…", verify: "El equipo revisa el paquete…",
     loader: "Pasando a modo de actualización (el equipo se reinicia)…", write: (p) => `Escribiendo… ${p}%`, reboot: "Reiniciando…",
@@ -270,8 +279,9 @@ function verNum(text) {
   const m = /_(?:56[78](\d)(\d)(\d)|9(\d)(\d))$/.exec(text || "");
   return !m ? -1 : m[1] ? +m[1] * 100 + +m[2] * 10 + +m[3] : +m[4] * 10 + +m[5];
 }
-// the edition an identity belongs to: 567 LIVEnPERF, 568 the LIVEnPERF Yei Edition (their version numbers are not comparable), or null
-const famOf = (text) => { const m = /_(56[78])\d{3}$/.exec(text || ""); return m ? m[1] : null; };
+// the edition an identity belongs to: 567 LIVEnPERF (and _9XY: 1.0 or earlier), 568 the LIVEnPERF Yei Edition (their version numbers are not comparable), or null
+const famOf = (text) => { const m = /_(?:(56[78])\d{3}|9\d\d)$/.exec(text || ""); return m ? m[1] || "567" : null; };
+const famEditor = (f) => (f === "568" ? "https://livenperf.jimmhy.band/yei/editor/" : "https://livenperf.jimmhy.band/editor/");   // (a backup is made with the editor of what is on the unit)
 const famName = (f) => (f === "568" ? "LIVEnPERF Yei Edition" : "LIVEnPERF");
 const verText = (text) => { const n = verNum(text); return n < 0 ? text : `${Math.floor(n / 100)}.${Math.floor(n / 10) % 10}.${n % 10}`; };
 
@@ -281,11 +291,20 @@ function renderFound() {
   f.hidden = false;
   const k = devKind();
   f.className = "msg" + (k === "foreign" ? " err" : "");
-  const note = k === "foreign" ? t("foreign", dev.text) : t({ ours: "foundOurs", stock: "foundStock", loader: "foundLoader" }[k]);
+  const fd = famOf(dev.text), fp = famOf(((manifest && Object.values(manifest.models).find((m) => m.product)) || {}).product);   // (this page's edition)
+  let note = k === "foreign" ? t("foreign", dev.text) : noFm1() && k !== "loader" ? (k === "ours" ? t("found1", famName(fd)) : t("found2")) : k === "ours" && fd && fp && fd !== fp ? t("foundFam", famName(fd), famName(fp)) : t({ ours: "foundOurs", stock: "foundStock", loader: "foundLoader" }[k]);
+  if (k === "ours" && fd === "568" && !noFm1()) {      // (JJ: which build the unit has, and if the page's is another one)
+    const km = keyOf(modelOf(dev.text)), pm = km && manifest && manifest.models[km];
+    note = t("foundYei", verText(dev.text));
+    if (pm && famOf(pm.product) === "568")
+      note += " " + t(verNum(pm.product) === verNum(dev.text) ? "yeiSame" : "yeiOther", verText(pm.product));
+  }
   f.innerHTML = t("found", dev.text.replace(/</g, "&lt;")) + "<br>";
   f.append(note);
 }
 
+// (QW-27-10) an FM-1 with our firmware on the page of the edition that has no package for it
+const noFm1 = () => !!(dev && manifest && !manifest.models.fm1 && devKind() !== "foreign" && modelOf(dev.text) === "FM-1");
 // the model the unit decides by itself (our firmware or our loader), or null (ask)
 function fixedModel() {
   const k = devKind();
@@ -326,6 +345,7 @@ function check() {
   const k = devKind();
   if (!dev || blocked) why = null;
   else if (k === "foreign") why = t("foreign", dev.text);
+  else if (noFm1()) why = t("onlySmk");
   else if (!m) why = t("pickModel");
   else if (chosen === "fm1" && dm !== "FM-1") why = SMK_FAMILY.test(dm) ? t("notFm1", dm) : t("unknownModel", dm);
   else if (chosen !== "fm1" && dm === "FM-1") why = t("fm1NotSmk");
@@ -342,14 +362,16 @@ function check() {
   const switched = why === null && m && m.enabled && k === "ours" && fd && fp && fd !== fp;   // (the other edition: not an older or newer version)
   const older = why === null && m && m.enabled && k === "ours" && m.product && !switched && verNum(dev.text) > verNum(m.product) && verNum(m.product) >= 0;
   wb.hidden = !(why === null && m && m.enabled && (m.warn === "xiao" || m.warn === "resume" || m.note || older || switched));
+  const note = m && m.note && !switched ? t(m.note) : "";   // (a version's note is for who updates: "your presets stay" is not so from the other edition)
   $("warnLink").hidden = !m || !m.warn;
+  $("famBox").hidden = !switched;
   if (!wb.hidden && !m.warn) {                 // a note for this version only (packages.json "note": a key of T)
     $("ack").closest("label").hidden = true;
-    $("warnT").textContent = m.note ? t(m.note) : "";
+    $("warnT").textContent = note;
   } else if (!wb.hidden) {
     const must = m.warn === "xiao";            // "resume" (0.8): a cut install comes back by itself; the XIAO is the last resort
     $("ack").closest("label").hidden = !must;
-    $("warnT").textContent = t(must ? "xiaoWarn" : "resumeWarn", m.name) + (m.note ? "\n\n" + t(m.note) : "");   // (1.4: the version's note too)
+    $("warnT").textContent = t(must ? "xiaoWarn" : "resumeWarn", m.name) + (note && "\n\n" + note);   // (1.4: the version's note too)
     $("warnLink").textContent = t("xiaoLink");
     $("warnLink").href = (manifest.recovery || {})[lang] || "../manual/";
     $("ackT").textContent = t("xiaoAck");
@@ -357,8 +379,9 @@ function check() {
   }
   if (switched) {
     $("ack").closest("label").hidden = false;
-    const was = $("warnT").textContent;
-    $("warnT").textContent = t("famSwitch", famName(fd), famName(fp)) + (was ? "\n\n" + was : "");
+    $("famT").textContent = t("famSwitch", famName(fd), famName(fp));
+    $("famLink").textContent = t("famLink", famName(fd));
+    $("famLink").href = famEditor(fd);
     $("ackT").textContent = t("famAck");
     if (!$("ack").checked) why = "";
   }
@@ -372,6 +395,7 @@ function check() {
   msg.hidden = !why;
   msg.className = "msg" + (warn ? " warn" : " err");
   msg.textContent = why || "";
+  if (why && noFm1()) { const a = document.createElement("a"); a.href = a.textContent = "https://livenperf.jimmhy.band/install/"; msg.append(a); }
   const ready = dev && m && why === null && !blocked;
   $("step2").classList.toggle("off", !dev);
   $("step3").classList.toggle("off", !ready);
@@ -424,6 +448,15 @@ async function connect() {
 
 /* ---------------------------------------------------------------- writing --- */
 async function wake() { try { wakeLock = await navigator.wakeLock?.request("screen"); } catch (_) { wakeLock = null; } }
+// (2026-12-24) a Web Lock held while writing: Chrome does not freeze a hidden tab that holds one (Energy Saver, after five
+// minutes). The waits are on a worker's clock (fm1ota.js). A computer that sleeps, or a phone that closes the tab, still cuts it
+let unhold = null;
+function hold(on) {
+  if (!on) { if (unhold) unhold(); unhold = null; return; }
+  if (unhold || !navigator.locks) return;
+  const until = new Promise((r) => { unhold = r; });
+  try { navigator.locks.request("livenperf-install", { mode: "shared" }, () => until).catch(() => {}); } catch (_) {}
+}
 function onLeave(e) { if (writing) { e.preventDefault(); e.returnValue = t("leave"); return t("leave"); } }
 function lock(on, busy = "busy") {
   writing = on;
@@ -431,6 +464,7 @@ function lock(on, busy = "busy") {
   document.body.classList.toggle("writing", on);
   $("busy").hidden = !on;
   $("connect").disabled = on || installing;
+  hold(on);
   if (on) wake(); else { try { wakeLock?.release(); } catch (_) {} wakeLock = null; }
   renderModels();
 }
