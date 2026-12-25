@@ -19,6 +19,7 @@
  * steps 698, J-MINI)
  *   cc -O1 -w -pthread -Ibuild/gen -Ifirmware/src -Itests -o build/host/yei_c1fail_test tests/yei_c1fail_test.c -lm
  *   (FELUCCA_JUNO=1)   env ENG=name: one engine; VERBOSE=1: every case that fails, and each sound's numbers */
+#define YEI_POLY2() 1                   /* (voice.c: as many voices with one core as with two, to compare) */
 #include "c1_host.h"
 static int c1f_run(void (*fn)(uint32_t), uint32_t arg);
 static int c1f_wait(void);

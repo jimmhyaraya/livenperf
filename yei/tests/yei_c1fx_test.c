@@ -13,6 +13,7 @@
  *     were left, and the block is not rendered twice.
  *   cc -O1 -w -pthread -Ibuild/gen -Ifirmware/src -Itests -o build/host/yei_c1fx_test tests/yei_c1fx_test.c -lm
  *   (FELUCCA_JUNO=1)   env SHORT=1: a short scene (for -fsanitize=thread) */
+#define YEI_POLY2() 1                   /* (voice.c: as many voices with one core as with two, to compare) */
 #include "c1_host.h"
 #undef C1_SPLIT
 #define C1_SPLIT() 0u

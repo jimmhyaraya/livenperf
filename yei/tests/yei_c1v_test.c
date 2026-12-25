@@ -10,6 +10,7 @@
  *   (FELUCCA_JUNO=1)   env ENG=name: one engine; LIST=1: print every hash; NOISE=1: the synth's noise forced on, off
  *   and on again while it sounds */
 #ifndef ONE
+#define YEI_POLY2() 1                   /* (voice.c: as many voices with one core as with two, to compare) */
 #include "c1_host.h"
 #undef C1_SPLIT
 #define C1_SPLIT() 0u                               /* (no parts to the thread: it takes voices) */
