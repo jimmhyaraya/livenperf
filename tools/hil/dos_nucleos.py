@@ -29,8 +29,8 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lnp_proto as P  # noqa: E402
 from audio import analyse, save_wav  # noqa: E402
-from cpu_motores import BLOQUE_US, reparte  # noqa: E402
-from medicion_26 import OCHO, Medidor, nucleo1  # noqa: E402
+from cpu_motores import BLOQUE_US, reparte, v14  # noqa: E402
+from medicion_26 import OCHO, TRACK_PARAM, Medidor, nucleo1  # noqa: E402
 from targets import FS, EmuTarget, FM1Target, TargetError  # noqa: E402
 
 ACORDES = [[48, 55, 60, 64], [45, 52, 57, 60, 64, 69], OCHO, [36, 43]]
@@ -47,11 +47,20 @@ class LnP:
         ms = motores or [14, 27, 28, 13, 9, 22]           # (J-106, J-8, J-OBX, J-PRO, J-DX7, ANTHEM)
         self.sonidos = [("%d %s" % (e, self.m.tabla[e][p]), (e, p)) for e in ms if e in self.m.tabla
                         for p in reparte(len(self.m.tabla[e]), por_motor)]
-        self.play, self.notas = self.m.play, self.m.notas
+        self.play, self.notas, self.vintage, self.id_vint = self.m.play, self.m.notas, 0, 0
+
+    def pon_vintage(self, v):
+        """VINTAGE de cada sonido que se cargue, 0 a 10 (core.h: P_VINT, detras de P_E0..7 y los 24 propios del motor)"""
+        r = self.t.info()["raw"]
+        self.vintage, self.id_vint = v, r[r.index(0) + 5] + 8 + 24
 
     def carga(self, x):
         if not self.m.q.carga(*x):
             raise TargetError("no cargo %s" % (x,))
+        if self.vintage:
+            b = self.m.q.pide(TRACK_PARAM, bytes([0, self.id_vint]) + v14(self.vintage))
+            if b is None or bytes(b[:4]) != bytes([0, self.id_vint]) + v14(self.vintage):
+                raise TargetError("esta version no acepta VINTAGE (%s)" % (None if b is None else bytes(b).hex()))
 
     def lee(self, limpia=False):
         s = self.t.stats(clear=limpia)
@@ -306,6 +315,7 @@ def main():
     a.add_argument("--por-motor", type=int, default=3, help="sonidos de cada motor, repartidos por su tabla; 0 todos (LnP)")
     a.add_argument("--veces", type=int, default=1, help="de --voces")
     a.add_argument("--sin-bateria", action="store_true", help="de --voces: el segundo nucleo solo con las voces")
+    a.add_argument("--vintage", type=int, choices=range(11), default=0, help="LnP con VINTAGE: ese valor en cada sonido")
     a.add_argument("--semilla", type=int, default=1)
     a.add_argument("--salida", default="dos-nucleos")
     g = a.add_mutually_exclusive_group(required=True)
@@ -318,11 +328,13 @@ def main():
     o = a.parse_args()
     if not o.emulador and not o.jim_dijo_si:
         raise SystemExit("va a sonar y cambia el sonido vivo: falta --jim-dijo-si")
-    if o.efectos and o.yei:
-        raise SystemExit("--efectos es solo para LnP")
+    if (o.efectos or o.vintage) and o.yei:
+        raise SystemExit("--efectos y --vintage son solo para LnP")
     t = EmuTarget(o.emulador) if o.emulador else FM1Target(o.port)
     ms = [x if o.yei else int(x) for x in o.motores.split(",") if x]
     q = (YeiEd if o.yei else LnP)(t, o.canal, ms, o.por_motor)
+    if o.vintage:
+        q.pon_vintage(o.vintage)
     if o.pon:
         pon(q, 127 if o.pon == "auto" else int(o.pon))
         print("puesto:", o.pon, q.lee())
