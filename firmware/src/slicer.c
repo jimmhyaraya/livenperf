@@ -190,18 +190,17 @@ static void slicer_drums(int32_t *ml, int32_t *mr, int32_t *rev, int32_t *dly, u
         sl_dbuf[i] = 0;
     drums_render_mono(sl_dbuf, n);
     slicer_track(t, sl_dbuf, n);
-    {   /* LIVEnPERF 2.2: PAN and the sends as drums_mix just mixed them (PAN glided), ramped over the block (DR_RAMP,
-         * drums.c): a move was a step at the block's edge */
-        const int32_t *a = drums.g0;
-        int32_t send = drums.g1[0], dsend = drums.g1[1], gl = drums.ggl, gr = drums.ggr;
+    {
+        int32_t send = send_thr(song.g[G_DRREV] * 258, thr_rev), dsend = send_thr(song.g[G_DRDLY] * 258, thr_dly), pan = t->p[P_PAN];
+        int32_t gl = 4096 - (pan > 0 ? pan * 64 : 0), gr = 4096 + (pan < 0 ? pan * 64 : 0);
         for (i = 0; i < n; i++) {
             int32_t x = sl_dbuf[i];
-            ml[i] += (x * DR_RAMP(a[0], gl, i)) >> 12;
-            mr[i] += (x * DR_RAMP(a[1], gr, i)) >> 12;
-            if (send | a[2])
-                rev[i] += mulq15(x, DR_RAMP(a[2], send, i));
-            if (dsend | a[3])
-                dly[i] += mulq15(x, DR_RAMP(a[3], dsend, i));
+            ml[i] += (x * gl) >> 12;
+            mr[i] += (x * gr) >> 12;
+            if (send)
+                rev[i] += mulq15(x, send);
+            if (dsend)
+                dly[i] += mulq15(x, dsend);
         }
     }
 }
