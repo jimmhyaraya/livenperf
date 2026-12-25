@@ -1276,6 +1276,14 @@ static void mix_drums(uint32_t n, mixacc_t *mx)
 #ifndef LNP_VSPLIT
 #define LNP_VSPLIT 1
 #endif
+/* what only a shared block runs, in functions of their own after the rest of the code (app.ld takes .text*, in the
+ * object's order): with no voice shared the mix, the drums and the interrupts stay where 2.6.1 has them but for the few
+ * calls. The code runs from the flash through a small cache: moved, the same instructions cost the Pro up to 4 points */
+#if defined(__linux__) || defined(__APPLE__) || defined(__wasm__)   /* (the host, the VIBE: nothing to place) */
+#define VS_FN __attribute__((noinline))
+#else
+#define VS_FN __attribute__((noinline, section(".text.vsplit")))
+#endif
 static struct {
     track_t *t;                                         /* the part, 0: none this block */
     const engine_t *e;                                  /* its engine */
@@ -1299,7 +1307,7 @@ static int lnp_vs_take(track_t *t, voice_t *v, const vmod_t *m)
     vsp.m[vsp.nq++] = *m;
     return 1;
 }
-static void vs_run(uint32_t n)                          /* core 1's voices into b1: core 1, or this core when it is not there */
+VS_FN static void vs_run(uint32_t n)                    /* core 1's voices into b1: core 1, or this core when it is not there */
 {
     uint32_t i;
     for (i = 0; i < n; i++)
@@ -1310,7 +1318,7 @@ static void vs_run(uint32_t n)                          /* core 1's voices into 
 }
 /* this core's voices into b0, in their order, AFTER the hand-off: while core 1 renders its units and its voices (the
  * Pro, 4c9f7867: rendered before it, the two cores took turns and this one waited for the drums and the voices, idle) */
-static void vs_own(uint32_t n)
+VS_FN static void vs_own(uint32_t n)
 {
     uint32_t i;
     for (i = 0; i < vsp.nq; i++)
@@ -1321,7 +1329,7 @@ static void vs_own(uint32_t n)
  * units), of an engine with vs_render, with nothing fading (an engine or a preset going out renders with its old values: mix_part), a whole
  * block. 0: none */
 static int pend_any(void);
-static track_t *vs_pick(uint32_t c1, uint32_t n)
+VS_FN static track_t *vs_pick(uint32_t c1, uint32_t n)
 {
     uint32_t k, i, nv = 0, give;
     track_t *t;
@@ -1342,6 +1350,39 @@ static track_t *vs_pick(uint32_t c1, uint32_t n)
     vsp.keep = (uint8_t)(nv - give);
     vsp.e = ENGINES[t->engine];
     return t;
+}
+
+/* the block's part, if any, and its first half, before the hand-off: no voice rendered. The job's bit when core 1 has
+ * voices */
+VS_FN static uint32_t vs_first(uint32_t c1, uint32_t n)
+{
+    vsp.t = vs_pick(c1, n);
+    vsp.nq = 0;
+    if (!vsp.t)
+        return 0;
+    vsp.take = 1, vsp.kept = 0, vsp.own = 0;
+    mix_part_run_x(vsp.t, n, &acc[0], vsp.b0, &vsp.cx, 1);
+    vsp.take = 0;
+    vsp.blocks += vsp.nq > vsp.kept, vsp.voices += (uint32_t)(vsp.nq - vsp.kept);
+    return vsp.nq > vsp.kept ? 0x80u : 0u;
+}
+/* LIVEnPERF (Auditor R5, R6): core 1 did not finish: the voices it had are NOT rendered again (what it did of them moved
+ * their phase and envelope once already): silent this block and given up, faded as any voice given up; one core has no
+ * room for them anyway */
+VS_FN static void vs_lost(void)
+{
+    uint32_t i;
+    for (i = 0; i < vsp.nq; i++)
+        if (!((vsp.own >> i) & 1u))
+            voice_kill(&vsp.t->v[vsp.vi[i]]);
+}
+/* the part's second half, core 1's voices added first (vsj: it had some) */
+VS_FN static void vs_second(uint32_t vsj, uint32_t n)
+{
+    uint32_t i;
+    for (i = 0; vsj && i < n; i++)
+        vsp.b0[i] += vsp.b1[i];
+    mix_part_run_x(vsp.t, n, &acc[0], vsp.b0, &vsp.cx, 2);
 }
 
 /* the units of mask into the set mx, in their order. LIVEnPERF 2.3 (audit of 2.2's ramps, L2): while a part renders,
@@ -1692,15 +1733,10 @@ static void mix_block(int32_t *out, uint32_t n)
     events_block(n);
     duck_block(n * (uint32_t)song.g[G_BPM]);
     c1 = cpu1_on() ? units_split() : 0;                 /* core 1's units this block */
-    vsp.t = c1 ? vs_pick(c1, n) : 0;                    /* LIVEnPERF: a part's voices over the two cores (vsp, above) */
-    vsp.nq = 0;
-    if (vsp.t) {                                        /* .. its first half, before the hand-off: no voice rendered */
-        vsp.take = 1, vsp.kept = 0, vsp.own = 0;
-        mix_part_run_x(vsp.t, n, &acc[0], vsp.b0, &vsp.cx, 1);
-        vsp.take = 0;
-        vsu = 1u << (uint32_t)(vsp.t - trk);
-        vsj = vsp.nq > vsp.kept ? 0x80u : 0u;
-        vsp.blocks += vsp.nq > vsp.kept, vsp.voices += (uint32_t)(vsp.nq - vsp.kept);
+    vsp.t = 0;
+    if (LNP_VSPLIT && c1 && cpu1_voices) {              /* LIVEnPERF: a part's voices over the two cores (vsp, above) */
+        vsj = vs_first(c1, n);
+        vsu = vsp.t ? 1u << (uint32_t)(vsp.t - trk) : 0u;
     }
     if (c1) {
         for (i = 0; i < n; i++)
@@ -1726,13 +1762,8 @@ static void mix_block(int32_t *out, uint32_t n)
             for (i = 0; i < n; i++)
                 acc[1].l[i] = acc[1].r[i] = acc[1].sc[i] = acc[1].sd[i] = acc[1].sr[i] = 0;
             cpu1_units_job(c1 | n << 8);
-            if (vsj) {                                  /* LIVEnPERF (Auditor R5, R6): the voices it had are NOT rendered
-                                                         * again (what it did of them moved their phase and envelope
-                                                         * once already): silent this block and given up, faded as any
-                                                         * voice given up; one core has no room for them anyway */
-                for (i = 0; i < vsp.nq; i++)
-                    if (!((vsp.own >> i) & 1u))
-                        voice_kill(&vsp.t->v[vsp.vi[i]]);
+            if (vsj) {                                  /* LIVEnPERF: its voices are given up */
+                vs_lost();
                 vsj = 0;
             }
         }
@@ -1744,11 +1775,8 @@ static void mix_block(int32_t *out, uint32_t n)
             acc[0].sr[i] += acc[1].sr[i];
         }
     }
-    if (vsp.t) {                                        /* LIVEnPERF: the shared part's second half */
-        for (i = 0; vsj && i < n; i++)
-            vsp.b0[i] += vsp.b1[i];
-        mix_part_run_x(vsp.t, n, &acc[0], vsp.b0, &vsp.cx, 2);
-    }
+    if (vsu)
+        vs_second(vsj, n);                              /* LIVEnPERF: the shared part's second half */
     if (LNP_TEXTURE)                                    /* (LIVEnPERF: off, not for the stage; its host tests set it) */
         texture_mix(mix_l, mix_r, n);                   /* GLO > TEXTURE (2.6): the bed, dry; after both cores' units
                                                          * (what it adds does not depend on them: the same sum) */

@@ -124,7 +124,18 @@ static int32_t dco_fenv(track_t *t, voice_t *v, int32_t env)   /* (the VCF follo
     return v->s[7] >> 9;
 }
 
-static void dco_render_x(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m, int m_vs)   /* (LIVEnPERF: m_vs) */
+/* LIVEnPERF (fx.c vsp): re is read by one core while the other may clear another voice's bit. A byte's load and store are
+ * whole on the device, the instructions they were (volatile there: no library call if its compiler has no atomics); on
+ * the host they are C11's, so ThreadSanitizer checks the rest */
+#if defined(__linux__) || defined(__APPLE__)
+#define DCO_RE(M) __atomic_load_n(&(M)->re, __ATOMIC_RELAXED)
+#define DCO_RE_SET(M, x) __atomic_store_n(&(M)->re, (uint8_t)(x), __ATOMIC_RELAXED)
+#else
+#define DCO_RE(M) (*(const volatile uint8_t *)&(M)->re)
+#define DCO_RE_SET(M, x) (*(volatile uint8_t *)&(M)->re = (uint8_t)(x))
+#endif
+
+static void dco_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     dco_part_t *M = dco_of(t);
     const int16_t *p = t->p;
@@ -140,21 +151,20 @@ static void dco_render_x(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
         q.inc += (uint32_t)((int32_t)(q.inc >> 12) * f);
     }
     juno_render(t, v, out, n, &q);
-    if (!m_vs && ((M->re >> k) & 1u)) {                /* (LIVEnPERF: not a voice core 1 renders: dco_vs_ok) */
-        M->re &= (uint8_t)~(1u << k);
+    if ((DCO_RE(M) >> k) & 1u) {
+        DCO_RE_SET(M, M->re & ~(1u << k));
         M->fix += M->nx[k] - (out[0] - b0);
     }
     M->nx[k] = 2 * out[n - 1u] - out[n - 2u] - b1;
 }
-static void dco_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m) { dco_render_x(t, v, out, n, m, 0); }
 /* LIVEnPERF (fx.c vsp): a voice the second core may render while this core renders the part's others: all it writes is
  * its own (voice_t, and its own places in nx[] and juno_part_t.nf[]); the part's (re, fix) only this core's voices touch.
- * Not a voice drained under a note: its step goes into the part's fix */
+ * Not a voice drained under a note: its step goes into the part's fix. So core 1 finds its voices' bits of re clear, and
+ * only looks: the render is one function for both cores, as it was (DCO_RE, above) */
 static int dco_vs_ok(const track_t *t, const voice_t *v)
 {
     return !((dco_of(t)->re >> ((uint32_t)(v - t->v) % NVOICE)) & 1u);
 }
-static void dco_render_vs(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m) { dco_render_x(t, v, out, n, m, 1); }
 
 /* the part's voices: the chorus, its two lines averaged into the part's block (mono until its PAN), their half difference into its side
  * channel (eng_bbd.c bbd_side) */
@@ -328,5 +338,5 @@ static const engine_t ENG_DCO = {
     DCO_PRESETS, sizeof(DCO_PRESETS) / sizeof(DCO_PRESETS[0]), 1, dco_note_on, dco_render,
     0x4E1F, {P_E5, P_E6, P_E7, P_REL}, JUNO_POLY, dco_amp, 0, dco_block, 0, 0, dco_spread, dco_post,
     .xedit = DCO_X, .xn = DCO_NX, .xpre = DCO_XPRE[0], .fenv = dco_fenv, .from25 = dco_from25, .xtitle = {"MORE", 0, 0}, .cdesc = dco_cdesc,
-    .vs_render = dco_render_vs, .vs_ok = dco_vs_ok,   /* (LIVEnPERF: fx.c vsp) */
+    .vs_render = dco_render, .vs_ok = dco_vs_ok,   /* (LIVEnPERF: fx.c vsp) */
 };
