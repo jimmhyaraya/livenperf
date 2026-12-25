@@ -1478,6 +1478,28 @@ static int32_t click_beat_now(void)
 }
 
 /* everything that happens between two rendered blocks */
+#if YEI
+/* (0.9.5, JJ) J-B3's mod wheel is its expression pedal: full until the wheel moves (it rests down, where the organ would
+ * come in all but silent), then where the wheel is, from one preset to the next too; leaving the synth, full again. In
+ * ex_off, CC 11's: a pedal on the MIDI side does the same */
+static void b3_pedal(void)
+{
+    static uint8_t in, at;
+    track_t *t = TSEL;
+    uint8_t m = (uint8_t)t->mw;
+    if (t->engine != ENGI_TONE) {
+        if (in)
+            t->ex_off = 0;
+        in = 0;
+    } else if (!in) {
+        in = 1, at = m;
+        t->ex_off = 0;
+    } else if (m != at && (in == 2u || m > at + 2u || m + 2u < at)) {
+        in = 2, at = m;                                 /* (a wheel that trembles at rest has not moved) */
+        t->ex_off = (uint8_t)(127u - (m > 127u ? 127u : m));
+    }
+}
+#endif
 #if BOARD_SMK37
 /* SMK-37 Pro: the wheels (main.c smk_wheels) as the selected track's own MIDI controllers, as if played on its
  * channel: the pitch wheel its pitch bend (the channel's bend range, RPN 0: 2 semitones unless set; a DRUM track
@@ -1708,6 +1730,7 @@ static void events_block(uint32_t n)
 #endif
 #if YEI
     yei_hits_block();
+    b3_pedal();
 #endif
     keyboard_block();
     while (mi_r != mi_w) {                            /* USB-MIDI (and TRS) in */

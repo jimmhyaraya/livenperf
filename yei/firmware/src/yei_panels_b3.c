@@ -7,8 +7,9 @@
  *                     DRIVE (the cabinet's amplifier)
  *            FX:      J-106's
  *   PADS     VOLUME SOFT, VIBRATO on | PERCUSSION: on, soft, fast, third
+ *            the last three: LESLIE slow, stop, fast (JJ, 25-Dec), one of them on
  *   FADERS   ENV's bank is BARS: the first four drawbars, up is louder (an organ has no envelope)
- *   WHEEL    the rotary's lever (jr106.c jr_rot_wheel)
+ *   WHEEL    the expression pedal (seq.c b3_pedal; je_b3.c ORG_EXPR)
  *   Gone, and still in the sounds that have them: the registrations as pads, SUB BODY TOP, CLICK, TREMOLO, RANGE, BASS,
  *   CHORUS, GLIDE, SPREAD, the LFO */
 #include "yei_panels_common.h"
@@ -71,9 +72,12 @@ static int32_t yb3_bar(track_t *t, uint32_t i, int32_t v)
 static const struct { uint8_t bit; const char *say, *on, *off; } YB_SW[7] = {
     {16, "VOLUME ", "SOFT", "NORMAL"}, {0, "VIBRATO ", "ON", "OFF"}, {0, 0, 0, 0}, {1, "PERCUSSION ", "ON", "OFF"},
     {2, "PercVol ", "SOFT", "NORMAL"}, {4, "PercDec ", "FAST", "SLOW"}, {8, "Perc ", "THIRD", "SECOND"}};
+static const struct { uint8_t rot; const char *say; } YB_ROT[3] = {{1, "SLOW"}, {0, "STOP"}, {2, "FAST"}};   /* pads 14 15 16 */
 static int yb3_lit(int p)
 {
     const int16_t *q = TSEL->p;
+    if (p >= 13 && p < 16)
+        return q[P_E7] == YB_ROT[p - 13].rot;
     if (p < 0 || p > 6 || p == 2)
         return 0;
     return p == 1 ? q[B3_VON] > 0 : (q[B3_PERC] & YB_SW[p].bit) != 0;
@@ -81,6 +85,11 @@ static int yb3_lit(int p)
 static void yb3_press(int p)
 {
     track_t *t = TSEL;
+    if (p >= 13 && p < 16) {                            /* (the rotors take their time: je_b3.c b3_block) */
+        yei_put(t, P_E7, YB_ROT[p - 13].rot);
+        ui_say("LESLIE ", YB_ROT[p - 13].say);
+        return;
+    }
     if (p < 0 || p > 6 || p == 2)
         return;
     if (p == 1)
@@ -90,7 +99,7 @@ static void yb3_press(int p)
     ui_say(YB_SW[p].say, yb3_lit(p) ? YB_SW[p].on : YB_SW[p].off);
 }
 
-static const yei_psec_t YB3_PSEC[] = {{"PERCUSSION", 3, 6}, {0}};
+static const yei_psec_t YB3_PSEC[] = {{"PERCUSSION", 3, 6}, {"LESLIE", 13, 15}, {0}};
 static const yei_psec_t YB3_KS_0[] = {{"DRAWBARS", 0, 3}, {"DRAWBARS", 4, 7}, {0}};
 static const yei_psec_t YB3_KS_1[] = {{"BARS", 0, 0}, {"VIBRATO", 1, 1}, {"LESLIE", 2, 2}, {0}};
 static const yei_psec_t YB3_KS_FX[] = {{"SOUND", 0, 0}, {"REVERB", 1, 2}, {"ECHO", 3, 6}, {"OUTPUT", 7, 7}, {0}};
@@ -119,7 +128,8 @@ const yei_panel_t YEI_PB3 = {
     .pad = {
         {"VOL SOFT", YB_PA, "Vol S"}, {"VIB ON", YB_PA, "Vib On"}, YEI_PAD_FREE, {"PERC ON", YB_PA, "On"},
         {"PERC SOFT", YB_PA, "Soft"}, {"PERC FAST", YB_PA, "Fast"}, {"PERC 3RD", YB_PA, "3rd"}, YEI_PAD_FREE,
-        YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE,
+        YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE,
+        {"LESLIE SLOW", YB_PA, "Slo"}, {"LESLIE STOP", YB_PA, "Stop"}, {"LESLIE FAST", YB_PA, "Fast"},
     },
     .psec = YB3_PSEC,
     .kshow = yb3_kshow,

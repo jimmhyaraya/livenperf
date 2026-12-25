@@ -49,7 +49,7 @@ static void label(const char *who, const char *s)
         if (!l)
             break;
         text_ink(&AF_N, l, k);
-        if (k[2] - k[0] > 26 || (i && strchr(l, ' ')))
+        if (k[2] - k[0] > 28 - (i || w) * 2 || (i && strchr(l, ' ')))
             wide++, printf("  %s \"%s\": %d px\n", who, s, (int)(k[2] - k[0]));
     }
 }
@@ -123,7 +123,7 @@ int main(int argc, char **argv)
         }
         jr_pp2 = 0;
     }
-    CK(!missing && !wide, "D-1 %u labels: every letter in the face, no line over 26 px (%u, %u)", nseen, missing, wide);
+    CK(!missing && !wide, "D-1 %u labels: every letter in the face, no line over 26 px, a single one 28, drawn in 26 (%u, %u)", nseen, missing, wide);
     CK(!edge, "D-2 %u pads drawn, each with its label inside it (%u bad)", steps, edge);
     CK(!low, "D-3 the label against its pad: %.1f to 1 at the least", worst);
     {

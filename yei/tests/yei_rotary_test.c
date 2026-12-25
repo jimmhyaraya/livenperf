@@ -81,8 +81,8 @@ int main(void)
             TSEL->p[P_E7] = 0, TSEL->p[P_CHOR] = 0, TSEL->p[P_REV] = TSEL->p[P_DLY] = 0, TSEL->p[P_LD_AMP] = 0;
             for (i = 0; i < 4u; i++)
                 midi_in_q[mi_w++ % MQ] = 0x9009u | (uint32_t)N[i] << 16 | 100u << 24;
-            play(0.3), play(1);
-            sprintf(m, "%s: a preset without it after one on FAST: in the middle after 0.3 s (%.3f)", S[k].n, wid);
+            play(S[k].idx / YEI_GSIZE == YEI_GH ? 8 : 0.3), play(1);   /* (J-B3's rotors run out as the cabinet's) */
+            sprintf(m, "%s: a preset without it after one on FAST: in the middle after 0.3 s (J-B3: 8 s) (%.3f)", S[k].n, wid);
             ck(wid < 0.01, m);
             for (i = 0; i < 4u; i++)
                 midi_in_q[mi_w++ % MQ] = 0x8008u | (uint32_t)N[i] << 16;

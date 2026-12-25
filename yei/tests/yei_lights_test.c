@@ -27,6 +27,7 @@ static uint32_t nf, bad[10], done[10];
 /* the interlocked pads, as the panels number them (PADS 2: 16 ..); off: the lit one pressed goes out */
 static const struct { uint8_t list; int8_t off, n; uint8_t p[8]; } GROUP[] = {
     {0, 0, 3, {2, 3, 4}},                                   /* J-106 RANGE */
+    {6, 0, 3, {13, 14, 15}},                                 /* J-B3's LESLIE */
     {3, 0, 8, {7, 8, 9, 10, 11, 12, 13, 14}},               /* J-FISA's voices */
     {5, 0, 4, {4, 5, 6, 7}},                                /* J-CZ1 LINE SELECT */
     {10, 0, 2, {2, 3}}, {10, 0, 2, {6, 7}}, {10, 1, 2, {9, 10}}, {10, 0, 3, {16, 17, 18}},   /* J-OBX SAW / PULSE, OSC 2, LFO */

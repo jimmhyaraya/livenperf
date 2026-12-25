@@ -832,7 +832,8 @@ static int32_t jr_kshow(uint32_t j, char *n, char *v)
 }
 
 /* the 8 knobs: K1 (the HAL's virtual MASTER pot, free while the Jr-106 is active) and K2..K8 by their roles */
-/* (0.7.9, JJ) J-B3 and J-FISA: the mod wheel is the rotary's lever: down OFF, the middle SLOW, up FAST, a third of its
+/* (0.7.9, JJ) J-FISA: the mod wheel is the rotary's lever (0.9.5, JJ: J-B3's too before, whose wheel is now the
+ * expression pedal, seq.c b3_pedal, and its rotary the last three pads): down OFF, the middle SLOW, up FAST, a third of its
  * travel each with a margin between them. It sets the rotary only when it crosses into another third (a sound loaded
  * with FAST and the wheel down stays FAST until the wheel is moved up a third); there is no ROT pad. The wheel makes no vibrato there (voice.c VO_ROT_WHEEL) */
 static void jr_rot_wheel(void)
@@ -844,7 +845,7 @@ static void jr_rot_wheel(void)
     const yei_panel_t *pn = jr_pn();
     track_t *t = TSEL;
     uint32_t m = t->mw, z;
-    if (pn != &YEI_PB3 && pn != &YEI_PCOMBO) {
+    if (pn != &YEI_PCOMBO) {
         of = 0;
         return;
     }
@@ -1428,9 +1429,11 @@ static void jr_tap(uint32_t now)
 static struct { uint32_t gen; int16_t v; } jr_ins;                       /* the INSERT pad 16 put out, until the next load */
 static int jr_ins_on(void) { return TSEL->p[P_ITYPE] != 0 || (jr_ins.gen == jr_load_gen && jr_ins.v); }
 static yei_pad_t JR_PAD_FW;
+/* pad 16 is the framework's, but on a synth that has one of its own there (J-B3) */
+static int jr_pad_ins(const yei_panel_t *pn, uint32_t p) { return p == JR_PAD_TAP && !(pn && pn->pad[JR_PAD_TAP].name); }
 static const yei_pad_t *jr_pad_def(const yei_panel_t *pn, uint32_t p)
 {
-    if (p == JR_PAD_TAP) {                              /* (0.7.3, JJ: TAP gone) pad 16: free and dark, but for a sound stored with
+    if (jr_pad_ins(pn, p)) {                            /* (0.7.3, JJ: TAP gone) pad 16: free and dark, but for a sound stored with
                                                          * an INSERT (its knob gone too): INS, to put it out and back */
         JR_PAD_FW = (yei_pad_t){0};
         if (jr_ins_on())
@@ -1535,7 +1538,7 @@ static void jr_pad(uint32_t p)
         }
         return;
     }
-    if (p == JR_PAD_TAP) {                              /* (0.7.3) INS: the stored INSERT out / back (jr_pad_def) */
+    if (jr_pad_ins(pn, p)) {                            /* (0.7.3) INS: the stored INSERT out / back (jr_pad_def) */
         int32_t now = TSEL->p[P_ITYPE];
         if (jr_ins_on()) {                              /* (0.7.7, JJ: free, it shows the pads' page all the same) */
             if (now)
@@ -2163,7 +2166,7 @@ static uint32_t jr_pad_col(const yei_panel_t *pn, uint32_t p, uint32_t *lit)
     } else {
         c = jr_pad_def(pn, p)->col;
         yei_step_n = 0;
-        pct = p == JR_PAD_TAP ? (uint32_t)(TSEL->p[P_ITYPE] != 0) : pn->pad_lit ? (uint32_t)pn->pad_lit((int)JR_PX(pn, p)) : 0u;
+        pct = jr_pad_ins(pn, p) ? (uint32_t)(TSEL->p[P_ITYPE] != 0) : pn->pad_lit ? (uint32_t)pn->pad_lit((int)JR_PX(pn, p)) : 0u;
         if (!pct) {                                     /* (0.7, Jim: a pad with a function, off: dim in its colour;
                                                          * one with none, a free pad: dark) */
             off = jr_pad_def(pn, p)->name ? YEI_PAD_OFF : 10u;
@@ -2909,7 +2912,15 @@ static void jr_pad_text(int32_t x, int32_t y, const char *s, uint16_t fg, uint16
         if (b[i] == ' ')
             b[i] = 0, n = 2;
     y += (JR_PAD_H - 19 - (n - 1) * JR_PAD_LH) / 2 + CAP_IN(N, 19);
-    cv_text_in(x, y, JR_PAD_W, &AF_N, b, fg, bg);
+    {
+        int32_t k[4], w;
+        text_ink(&AF_N, b, k);
+        w = k[2] - k[0];
+        if (w > JR_PAD_W - 2)                           /* (STOP: a pixel over, its letters closer) */
+            cv_text_tight(x + 1 - k[0], y, &AF_N, b, fg, bg, text_w(&AF_N, b) - (w - (JR_PAD_W - 2)));
+        else
+            cv_text_in(x, y, JR_PAD_W, &AF_N, b, fg, bg);
+    }
     if (n == 2)
         cv_text_in(x, y + JR_PAD_LH, JR_PAD_W, &AF_N, b + i, fg, bg);
 }

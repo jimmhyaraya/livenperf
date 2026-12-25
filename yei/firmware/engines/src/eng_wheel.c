@@ -18,6 +18,7 @@
 #define ORG_CLICK P_E5
 #define ORG_DRIVE P_E6
 #define ORG_ROT P_E7
+#define ORG_EXPR(t) (127 - (t)->ex_off)   /* the expression pedal: J-B3's wheel, CC 11 (seq.c b3_pedal) */
 #if FELUCCA_JUNO
 static uint32_t trk_vmode(const track_t *t);            /* voice.c */
 #define ORG_UNISON(t) (trk_vmode(t) == V_UNISON)

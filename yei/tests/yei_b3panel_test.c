@@ -9,6 +9,9 @@
  *   P-5  random turns, pads and faders on random sounds: in range, a render in bounds
  *   P-6  QA YB3-1, YB3-2: under a held chord, a sound picked, before's or the console's: the next note starts no sharper than
  *        that sound's own; the first control that moves, SPREAD at 0 and at 90, no sharper than the chord's own start
+ *   P-7  LESLIE slow, stop, fast, the last three pads: one of them lit, always; a sound stored with an INSERT too
+ *   P-8  the wheel, the expression pedal: full while it rests, down or not, whatever is loaded; then where it is, from one
+ *        sound to the next; -26 dB at the bottom, -14 for the bass; no step while it moves; full again on another synth
  * With a directory: the screens. cc -O1 -w -pthread -Ibuild/gen -Ifirmware/src -Itests -o X tests/yei_b3panel_test.c -lm */
 #define YEI_RENDER_LIB 1
 #include "yei_render.c"
@@ -158,7 +161,7 @@ int main(int argc, char **argv)
         }
     CK(!bad, "P-2 the eleven knobs from end to end, 24 sounds (%u bad)", bad);
     for (pr = bad = 0; pr < 24u; pr++)                  /* P-3 */
-        for (k = 0; k < 15u; k++) {
+        for (k = 0; k < 13u; k++) {
             int has = jr_pn()->pad[k].name != 0;
             load(pr);
             look(s0, l0);
@@ -205,7 +208,7 @@ int main(int argc, char **argv)
             page(rnd(3u));
         switch (rnd(3u)) {
         case 0: kturn(rnd(8u), (int32_t)rnd(9u) - 4); break;
-        case 1: jr_pad(rnd(15u)); break;
+        case 1: jr_pad(rnd(16u)); break;
         default: jr_fader(rnd(4u), rnd(128u));
         }
         bad += !in_range(t);
@@ -225,6 +228,71 @@ int main(int argc, char **argv)
             w = x / a > w ? x / a : w, bad += x > 2 * a || a < 4;
         }
         CK(!bad, "P-6 a sound picked under a chord, 96: at most %.1f of its own start (%u bad)", w, bad);
+    }
+    for (pr = bad = 0; pr < 24u; pr++)                  /* P-7 */
+        for (n = 0; n < 9u; n++) {
+            static const uint8_t ROT[3] = {1, 0, 2};
+            uint32_t was = n / 3u, to = n % 3u;
+            load(pr);
+            t->p[P_ITYPE] = pr & 1u;
+            t->p[P_E7] = ROT[was];
+            jr_pad(13u + to);
+            bad += t->p[P_E7] != ROT[to] || t->p[P_ITYPE] != (int32_t)(pr & 1u);
+            for (k = 0; k < 3u; k++) {
+                uint32_t on;
+                bad += jr_pn()->pad_lit(13 + (int)k) != (k == to);
+                (void)jr_pad_col(jr_pn(), 13u + k, &on);
+                bad += (on != 0) != (k == to);
+            }
+        }
+    CK(!bad, "P-7 LESLIE slow, stop, fast: one lit, always (%u bad)", bad);
+    {
+        double a, m, w = 0, f[2][2];
+        uint32_t j;
+        yload(3), t->mw = 0, corner(20);
+        load(0), corner(20);
+        bad = ORG_EXPR(t) != 127;                       /* the wheel down, never moved */
+        t->mw = 2, corner(4), t->mw = 0, corner(4), bad += ORG_EXPR(t) != 127;
+        load(5), corner(20), bad += ORG_EXPR(t) != 127;
+        t->mw = 40, corner(4), bad += ORG_EXPR(t) != 40;
+        load(7), corner(20), bad += ORG_EXPR(t) != 40;
+        t->mw = 0, corner(4), bad += ORG_EXPR(t) != 0;
+        yload(3), corner(20), bad += t->ex_off != 0;
+        load(0), corner(20), bad += ORG_EXPR(t) != 127;
+        CK(!bad, "P-8 the wheel: full until it moves, kept from sound to sound, full on another synth (%u bad)", bad);
+        for (k = 0; k < 2u; k++)                        /* the bass alone, the treble alone, up and down */
+            for (j = 0; j < 2u; j++) {
+                static int32_t o[2 * CTL];
+                uint32_t i;
+                load(0), t->p[P_E7] = 0, t->p[P_E6] = 0, t->p[B3_VON] = 0, t->p[B3_PERC] = 0;
+                for (i = 0; i < 9u; i++)
+                    t->p[B3_BAR(i)] = i == (k ? 7u : 0u) ? 8 : 0;
+                t->mw = 60, corner(4), t->mw = j ? 0 : 127, corner(400);
+                midi_in_q[mi_w++ % MQ] = 0x09u | 0x90u << 8 | (k ? 84u : 36u) << 16 | 110u << 24;
+                corner(400);
+                for (a = 0, n = 0; n < 700u; n++)
+                    for (mix_block(o, CTL), i = 0; i < 2u * CTL; i++)
+                        a += (double)o[i] * o[i];
+                f[k][j] = 10 * log10(a + 1);
+                midi_in_q[mi_w++ % MQ] = 0x08u | 0x80u << 8 | (k ? 84u : 36u) << 16;
+                corner(1400);
+            }
+        a = f[0][1] - f[0][0], m = f[1][1] - f[1][0];
+        CK(a < -13 && a > -17 && m < -24 && m > -27, "P-8 .. at the bottom: C1 at 16' %.1f dB, C6 at 1 1/3' %.1f", a, m);
+        for (n = 0; n < 24u; n++) {                     /* swept end to end in ~90 ms, up and down, under a chord */
+            load(n);
+            t->mw = 60, corner(4), t->mw = 127, corner(400), chord(1), corner(300);
+            a = corner(700);
+            for (m = 0, k = 0; k < 512u; k++) {
+                double x;
+                t->mw = (uint8_t)(k & 128u ? 127u - (k & 127u) : 0) + (uint8_t)(k & 128u ? 0 : k & 127u);
+                x = corner(1), m = x > m ? x : m;
+            }
+            w = m / a > w ? m / a : w;
+            chord(0), corner(1400);
+        }
+        CK(w < 1.5, "P-8 .. swept under a chord, 24 sounds: the sharpest corner %.2f of the held chord's own", w);
+        t->mw = 0;
     }
     printf(cfails ? "yei b3panel: %d FAIL\n" : "yei b3panel: all ok\n", cfails);
     return cfails != 0;
