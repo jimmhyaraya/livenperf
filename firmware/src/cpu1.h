@@ -31,6 +31,8 @@ static uint32_t cpu1_ticks(void);
 enum { PF_EVENTS, PF_UNITS0, PF_WAIT, PF_BUSES, PF_DUST, PF_PUNCH, PF_TAIL, PF_BLOCK, PF_CLICK, PF_DRUMS,
        PF_T5_IN, PF_T5_HALF, PF_UAC, PF_USB, PF_UART, PF_T5_OUT, PF_LEDS, PF_PADS, PF_DRAW, PF_INPUT,
        PF_TAP,                                           /* (the USB audio's copy of a block, usb.c uac_tap) */
+       PF_EV_HEAD, PF_EV_SEQ,                            /* (inside PF_EVENTS, seq.c events_block: up to the tracks' loop
+                                                          * (the transport, the grid, the clocks); the four seq_tick) */
        PF_N };
 /* the USB audio's two switches of a measuring build (STATS_CLR's byte, lnp_stats.c; 0 at power on, never stored): with
  * each on, the same recording costs what is left, so the difference is that piece's cost. The recording itself is

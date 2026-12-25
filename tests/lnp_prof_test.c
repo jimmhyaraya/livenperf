@@ -30,7 +30,8 @@ int main(void)
     { uint32_t k; for (k = 0; k < 5u; k++) { ui_frame(); lnp_poll(); } }
     w = fl_erases + fl_progs;
     CHECK(LNP_PROF == 1, "built without -DLNP_PROF=1");
-    CHECK(N < 128u && 8u + 5u * N <= sizeof ed_out, "the reply fits (%u values)", (unsigned)N);
+    CHECK(N < 128u && 8u + 5u * N < sizeof ed_out, "the reply fits (%u values, %u bytes of %u)", (unsigned)N,
+          (unsigned)(8u + 5u * N), (unsigned)sizeof ed_out);
     ed(LNP_ED_STATS, 0, 0);
     CHECK(rx_n == 8u + 5u * N && rx_last[6] == N, "STATS: %u values (%u, %u bytes)", (unsigned)N, rx_last[6], (unsigned)rx_n);
     CHECK(val(N - 1u) == 0u, "the switches off at power on (%u)", (unsigned)val(N - 1u));
