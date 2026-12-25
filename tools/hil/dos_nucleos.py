@@ -5,7 +5,8 @@
   dos_nucleos.py --jim-dijo-si --corta                unos 4 minutos: bateria sola, y los sonidos de cada motor en 8, 6 y 4
                                                       notas, sin y con la bateria (la Yei: sin bateria)
   dos_nucleos.py --jim-dijo-si --voces 0,auto,2,3,4,5 cuantas voces calcula el segundo nucleo: el mismo acorde con cada
-                                                      cantidad, uno tras otro, con bateria. Solo versiones con reparto
+                                                      cantidad, uno tras otro, con bateria. Solo versiones con reparto;
+                                                      con --voces 0 a secas, cualquiera
   dos_nucleos.py --jim-dijo-si --larga 60             una hora de acordes, cambios de sonido y PLAY al azar (--semilla)
   dos_nucleos.py --jim-dijo-si --graba toma.wav       los mismos acordes siempre, grabados por el audio USB, buscando
                                                       clics y huecos; se compara la toma de una version con la de otra
@@ -125,17 +126,19 @@ def corta(q, yei):
     return filas
 
 
-def pon(q, v):
+def pon(q, v, sin=False):
     """voces para el segundo nucleo: 0 a 8, o 127 la regla del firmware. Rige hasta apagar; no se guarda"""
     q.t.sysex(P.frame(P.STATS_CLR, bytes([v])), P.STATS_CLR)
     s = q.t.stats()                                       # (vs_set: cpu1_voices + 1, y 0 es la regla del firmware)
+    if sin and "vs_set" not in s:                         # una version sin reparto, medida con los mismos acordes
+        return
     if s.get("vs_set") != (0 if v == 127 else v + 1):
         raise TargetError("esta version no reparte voces (vs_set %s)" % s.get("vs_set"))
 
 
 def reparte_voces(q, veces, cuantas):
     """cada acorde con todas las cantidades seguidas, y el orden rota: la deriva de la sesion les toca igual a todas"""
-    filas, k = [], 0
+    filas, k, sin = [], 0, cuantas == [0]                 # (--voces 0 solo: tambien una version sin reparto)
     q.play(True)
     try:
         for i in range(veces):
@@ -144,12 +147,12 @@ def reparte_voces(q, veces, cuantas):
                     for j in range(len(cuantas)):
                         v = cuantas[(j + k) % len(cuantas)]
                         q.carga(x)
-                        pon(q, v)
+                        pon(q, v, sin)
                         q.t.wait(700)
                         filas.append({"voces2": "auto" if v == 127 else v, **fila(q, son, OCHO[:n], True)})
                     k += 1
     finally:
-        pon(q, 127)                                       # (no se guarda; queda como la version lo trae)
+        pon(q, 127, sin)                                   # (no se guarda; queda como la version lo trae)
         q.play(False)
     for v in cuantas:
         w = [f for f in filas if f["voces2"] == ("auto" if v == 127 else v)]
