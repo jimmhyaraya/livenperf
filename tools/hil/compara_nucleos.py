@@ -292,6 +292,7 @@ def notas(b, buenas, pares, atrasos):
     base = b.j["notas"]
     arm = armonicos(base)
     ev, medidas, usables = [], 0, 0
+    b.desvios = []
     for e, fa in zip(base, arm):
         if not fa:
             continue
@@ -332,6 +333,7 @@ def notas(b, buenas, pares, atrasos):
         if ok.sum() == 0:
             continue
         medidas += 1
+        b.desvios.append(float(np.median(c[:, ok, 0].mean(0))) - b.general)   # (contra el promedio de las buenas)
         cae = np.where(ok, falta < -10, False)
         t = lambda k: float(pares[0].en_b(t0[k] + atrasos[0]))
         nn = "%s%d" % ("C C# D D# E F F# G G# A A# B".split()[e["n"] % 12], e["n"] // 12 - 1)
@@ -360,7 +362,8 @@ def compara(b, buenas):
     c = [z for z in clics(b, buenas, pares) if not any(abs(z[0] - y[0]) < 0.02 for y in h)]
     n, med, tot = notas(b, buenas, pares, atr)
     ev = sorted(ev + h + c + n)
-    res = {"calce": min(q.calce for q in pares), "deriva": p.deriva, "general": b.general, "medidas": med, "notas": tot}
+    res = {"calce": min(q.calce for q in pares), "deriva": p.deriva, "general": b.general, "medidas": med, "notas": tot,
+           "desvio": tuple(np.percentile(np.abs(b.desvios), (50, 95))) if b.desvios else (0, 0)}
     return ev, res
 
 
@@ -426,6 +429,7 @@ def main():
         for x in A:
             ev, r = compara(x, [y for y in A if y is not x])
             print("  %s: %s" % (x.nombre, cuenta(ev)))
+            print("      nivel de cada nota: la mitad a menos de %.1f dB, 95 de cada 100 a menos de %.1f" % r["desvio"])
     else:
         print("\nOJO: con una sola buena hay mas falsas alarmas. Mejor tres.")
     filas, todas = [], []
@@ -435,6 +439,7 @@ def main():
         print("\n%s contra %s" % (x.nombre, ", ".join(y.nombre for y in A)))
         print("  calce %.2f, deriva %.0f por millon, nivel general %+.1f dB, notas medidas %d de %d" % (
             r["calce"], r["deriva"], r["general"], r["medidas"], r["notas"]))
+        print("  nivel de cada nota: la mitad a menos de %.1f dB, 95 de cada 100 a menos de %.1f" % r["desvio"])
         print("  " + cuenta(ev))
         z = [(float(p.en_a(t)), t, k, d) for t, k, d in ev]
         todas.append(z)

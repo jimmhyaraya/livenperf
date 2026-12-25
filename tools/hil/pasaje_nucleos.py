@@ -6,6 +6,8 @@
   pasaje_nucleos.py --jim-dijo-si --yei --salida Y1           Yei Edition (2 min 51 s). Con --serie /dev/cu.X suma sus contadores
   pasaje_nucleos.py --emulador livenperf.wasm --salida E1     lo mismo en el simulador; --corrida MS corre la fase de los LFO
   pasaje_nucleos.py --lista [--yei]                           los tramos y sus sonidos, sin tocar nada
+      --sonido         el otro pasaje: 10 sonidos, acordes de 4, 5 y 6 notas solos, sin pedal, bateria ni robo de voces, para
+                       juzgar el sonido aparte de la carga (LIVEnPERF y Yei, 2 min 52 s)
       --solo 1,3       solo esos sonidos        --port TEXTO   --audio N
 
 Por cada sonido, unos 29 s (21 en la Yei, que va sin bateria): 1) acordes de 4, 5, 6 y 8 notas solos; 2) los mismos con bateria; 3) pedal de sustain y 14 notas
@@ -36,6 +38,12 @@ YEI_NUM = {(13, "Brass III"): 19, (13, "Organ I"): 8, (13, "Piano I"): 7, (13, "
 #          (en el orden de 0.7.x; NAMES no los da todos en una respuesta)
 # notas elegidas para que cada una conserve armonicos propios, tambien contra los suboctavas de las otras: asi se nota si falta
 ACORDES = [[45, 55, 59, 70], [51, 54, 57, 60, 74], [46, 50, 55, 60, 64, 73], [45, 51, 54, 62, 68, 72, 82, 86]]
+# todas sus notas conservan la fundamental y otros armonicos propios
+SONIDO = [[57, 60, 63, 66], [55, 58, 68, 76], [55, 58, 64, 68, 73], [54, 64, 72, 75, 81], [45, 49, 55, 63, 66, 72], [52, 61, 69, 75, 79, 84]]
+LNP_SONIDO = [(n, 14) for n in ("HARD STAB", "REED KEYS", "INIT", "CHORUS PAD", "HOUSE CHRD", "WIDE STRNG", "RAIN PLUCK")] + [
+    ("E-PIANO", 27), ("MELLOW KEY", 28), ("ANTHEM", 22)]
+YEI_SONIDO = [(n, 13) for n in ("Brass III", "Organ I", "Piano I", "Brass", "Strings III", "Brass+Strings", "E Piano I")] + [
+    ("Grand Pad", 20), ("Wide Pad", 19), ("Full Organ", 17)]
 ESCALA = [40, 47, 54, 57, 61, 63, 68, 70, 74, 77, 79, 83, 84, 88]
 GRANDES = [[44, 47, 50, 53, 61, 71, 75, 85], [45, 51, 54, 62, 68, 72, 82, 86]]
 BOMBO, CAJA, CERRADO, ABIERTO = 36, 38, 42, 46
@@ -98,6 +106,25 @@ def tramos(lista, con_bateria, solo=None):
     return ev, tr, notas, t + 500
 
 
+def tramos_sonido(lista, solo=None):
+    """lo mismo que tramos(), con el pasaje --sonido: cada acorde se apaga antes del siguiente"""
+    ev, tr, notas, t = [], [], [], 1500
+    for k, (s, e) in enumerate(lista):
+        if solo and k + 1 not in solo:
+            continue
+        ev.append((t, "preset", e, s))
+        t += 900
+        a, nom = t, "%d %s, solo sonido" % (k + 1, s)
+        for c in SONIDO:
+            for n in c:
+                ev.extend([(t, "on", n, 100, 0), (t + 1300, "off", n, 0, 0)])
+                notas.append({"n": n, "ini": t, "fin": t + 1300, "tramo": nom})
+            t += 2700
+        tr.append({"nombre": nom, "ini": a, "fin": t})
+    ev.sort(key=lambda x: (x[0], {"off": 0, "preset": 2, "on": 3}[x[1]]))
+    return ev, tr, notas, t + 500
+
+
 class Uno:
     """un teclado o el simulador, con lo justo"""
 
@@ -107,7 +134,7 @@ class Uno:
         self.real = not a.emulador
         self.t = EmuTarget(a.emulador) if a.emulador else FM1Target(a.port)
         self.q, self.fs, self.y = Equipo(self.t, 1, 8), FS, None
-        self.trozos, self.faltas, self.reloj, self.n = [], 0, [], 0
+        self.cuentas, self.trozos, self.faltas, self.reloj, self.n = [], [], 0, [], 0
         if a.serie:
             from medicion_yei import Yei
             self.t.close()
@@ -170,6 +197,8 @@ class Uno:
                 self.crudo([0x80 | e[4], e[2], 0])
             elif e[1] == "cc":
                 self.crudo([0xB0 | e[4], e[2], e[3]])
+            elif e[1] == "cuenta":
+                self.cuentas.append(self.contadores())     # (en silencio, al final del tramo; no corre las horas que siguen)
             elif e[1] == "preset":
                 self.crudo(L.frame(8, bytes([e[2], e[3], 0])))   # (el 0: sin el, un pedido igual a la ultima respuesta se descarta)
             if self.real:
@@ -185,6 +214,7 @@ def main():
     a.add_argument("--jim-dijo-si", action="store_true")
     a.add_argument("--emulador")
     a.add_argument("--yei", action="store_true")
+    a.add_argument("--sonido", action="store_true")
     a.add_argument("--serie")
     a.add_argument("--port")
     a.add_argument("--audio", type=int)
@@ -193,10 +223,14 @@ def main():
     a.add_argument("--lista", action="store_true")
     a.add_argument("--salida", default="pasaje")
     o = a.parse_args()
-    lista = YEI if o.yei else LNP
+    lista = (YEI_SONIDO if o.yei else LNP_SONIDO) if o.sonido else YEI if o.yei else LNP
+
+    def arma(v):
+        return tramos_sonido(v, solo) if o.sonido else tramos(v, not o.yei, solo)
+
     solo = {int(x) for x in o.solo.split(",")} if o.solo else None
     if o.lista:
-        ev, tr, notas, dur = tramos(lista, not o.yei, solo)
+        ev, tr, notas, dur = arma(lista)
         for x in tr:
             print("%6.1f a %6.1f s  %s" % (x["ini"] / 1000, x["fin"] / 1000, x["nombre"]))
         return print("%d notas, %d s" % (len(notas), dur / 1000))
@@ -207,26 +241,29 @@ def main():
     if not info:
         raise SystemExit("el teclado no contesta")
     if o.yei:
-        num = [(YEI_NUM[e1, s1], e1, YEI_NUM[e2, s2], e2) for s1, e1, s2, e2 in lista]
-        for s1, e1, s2, e2 in lista:
-            for e in {e1, e2}:
+        num = [sum(((YEI_NUM[e, n], e) for n, e in zip(x[::2], x[1::2])), ()) for x in lista]
+        for x in lista:
+            for e in {x[1], x[-1]}:
                 if u.q.pide(10, bytes([e]), 1.0) is None:
                     raise SystemExit("el motor %d no contesta: no parece la Yei Edition" % e)
     else:
         tabla = {e: [n.strip().upper() for n in ns] for e, ns in u.q.motores()}
-        falta = [s for x in lista for s, e in (x[:2], x[2:]) if s not in tabla.get(e, [])]
+        falta = [s for x in lista for s, e in zip(x[::2], x[1::2]) if s not in tabla.get(e, [])]
         if falta:
             raise SystemExit("esta version no tiene %s: cambiar la lista LNP" % falta)
-        num = [(tabla[e1].index(s1), e1, tabla[e2].index(s2), e2) for s1, e1, s2, e2 in lista]
-    ev, _, _, dur = tramos(num, not o.yei, solo)           # (los mismos tiempos, con numeros para el equipo y nombres para leer)
-    _, tr, notas, _ = tramos(lista, not o.yei, solo)
+        num = [sum(((tabla[e].index(n), e) for n, e in zip(x[::2], x[1::2])), ()) for x in lista]
+    ev, _, _, dur = arma(num)           # (los mismos tiempos, con numeros para el equipo y nombres para leer)
+    _, tr, notas, _ = arma(lista)
     if not o.yei and u.t.stats() and (u.t.stats()["playing"] or u.t.stats()["show"]):
         raise SystemExit("detener la musica y salir de SHOW")
     u.q.pide(27, bytes([0]))                                # (la parte 1)
     kit = u.q.pide(29, bytes([3])) if not o.yei else None   # (la bateria: tiene que ser la misma en las dos)
     if o.emulador and o.corrida:
         u.t.wait(o.corrida)
+    elif u.real:
+        time.sleep(6)                                       # (guarda solo tras 3 s sin voces: que lo haga antes, no dentro de la toma)
     antes = u.contadores(limpia=True)
+    ev = sorted(ev + [(x["fin"] - 450, "cuenta") for x in tr], key=lambda e: e[0]) if antes else ev   # (los tramos parten y acaban igual)
     print("tocando %d s" % (dur / 1000), flush=True)
     try:
         x, desfase, reales = u.toca(ev, dur)
@@ -243,13 +280,20 @@ def main():
     t0 = u.reloj[0][1] if u.reloj else 0
     with open(o.salida + ".json", "w", encoding="utf-8") as f:
         json.dump({"info": bytes(info[:bytes(info).index(0)]).decode("ascii", "replace"), "rel": info[-1], "yei": o.yei, "fs": u.fs,
-                   "desfase_ms": desfase, "tramos": tr, "notas": notas, "eventos": [e[:2] for e in ev],
+                   "desfase_ms": desfase, "tramos": tr, "notas": notas, "eventos": [e[:2] for e in ev if e[1] != "cuenta"], "cuentas": u.cuentas,
                    "bateria": bytes(kit).hex() if kit else None, "contadores_antes": antes, "contadores": despues,
                    "cortes_captura": u.faltas, "atraso_max_ms": max(reales) if reales else 0,
                    "reloj": [[n, round(q - t0, 4)] for n, q in u.reloj[::200]]}, f)
     print("%s.wav: %.1f s a %d Hz, pico %.1f %%, cortes de captura %d, atraso mayor del Mac %.1f ms" % (
         o.salida, len(x) / u.fs, u.fs, np.abs(x.astype(int)).max() / 327.68, u.faltas, max(reales) if reales else 0))
     print("contadores:", despues if despues else "no contesta STATS (en la Yei, usar --serie)")
+    if len(u.cuentas) == len(tr) and all(u.cuentas):
+        v = antes or {}
+        for x, c in zip(tr, u.cuentas):                     # (lo que subio cada contador en cada tramo)
+            d = {k: c[k] - (v.get(k) or 0) for k in ("late", "shed", "given_up", "c1_timeouts", "erases", "audio_late", "voices_shed",
+                                                     "voices_given_up") if c.get(k) is not None}
+            print("  %-46s %s" % (x["nombre"], "  ".join("%s %d" % z for z in d.items() if z[1]) or "nada"))
+            v = c
     u.t.close()
 
 
