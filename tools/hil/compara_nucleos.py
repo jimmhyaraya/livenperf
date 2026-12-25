@@ -19,8 +19,8 @@
 
 Las grabaciones nunca son iguales muestra a muestra (LFO, ruido y reloj cambian). Por eso cada hallazgo tiene que salir contra
 TODAS las buenas, y las buenas se comparan antes entre ellas: esa linea dice cuantas falsas alarmas da este equipo hoy.
-En el simulador, borrando a proposito cada nota del pasaje: halla 4 de cada 5 (acordes de 4 a 6 casi todas; se le escapan notas
-tapadas por otras una octava o una quinta mas abajo) y no marca nada en una toma sana. «Nota falta 0» no prueba que no falte.
+En el simulador halla 4 de cada 5 notas borradas a proposito, pero en tomas REALES (Elite, 25-dic) midio 253 de 456 y dejo pasar
+una de las tres veces en que faltaba el Fa3 de la 2.7.7. Es una ayuda: decide el contador de notas quitadas del teclado (shed).
 Solo necesita numpy."""
 import argparse
 import csv
