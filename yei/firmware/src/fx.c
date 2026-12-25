@@ -98,7 +98,7 @@ _Static_assert(G_RDAMP == G_RSIZE + 1, "rv_par");
 /* the reverb's and the delay's parameters: song's; two cores in the Yei, a copy taken with the sends (c1fx_take): the
  * second core may render them a block later */
 #ifdef YEI_C1FX
-enum { FXG_RTYPE, FXG_RSIZE, FXG_RDAMP, FXG_JDTYPE, FXG_JDTIME, FXG_JDINT, FXG_N };
+enum { FXG_RTYPE, FXG_RSIZE, FXG_RDAMP, FXG_JDTYPE, FXG_JDTIME, FXG_JDINT, FXG_JDSND, FXG_N };
 static struct {
     int32_t g[FXG_N];
     int32_t d[CTL], v[CTL];              /* the delay's send, the reverb's */
@@ -1166,6 +1166,8 @@ static __attribute__((noinline)) void jr_delay(const int32_t *dly_in, int32_t *w
  *   INTENSITY (G_JDINT, 0..127, the factory's 60): how much goes back on the tape. 0: each head once. From about 120 the
  *   echo feeds itself and does not end, as the original's, until the knob comes down. Its level holds at about a
  *   played note's (TP_HOLD): from 100 up what goes back is turned down while the heads read more than that.
+ *   There the echo's LEVEL at 0 on every part silences it, as ECHO VOLUME, and nothing goes round any more (LEVEL is a
+ *   send: alone it only stops feeding the echo, that ends by itself below 100).
  * The motor: a new time comes in slowly, bending the pitch; the time sways a little (wow at 0.3 and 0.7 Hz, flutter at
  * 6 Hz), more the longer the way from the recording head. The amounts of all this, the band and the curve were set by
  * ear and by measure, not read from a circuit.
@@ -1184,6 +1186,7 @@ static struct {
                                                          * of the last block; [3]: ST 3's second */
     int32_t in, in1, lp, hp, y;                         /* the low-passes, the low cut (Q8), the last echo (for the sample
                                                          * between two) */
+    int32_t mute;                                       /* LEVEL 0 and INTENSITY past 100: the heads off, Q15 */
     int32_t fb, env;                                    /* what goes back on the tape now, Q16; the heads' level (TP_HOLD) */
     int32_t slp, shp, sy;                               /* the side's lp, hp and y */
     uint32_t ph[3];                                     /* wow, wow, flutter */
@@ -1199,6 +1202,7 @@ static void jd_blank(void)
         jd.g[i] = jd.s[i] = 0;
     jdly_on = 0;
     jd.old = TP_N;
+    jd.mute = 0;
     jd.rest = 0;
 }
 /* a head reads m samples of the tape from w on (all recorded before this block: the shortest echo is 7 ms, a block 0.7):
@@ -1219,6 +1223,20 @@ static __attribute__((noinline)) void tp_head(int32_t *a, int32_t *b, uint32_t w
         }
     }
 }
+/* the parts' most echo LEVEL (0: none sends) */
+static int32_t jd_snd(void)
+{
+    uint32_t i;
+    int32_t m = 0;
+    for (i = 0; i < NTRK; i++)
+        m = trk[i].p[P_DLY] > m ? trk[i].p[P_DLY] : m;
+    return m;
+}
+#ifdef YEI_C1FX
+#define JD_SND() (c1fx.g[FXG_JDSND])
+#else
+#define JD_SND() jd_snd()
+#endif
 /* the tape's curve: x - 4/27 x^3 / 32767^2, flat from 49150 up */
 static inline int32_t tp_sat(int32_t x)
 {
@@ -1243,11 +1261,12 @@ static __attribute__((noinline)) void jr_delay(const int32_t *dly_in, int32_t *w
     static const uint32_t PH[3] = {935080u, 2142900u, 17922000u};   /* 0.3, 0.7, 5.8 Hz a block of 32 */
     uint32_t i, m = n >> 1, w = fx.dly_w, st = (uint32_t)clamp(FXG(JDTYPE, 0), 0, 7), ty = st & 3u;
     int32_t target = (int32_t)jd_samples(FXG(JDTIME, 0)) << 7, sway = 0, nz = 0, in = jd.in, in1 = jd.in1, lp = jd.lp,
-            hp = jd.hp, y0 = jd.y, fb, k, d, slp = jd.slp, shp = jd.shp, z0 = jd.sy;
+            hp = jd.hp, y0 = jd.y, fb, mute, k, d, slp = jd.slp, shp = jd.shp, z0 = jd.sy;
     uint32_t side = (uint32_t)(slp | shp | z0), rests;
     int32_t ha[CTL / 2], hb[CTL / 2];                   /* the heads' sum; the side's */
     d = clamp(FXG(JDINT, 0), 0, 127);
     fb = d <= 60 ? FB[0][ty] * d / 60 : FB[0][ty] + (FB[1][ty] - FB[0][ty]) * (d - 60) / 67;
+    mute = d > 100 && !JD_SND();
     if (d > 100 && jd.env > TP_HOLD) {                  /* (never below 100's: more INTENSITY, never fewer repeats) */
         k = (int32_t)(((uint32_t)fb >> 2) * TP_HOLD / (uint32_t)jd.env) << 2;
         fb = FB[0][ty] + (FB[1][ty] - FB[0][ty]) * 40 / 67;
@@ -1289,6 +1308,15 @@ static __attribute__((noinline)) void jr_delay(const int32_t *dly_in, int32_t *w
         jd.h[i] = t, jd.g[i] = g, jd.s[i] = sd;
     }
     jdly_on = 0;
+    if (mute | jd.mute) {                               /* (24 ms down or up) */
+        d = mute ? 32 : -32;
+        k = jd.mute;
+        for (i = 0; i < m; i++) {
+            k = clamp(k + d, 0, 32768);
+            ha[i] = (ha[i] * ((32768 - k) >> 4)) >> 11, hb[i] = (hb[i] * ((32768 - k) >> 4)) >> 11;
+        }
+        jd.mute = k;
+    }
     for (i = 0, d = jd.env - (jd.env >> 5); i < m; i += 4u)
         d = ha[i] > d ? ha[i] : d;
     jd.env = d;
@@ -1371,6 +1399,9 @@ static void c1fx_take(const int32_t *dly_in, const int32_t *rev_in, uint32_t n)
     c1fx.g[FXG_JDTYPE] = song.g[G_JDTYPE];
     c1fx.g[FXG_JDTIME] = song.g[G_JDTIME];
     c1fx.g[FXG_JDINT] = song.g[G_JDINT];
+#if YEI_TAPE
+    c1fx.g[FXG_JDSND] = jd_snd();
+#endif
     for (i = 0; i < n; i++)
         c1fx.d[i] = dly_in[i], c1fx.v[i] = rev_in[i];
     c1fx.n = n;

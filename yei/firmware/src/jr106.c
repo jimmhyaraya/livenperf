@@ -1540,13 +1540,13 @@ static int jr_drums(void) { return eng_idx(TSEL->eng_req) == ENGI_DRUM; }   /* (
 static void jr_fbank_say(void)                  /* FADER BANK (ui_input.c): what the four faders set now */
 {
     if (smk_fbank)
-        ui_say("FX: VOL REV DLY ", jr_drums() ? "DRV" : "CHO");
+        ui_say("FX: VOL REV ECHO ", jr_drums() ? "DRV" : "CHO");
     else
         ui_say("FADER BANK ", "ENV  A D S R");
 }
 static void jr_ffx(uint32_t i, uint32_t v)
 {
-    static const char *const N[4] = {"VOLUME ", "REV LEVEL ", "DLY LEVEL ", "CHORUS "};
+    static const char *const N[4] = {"VOLUME ", "REV LEVEL ", "ECHO LEVEL ", "CHORUS "};
     static const uint8_t ID[4] = {YEI_K_VOLUME, P_REV, P_DLY, P_CHOR};
     track_t *t = TSEL;
     const yei_knob_t *kn;

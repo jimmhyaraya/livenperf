@@ -279,14 +279,14 @@ static void ychorus(void)
         || printf("yei:   %s\n", ui.msg);
     smk_fbank = 1;
     jr_fbank_say();
-    ok = !strcmp(ui.msg, "FX: VOL REV DLY DRV");
+    ok = !strcmp(ui.msg, "FX: VOL REV ECHO DRV");
     yload(0);
     jr_fbank_say();
-    ok &= !strcmp(ui.msg, "FX: VOL REV DLY CHO");
+    ok &= !strcmp(ui.msg, "FX: VOL REV ECHO CHO");
     smk_fbank = 0;
     jr_fbank_say();
     ok &= !strcmp(ui.msg, "FADER BANK ENV  A D S R");
-    ycheck(ok, "0.6 FADER BANK says what the four faders are: FX: VOL REV DLY CHO (J-BEAT: DRV)");
+    ycheck(ok, "0.6 FADER BANK says what the four faders are: FX: VOL REV ECHO CHO (J-BEAT: DRV)");
     jr_fx_reset();                                      /* QA YEI-F-01: a new bank, the fader at the bottom, CHORUS OFF */
     yload(YEI_GE * 64u);
     t->p[P_CHOR] = 0;
@@ -1531,7 +1531,7 @@ int main(int argc, char **argv)
         jr_page = 0;
         t->p[P_DLY] = 127;                              /* (a long message: DLY LEVEL 10.0 UP) */
         jr_ffx(2, 20);
-        ycheck(!strcmp(ui.msg, "DLY LEVEL 10.0 UP"), "FX bank: the status bar says what fader 3 has to reach");
+        ycheck(!strcmp(ui.msg, "ECHO LEVEL 10.0 UP"), "FX bank: the status bar says what fader 3 has to reach");
         ui.force = 1;
         ui_draw();
         yshot("j106_fx_fader_msg");                     /* the VCF page, the FX fader's value on the status bar */

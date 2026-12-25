@@ -515,6 +515,7 @@ static void tape_intensity(void)
         for (k = 0; k < 3u; k++) {
             dly_reset(ty, 30);
             song.g[G_JDINT] = I[k];
+            trk[0].p[P_DLY] = 100;
             for (b = 0; b < 60u * FS / CTL; b++) {
                 int32_t w[CTL] = {0}, in[CTL];
                 double t = b * (double)CTL / FS;
@@ -534,6 +535,36 @@ static void tape_intensity(void)
         chk(e[0][1] == 0 && e[1][1] == 0 && e[0][0] < e[1][0] && e[1][0] < e[2][0] && e[2][1] > 0 && pk < 60000,
             "9   %s: 0 and 60 end in silence, 127 goes on: %.0f rms after 50 s, its peak %d", N_JDTYPE[ty], sqrt(e[2][1] / (10 * FS)), pk);
     }
+    /* it goes on by itself: LEVEL to 0 silences it at once and for good, with no click */
+    for (ty = 0; ty < 8u; ty++) {
+        int32_t late = 0, back = 0, d1 = 0, d0 = 0, l = 0, before = 0;
+        dly_reset(ty, 30);
+        song.g[G_JDINT] = 127, trk[0].p[P_DLY] = 100;
+        for (b = 0; b < 40u * FS / CTL; b++) {
+            int32_t w[CTL] = {0}, in[CTL];
+            double t = b * (double)CTL / FS;
+            if (t > 10)
+                trk[0].p[P_DLY] = t < 30 ? 0 : 100;
+            for (i = 0; i < CTL; i++)
+                in[i] = t < 0.05 ? (int32_t)((rand() & 65535) - 32768) : 0;
+            jr_delay(in, w, CTL);
+            for (i = 0; i < CTL; i++) {
+                int32_t z = w[i] + (jdly_on ? jdly_side[i] : 0), e = abs(z - l);
+                l = z;
+                if (t > 8 && t < 10)
+                    before = abs(z) > before ? abs(z) : before, d0 = e > d0 ? e : d0;
+                if (t >= 10 && t < 10.1)
+                    d1 = e > d1 ? e : d1;
+                if (t > 10.1 && t < 30)
+                    late = abs(z) > late ? abs(z) : late;
+                if (t > 30)
+                    back = abs(z) > back ? abs(z) : back;
+            }
+        }
+        chk(before > 300 && late == 0 && back == 0 && d1 <= d0 * 3 / 2, "9   %s going on by itself (peak %d), LEVEL to 0: %d after 0.1 s, %d once up again; the largest step %d (its own %d)",
+            N_JDTYPE[ty], before, late, back, d1, d0);
+    }
+    trk[0].p[P_DLY] = 0;
     song.g[G_JDINT] = 60;
 }
 #endif
