@@ -1,111 +1,125 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya */
-/* Yei Edition 0.4 (JJ, Jim 2026-12-19): J-B3's panel (the tonewheel organ with its rotary speaker; TONE, eng_tone.c,
- * engine 17: Felucca-Engines' WHEEL with the 16 drawbar registrations), on the panel framework (yei_panel.h).
- *   K1..K8   BARS:    REGISTRATION (the 16 drawbar settings, eng_wheel.c DRW_REG 0..15), SUB 16' 5 1/3', BODY 8' 4',
- *                     TOP (2 2/3' .. 1'; -8..+8 on the registration's bars), PERCUSSION, KEY CLICK, DRIVE, INSERT
- *            VIBRATO: LFO WAVE, VIB DEPTH (LFO > PITCH), VIB RATE, VIB DELAY, GLIDE, TREMOLO (LFO > AMP), SPREAD, TUNE.
- *                     (0.6.3, JJ: ROTARY, pad 5's, CHORUS and REVERB, the FX faders', were here)
+/* Yei Edition (JJ, 25-Dec): J-B3's panel as the console has it (UX: ux/yei-controles/j-b3/), on the panel framework
+ * (yei_panel.h); TONE, eng_tone.c, engine 17.
+ *   K1..K8   BARS:    the drawbars 16' 5 1/3' 8' 4' 2 2/3' 2' 1 3/5' 1 1/3', 0 .. 8
+ *            VIB:     the ninth, 1' (silent while the percussion is on, as there), VIBRATO AND CHORUS (V1 C1 V2 C2 V3 C3),
+ *                     DRIVE (the cabinet's amplifier)
  *            FX:      J-106's
- *   PADS     TREMOLO (0.6: LFO > AMP on / off, its depth, VIBRATO K6, kept) RANGE DRIVE (0.6: the amplifier's, BARS K7, on / off, the amount kept) | PERC (on / off, the kind kept: 2ND first) | ROTARY (OFF -> SLOW ->
- *            FAST) | BASS (an octave down, MONO legato; again: back, POLY) | VIB ON | 7 registrations: FULL GOSPEL BLUES
- *            JAZZ (3BAR) ROCK SMOOTH FLUTE (each puts SUB / BODY / TOP back to 0) | CHORUS ON | (TAP: the framework's)
- *   SEQ      ROTARY SPEED, a switch: SLOW <-> FAST (from OFF: FAST) */
+ *   PADS     VOLUME SOFT, VIBRATO on | PERCUSSION: on, soft, fast, third
+ *   FADERS   ENV's bank is BARS: the first four drawbars, up is louder (an organ has no envelope)
+ *   WHEEL    the rotary's lever (jr106.c jr_rot_wheel)
+ *   Gone, and still in the sounds that have them: the registrations as pads, SUB BODY TOP, CLICK, TREMOLO, RANGE, BASS,
+ *   CHORUS, GLIDE, SPREAD, the LFO. A sound of before (TONE_LAW 0 and 1) shows what it has in these controls and plays as it
+ *   did; the first of them moved takes it to the console's (eng_tone.c b3_up) */
 #include "yei_panels_common.h"
 
 /* one hue per synth (P2 LIVEnPERF, as the others): amber, the same tone on every page */
 #define YB_COL0 0xBC8Du   /* #be926c */
-#define YB_COL1 YB_COL0
 #define YB_COLFX YB_COL0
-#define YB_COLLFO 0xE677u   /* #e0ccba */
 #define YB_PA 0xFF8C1Eu          /* the synth's pads */
-#define YB_VIB_DEF 2             /* VIB ON with no depth kept */
-#define YB_VIB_V3 3              /* .. a sound marked TONE_LAW (0.6.5): the scanner's V3, +-26 cents */
-#define YB_DRV_DEF 80            /* DRIVE on with no amount kept */
 
-/* pads 8..14 (7..13): the registrations (DRW_REG): FULL GOSPEL BLUES JAZZ ROCK SMOOTH FLUTE */
-static const uint8_t YB_REG[7] = {15, 6, 5, 4, 7, 3, 0};
-static const char *const YB_REGN[7] = {"FULL", "GOSPEL", "BLUES", "JAZZ", "ROCK", "SMOOTH", "FLUTE"};
-static ypn_keep_t yb_vib, yb_perc, yb_drv;
+#define YB_KBAR (YEI_K_OWN + 0u)   /* .. + 8: the drawbars */
+#define YB_KVC (YEI_K_OWN + 9u)    /* VIBRATO AND CHORUS */
 
+/* the values of the console's controls as they are, or as b3_up would make them (a sound of before: a copy) */
+static const int16_t *yb3_p(const track_t *t)
+{
+    static int16_t c[P_COUNT];
+    uint32_t i;
+    if (t->p[TONE_LAW] == 2)
+        return t->p;
+    for (i = 0; i < P_COUNT; i++)
+        c[i] = t->p[i];
+    b3_up(c);
+    return c;
+}
+static uint32_t yb3_kparam(uint32_t id)
+{
+    return id >= YB_KBAR && id < YB_KBAR + 9u ? B3_BAR(id - YB_KBAR) : id == YB_KVC ? B3_VSEL : P_COUNT;
+}
+static int yb3_kshow(const track_t *t, uint32_t id, char *v)
+{
+    static const char *const VN[6] = {"V1", "C1", "V2", "C2", "V3", "C3"};
+    int32_t x;
+    if (id >= P_ATK && id < P_ATK + 4u)                 /* (the faders) */
+        id = YB_KBAR + (id - P_ATK);
+    if (yb3_kparam(id) >= P_COUNT)
+        return -1;
+    x = yb3_p(t)[yb3_kparam(id)];
+    if (id == YB_KVC) {
+        x = clamp(x, 0, 5);
+        str_cpy(v, VN[x], 24);
+        return (int)x * 20;
+    }
+    x = clamp(x, 0, 8);
+    fmt_int(v, x);
+    return (int)x * 100 / 8;
+}
+static void yb3_kturn(track_t *t, uint32_t id, int32_t s)
+{
+    uint32_t pl = yb3_kparam(id);
+    int32_t x;
+    if (pl >= P_COUNT)
+        return;
+    x = yb3_p(t)[pl];
+    s = clamp(x + (s > 0 ? 1 : -1), 0, id == YB_KVC ? 5 : 8);   /* (a position a click) */
+    if (s == x)                                         /* (at its end: a sound of before stays as it is) */
+        return;
+    b3_up(t->p);
+    yei_put(t, pl, s);
+}
+/* the faders (yei_panel.h adsr): 0 .. 127 over the bar's nine positions */
+static int32_t yb3_bar(track_t *t, uint32_t i, int32_t v)
+{
+    uint32_t pl = B3_BAR(i & 3u);
+    int32_t x = yb3_p(t)[pl];
+    if (v >= 0) {
+        v = (v * 8 + 63) / 127;
+        if (v != x) {
+            b3_up(t->p);
+            yei_put(t, pl, v);
+        }
+        x = v;
+    }
+    return (clamp(x, 0, 8) * 127 + 4) / 8;
+}
+
+/* the pads: B3_PERC's bit, 0: VIBRATO's */
+static const struct { uint8_t bit; const char *say, *on, *off; } YB_SW[7] = {
+    {16, "VOLUME ", "SOFT", "NORMAL"}, {0, "VIBRATO ", "ON", "OFF"}, {0, 0, 0, 0}, {1, "PERCUSSION ", "ON", "OFF"},
+    {2, "PERC VOLUME ", "SOFT", "NORMAL"}, {4, "PERC DECAY ", "FAST", "SLOW"}, {8, "PERC HARMONIC ", "THIRD", "SECOND"}};
+static int yb3_lit(int p)
+{
+    const int16_t *q = yb3_p(TSEL);
+    if (p < 0 || p > 6 || p == 2)
+        return 0;
+    return p == 1 ? q[B3_VON] > 0 : (q[B3_PERC] & YB_SW[p].bit) != 0;
+}
 static void yb3_press(int p)
 {
     track_t *t = TSEL;
-    if (ypn_common_pad(t, p, -1))
+    if (p < 0 || p > 6 || p == 2)
         return;
-    switch (p) {
-    case 0:
-        ypn_tremolo(t);
-        break;
-    case 2:
-        ypn_switch(t, P_E6, &yb_drv, YB_DRV_DEF, "DRIVE ");
-        break;
-    case 3:                                     /* PERC */
-        ypn_switch(t, P_E4, &yb_perc, 1, "PERC ");
-        break;
-    case 5: {                                   /* BASS */
-        int on = t->p[P_TRANS] < 0 && t->p[P_VOICE] == V_LEGATO;
-        yei_put(t, P_TRANS, on ? 0 : -12);
-        yei_put(t, P_VOICE, on ? V_POLY : V_LEGATO);
-        ui_say("BASS ", on ? "OFF" : "ON");
-        break;
-    }
-    case 6:                                     /* VIB ON */
-        ypn_switch(t, P_LD_PIT, &yb_vib, t->p[TONE_LAW] ? YB_VIB_V3 : YB_VIB_DEF, "VIBRATO ");
-        break;
-    case 14:                                    /* CHORUS ON */
-        ypn_chorus(t);
-        break;
-    default:
-        if (p >= 7 && p <= 13) {
-            yei_put(t, P_E0, YB_REG[p - 7]);
-            yei_put(t, P_E1, 0);
-            yei_put(t, P_E2, 0);
-            yei_put(t, P_E3, 0);
-            ui_say("REGISTRATION ", YB_REGN[p - 7]);
-        }
-        break;
-    }
+    b3_up(t->p);
+    if (p == 1)
+        yei_put(t, B3_VON, t->p[B3_VON] <= 0);
+    else
+        yei_put(t, B3_PERC, t->p[B3_PERC] ^ YB_SW[p].bit);
+    ui_say(YB_SW[p].say, yb3_lit(p) ? YB_SW[p].on : YB_SW[p].off);
 }
 
-static int yb3_lit(int p)
-{
-    const track_t *t = TSEL;
-    int c = ypn_common_lit(t, p, -1);
-    if (c >= 0)
-        return c;
-    switch (p) {
-    case 0: return t->p[P_LD_AMP] != 0;
-    case 2: return t->p[P_E6] != 0;
-    case 3: return t->p[P_E4] != 0;
-    case 5: return t->p[P_TRANS] < 0 && t->p[P_VOICE] == V_LEGATO;
-    case 6: return t->p[P_LD_PIT] != 0;
-    case 14: return t->p[P_CHOR] != 0;
-    default: return p >= 7 && p <= 13 && t->p[P_E0] == YB_REG[p - 7];
-    }
-}
-
-static ypn_hold_t yb_seq;
-static void yb3_seq(int which, int held)
-{
-    track_t *t = TSEL;
-    (void)which;
-    ypn_momentary(&yb_seq, t, P_E7, t->p[P_E7] == 2 ? 1 : 2, held, "ROTARY SPEED ");   /* (0.5: the speed flipped) */
-}
-
-/* (0.7, JJ) the pads of several options: the one chosen as the label (yei_panel.h opt) */
-static const yei_opt_t yb3_opt[] = {{"RANGE", {"RNG 32'", "RNG 16'", "RNG 8'", "RNG 4'"}}, {0}};
-/* (UX) the knob pages in the order of the original panel, eight round knobs: sections and names */
-static const yei_psec_t YB3_KS_0[] = {{"VIBRATO", 0, 3}, {"EXTRA", 4, 7}, {0}};
-static const yei_psec_t YB3_KS_1[] = {{"DRAWBARS", 0, 3}, {"PERCUSS", 4, 5}, {"AMP", 6, 6}, {0}};
+static const yei_psec_t YB3_PSEC[] = {{"PERCUSSION", 3, 6}, {0}};
+static const yei_psec_t YB3_KS_0[] = {{"DRAWBARS", 0, 3}, {"DRAWBARS", 4, 7}, {0}};
+static const yei_psec_t YB3_KS_1[] = {{"BARS", 0, 0}, {"VIBRATO", 1, 1}, {"LESLIE", 2, 2}, {0}};
 static const yei_psec_t YB3_KS_FX[] = {{"TEMPO", 0, 0}, {"SOUND", 1, 1}, {"REVERB", 2, 3}, {"DELAY", 4, 6}, {"OUTPUT", 7, 7}, {0}};
 static const char *const YB3_DIAL[YEI_NPG][8] = {
-    {"WAVE", "DEPTH", "RATE", "DELAY", "GLIDE", "TREM", "SPREAD", "TUNE"},
-    {"PRESET", "SUB", "BODY", "TOP", "TYPE", "CLICK", "DRIVE", 0},
+    {"16'", "5 1/3'", "8'", "4'", "2 2/3'", "2'", "1 3/5'", "1 1/3'"},
+    {"1'", "CHORUS", "DRIVE"},
     {"BPM", "VINTAGE", "TIME", "LEVEL", "TYPE", "TIME", "LEVEL", "LEVEL"}};
+#define YB_NO {"", 0, YEI_K_NONE, 0, 0}
 const yei_panel_t YEI_PB3 = {
     .tint = {{0xFFB51E, 0xFF5D1E}, {0xFFB51E, 0xFF8C1E, 0xFF5D1E}, {0xFFB51E, 0xFF991E, 0xFF7B1E, 0xFF5D1E}},   /* (0.7, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
-    .opt = yb3_opt,
     .engi = ENGI_TONE,
     .logo = "J-B3",
     .model = "B3",
@@ -113,27 +127,28 @@ const yei_panel_t YEI_PB3 = {
     .band2 = 0x18A1u,   /* #1f160e: the band at 22 % */
     .seg = 0xBC8Du,   /* #be926c: the preset number, the bars' colour */
     .pg = {
-        {"VIB", YB_COL1, {{"WAV", "LFO WAVE", P_LWAVE, 1, YB_COLLFO}, {"VIB", "VIB DEPTH", P_LD_PIT, 0, 0},
-            {"RTE", "VIB RATE", P_LRATE, 0, YB_COLLFO}, {"DLY", "VIB DELAY", P_LFADE, 0, 0},
-            {"GLI", "GLIDE", P_GLIDE, 0, 0}, {"TRM", "TREMOLO", P_LD_AMP, 0, 0},
-            {"SPR", "SPREAD", P_SPRD, 0, 0}, {"TUN", "TUNE", YEI_K_TUNE, 2, 0}}},
-        {"BARS", YB_COL0, {{"REG", "REGISTRATION", P_E0, 1, 0}, {"SUB", "SUB 16' 5'", P_E1, 2, 0},
-            {"BDY", "BODY 8' 4'", P_E2, 2, 0}, {"TOP", "TOP", P_E3, 2, 0},
-            {"PRC", "PERCUSSION", P_E4, 1, 0}, {"CLK", "KEY CLICK", P_E5, 0, 0},
-            {"DRV", "DRIVE", P_E6, 0, 0}, {"", 0, YEI_K_NONE, 0, 0}}},
+        {"BARS", YB_COL0, {{"16", "DRAWBAR 16'", YB_KBAR + 0u, 0, 0}, {"5", "DRAWBAR 5 1/3'", YB_KBAR + 1u, 0, 0},
+            {"8", "DRAWBAR 8'", YB_KBAR + 2u, 0, 0}, {"4", "DRAWBAR 4'", YB_KBAR + 3u, 0, 0},
+            {"2 2", "DRAWBAR 2 2/3'", YB_KBAR + 4u, 0, 0}, {"2", "DRAWBAR 2'", YB_KBAR + 5u, 0, 0},
+            {"1 3", "DRAWBAR 1 3/5'", YB_KBAR + 6u, 0, 0}, {"1 1", "DRAWBAR 1 1/3'", YB_KBAR + 7u, 0, 0}}},
+        {"VIB", YB_COL0, {{"1", "DRAWBAR 1'", YB_KBAR + 8u, 0, 0}, {"VCH", "VIB & CHORUS", YB_KVC, 1, 0},
+            {"DRV", "DRIVE", P_E6, 0, 0}, YB_NO, YB_NO, YB_NO, YB_NO, YB_NO}},
         YEI_FX_PAGE_C(YB_COLFX),
     },
     .pad = {
-        {"TREMOLO", YB_PA, "TRM"}, {"RANGE", YB_PA, "RNG"}, {"DRIVE", YB_PA, "DRV"}, {"PERC", YB_PA},
-        YEI_PAD_FREE, {"BASS", YB_PA, "BAS"}, {"VIB ON", YB_PA, "VIB"}, {"FULL", YB_PA}, {"GOSPEL", YB_PA, "GOS"},
-        {"BLUES", YB_PA, "BLU"}, {"JAZZ", YB_PA, "JAZ"}, {"ROCK", YB_PA, "RCK"}, {"SMOOTH", YB_PA, "SMO"}, {"FLUTE", YB_PA, "FLU"},
-        {"CHORUS", YB_PA, "CHO"}, YEI_PAD_FREE,
+        {"VOL SOFT", YB_PA, "VolS"}, {"VIB ON", YB_PA, "VibOn"}, YEI_PAD_FREE, {"PERC ON", YB_PA, "ON"},
+        {"PERC SOFT", YB_PA, "SOFT"}, {"PERC FAST", YB_PA, "FAST"}, {"PERC 3RD", YB_PA, "3RD"}, YEI_PAD_FREE,
+        YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE,
     },
+    .psec = YB3_PSEC,
+    .kshow = yb3_kshow,
+    .kturn = yb3_kturn,
+    .kparam = yb3_kparam,
+    .adsr = yb3_bar,
+    .fbank = "BARS",
+    .fname = {"16'", "5 1/3'", "8'", "4'"},
     .pad_press = yb3_press,
     .pad_lit = yb3_lit,
-    .seq_btn = yb3_seq,
-    .seq_name = {"ROTARY SPEED"},
     .ksec = {YB3_KS_0, YB3_KS_1, YB3_KS_FX},
     .kdial = YB3_DIAL,
-    .page0 = 1,
 };

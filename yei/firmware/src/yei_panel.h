@@ -106,6 +106,10 @@ typedef struct yei_panel {
     /* curve   a drawing in the place of the lower row's last three knobs (x 60 .. 239, y 94 .. 153 of the centre; dx: the
      *         canvas's left edge): draw 0: only what it shows, as a number (0: none on this page) */
     uint32_t (*curve)(int32_t dx, int draw);
+    /* fbank   (J-B3) what the faders are in the ENV bank, where they are not an envelope: the bank's name and the four's (adsr
+     *         sets them, kshow P_ATK .. P_REL says them); drawn as four bars pulled out, not as a curve */
+    const char *fbank;
+    const char *fname[4];
 } yei_panel_t;
 extern const yei_panel_t YEI_P106, YEI_PMONO, YEI_PFIVE, YEI_PCOMBO, YEI_P80, YEI_PCZ, YEI_PB3, YEI_PBEAT, YEI_PJ8, YEI_PDX7, YEI_POBX;   /* yei_panels_*.c */
 const yei_panel_t *yei_panel_for(uint8_t engi);   /* 0 = not a Yei synth */

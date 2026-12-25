@@ -15,7 +15,7 @@ static int cfails;
 /* the first letter of each page's kind: Oscillators Filter Modulation Levels X(FX) - (its own); the page it opens on */
 static const struct { uint8_t g; const char *pages; uint8_t first; } S[11] = {
     {YEI_GA, "OFX", 0}, {YEI_GM, "MOLFX", 1}, {YEI_GP, "MOFX", 1}, {YEI_GO, "MOX", 1}, {YEI_GE, "OFX", 0}, {YEI_GZ, "MO--X", 0},
-    {YEI_GH, "MOX", 1}, {YEI_GR, "OLX", 0}, {YEI_GJ, "OFX", 0}, {YEI_GQ, "OMX", 0}, {YEI_GX, "OFX", 0}};
+    {YEI_GH, "OMX", 0}, {YEI_GR, "OLX", 0}, {YEI_GJ, "OFX", 0}, {YEI_GQ, "OMX", 0}, {YEI_GX, "OFX", 0}};
 static void go(uint32_t s, uint32_t pr) { yload(S[s].g * YEI_GSIZE + pr); fm1_ms += 40; jr_draw(); }
 static void hand(uint32_t pg)                              /* as KNOB BANK goes round: by way of another one */
 {

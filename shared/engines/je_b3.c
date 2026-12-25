@@ -17,21 +17,24 @@
  *     a resistor in series with the line, not scanned: as much as the scanned one (E)
  *   - percussion: into the amplifier after the scanner, so no vibrato on it; on with it the 1' bar is off. Its times and
  *     SLOW's level as je_organ.c's; against the bars (E)
- *   - amplifier: one for the whole organ, so a chord growls and a note does not. Its curve (E)
+ *   - VOLUME SOFT: the whole organ, percussion too, before the amplifier; 6 dB (E: no document found gives the figure)
+ *   - amplifier: one for the whole organ, so a chord growls and a note does not. Its curve (E). DRIVE 0: not there at all
  *   - cabinet: horn 48 / 400 rpm, drum 40 / 342, 800 Hz at 12 dB an octave (Leslie 147, measured); the horn there in ~1 s,
  *     the drum in ~5 (measured on a 122XB). The horn's circle (0.18 m), how much louder and brighter it is when it points at
  *     the microphone, and the drum's swell (E); one microphone each side, opposite
  *
  * The host defines ORG_B3(t) (this sound plays as here), B3_MEM(t) the part's b3_part_t (zeroed when another engine had
  * it), and the ids B3_BAR(k) (k 0..8: 0..8), B3_VSEL (0..5: V1 C1 V2 C2 V3 C3), B3_VON, B3_PERC (bits: 1 on, 2 soft,
- * 4 fast, 8 third); ORG_CLICK, ORG_DRIVE (0..127), ORG_ROT (0 brake, 1 slow, 2 fast). It calls b3_block before the
- * voices, b3_amp on their sum, b3_cab where the sound turns stereo. */
+ * 4 fast, 8 third, 16 VOLUME SOFT); ORG_CLICK, ORG_DRIVE (0..127), ORG_ROT (0 brake, 1 slow, 2 fast). It calls b3_block before the
+ * voices, b3_amp on their sum, b3_cab where the sound turns stereo; and b3_old after a block of the same instrument that did
+ * not play as here, x its last sample. */
 #define B3_LN 128u                                      /* the lines' samples (2.9 ms) */
 #define B3_BAR_G 13763                                  /* a bar at 8, Q15: nine, 3.8 (a voice's sum has room for 4) */
 #define B3_VRATE 21409700u                              /* 6.87 Hz a block */
 #define B3_VMAX 7850                                    /* the line, samples Q8: 0.695 ms, 1.5 % at 6.87 Hz */
 #define B3_VLO 55u                                      /* the velocity of the slowest key (the host's curve for an organ) */
 #define B3_HORN 5924                                    /* the horn's circle, samples Q8: 0.18 m, 0.525 ms */
+#define B3_XN 6u                                        /* 4.4 ms */
 typedef struct {
     int32_t ln[B3_LN];                                  /* the scanner's line */
     int32_t hn[B3_LN], dn[B3_LN];                       /* the horn's air, and the drum's: as far as the horn's middle */
@@ -39,8 +42,11 @@ typedef struct {
     uint32_t w, vph;
     int32_t vd, vg, vt;                                 /* the scan's width; direct and scanned gains, Q15, at the block's end */
     int32_t tap, hd[2], hg[2], dg[2];                   /* .. the taps and the rotors' gains there */
-    int32_t dr;                                         /* .. the amplifier's gain */
+    int32_t dr;                                         /* .. DRIVE, Q8 */
+    int32_t sg;                                         /* .. VOLUME SOFT's gain, Q15 */
     int32_t pg;                                         /* .. the percussion's */
+    int32_t x0;                                         /* what the part put out last before it played as here, and .. */
+    uint8_t xn;                                         /* .. the blocks it still takes to fall to 0, this one rising: no step */
     uint8_t up;                                         /* the above are of the block before */
     struct {
         uint32_t pinc;                                  /* the percussion's tone */
@@ -218,6 +224,17 @@ static inline int32_t b3_tap(const int32_t *q, uint32_t w, int32_t d)
     return a + (((b - a) >> 4) * (d & 255) >> 4);
 }
 
+/* DRIVE d (Q8, 0..127): the gain into the curve and the one after it, Q12. The knob goes from as good as clean, 1/8, to 8,
+ * an octave of gain every 21 of it, and what it takes in it gives back: a chord with three bars stays within 3 dB from end
+ * to end */
+static void b3_drive(int32_t d, int32_t *a, int32_t *m)
+{
+    static const uint16_t M[8] = {33300, 16900, 9300, 6000, 4100, 3500, 3500, 3500};
+    int32_t q = clamp(d, 0, 127 << 8) * 6 / 127, i = q >> 8, f = q & 255;
+    *a = (512 << i) + ((512 << i) * f >> 8);
+    *m = M[i] + (((int32_t)M[i + 1] - M[i]) * f >> 8);
+}
+
 /* the whole organ's sound b (the voices' sum): the scanner, the percussion, the amplifier */
 static void b3_amp(track_t *t, int32_t *b, uint32_t n)
 {
@@ -233,7 +250,7 @@ static void b3_amp(track_t *t, int32_t *b, uint32_t n)
     B->vph += B3_VRATE;
     B->vd += B->up ? (dep - B->vd) / 16 : dep - B->vd;
     t1 = 256 + ((((32767 - sine_i(B->vph)) >> 2) * B->vd) >> 14);
-    r1 = p[ORG_DRIVE] ? 256 + p[ORG_DRIVE] * 14 : 0;    /* the amplifier's gain, Q8 */
+    r1 = clamp(p[ORG_DRIVE], 0, 127) << 8;
     if (!B->up)
         g = g1, h = h1, tap = t1, r = r1;
     r1 = r + (r1 - r) / 8 + (r1 > r) - (r1 < r);        /* (~6 ms) */
@@ -272,19 +289,43 @@ static void b3_amp(track_t *t, int32_t *b, uint32_t n)
             ph += inc, a0 += da, b[i] += (SINE[ph >> 22] * (a0 >> CTL_LOG2)) >> 15;
     }
     B->pg = e;
+    h1 = ps & 16u ? 16384 : 32767;
+    h = B->up ? B->sg : h1;
+    h1 = h + clamp(h1 - h, -2048, 2048);                /* (~6 ms) */
+    B->sg = h1;
+    if (h != 32767 || h1 != 32767)
+        for (dh = (h1 - h) >> CTL_LOG2, i = 0; i < n; i++)
+            h += dh, b[i] = (b[i] >> 3) * (h >> 3) >> 9;
     if (r | r1) {                                       /* a triode's curve, a little to one side: its even harmonics too */
-        int32_t dr = r1 - r, q = r << CTL_LOG2;
+        int32_t a0, a1, m0, m1, w0 = r < 256 ? r : 256, w1 = r1 < 256 ? r1 : 256, dw;
+        b3_drive(r, &a0, &m0), b3_drive(r1, &a1, &m1);
+        a1 = (a1 - a0) / (int32_t)CTL, m1 = (m1 - m0) / (int32_t)CTL;
+        w0 <<= CTL_LOG2, dw = w1 - (w0 >> CTL_LOG2);
         for (i = 0; i < n; i++) {
             int32_t x = clamp(b[i], -262144, 262143), y;
-            q += dr, r = q >> CTL_LOG2;
-            y = softclip(((x >> 3) * r >> 6) + 4915) - 4879;
-            y = (y * 5) >> 2;
-            /* (from nothing: its share comes in with its gain) */
-            b[i] = r >= 256 ? y : x + ((y - x) >> 8) * r;
+            a0 += a1, m0 += m1, w0 += dw;
+            y = softclip(((x >> 3) * a0 >> 9) + 4915) - 4879;
+            y = (y * (m0 >> 4)) >> 8;
+            /* (from nothing: its share comes in with the knob) */
+            b[i] = w0 >= 256 << CTL_LOG2 ? y : x + ((y - x) >> 8) * (w0 >> CTL_LOG2);
         }
     }
     B->dr = r1;
+    if (!B->up)
+        B->xn = B->x0 ? B3_XN : 0;
+    if (B->xn)                                          /* (.. and what comes now, from 0 into the cabinet's air) */
+        for (h = (int32_t)(B3_XN - B->xn) * (int32_t)CTL, i = 0; i < n; i++)
+            b[i] = (b[i] >> 4) * (h + (int32_t)i) / (int32_t)(B3_XN * CTL) * 16;
     B->up = 1;
+}
+
+/* this part played another way: nothing of here is left in it, and the first block of here starts from x */
+static void b3_old(track_t *t, int32_t x)
+{
+    b3_part_t *B = B3_MEM(t);
+    if (B->up)
+        memset(B, 0, sizeof *B);
+    B->x0 = clamp(x, -262144, 262143);
 }
 
 /* .. and its cabinet: x in, l and r out */
@@ -322,6 +363,13 @@ static void b3_cab(track_t *t, const int32_t *x, int32_t *l, int32_t *r, uint32_
         b = (hl1 >> 1) + (((b - (hl1 >> 1)) >> 4) * (g[1] >> 3) >> 8);
         l[i] = a + ((lo >> 4) * (q[0] >> 3) >> 8);
         r[i] = b + ((lo >> 4) * (q[1] >> 3) >> 8);
+    }
+    if (B->xn) {
+        int32_t q0 = B->x0 * B->xn, q1 = B->x0 / (int32_t)CTL;
+        for (i = 0; i < n; i++)
+            q0 -= q1, l[i] += q0 / (int32_t)B3_XN, r[i] += q0 / (int32_t)B3_XN;
+        if (!--B->xn)
+            B->x0 = 0;
     }
     B->lp[0] = lp0, B->lp[1] = lp1, B->lp[2] = h0;
     B->hl[0] = hl0, B->hl[1] = hl1;

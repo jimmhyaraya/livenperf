@@ -230,6 +230,60 @@ int main(void)
             if (h[j])
                 trk_note_off(T, h[j]);
     }
+    {                                                   /* DRIVE: 0 clean, then little by little, the chord as loud */
+        static const int D[6] = {0, 1, 25, 64, 100, 127};
+        double im[6], lv[6], a = 1e9, b = -1e9;
+        int up = 1;
+        for (i = 0; i < 6; i++) {
+            double e = 0;
+            init("888000000", 0, 0, D[i], 0, 0);
+            trk_note_on(T, 55, 100), trk_note_on(T, 58, 100), trk_note_on(T, 62, 100), trk_note_on(T, 65, 100);
+            run(0, 0.3), run(y, 0.7);
+            for (j = 0; j < 22050; j++)
+                e += y[j] * y[j];
+            lv[i] = db(sqrt(e / 22050));
+            im[i] = db(tone(y, 22050, 2 * HZ(65) - HZ(58))) - lv[i];    /* 2 f1 - f2: no wheel there */
+            up &= !i || im[i] > (i < 4 ? im[i - 1] : im[2]) + 3;
+            a = fmin(a, lv[i]), b = fmax(b, lv[i]);
+        }
+        CHK(im[0] < -60 && im[1] < -40 && up, "DRIVE 0 1 25 64 100 127: the chord's intermodulation %.0f %.0f %.0f %.0f %.0f %.0f dB",
+            im[0], im[1], im[2], im[3], im[4], im[5]);
+        CHK(fabs(lv[1] - lv[0]) < 0.3 && b - a < 4, "DRIVE its level: %.1f dB at its first step, %.1f between the ends", lv[1] - lv[0], b - a);
+    }
+    {                                                   /* VOLUME SOFT; and the sounds of before, the first control moved, a chord held */
+        static const uint8_t N[4] = {55, 58, 62, 65};
+        double lo = 0, hi = 0, st = 0, e0, e1, d0, d1;
+        for (i = 0; i < 2; i++) {
+            init("888000000", 0, i ? 16 : 0, 0, 0, 0);
+            trk_note_on(T, 60, 100);
+            run(0, 0.3), run(y, 0.5);
+            *(i ? &e1 : &e0) = tone(y, 22050, HZ(60));
+        }
+        CHK(fabs(db(e1 / e0) + 6) < 0.3, "SOFT  VOLUME SOFT %.1f dB", db(e1 / e0));
+        for (i = 0; i < 24; i++) {
+            uint32_t q, nn;
+            init("888000000", 0, 0, 0, 0, 0);
+            host_preset(T, ENGI_TONE, i);
+            yei_preset_x(T->p, ENGI_TONE, i);
+            T->p[TONE_LAW] = 1, T->p[P_REV] = T->p[P_DLY] = T->p[P_VINT] = 0;
+            nn = T->p[P_VOICE] ? 1u : 4u;
+            for (q = 0; q < nn; q++)
+                trk_note_on(T, N[q], 90);
+            run(0, 1), run(y, 1);
+            for (e0 = d0 = 0, q = 2; q < 44000u; q++)
+                e0 += y[q] * y[q], d0 = fmax(d0, fabs(y[q] - 2 * y[q - 1] + y[q - 2]));
+            b3_up(T->p);
+            for (q = 0; q < 2; q++)                     /* (on from the last two samples: the step itself too) */
+                y[q] = y[44096u - 2u + q];
+            run(y + 2, 1);
+            for (e1 = d1 = 0, q = 2; q < 44000u; q++)
+                e1 += q > 8000u ? y[q] * y[q] * 44000 / 36000 : 0, d1 = fmax(d1, fabs(y[q] - 2 * y[q - 1] + y[q - 2]));
+            lo = fmin(lo, db(sqrt(e1 / e0))), hi = fmax(hi, db(sqrt(e1 / e0)));
+            st = fmax(st, d1 / (d0 + 100));
+        }
+        CHK(lo > -3 && hi < 4.5, "UP    the 24 sounds, the first control moved: %.1f .. %+.1f dB", lo, hi);
+        CHK(st < 2, "UP    .. a held chord: the sharpest corner %.2f of its own", st);
+    }
     CHK(m > 1000 && m < 60000, "WILD  peak %.0f", m);
     printf(fails ? "yei b3 real: %d FAIL\n" : "yei b3 real: all ok\n", fails);
     return fails != 0;
