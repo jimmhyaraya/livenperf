@@ -84,8 +84,18 @@ static void yx_press(int p)
             ui_say("CHORD ", k ? "ON" : "OFF");
         ui.force = 1;
         return;
-    case YX_SAW1: case YX_PLS1: yei_put(t, OBX_WAV1, p - YX_SAW1 + 1); break;   /* one of the two, always */
-    case YX_SAW2: case YX_PLS2: yei_put(t, OBX_WAV2, p - YX_SAW2 + 1); break;
+    case YX_SAW1: case YX_PLS1: case YX_SAW2: case YX_PLS2: {
+        /* one of the two, always, as the original (its voice card: one line an oscillator chooses the wave, 4053): the one
+         * lit pressed (JJ) says which pad silences the oscillator */
+        uint32_t two = p >= YX_SAW2, id = two ? OBX_WAV2 : OBX_WAV1;
+        int32_t w = p - (two ? YX_SAW2 : YX_SAW1) + 1;
+        if (t->p[id] == w) {
+            ui_message(two ? "OFF: HALF / FULL" : "OFF: PAD OSC1");
+            return;
+        }
+        yei_put(t, id, w);
+        break;
+    }
     case YX_SYNC: yei_put(t, OBX_SYNC, !t->p[OBX_SYNC]); break;
     case YX_FENV: yei_put(t, OBX_PENV, t->p[OBX_PENV] > 0 ? 0 : 42); break;
     case YX_OSC1: yei_put(t, OBX_SW, sw ^ 1); break;
