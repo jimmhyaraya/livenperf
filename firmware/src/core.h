@@ -15,18 +15,82 @@ enum { V_POLY, V_MONO, V_LEGATO, V_UNISON };   /* P_VOICE */
 #define NSTEP 64
 #define HALF_FRAMES 256          /* I2S half buffer: 5.8 ms at 44.1 kHz */
 #ifndef FELUCCA_SLICE
-#define FELUCCA_SLICE 0          /* the SLICE engine (eng_slice.c): kept in the tree, not built by default */
+#define FELUCCA_SLICE 1          /* the SLICE engine (eng_slice.c) (LIVEnPERF after 1.2.3, Jim 2026-12-13: built; was 0) */
 #endif
 /* SLOOP 2.4: FM6 (eng_fm6.c) is engine 9 in every build; SLICE, when built, comes last (10). Projects and user
  * presets store the engine index as a byte, and no shipped SLOOP was built with SLICE, so its number is stored
  * nowhere: FM6 may take 9 and SLICE moves up (engines.c ENGINES[], params.c N_ENGNAME follow this order) */
-#define NENGINES (12 + FELUCCA_SLICE)
+#ifndef LNP_CUERPO               /* (2.1 prototype, Core 4) the CUERPO engine (eng_cuerpo.c), 26: off in every build until it ships */
+#define LNP_CUERPO 0
+#endif
+#define NENGINES 30u               /* (LIVEnPERF 2.6: 26 REZO's place, empty without LNP_CUERPO; JU8 27, OBX 28, FISA 29. 1.1: + LADDER 12, POLYMOD .. CLAV 13 .. 18; after 1.2.3: OPS4 19,
+                                  * SLICE 20 (stored from now: a build without it keeps its place, empty), WAVE 21,
+                                  * SUPERSAW 22; after 1.3: LA 23, REED 24, BLADE 25) */
 #define ENGI_GRAIN 8u            /* GRAIN, PHYS, NOISE (SLOOP 2.5, appended after FM6: the stores keep the numbers) */
+#define ENGI_DIGITAL 1u          /* (LIVEnPERF 1.1, Jim 2026-12-11) retired: DIGITAL, TRIO (into CHIP) and GRAIN; */
+#define ENGI_CHIP 3u             /* CHIP takes LOFI's number (a LOFI sound is a CHIP sound) */
+#define ENGI_TRIO 6u
+#define ENGI_SAMPLE 4u
+#define ENG_HIDDEN(e) ((e) == ENGI_DIGITAL || (e) == ENGI_TRIO || (e) == ENGI_GRAIN || \
+                       (!LNP_CUERPO && (e) == ENGI_CUERPO) || ((e) >= ENGI_JU8 && !LNP_NEW26(e)) || (!FELUCCA_SLICE && (e) == ENGI_SLICE))   /* never offered (engines.c) */
 #define ENGI_PHYS 10u
 #define ENGI_NOISE 11u
-#define ENGI_SLICE 12u           /* with FELUCCA_SLICE: after NOISE */
+#define ENGI_LADDER 12u          /* (LIVEnPERF 1.1) the classic engines, appended */
+#define ENGI_POLYMOD 13u
+#define ENGI_DCO 14u
+#define ENGI_ACID 15u
+#define ENGI_STRINGS 16u
+#define ENGI_TINE 17u
+#define ENGI_CLAV 18u
+#define ENGI_OPS4 19u            /* (LIVEnPERF after 1.2.3) 4-operator FM, appended (DIGITAL's 1 stays retired) */
+#define ENGI_SLICE 20u           /* (LIVEnPERF 1.1: 19; after 1.2.3: 20, built and stored from now) */
+#define ENGI_WAVE 21u            /* (after 1.2.3, Jim 2026-12-13: lot A) */
+#define ENGI_SUPERSAW 22u
+#define ENGI_LA 23u              /* (after 1.3, Jim 2026-12-13: lot B) */
+#define ENGI_REED 24u
+#define ENGI_BLADE 25u
+#define ENGI_CUERPO 26u          /* (2.1 prototype, LNP_CUERPO) */
+#ifndef LNP_JU8                  /* (2.6) built: 1 */
+#define LNP_JU8 1
+#endif
+#ifndef LNP_OBX
+#define LNP_OBX 1
+#endif
+#ifndef LNP_OBX_SIDE            /* J-OBX: each voice at its own place in the stereo (eng_obx.c), in the part's side channel */
+#define LNP_OBX_SIDE LNP_OBX
+#endif
+#ifndef LNP_FISA
+#define LNP_FISA 1
+#endif
+#define LNP_NEW26(e) ((e) == ENGI_JU8 ? LNP_JU8 : (e) == ENGI_OBX ? LNP_OBX : (e) == ENGI_FISA && LNP_FISA)
+#define ENG_LACK(e) ((e) >= NENGINES || (!LNP_CUERPO && (e) == ENGI_CUERPO) || ((e) >= ENGI_JU8 && !LNP_NEW26(e)))   /* a number this
+                                  * build has no engine for: its sounds are PHYS's (lnp_bk.c) */
+#define ENGI_PHASE 2u            /* (2.6) J-CZ1's (eng_phase.c) */
+#define ENGI_JU8 27u             /* (2.6, Jim 2026-12-22: the Yei Edition's tuned engines) J-8's */
+#define ENGI_OBX 28u             /* J-OBX's */
+#define ENGI_FISA 29u            /* J-FISA's: the organ engine's combo registrations (7, J-B3, has the tonewheels') */
 #define ENGI_FM6 9u              /* the FM6 engine's index (eng_fm6.c, the stores: append-only) */
-#define UP_SLOTS 32u             /* user presets (upreset.c) */
+#ifndef LNP_AT                   /* (2.0-A, capabilities not boards) the sound's AFTERTOUCH (P_AT) in voice.c: the SMK-37's pads,
+                                  * and a MIDI keyboard's channel or poly pressure (2.0, coordinator, QA MIDI M6: on every
+                                  * board, the FM-1 too; its sound's P_AT as stored, no PRESSURE page there) */
+#define LNP_AT 1
+#endif
+#if defined(BOARD_SMK37) && BOARD_SMK37   /* user presets (upreset.c; LIVEnPERF 1.0, Jim 2026-12-09: 32 before): */
+#define UP_NBANK 17u             /* storage objects (OBJ_UB0..; 1.4: + the 2 song banks the compact songs left;
+                                  * LIVEnPERF 1.4.1: + 5 more, the songs as references) */
+#define UP_NBANK3 12u            /* (LIVEnPERF 1.4.1: 1.4's banks; 1.0 .. 1.3's: UP_NBANK2) */
+#define UP_NBANK2 10u
+#else
+#define UP_NBANK 13u
+#define UP_NBANK3 8u
+#define UP_NBANK2 6u
+#endif
+#define UP_PER_BANK 42u          /* (LIVEnPERF 1.4: 24 before, 144 / 240; now 336 / 504) */
+#define UP_SLOTS (UP_NBANK * UP_PER_BANK)
+#define UP_SLOTS_ANY (17u * UP_PER_BANK)   /* (LIVEnPERF 2.0) the most of any board (the SMK's): a song or a favourite
+                                          * brought from it keeps its USER reference; one past this unit's is a USER
+                                          * sound gone (lnp_bk.c; tests/lnp_xplat_test.c) */
+_Static_assert(UP_SLOTS <= UP_SLOTS_ANY, "UP_SLOTS_ANY: the most USER slots of any board");
 #define NELEM(a) (sizeof(a) / sizeof((a)[0]))
 
 /* ------------------------------------------------------- parameters --- */
@@ -34,7 +98,8 @@ enum {
     F_INT, F_PCT, F_BIPCT, F_TIME, F_LFOHZ, F_CUTOFF, F_DB, F_SEMI, F_ENUM, F_BPM, F_NOTE,
     F_ONOFF, F_OCT, F_STEPS,
     F_SWING,                    /* 0..100: MPC swing, 50 % (straight) .. 75 % */
-    F_FILT                      /* -64..63: the DJ filter, LP <- OFF -> HP */
+    F_FILT,                     /* -64..63: the DJ filter, LP <- OFF -> HP */
+    F_PW                        /* (LIVEnPERF 2.6) a pulse's width as it sounds: 50 % (square) at 0, unit[0] % at max */
 };
 
 typedef struct {
@@ -75,8 +140,15 @@ enum {                          /* per-track parameters */
                                                 * SENS 0..10 (0 OFF) | DEST << 4 | AMOUNT << 7, signed: -8192..8191, the editor's v14 (LNP_AT_*,
                                                 * lnp_core.h; voice.c; the SMK-37's pads in PLAY). Projects: format 7 */
     P_E0, P_E1, P_E2, P_E3, P_E4, P_E5, P_E6, P_E7,
-    P_COUNT
+    P_COUNT,                                   /* what the stores and the editor's DUMP count (72: UP_PMAX) */
+    /* LIVEnPERF 2.6: an engine's own values past its eight EDIT ones (engine_t.xedit: its filter's envelope, tracking...),
+     * int8 each. Not counted in P_COUNT: a USER record keeps them in the places of the values a sound does not bring
+     * (upreset.c UP_XAT, then the engine's own list, engine_t.xat); a bank's sound is a reference */
+    P_X0 = P_COUNT, P_X1, P_X2, P_X3, P_X4, P_X5, P_X6, P_X7, P_X8, P_X9, P_X10, P_X11,
+    P_X12, P_X13, P_X14, P_X15, P_X16, P_X17, P_X18, P_X19, P_X20, P_X21, P_X22, P_X23,
+    P_NALL
 };
+#define NPX 24u
 
 enum {                          /* global parameters */
     G_BPM, G_SWING, G_CLOCK, G_TUNE,
@@ -140,6 +212,9 @@ typedef struct {                 /* per-voice control-rate modulation, computed 
     int32_t envq15;              /* env value (for engines that use it as a mod source) */
     int32_t fine;                /* the residual below 1/16 semitone in inc: unison detune, TUNE, the glide's
                                   * fraction (1/4096); FM6 reads it (the others take inc) */
+    int32_t cut0, shp0;          /* LIVEnPERF 2.2: cutoff and shape with the last block's ENV / LFO amounts (voice.c:
+                                  * cutoff and shape themselves unless one moved; an engine ramps from them) */
+    int32_t at_shp;              /* (2.6) AFTERTOUCH's part of shape (J-DX7: the feedback; the LFO's is its vibrato) */
 } vmod_t;
 
 typedef struct {
@@ -147,7 +222,7 @@ typedef struct {
     int8_t e[8];                 /* P_E0..P_E7 (signed: an interval below the note; every value fits) */
     uint8_t env[4];              /* ATK DEC SUS REL */
     int8_t fenv;                 /* ENV -> FILTER amount (-64..63) */
-    uint8_t mono;                /* 1 = MONO (bass / lead), 0 = POLY */
+    uint8_t mono;                /* 1 = MONO (bass / lead), 0 = POLY, 2 = UNISON (LIVEnPERF 2.6) */
     /* the rest of the patch; each value is stored + 1, 0 = the default */
     uint8_t fx[4];               /* DIST, CHORUS, DELAY, REVERB sends */
     uint8_t arp[4];              /* MODE, RATE, OCT, GATE */
@@ -155,6 +230,7 @@ typedef struct {
     int8_t x[8];                 /* more of the patch: up to 4 (track parameter id + 1, value) pairs, 0 = none
                                   * (glide, pitch / LFO modulation, voice mode...: preset_extras) */
 } preset_t;
+#define PRESET_VOICE(p) ((p)->mono == 2 ? V_UNISON : (p)->mono ? V_LEGATO : V_POLY)   /* LIVEnPERF 2.6 */
 #define FX(d, c, dl, r) .fx = {(d) + 1, (c) + 1, (dl) + 1, (r) + 1}
 #define ARP(m, rt, o, g) .arp = {(m) + 1, (rt) + 1, (o) + 1, (g) + 1}
 #define PAT(n) .pat = (n)
@@ -186,6 +262,30 @@ typedef struct {
      * per control tick, before the render), not at the end of the ADSR's release */
     uint8_t ownenv;
     int (*done)(struct track *t, voice_t *v);
+    /* (LIVEnPERF 1.1, the classic engines; optional) UNISON's start-phase spread of all its oscillators (voice.c
+     * unison_spread), and the part's block after its voices (the DCO's chorus, the STRINGS' ensemble: eng_bbd.c) */
+    void (*spread)(struct track *t, voice_t *v, uint32_t r);
+    void (*post)(struct track *t, int32_t *out, uint32_t n);
+    /* (LIVEnPERF 2.6; optional) P_X0..: the descriptors (xn of them; a label of 0: none), each preset's values (xn a
+     * preset; 0: the defaults), the envelope the filter gets in place of the amplitude's (voice.c: v's, this block, Q15),
+     * and a USER sound stored for this engine before 2.6 (p: P_NALL values, P_X* at the defaults) made this engine's */
+    const param_desc_t *xedit;
+    const int8_t *xpre;
+    uint8_t xn;
+    int32_t (*fenv)(struct track *t, voice_t *v, int32_t env);
+    void (*from25)(int16_t *p);
+    const char *xtitle[3];       /* the pages' titles: P_X0..3 EDIT 3, P_X4..7 EDIT 4, P_X8..11 ENV FLT (0: those); a page is
+                                  * shown if any of its four has a label; P_X12.. are on no page (the web editor's) */
+    const param_desc_t *(*cdesc)(const struct track *t, uint32_t id);   /* a common value (not P_E0..) as this engine means it
+                                  * (its label, names, range: P_ED_SHP, P_LD_SHP ...; "--": nothing here), 0: as every engine's */
+    const uint8_t *xat;          /* an engine with more than 12 of them: 12 P_* ids it does not use, where a USER record
+                                  * keeps P_X12..23 (those read back at their defaults); 0: P_X12.. are not stored */
+    uint8_t fltv;                /* (2.6) the P_* value ENV DEST's FLT shows and turns (J-8: EDIT 1's ENV; .cdesc its label,
+                                  * range), P_ED_FLT staying at 0; 0: P_ED_FLT */
+    /* (2.6, J-CZ1's DCW envelope, the volume's until it is touched) P_X id: the value it shows now (itself, or another's
+     * it follows), and before the player turns it (a knob, a fader): made its own, what to say (0: it is) */
+    uint32_t (*xshow)(const struct track *t, uint32_t id);
+    const char *(*touch)(struct track *t, uint32_t id);
 } engine_t;
 
 /* ------------------------------------------------------------ track --- */
@@ -236,10 +336,10 @@ typedef struct {                 /* a lock: on step `step` the track's p[param] 
 enum { FC_NORM, FC_FILL, FC_NOFILL };     /* (3: as FC_NORM) */
 
 typedef struct track {
-    int16_t p[P_COUNT];
+    int16_t p[P_NALL];
     uint8_t engine, preset;      /* engine: what the audio ISR renders */
     uint8_t eng_req;             /* engine the UI asked for (the ISR switches at a block start) */
-    uint8_t user;                /* user preset slot + 1 the sound came from (UI), 0 = none */
+    uint16_t user;               /* user preset slot + 1 the sound came from (UI), 0 = none (LIVEnPERF 1.4: 16 bits) */
     voice_t v[NVOICE];
     /* LFO */
     uint32_t lfo_ph;
@@ -322,7 +422,7 @@ typedef struct track {
     /* engine switch (voice.c engine_block): the old engine's voices fade out, then it switches */
     uint8_t xf_on, xf;           /* fading; blocks of the fade still to render */
     int16_t pe_old[8];           /* P_E0..P_E7 of the sounding engine: the fade renders with these */
-    int16_t p_old[P_COUNT];      /* 2.6: the whole sound before a preset loaded (voice.c sound_change): the fade's */
+    int16_t p_old[P_NALL];      /* 2.6: the whole sound before a preset loaded (voice.c sound_change): the fade's */
     uint8_t pold;                /* 1: a preset loaded, the sounding voices fade out with p_old first */
     uint16_t ins_res;            /* 2.6: |the INSERT's last output| (fx.c: its tail runs until it is ~0) */
     uint8_t ins_xt;              /* 2.6: the blocks it ran past its tail for that (at most 255) */
@@ -408,7 +508,9 @@ static int trk_silent(const track_t *t)
     uint32_t i = (uint32_t)(t - trk);
     return t->p[P_MUTE] || (song.solo && !((song.solo >> i) & 1u));
 }
+#ifndef RING_PUBLISH                                    /* (LIVEnPERF 2.0: a port on a multicore CPU brings its barrier) */
 #define RING_PUBLISH() __asm__ volatile("" ::: "memory")   /* slot store before the index update */
+#endif
 static volatile uint32_t fm1_ms;  /* milliseconds since boot (TIMER4-based, TIMER5 ISR in main.c) */
 /* Two early failed boots -> USB recovery; recovery reset -> mask-ROM UBOOT. */
 #include "bootguard.h"
