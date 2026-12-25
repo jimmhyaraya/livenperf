@@ -585,8 +585,59 @@ static void lnp_ctlh_pad(uint32_t n, uint32_t v)
         lnp_ctlh_kb &= ~(1u << k);
     }
 }
+/* a controller's fader n (0..7) at v: lnp_ctlh.c, the main loop, where the board has the faders' table; elsewhere (the
+ * FM-1) the table as it comes: PRESET LEVEL, DRUMS LEVEL, REV, DLY (the standard CCs 7, 91, 94), FILTER, SPACE, DUST
+ * (the remote's), PUNCH how much */
+static void lnp_ctlh_fader(uint32_t n, uint32_t v)
+{
+#if LNP_FADERS
+    lnp_ctlh_fad[n] = (uint8_t)(0x80u | v);
+#else
+    static const uint8_t C[4] = {7, 7, 91, 94};
+    if (n < 4u)
+        midi_cc(n == 1u ? TDRUM : TSEL, C[n], v);
+    else if (n < 7u)
+        lnp_rdv[n - 4u] = (uint8_t)(0x80u | v);
+    else
+        lnp_pwet = lnp_pdepth = (uint8_t)v;              /* (what punch.c mixes; no PUNCH pad here) */
+#endif
+}
+/* any controller's 16 pads and 8 faders (Jim 25-12: "ready for any control surface"), no HELLO, nothing to set here: on
+ * channel 16, as an SMK-37 in CONTROL sends them: notes 36..51 (pad 0 bottom left), their pressure An, CC 41..48. The
+ * keys, on PLAY's channel, keep every note. Not where channel 16 is somebody's already: PLAY, CONTROL, PEDAL, a track's
+ * (GLO > MIDI), LEARN waiting, a CC learned */
+static int lnp_ctlh_any(uint32_t st, uint32_t d1, uint32_t d2)
+{
+    uint32_t i;
+    if (lnp_pch == LNP_CH_CH + 1u || lnp_cch == LNP_CH_CH + 1u || lnp_mch == LNP_CH_CH + 1u || lnp_rlrn == 1u || LNP_SEQ_UI ||
+        LNP_DR_IN(0x90u, LNP_CH_CH) || (!song.g[G_ROUTE] && midi_track(LNP_CH_CH)))
+        return 0;
+    if (st == 0xB0u) {
+        if (d1 == 120u || d1 == 123u) {                  /* (a panic: its pads let go) */
+            for (i = 0; i < 16u; i++)
+                if ((lnp_ctlh_pd >> i) & 1u)
+                    lnp_ctlh_pad(i, 0);
+        } else if (d1 >= 41u && d1 < 49u && (song.g[G_ROUTE] || !midi_learned(d1, d2))) {
+            lnp_ctlh_fader(d1 - 41u, d2);
+        } else {
+            return 0;
+        }
+        return 1;
+    }
+    if (d1 < 36u || d1 >= 52u || (st != 0x90u && st != 0x80u && st != 0xA0u))
+        return 0;
+    if (st != 0xA0u)
+        lnp_ctlh_pad(d1 - 36u, st == 0x90u ? d2 : 0u);
+#if LNP_PADS
+    else
+        lnp_pad_press(d1 - 36u, d2);
+#endif
+    return 1;
+}
 static int lnp_ctlh_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
 {
+    if (ch == LNP_CH_CH && !lnp_ctlh_on)
+        return lnp_ctlh_any(st, d1, d2);
     if (ch != LNP_CH_CH || !lnp_ctlh_on || (lnp_msrc != 0u) != (lnp_ctlh_on == 2u))   /* (lnp_ctlh_input: hosted now, */
                                                                                      /* by the input it came by) */
         return 0;
@@ -614,7 +665,7 @@ static int lnp_ctlh_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
             if (d2 >= 64u)
                 lnp_ctlh_ev |= (uint8_t)(1u << (d1 - 90u));
         } else if (d1 >= 41u && d1 < 49u) {
-            lnp_ctlh_fad[d1 - 41u] = (uint8_t)(0x80u | d2);
+            lnp_ctlh_fader(d1 - 41u, d2);
 #if LNP_FADERS
         } else if (d1 >= 49u && d1 < 57u) {              /* (2.5, Port) the same slots, relative: an endless knob */
             lnp_ctlh_frl[d1 - 49u] = (int16_t)clamp(lnp_ctlh_frl[d1 - 49u] + LNP_CH_REL(d2), -512, 512);
@@ -932,4 +983,5 @@ static void lnp_midi_rac(uint32_t ch)
     if (!is_drum(t))
         LNP_AT_SET(trk_index(t) % NTRK, 0u);
 #endif
+    lnp_modw[trk_index(t) % NTRK] = 0;                   /* (CC 1: the wheel down) */
 }

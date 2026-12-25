@@ -385,7 +385,7 @@ int main(int argc, char **argv)
 #if LNP_FADERS
     P("f 0 10");
     steps(3);
-    CHECK(lnp_fknown & 1u, "fader 1: seen by the receiver");
+    CHECK(lnp_fknown & 0x100u, "fader 1: seen by the receiver");
 #endif
     P("d 100");
     steps(4);

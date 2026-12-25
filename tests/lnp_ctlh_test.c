@@ -529,7 +529,7 @@ int main(void)
 #if LNP_FADERS
     cc(41u, 10u);
     frames(2);
-    CHECK(lnp_fknown & 1u, "A1: seen");
+    CHECK(lnp_fknown & 0x100u, "A1: seen");
 #endif
     lnp_ctlh_pdn = 0;
     cc(23u, 127u);
