@@ -4,8 +4,10 @@
  * is chosen. The autosave (project.c) erases a sector, which stops the audio ~40 ms, so it waits for 10 s of silence: who
  * chose a sound, played and switched off lost it. Here a preset is 4 bytes written into a sector already erased (no
  * erase: the interrupts off for a page program, 2 ms as a rule, 3 ms at most), at the first silence
- * LAST_MS after it was chosen, so not on a sounding note; who plays on without one gets it after LAST_PLAY_MS. Always right
- * after a half of the audio was rendered: the 2.9 ms to the next are the program's.
+ * LAST_MS after it was chosen, so not on a sounding note. Always right after a half of the audio was rendered: the 2.9 ms to
+ * the next are the program's. (0.9.4: up to 0.9.3 who played on without a silence got it after 10 s, over the notes: a
+ * block of audio late now and then, measured on the Elite. Now it waits: switched off while a note has sounded ever since
+ * the choice, the keyboard comes back on the sound before.)
  * A sector: magic and sequence number (8 B, the magic last), then 1022 records: the preset's number and its complement (a
  * record cut short by the power is skipped); the last good one of the newer sector is the preset. From LAST_NEXT records
  * on the other sector is erased and takes over, after 3 s of silence (snd_rest): one erase per ~770 presets. The two sectors are
@@ -17,7 +19,6 @@
 #if YEI && FELUCCA_FLASH
 #define LAST_MAGIC 0x3150594Cu                 /* "LYP1" */
 #define LAST_MS 400u                           /* the preset the same this long: browsing writes only where it stops */
-#define LAST_PLAY_MS 10000u
 #define LAST_RETRY_MS 5000u
 #define LAST_N ((ST_SECTOR - 8u) / 4u)
 #define LAST_NEXT 768u
@@ -147,7 +148,7 @@ static void last_poll(void)
     }
     if (last.seen[k] == last.saved[k] || !last.on || last.pos >= LAST_N)
         return;
-    if (!autosave_quiet() && fm1_ms - last.t[k] < LAST_PLAY_MS)
+    if (!autosave_quiet())
         return;
     {   /* in silence too: anywhere in the half, a program near its longest left the audio a block late now and then (a
          * sound chosen and a chord right after it) */
