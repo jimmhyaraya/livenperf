@@ -52,7 +52,7 @@ static void list_check(void)
 {
 #include "../shared/engines/je_106_panel.h"
 }
-static uint32_t rowpg[8], rows, npages;                  /* the panel's rows shown (PAGES' places), EDIT's pages in all */
+static uint32_t rowpg[P_PKN / 4u], rows, npages;                  /* the panel's rows shown (PAGES' places), EDIT's pages in all */
 static void count(void)
 {
     uint32_t i;
@@ -100,6 +100,12 @@ int main(void)
     int r0;
     harness_init();
     frames(10);
+    {   /* (the rows: P_PKN places, four a page, all of them in a line; ids that are no value's and not 0xFF) */
+        uint32_t p, nr = 0;
+        for (p = 0; p < NPAGES; p++)
+            nr += PAGES[p].scope == SC_TRACK && PAGES[p].id[0] == P_PK0 + 4u * nr && PAGES[p].id[3] == P_PK0 + 4u * nr + 3u;
+        CHECK(nr == P_PKN / 4u && P_PKN >= 48u && P_PK0 + P_PKN <= 0xFFu && P_PK0 >= P_NALL, "the panel's rows: %u of %u", (unsigned)nr, (unsigned)(P_PKN / 4u));
+    }
     engine(ENGI_DCO);
     CHECK(pn && pn->n && pn->n % 8u == 0u, "the J-106 has a panel");
     press(B_EDIT);

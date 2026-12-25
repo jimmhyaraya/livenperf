@@ -922,3 +922,4 @@ To port the next fix: read its diff, find the file in section 5, check section 3
 same function, apply it by hand, add a test that fails without it, and add a line to this section.
 - (2.7 paso A) ui_input.c edit_param (marked): every F_INT with a list of names turns a name a detent (QA S27-04: PHYS's
   CHRD, NOISE's LEN; LOFI's WAV# and DCY with them).
+- firmware/src/core.h, params.c, lnp_ui.c: the panel's rows 8 -> 12 (P_PKN 48), LIVEnPERF 2.7

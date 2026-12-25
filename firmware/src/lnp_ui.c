@@ -162,7 +162,7 @@ UI_SMALL static int lnp_page_step(int32_t s)
     const page_t *pg = cur_page();
     uint32_t i, fam = pg->fam, n = 0, lv, trk = !LNP_SEQ_UI && (ui.home || pg->scope == SC_TRK), all;
     int32_t cur = -1, to;
-    uint8_t idx[16];                               /* (2.7: GLO has 9 pages with MIDI 3) */
+    uint8_t idx[24];                               /* (2.7: GLO has 9 pages with MIDI 3; EDIT a panel's twelve rows) */
     if (lnp_stage || (!trk && (ui.home || pg->scope == SC_SONG || pg->scope == SC_DRUM)))
         return 0;                                  /* (LIVEnPERF: on STAGE, SELECT is the tempo) */
     if (!trk && pg->graph == GR_LGRV)
@@ -170,7 +170,7 @@ UI_SMALL static int lnp_page_step(int32_t s)
     if (trk)                                       /* LIVEnPERF: TRACKS is MIX, a page of the song's level, after NAME */
         fam = FAM_SAVE;
     lv = trk ? 2u : lnp_level(pg);
-    for (i = 0; i < NPAGES && n < 16u; i++) {          /* (2.1: the table's order, PRESETS BANKS BANK LIST; 1.2.1's */
+    for (i = 0; i < NPAGES && n < 24u; i++) {          /* (2.1: the table's order, PRESETS BANKS BANK LIST; 1.2.1's */
         if (PAGES[i].fam != fam || PAGES[i].scope == SC_SONG || PAGES[i].scope == SC_DRUM || !page_shown(&PAGES[i]) ||
             lnp_level(&PAGES[i]) != lv)                /* swap of SONGS and SETLIST gone) */
             continue;
@@ -296,7 +296,7 @@ static const char *lnp_panel_name(uint32_t i, const char **sec)
             const param_desc_t *d;
             int16_t *vp;
             uint32_t p;
-            for (p = 0; p < NPAGES - 8u && PAGES[p].id[0] != P_PK0; p++)   /* (the rows: eight pages in a line) */
+            for (p = 0; p < NPAGES - P_PKN / 4u && PAGES[p].id[0] != P_PK0; p++)   /* (the rows: pages in a line) */
                 ;
             d = page_desc(&PAGES[p + i / 4u], i & 3u, &vp);
             return d && d->label ? d->label : "";

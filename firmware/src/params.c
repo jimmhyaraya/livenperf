@@ -476,6 +476,7 @@ static const page_t PAGES[] = {
 #define PK_ON 1
     PK_ROW(0), PK_ROW(1), PK_ROW(2), PK_ROW(3), PK_ROW(4), PK_ROW(5), PK_ROW(6), PK_ROW(7),   /* (2.7) the synth's panel,
                                                                           * a row of four a page (page_id, page_shown) */
+    PK_ROW(8), PK_ROW(9), PK_ROW(10), PK_ROW(11),                         /* (twelve rows: P_PKN) */
 #endif
     {"EDIT 1", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E0, P_E1, P_E2, P_E3}},
     {"EDIT 2", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E4, P_E5, P_E6, P_E7}},

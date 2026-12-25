@@ -272,7 +272,7 @@ typedef struct { uint8_t id, s, n; } synknob_t;
 #endif
 typedef struct synpanel { uint8_t n; synknob_t k[]; } synpanel_t;
 #define P_PK0 0xC0u
-#define P_PKN 32u
+#define P_PKN 48u                /* (UX fm1-interruptores-con-giro: twelve rows, a switch a place) */
 typedef struct {
     const char *name;
     int8_t e[8];                 /* P_E0..P_E7 (signed: an interval below the note; every value fits) */
