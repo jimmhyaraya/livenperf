@@ -198,7 +198,7 @@ int main(void)
         run(0, 1);
         for (j = 0; j < 8; j++)
             trk_note_off(T, 48 + 3 * j);
-        run(0, 1);
+        run(0, i ? 4 : 1);                              /* (the horn's breath) */
         a = run(0, 0.5);
         CHK(a < 8, "END   lever %d: %.0f of 32767 left", i, a);
     }

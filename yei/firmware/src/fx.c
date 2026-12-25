@@ -2189,6 +2189,10 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
             g0 = 65536u * xf / XF_BLOCKS;
             g1 = 65536u * (xf - 1u) / XF_BLOCKS;
         }
+#if YEI
+    } else if (t->tail == 1u && !xf && ORG_B3(t) && b3_airs(t)) {
+        ;                                               /* (J-B3: the horn's breath dies away by itself) */
+#endif
     } else if (!--t->tail) {                            /* the last one */
         g1 = 0;
         end = 1;

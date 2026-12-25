@@ -137,7 +137,7 @@ static uint32_t other_synth(uint32_t i)                 /* one of the next synth
     uint32_t l = jr_list_of(i), k;
     do
         l = (l + 1u) % JR_NLIST;
-    while (l == JR_LUSER);
+    while (l == JR_LUSER || !jr_list_len(l));           /* (a list may be empty: J-BEAT's) */
     k = jr_list_at(l, i * 7u % jr_list_len(l));
     return is_preset(k) ? k : jr_list_at(l, 0);
 }
@@ -394,13 +394,14 @@ static void t_end(uint32_t idx)
 
 /* ---- the load's fade, one synth to each other ---- */
 static uint32_t first_of(uint32_t l) { return jr_list_at(l, 0); }
+#define NOT_A_SYNTH(l) ((l) == JR_LUSER || !jr_list_len(l))      /* (J-BEAT's list is empty) */
 static void t_fade(void)
 {
     uint32_t l, at, bad_lost = 0, bad_len = 0, bad_eng = 0, bad_stuck = 0, bad_held = 0, bad_late = 0, n = 0, i, b;
     for (l = 0; l < JR_NLIST; l++)
         for (at = 0; at < 7u; at++) {                   /* a short note `at` blocks after the load, 3 blocks long */
             uint32_t from, to, start = 0, len = 0, gate_was = 0;
-            if (l == JR_LUSER)
+            if (NOT_A_SYNTH(l))
                 continue;
             from = first_of(l);
             to = at & 1u ? next_preset(from) : other_synth(from);
@@ -459,7 +460,7 @@ static void t_run_of_loads(void)
     for (l = 0; l < JR_NLIST; l++)
         for (gap = 0; gap < 4u; gap++) {                /* a load every 0 .. 3 blocks, a key held */
             uint32_t idx, last = 0;
-            if (l == JR_LUSER)
+            if (NOT_A_SYNTH(l))
                 continue;
             quiet();
             idx = first_of(l);
@@ -493,7 +494,7 @@ static void t_budget(void)
     for (l = 0; l < JR_NLIST; l++)
         for (m = 0; m < JR_NLIST; m++) {
             uint32_t x;
-            if (l == JR_LUSER || m == JR_LUSER)
+            if (NOT_A_SYNTH(l) || NOT_A_SYNTH(m))
                 continue;
             quiet();
             for (i = 0; i < 2u; i++) {
@@ -533,7 +534,7 @@ static void t_half(void)
     uint32_t l, bad = 0, n = 0;
     for (l = 0; l < JR_NLIST; l++) {
         uint32_t idx, h[2], w, i, b;
-        if (l == JR_LUSER)
+        if (NOT_A_SYNTH(l))
             continue;
         idx = first_of(l);
         quiet();
@@ -646,7 +647,7 @@ int main(void)
     t_half();
     t_budget();
     for (l = 0; l < JR_NLIST; l++) {                    /* J-PRO's synced sounds, all of J-CZ1's */
-        uint32_t e = l == JR_LUSER ? 0 : YEI_GROUPS[first_of(l) / YEI_GSIZE].engi, k, w = 0, m = 0;
+        uint32_t e = l == JR_LUSER || !jr_list_len(l) ? 0 : YEI_GROUPS[first_of(l) / YEI_GSIZE].engi, k, w = 0, m = 0;
         double x, mx = 0;
         if (e != ENGI_POLYMOD && e != ENGI_PHASE)
             continue;
