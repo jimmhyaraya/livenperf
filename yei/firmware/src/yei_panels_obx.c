@@ -11,7 +11,7 @@
  *            SYNC, FEnv (the filter envelope sweeps oscillator 2, an octave), Saw2 or Pls2 | FILTER: what goes in, Osc1, Osc 2 HALF
  *            or FULL (neither: none), NOIS; 4Pol, TRK
  *   PADS 2   LFO WAVE: SIN, square, S/H | LFO TO: Osc1 Osc2 FILT | PWM TO: Osc1 Osc2
- * A sound of before with both waves of an oscillator, or neither (a triangle), keeps them, both pads lit or none, until one is
+ * A stored sound of before 0.9.5 with both waves of an oscillator, or neither (a triangle), keeps them, both pads lit or none, until one is
  * pressed. This file compiles to nothing until core.h has ENGI_OBX (the integrator's shared edits). */
 #ifdef ENGI_OBX
 #include "yei_panels_common.h"
