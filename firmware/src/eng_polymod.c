@@ -170,6 +170,7 @@ static const engine_t ENG_POLYMOD = {
     },
     POLYMOD_PRESETS, NELEM(POLYMOD_PRESETS), 1, pro_note_on, pro_render,
     0xE8A4, {P_E4, P_E6, P_E7, P_REL}, .amp = pro_amp, .spread = polymod_spread,
+    .vs_render = pro_render,                            /* (LIVEnPERF: fx.c vsp) */
     .xedit = POLYMOD_XEDIT, .xn = POLYMOD_NX, .xpre = POLYMOD_X[0], .fenv = pro_fenv, .from25 = polymod_from25, .xtitle = {"MORE"},
     .panel = &POLYMOD_PANEL,
 };

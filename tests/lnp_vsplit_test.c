@@ -22,8 +22,8 @@
 #define BLOCKS 1500u
 static const int32_t SHARES[] = {0, -1, 1, 2, 3, 5, 8};
 static const int32_t SHARES_QUICK[] = {0, -1, 8};
-static const char *const SCENE_NAME[] = {"chords", "three", "units0", "units8", "units1", "j-8", "j-mini"};
-#define NSCENE 7u
+static const char *const SCENE_NAME[] = {"chords", "three", "units0", "units8", "units1", "j-8", "j-mini", "j-pro"};
+#define NSCENE 8u
 static const uint8_t KEYS[8] = {40, 47, 52, 55, 59, 62, 64, 69};
 
 static void drums_pattern(void)
@@ -49,9 +49,9 @@ static void scene_setup(uint32_t s)
     song.g[G_BPM] = 128;
     song.g[G_DRLVL] = 90;
     drums_pattern();
-    host_preset(&trk[0], s == 5u ? ENGI_JU8 : s == 6u ? ENGI_LADDER : ENGI_DCO, s == 5u ? 3 : 0);   /* (J-8, J-MINI: theirs go too) */
-    if (s == 6u)
-        trk[0].p[P_VOICE] = 0;                           /* (its sounds are MONO: POLY here, or one voice proves little) */
+    host_preset(&trk[0], s == 5u ? ENGI_JU8 : s == 6u ? ENGI_LADDER : s == 7u ? ENGI_POLYMOD : ENGI_DCO, s == 5u ? 3 : 0);   /* (theirs go too) */
+    if (s >= 6u)
+        trk[0].p[P_VOICE] = 0;                           /* (MONO sounds: POLY here, or one voice proves little) */
     if (s == 1u) {
         for (k = 1; k < NPART; k++)
             host_preset(&trk[k], ENGI_DCO, 2 * k);
