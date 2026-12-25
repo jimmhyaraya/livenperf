@@ -15,8 +15,7 @@ STATS_NAMES = ["uptime_ms", "cpu_q8", "audio_max_us", "late", "halves", "shed", 
                "usb_retries", "usb_stalls", "usb_max_gap", "midi_rx", "midi_tx", "flash_max_ms",
                "flash_writes", "show", "song", "part", "playing", "flash_id", "voices",
                "loop_max_ms", "loop_slow", "loop_slow_at", "sx_drops", "erases", "erase_max_us",
-               "sx_in", "sx_lost", "sx_out",   # (1.4.3)
-               "c1_job_max_us", "c1_wait_max_us", "vs_set", "vs_blocks", "vs_voices"]   # (2.6.2: voices over the two cores)
+               "sx_in", "sx_lost", "sx_out"]   # (1.4.3)
 
 # panel.c B_* (the MIDI remote's buttons CC 102 + k, TEST BUTTONS bit k) and EN_* (TEST ENC role)
 BUTTONS = ["FX", "SEL", "ENV", "LFO", "EDIT", "GLO", "HOME", "SAVE", "ARP", "SEQ", "PLAY", "REC", "OCT-", "OCT+"]

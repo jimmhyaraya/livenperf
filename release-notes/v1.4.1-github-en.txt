@@ -1,0 +1,33 @@
+
+> [!WARNING]
+> **Unofficial firmware, installed at your own risk.** Keep the unit connected until the installer says it has finished. Read the manual's install section first: https://livenperf.jimmhy.band/manual/#install
+> Try it first in the web emulator: https://livenperf.jimmhy.band/emu/
+
+> [!IMPORTANT]
+> **Back up before updating, and do not go back to 1.4.** At its first power-on, 1.4.1 converts the songs to a new format. If 1.4 is installed afterwards, it erases the 27 songs and USER sounds 337 and up at its first power-on, without asking. Versions before 1.4 show the songs empty. Make a full backup with the web editor (Backup tab) before you update, and keep the file: it is the way back.
+
+LIVEnPERF is a live-performance firmware for the M-VAVE FM-1 and the M-VAVE SMK-37 Pro and Elite, based on SLOOP 2.8.5 and Felucca (GPL-3.0). The SMK-37 hardware layer comes from Snoop37 by genkigenki (GPL-3.0).
+
+## New in 1.4.1
+
+- **BROWSE: every sound on one page.** LIBRARY and USER are now a single list: your favourites first, then your own USER sounds, then the factory sounds. Each row shows type, name and engine.
+  - KNOB 1 walks the list and you hear each sound at once on the selected track.
+  - KNOB 2 filters by type (ALL, FAV, USER, BASS, KEYS, ORGN, PAD, LEAD, PLCK, STAB, FX, ----), KNOB 3 by engine. A filter keeps the sound you are hearing when it is still in the list.
+  - KNOB 4: USE and FAV on every sound; EDIT, SAVE, NAME and ERASE on your own. Filter by USER to find "+ NEW SOUND".
+  - Hold EDIT for 1 second on STAGE to open BROWSE on the selected track. Coming back returns to the sound you left.
+- **PUT ON: a sound onto a track in two steps.** In BROWSE, choose USE: the screen lists T1, T2 and T3 with what each plays now. Pick one with KNOB 1 and press SAVE. If the song has no free place, the second SAVE replaces the track's sound. The same screen opens from SOUNDS with TO.
+- **Up to 546 USER sounds on the FM-1 and 714 on the SMK-37** (336 and 504 in 1.4). Songs now keep a reference to factory and USER sounds instead of a copy, which frees the room. There are still 27 songs with 16 sounds each.
+- **Erasing a USER sound that songs use** shows "IN n SONG(S): SAVE AGAIN". If you confirm, those songs play the engine's INIT sound in that place.
+- **LADDER: oscillator 2 at a fifth or an octave.** WAV2 adds +7, +12, -12, +19 and +24 semitones to each wave (SAW+7 ... PLS+24).
+- **Favourites** work with every USER place, also past 255.
+- **SOUNDS:** KNOB 2 shows the track that plays each sound; to change it, use TO (PUT ON).
+
+## Web editor 0.24
+
+- **Sounds tab: browse every sound without sending it.** One list with factory, USER and Community sounds, filters by type, engine and origin, and a search box. Hear plays a sound on the unit without saving anything; the arrow keys move to the next sound. One click puts it into a song or into a USER place.
+- **Community:** pick "Community" in the Origin selector to see thousands of shared sounds ready to use, among them sounds adapted from presets of Helm (CC BY 4.0), Surge XT and Odin 2 (GPL-3.0), each one credited to its original author.
+
+## Before you update to 1.4.1 (please read)
+
+- **No way back to 1.4 without a backup.** 1.4.1 converts the songs at its first power-on (a cut in the middle is safe: it resumes). If 1.4 is installed afterwards, 1.4 erases the 27 songs and USER sounds 337 to 546 (FM-1) or 505 to 714 (SMK-37) at its first power-on, without a warning. 1.3 and earlier show the songs empty. To go back, restore the backup made before updating. The web installer warns when the unit has a newer version than the package.
+- **SMK-37, going back to the factory firmware:** unchanged from 1.4. Use the complete official V016 package only, and back up with the web editor first.
