@@ -4,6 +4,8 @@
 
   dos_nucleos.py --jim-dijo-si --corta                unos 4 minutos: bateria sola, y los sonidos de cada motor en 8, 6 y 4
                                                       notas, sin y con la bateria (la Yei: sin bateria)
+  dos_nucleos.py --jim-dijo-si --voces 0,auto,2,3,4,5 cuantas voces calcula el segundo nucleo: el mismo acorde con cada
+                                                      cantidad, uno tras otro, con bateria. Solo versiones con reparto
   dos_nucleos.py --jim-dijo-si --larga 60             una hora de acordes, cambios de sonido y PLAY al azar (--semilla)
   dos_nucleos.py --jim-dijo-si --graba toma.wav       los mismos acordes siempre, grabados por el audio USB, buscando
                                                       clics y huecos; se compara la toma de una version con la de otra
@@ -21,12 +23,14 @@ import time
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import lnp_proto as P  # noqa: E402
 from audio import analyse, save_wav  # noqa: E402
 from cpu_motores import BLOQUE_US, reparte  # noqa: E402
 from medicion_26 import OCHO, Medidor, nucleo1  # noqa: E402
 from targets import FS, EmuTarget, FM1Target, TargetError  # noqa: E402
 
 ACORDES = [[48, 55, 60, 64], [45, 52, 57, 60, 64, 69], OCHO, [36, 43]]
+CTL_US = 32 * 1e6 / 44100                                 # (el segundo nucleo recibe su trabajo por bloque de control, CTL)
 SALUD = ("crashes", "c1_gave_up", "c1_timeouts")
 YEI_LOAD, YEI_LOADSTAT = 90, 93                           # (web/EDITOR_PROTOCOL.md, Yei 0.7.6 o posterior)
 YEI_SINTES = [("J-106", 0), ("J-MINI", 256), ("J-PRO", 320), ("J-FISA", 384), ("J-C80", 448), ("J-CZ1", 576), ("J-B3", 640),
@@ -50,7 +54,9 @@ class LnP:
         if s is None:
             raise TargetError("STATS no responde")
         return {"pico": round(100 * s.get("audio_max_us", 0) / BLOQUE_US, 1), "media": round(s["cpu_pct"], 1), **nucleo1(s),
-                "late": s.get("late", 0), "shed": s.get("shed", 0), "given_up": s.get("given_up", 0),
+                "c1_pico": round(100 * s.get("c1_job_max_us", 0) / CTL_US, 1),
+                "c1_espera_max": round(100 * s.get("c1_wait_max_us", 0) / CTL_US, 1),
+                "vs_voces": round(s.get("vs_voices", 0) / max(s.get("vs_blocks", 0), 1), 1), "late": s.get("late", 0), "shed": s.get("shed", 0), "given_up": s.get("given_up", 0),
                 **{k: s.get(k, 0) for k in SALUD}}
 
     def cierra(self):
@@ -117,6 +123,39 @@ def corta(q, yei):
                 q.t.wait(800)
                 filas.append(fila(q, son, OCHO[:n], tocando))
     q.play(False)
+    return filas
+
+
+def reparte_voces(q, veces, cuantas):
+    """cada acorde con todas las cantidades seguidas, y el orden rota: la deriva de la sesion les toca igual a todas"""
+    def pon(v):
+        q.t.sysex(P.frame(P.STATS_CLR, bytes([v])), P.STATS_CLR)
+        s = q.t.stats()                                   # (vs_set: cpu1_voices + 1, y 0 es la regla del firmware)
+        if s.get("vs_set") != (0 if v == 127 else v + 1):
+            raise TargetError("esta version no reparte voces (vs_set %s)" % s.get("vs_set"))
+    filas, k = [], 0
+    q.play(True)
+    try:
+        for i in range(veces):
+            for son, x in q.sonidos:
+                for n in (8, 6, 4):
+                    for j in range(len(cuantas)):
+                        v = cuantas[(j + k) % len(cuantas)]
+                        q.carga(x)
+                        pon(v)
+                        q.t.wait(700)
+                        filas.append({"voces2": "auto" if v == 127 else v, **fila(q, son, OCHO[:n], True)})
+                    k += 1
+    finally:
+        pon(127)                                          # (no se guarda; queda como la version lo trae)
+        q.play(False)
+    for v in cuantas:
+        w = [f for f in filas if f["voces2"] == ("auto" if v == 127 else v)]
+        print("segundo nucleo %-4s voces: tardios %d  notas quitadas %d  pico %.1f (max %.1f)  el segundo: pico %.1f (max %.1f)  "
+              "espera max %.1f" % (w[0]["voces2"], sum(f["late"] for f in w), sum(f["shed"] for f in w),
+                                   sum(f["pico"] for f in w) / len(w), max(f["pico"] for f in w),
+                                   sum(f["c1_pico"] for f in w) / len(w), max(f["c1_pico"] for f in w),
+                                   max(f["c1_espera_max"] for f in w)))
     return filas
 
 
@@ -189,7 +228,7 @@ def resumen(filas):
         w = [f for f in filas if f.get("bateria", 0) == d]
         if w:
             print("bateria %d: " % d + "  ".join("%s %.1f" % (k, sum(f[k] for f in w) / len(w)) for k in (
-                "pico", "media", "c1_busy", "c1_wait") if k in w[0]) + "  pico maximo %.1f  notas quitadas %d" % (
+                "pico", "media", "c1_busy", "c1_wait", "c1_pico") if k in w[0]) + "  pico maximo %.1f  notas quitadas %d" % (
                 max(f["pico"] for f in w), sum(f["shed"] for f in w)))
     if "clics" in filas[0]:
         print("clics %d  huecos %d  recorte %d" % tuple(sum(f[k] for f in filas) for k in ("clics", "huecos", "recorte")))
@@ -205,10 +244,12 @@ def main():
     a.add_argument("--yei", action="store_true")
     a.add_argument("--motores", default="", help="LnP: numeros (14,27); Yei: nombres (J-106,J-8)")
     a.add_argument("--por-motor", type=int, default=3, help="sonidos de cada motor, repartidos por su tabla; 0 todos (LnP)")
+    a.add_argument("--veces", type=int, default=1, help="de --voces")
     a.add_argument("--semilla", type=int, default=1)
     a.add_argument("--salida", default="dos-nucleos")
     g = a.add_mutually_exclusive_group(required=True)
     g.add_argument("--corta", action="store_true")
+    g.add_argument("--voces", metavar="0,auto,3")
     g.add_argument("--larga", type=float, metavar="MINUTOS")
     g.add_argument("--graba", metavar="WAV")
     o = a.parse_args()
@@ -220,7 +261,7 @@ def main():
     print("%d sonidos; al partir: %s" % (len(q.sonidos), q.lee()), flush=True)
     filas = []
     try:
-        filas = corta(q, o.yei) if o.corta else larga(q, o.larga, o.semilla) if o.larga else graba(q, o.graba)
+        filas = corta(q, o.yei) if o.corta else reparte_voces(q, o.veces, [127 if v == "auto" else int(v) for v in o.voces.split(",")]) if o.voces else larga(q, o.larga, o.semilla) if o.larga else graba(q, o.graba)
     finally:
         q.cierra()
     with open(o.salida + ".csv", "w", newline="", encoding="utf-8") as f:
