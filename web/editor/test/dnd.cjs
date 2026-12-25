@@ -28,6 +28,8 @@ static const juno_x_t JUNO_X[1] = {
     `own 2 dragged onto empty 5 in the same song: moved, its tracks with it (${await name(4)}, ${use2})`);
   await rows.nth(0).dragTo(rows.nth(10)); await p.waitForTimeout(800);
   t(/preset|PRESET|#/.test((await rows.nth(10).textContent())) && /8-16 play the preset/.test(await p.textContent("#msg")), "own 1 onto 11: a reference to its preset, said: " + await rows.nth(10).textContent());
+  // (a warning stays until it is closed; what comes after it waits for that)
+  await p.locator("#msg").click(); await p.waitForTimeout(200);
   // onto another song of the setlist: the same place there
   const li = p.locator("#lists ol li").nth(1);
   await rows.nth(4).dragTo(li); await p.waitForTimeout(400);
@@ -48,7 +50,7 @@ static const juno_x_t JUNO_X[1] = {
   const [emu] = await Promise.all([ctx.waitForEvent("page"), p.click("#bEmu")]);
   await emu.waitForLoadState(); await emu.click("#go"); await p.waitForTimeout(6000);
   await p.click('button[data-tab="users"]'); await p.waitForTimeout(4000);
-  const bank = p.locator("section.card", { hasText: "FM6 bank" }).first();
+  const bank = p.locator("section.card", { hasText: "J-DX7 bank" }).first();
   await bank.locator("button", { hasText: "LIVEnPERF voices" }).click(); await p.waitForTimeout(1500);
   const bRows = bank.locator("table.snd tr"), cnt = await bRows.count();
   t(cnt === 27, "with the catalog open the bank shows its 27 places (the empty ones to drop on): " + cnt);
@@ -57,7 +59,7 @@ static const juno_x_t JUNO_X[1] = {
   t(new RegExp(v).test(await bRows.nth(6).textContent()) && await p.locator("#fx").count() === 1, `voice ${v} dropped on B7: written, the catalog still open`);
   t(new RegExp("played by U\\d+ " + v).test(await bRows.nth(6).textContent()), "and its USER sound made: " + (await bRows.nth(6).textContent()).replace(/\s+/g, " "));
   await p.setInputFiles('#juno input[type=file], section:has-text("Juno patches") input[type=file]', "/tmp/juno_dnd.h"); await p.waitForTimeout(500);
-  const users = p.locator("section.card", { hasText: "User sounds" }).first();
+  const users = p.locator("section.card", { hasText: "User presets" }).first();
   await p.locator("#juno table tr").first().dragTo(users.locator("h2")); await p.waitForTimeout(6000);
   await p.click('button[data-tab="sounds"]'); await p.waitForTimeout(2500);
   t(/DROP BRASS/.test(await p.textContent("#sb")), "Juno patch dropped on the USER card: a USER sound (in the Sounds tab)");

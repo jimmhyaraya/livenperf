@@ -59,7 +59,7 @@ import { keeper, EDITIONS } from "./keep.js";
 import { unitVers, stamp, newer } from "./soundver.js";
 for (const k of Object.keys(KIT_STR)) Object.assign(STR[k], KIT_STR[k], LANG_STR[k], YE_STR[k]);   // (the user drum kits' page, kept apart)
 
-export const EDITOR_VERSION = "0.43.0";
+export const EDITOR_VERSION = "0.43.1";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -189,7 +189,7 @@ function presetWords(s) {
 }
 function bankWords(s, tone = false) {
   if (names !== "banks" && !is21()) return tone ? s : presetWords(s);
-  if (names !== "banks" || is21()) s = bankWords1(s);
+  s = bankWords1(s);
   return tone ? s : presetWords(s);
 }
 // (es: "canción" is feminine, "banco" masculine: what agrees with it follows, "una canción nueva" -> "un banco nuevo")
@@ -239,7 +239,7 @@ function h(tag, attrs = {}, ...kids) {
     else if (k in e && k !== "list") e[k] = v;
     else e.setAttribute(k, v === true ? "" : v);
   }
-  for (const c of kids.flat()) if (c != null && c !== false) e.append(c.nodeType ? c : String(c));
+  for (const c of kids.flat(Infinity)) if (c != null && c !== false) e.append(c.nodeType ? c : String(c));
   return e;
 }
 // (RD-9) arrows, star and triangles drawn by CSS (the unit font has no such glyphs): up dn lf rt star0 star1

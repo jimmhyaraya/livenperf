@@ -99,15 +99,15 @@ function smf(ppq, notes) {                                   // one track: [tick
   // 2c. QA Web: removing from the set / clearing a groove is undone in place; a second song with the same name is said
   p = await page("demo");
   const n0 = await p.locator("ol.list li").count(), first = await p.locator("ol.list li .nm").first().textContent();
-  await p.locator("ol.list li").first().locator("button[aria-label='Remove from set']").click(); await p.waitForTimeout(200);
-  t(await p.locator("ol.list li").count() === n0 - 1 && /left the set/.test(await p.textContent(".undo")), "Set: removed, with an Undo");
+  await p.locator("ol.list li").first().locator("button[aria-label^='Remove from']").click(); await p.waitForTimeout(200);
+  t(await p.locator("ol.list li").count() === n0 - 1 && /left the (set|bank order)/.test(await p.textContent(".undo")), "Set: removed, with an Undo");
   await p.locator(".undo button").click(); await p.waitForTimeout(200);
   t(await p.locator("ol.list li").count() === n0 && (await p.locator("ol.list li .nm").first().textContent()) === first, "Set: Undo puts it back in its place");
   await p.locator("ol.list li").first().click(); await p.waitForTimeout(200);
   const nm = await p.inputValue("#song input[maxlength=\"12\"]");
   await p.locator("ol.list li").nth(1).click(); await p.waitForTimeout(200);
   await p.fill("#song input[maxlength=\"12\"]", nm); await p.locator("#song input[maxlength=\"12\"]").dispatchEvent("change"); await p.waitForTimeout(200);
-  t(/Another song is also called/.test(await p.textContent("#song")), "Song: a name another song has is said, not refused");
+  t(/Another (song|bank) is also called/.test(await p.textContent("#song")), "Song: a name another song has is said, not refused");
   await p.click('#tabs button[data-tab="grooves"]'); await p.waitForTimeout(300);
   const gcard = p.locator("section.card").filter({ has: p.locator("h2", { hasText: "Groove 1" }) });
   await gcard.locator("button.st").first().click(); await p.waitForTimeout(100);
@@ -135,6 +135,7 @@ function smf(ppq, notes) {                                   // one track: [tick
   await p.close();
   // 4. Duplicate a USER sound; 5. Save as USER on 1.4.1 = the real sound
   p = await page("demo&fw=1.4");
+  await p.evaluate(() => localStorage.setItem("lnp.editor.sndview", "list")); await p.reload(); await p.waitForTimeout(2000);
   await p.click('#tabs button[data-tab="sounds"]'); await p.waitForTimeout(1500);
   const before = await p.locator("#sb tr", { hasText: "DEMO PAD" }).count();
   await p.locator("#sb tr", { hasText: "DEMO PAD" }).first().locator("button", { hasText: "Duplicate" }).click(); await p.waitForTimeout(1500);

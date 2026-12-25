@@ -12,13 +12,13 @@ const t = (c, m) => { assert.ok(c, m); n++; console.log("ok - " + m); };
     const p = await b.newPage(); p.on("pageerror", (e) => errs.push(e.message));
     p.answers = []; p.dialogs = [];
     p.on("dialog", (d) => { p.dialogs.push(d.message()); const a = p.answers.shift(); if (a === false) d.dismiss(); else d.accept(a === undefined || a === true ? undefined : a); });
-    await p.goto("http://localhost:8766/editor/?demo&fw=0.9" + q); await p.waitForTimeout(1500);
+    await p.goto("http://localhost:8766/editor/?demo" + (/fw=/.test(q) ? "" : "&fw=0.9") + q); await p.waitForTimeout(1500);
     await p.click('button[data-tab="set"]'); await p.waitForTimeout(500);
     return p;
   };
   // (0.19: knobs) the envelope's first knob: its value (aria-valuenow), set with the arrow keys
   const env = (p) => {
-    const k = p.locator(".sed fieldset", { hasText: "ENV" }).or(p.locator(".sed fieldset").nth(2)).first().locator(".kn").first();
+    const k = p.locator('.sed .vc[aria-label="ATTACK"]').first();
     return { inputValue: () => k.getAttribute("aria-valuenow"),
       fill: async (v) => { const cur = +(await k.getAttribute("aria-valuenow")); await k.focus(); for (let i = 0; i < Math.abs(+v - cur); i++) await k.press(+v > cur ? "ArrowUp" : "ArrowDown"); } };
   };
@@ -40,6 +40,7 @@ const t = (c, m) => { assert.ok(c, m); n++; console.log("ok - " + m); };
   p.answers.push("MY SOUND");
   await p.locator('.sed button:has-text("Save as USER and edit")').click(); await p.waitForTimeout(5000);
   t(/USER/.test(p.dialogs[0] || "") && await p.locator(".uEd .sed").count() === 1 && (await p.inputValue(".uEd input[type=text]")) === "MY SOUND", "Save as USER and edit: named, then open in the Sounds tab: " + p.dialogs.join(" | "));
+  await p.locator(".sedid .crumb").first().click(); await p.waitForTimeout(1500);   // (the sound page hides the tabs: back to the list first)
   await p.click('button[data-tab="set"]'); await p.waitForTimeout(1500);
   await open(p);
   t(await p.locator('.sed button', { hasText: /Edit the sound \(U\d\d\)/ }).count() === 1, "opened again: it plays the USER sound, 'Edit the sound (Uxx)'");
