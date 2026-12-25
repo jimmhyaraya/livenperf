@@ -179,7 +179,16 @@ static uint32_t trk_nvoice(const track_t *t)
 #define YEI_POLY2() C1_ON()
 #endif
 #define YEI_TWO(e) ((e) == ENGI_POLYMOD || (e) == ENGI_JUNO)
-static uint32_t trk_npoly(const track_t *t) { return YEI_TWO(t->engine) && YEI_POLY2() ? NVOICE : trk_nvoice(t); }
+/* .. and J-B3 and J-DX7 with one core and the reverb or the delay at work: six (eight took 94 % of a block on the Pro and,
+ * in one sound of each, voices were shed; six, 83 %) */
+#define YEI_ONE6(t) (((t)->engine == ENGI_TONE || (t)->engine == ENGI_FM6) && ((t)->p[P_REV] || (t)->p[P_DLY]))
+static uint32_t trk_npoly(const track_t *t)
+{
+    uint32_t n = trk_nvoice(t);
+    if (YEI_POLY2())
+        return YEI_TWO(t->engine) ? NVOICE : n;
+    return YEI_ONE6(t) && n > 6u ? 6u : n;
+}
 #else
 #define trk_npoly(t) trk_nvoice(t)
 #endif
