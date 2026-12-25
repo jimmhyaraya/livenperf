@@ -563,6 +563,11 @@ for b in fm1: "smk:-DBOARD_SMK37=1"; do
     run "LIVEnPERF 2.5 (${b%%:*}): GLO > LANGUAGE, the editor's cmd 102 (cut, damaged, out of order, PLAY, SHOW: refused, only its own flash written), every text, names as they are; es pt it fr de ru" \
         sh -c 'for l in es pt it fr de ru; do "$0" "$1/$l.lnplang" "$1/$l.exp" || exit 1; done' "$OUT/lnp_lang_${b%%:*}" "$OUT"
 done
+# LIVEnPERF 2.6.3 (QA): a value that is a list of names, a name a detent, on both panels
+for b in fm1: "smk:-DBOARD_SMK37=1"; do
+    $CC -O1 -w ${b#*:} -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_names_${b%%:*}" tests/lnp_names_test.c -lm &&
+    run "LIVEnPERF 2.6.3 (${b%%:*}): a value that is a list of names: a name a detent, up and down, on every engine" "$OUT/lnp_names_${b%%:*}"
+done
 # LIVEnPERF 2.2 (ux/lectura-1m, Jim 2026-12-18): STAGE read at 1 m, FM-1 and SMK-37, ASan + UBSan, nothing cut
 for b in fm1: "smk:-DBOARD_SMK37=1"; do
     san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \

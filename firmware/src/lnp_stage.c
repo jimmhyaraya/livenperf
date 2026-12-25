@@ -555,6 +555,23 @@ UI_SMALL static void lnp_stage_engl(uint32_t sel, uint32_t n, const char *eng, u
     if (b[0] && 236 - w >= x + 8)
         cv_text(236 - w, y, &FONT_S, b, rc);
 }
+#if LNP_PADS
+/* (2.7, UX) the ENGINE pads moved the sound that plays (lnp_eg.c: for the moment, not an edit): a dot of 8 px in the
+ * layer's purple, 6 px right of the name, its middle at y; the name leaves it the room */
+#define LNP_EGD (lnp_eg_on() ? 14 : 0)
+UI_SMALL static void lnp_eg_dot(int32_t x, int32_t y)
+{
+    int32_t i;
+    for (i = 0; i < 4 && LNP_EGD; i++) {
+        int32_t in = i < 2 ? 2 - i : 0;
+        cv_rect(x + 6 + in, y - 4 + i, 8 - 2 * in, 1, RGB(190, 120, 255));
+        cv_rect(x + 6 + in, y + 3 - i, 8 - 2 * in, 1, RGB(190, 120, 255));
+    }
+}
+#else
+#define LNP_EGD 0
+#define lnp_eg_dot(x, y) ((void)(x))
+#endif
 /* the song's presets: the one playing big in the amber band; the list (the wheel's second step) over 54..150. 1: the
  * list (the knobs not drawn) */
 UI_SMALL static int lnp_stage_sounds(void)
@@ -579,8 +596,10 @@ UI_SMALL static int lnp_stage_sounds(void)
             if (LNP_VIS(LNP_SY_BAND, LNP_SY_BAND + 48)) {
                 lnp_rrect(0, LNP_SY_BAND, 240, 48, C_AMB);
                 lng_nm = nm;
-                k = lnp_kfit(nm, 232, 3);                /* (3x wide to 9 letters, 2x to 14: never cut) */
-                lnp_textk(120 - text_w(&FONT_S, nm) * (int32_t)k / 2, LNP_SY_BAND + 4, nm, C_BLACK, k ? k : 1u, 4);
+                k = lnp_kfit(nm, 232 - LNP_EGD, 3);      /* (3x wide to 9 letters, 2x to 14: never cut) */
+                x = lnp_textk(120 - (text_w(&FONT_S, nm) * (int32_t)k + LNP_EGD) / 2, LNP_SY_BAND + 4, nm, C_BLACK,
+                              k ? k : 1u, 4);
+                lnp_eg_dot(x, LNP_SY_BAND + 24);
                 lng_nm = 0;
             }
             eng[9] = 0;
@@ -615,9 +634,10 @@ UI_SMALL static int lnp_stage_sounds(void)
             x = x > 30 ? x : 30;
             lng_nm = nm;
             {                                            /* (2.2.1, QA V22-SMK-01: its own, k is the loop's end) */
-                uint32_t kf = lnp_kfit(nm, 236 - text_w(&FONT_S, "KEYS") - 6 - x, 2);   /* (narrower, then smaller:
+                uint32_t kf = lnp_kfit(nm, 236 - text_w(&FONT_S, "KEYS") - 6 - LNP_EGD - x, 2);   /* (narrower, then smaller:
                                                          * never cut) */
-                lnp_textk(x, kf ? y : y + 5, nm, C_BLACK, kf ? kf : 1u, kf ? 2u : 1u);
+                x = lnp_textk(x, kf ? y : y + 5, nm, C_BLACK, kf ? kf : 1u, kf ? 2u : 1u);
+                lnp_eg_dot(x, y + 10);
             }
             lng_nm = 0;
             cv_text(236 - text_w(&FONT_S, "KEYS"), 92, &FONT_S, "KEYS", C_BLACK);
@@ -977,6 +997,7 @@ UI_SMALL static void lnp_stage_draw(void)
                    (uint32_t)(lnp_trk_rings(0) | lnp_trk_rings(1) << 1 | lnp_trk_rings(2) << 2) * 0x1A2B3u ^
                    (uint32_t)song.g[G_BPM] * 0x9F3Bu ^   /* (2.0: the sounds, the drums, the tempo in the right column) */
                    (uint32_t)lnp_snd_listing() * 0x5A5A3u ^   /* (2.0.1: the sounds' list or the chosen one big) */
+                   (uint32_t)LNP_EGD * 0x4C95Bu ^        /* (2.7: ENGINE's mark) */
                    lnp_vol_sig() * 0x2545Fu;             /* (2.7: Show's volumes) */
     uint32_t bt = lnp_beat_now(&x);                      /* (1.2: the beat) */
     int32_t at = lnp_at(lnp_cur, lnp_spos);

@@ -15,6 +15,7 @@
  *   8. the banks' eight colours: 4.5:1 or more on black (the floor for the big name, rule 10); nothing cut
  *   9. (UX 14) the SMK only: the pads' mode at 10 px, right, y 210 (Show: in the footer's row); none on the FM-1
  *  10. (2.3) the lists BANK PRESETS, BANKS, ALL PRESETS, BANK ORDER: the marked row 26 px, its name 20 px tall, never cut
+ *  11. (2.7) the pads' ENGINE mark: a purple dot right of the preset's name (the boards with pads)
  *   lnp_stage22_test shots DIR: the screens as PPM images */
 #define LNP_ATUN 1
 #define LNP_VIEW 1
@@ -233,6 +234,50 @@ int main(int argc, char **argv)
     }
 #else
     CHECK(ink(0, 208, 240, 220) == 0u, "9. the FM-1: no pads' mode line");
+#endif
+#if LNP_PADS
+    {   /* 11. (2.7, UX) the ENGINE pads moved the sound: a purple dot of 8 px, 6 px right of the name, at its capitals'
+         * middle, in the band (STAGE, Show) and in the list's marked row; every factory preset's name leaves it the room */
+        const uint16_t PU = RGB(190, 120, 255);
+        lnp_snd_t *d = (lnp_snd_t *)(uintptr_t)&lnp_song(lnp_cur)->snd[lnp_place], keep = *d;
+        uint32_t e, pi, v, wide = 0, m0 = lnp_eg.n;
+        char nm[16], eng[10];
+        stage();
+        lnp_stage_draw();
+        CHECK(count(0, 54, 240, 114, PU) == 0u, "11. nothing moved: no dot");
+        for (e = 0; e < NENGINES; e++)
+            for (pi = 0; !ENG_HIDDEN(e) && !ENG_LACK(e) && pi < ENGINES[e]->npresets; pi++)
+                for (v = 0; v < 3u; v++) {               /* 0 STAGE, 1 Show, 2 the list */
+                    int32_t x, y, x0 = 240, x1 = 0, y0 = 240, y1 = 0, nx = 0, mid = v == 2u ? 99 : 78, big;
+                    d->kind = LNP_SND_PART, d->engine = (uint8_t)e, d->preset = (uint8_t)pi, d->user = 0, d->name[0] = 0;
+                    lnp_show = v == 1u, lnp_sndl_until = v == 2u ? (fm1_ms + 900u) | 1u : 0u;
+                    lnp_eg.n = 1, ui.force = 1, lnp_stage_draw();
+                    lnp_lbl_n = 12, lnp_place_info(lnp_place, nm, eng), lnp_lbl_n = 8;
+                    for (y = 54; y < 114; y++)
+                        for (x = 0; x < 240; x++)
+                            if (px_is(x, y, PU))
+                                x0 = x < x0 ? x : x0, x1 = x > x1 ? x : x1, y0 = y < y0 ? y : y0, y1 = y > y1 ? y : y1;
+                    for (y = v == 2u ? 86 : 55; y < (v == 2u ? 112 : 101); y++)
+                        for (x = 4; x < x0; x++)
+                            if (px_is(x, y, C_BLACK) && x > nx)
+                                nx = x;
+                    big = count(x0, y0, x1 + 1, y1 + 1, PU) == 52u && x1 - x0 == 7 && y1 - y0 == 7;
+                    CHECK(big && y0 == mid - 4 && x0 - nx - 1 >= 6 && x0 - nx - 1 <= 10 && x1 < (v == 2u ? 236 -
+                          text_w(&FONT_S, "KEYS") - 4 : 237), "11. %s, view %u: the dot %d..%d, %d..%d, the name to %d", nm,
+                          (unsigned)v, x0, x1, y0, y1, nx);
+                    if (text_w(&FONT_S, nm) >= (int32_t)wide) {
+                        static const char *const F[3] = {"engine-dot-stage", "engine-dot-show", "engine-dot-list"};
+                        if (v == 0u)
+                            wide = (uint32_t)text_w(&FONT_S, nm);
+                        if (shots)
+                            ppm(shots, F[v]);
+                    }
+                }
+        *d = keep, lnp_eg.n = (uint8_t)m0, lnp_show = 0, lnp_sndl_until = 0;
+        lnp_stage_draw();
+        CHECK(count(0, 54, 240, 114, PU) == 0u, "11. given back: drawn again without it");
+        ui.force = 1, frames(2);
+    }
 #endif
     CHECK(ink(222, 186, 240, 206) == 0u, "5. the drums' row, stopped: no square");
     lnp_tips = 1;
