@@ -106,6 +106,7 @@ def parse_info(f):
 # a measuring build's counters (LNP_PROF, cpu1.h PF_*): sum, longest and count of each, in ticks, after the values
 PROF = ["events", "units0", "wait", "buses", "dust", "punch", "tail", "block", "click", "drums", "t5_in", "t5_half",
         "uac", "usb", "uart", "t5_out", "leds", "pads", "draw", "input"]
+PROF_USB = PROF + ["tap"]                          # (claude/v262-usb-medida: one more, and the USB audio's switches last)
 PROF_AT = 46                                       # (claude/v262-contadores: STATS' own values there)
 
 
@@ -116,6 +117,10 @@ def parse_stats(f):
     d = {"ver": ver}
     if n == PROF_AT + 3 * len(PROF):
         d["prof"] = {k: tuple(vals[PROF_AT + 3 * i:PROF_AT + 3 * i + 3]) for i, k in enumerate(PROF)}
+        vals = vals[:PROF_AT]
+    elif n == PROF_AT + 3 * len(PROF_USB) + 1:
+        d["prof"] = {k: tuple(vals[PROF_AT + 3 * i:PROF_AT + 3 * i + 3]) for i, k in enumerate(PROF_USB)}
+        d["usb_sw"] = vals[-1]
         vals = vals[:PROF_AT]
     for i, v in enumerate(vals):
         d[STATS_NAMES[i] if i < len(STATS_NAMES) else "v%d" % i] = v
