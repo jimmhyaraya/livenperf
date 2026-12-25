@@ -226,12 +226,12 @@ static int juno_drain(track_t *t, voice_t *v)
 }
 
 /* n / d in Q24 (n < d < 2^24) by 32-bit long division, 8 bits a step: the firmware has no 64-bit division */
-static inline int64_t juno_div24(uint32_t n, uint32_t d)
+static inline uint32_t juno_div24(uint32_t n, uint32_t d)
 {
     uint32_t q = (n << 8) / d, rm = (n << 8) % d;
     q = q << 8 | (rm << 8) / d;
     rm = (rm << 8) % d;
-    return (int64_t)(q << 8 | (rm << 8) / d);
+    return q << 8 | (rm << 8) / d;
 }
 
 /* one TPT one-pole stage (linear, as the IR3109's OTA stage at the levels a patch reaches): y = s + g1 (x - s),
@@ -356,8 +356,8 @@ static void juno_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     cs = clamp(cb + m->cutoff + ((p[JUNO_KYBD] * (je_key16(t, v) - p[P_TRANS] * 16 - 60 * 16) * 3) >> 5), 0, (127 << 8) - 1);
     int32_t c0 = JUNO_CUT_AT(p, cs >> 8), c1 = JUNO_CUT_AT(p, (cs >> 8) + 1);
     int32_t cut = c0 + (((c1 - c0) * (cs & 255)) >> 8);
-    int32_t k, ha;
-    int64_t gq, g1, g2, G, inv;
+    int32_t k, ha, gq;
+    uint32_t g1, G;
     juno_vcf_t f;
     uint32_t ci;
     /* PWM: MAN = the slider (PWM, and the Juno-60's ENV through P_ED_SHP); LFO (P_LD_SHP): from 50 % up to the slider,
@@ -384,7 +384,7 @@ static void juno_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     cut = clamp(cut, -20480, (127 << 8) - 1);
     ci = (uint32_t)(cut + 20480) >> 8;                 /* tan(pi fc / FS), Q20 */
     gq = juno_gq(ci);
-    gq += (((int64_t)juno_gq(ci + 1u) - gq) * ((cut + 20480) & 255)) >> 8;
+    gq += ((juno_gq(ci + 1u) - gq) * ((cut + 20480) & 255)) >> 8;   /* (neighbours less than 2^23 apart: fits) */
 #ifdef JUNO_TEST_K
     k = juno_test_k >= 0 ? juno_test_k : (JUNO_KT(t))[res];
 #else
@@ -393,15 +393,16 @@ static void juno_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     /* at 1x (no decimator after the filter) a resonant peak close to Nyquist folds: k fades to 0 between fc 0.35 FS
      * (g = tan(0.35 pi) = 1.963) and 0.45 FS (6.314), as the KR-106 at 1x */
     if (gq > 2058000)
-        k = gq >= 6620000 ? 0 : k * (int32_t)((6620000 - gq) >> 8) / 17820;   /* (32-bit: 20000 x 17820 fits) */
-    gq = (gq * (JUNO_PULLT(p))[res]) >> 12;
-    if (gq > (10 << 20))
-        gq = 10 << 20;
-    g1 = juno_div24((uint32_t)gq, (uint32_t)((1 << 20) + gq));   /* g / (1 + g), Q24 */
-    g2 = (g1 * g1) >> 24;
-    G = (g2 * g2) >> 24;                               /* g1^4 */
-    inv = 0xFFFFFFFFu / (uint32_t)(65536 + ((k * G) >> 20));   /* 1 / (1 + k G), Q16 (k G: Q24 -> Q16) */
-    f.g1h = (int32_t)g1 << (g1 < 1 << 23 ? 8 : 7), f.gmh = (int32_t)((1 << 24) - g1) << 7, f.invh = (int32_t)inv << 15;   /* (JHI's; g1 > 0, inv < 2^16) */
+        k = gq >= 6620000 ? 0 : k * ((6620000 - gq) >> 8) / 17820;   /* (32-bit: 20000 x 17820 fits) */
+    {
+        int64_t gp = ((int64_t)gq * (JUNO_PULLT(p))[res]) >> 12;
+        gq = gp > (10 << 20) ? 10 << 20 : (int32_t)gp;
+    }
+    g1 = juno_div24((uint32_t)gq, (1u << 20) + (uint32_t)gq);   /* g / (1 + g), Q24 */
+    G = (uint32_t)(((uint64_t)g1 * g1) >> 24);
+    G = (uint32_t)(((uint64_t)G * G) >> 24);           /* g1^4 */
+    f.g1h = (int32_t)(g1 << (g1 < 1u << 23 ? 8 : 7)), f.gmh = (int32_t)(((1u << 24) - g1) << 7);   /* (JHI's; g1 > 0) */
+    f.invh = (int32_t)((0xFFFFFFFFu / (65536u + (uint32_t)(((uint64_t)(uint32_t)k * G) >> 20))) << 15);   /* 1 / (1 + k G), Q16 (k G: Q24 -> Q16) */
     f.k = k;
     /* the BA662's feedback: weakly driven through the 100K:1.5K divider; kFbScale = 4.2 x clamp(k - 2.5, 0.3, 1) */
     f.kfb = (clamp(k - 10240, 1229, 4096) * 17203) >> 12;   /* Q12 */
@@ -471,7 +472,7 @@ static void juno_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
         }
     }
     f.lim = 128 * f.ikfb - 8;
-    if (g1 < 1 << 23)
+    if (g1 < 1u << 23)
         juno_vcf_lo(&f, x, n);
     else
         juno_vcf_hi(&f, x, n);
