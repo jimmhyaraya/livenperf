@@ -208,11 +208,21 @@ static void con_status(void)
 #if FELUCCA_CPU2
     con_kv("cpu2_set", (ui_prefs2 & (PREF_CPU2_ON >> 16)) != 0u);   /* MENU > 2ND CORE: 1 ON (from power-on), 0 OFF */
     con_kv("cpu2", fm1_c1_on);                          /* the second core renders parts (hal/fm1_cpu1.h) */
-    con_kv("cpu2_gave_up", fm1_c1_gave_up);             /* 1: it misread a job, 2: one timed out (then one core) */
+    con_kv("cpu2_gave_up", fm1_c1_gave_up);             /* 1: it misread a job, 2: one timed out (then one
+                                                         * core until power-off), 3: barred since an earlier start */
     con_kv("cpu2_bad", (int32_t)fm1_c1_mb.bad);
     con_kv("cpu2_blocks", (int32_t)c1_blocks);          /* blocks it took parts of (fx.c mix_block) */
     con_kv("cpu2_wait_max_us", (int32_t)(fm1_c1_wait_max / 24u));
     con_kv("cpu2_stack", (int32_t)fm1_cpu1_stack_used());
+#if YEI                                                 /* the part's voices on both cores (voice.c) */
+    con_kv("c1v_set", c1v_set);                         /* "c1v N": -1 its share, 0 none, N at most N voices */
+    con_kv("c1v_blocks", (int32_t)c1v_blocks);
+    con_kv("c1v_lost", (int32_t)c1v_lost);
+    con_kv("c1v_job_max_us", (int32_t)(c1v_job_max / 24u));
+    con_kv("c1v_wait_max_us", (int32_t)(c1v_wait_max / 24u));
+    con_kv("c1fx", c1fx_on);                            /* "c1fx 0|1": the reverb and the delay there too (fx.c) */
+    con_kv("c1fx_lost", (int32_t)c1fx_lost);
+#endif
 #endif
     con_kv("voices_given_up", (int32_t)voice_kills);
     con_kv("track", (int32_t)song.sel + 1);
@@ -445,6 +455,26 @@ static void con_exec(const char *p)
         con_padtest();
     else if (con_word(&p, "leds"))
         con_leds();
+#endif
+#if FELUCCA_CPU2 && YEI
+    else if (con_word(&p, "c1v")) {                     /* c1v N: the voices the second core takes (-1 its share, 0 none) */
+        int neg;
+        int32_t v = 0;
+        while (*p == ' ')                               /* (con_word stops at the space: every N read as 0) */
+            p++;
+        neg = *p == '-';
+        for (p += neg; *p >= '0' && *p <= '9'; p++)
+            v = v * 10 + (*p - '0');
+        c1v_set = (int8_t)(neg ? -1 : v > NVOICE ? NVOICE : v);
+        c1v_job_max = c1v_wait_max = 0;
+        con_kv("c1v_set", c1v_set);
+    } else if (con_word(&p, "c1fx")) {                  /* c1fx 0|1: the second core renders the reverb and the delay */
+        int ok;
+        uint32_t v = con_num(&p, &ok);
+        if (ok)
+            c1fx_on = v != 0u, c1v_job_max = c1v_wait_max = 0;
+        con_kv("c1fx", c1fx_on);
+    }
 #endif
     else if (con_word(&p, "memr"))
         con_memr(p);

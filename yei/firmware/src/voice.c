@@ -992,6 +992,115 @@ static int32_t voice_soft(const track_t *t, voice_t *v, vdc_t *d, int32_t a0, in
 /* render one block of a part into out (cleared here); returns the voices rendered */
 /* Channel bend is live performance state, outside projects/presets. Q8 semitones. */
 static int32_t midi_bend_q8[NTRK], midi_bend_target[NTRK];
+/* (Yei, two cores) a part's voices on both cores. track_render works out every sounding voice's block first (its
+ * envelope, glide and modulation: c1v_q, in the voices' order, on this core), then the engine renders them: the
+ * first ones here, the rest on the second core into buffers of its own (c1v_buf: out, and SPREAD's left), added in
+ * afterwards. An engine's render writes its own voice and adds into the buffers it is given, and the sums are
+ * integers: the block is bit for bit one core's, whatever the share (tests/yei_c1v_test.c, under ThreadSanitizer
+ * too). No second core (the host, one that did not answer or was given up): every voice here, as ever */
+#if YEI && FELUCCA_CPU2
+#define YEI_C1V 1
+#ifndef C1_RUN
+#define C1_ON() 0
+#define C1_RUN(fn, arg) 0
+#define C1_WAIT() 0
+#endif
+#ifndef C1_MARK                                         /* (as C1_WAIT: a build that hands no job over) */
+#define C1_MARK() ((void)0)                             /* the second core: the voices of its job are done */
+#define C1_WAIT_MARK() 0                                /* this one waits for that: 0 = they are */
+#endif
+/* the reverb and the delay on the second core (fx.c c1fx_*), in the job of the lent voices, after them */
+#define YEI_C1FX 1
+static uint8_t c1fx_on;                                 /* the console's "c1fx 0|1" */
+static uint8_t c1fx_due, c1fx_busy, c1fx_fail;          /* this block's still to be handed over; in the job running; lost */
+static uint32_t c1fx_lost;                              /* times the second core stopped with them */
+static void c1fx_render(void);                          /* fx.c */
+#ifndef C1FX_SHARE                                      /* of q voices, how many go with them: half, as they weigh about
+                                                         * what this core has besides its voices (counted on the host) */
+#define C1FX_SHARE(q) (c1v_set < 0 ? (q) / 2u : (uint32_t)c1v_set)
+#endif
+static int8_t c1v_set = -1;                             /* the console's "c1v N": voices the second core takes of a part,
+                                                         * at most; 0 none (one core's block, as ever), -1 its share */
+#ifndef C1V_SHARE                                       /* of q voices, how many the second core renders: more than
+                                                         * half, this core has the effects and the mix after them */
+#define C1V_SHARE(q) (c1v_set < 0 ? ((q) * 5u + 4u) / 8u : (uint32_t)c1v_set)
+#endif
+#ifndef C1V_TICKS                                       /* a clock for the second core's time in a block (0: none) */
+#define C1V_TICKS() 0u
+#endif
+/* the engines whose voices may be shared (bit e: engine e), each one after tests/yei_c1v_test.c passed with it, under
+ * ThreadSanitizer too: J-FISA (WHEEL), J-106, J-MINI, J-PRO, J-C80, J-B3, J-OBX, J-8, J-DX7 (FM6). J-MINI and J-OBX
+ * with their noise on stay here (c1v_noise). Not J-CZ1 (PHASE: the noise modulation draws from one generator a part,
+ * je_cz1.c cz_lines), nor J-BEAT (nothing to gain) */
+#ifndef C1V_ENGINES
+#define C1V_ENGINES (1u << ENGI_WHEEL | 1u << ENGI_JUNO | 1u << ENGI_LADDER | 1u << ENGI_POLYMOD | 1u << ENGI_DUAL | \
+                     1u << ENGI_TONE | 1u << ENGI_OBX | 1u << ENGI_JU8 | 1u << ENGI_FM6)
+#endif
+typedef struct { voice_t *v; vdc_t *d; vmod_t m; uint8_t left, i; } c1v_rec_t;
+static c1v_rec_t c1v_q[NVOICE];
+static int32_t c1v_buf[2][CTL];                         /* the second core's: out, SPREAD's left */
+static int32_t c1v_r[2][2];                             /* each core's part of vdc_r this block */
+static track_t *c1v_t;
+static uint32_t c1v_n, c1v_blocks, c1v_lost;             /* blocks shared; times its voices were given up */
+static uint32_t c1v_job_max, c1v_wait_max;              /* the second core's longest block, this core's longest wait (ticks) */
+static uint8_t c1v_placed;
+static int32_t c1v_step[2];                             /* where the voices lent this block point to (vdc_t.next), as vdc_r:
+                                                         * the step they leave if they are lost */
+int32_t yei_pro_l16[NVOICE];                            /* (eng_polymod.c PRO_LFO16: each voice's, not one for all) */
+
+/* a noise the part's voices draw one after the other (je_obx.c ps->nz, je_mini.c mini_noise): on one core, in order */
+static int c1v_noise(const track_t *t)
+{
+    return (t->engine == ENGI_OBX && (t->p[OBX_NOISE] > 0 || !obx_part(t)->nz)) ||
+           (t->engine == ENGI_LADDER && MINI_V2(t->p) && t->p[MINI_SW] & 8 && t->p[MINI_NL] > 0);
+}
+static void c1v_do(uint32_t core, uint32_t a, uint32_t b, int32_t *out, int32_t *left)
+{
+    track_t *t = c1v_t;
+    const engine_t *e = ENGINES[t->engine];
+    uint32_t n = c1v_n, k;
+    for (k = a; k < b; k++) {
+        c1v_rec_t *q = &c1v_q[k];
+        int32_t *vb = q->left ? left : out, b0 = vb[0], b1 = 2 * vb[n - 1u] - vb[n - 2u];
+        e->render(t, q->v, vb, n, &q->m);
+        if (q->d->re) {                                 /* started again while it sounded: from where it was */
+            c1v_r[core][q->left] += q->d->next - (vb[0] - b0);
+#if FELUCCA_JUNO
+            if (c1v_placed)
+                c1v_r[core][1] += mulq15((q->d->next - (vb[0] - b0)) >> 2, OBX_PL[q->i]) * 4;
+#endif
+        }
+        q->d->re = 0;
+        q->d->next = 2 * vb[n - 1u] - vb[n - 2u] - b1;
+    }
+}
+static void c1v_job(uint32_t arg)                       /* the second core's: the voices arg & 255 .. arg >> 8 & 255 */
+{                                                       /* (none when equal); arg >> 16: then the effects (fx.c) */
+    uint32_t i, a = arg & 255u, b = arg >> 8 & 255u, t0 = C1V_TICKS();
+    if (a < b) {
+        for (i = 0; i < c1v_n; i++)
+            c1v_buf[0][i] = c1v_buf[1][i] = 0;
+        c1v_r[1][0] = c1v_r[1][1] = 0;
+        c1v_do(1, a, b, c1v_buf[0], c1v_buf[1]);
+    }
+    if (arg >> 16) {
+        C1_MARK();                                      /* the voices are the first core's from here on */
+        c1fx_render();
+    }
+    t0 = C1V_TICKS() - t0;
+    if (t0 > c1v_job_max)
+        c1v_job_max = t0;
+}
+#if FELUCCA_JUNO
+/* J-OBX's left buffer for the voice it renders into out: the second core's when out is */
+static int32_t *obx_side_o(const track_t *t, const int32_t *out)
+{
+    int32_t *l = obx_side(t);
+    return l && out == c1v_buf[0] ? c1v_buf[1] : l;
+}
+#endif
+#endif
+
 static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 {
     const engine_t *e = ENGINES[t->engine];
@@ -1078,9 +1187,10 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 #endif
     if (T_SPREAD(t))
         SPREAD_CLEAR(t);
-#if FELUCCA_CPU2
+#if FELUCCA_CPU2 && !YEI
     track_lfo_adv(t);                                   /* (the rest of its block after the parts: fx.c mix_block) */
-#else
+#else                                                   /* (the Yei's two cores share voices, not parts: the LFO's whole
+                                                         * block here, as with one core; J-106 reads it in its render) */
     track_lfo_tick(t);
 #endif
     esync_coef(t);                                      /* this block's envelope steps for env_tick (ENV SYNC) */
@@ -1162,12 +1272,19 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 #endif
         lfof = 0;
 #if YEI
+#ifdef YEI_C1V
+#define yei_pro_lfo16 yei_pro_l16[i]
+#else
         extern int32_t yei_pro_lfo16;
+#endif
         yei_pro_lfo16 = 0;
         if (t->engine == ENGI_POLYMOD && (p[P_FM3_ATK] & 96)) {   /* J-PRO: the vibrato on one oscillator (je_pro.c) */
             yei_pro_lfo16 = (wlfo * ld_pit * 3) >> 15;
             pitch -= yei_pro_lfo16;
         }
+#ifdef YEI_C1V
+#undef yei_pro_lfo16
+#endif
 #endif
 #if FELUCCA_JUNO
         if (t->engine == ENGI_JUNO) {                   /* Jr-106: the MOD wheel is the bender lever pushed: vibrato from */
@@ -1225,6 +1342,85 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         if (MOD(t).on)                                  /* the modulation matrix (mod.c) */
             mod_voice(t, v, &m, fine);
         vb = T_SPREAD(t) > v->side && !placed ? SPREAD_BUF(t) : out;   /* (SPREAD: the left ones) */
+#ifdef YEI_C1V
+        (void)b0, (void)b1;
+        c1v_q[nr].v = v, c1v_q[nr].d = d, c1v_q[nr].m = m;   /* rendered below, with the others */
+        c1v_q[nr].left = vb != out, c1v_q[nr].i = (uint8_t)i;
+        if (t->engine == ENGI_POLYMOD)                  /* its noise: each voice's place in the part's sequence, in order */
+            c1v_on = 1, pro_prep(t, v, n);
+        nr++;
+    }
+    {
+        uint32_t k1 = 0, arg = 0;
+        c1v_t = t, c1v_n = n, c1v_placed = (uint8_t)placed;
+        c1v_r[0][0] = c1v_r[0][1] = c1v_r[1][0] = c1v_r[1][1] = 0;
+        if (nr && !c1fx_busy && C1_ON()) {              /* (busy: another part's job has the effects still) */
+            uint32_t fxj = c1fx_due;
+            if (nr >= 2u && (C1V_ENGINES >> (t->engine & 31u) & 1u) && !c1v_noise(t))
+                k1 = fxj ? C1FX_SHARE(nr) : C1V_SHARE(nr);
+            k1 = k1 >= nr ? nr - 1u : k1;
+            arg = (nr - k1) | nr << 8 | fxj << 16;
+            c1v_step[0] = c1v_step[1] = 0;              /* (before the job: it writes d->next) */
+            for (i = nr - k1; i < nr; i++) {
+                const c1v_rec_t *q = &c1v_q[i];
+                if (q->m.amp0) {                        /* (it sounded in the block before) */
+                    c1v_step[q->left] += q->d->next;
+#if FELUCCA_JUNO
+                    if (placed)
+                        c1v_step[1] += mulq15(q->d->next >> 2, OBX_PL[q->i]) * 4;
+#endif
+                }
+            }
+            if (!(k1 | fxj) || !C1_RUN(c1v_job, arg))
+                k1 = 0;
+            else if (fxj)
+                c1fx_busy = 1, c1fx_due = 0;
+        }
+        c1v_do(0, 0, nr - k1, out, SPREAD_BUF(t));
+        if (k1) {
+            uint32_t w0 = C1V_TICKS();
+            c1v_blocks++;
+            if (c1fx_busy ? C1_WAIT_MARK() : C1_WAIT()) {   /* (its effects run on: fx.c waits for them) */
+                                                        /* it stopped answering (held from now on): what it rendered of its
+                                                         * voices is not played, and they are not rendered again (their
+                                                         * phases and envelopes have moved): they are given up, so the
+                                                         * part is within one core's budget from this block on. The
+                                                         * step they leave goes out in ~4 ms, as a restarted voice's
+                                                         * (voice_smooth); what the engine keeps in them may be half
+                                                         * written: cleared, as for another engine's */
+                uint32_t k;
+                for (i = 0; i < n; i++)
+                    c1v_buf[0][i] = c1v_buf[1][i] = 0;
+                c1v_r[1][0] = c1v_step[0], c1v_r[1][1] = c1v_step[1];
+                for (k = nr - k1; k < nr; k++) {
+                    memset(c1v_q[k].v->s, 0, sizeof c1v_q[k].v->s);
+#if FELUCCA_JUNO
+                    if (t->engine == ENGI_JU8)          /* (J-8's are in its own memory: as never sounded) */
+                        memset(&JU8_PART(t)->v[c1v_q[k].i], 0, sizeof JU8_PART(t)->v[0]);
+#endif
+                    c1v_q[k].v->active = c1v_q[k].v->gate = 0;
+                    c1v_q[k].v->stage = 0;
+                    c1v_q[k].v->env = c1v_q[k].v->env_out = 0;
+                    c1v_q[k].d->re = 0, c1v_q[k].d->next = 0;
+                }
+                c1v_lost++;
+                c1fx_fail |= c1fx_busy, c1fx_busy = 0;  /* (and the effects of the same job) */
+            }
+            w0 = C1V_TICKS() - w0;
+            if (w0 > c1v_wait_max)
+                c1v_wait_max = w0;
+            for (i = 0; i < n; i++)
+                out[i] += c1v_buf[0][i];
+            if (T_SPREAD(t)) {
+                int32_t *sb = SPREAD_BUF(t);
+                for (i = 0; i < n; i++)
+                    sb[i] += c1v_buf[1][i];
+            }
+        }
+        vdc_r[ti % NTRK][0] += c1v_r[0][0] + c1v_r[1][0];
+        vdc_r[ti % NTRK][1] += c1v_r[0][1] + c1v_r[1][1];
+    }
+#else
         b0 = vb[0];
         b1 = 2 * vb[n - 1u] - vb[n - 2u];
         e->render(t, v, vb, n, &m);
@@ -1239,6 +1435,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         d->next = 2 * vb[n - 1u] - vb[n - 2u] - b1;
         nr++;
     }
+#endif
     if (vdc_r[ti % NTRK][0])
         voice_smooth(&vdc_r[ti % NTRK][0], out, n);
     if (vdc_r[ti % NTRK][1])                            /* (SPREAD just off: the rest goes with the others) */

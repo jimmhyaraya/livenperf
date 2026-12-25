@@ -74,6 +74,9 @@
 #define C1_ON() fm1_c1_on                    /* fx.c mix_block: a second core is answering */
 #define C1_RUN(fn, arg) fm1_cpu1_run(fn, arg)
 #define C1_WAIT() fm1_cpu1_wait()
+#define C1_MARK() fm1_cpu1_mark()             /* (voice.c, fx.c: the first part of a job is done, core 0 may go on) */
+#define C1_WAIT_MARK() fm1_cpu1_wait_mark()
+#define C1V_TICKS() FM1_C1_T4                 /* (voice.c: the second core's time, 24 ticks a us) */
 #endif
 #if BOARD_SMK37
 #include "smk_input.h"           /* SMK-37 Pro: keys, buttons, encoders, LEDs, pads, faders, wheels, battery */

@@ -223,6 +223,16 @@ static int ed_yei_handle(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 1 = h
                                                             * buffer in us, the buffer's time in us, late buffers, voices
                                                             * shed, voices given up. Measuring only: no sound path */
         uint32_t v[5], k;
+#if FELUCCA_CPU2
+        if ((na == 2u || na == 3u) && a[0] <= 1u) {        /* (two cores) a second byte: the voices the second core takes of
+                                                            * a part, 0 none .. 8, 127 its own share (voice.c c1v_set); a
+                                                            * third: 1 the reverb and the delay there too, 0 not (c1fx_on) */
+            c1v_set = (int8_t)(a[1] == 127u ? -1 : a[1] > NVOICE ? NVOICE : a[1]);
+            if (na == 3u)
+                c1fx_on = a[2] != 0u;
+            na = 1;
+        }
+#endif
         if (na != 1u || a[0] > 1u)
             return 0;
         v[0] = felucca_dbg.max_us, v[1] = HALF_FRAMES * 1000000u / FS, v[2] = felucca_dbg.late, v[3] = shed_count;
@@ -231,6 +241,20 @@ static int ed_yei_handle(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 1 = h
         ed_b(song.cpu_q8 * 100u / 256u > 127u ? 127u : song.cpu_q8 * 100u / 256u);
         for (k = 0; k < 5u; k++)
             ed_yei_b14(v[k] > 16383u ? 16383u : v[k]);
+#if FELUCCA_CPU2                                           /* .. and, two cores: 1 the second core answers, why not (0, 1 a
+                                                            * wrong job, 2 a late one, 3 barred until power-off), then 2
+                                                            * bytes each: its longest block in us, this core's longest
+                                                            * wait for it in us, blocks shared (the low 14 bits), times
+                                                            * its voices were given up */
+        ed_b(fm1_c1_on != 0);
+        ed_b(fm1_c1_gave_up & 127u);
+        ed_yei_b14(c1v_job_max / 24u > 16383u ? 16383u : c1v_job_max / 24u);
+        ed_yei_b14(c1v_wait_max / 24u > 16383u ? 16383u : c1v_wait_max / 24u);
+        ed_yei_b14(c1v_blocks & 16383u);
+        ed_yei_b14(c1v_lost > 16383u ? 16383u : c1v_lost);
+        if (a[0])
+            c1v_job_max = c1v_wait_max = 0, c1v_blocks = 0;
+#endif
         if (a[0])
             felucca_dbg.max_us = 0, felucca_dbg.late = 0, shed_count = 0, voice_kills = 0;
         return 1;
