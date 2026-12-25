@@ -2780,8 +2780,8 @@ UI_SMALL static void lnp_act_cols(uint32_t from)        /* KNOB 4: ACTION; the k
     draw_column(3, lnp_bname(B_SAVE), LNP_SEQ_UI ? "" : t->g == GR_LPED && lnp_plearn ? "PRESS" : lnp_act_name(t), "",
                 VAL(3u), -1, ICON_AUTO);         /* (2.1, UX: the button that does it, as printed: the SMK's PARA) */
 }
-/* GLO > INFO (Jim 2026-12-08): the version, the model, who made it, what it stands on; a line kept for the testers */
-#define LNP_TESTERS ""                                   /* (the testers' names, when there are: one line, 28 letters) */
+/* GLO > INFO (Jim 2026-12-08): the version, the model, who made it, what it stands on; (2.7, Jim
+ * 2026-12-25) BETA: until the release he announces, an update may not keep what older ones saved */
 UI_SMALL static void lnp_graph_info(void)
 {
 #if BOARD_SMK37
@@ -2801,13 +2801,11 @@ UI_SMALL static void lnp_graph_info(void)
     lnp_bl_draw();                                       /* (0.9.1: the battery log, in place of the credits) */
     return;
 #endif
-    for (i = 0; i < 3u; i++) {                           /* (2.0: the credits in lnp_glo_help, a port's INFO too) */
+    for (i = 0; i < 4u; i++) {                           /* (2.0: the credits in lnp_glo_help, a port's INFO too) */
         lnp_gh_t h;
         const char *c = lnp_glo_help(GR_LINFO, i, &h);
         cv_text(h.x, h.y, &FONT_S, c, pal[h.tone]);
     }
-    if (LNP_TESTERS[0])                                  /* (lnp_glo_help's 4th: "TESTERS: ..." in one) */
-        cv_text(cv_text(14, 98, &FONT_S, "TESTERS:", C_DIM) + 8, 98, &FONT_S, LNP_TESTERS, C_GRAY);
 }
 #if BOARD_SMK37
 #include "lnp_smkw.c"                                   /* (0.9) the SMK-37's button names in the hints */

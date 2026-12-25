@@ -86,11 +86,11 @@ static uint32_t go(uint32_t id)                          /* (EDIT's row with the
 {
     uint32_t r, k;
     press(B_HOME); press(B_EDIT);
-    for (r = 0; r < 12u; r++) {
+    for (r = 0; r < 60u; r++) {
         for (k = 0; k < 4u; k++)
             if (page_id(cur_page(), k) == id)
                 return k;
-        knob(EN_PRESET, 1);
+        knob(EN_SELECT, 1);
     }
     return 9u;
 }
@@ -137,21 +137,21 @@ int main(void)
     r0 = row();
     for (i = 1; i < rows; i++) {
         int was = row();
-        knob(EN_PRESET, 1);
+        knob(EN_SELECT, 1);
         CHECK(row() > was, "SELECT: the next row (%d after %d)", row(), was);
     }
     if (npages > rows) {                                 /* (the pages every sound has follow: VOICE ...) */
-        knob(EN_PRESET, 1);
+        knob(EN_SELECT, 1);
         fm1_ms += 3000; frames(2); ui.msg_t = 0; ui.force = 1; frames(3);
         lnp_view_foot_now();
         CHECK(row() < 0 && lnp_view.k == lnp_panel_pages(pn) + 1u && lnp_view.n == lnp_panel_pages(pn) + npages - rows,
               "after the panel: the next page, counted on (%s %u/%u)", lnp_view.title, (unsigned)lnp_view.k, (unsigned)lnp_view.n);
-        knob(EN_PRESET, -1);
+        knob(EN_SELECT, -1);
     }
     for (i = 1; i < rows; i++)
-        knob(EN_PRESET, -1);
+        knob(EN_SELECT, -1);
     CHECK(row() == r0, "SELECT back to the first row (%d)", row());
-    knob(EN_PRESET, -1);
+    knob(EN_SELECT, -1);
     CHECK(row() == r0, "SELECT stops at the first row");
     for (i = 0; i < npages; i++) {
         int was = row();
@@ -172,9 +172,9 @@ int main(void)
       TSEL->p[P_LD_PIT] = d->min; CHECK(!strcmp(shown(2), "-10"), "its bottom is -10 (%s)", shown(2));
       TSEL->p[P_LD_PIT] = (int16_t)(d->min / 2); CHECK(shown(2)[0] == '-' && shown(2)[1] >= '4' && shown(2)[1] <= '5' && shown(2)[2] == '.', "half way down: -5 (%s)", shown(2)); }
     for (i = 1; i < rows; i++)
-        knob(EN_PRESET, 1);
+        knob(EN_SELECT, 1);
     if (LNP_PANEL_SW)                                    /* (the FM-1: CHORUS' two switches are the row after) */
-        knob(EN_PRESET, -1);
+        knob(EN_SELECT, -1);
     CHECK(page_id(cur_page(), 0) == P_TRANS, "the last row: RANGE first");
     { static const int8_t FROM[6] = {0, 12, 0, -12, 5, -5}, STEP[6] = {1, 1, -1, -1, 1, -1}, TO[6] = {12, 12, -12, -12, 12, -12};
       static const char *const FT[3] = {"16'", "8'", "4'"};
@@ -215,14 +215,14 @@ int main(void)
         knob(EN_K2, 1); knob(EN_K3, -1); CHECK(TSEL->p[P_E0] == 0, "a detent on another switch between: a first one again (%d)", TSEL->p[P_E0]);
         knob(EN_K4, -2); CHECK(TSEL->p[P_X1] == 1 && !strcmp(shown(3), "OFF"), "the VCA's ENV off: GATE (%d)", TSEL->p[P_X1]);
         knob(EN_K4, 2); CHECK(TSEL->p[P_X1] == 0 && sum() == h, "and on: ENV; no other value moved");
-        knob(EN_PRESET, 1);
+        knob(EN_SELECT, 1);
         CHECK(page_id(cur_page(), 0) == P_E7 && page_id(cur_page(), 1) == P_E7 && page_id(cur_page(), 2) == 0xFFu, "the row after: CHORUS I, II");
         CHECK(!strcmp(lnp_panel_name(20, &sec), "I") && !strcmp(sec, "CHORUS") && !strcmp(lnp_panel_name(21, &sec), "II"), "their names");
         knob(EN_K1, 2); CHECK(TSEL->p[P_E7] == 1 && !strcmp(shown(0), "ON") && !strcmp(shown(1), "OFF"), "CHORUS I (%d)", TSEL->p[P_E7]);
         knob(EN_K2, 2); CHECK(TSEL->p[P_E7] == 3, "and II: I+II (%d)", TSEL->p[P_E7]);
         knob(EN_K1, -2); CHECK(TSEL->p[P_E7] == 2, "I off: II (%d)", TSEL->p[P_E7]);
         knob(EN_K2, -2); CHECK(TSEL->p[P_E7] == 0 && sum() == h, "II off: OFF; no other value moved (%d)", TSEL->p[P_E7]);
-        knob(EN_PRESET, -1);
+        knob(EN_SELECT, -1);
     }
 #endif
     /* 6: every engine without a list */
@@ -342,7 +342,7 @@ int main(void)
                   frames(2);
               }
               if (r + 1u < rows)
-                  knob(EN_PRESET, 1);
+                  knob(EN_SELECT, 1);
           }
       }
       CHECK(!bad && n > 300u, "drawn in pieces: the screen all of it drawn again gives (%u of %u turns differ)", bad, n); }
