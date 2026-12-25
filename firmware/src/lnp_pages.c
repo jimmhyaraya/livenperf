@@ -3831,12 +3831,12 @@ UI_SMALL static int lnp_sarm_is(uint32_t id)            /* armed, and still wher
 {
     return ui.arm == id && lnp_sarm_at == lnp_sarm_ctx();
 }
-UI_SMALL static int lnp_preset_save(void)
+UI_SMALL static int lnp_preset_save_do(int st)          /* st: STAGE, with ENGINE's pads' moves (below) */
 {
     uint32_t t = song.sel, n, k, o, ko = UP_SLOTS;
     char b[28], l[5];
     int mine, rc, lsnd = lnp_cur != LNP_NONE && !lnp_stage && !ui.home && !ui.menu && cur_page()->graph == GR_LSND;
-    if (lnp_cur == LNP_NONE || (!lsnd && !lnp_on_preset_page()) || !lnp_snd_edited(t))
+    if (lnp_cur == LNP_NONE || (!lsnd && !st && !lnp_on_preset_page()) || !lnp_snd_edited(t))
         return 0;
     if (lsnd && (t >= NPART || lnp_pv_osel || (lnp_pv.on && lnp_pv.trk == t) || lnp_tsnd[t % 3u] != lnp_snd_sel))
         return 0;                                        /* (2.3.1, the coordinator: BANK PRESETS, the row marked the
@@ -3906,6 +3906,21 @@ UI_SMALL static int lnp_preset_save(void)
     }
     lnp_say2(b, "BANK SAVED");
     return 1;
+}
+UI_SMALL static int lnp_preset_save(void)
+{
+#if LNP_PADS                                             /* (2.7, UX: what ENGINE's pads moved is heard: stored with the */
+    uint32_t t = song.sel;                               /* preset, on STAGE too; asked or failed: still the pads') */
+    int r;
+    lnp_eg_save(1);
+    r = lnp_preset_save_do(lnp_stage && !lnp_show && lnp_eg_on() && t < NPART);
+    if (r && !lnp_snd_edited(t))
+        lnp_eg_keep();
+    lnp_eg_save(0);
+    return r;
+#else
+    return lnp_preset_save_do(0);
+#endif
 }
 /* (2.3.1, UX guardado-2.3.1 C2) how many banks but skip play USER groove s (their stored parts' drums on it) */
 UI_SMALL static uint32_t lnp_ugr_in(uint32_t s, uint32_t skip)

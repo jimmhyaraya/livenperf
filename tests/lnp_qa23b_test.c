@@ -8,8 +8,8 @@
  *       left with 3 s again, its let-go nothing more either
  *   Q13 KNOB 4's action list stops at its ends (QA MU-04): a detent left of the first never lands on ERASE / CLEAR /
  *       ENTRY (BANKS, BANK PRESETS, GROOVE, DRUM's RESET ALL); right of the last, the last
- *   Q10 (SMK) PRESETS' pads on the drums' pages (GROOVE, GRID, KIT, DRUM): the preset chosen, said, the page kept; the
- *       drums left (ENV): the keys on the preset the pad chose
+ *   Q10 (SMK) the pads on the drums' pages (GROOVE, GRID, KIT, DRUM) in PRESETS' mode: the drums (2.7, Jim: there they
+ *       are the screen's), the preset and the page kept; STAGE again: the presets
  *   Q9  GRID: a key writes its step (SLOOP's step entry, the title EDITED): the hit written is heard as it is written
  *       (an audition of the row's drum), a hit cleared silent */
 #define LNP_ATUN 1
@@ -218,25 +218,21 @@ int main(void)
     {
         uint32_t n;
         for (n = 1; n <= 4u; n++)
-            FORK(uint32_t p, p0 = lnp_place, j, dp, g;
+            FORK(uint32_t p = 1, p0 = lnp_place, j, dp, g;   /* (2.7, Jim: there the pads are the screen's, the drums) */
                  lnp_smk_play = 2;
                  stage();
                  for (j = 0; j < n; j++)
                      press(B_SEQ);
                  g = g_now(), dp = drum_page;
                  CHECK(n == 1u ? g == GR_LGRV : on_drum_page(), "Q10: SEQ x%u: a drums' page (%x)", n, g);
-                 for (p = 0; p < 16u && (p == p0 || lnp_list_pos(p) == LNP_NONE); p++)
-                     ;
-                 CHECK(p < 16u, "Q10: another preset to choose");
-                 ui.msg_t = 0;
-                 smk__padq(p, 100), frames(3), smk__padq(p, 0), frames(3);
-                 CHECK(lnp_place == p, "Q10: SEQ x%u: pad %u: its preset chosen (%u)", n, p + 1u, lnp_place);
-                 CHECK(g_now() == g && (n == 1u || (on_drum_page() && drum_page == dp && is_drum(TSEL))),
-                       "Q10: SEQ x%u: pad %u: the page kept (%x, was %x)", n, p + 1u, g_now(), g);
-                 CHECK(ui.msg_t && !strncmp(ui.msg, "PRESET ", 7), "Q10: SEQ x%u: said (%s)", n, ui.msg_t ? ui.msg : "");
-                 press(B_ENV);
-                 CHECK(!on_drum_page() && song.sel < NPART && lnp_tsnd[song.sel] == p,
-                       "Q10: SEQ x%u: ENV: the chosen preset's (%u, %u)", n, song.sel, song.sel < NPART ? lnp_tsnd[song.sel] : 99u));
+                 if (!smk_pad_grid) {
+                     CHECK(smk_pad_daw && lnp_pad_play && lnp_pad_scr == LNP_PS_DRUM, "Q10: SEQ x%u: the pads the drums (%u)", n, lnp_pad_scr);
+                     smk__padq(p, 100), frames(3), smk__padq(p, 0), frames(3);
+                 }
+                 CHECK(lnp_place == p0 && g_now() == g && (n == 1u || (on_drum_page() && drum_page == dp && is_drum(TSEL))),
+                       "Q10: SEQ x%u: the preset and the page kept (%u, was %u; %x, was %x)", n, lnp_place, p0, g_now(), g);
+                 press(B_HOME);
+                 CHECK(lnp_stage && lnp_smk_stage == 2u, "Q10: SEQ x%u: STAGE: PRESETS' pads again (%u)", n, lnp_smk_stage));
     }
 #endif
 

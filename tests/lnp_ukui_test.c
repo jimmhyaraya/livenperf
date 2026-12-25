@@ -578,13 +578,16 @@ int main(int argc, char **argv)
     }
 #if BOARD_SMK37
     FORK(   /* the pads: the 16 drums in the kit, any mode; the one hit chosen; the mode back when left */
-        lnp_smk_play = 3;
+        i = 0, lnp_smk_play = 3;
         copy_of(n), frames(3);
         CHECK(lnp_pad_play && !lnp_pad_pick, "PADS: BANKS, in the kit: its drums");
         lnp_on_ext_pad(SMK_EXT_DAW + 8u + 5u, 100), lnp_on_ext_pad(SMK_EXT_DAW + 8u + 5u, 0), frames(2);
         CHECK(drum_lane == LNP_PP_DEG(13u), "the pad hit chosen (%u)", drum_lane);
         out(), frames(3);
-        CHECK(!lnp_pad_play && lnp_pad_pick, "out: PADS: BANKS again"));
+        CHECK(!lnp_kin() && lnp_pad_play == (lnp_pad_scr == LNP_PS_DRUM), "out: the screen's (%u)", lnp_pad_scr);
+        while (!lnp_stage && i++ < 8u)
+            press(B_HOME);
+        CHECK(lnp_stage && !lnp_pad_play && lnp_pad_pick && lnp_smk_stage == 3u, "STAGE: PADS: BANKS again (%u)", lnp_smk_stage));
 #endif
     printf("lnp_ukui: %s (%d failed)\n", fails ? "FAILED" : "ok", fails);
     return fails != 0;

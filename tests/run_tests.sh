@@ -98,6 +98,16 @@ if san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -f
     -DLNP_WAVE=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_pads_test" tests/lnp_pads_test.c -lm; then
     run "LIVEnPERF 2.0: the pads' four modes and the faders on a port (STAGE, SOUNDS, PLAY, SONG+TRACKS, pickup), ASan + UBSan" "$OUT/lnp_pads_test"
 fi
+# LIVEnPERF 2.7 (Jim and UX, 2026-12-25): the pads' ENGINE mode, 23 engines, every pad on every factory preset: the sound
+# as it was after RESET, a tap back, a preset change, Show; no NOT SAVED; SAVE held keeps it; and away from STAGE and Show
+# the pads are the screen's (a switch a pad; GROOVE the drums; BANK PRESETS its presets), ASan + UBSan
+for b in pads: "smk:-DBOARD_SMK37=1"; do
+    f="${b#*:}"
+    if san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w \
+        ${f:--DLNP_PADS=1 -DLNP_FADERS=1} -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_eg_${b%%:*}" tests/lnp_eg_test.c -lm; then
+        run "LIVEnPERF 2.7 (${b%%:*}): the pads' ENGINE mode, momentary, every factory preset; the pads by the screen" "$OUT/lnp_eg_${b%%:*}"
+    fi
+done
 if san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w \
     -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_ring_test" tests/lnp_ring_test.c -lm; then
     run "LIVEnPERF 2.0 (QA QF-43): LATCH stays on its player, STOP > ends it with that player, not the chosen one's, ASan + UBSan" "$OUT/lnp_ring_test"
