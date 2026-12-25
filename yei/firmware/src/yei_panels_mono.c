@@ -19,11 +19,11 @@
  *   SEQ      GLIDE, a switch (on with the time GLIDE keeps, or the preset's when longer) */
 #include "yei_panels_common.h"
 
-/* Yei 0.1.1 colours (P2 LIVEnPERF): one hue per synth, each page a shade of it (pages: the bar colour, +10 % lightness; FX
- * darker, -10 %; the LFO knobs paler, +22 %); the pads the same hue at full saturation */
+/* Yei 0.1.1 colours (P2 LIVEnPERF): one hue per synth, the same tone on every page (JJ, 25-Dec;
+ * the LFO knobs paler, +22 %); the pads the same hue at full saturation */
 #define YM_COL0 0x6DF1u   /* #6cbe8c */
-#define YM_COL1 0x8E75u   /* #8fcea8 */
-#define YM_COLFX 0x4D4Eu   /* #4cab71 */
+#define YM_COL1 YM_COL0
+#define YM_COLFX YM_COL0
 #define YM_COLLFO 0xBF19u   /* #bae0c9 */
 #define YM_PA 0x00FF64u          /* the synth's pads */
 

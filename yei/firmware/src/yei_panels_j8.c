@@ -25,8 +25,8 @@
 
 /* one hue per synth (yei_panels_five.c): J-8 a light red */
 #define YJ8_COL0 0xDB0Cu   /* #df6262 */
-#define YJ8_COL1 0xEC71u   /* #e88d8d */
-#define YJ8_COLFX 0xD1C7u   /* #d63838 */
+#define YJ8_COL1 YJ8_COL0
+#define YJ8_COLFX YJ8_COL0
 #define YJ8_COLLFO 0xF618u   /* #f2c0c0 */
 #define YJ8_PA 0xFF5050u         /* the synth's pads (on the LEDs a salmon, away from TAP's red) */
 

@@ -1347,17 +1347,11 @@ int main(int argc, char **argv)
                 smk_fbank = 0;
                 ydraw();
                 memcpy(s0, host_screen, sizeof s0);
-                /* (0.7: the thin footer of the round knobs' pages and PADS: the bank a pill in its one line) */
-                fy = (uint32_t)(240 - JR_FH) + (jr_cmp() ? 13u : 17u);
+                /* (0.7: the thin footer of the round knobs' pages and PADS: the bank a word in its one line) */
                 fl = jr_cmp() ? (uint32_t)(JR_LIMC_X + JR_LIMC_W) : (uint32_t)JR_FB_L;
-                q = host_screen[fy * 240 + 229];
-                q = (uint16_t)(q >> 8 | q << 8);
-                ok &= q == RGB(235, 235, 235);
                 smk_fbank = 1;
                 ydraw();
-                q = host_screen[fy * 240 + 229];
-                q = (uint16_t)(q >> 8 | q << 8);
-                ok &= q == YEI_FX_COL && memcmp(s0, host_screen, sizeof s0);
+                ok &= memcmp(s0, host_screen, sizeof s0);
                 for (k = 0; k < 240u * 240u; k++)       /* (nothing else moved) */
                     if (s0[k] != host_screen[k] && (k / 240u < (uint32_t)(240 - JR_FH) || k % 240u < fl))
                         ok = 0;
@@ -1696,34 +1690,34 @@ int main(int argc, char **argv)
     jr_hot = 4;
     ydraw();
     yshot("j106_vcf");
-    {   /* Yei 0.4, screen B: the battery upright with its percent (the SMK-37's discharge table); USB: the bolt */
+    {   /* the battery as LIVEnPERF's (JJ, 25-Dec): three bars at its three levels, none under them; USB: 1, 2, 3 in turn */
         int32_t p0, p1, p2, p3, pu;
         usb.config = 0;
-        song.batt_raw = 651, p0 = jr_batt_pct();
-        song.batt_raw = 579, p1 = jr_batt_pct();
+        song.batt_raw = 587, p0 = jr_batt_shown();
+        song.batt_raw = 586, p1 = jr_batt_shown();
         ydraw();
-        yshot("batt_57");
-        song.batt_raw = 539, p2 = jr_batt_pct();
+        yshot("batt_2");
+        song.batt_raw = 549, p2 = jr_batt_shown();
         ydraw();
-        yshot("batt_19");
-        song.batt_raw = 524, p3 = jr_batt_pct();
+        yshot("batt_1");
+        song.batt_raw = 534, p3 = jr_batt_shown();
         ydraw();
-        yshot("batt_7");
+        yshot("batt_0");
         usb.config = 1;
-        pu = jr_batt_pct();
+        pu = jr_batt_shown();
         ydraw();
-        yshot("batt_usb");                              /* (0.6, Jim's photo) the bolt inside the battery's own box */
+        yshot("batt_usb");                              /* (0.6, Jim's photo) inside the SMK's visible screen */
         {
             int32_t xx, yy, far = 0;
             for (yy = 0; yy < 28; yy++)
                 for (xx = 230; xx < 240; xx++)
                     far |= host_screen[yy * 240 + xx] != host_screen[yy * 240];   /* (the header's ground, x 0) */
-            ycheck(!far, "Yei 0.6: USB: the bolt drawn in the battery's box, nothing past x 229 (the SMK's edge)");
+            ycheck(!far, "the battery on USB: nothing past x 229 (the SMK's edge)");
         }
         song.batt_raw = 0;
         ydraw();
-        ycheck(p0 == 100 && p1 == 57 && p2 == 19 && p3 >= 0 && p3 < 15 && pu == -1,
-               "Yei 0.4: battery percent from the SMK's table (100 57 19 <15; USB none)") ||
+        ycheck(p0 == 3 && p1 == 2 && p2 == 1 && p3 == 0 && pu >= 4 && pu <= 6,
+               "the battery's bars at LIVEnPERF's levels (3 2 1 0; USB in turn)") ||
             printf("yei:   %d %d %d %d %d\n", (int)p0, (int)p1, (int)p2, (int)p3, (int)pu);
     }
     jr_page = 1;

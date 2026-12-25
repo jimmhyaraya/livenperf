@@ -20,10 +20,10 @@
 #ifdef ENGI_OBX
 #include "yei_panels_common.h"
 
-/* one hue per synth (Yei 0.1.1): J-OBX's a periwinkle blue (240 degrees); the pages shades of it */
+/* one hue per synth (Yei 0.1.1): J-OBX's a periwinkle blue (240 degrees), the same tone on every page */
 #define YX_COL0 0x8C5Eu          /* #8888f2 */
-#define YX_COL1 0xB5BEu          /* #b6b6f7 */
-#define YX_COLFX 0x5ADDu         /* #5a5aed */
+#define YX_COL1 YX_COL0
+#define YX_COLFX YX_COL0
 #define YX_COLLFO 0xDEFFu        /* #dfdffb */
 #define YX_PA 0x4646FFu          /* the synth's pads (0.6: 0x9696FF on the LEDs was nearly white) */
 #define YX_NOISE_DEF 64          /* NOISE on with no level kept */

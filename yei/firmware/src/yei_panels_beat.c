@@ -17,10 +17,10 @@
  *   SEQ      DRIVE, a switch */
 #include "yei_panels_common.h"
 
-/* one hue per synth (P2 LIVEnPERF, as the others): pink, each page a shade of it */
+/* one hue per synth (P2 LIVEnPERF, as the others): pink, the same tone on every page */
 #define YR_COL0 0xC352u   /* #c76a95 */
-#define YR_COL1 0xD476u   /* #d68fb0 */
-#define YR_COLFX 0xB26Fu   /* #b04c7a */
+#define YR_COL1 YR_COL0
+#define YR_COLFX YR_COL0
 #define YR_PA 0xFF2D8Cu          /* the synth's pads */
 #define YR_VEL 110u              /* a pad's hit */
 #define YR_FLASH_MS 120u         /* .. its LED lit that long */

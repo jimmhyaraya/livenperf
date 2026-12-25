@@ -19,11 +19,11 @@
  *            at least 2 */
 #include "yei_panels_common.h"
 
-/* Yei 0.1.1 colours (P2 LIVEnPERF): one hue per synth, each page a shade of it (pages: the bar colour, +10 % lightness; FX
- * darker, -10 %; the LFO knobs paler, +22 %); the pads the same hue at full saturation */
+/* Yei 0.1.1 colours (P2 LIVEnPERF): one hue per synth, the same tone on every page (JJ, 25-Dec;
+ * the LFO knobs paler, +22 %); the pads the same hue at full saturation */
 #define Y80_COL0 0xB3F8u   /* #b77fc4 */
-#define Y80_COL1 0xCD1Au   /* #cba2d4 */
-#define Y80_COLFX 0xA2F6u   /* #a35cb4 */
+#define Y80_COL1 Y80_COL0
+#define Y80_COLFX Y80_COL0
 #define Y80_COLLFO 0xE67Cu   /* #e2cce7 */
 #define Y80_PA 0xCF00FFu         /* the synth's pads */
 

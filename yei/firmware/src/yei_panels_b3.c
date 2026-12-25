@@ -13,10 +13,10 @@
  *   SEQ      ROTARY SPEED, a switch: SLOW <-> FAST (from OFF: FAST) */
 #include "yei_panels_common.h"
 
-/* one hue per synth (P2 LIVEnPERF, as the others): amber, each page a shade of it */
+/* one hue per synth (P2 LIVEnPERF, as the others): amber, the same tone on every page */
 #define YB_COL0 0xBC8Du   /* #be926c */
-#define YB_COL1 0xCD71u   /* #ceac8f */
-#define YB_COLFX 0xABC9u   /* #ab784c */
+#define YB_COL1 YB_COL0
+#define YB_COLFX YB_COL0
 #define YB_COLLFO 0xE677u   /* #e0ccba */
 #define YB_PA 0xFF8C1Eu          /* the synth's pads */
 #define YB_VIB_DEF 2             /* VIB ON with no depth kept */

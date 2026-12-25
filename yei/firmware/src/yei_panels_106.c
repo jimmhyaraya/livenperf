@@ -13,11 +13,11 @@
  * HPF (the 106's four positions, VCF K6's), 3 TOUCH (the keys' velocity on / off); pad 16 is the framework's (TAP), HOLD
  * the NOTE REPEAT button's. */
 #include "yei_panels_common.h"
-/* Yei 0.1.1 colours (P2 LIVEnPERF): one hue per synth, each page a shade of it (pages: the bar colour, +10 % lightness; FX
- * darker, -10 %; the LFO knobs paler, +22 %); the pads the same hue at full saturation */
+/* Yei 0.1.1 colours (P2 LIVEnPERF): one hue per synth, the same tone on every page (JJ, 25-Dec;
+ * the LFO knobs paler, +22 %); the pads the same hue at full saturation */
 #define J6_COL0 RGB(110, 155, 224)   /* #6e9be0 */
-#define J6_COL1 RGB(152, 184, 233)   /* #98b8e9 */
-#define J6_COLFX RGB(68, 126, 215)   /* #447ed7 */
+#define J6_COL1 J6_COL0
+#define J6_COLFX J6_COL0
 #define J6_COLLFO RGB(202, 219, 244)   /* #cadbf4 */
 #define J6_PA 0x0065FFu                 /* (0.6: every pad of a synth is its one colour) */
 

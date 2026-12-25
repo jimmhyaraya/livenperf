@@ -2207,7 +2207,7 @@ static int jr_cmp(void) { return ((jr_pads || jr_plv) && !jr_patch && !jr_write 
 #define JR_BH (jr_cmp() ? JR_BAND_HC : JR_BAND_H)
 #define JR_FH (jr_cmp() ? JR_FOOT_HC : JR_FOOT_H)
 #define JR_CH (240 - JR_HEAD_H - JR_BH - JR_FH)
-#define JR_BAT_X 212                   /* the battery, upright: 18 x 21 from (212, 5; 0.5, JJ: 216 lost its right edge on the SMK), its tip on rows 2..4 */
+#define JR_BAT_X 203                   /* the battery, lying (jr_draw_batt); the status bar's text ends 4 px before */
 #define JR_BAR_X 13                    /* the bars (centre's rows): 8 tracks 12 px wide every 28 px from x 13, */
 #define JR_BAR_Y 23                    /* .. rows 23..107 (screen 91..175), labels' capitals from 179 */
 #define JR_BAR_H 85
@@ -2234,64 +2234,39 @@ static int32_t jr_draw_logo(const yei_panel_t *pn, int sig)
 }
 
 static char jr_arp_txt[16];            /* (tests) the arpeggio's state the status bar shows */
-/* (Yei 0.4, screen B) the battery's percent, from the SMK-37's measured discharge (LIVEnPERF lnp_batt.c: {reading,
- * minutes left}, Jim's Pro 2026-12-10; 0.6.2: its readings lagged 31 behind, but the first: main.c's filter); -1: powered by USB, or no reading yet (the emulator) */
-static const uint16_t JR_BT[][2] = {{651, 578}, {620, 530}, {604, 456}, {587, 365}, {572, 304},
-                                    {558, 243}, {547, 152}, {535, 91}, {528, 60}};
-#define JR_BTL (NELEM(JR_BT) - 1u)                   /* its last row */
-static int32_t jr_batt_pct(void)
+/* the battery (JJ, 25-Dec): LIVEnPERF's (its ui_draw.c), lying, three bars in its two ambers (its lines and values):
+ * over 63, 32 and 16 % of the time left; the last bar white, none under it (red, here). A USB host powers it (there is no charger
+ * line): the bars fill 1, 2, 3 every 0.6 s. 27 x 13, half as big again, its right edge at 229, the SMK's last visible */
+#define JR_BAT_Y 7
+#define JR_BAT_W 25
+#define JR_BAT_H 13
+#define JR_BAT_T 3                      /* the tip's rows from the top and the bottom */
+#define JR_BAT_B 5                      /* a bar's width, the gap after it */
+#define JR_BAT_G 3
+static int32_t jr_batt_shown(void)     /* 0..3 bars; 4..6 powered; no reading yet: 3 */
 {
-    int32_t r = song.batt_raw, m = JR_BT[JR_BTL][1];
-    uint32_t i;
-    if (!r || (usb.config && !usb.suspended))
-        return -1;
-    if (r >= JR_BT[0][0])
-        return 100;
-    for (i = 1; i <= JR_BTL; i++)
-        if (r >= JR_BT[i][0]) {
-            m = JR_BT[i][1] + (int32_t)(JR_BT[i - 1][1] - JR_BT[i][1]) * (r - JR_BT[i][0]) /
-                                  (int32_t)(JR_BT[i - 1][0] - JR_BT[i][0]);
-            break;
-        }
-    if (i > JR_BTL)                                      /* (under the table: its last hour reads flat) */
-        m = r * JR_BT[JR_BTL][1] / JR_BT[JR_BTL][0] - (JR_BT[JR_BTL][0] - r) * 4;
-    return clamp(m * 100 / JR_BT[0][1], 0, 100);
+    return usb.config && !usb.suspended ? 4 + (int32_t)(fm1_ms / 600u % 3u) : !song.batt_raw ? 3 : batt_level();
 }
-/* .. drawn upright with the percent in it (UX's mock-up B): green over 30, amber to 15, red under; USB: the bolt */
-static void jr_draw_batt(int32_t pct)
+static void jr_draw_batt(int32_t lvl)
 {
-    const int32_t x = JR_BAT_X, y = 5, w = 18, h = 21;
-    uint16_t c = pct > 30 ? RGB(110, 200, 120) : pct > 15 ? JR_AMBER : RGB(235, 80, 70), ol = RGB(200, 200, 200);
-    char b[4];
-    int32_t fh;
-    cv_rect(x + w / 2 - 3, y - 3, 6, 3, ol);
-    cv_rrect(x, y, w, h, 2, ol, JR_BLACK);
+    const int32_t x = JR_BAT_X, y = JR_BAT_Y, w = JR_BAT_W, h = JR_BAT_H;
+    uint16_t ol = lvl ? RGB(176, 112, 32) : RGB(255, 80, 70), c = lvl == 1 ? JR_WHITE : RGB(255, 226, 176);
+    int32_t k, n = lvl > 3 ? lvl - 3 : lvl;
+    cv_rect(x, y, w, h, ol);
     cv_rect(x + 1, y + 1, w - 2, h - 2, JR_BLACK);
-    if (pct < 0) {                                      /* USB: a bolt in the same box (0.6, Jim's photo: Felucca's 24 px
-                                                         * charging icon reached x 239, past the SMK's visible edge) */
-        uint16_t bc = RGB(255, 210, 60);
-        cv_line_t(x + 11, y + 3, x + 6, y + 11, bc, 2);
-        cv_line_t(x + 6, y + 11, x + 12, y + 10, bc, 2);
-        cv_line_t(x + 12, y + 10, x + 7, y + 18, bc, 2);
-        return;
-    }
-    fh = (h - 4) * pct / 100;
-    if (fh > 0)
-        cv_rect(x + 2, y + h - 2 - fh, w - 4, fh, ux_mix(JR_BLACK, c, 55));
-    fmt_int(b, pct);
-    if (text_w(&AF_S, b) > w - 2)                       /* ("100" is wider than the battery: 99) */
-        str_cpy(b, "99", sizeof b);
-    cv_text_in(x, y + CAP_IN(S, h), w, &AF_S, b, JR_WHITE, ux_mix(JR_BLACK, c, 55));
+    cv_rect(x + w, y + JR_BAT_T, 2, h - 2 * JR_BAT_T, ol);
+    for (k = 0; k < n; k++)
+        cv_rect(x + 2 + k * (JR_BAT_B + JR_BAT_G), y + 2, JR_BAT_B, h - 4, c);
 }
 static void jr_draw_status(const yei_panel_t *pn)
 {
     static uint32_t last;
     const track_t *t = TSEL;
-    int32_t pct = jr_batt_pct(), mode = clamp(t->p[P_AMODE], 0, (int32_t)NELEM(N_AMODE) - 1), x;
+    int32_t bat = jr_batt_shown(), mode = clamp(t->p[P_AMODE], 0, (int32_t)NELEM(N_AMODE) - 1), x;
     int32_t arp = mode | (t->p[P_AHOLD] ? 0x100 : 0);   /* the arpeggio's mode and HOLD, as the pads set them */
     char ab[16];
     const char *st = pn->status ? pn->status() : 0;
-    uint32_t h = jr_h(jr_h(jr_h(2166136261u, (uint32_t)pct), (uint32_t)arp), ui.msg_t ? 1u : 0u);
+    uint32_t h = jr_h(jr_h(jr_h(2166136261u, (uint32_t)bat), (uint32_t)arp), ui.msg_t ? 1u : 0u);
     h = jr_hs(jr_h(h, (uint32_t)(uintptr_t)pn), st ? st : "");
     if (ui.msg_t)
         h = jr_hs(h, ui.msg);
@@ -2300,9 +2275,9 @@ static void jr_draw_status(const yei_panel_t *pn)
     last = h;
     cv_begin(240, JR_HEAD_H, JR_BLACK);
     /* Yei 0.4, screen B (UX's mock-up B, edicion-especial/distintivo/pantalla-0.3.1): one line, the synth's name
-     * (Rajdhani 24) and the "Yei" signature, its state right (CH I, HOLD, ARP) up to x 208, the battery upright.
+     * (Rajdhani 24) and the "Yei" signature, its state right (CH I, HOLD, ARP) up to 4 px before the battery.
      * A message (2.5 s at least) takes the whole line, amber, the synth's name left out while it shows (JJ) */
-    jr_draw_batt(pct);
+    jr_draw_batt(bat);
     jr_arp_txt[0] = 0;
     if (ui.msg_t || ui.ml.on) {                         /* (0.5, QA M-1: MIDI LEARN on: its line stays, amber) */
         char lb[24];
@@ -2318,11 +2293,11 @@ static void jr_draw_status(const yei_panel_t *pn)
             }
             m = lb;
         }
-        f = text_w(&AF_M, m) <= JR_BAT_X - 16 ? &AF_M : &AF_S;
+        f = text_w(&AF_M, m) <= JR_BAT_X - 8 ? &AF_M : &AF_S;
         cv_text_in(4, CAP_IN(S, JR_HEAD_H) + (f == &AF_M ? (int32_t)AF_S_CAP_Y - AF_M_CAP_Y - 1 : 0),
-                   JR_BAT_X - 8, f, m, JR_AMBER, JR_BLACK);
+                   JR_BAT_X - 4, f, m, JR_AMBER, JR_BLACK);
     } else {
-        int32_t xr = JR_BAT_X - 8, xl, sw = st && st[0] ? text_w(&AF_S, st) + 8 : 0, k;
+        int32_t xr = JR_BAT_X - 4, xl, sw = st && st[0] ? text_w(&AF_S, st) + 8 : 0, k;
         int sig = 1;
         x = xr;
         if (arp) {                                      /* "UPDN", "CHORD HOLD", "HOLD" (no arpeggio: the notes held) */
@@ -2426,16 +2401,12 @@ static void jr_draw_name(const yei_panel_t *pn)
  * them the preset's number in its list, small, EDITED above it (the user's version of the preset playing) or what the
  * preset comes from (J-106: 106 / 60; USER: USER; PATCH / WRITE: the list browsed, the number its page's range); (0.6)
  * LIM, the output limiter's dB, right of KNOBS (jr_lim_text) */
-#define JR_FB_L (231 - 10 - text_w(&AF_K, "ENV"))  /* the ENV pill's left */
-static int32_t jr_draw_fbank(uint16_t bg)              /* -> the pill's left */
+#define JR_FB_L (231 - text_w(&AF_P, "ENV"))   /* ENV's left */
+static uint16_t jr_fb_col(const yei_panel_t *pn) { return ux_mix(pn->pg[0].col, JR_WHITE, 15); }   /* the synth's tone, as a page's name */
+static void jr_draw_fbank(const yei_panel_t *pn)       /* (JJ, 25-Dec) as the knobs' page at the left: its letter and colour, no pill */
 {
-    uint16_t fc = smk_fbank ? YEI_FX_COL : RGB(235, 235, 235);
-    const char *s = smk_fbank ? "FX" : "ENV";
-    int32_t w = text_w(&AF_K, s) + 10, x = 231 - w;
-    cv_text_r(231, 2, &AF_S, "FADERS", ux_mix(bg, JR_WHITE, 65), bg);
-    cv_rrect(x, 15, w, 28, 3, fc, bg);
-    cv_text_in(x, 15 + 5 - ((int32_t)AF_K.asc - 18), w, &AF_K, s, JR_BLACK, fc);   /* (capitals 18 px on the pill's middle) */
-    return x;
+    cv_text_r(231, 2, &AF_S, "FADERS", ux_mix(pn->band2, JR_WHITE, 65), pn->band2);
+    cv_text_r(231, 41 - (int32_t)AF_P.asc, &AF_P, smk_fbank ? "FX" : "ENV", jr_fb_col(pn), pn->band2);
 }
 /* (0.6) LIM: how much the output limiter (fx.c master_out) turns the sound down now, in dB with one decimal: green 0
  * (nothing), yellow from 0.1, red over 3. Its true lowest gain: every sample's peak since the last look (lim_top) and
@@ -2514,7 +2485,7 @@ static void jr_draw_bank(const yei_panel_t *pn)
     uint32_t cur = jr_cur(t), lay = jr_patch || jr_write, h;
     uint32_t l = jr_write ? JR_LUSER : jr_patch ? jr_plist % JR_NLIST : jr_list_cur(t), n = jr_list_len(l);
     uint32_t idx = lay ? jr_list_at(l, jr_ppage * 8u) : cur;   /* (PATCH / WRITE: the page's first) */
-    int32_t x, cx;
+    int32_t cx;
     const char *sub = "";
     const char *pgn = jr_write ? "WRITE" : jr_patch ? "PATCH" : jr_view_t && jr_view == 2 ? "ENV" : jr_pads ? (pn->pad2 ? jr_pp2 ? "PADS 2" : "PADS 1" : "PADS") :
                       jr_arpg ? pg->name : jr_pgname(pn, jr_page);
@@ -2543,20 +2514,19 @@ static void jr_draw_bank(const yei_panel_t *pn)
     if (jr_cmp()) {                                     /* (0.7) the PADS page's thin footer, one line: PADS 1, LIM,
                                                          * FADERS and their bank in a small pill (the number: in the band) */
         const char *fs = smk_fbank ? "FX" : "ENV";
-        uint16_t fc = smk_fbank ? YEI_FX_COL : RGB(235, 235, 235);
-        int32_t fw = text_w(&AF_J, fs) + 10;
+        int32_t fw = text_w(&AF_J, fs) + 1;
         cv_begin(240, JR_FOOT_HC, pn->band2);
         cv_text(9, CAP_IN(J, JR_FOOT_HC), &AF_J, pgn, pc);
         cv_text(10, CAP_IN(J, JR_FOOT_HC), &AF_J, pgn, pc);
         jr_lim_text(JR_LIMC_X, JR_LIMC_Y, pn->band2);
-        cv_rrect(231 - fw, 4, fw, 22, 3, fc, pn->band2);
-        cv_text_in(231 - fw, 4 + CAP_IN(J, 22), fw, &AF_J, fs, JR_BLACK, fc);
+        cv_text(231 - fw, CAP_IN(J, JR_FOOT_HC), &AF_J, fs, jr_fb_col(pn));   /* (twice, a pixel apart: as the page's name) */
+        cv_text(232 - fw, CAP_IN(J, JR_FOOT_HC), &AF_J, fs, jr_fb_col(pn));
         cv_text_r(231 - fw - 5, JR_LIMC_Y, &AF_S, "FADERS", ux_mix(pn->band2, JR_WHITE, 65), pn->band2);
         cv_blit(0, 240 - JR_FOOT_HC);
         return;
     }
     cv_begin(240, JR_FOOT_H, pn->band2);
-    x = jr_draw_fbank(pn->band2);
+    jr_draw_fbank(pn);
     cv_text(9, 2, &AF_S, "KNOBS", ux_mix(pn->band2, JR_WHITE, 65));
     jr_lim_text(JR_LIM_X, 2, pn->band2);
     if (pn->pad2 && !jr_patch && !jr_write)             /* (0.7, UX / JJ) which page of pads the pads are, on a knob page too */
@@ -2564,8 +2534,7 @@ static void jr_draw_bank(const yei_panel_t *pn)
     {
         const aafont_t *pf = text_w(&AF_P, pgn) <= 100 ? &AF_P : &AF_J, *nf = &AF_J;
         int32_t xe = cv_text(9, 41 - (int32_t)pf->asc, pf, pgn, pc) + 6, xm = JR_FB_L - 6, nw;
-        (void)x;
-        /* the number's centre between the page and the ENV pill (the wider: still when the bank changes); one
+        /* the number's centre between the page and the faders' ENV (the wider: still when the bank changes); one
          * that would touch them (PATCH's "145-152") in the room left, a size down if it must */
         cx = (118 + JR_FB_L) / 2 + 4;
         if (text_w(nf, num) > xm - xe)

@@ -21,11 +21,11 @@
  *   SEQ      ROTARY SPEED, a switch: SLOW <-> FAST (from OFF: FAST) */
 #include "yei_panels_common.h"
 
-/* Yei 0.1.1 colours (P2 LIVEnPERF): one hue per synth, each page a shade of it (pages: the bar colour, +10 % lightness; FX
- * darker, -10 %; the LFO knobs paler, +22 %); the pads the same hue at full saturation */
+/* Yei 0.1.1 colours (P2 LIVEnPERF): one hue per synth, the same tone on every page (JJ, 25-Dec;
+ * the LFO knobs paler, +22 %); the pads the same hue at full saturation */
 #define YC_COL0 0xE329u   /* #e0664a */
-#define YC_COL1 0xE44Eu   /* #e78b76 */
-#define YC_COLFX 0xD224u   /* #d34524 */
+#define YC_COL1 YC_COL0
+#define YC_COLFX YC_COL0
 #define YC_COLLFO 0xF5B5u   /* #f0b7aa */
 #define YC_PA 0xFF3C18u          /* the synth's pads: a coral (0.6: 0xFF3000 on the LEDs was TAP's red, or nearly) */
 #define YC_VIB_DEF 2             /* VIB ON with no depth kept: LIVEnPERF's COMBO presets' */

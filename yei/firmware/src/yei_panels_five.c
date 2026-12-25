@@ -21,11 +21,11 @@
  *   SEQ      vibrato (LFO > PITCH at least 3), a switch */
 #include "yei_panels_common.h"
 
-/* Yei 0.1.1 colours (P2 LIVEnPERF): one hue per synth, each page a shade of it (pages: the bar colour, +10 % lightness; FX
- * darker, -10 %; the LFO knobs paler, +22 %); the pads the same hue at full saturation */
+/* Yei 0.1.1 colours (P2 LIVEnPERF): one hue per synth, the same tone on every page (JJ, 25-Dec;
+ * the LFO knobs paler, +22 %); the pads the same hue at full saturation */
 #define YF_COL0 0xE66Bu   /* #e3cf5c */
-#define YF_COL1 0xEEF1u   /* #eadc88 */
-#define YF_COLFX 0xDE06u   /* #dcc230 */
+#define YF_COL1 YF_COL0
+#define YF_COLFX YF_COL0
 #define YF_COLLFO 0xF757u   /* #f3ebbc */
 #define YF_PA 0xFFD900u          /* the synth's pads */
 

@@ -21,10 +21,10 @@
 #ifndef YCZ_CURVE
 #define YCZ_CURVE 1              /* the envelope's drawing; 0: none (K6 .. K8 empty) */
 #endif
-/* one hue per synth (P2 LIVEnPERF, as the others): cyan, each page a shade of it */
+/* one hue per synth (P2 LIVEnPERF, as the others): cyan, the same tone on every page */
 #define YZ_COL0 0x6DF7u   /* #6cbebe */
-#define YZ_COL1 0x8E79u   /* #8fcece */
-#define YZ_COLFX 0x4D55u   /* #4cabab */
+#define YZ_COL1 YZ_COL0
+#define YZ_COLFX YZ_COL0
 #define YZ_PA 0x00D2D2u          /* the synth's pads */
 #define YZ_SYN 5u                /* (yei_velo.h) its number there: BEND */
 

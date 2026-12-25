@@ -26,11 +26,11 @@
  *   sensitivities (level and brightness) */
 #include "yei_panels_common.h"
 
-/* one hue per synth: mint green, each page a shade of it (as the others: the bars, lighter, FX darker, the LFO knobs
+/* one hue per synth: mint green, every page the same tone (as the others: the LFO knobs
  * paler) */
 #define YDX_COL0 0x5EB4u    /* #5ed4a1 */
-#define YDX_COL1 0x86F7u    /* #86dfb9 */
-#define YDX_COLFX 0x3651u   /* #36c98a */
+#define YDX_COL1 YDX_COL0
+#define YDX_COLFX YDX_COL0
 #define YDX_COLLFO 0xB77Au  /* #b6ecd5 */
 #define YDX_PA 0x00FFA0u          /* the synth's pads (0.6: 0x50FFB4 on the LEDs was nearly white) */
 #define YDX_CHO_DEF 40
