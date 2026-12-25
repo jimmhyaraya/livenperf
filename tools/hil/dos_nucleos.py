@@ -7,6 +7,8 @@
   dos_nucleos.py --jim-dijo-si --voces 0,auto,2,3,4,5 cuantas voces calcula el segundo nucleo: el mismo acorde con cada
                                                       cantidad, uno tras otro, con bateria. Solo versiones con reparto;
                                                       con --voces 0 a secas, cualquiera
+  dos_nucleos.py --jim-dijo-si --efectos              unos 3 minutos, LnP recien encendida: el J-106 seco antes, justo
+                                                      despues y 20 s despues de un sonido con delay y reverb
   dos_nucleos.py --jim-dijo-si --larga 60             una hora de acordes, cambios de sonido y PLAY al azar (--semilla)
   dos_nucleos.py --jim-dijo-si --graba toma.wav       los mismos acordes siempre, grabados por el audio USB, buscando
                                                       clics y huecos; se compara la toma de una version con la de otra
@@ -164,6 +166,58 @@ def reparte_voces(q, veces, cuantas, bat=True):
     return filas
 
 
+def efectos(q):
+    """el J-106 sin envios (CC 91, 93 y 94 en 0) en 8 y 6 notas. limpio: los efectos sin usar, si recien se encendio;
+    cola: 0,8 s despues de un acorde con los envios al maximo; reposo: 20 s despues. Con la bateria, sus propios envios
+    (GLO > DRUMS) mantienen despiertos los efectos"""
+    filas, ch = [], q.m.q.ch
+    js = [z for z in q.sonidos if z[1][0] == 14]
+    if not js:
+        raise TargetError("no hay sonidos del J-106 (motor 14)")
+
+    def envios(v):
+        q.t.wait(150)                                      # (el sonido recien cargado trae los suyos)
+        for cc in (91, 93, 94):
+            q.t.midi(0xB0 | ch, cc, v)
+
+    def moja():
+        q.carga(js[0][1])
+        envios(127)
+        q.t.wait(300)
+        q.notas(OCHO[:4], 100)
+        q.t.wait(1000)
+        q.notas(OCHO[:4], 0)
+
+    def vuelta(cuando, tocando):
+        for son, x in js:
+            for n in (8, 6):
+                if cuando == "cola":
+                    moja()
+                q.carga(x)
+                envios(0)
+                q.t.wait(800)
+                filas.append({"efectos": cuando, **fila(q, son, OCHO[:n], tocando)})
+    try:
+        for cuando in ("limpio", "cola", "reposo"):
+            if cuando == "reposo":
+                q.t.wait(20000)
+            for tocando in (False, True):
+                if cuando == "limpio" and tocando:         # (la bateria moja los efectos: limpio es solo sin ella)
+                    continue
+                q.play(tocando)
+                vuelta(cuando, tocando)
+            q.play(False)
+    finally:
+        q.carga(js[0][1])                                  # (vuelve a los envios del sonido)
+        q.play(False)
+    for c, b in dict.fromkeys((f["efectos"], f["bateria"]) for f in filas):
+        w = [f for f in filas if (f["efectos"], f["bateria"]) == (c, b)]
+        print("%-6s bateria %d: tardios %d  notas quitadas %d  pico %.1f (max %.1f)  media %.1f" % (
+            c, b, sum(f["late"] for f in w), sum(f["shed"] for f in w), sum(f["pico"] for f in w) / len(w),
+            max(f["pico"] for f in w), sum(f["media"] for f in w) / len(w)))
+    return filas
+
+
 def larga(q, minutos, semilla):
     """hasta el final aunque falle, salvo que el teclado deje de contestar: importa cuantas veces y con que sonido"""
     r, filas, t0, sim = random.Random(semilla), [], time.time(), 0
@@ -257,11 +311,14 @@ def main():
     g.add_argument("--corta", action="store_true")
     g.add_argument("--voces", metavar="0,auto,3")
     g.add_argument("--pon", metavar="N|auto", help="solo deja esa cantidad puesta, para medir con otro guion; no suena")
+    g.add_argument("--efectos", action="store_true")
     g.add_argument("--larga", type=float, metavar="MINUTOS")
     g.add_argument("--graba", metavar="WAV")
     o = a.parse_args()
     if not o.emulador and not o.jim_dijo_si:
         raise SystemExit("va a sonar y cambia el sonido vivo: falta --jim-dijo-si")
+    if o.efectos and o.yei:
+        raise SystemExit("--efectos es solo para LnP")
     t = EmuTarget(o.emulador) if o.emulador else FM1Target(o.port)
     ms = [x if o.yei else int(x) for x in o.motores.split(",") if x]
     q = (YeiEd if o.yei else LnP)(t, o.canal, ms, o.por_motor)
@@ -272,7 +329,7 @@ def main():
     print("%d sonidos; al partir: %s" % (len(q.sonidos), q.lee()), flush=True)
     filas = []
     try:
-        filas = corta(q, o.yei) if o.corta else reparte_voces(q, o.veces, [127 if v == "auto" else int(v) for v in o.voces.split(",")], not o.sin_bateria) if o.voces else larga(q, o.larga, o.semilla) if o.larga else graba(q, o.graba)
+        filas = corta(q, o.yei) if o.corta else efectos(q) if o.efectos else reparte_voces(q, o.veces, [127 if v == "auto" else int(v) for v in o.voces.split(",")], not o.sin_bateria) if o.voces else larga(q, o.larga, o.semilla) if o.larga else graba(q, o.graba)
     finally:
         q.cierra()
     with open(o.salida + ".csv", "w", newline="", encoding="utf-8") as f:
