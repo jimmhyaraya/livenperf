@@ -5,11 +5,11 @@
 // factory unit: an SMK-37 Elite with an older firmware reports itself as a Pro). A model whose package is not
 // enabled in the manifest is never installed here ("with assistance only").
 
-import { Updater, OUR_LOADER, FM1_PORT } from "./fm1ota.js?v=e11e94ed";
-import { checkPackage, modelOf } from "./pkg.js?v=e11e94ed";
-import * as EX from "./examples.js?v=e11e94ed";
-import { Link, CMD, req, parse, bkList, bkRead, bkWrite } from "./proto.js?v=e11e94ed";
-import { FM6 } from "./fm6.js?v=e11e94ed";
+import { Updater, OUR_LOADER, FM1_PORT } from "./fm1ota.js?v=8f58dac1";
+import { checkPackage, modelOf } from "./pkg.js?v=8f58dac1";
+import * as EX from "./examples.js?v=8f58dac1";
+import { Link, CMD, req, parse, bkList, bkRead, bkWrite } from "./proto.js?v=8f58dac1";
+import { FM6 } from "./fm6.js?v=8f58dac1";
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -36,6 +36,8 @@ const T = {
     go: (v, m) => `Install LIVEnPERF ${v} on the ${m}`, goResume: (m) => `Finish the interrupted update (${m})`, installed: "Installed",
     assisted: "Not available here yet: on this model, an install cut off halfway cannot be recovered from the browser. Install it only with assistance (see the manual).",
     soon: "only with assistance",
+    compatT: "Beta firmware: compatibility may break.",
+    compat: "LIVEnPERF and Yei Edition are in beta testing. We are making major changes to the sound engines, and some updates may not keep the sounds, songs or settings you saved with earlier versions. We need this freedom now so that old limits don't hold back future versions. Before you update, back up anything you want to keep, and note that older backups may not load in newer versions. We will clearly announce the first release that guarantees backward compatibility.",
     betaT: "Beta testers wanted: LIVEnPERF is new firmware. Install it, play it, and tell us what you find.",
     xiaoWarn: (m) => `Keep the ${m} connected directly to the computer (no USB hub) until the install finishes. If an install on an SMK-37 is cut off halfway, recovering the keyboard needs the XIAO rescue cable (a Seeed XIAO RP2040, a few dollars): it is recommended to have one.`,
     resumeWarn: (m) => `Keep the ${m} connected directly to the computer (no USB hub) until the install finishes. If it is cut off anyway, switch the keyboard off and on: it comes back in update mode, then press Connect and Install to finish. Last resort, if it does not come back: the XIAO rescue cable.`,
@@ -132,6 +134,8 @@ const T = {
     go: (v, m) => `Instalar LIVEnPERF ${v} en el ${m}`, goResume: (m) => `Terminar la actualización interrumpida (${m})`, installed: "Instalado",
     assisted: "Todavía no disponible aquí: en este modelo, una instalación cortada a medias no se puede recuperar desde el navegador. Instálalo solo con asistencia (ver el manual).",
     soon: "solo con asistencia",
+    compatT: "Firmware en beta: la compatibilidad puede romperse.",
+    compat: "LIVEnPERF y Yei Edition están en pruebas beta. Estamos haciendo cambios importantes en los motores de sonido, y algunas actualizaciones pueden no conservar los sonidos, canciones o ajustes que guardaste con versiones anteriores. Necesitamos esta libertad ahora para que las limitaciones de antes no frenen las versiones futuras. Antes de actualizar, respalda lo que quieras conservar, y ten en cuenta que los respaldos antiguos pueden no cargar en versiones nuevas. Avisaremos claramente cuál es la primera versión que garantiza la compatibilidad hacia atrás.",
     betaT: "Se buscan beta testers: LIVEnPERF es un firmware nuevo. Instálalo, tócalo y cuéntanos lo que encuentres.",
     xiaoWarn: (m) => `Mantén el ${m} conectado directo al computador (sin hub USB) hasta que termine la instalación. Si una instalación en un SMK-37 se corta a medias, recuperar el teclado requiere el cable de rescate XIAO (una Seeed XIAO RP2040, de pocos dólares): se recomienda tener uno.`,
     resumeWarn: (m) => `Mantén el ${m} conectado directo al computador (sin hub USB) hasta que termine la instalación. Si aun así se corta, apaga y enciende el teclado: vuelve en modo de actualización; presiona Conectar e Instalar para terminar. Último recurso, si no vuelve: el cable de rescate XIAO.`,
