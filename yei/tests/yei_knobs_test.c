@@ -34,6 +34,7 @@ static void yrender(uint32_t e, uint32_t pi, const pset_t *ps, float *l, float *
         tr_on[i] = 0;
     mg_q8 = -1;
     memset(organ_mem, 0, sizeof organ_mem);   /* (WHEEL's free-running wheels: the same start) */
+    memset(B3_MEM(t), 0, sizeof(b3_part_t));            /* (.. and J-B3's cabinet: its rotors wander) */
     rng_state = 0x1234567u;
     vage = 0;                                           /* (J-MINI's free-running phases go by it) */
     memset(t->v, 0, sizeof t->v);

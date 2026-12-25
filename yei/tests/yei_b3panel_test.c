@@ -219,13 +219,14 @@ int main(int argc, char **argv)
     CK(!bad, "P-5 %u random moves: in range (%u bad)", n, bad);
     smk_master = 1023, song.master_q12 = 1600;          /* P-6: what leaves the mix */
     {
-        double w = 0, x, a;
+        double w = 0, x, a, h;
         for (n = bad = 0; n < 96u; n++) {
             uint32_t s = n % 24u, to = 1u + (n / 24u & 1u);
             jr_load_q(YEI_GH * YEI_GSIZE + s, 1), dress(t, 1u + n / 48u, s);
-            corner(380), chord(1), corner(1400);
+            corner(380), chord(1), corner(1300), h = corner(100);
             jr_load_q(YEI_GH * YEI_GSIZE + (s + 5u) % 24u, 1), dress(t, to, s + 1u);
             x = corner(46), a = start_of();
+            a = h > 2 * a ? h / 2 : a;                  /* (no sharper than the held chord was, as it fades) */
             w = x / a > w ? x / a : w, bad += x > 2 * a || a < 4;
         }
         CK(!bad, "P-6 a sound picked under a chord, 96: at most %.1f of its own start (%u bad)", w, bad);

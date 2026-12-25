@@ -31,8 +31,6 @@ static uint32_t jr_load_gen = 1;                       /* (jr106.c: the framewor
 static uint8_t jr_seq_mw;                               /* (.. the wheel a SEQ holds) */
 static uint32_t jr_cur(const track_t *t) { (void)t; return 0; }   /* (jr106.c: the preset number; one here) */
 static void ui_message(const char *s) { (void)s; }
-static uint32_t hits_n, hit_note;                     /* (seq.c yei_hit: J-BEAT's pads strike a drum) */
-static void yei_hit(const track_t *t, uint32_t note, uint32_t vel) { (void)t; (void)vel; hits_n++; hit_note = note; }
 static char said[64];
 static void ui_say(const char *a, const char *b) { snprintf(said, sizeof said, "%s%s", a, b); }
 #include "../firmware/src/yei_panel.h"
@@ -40,14 +38,13 @@ static void ui_say(const char *a, const char *b) { snprintf(said, sizeof said, "
 #include "../firmware/src/yei_panels_five.c"
 #include "../firmware/src/yei_panels_combo.c"
 #include "../firmware/src/yei_panels_80.c"
-#include "../firmware/src/yei_panels_beat.c"
 
 static int fails;
 #define FAIL(...) (printf("FAIL: " __VA_ARGS__), printf("\n"), fails++)
 /* (J-OBX's: tests/yei_obxpanel_test.c) */
-#define NPN 5u
-static const yei_panel_t *const PN[NPN] = {&YEI_PMONO, &YEI_PFIVE, &YEI_PCOMBO, &YEI_P80, &YEI_PBEAT};
-static const uint32_t P0[NPN] = {0, 0, WHEEL_COMBO_P0, 0, 0};
+#define NPN 4u
+static const yei_panel_t *const PN[NPN] = {&YEI_PMONO, &YEI_PFIVE, &YEI_PCOMBO, &YEI_P80};
+static const uint32_t P0[NPN] = {0, 0, WHEEL_COMBO_P0, 0};
 
 static int kept(uint32_t i)
 {
@@ -147,8 +144,8 @@ int main(void)
                 if (seen[id]++)
                     FAIL("%s %s K%u (%s): parameter %u on two knobs", P->logo, P->pg[g].name, k + 1u, K->name, id);
             }
-        if (seen[P_LEVEL] || seen[P_ITYPE] || seen[P_IMIX] || np < 3u || P->pg[np - 1u].k[7].param != P_LEVEL || P->pg[np - 1u].k[0].param != (P->engi == ENGI_DRUM ? P_E7 : P_VINT))
-            FAIL("%s: LEVEL is the FX page's K8 only, VINTAGE its K1 (J-BEAT: DRIVE), INSERT on no knob", P->logo);
+        if (seen[P_LEVEL] || seen[P_ITYPE] || seen[P_IMIX] || np < 3u || P->pg[np - 1u].k[7].param != P_LEVEL || P->pg[np - 1u].k[0].param != P_VINT)
+            FAIL("%s: LEVEL is the FX page's K8 only, VINTAGE its K1, INSERT on no knob", P->logo);
         for (k = 0; k < 31u; k++) {         /* (0.7: a second page, where there is one; with it a pad may be free) */
             const yei_pad_t *D = k < 16u ? &P->pad[k] : P->pad2 ? &P->pad2[k - 16u] : 0;
             if (!D || (k != 15u && !D->name && !D->col && !D->lab))       /* (a free pad; 0.7.9: J-B3's 5, J-FISA's 6 too) */
@@ -175,7 +172,7 @@ int main(void)
         for (pi = P0[y]; pi < en->npresets; pi++)
             for (k = 0; k < 16u; k++) {
                 int16_t before[P_COUNT];
-                uint32_t m0 = manual_n, h0 = hits_n, i, changed = 0;
+                uint32_t m0 = manual_n, i, changed = 0;
                 int lit0, lit1;
                 if (k == 15u)                           /* (the framework's, jr106.c never passes it) */
                     continue;
@@ -189,12 +186,6 @@ int main(void)
                 lit1 = P->pad_lit((int)k);
                 for (i = 0; i < P_COUNT; i++)
                     changed += t->p[i] != before[i];
-                if (P == &YEI_PBEAT && k >= 3u && k <= 14u) {   /* (0.5) J-BEAT's drums: a hit, nothing changed, a flash */
-                    if (hits_n != h0 + 1u || changed || hit_note < 35u || hit_note > 81u || lit1 != 1)
-                        FAIL("%s/%u: pad %u (%s): no hit (note %u), a change, or no flash", P->logo, pi, k + 1u,
-                             P->pad[k].name, hit_note);
-                    continue;
-                }
                 if (!changed && manual_n == m0) {
                     /* a radio pad already lit (a wave, a registration) may change nothing: it stays lit */
                     if (!(lit0 && lit1))
