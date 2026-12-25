@@ -176,11 +176,11 @@ static inline int32_t pro_track(const int16_t *p, int32_t d)
     return !k ? 0 : k == 2u ? (d * 4786) >> 8 : (64 * d) >> 4;   /* (14.02 steps an octave) */
 }
 
-/* mulq16 for a k under 2^16 (these): one 64-bit product, not two and their sum; the same result */
 #ifndef JE_HOT
 #define JE_HOT                                  /* the host's: where a voice's loop goes (fast memory) .. */
 #define JE_FAR(f) f                             /* .. and a call from there to a function that stays in the flash */
 #endif
+/* mulq16 for a k under 2^16 (these): one 64-bit product, not two and their sum; the same result */
 static inline __attribute__((always_inline)) int32_t pro_mul(int32_t a, uint32_t k) { return (int32_t)(((int64_t)a * (int32_t)k) >> 16); }
 
 /* one TPT one-pole stage (LIVEnPERF 1.1's ladder) */
@@ -347,8 +347,8 @@ static inline int32_t pro_saw(uint32_t ph, uint32_t inc)
     return ph + inc < inc + inc ? s - blep(ph, inc) : s;
 }
 /* the pulse, W wide: two saws (the same to the last bit). Its plain part stays in the loop and the samples beside an edge,
- * a few in a hundred, go out of it: a call at every sample cost the instrument 3 % of its time, both edges' divides
- * inside every loop are 1.4 KB more of code to fetch */
+ * a few in a hundred, go out of it: a whole pulse in one function was a call at every sample on the instrument (0.9.0: Elec
+ * Piano's peak up 6 points), and both edges inside every loop are 1.4 KB more of code to fetch */
 static JE_HOT int32_t pro_edge(uint32_t ph, uint32_t inc, uint32_t p2)
 {
     return blep(p2, inc) - blep(ph, inc);
