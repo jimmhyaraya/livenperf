@@ -66,6 +66,8 @@ import os  # noqa: E402
 
 
 def no_fit(*a):
+    if not a:
+        return (b"", table(ref + 142), "", "")
     raise SystemExit("overflow")
 
 
@@ -77,7 +79,7 @@ def pinned(rel, env):
     build.build_app, build.LNP_REL, build.BOARD = no_fit, rel, "smk37"
     plain = (b"", table(ref + 142), "", "")
     try:
-        return build.pin_app(plain) is plain
+        return build.pin_app(plain) == plain
     except SystemExit:
         return None
     finally:
@@ -128,6 +130,35 @@ check((build.pin_sym(out[1], "mix_block")[0] - ref) % 4096 == 0 and build.pin_sy
 out, calls = sim(6, want - 22)
 check((build.pin_sym(out[1], "mix_block")[0] - ref) % 4096 == 0, f"fillings of 6 bytes for 22: mix_block at its place {calls}")
 check(build.pin_sym(out[1], "mix_part_run")[1] == want - 22 and len(calls) <= 7, f"and no filling kept {calls}")
+
+
+
+# (DevOps 2026-12-25, the 2.6.3's FM-1 and Elite) calls that grow with the place: some bytes are never landed on
+def jumpy(move):
+    calls = []
+
+    def fake(pad=0, fill=0, front=None):
+        calls.append(pad)
+        return (b"%d" % pad, f"02000120         .text\t\t 00000000 _start\n0200a000 l     F .text\t\t {want:08x} mix_part_run\n"
+                             f"{ref - 542 + move(pad):08x} l     F .text\t\t 00002b4a mix_block\n", "", "")
+    keep_build, keep_rel, keep_board = build.build_app, build.LNP_REL, build.BOARD
+    build.build_app, build.LNP_REL, build.BOARD = fake, 27, "smk37"
+    try:
+        out = build.pin_app(fake())
+    except SystemExit:
+        return None, calls
+    finally:
+        build.build_app, build.LNP_REL, build.BOARD = keep_build, keep_rel, keep_board
+    check(out[0] == b"%d" % calls[-1], "the build given back is the last one built (felucca.elf)")
+    return (build.pin_sym(out[1], "mix_block")[0] - ref + 2048) % 4096 - 2048, calls
+
+
+off, calls = jumpy(lambda p: p if p < 540 else p + 2 if p >= 542 else p - 2)
+check(off == -2 or off == 2, f"never landed on: the nearest, 2 bytes away {off} {calls}")
+off, calls = jumpy(lambda p: p + (4 if p == 542 else -4 if p == 538 else 2 if p == 540 else 0))
+check(off == 0, f"landed on by a neighbour: found {off} {calls}")
+off, calls = jumpy(lambda p: p - 10 if p <= 542 else p + 10)
+check(off is None, f"far from it whatever the bytes: a release stops {off} {calls}")
 
 print("lnp_pin:", "FAILED" if fails else "ok")
 sys.exit(1 if fails else 0)
