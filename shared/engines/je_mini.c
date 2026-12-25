@@ -227,7 +227,8 @@ static void mini_part(int32_t *b, uint32_t n, uint32_t w, uint32_t ph, uint32_t 
     }
 }
 /* mini_render's four stages for a sample x of theirs, then the volume; out */
-#define MINI_POLE(st) (vv = mulq16(x - st, g), x = vv + st, st = x + vv)
+#define MINI_MUL(a, k) ((int32_t)(((int64_t)(a) * (int32_t)(k)) >> 16))   /* (CPU) mulq16 as one product */
+#define MINI_POLE(st) (vv = MINI_MUL(x - st, g), x = vv + st, st = x + vv)
 #define MINI_STAGES() do { \
         MINI_POLE(s1); \
         MINI_POLE(s2); \
@@ -302,14 +303,14 @@ static void mini_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
         if (!kq)                                                       /* LIVEnPERF (CPU): EMPH at 0, no feedback: S not worked out */
             for (; i < end; i++) {
                 int32_t x = softclip((mix[i] * drv) >> 12), vv;
-                x = softclip(mulq16(x * 8, a1) >> 3) * 128;
+                x = softclip(MINI_MUL(x * 8, a1) >> 3) * 128;
                 MINI_STAGES();
             }
         for (; i < end; i++) {
             int32_t s = softclip((mix[i] * drv) >> 12), x, vv;               /* the mixer, driven */
-            x = s4 + mulq16(s3 + mulq16(s2 + mulq16(s1, g), g), g);
-            x -= mulq16(x, g);                                               /* S */
-            x = softclip(mulq16(s * 8 - (mulq16(x, (uint32_t)kq) >> 1), a1) >> 3) * 128;
+            x = s4 + MINI_MUL(s3 + MINI_MUL(s2 + MINI_MUL(s1, g), g), g);
+            x -= MINI_MUL(x, g);                                               /* S */
+            x = softclip(MINI_MUL(s * 8 - (MINI_MUL(x, (uint32_t)kq) >> 1), a1) >> 3) * 128;
             MINI_STAGES();
         }
     }
