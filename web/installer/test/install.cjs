@@ -90,6 +90,7 @@ function fakeMidi(cfg) {
       })());
     }
     rx(d) {
+      if (this.gear) { if (window.__units[0].writes) this.late = (this.late || 0) + 1; return; }   // (other gear: what it is asked once the write began)
       if (d[1] === 0x7D && d[2] === 0x46 && d[3] === 0x4C) {
         this.edFrames = (this.edFrames || 0) + 1;
         if (this.editor && !this.identity.startsWith("ota-")) this.mock().then((m) => m.send(Uint8Array.from(d)));
@@ -339,6 +340,16 @@ async function exampleFiles() {
     await finish(page);
     const u = await page.evaluate(() => window.__units[0]);
     ok(NEW("fm1").test(await text(page, "#result")) && u.bad === 0 && u.writes === 1, "resumed: written and back with the new FM-1 identity");
+    await ctx.close();
+  }
+  for (const [u, loader, run] of [[ELITE, "Odd-7 Update", "Odd-7"], [ELITE, "FMini-1 Update", "FMini-1"], [FM1, "Odd-7", "Odd-7"]]) {   /* (DevOps, an Elite on a Mac mini) macOS gives it another device's name: found by its answer, other gear not asked */
+    const { page, ctx } = await open("all", [{ ...u, identity: u === FM1 ? "FM-1_909" : "SMK-37 Elite_016", name: u === FM1 ? "FM-1" : "SMK-37 Elite", loaderName: loader, runName: run }, { gear: true, identity: "", name: "Other gear" }]);
+    await connect(page);
+    await pick(page, u === FM1 ? "fm1" : "elite");
+    if (await page.isVisible("#ack")) await page.check("#ack");
+    await page.click("#go"); await finish(page);
+    const [m, g] = await page.evaluate(() => window.__units);
+    ok(NEW(u === FM1 ? "fm1" : "elite").test(await text(page, "#result")) && m.bad === 0 && m.writes === 1 && !g.late, `back under the port name '${run}': installed, other gear not asked`, (await text(page, "#result")).slice(0, 80) + " " + (g.late || 0));
     await ctx.close();
   }
   for (const [u, loader, stock] of [[FM1, "ota-FM-1_567232", "FM-1_015"], [PRO, "ota-SMK-37 Pro_900", "SMK-37 Pro_016"], [ELITE, "ota-SMK-37 Elite_900", "SMK-37 Elite_016"]]) {
