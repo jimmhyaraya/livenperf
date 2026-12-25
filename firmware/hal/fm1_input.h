@@ -229,12 +229,26 @@ static void fm1__key(uint32_t id, uint32_t closed)
     }
 }
 
+static struct { uint32_t t0, ta, tb, cur, lit, a, b; } fm1__pu;   /* the pulse: its start, the layers' ends and rows, the lines now */
+static void fm1__pulse(void)                       /* the lines as they must be now */
+{
+    uint32_t d = fm1_ticks() - fm1__pu.t0, on = (d < fm1__pu.ta ? fm1__pu.a : 0u) | (d < fm1__pu.tb ? fm1__pu.b : 0u);
+    if (on || d < fm1__pu.ta || d < fm1__pu.tb)
+        on |= fm1__pu.lit;
+    if (on != fm1__pu.cur) {
+        fm1__led_lines(on);
+        fm1__pu.cur = on;
+    }
+}
 static void fm1__keys(uint32_t p)                  /* the keys of column p, just read */
 {
     uint32_t r, raw = fm1_in.raw[p];
-    for (r = 1; r < 5u; r++)
+    for (r = 1; r < 5u; r++) {
         if (FM1_KEYMAP[r][p] >= 0)
             fm1__key((uint32_t)FM1_KEYMAP[r][p], (raw >> r) & 1u);
+        if (fm1__pu.cur)
+            fm1__pulse();
+    }
 }
 
 static void fm1__frame(void);
@@ -313,39 +327,39 @@ static void fm1__frame(void)
     fm1_in.frames++;
 }
 
-/* one column per call, from a timer ISR (see top). The dim pulses of column p ride on the shift of
- * column n: the lines go lit | glow | backlight of p, each layer ends when its time is up (TIMER4,
- * checked after every bit), and the latch comes with the lines dark. */
+/* one column per call, from a timer ISR (see top). The dim pulses of column p ride on the work of the tick, the shift of
+ * column n and the keys of column p (LIVEnPERF, after felucca-bsp 7b1d4cb: they came after it, the pulse waited out
+ * first): the lines go lit | glow | backlight of p, each layer ends when its time is up (TIMER4, looked at after every
+ * bit and every key), and the latch comes with the lines dark. */
 static uint8_t fm1__tick_col;
 static void fm1_input_tick(void)
 {
     uint32_t p = fm1__tick_col, n = p + 1u == FM1_NCOL ? 0u : p + 1u, i;
     uint32_t w = 0xFFFFu ^ (1u << n) ^ (n < 2u ? 1u << (11u + n) : 0u);
     uint32_t lit = fm1_led[p], a = fm1_led_dim[p] & ~lit, b = fm1_led_bg[p] & ~lit & ~a;
-    uint32_t ta = a ? FM1__NS_T(FM1_GLOW_NS) : 0u, tb = b ? FM1__NS_T(fm1_led_bg_ns) : 0u;
-    uint32_t tmax = ta > tb ? ta : tb;
     fm1__led_lines(0);
     fm1_in.raw[p] = (uint8_t)fm1__rows();          /* column p has been latched one tick (the lines dark) */
-    if (tmax) {
-        uint32_t t0 = fm1_ticks(), cur = lit | a | (tb ? b : 0u), on, d;
-        fm1__led_lines(cur);                       /* (the 595 still drives column p) */
-        for (i = fm1__sr_from(w); i < 16u || cur; i++) {   /* the shift; then wait if the pulse is longer */
-            if (i < 16u)
-                fm1__sr_bit(w, i);
-            d = fm1_ticks() - t0;
-            on = d < tmax ? lit | (d < ta ? a : 0u) | (d < tb ? b : 0u) : 0u;
-            if (on != cur) {
-                fm1__led_lines(on);
-                cur = on;
-            }
-        }
-        fm1__sr_latch();                           /* column n, the lines dark */
-    } else {
-        fm1__sr_word(w);
+    fm1__pu.ta = a ? FM1__NS_T(FM1_GLOW_NS) : 0u;
+    fm1__pu.tb = b ? FM1__NS_T(fm1_led_bg_ns) : 0u;
+    fm1__pu.a = a;
+    fm1__pu.b = b;
+    fm1__pu.lit = lit;
+    fm1__pu.cur = fm1__pu.ta | fm1__pu.tb ? lit | a | (fm1__pu.tb ? b : 0u) : 0u;
+    if (fm1__pu.cur) {
+        fm1__pu.t0 = fm1_ticks();
+        fm1__led_lines(fm1__pu.cur);               /* (the 595 still drives column p) */
     }
+    for (i = fm1__sr_from(w); i < 16u; i++) {
+        fm1__sr_bit(w, i);
+        if (fm1__pu.cur)
+            fm1__pulse();
+    }
+    fm1__keys(p);                                  /* its keys now: no wait for the frame's end */
+    while (fm1__pu.cur)                            /* (a pulse longer than the work) */
+        fm1__pulse();
+    fm1__sr_latch();                               /* column n, the lines dark */
     fm1__led_lines(fm1_led[n]);
     fm1__tick_col = (uint8_t)n;
-    fm1__keys(p);                                  /* its keys now: no wait for the frame's end */
     if (n == 0u)
         fm1__frame();
 }
