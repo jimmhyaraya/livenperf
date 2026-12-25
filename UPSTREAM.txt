@@ -914,3 +914,4 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
 
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.
+  firmware/src/cpu1.h LNP_PROF (a measuring build's counters, off: nothing compiled): fx.c mix_block, mix_units, mix_drums; main.c fm1_timer5_irq and the loop; audio.c; lnp_stats.c (after STATS' values); tools/build.py; release.yml measure Z = 9.

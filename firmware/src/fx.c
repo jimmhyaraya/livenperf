@@ -1249,7 +1249,11 @@ static void mix_drums(uint32_t n, mixacc_t *mx)
     } else {
         slicer_drums(mx->l, mx->r, mx->sr, mx->sd, n);   /* drums_render, through the SLICER when on */
     }
-    click_render(mx->l, mx->r, n);                        /* the metronome: its own voice (drums.c), any kit, any mute */
+    {
+        PF_T(pf_c);
+        click_render(mx->l, mx->r, n);                    /* the metronome: its own voice (drums.c), any kit, any mute */
+        PF_ADD(PF_CLICK, pf_c);
+    }
 }
 
 /* the units of mask into the set mx, in their order. LIVEnPERF 2.3 (audit of 2.2's ramps, L2): while a part renders,
@@ -1261,8 +1265,11 @@ static void mix_units(uint32_t mask, uint32_t n, mixacc_t *mx, int32_t *scratch)
     for (k = 0; k < NPART; k++)
         if (mask & (1u << k))
             mix_part(&trk[k], n, mx, scratch);
-    if (mask & U_DRUMS)
+    if (mask & U_DRUMS) {
+        PF_T(pf_d);                                     /* (with the metronome's; on whichever core has the drums) */
         mix_drums(n, mx);
+        PF_ADD(PF_DRUMS, pf_d);
+    }
 }
 
 /* the load figures: core 1's time in its job and core 0's time waiting for it, in ticks over a half (cpu1.h
@@ -1597,7 +1604,10 @@ static void mix_block(int32_t *out, uint32_t n)
         thr_rev = lnp_thr(thr_rev, q & 1u);             /* (LIVEnPERF: to SPACE's floor when let go; lnp_core.h) */
         thr_dly = lnp_thr(thr_dly, q & 2u);
     }
+    PF_T(pf_b);                                         /* (LIVEnPERF, LNP_PROF: cpu1.h) */
+    PF_T(pf_e);
     events_block(n);
+    PF_ADD(PF_EVENTS, pf_e);
     duck_block(n * (uint32_t)song.g[G_BPM]);
     c1 = cpu1_on() ? units_split() : 0;                 /* core 1's units this block */
     if (c1) {
@@ -1606,11 +1616,16 @@ static void mix_block(int32_t *out, uint32_t n)
         if (!cpu1_run(cpu1_units_job, c1 | n << 8))
             c1 = 0;
     }
-    mix_units(U_ALL & ~c1, n, &acc[0], part_buf[0]);    /* this core's units, meanwhile */
+    {
+        PF_T(pf_u);
+        mix_units(U_ALL & ~c1, n, &acc[0], part_buf[0]);    /* this core's units, meanwhile */
+        PF_ADD(PF_UNITS0, pf_u);
+    }
     if (c1) {
         uint32_t w0 = cpu1_ticks();
         int late = cpu1_wait();
         cpu1_wait_ticks += cpu1_ticks() - w0;
+        PF_VAL(PF_WAIT, cpu1_ticks() - w0);
         if (late) {                                     /* core 1 did not finish in time: held from now on (cpu1.h);
                                                          * its units here, once (what it half did is this block's glitch) */
             for (i = 0; i < n; i++)
@@ -1628,16 +1643,27 @@ static void mix_block(int32_t *out, uint32_t n)
     if (LNP_TEXTURE)                                    /* (LIVEnPERF: off, not for the stage; its host tests set it) */
         texture_mix(mix_l, mix_r, n);                   /* GLO > TEXTURE (2.6): the bed, dry; after both cores' units
                                                          * (what it adds does not depend on them: the same sum) */
+    PF_T(pf_x);
     punch_freeze_feed(acc[0].sr, mix_l, mix_r, n);     /* punch-in FREEZE: the whole dry mix into the held reverb */
     fx_buses(acc[0].sc, acc[0].sd, acc[0].sr, wet_l, wet_r, n);
+    PF_ADD(PF_BUSES, pf_x);
     for (i = 0; i < n; i++) {
         /* LIVEnPERF 2.6 (QA, OVF-01): 36 times full scale at most: DUST's drive (x 7144 / 4) and the MASTER's gain stay in
          * 32 bits (J-CZ1's WIRE KEYS, 8 notes at 127 on 2 or 3 parts at LEVEL 127, went to 52); the output clips long before */
         mix_l[i] = clamp(mix_l[i] + wet_l[i], -1190000, 1190000);
         mix_r[i] = clamp(mix_r[i] + wet_r[i], -1190000, 1190000);
     }
-    dust_process(mix_l, mix_r, n);
-    punch_process(mix_l, mix_r, n);
+    {
+        PF_T(pf_d);
+        dust_process(mix_l, mix_r, n);
+        PF_ADD(PF_DUST, pf_d);
+    }
+    {
+        PF_T(pf_p);
+        punch_process(mix_l, mix_r, n);
+        PF_ADD(PF_PUNCH, pf_p);
+    }
+    PF_T(pf_t);                                         /* (the rest: the master's filter, level, limiter, the output) */
     djf_process(mix_l, mix_r, n);
     for (i = 0; i < n; i++)                             /* (LIVEnPERF 2.6, Auditor: the MASTER's x 4096 in 32 bits) */
         mix_l[i] = clamp(mix_l[i], -2000000, 2000000), mix_r[i] = clamp(mix_r[i], -2000000, 2000000);
@@ -1704,4 +1730,6 @@ static void mix_block(int32_t *out, uint32_t n)
             }
         }
     }
+    PF_ADD(PF_TAIL, pf_t);
+    PF_ADD(PF_BLOCK, pf_b);
 }
