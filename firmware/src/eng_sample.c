@@ -43,18 +43,13 @@ static uint32_t pow2_q16(int32_t d16)
 #define SMP_USER_SLOTS 4
 #define SMP_USER_SIZE 0x14000u
 #if BOARD_SMK37
-/* SMK-37 Pro (LIVEnPERF, DevOps' map): USR1 in the former stock USR2 0xD6000..0xE9FFF (FL_SMP); (1.4, Jim 2026-12-13)
- * USR2 0xEB000..0xFDFFF, 76 KiB (FL_SMP2); USR3..4 have no flash (their offset a dummy no flash window accepts) */
-#define LNP_SMP_SLOTS 2u
+/* SMK-37 Pro (LIVEnPERF, DevOps' map): one user slot, USR1, in the former stock USR2 0xD6000..0xE9FFF (FL_SMP); USR2..4
+ * have no flash (their offset a dummy no flash window accepts) */
+#define LNP_SMP_SLOTS 1u
 #define SMP_USER_BASE 0xD6000u
-#define SMP_USER2_BASE 0xEB000u
-#define SMP_USER_OFF(k) ((k) == 0u ? SMP_USER_BASE : (k) == 1u ? SMP_USER2_BASE : 0xEA000u)
-#define SMP_USER_CRC 1                              /* (1.4) the data's CRC at boot too: a return to stock rewrites part of
-                                                     * USR2 (its stock USR resources) and the stock mapping USRFLASH (USR1) */
-static uint32_t st_crc32(const void *p, uint32_t n);   /* storage.c */
+#define SMP_USER_OFF(k) ((k) < LNP_SMP_SLOTS ? SMP_USER_BASE : 0xEA000u)
 #include "../hal/fm1_flash_map.h"   /* (FL_SMP: macros only) */
-_Static_assert(SMP_USER_BASE == FL_SMP_LO && SMP_USER_BASE + SMP_USER_SIZE == FL_SMP_HI, "SMK: USR1 is FL_SMP");
-_Static_assert(SMP_USER2_BASE == FL_SMP2_LO && SMP_USER2_BASE + SMP_USER_SIZE - 0x1000u == FL_SMP2_HI, "SMK: USR2 is FL_SMP2");
+_Static_assert(SMP_USER_BASE == FL_SMP_LO && SMP_USER_BASE + SMP_USER_SIZE == FL_SMP_HI, "SMK: the user slot is FL_SMP");
 #else
 #define LNP_SMP_SLOTS 3u                            /* LIVEnPERF: USR1..USR3 (USR4: the songs, lnp_song.c) */
 #define SMP_USER_BASE 0xA0000u                      /* USR1..USR3: 0xA0000..0xDBFFF */
@@ -62,8 +57,7 @@ _Static_assert(SMP_USER2_BASE == FL_SMP2_LO && SMP_USER2_BASE + SMP_USER_SIZE - 
 #define SMP_USER_OFF(k) ((k) < 3u ? SMP_USER_BASE + (k) * SMP_USER_SIZE : SMP_USER4_BASE)
 #endif
 /* (LIVEnPERF 0.9: USR3's last sector, 0xDB000, the pattern bank's copy B on the FM-1, storage.c OBJ_PATS: USR3 76 KiB) */
-/* (LIVEnPERF 1.4) the SMK-37's USR2 76 KiB too (FL_SMP2: 0xFE000 unused, DevOps) */
-#define SMP_USER_LEN(k) ((k) == (BOARD_SMK37 ? 1u : 2u) ? SMP_USER_SIZE - 0x1000u : SMP_USER_SIZE)
+#define SMP_USER_LEN(k) (!BOARD_SMK37 && (k) == 2u ? SMP_USER_SIZE - 0x1000u : SMP_USER_SIZE)
 #define SMP_USER_DATA 512u
 #define SMP_USER_MAGIC 0x504D5346u                  /* "FSMP" */
 #define SMP_NALL (SMP_NSETS + SMP_USER_SLOTS)
@@ -76,11 +70,7 @@ typedef struct {
     smp_zone_t zone[16];
 } smp_user_hdr_t;                                   /* 32 + 16 x 28 = 480 B, data at +512 */
 static smp_zone_t usr_zone[SMP_USER_SLOTS][16];     /* RAM copy, off rebased onto SMP_DATA */
-/* (LIVEnPERF 1.1) the zones' audio read through smp_mem, a pointer the compiler cannot see through: SMP_DATA is 4 B now,
- * and an index past a known array's end is undefined, so a compiler may drop the read (clang did, in the emulator) */
-static const uint8_t *volatile smp_mem = SMP_DATA;
 static uint8_t usr_nz[SMP_USER_SLOTS];
-static char usr_nm[SMP_USER_SLOTS][8];              /* LIVEnPERF 1.1: each valid slot's name (smp_res) */
 static const char *const SMP_ALL_NAMES[SMP_NALL] = {SMP_SET_NAMES_INIT, "USR1", "USR2", "USR3", "USR4"};
 
 #ifndef SMP_USER_XIP                                /* host tests: a RAM image of the slots */
@@ -88,7 +78,7 @@ static const char *const SMP_ALL_NAMES[SMP_NALL] = {SMP_SET_NAMES_INIT, "USR1", 
 #endif
 static const uint8_t *smp_user_xip(uint32_t k) { return SMP_USER_XIP(k); }
 #if FELUCCA_SLICE
-UI_SMALL static void slc_user_scan(uint32_t k, int valid);   /* eng_slice.c: SLICE's slice table of the slot */
+static void slc_user_scan(uint32_t k, int valid);   /* eng_slice.c: SLICE's slice table of the slot */
 #else
 #define slc_user_scan(k, valid) ((void)0)
 #endif
@@ -102,7 +92,7 @@ static int smp_zone_ok(const smp_zone_t *z, uint32_t data_len)
     return z->off <= data_len && z->n <= 2u * SMP_USER_SIZE && z->off + (z->n + 1u) / 2u <= data_len &&
            z->idx <= 88u && z->rate && z->rate <= 4u << 16 && z->ls <= z->le && z->le < z->n && z->lo <= z->hi;
 }
-UI_SMALL static void smp_user_scan(uint32_t k)
+static void smp_user_scan(uint32_t k)
 {
     const smp_user_hdr_t *h = (const smp_user_hdr_t *)smp_user_xip(k);
     static smp_zone_t zs[16];
@@ -115,10 +105,6 @@ UI_SMALL static void smp_user_scan(uint32_t k)
     if (h->magic != SMP_USER_MAGIC || h->version != 1 || !h->nz || h->nz > 16u ||
         h->data_len > SMP_USER_LEN(k) - SMP_USER_DATA)   /* (LIVEnPERF 0.9: SMP_USER_LEN) */
         return;
-#ifdef SMP_USER_CRC
-    if (st_crc32(smp_user_xip(k) + SMP_USER_DATA, h->data_len) != h->crc)
-        return;                                     /* (LIVEnPERF 1.4, SMK) the audio is not what was uploaded */
-#endif
     base = (uint32_t)(uintptr_t)(smp_user_xip(k) + SMP_USER_DATA) - (uint32_t)(uintptr_t)SMP_DATA;
     for (i = 0; i < h->nz; i++) {                   /* checked in a copy: a voice still playing the slot */
         zs[i] = h->zone[i];                         /* never reads a zone that is not valid */
@@ -127,8 +113,6 @@ UI_SMALL static void smp_user_scan(uint32_t k)
         zs[i].off += base;
     }
     fm1_irq_off();
-    for (i = 0; i < 8u; i++)
-        usr_nm[k][i] = h->name[i];
     for (i = 0; i < h->nz; i++)
         usr_zone[k][i] = zs[i];
     usr_nz[k] = h->nz;
@@ -136,37 +120,17 @@ UI_SMALL static void smp_user_scan(uint32_t k)
     slc_user_scan(k, 1);
 }
 
-/* LIVEnPERF 1.1 (Jim 2026-12-11): the factory sets' audio is out of the program. A set (SET 0..SMP_NSETS - 1, its index
- * kept: songs and presets keep theirs) plays from the user slot that holds its example (docs/samples/examples, written by
- * the installer or the editor), found by its name; si -> the slot's SET index, or SMP_NALL: not installed */
-static uint32_t smp_res(uint32_t si)
-{
-    uint32_t k, j;
-    si %= SMP_NALL;
-    if (si >= SMP_NSETS)
-        return si;
-    for (k = 0; k < LNP_SMP_SLOTS; k++) {
-        const char *n = SMP_SET_NAMES[si];          /* (8 characters, 0-padded) */
-        for (j = 0; usr_nz[k] && j < 8u && usr_nm[k][j] == *n; j++)
-            n += *n != 0;
-        if (j == 8u)
-            return SMP_NSETS + k;
-    }
-    return SMP_NALL;
-}
-static const smp_zone_t SMP_ZNONE;                  /* (no zone: n 0, silent) */
-
-/* zone index in a voice: 0x8000 | slot << 5 | zone, else none (LIVEnPERF 1.1: no built-in zones) */
+/* zone index in a voice: < 0x8000 built-in, else 0x8000 | slot << 5 | zone */
 static inline const smp_zone_t *smp_zone(uint32_t zi)
 {
-    return zi < 0x8000u ? &SMP_ZNONE : &usr_zone[(zi >> 5) & 3u][zi & 31u];
+    return zi < 0x8000u ? &SMP_ZONES[zi] : &usr_zone[(zi >> 5) & 3u][zi & 31u];
 }
 
 /* voice: ph[0] position (samples), ph[1] fraction Q16, s[0] predictor, s[1] step
  * index, s[2] previous sample, s[3] current sample, s[4] zone, s[5] (UNISON) output samples before it starts */
 static inline int32_t sample_next(const smp_zone_t *z, voice_t *v, int loop)
 {
-    uint32_t pos = v->ph[0], b = smp_mem[z->off + (pos >> 1)];
+    uint32_t pos = v->ph[0], b = SMP_DATA[z->off + (pos >> 1)];
     uint32_t code = (pos & 1u) ? (b >> 4) : (b & 15u);
     int32_t step = IMA_STEP[(uint32_t)v->s[1] <= 88u ? v->s[1] : 88], vd = step >> 3;
     if (code & 4u)
@@ -189,9 +153,13 @@ static inline int32_t sample_next(const smp_zone_t *z, voice_t *v, int loop)
 
 static void sample_note_on(track_t *t, voice_t *v)
 {
-    uint32_t si = smp_res((uint32_t)t->p[P_E0]), i, zi = 0xFFFFu;   /* (LIVEnPERF 1.1: a set from its slot) */
-    if (si >= SMP_NALL) {
-        v->s[4] = 0;                                /* not installed: silent */
+    uint32_t si = (uint32_t)t->p[P_E0] % SMP_NALL, i, zi = 0xFFFFu;
+    if (si < SMP_NSETS) {
+        const smp_set_t *set = &SMP_SETS[si];
+        for (i = 0; i < set->nz; i++)
+            if (v->note >= SMP_ZONES[set->z0 + i].lo && v->note <= SMP_ZONES[set->z0 + i].hi)
+                zi = set->z0 + i;
+        v->s[4] = (int32_t)(zi == 0xFFFFu ? set->z0 : zi);
     } else {                                        /* user slot: silent if empty */
         uint32_t k = si - SMP_NSETS;
         for (i = 0; i < usr_nz[k]; i++)
@@ -207,14 +175,8 @@ static void sample_note_on(track_t *t, voice_t *v)
     v->s[5] = 0;                 /* (after Clipper 1.2) no start delay (UNISON: sample_spread) */
     v->s[6] = zi == 0xFFFFu;     /* 1 = sample ended (one-shot); a kit key with no sound stays silent */
     v->s[7] = 0;                 /* lo-pass state */
-    v->ph[2] = 0;                /* (1.1) the zone's low-pass above its rate (SMP_AAK) */
 }
 
-/* (LIVEnPERF 1.1, Jim 2026-12-11: antialiasing) played above its rate (r source samples an output one, r > 1) a zone is
- * low-passed before the interpolator takes every r-th sample: two one-poles at 0.35 / r of the source rate (15.4 kHz of
- * the output; Q15, 1 - e^-2pi fc) by r in quarter steps (stepq >> 14: 4 = r 1 .. 32 = r 8); r <= 1: none (the sound as
- * before). A tone folding back from above Nyquist 8 .. 12 dB lower. State: ph[2], both poles as int16 */
-static const int16_t SMP_AAK[29] = {29134, 27126, 25204, 23442, 21856, 20438, 19172, 18040, 17025, 16111, 15287, 14539, 13858, 13237, 12667, 12143, 11660, 11214, 10799, 10414, 10055, 9720, 9406, 9111, 8834, 8573, 8328, 8095, 7876};
 #ifndef SMP_STEP_MAX
 #define SMP_STEP_MAX (8u << 16)   /* decodes an output sample at most (a 44.1 kHz zone 3 octaves up: 8, the cost bound as before) */
 #endif
@@ -229,9 +191,8 @@ static void sample_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
                                                          * source samples an output sample if that is more (a 16 kHz
                                                          * set, one zone: its pitch went flat 3 octaves over its root) */
     int32_t bits = p[P_E2], lp = 4000 + ((clamp((p[P_E4] << 8) + m->cutoff, 0, 127 << 8) * 28767) >> 15);
-    int32_t drv = p[P_E6], sh = bits / 10, aak, af = (int16_t)v->ph[2], ag = (int16_t)(v->ph[2] >> 16);
+    int32_t drv = p[P_E6], sh = bits / 10;
     vmod_t m0;
-    pe_rmp_t rd;                                      /* LIVEnPERF 2.2: DRV moved, a ramp (was a step) */
     if (stepq > (lim > SMP_STEP_MAX ? lim : SMP_STEP_MAX))
         stepq = lim > SMP_STEP_MAX ? lim : SMP_STEP_MAX;
     if (v->s[6] || !z->n) {
@@ -252,11 +213,8 @@ static void sample_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
         out += i;
         n -= i;
     }
-    pe_rmp(&rd, pe_was(t, P_E6), drv);
-    drv |= pe_was(t, P_E6);
-    aak = stepq >> 14 > 4u ? SMP_AAK[stepq >> 14 < 32u ? (stepq >> 14) - 4u : 28u] : 0;
     if (v->ph[0] == 0 && v->ph[1] == 0 && v->s[3] == 0)
-        v->s[3] = af = ag = sample_next(z, v, p[P_E3]);   /* prime the interpolator */
+        v->s[3] = sample_next(z, v, p[P_E3]);         /* prime the interpolator */
     for (i = 0; i < n; i++) {
         int32_t s;
         frac += stepq;
@@ -269,26 +227,18 @@ static void sample_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
                 break;
             }
             v->s[3] = sample_next(z, v, p[P_E3]);
-            if (aak) {                                /* (1.1) above its rate: low-passed first, two poles */
-                af = af + mulq15(v->s[3] - af, aak);
-                ag = ag + mulq15(af - ag, aak);
-                v->s[3] = ag;
-            } else {
-                af = ag = v->s[3];
-            }
         }
         s = v->s[2] + (((v->s[3] - v->s[2]) * (int32_t)(frac >> 1)) >> 15);
         if (sh)                                       /* BITS: 0 = clean, up to 12 bits removed */
             s = (s >> sh) << sh;
         if (drv)
-            s = softclip(s + (((s >> 2) * (pe_rmp_next(&rd) * 150)) >> 11));   /* = s * drv * 600 / 32768, no overflow */
+            s = softclip(s + (((s >> 2) * (drv * 150)) >> 11));   /* = s * drv * 600 / 32768, no overflow */
         v->s[7] += mulq15(s - v->s[7], lp);           /* gentle tone control (CUT) */
         out[i] += mulq15(mulq15(v->s[7], amp_at(m, i)), VOICE_FS) << 1;
         if (v->s[6])
             break;
     }
     v->ph[1] = frac;
-    v->ph[2] = (uint32_t)(uint16_t)af | (uint32_t)ag << 16;   /* (both within a sample's int16) */
 }
 
 
