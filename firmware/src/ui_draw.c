@@ -966,7 +966,7 @@ UI_SMALL static void draw_foot(void)
         return;
     ui.foot_sig = sig;
     cv_begin(240, H_FOOT, C_BLACK);
-    {
+    if (!lnp_foot_groups(pg)) {                       /* LIVEnPERF 2.7: editing, row 1 is the groups of pages */
         uint32_t i;
         for (i = 0; i < 16u; i++) {                   /* row 1: the cursor's bank as 16 thin bars */
             uint32_t si = ui.bank * 16u + i;

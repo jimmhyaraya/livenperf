@@ -7,7 +7,8 @@
  *   2. the shift and PRESETS (EN_SELECT, K3): the drums' level (G_DRLVL and the drum track's), the tempo as it was;
  *      muted: still muted
  *   3. PRESETS without the shift chooses the presets; each keeps what was turned while Show is on that bank
- *   4. Show left: every place's level, MIX's kept rows and the drums' as Show found them; another bank and back: as saved
+ *   4. Show left: every place's level, MIX's kept rows and the drums' as Show found them; another bank and back while
+ *      Show is on: as turned (2.7, Jim 2026-12-25)
  *   5. HOME's list open: the value changes and is said ("PRESET VOL 62", 23 letters at most)
  *   6. the screen: the bar and the saved value's mark over rows 120..174 for 1.5 s, then those rows as before and
  *      "VOL nn" on the engine's line (amber) and the drums' row (red) while it is not the saved one
@@ -174,29 +175,46 @@ int main(void)
          lnp_play_place(p0); frames(3);
          CHECK(plv() == a0[p0], "Show left, the first preset chosen: %d, was %d", plv(), a0[p0]));
 
-    /* 4. another bank and back: as saved */
-    FORK(uint32_t k0, p0; int32_t a0[LNP_SNDS + 1], a1[LNP_SNDS + 1];
+    /* 4. another bank and back, still in Show: as turned (2.7, Jim 2026-12-25, UX definicion-de-controles 2: until Show is
+     * left; 2.7's first builds: as saved). Show left: both banks as saved, nothing written */
+    FORK(uint32_t k0, k1, p0, p1; int32_t a0[LNP_SNDS + 1], a1[LNP_SNDS + 1], b1[LNP_SNDS + 1]; uint32_t e0, w0;
          all_lv(a0);
-         show(); k0 = lnp_cur, p0 = lnp_place;
+         show(); k0 = lnp_cur, p0 = lnp_place; e0 = fl_erases, w0 = fl_progs;
          vknob(VP, -7); vknob(VD, -9);
-         sknob(SND, 1); vknob(VP, -2); sknob(SND, -1);
+         sknob(SND, 1); p1 = lnp_place; vknob(VP, -2); sknob(SND, -1);
          press(lnp_at(lnp_cur, lnp_spos) ? (BOARD_SMK37 ? B_GLO : B_EDIT) : (BOARD_SMK37 ? B_EDIT : B_GLO)); frames(5);
          CHECK(lnp_cur != k0, "SHOW: the bank did not change");
-         all_lv(a1);
+         k1 = lnp_cur;
+         all_lv(b1);
          vknob(VP, -3); vknob(VD, 3);
-         CHECK(plv() == a1[lnp_place] - 3 && song.g[G_DRLVL] == clamp(a1[LNP_SNDS] + 3, 0, 127),
-               "SHOW, the next bank: the preset %d (was %d), the drums %d (were %d)", plv(), a1[lnp_place], song.g[G_DRLVL],
-               a1[LNP_SNDS]);
+         CHECK(plv() == b1[lnp_place] - 3 && song.g[G_DRLVL] == clamp(b1[LNP_SNDS] + 3, 0, 127),
+               "SHOW, the next bank: the preset %d (was %d), the drums %d (were %d)", plv(), b1[lnp_place], song.g[G_DRLVL],
+               b1[LNP_SNDS]);
          lnp_load_now(k0); frames(5);
          all_lv(a1);
-         for (i = 0; i <= LNP_SNDS; i++)
-             CHECK(a1[i] == a0[i], "SHOW, the bank loaded again: place %u's level %d, saved %d", (unsigned)i, a1[i], a0[i]);
-         vknob(VP, -1);
+         for (i = 0; i <= LNP_SNDS; i++) {
+             int32_t w = i == p0 ? a0[i] - 7 : i == p1 ? a0[i] - 2 : i == LNP_SNDS ? a0[i] - 9 : a0[i];
+             CHECK(a1[i] == clamp(w, 0, 127), "SHOW, back in the first bank: place %u's level %d, turned to %d (saved %d)",
+                   (unsigned)i, a1[i], w, a0[i]);
+         }
+         lnp_play_place(p1); frames(3);
+         CHECK(plv() == a0[p1] - 2, "SHOW, back in the first bank, its second preset chosen: %d, turned to %d", plv(), a0[p1] - 2);
+         lnp_load_now(k1); frames(5);
+         CHECK(song.g[G_DRLVL] == clamp(b1[LNP_SNDS] + 3, 0, 127), "SHOW, the second bank again: the drums %d, turned to %d",
+               song.g[G_DRLVL], b1[LNP_SNDS] + 3);
+         CHECK(fl_erases == e0 && fl_progs == w0, "SHOW's volumes over two banks wrote the flash");
          lnp_show_exit(); frames(5);
          all_lv(a1);
          for (i = 0; i <= LNP_SNDS; i++)
-             CHECK(a1[i] == a0[i], "Show left after two banks: place %u's level %d, saved %d", (unsigned)i, a1[i], a0[i]);
-         (void)p0);
+             CHECK(a1[i] == b1[i], "Show left in the second bank: place %u's level %d, saved %d", (unsigned)i, a1[i], b1[i]);
+         CHECK(!lnp_unsaved(), "Show left after two banks: NOT SAVED");
+         lnp_load_now(k0); frames(5);
+         all_lv(a1);
+         for (i = 0; i <= LNP_SNDS; i++)
+             CHECK(a1[i] == a0[i], "Show left, the first bank: place %u's level %d, saved %d", (unsigned)i, a1[i], a0[i]);
+         show(); all_lv(a1);
+         for (i = 0; i <= LNP_SNDS; i++)
+             CHECK(a1[i] == a0[i], "Show again: place %u's level %d, saved %d: nothing of the last Show", (unsigned)i, a1[i], a0[i]));
 
     /* 1. a layer: both the same steps */
     FORK(uint32_t a = lnp_place_of(0), b = lnp_place_of(1), ta, tb; int32_t la, lb;

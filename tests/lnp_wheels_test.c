@@ -7,6 +7,7 @@
  *     the shift for one action (the drums' and the preset's volume), over by itself
  *   5 the fourth wheel off STAGE: the intensity of what is seen, its first detent only shown
  *   6 a knob turned with SAVE down: no save
+ *   7 the footer's first row while editing: the groups of pages, this one lit; LAYER: K4 the chosen preset's volume
  * The FM-1's roles: EN_PRESET the banks' wheel (K2), EN_SELECT the presets' (K3), EN_ALGO the fourth (K4).
  *   cc -O1 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -Itests -o lnp_wheels_test tests/lnp_wheels_test.c -lm */
 #define LNP_ATUN 1
@@ -276,6 +277,56 @@ static void t_k4_row(void)                               /* the first sound's en
     if (id != LNP_K4_LFO)
         k4_one("EDIT's first row", id, id == P_LEVEL ? -1 : 1);
 }
+/* 7 the footer's first row: the groups, this page's lit (amber), further right group by group; the drums' two */
+static int strip_x(void)                                 /* the lit box's left edge, -1: none */
+{
+    int32_t x, y, n, best = -1;
+    ui.msg_t = 0, ui.force = 1, frames(2);
+    for (x = 0; x < 240 && best < 0; x++) {
+        for (y = 203, n = 0; y < 216; y++)
+            n += screen[y * 240 + x] == C_AMB || screen[y * 240 + x] == swap16(C_AMB);
+        if (n >= 12)
+            best = x;
+    }
+    return best;
+}
+static void t_strip(void)
+{
+    static const uint8_t B[6] = {B_EDIT, B_ENV, B_LFO, B_FX, B_ARP, B_SCL};
+    static const char *const N[6] = {"EDIT", "ENV", "LFO", "FX", "ARP", "SEL"};
+    int32_t i, x, last = -1, d0, d1;
+    for (i = 0; i < 6; i++) {
+        press(B[i]), frames(3);
+        x = strip_x();
+        CHECK(x > last, "%s: its group lit at x %d, the one before at %d", N[i], x, last);
+        CHECK(lnp_foot_groups(cur_page()), "%s: no row of groups", N[i]);
+        last = x;
+    }
+    press(B_EDIT), frames(3), x = strip_x();
+    knob(K2, 1);
+    if (cur_page()->fam == FAM_EDIT)
+        CHECK(strip_x() == x, "EDIT's second page: the same group lit");
+    press(B_GLO), frames(3);
+    CHECK(!lnp_foot_groups(cur_page()), "GLO: a row of groups");
+    press(B_HOME), frames(3);
+    lnp_open_graph(GR_LSND), frames(3);
+    CHECK(!lnp_foot_groups(cur_page()), "BANK PRESETS: a row of groups");
+    lnp_stage = 1, ui.home = 0, frames(3);
+    press(B_SEQ), frames(300);
+    d0 = strip_x();
+    CHECK(d0 >= 0 && lnp_foot_groups(cur_page()), "the drums' pages: their group lit (%d)", d0);
+    knob(K2, 1), knob(K2, 1), knob(K2, 1), knob(K2, 1);
+    CHECK(lnp_drum_fx(), "the drums' FX not reached");
+    d1 = strip_x();
+    CHECK(d1 > d0, "the drums' FX: the second group lit (%d, the first %d)", d1, d0);
+}
+static void t_layer(void)                                /* LAYER: the chosen preset's volume */
+{
+    lnp_open_graph(GR_LSCNL), frames(3);
+    CHECK(cur_page()->graph == GR_LSCNL, "no LAYER page");
+    TSEL->p[P_LEVEL] = 90;
+    k4_one("LAYER", P_LEVEL, -1);
+}
 static void t_save(void)
 {
     char said[48] = "";
@@ -325,6 +376,8 @@ int main(void)
     FORK(t_show());
     FORK(t_k4());
     FORK(t_k4_row());
+    FORK(t_strip());
+    FORK(t_layer());
     FORK(t_save());
     printf("the wheels: %s\n", fails ? "FAILED" : "ok");
     return fails != 0;

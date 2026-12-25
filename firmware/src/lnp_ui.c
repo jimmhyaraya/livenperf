@@ -220,6 +220,31 @@ UI_SMALL static int lnp_edit_step(int32_t s)
     page_entered();
     return 1;
 }
+/* (2.7, Jim 2026-12-25, UX definicion-de-controles 4) the footer's first row while editing: the groups of the sequence by
+ * their buttons' names (the SMK-37's own, lnp_bname), the one this page is of lit: where one is among 22 to 27 pages.
+ * The drums: their pages and their FX. 1: drawn (ui_draw.c draw_foot draws the pattern's 16 bars otherwise) */
+UI_SMALL static int lnp_foot_groups(const page_t *pg)
+{
+    static const uint8_t PB[6] = {B_EDIT, B_ENV, B_LFO, B_FX, B_ARP, B_SCL}, DB[2] = {B_SEQ, B_FX};
+    uint32_t i, dfx = (uint32_t)lnp_drum_fx(), dr = dfx || on_drum_page() || pg->graph == GR_LGRV || lnp_kin(), nn = dr ? 2u : 6u;
+    int32_t w = 0, gp, sx;
+    if (LNP_SEQ_UI || ui.home || lnp_stage || ui.menu || (!dr && (!lnp_seq_fam(pg->fam) || pg->scope == SC_STEP)))
+        return 0;
+    for (i = 0; i < nn; i++)
+        w += text_w(&FONT_S, lnp_bname(dr ? DB[i] : PB[i])) + 4;
+    gp = dr ? 6 : clamp((240 - w) / 5, 0, 10);
+    sx = dr ? 2 : clamp((240 - w - gp * 5) / 2, 0, 240);
+    for (i = 0; i < nn; i++) {
+        const char *b = lnp_bname(dr ? DB[i] : PB[i]);
+        int32_t bw = text_w(&FONT_S, b) + 4;
+        uint32_t on = dr ? i == dfx : LNP_SEQF[i] == pg->fam;
+        if (on)
+            cv_rect(sx, 0, bw, 15, C_AMB);
+        cv_text(sx + 2, 0, &FONT_S, b, on ? C_BLACK : C_GRAY);
+        sx += bw + gp;
+    }
+    return 1;
+}
 /* page_step: a step within a level of the SAVE pages; TRACKS is MIX, the song's level's last page, after NAME */
 UI_SMALL static int lnp_page_step(int32_t s)
 {
@@ -1685,6 +1710,8 @@ UI_SMALL static uint32_t lnp_k4_target(void)             /* a value of the selec
     uint32_t id = pg->id[0], i, e = TSEL->eng_req % NENGINES;
     if (on_drum_page() || pg->graph == GR_LGRV || pg->graph == GR_LSCN2)
         return LNP_K4_DRUMS;                             /* (GROOVE GRID KIT DRUM, the bank's DRUMS) */
+    if (!ui.home && !ui.menu && pg->graph == GR_LSCNL && !lnp_parts_on && !is_drum(TSEL))
+        return P_LEVEL;                                  /* (UX: LAYER, the chosen preset's volume) */
     if (ui.home || ui.menu || !lnp_seq_fam(pg->fam) || pg->scope == SC_STEP)
         return LNP_K4_NONE;
     if (pg->graph == GR_SLCR)

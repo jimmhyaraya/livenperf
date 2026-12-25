@@ -351,20 +351,37 @@ UI_SMALL static int32_t lnp_vol_get(uint32_t dr, int32_t *sv)   /* the level now
     *sv = lnp_vol_sv[n];
     return (int32_t)lnp_mix_val(n, &pan);
 }
+/* (2.7, Jim 2026-12-25, UX definicion-de-controles 2: what Show's volumes were turned lasts until Show is left, another
+ * bank or not) each bank's steps from its saved levels, while Show is on: given again when the bank comes back */
+static int8_t lnp_vol_d[LNP_SONGS + 1u][LNP_SNDS + 1u];
+static uint8_t lnp_vol_any;                              /* some bank has a step kept */
+UI_SMALL static void lnp_vol_put(uint32_t n, int32_t v, uint32_t keep);
 UI_SMALL static void lnp_vol_sync(void)                  /* every pass in Show: a bank just loaded, Show just entered */
 {
-    uint32_t n;
+    uint32_t n, c = lnp_cur;
     int32_t pan;
-    if (lnp_cur == LNP_NONE || lnp_vol_k == lnp_cur + 1u)
+    if (c == LNP_NONE)
         return;
+    if (lnp_vol_k == c + 1u) {                           /* (the knob's, a fader's: whoever moved it) */
+        if (c <= LNP_SONGS)
+            for (n = 0; n <= LNP_SNDS; n++)
+                if ((lnp_vol_d[c][n] = (int8_t)clamp((int32_t)lnp_mix_val(n, &pan) - lnp_vol_sv[n], -127, 127)) != 0)
+                    lnp_vol_any = 1;
+        return;
+    }
     for (n = 0; n <= LNP_SNDS; n++)
         lnp_vol_sv[n] = (int8_t)lnp_mix_val(n, &pan);
-    lnp_vol_k = (uint8_t)(lnp_cur + 1u);
+    lnp_vol_k = (uint8_t)(c + 1u);
     lnp_vol_t = 0;
+    if (lnp_vol_any && c <= LNP_SONGS)
+        for (n = 0; n <= LNP_SNDS; n++)
+            if (lnp_vol_d[c][n])
+                lnp_vol_put(n, clamp(lnp_vol_sv[n] + lnp_vol_d[c][n], 0, 127), 1);
 }
-UI_SMALL static void lnp_vol_put(uint32_t n, int32_t v)  /* place n's level where it is: its player, MIX's kept row */
+/* place n's level where it is: its player, MIX's kept row; keep: on no player, a row is kept for it (as lnp_snd_on) */
+UI_SMALL static void lnp_vol_put(uint32_t n, int32_t v, uint32_t keep)
 {
-    uint32_t t;
+    uint32_t t, on = 0;
     if (n >= LNP_SNDS) {
         song.g[G_DRLVL] = TDRUM->p[P_LEVEL] = (int16_t)v;
         lnp_drlink();
@@ -372,7 +389,16 @@ UI_SMALL static void lnp_vol_put(uint32_t n, int32_t v)  /* place n's level wher
     }
     for (t = 0; t < NPART; t++)
         if (lnp_tsnd[t] == n)
-            trk[t].p[P_LEVEL] = (int16_t)v;
+            trk[t].p[P_LEVEL] = (int16_t)v, on = 1;
+    if (keep && !on && !(lnp_mix_k == lnp_cur + 1u && ((lnp_mix_has >> n) & 1u))) {
+        int32_t pan;
+        (void)lnp_mix_val(n, &pan);
+        if (lnp_mix_k != lnp_cur + 1u)
+            lnp_mix_k = (uint8_t)(lnp_cur + 1u), lnp_mix_has = 0, lnp_mix_mom = 0;
+        lnp_mix_pn[n] = (int8_t)clamp(pan, -64, 63);
+        lnp_mix_has |= (uint16_t)(1u << n);
+        lnp_mix_mom &= ~(3u << (2u * n));
+    }
     if (lnp_mix_k == lnp_cur + 1u && ((lnp_mix_has >> n) & 1u))
         lnp_mix_lv[n] = (int8_t)v;
 }
@@ -381,8 +407,11 @@ UI_SMALL static void lnp_vol_back(void)                  /* Show ends: every lev
     uint32_t n;
     if (lnp_cur != LNP_NONE && lnp_vol_k == lnp_cur + 1u)
         for (n = 0; n <= LNP_SNDS; n++)
-            lnp_vol_put(n, lnp_vol_sv[n]);
+            lnp_vol_put(n, lnp_vol_sv[n], 0);
     lnp_vol_k = 0, lnp_vol_t = 0;
+    if (lnp_vol_any)
+        memset(lnp_vol_d, 0, sizeof lnp_vol_d);
+    lnp_vol_any = 0;
 }
 UI_SMALL static void lnp_vol_view(uint32_t dr)
 {
@@ -404,9 +433,9 @@ UI_SMALL static int lnp_vol_knob(uint32_t dr, int32_t d) /* 0: no preset to turn
         d = clamp(d, -(v < lv ? v : lv), 127 - (v > lv ? v : lv));
     }
     nv = clamp(v + d, 0, 127);
-    lnp_vol_put(dr ? LNP_SNDS : lnp_place, nv);
+    lnp_vol_put(dr ? LNP_SNDS : lnp_place, nv, 0);
     if (l != LNP_NONE)
-        lnp_vol_put(l, clamp(lv + nv - v, 0, 127));
+        lnp_vol_put(l, clamp(lv + nv - v, 0, 127), 0);
 #if LNP_FADERS
     lnp_fader_free(dr);
 #endif
