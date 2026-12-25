@@ -19,7 +19,7 @@
  * the argument and the job's number, written before the job) matches; the jobs it finished stay in a
  * register (Melodee's, keremimo/melodee#21: a stale function read as the next job fails the check).
  * Anything else it counts (mb.bad) and leaves, and core 0 holds it at the first one (fm1_cpu1_wait):
- * one core from then on. The mailbox keeps each core's writes on cache lines of their own
+ * one core from then on, until power-off (fm1_c1_bar: a reset does not start it again). The mailbox keeps each core's writes on cache lines of their own
  * (Jangada's layout).
  *
  * Flash: the waiting loop is in RAM (.c1_text), so an idle core 1 never fetches from the flash;
@@ -52,7 +52,13 @@ static fm1_c1_mb_t fm1_c1_mb __attribute__((aligned(64)));
 volatile uint32_t fm1_c1_trace;                 /* breadcrumbs (fm1_cpu1.S, fm1_c1_main) */
 static uint8_t fm1_c1_on;                       /* started and answering: core 0 may hand it work */
 #define FM1_C1_CHECK(fn, arg, job) ((uint32_t)(uintptr_t)(fn) ^ (arg) ^ (job) * 0x9E3779B1u)
-static uint8_t fm1_c1_gave_up;                  /* 1 = it read a wrong job, 2 = it did not finish one */
+static uint8_t fm1_c1_gave_up;                  /* 1 = it read a wrong job, 2 = it did not finish one, 3 = barred */
+/* one core until power-off (after Melodee 1.0.2, as LIVEnPERF 2.8.3): set when core 1 is given up or core 0 crashes
+ * beside it (main.c fm1_fault); .noinit survives a warm reset, power-off clears it. Not static: see fm1_crash
+ * (fm1_irq.h) */
+#define FM1_C1_BAR_MAGIC 0x43314241u            /* "C1BA" */
+struct { uint32_t magic, barred; } fm1_c1_bar __attribute__((section(".noinit.c1bar")));   /* (app.ld: after the others) */
+static void fm1_cpu1_bar(void) { fm1_c1_bar.magic = FM1_C1_BAR_MAGIC; fm1_c1_bar.barred = 1; }
 static uint32_t fm1_c1_wait_max;                /* the longest wait for a job, TIMER4 ticks (24 / us) */
 static uint8_t fm1_c1_marked;                   /* its stack was marked (fm1_cpu1_start): fm1_cpu1_stack_used 0 before */
 
@@ -118,6 +124,10 @@ static int fm1_cpu1_start(void)
     if (fm1_c1_on)
         return 0;
     fm1_cpu1_hold();
+    if (fm1_c1_bar.magic == FM1_C1_BAR_MAGIC && fm1_c1_bar.barred == 1u) {
+        fm1_c1_gave_up = 3;
+        return -1;
+    }
     for (i = 0; i < FM1_C1_STACK_WORDS; i++)
         _c1_ustack[i] = FM1_C1_MARK;
     fm1_c1_marked = 1;
@@ -171,6 +181,7 @@ static inline int fm1_cpu1_wait(void)
         FM1_C1_SYNC();
         if (fm1_c1_mb.bad) {                    /* a unit that cannot run it: one core */
             fm1_cpu1_hold();
+            fm1_cpu1_bar();
             fm1_c1_gave_up = 1;
             return -1;
         }
@@ -182,6 +193,7 @@ static inline int fm1_cpu1_wait(void)
         if (FM1_C1_T4 - t0 > 24000u * 4u) {     /* 4 ms (as Jangada): past any block's work, a half is 2.9 ms
                                                  * (it faulted, or stalled): one glitch, then one core */
             fm1_cpu1_hold();
+            fm1_cpu1_bar();
             fm1_c1_gave_up = 2;
             return -1;
         }

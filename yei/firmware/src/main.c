@@ -260,7 +260,7 @@ static void boot_leds(void)
 
 #if FELUCCA_CPU2 && YEI
 /* the second core's test at power-on (after LIVEnPERF's cpu1.c, SLOOP's dualcore branch): 64 steps of an LCG, run
- * from the flash as the render will; a wrong or late answer holds it: one core, as ever */
+ * from the flash as the render will; a wrong or late answer holds it: one core until power-off (fm1_c1_bar) */
 static volatile uint32_t c1_test_out;
 static uint8_t c1_test_bad;                             /* (console) */
 static uint32_t c1_lcg(uint32_t x)
@@ -277,7 +277,11 @@ static void c1_selftest(void)
         return;
     c1_test_out = 0;
     if (!fm1_cpu1_run(c1_test_job, 20261224u) || fm1_cpu1_wait() != 0 || c1_test_out != c1_lcg(20261224u)) {
-        fm1_cpu1_hold();
+        if (!fm1_c1_gave_up) {                          /* (in time, but wrong: fm1_cpu1_wait did not see it) */
+            fm1_cpu1_hold();
+            fm1_cpu1_bar();
+            fm1_c1_gave_up = 1;
+        }
         c1_test_bad = 1;
     }
 }
@@ -286,7 +290,7 @@ static void fm1_main(void)
 {
     uint32_t ms;
 #if FELUCCA_CPU2
-    uint8_t c1_told = 0;                                /* 2ND CORE MISREAD shown (and ON cleared) */
+    uint8_t c1_told = 0;                                /* 2ND CORE MISREAD shown (and, not the Yei, ON cleared) */
 #endif
     persist_boot();
 #if FELUCCA_OTA
@@ -375,13 +379,16 @@ static void fm1_main(void)
             bootguard.failed = 0;
         }
 #if FELUCCA_CPU2
-        if (*(volatile uint8_t *)&fm1_c1_gave_up && !c1_told) {   /* (the ISR's) */
+        uint32_t c1_why = *(volatile uint8_t *)&fm1_c1_gave_up;   /* (the ISR's) */
+        if (c1_why && c1_why != 3u && !c1_told) {       /* (3: barred since an earlier start, which said it) */
             c1_told = 1;                                /* (once: ON set again afterwards stays, for the next power-on) */
+#if !YEI                                                /* (the Yei has no 2ND CORE row: nothing to clear or save) */
             if (ui_prefs2 & (PREF_CPU2_ON >> 16)) {
                 ui_prefs2 &= (uint8_t)~(PREF_CPU2_ON >> 16);   /* core 1 misread or stopped answering on this FM-1: one
                                                          * core from now on (MENU > 2ND CORE ON tries again) */
                 settings_later();
             }
+#endif
             ui_message("2ND CORE MISREAD: OFF");     /* (ui.msg: 23 characters at most) */
         }
 #endif

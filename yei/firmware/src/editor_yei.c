@@ -239,9 +239,10 @@ static int ed_yei_handle(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 1 = h
         for (k = 0; k < 5u; k++)
             ed_yei_b14(v[k] > 16383u ? 16383u : v[k]);
 #if FELUCCA_CPU2                                           /* .. and, two cores: 1 the second core answers, why not (0, 1 a
-                                                            * wrong job, 2 a late one), then 2 bytes each: its longest
-                                                            * block in us, this core's longest wait for it in us, blocks
-                                                            * shared (the low 14 bits), times its voices were given up */
+                                                            * wrong job, 2 a late one, 3 barred until power-off), then 2
+                                                            * bytes each: its longest block in us, this core's longest
+                                                            * wait for it in us, blocks shared (the low 14 bits), times
+                                                            * its voices were given up */
         ed_b(fm1_c1_on != 0);
         ed_b(fm1_c1_gave_up & 127u);
         ed_yei_b14(c1v_job_max / 24u > 16383u ? 16383u : c1v_job_max / 24u);
