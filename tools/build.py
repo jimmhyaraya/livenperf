@@ -529,7 +529,9 @@ def main():
         print("build: the flash is full: building again with the boot logo as text (FELUCCA_LOGO_TEXT=1, 4.6 KB less)")
         os.environ["FELUCCA_LOGO_TEXT"] = "1"
         img, syms, dis, rt = build_app()
-    if os.environ.get("LNP_PIN") in ("1", "2"):     # (2: the J-106's renders at their places too)
+    # (2.7, measured on the Pro and the Elite 2026-12-25: with LNP_PIN=1 the 2.7 sheds what the 2.6.2 does and the
+    # passage's F3 sounds; without, more notes are shed; 2 is worse) every build pins the mixing; LNP_PIN=0: as it falls
+    if os.environ.get("LNP_PIN", "1") in ("1", "2"):   # (2: the J-106's renders at their places too)
         img, syms, dis, rt = pin_app((img, syms, dis, rt), os.environ.get("LNP_PIN") == "2")
     errors, notes = check(img, syms, dis, rt)
     hal_err = mmio_check()
