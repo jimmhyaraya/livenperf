@@ -12,6 +12,7 @@
 #include "yei_render.c"
 static int cfails;
 #define CK(c, ...) do { int ok_ = !!(c); printf("yei b3panel: "); printf(__VA_ARGS__); printf(" %s\n", ok_ ? "ok" : "FAIL"); cfails += !ok_; } while (0)
+static uint16_t px(int32_t k) { uint16_t v = host_screen[k]; return (uint16_t)(v >> 8 | v << 8); }
 static uint32_t R = 12345;
 static uint32_t rnd(uint32_t n) { R = R * 1664525u + 1013904223u; return (R >> 8) % n; }
 static void kturn(uint32_t k, int32_t s) { fm1_ms += 200; jr_turn(k, s); jr_glide_run(); }
@@ -131,6 +132,16 @@ int main(int argc, char **argv)
             }
         }
     jr_view = 2, jr_view_t = 50, ydraw(), yshot("jb3_faders");
+    for (k = 0; k < 9u; k++) {                          /* (the handle where the fader is, from the bottom to the top) */
+        int32_t x = (int32_t)(k * 127u + 4u) / 8, y;
+        load(0);
+        jr_fseed(0, (uint32_t)jr_adsr(t, 0));
+        jr_fader(0, (uint32_t)jr_adsr(t, 0));
+        jr_fader(0, (uint32_t)x);
+        jr_view = 2, jr_view_t = 50, ydraw();
+        y = JR_HEAD_H + JR_BAND_H + JR_BAR_Y + (127 - jr_adsr(t, 0)) * (JR_BAR_H - 18) / 127 + 6;
+        bad += px(y * 240 + 34) != JR_AMBER || (k && px((JR_HEAD_H + JR_BAND_H + JR_BAR_Y + JR_BAR_H - 12) * 240 + 34) == JR_AMBER);
+    }
     CK(!bad && !strcmp(jr_fbn(), "BARS"), "P-4 the faders: BARS, taken over at the sound's, 0 .. 8 (%u bad)", bad);
     for (n = bad = 0; n < 4000u; n++) {                 /* P-5 */
         if (n % 40u == 0u)

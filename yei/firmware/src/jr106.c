@@ -2805,10 +2805,11 @@ static void jr_center_env(void)
         cv_text_r(230, 3, &AF_M, jr_val, JR_AMBER, JR_BLACK);
         return;
     }
-    if (jr_pn()->fbank) {                               /* drawbars: each as far out as it is, down, 0 .. 8 */
+    if (jr_pn()->fbank) {                               /* drawbars: each as its fader stands, up is more, 0 .. 8 */
         for (k = 0; k < 4; k++) {
-            int32_t cx = 34 + k * 58, h = JR_BAR_B - 8, a = 2 + pv[k] * (h - 14) / 127, b = 2 + fv[k] * (h - 14) / 127, c = (jr_caught >> k) & 1u;
-            cv_rect(cx - 3, 2, 6, h, JR_TRACK);
+            int32_t cx = 34 + k * 58, h = JR_BAR_H - 6, c = (jr_caught >> k) & 1u;
+            int32_t a = JR_BAR_Y + (127 - pv[k]) * (h - 12) / 127, b = JR_BAR_Y + (127 - fv[k]) * (h - 12) / 127;
+            cv_rect(cx - 3, JR_BAR_Y, 6, h, JR_TRACK);
             if (!c)
                 cv_rrect(cx - 13, b, 26, 12, 3, JR_GRAY, JR_BLACK);
             cv_rrect(cx - 13, a, 26, 12, 3, c ? JR_AMBER : JR_WHITE, JR_BLACK);
