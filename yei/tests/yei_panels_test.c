@@ -30,6 +30,7 @@ static uint8_t ypn_which;                              /* (jr106.c: SEQ 0, a pad
 static uint32_t jr_load_gen = 1;                       /* (jr106.c: the framework's loads) */
 static uint8_t jr_seq_mw;                               /* (.. the wheel a SEQ holds) */
 static uint32_t jr_cur(const track_t *t) { (void)t; return 0; }   /* (jr106.c: the preset number; one here) */
+static void jr_fmt10(char *b, int32_t v, int32_t lo, int32_t hi) { sprintf(b, "%.1f", (v - lo) * 10.0 / (hi - lo)); }
 static void ui_message(const char *s) { (void)s; }
 static char said[64];
 static void ui_say(const char *a, const char *b) { snprintf(said, sizeof said, "%s%s", a, b); }
@@ -62,7 +63,8 @@ static void load(track_t *t, uint32_t e, uint32_t pi)
 }
 static const param_desc_t *desc_of(uint32_t e, uint32_t id)
 {
-    return id >= P_E0 && id < P_COUNT ? &ENGINES[e]->edit[id - P_E0] : &TP[id];
+
+    return param_desc_of(e, id);
 }
 static int in_range(const track_t *t, uint32_t e, const char *what)
 {
@@ -125,7 +127,7 @@ int main(void)
                 } else if (id >= YEI_K_VOLUME && id <= YEI_K_TUNE) {
                     if (id != YEI_K_TUNE)
                         FAIL("%s %s K%u: an FX-page control off the FX page", P->logo, P->pg[g].name, k + 1u);
-                } else if (id >= YEI_K_OWN && id < YEI_K_OWN + 16u) {   /* (0.7) the panel's own: it shows and turns them */
+                } else if (id >= YEI_K_OWN0 && id < YEI_K_OWN + 16u) {   /* (0.7) the panel's own: it shows and turns them */
                     char b[24];
                     if (!P->kshow || !P->kturn || P->kshow(t, id, b) < 0)
                         FAIL("%s %s K%u: its own knob, not shown or turned", P->logo, P->pg[g].name, k + 1u);
@@ -188,7 +190,7 @@ int main(void)
                     changed += t->p[i] != before[i];
                 if (!changed && manual_n == m0) {
                     /* a radio pad already lit (a wave, a registration) may change nothing: it stays lit */
-                    if (!(lit0 && lit1))
+                    if (lit0 == lit1 && !lit0)          /* (J-C80's Ch II: what the knobs edit, no value; its light says it) */
                         FAIL("%s/%u %s: pad %u (%s) did nothing", P->logo, pi, en->presets[pi].name, k + 1u, P->pad[k].name);
                 }
                 if (changed && k != 1u && lit0 == lit1 && !(lit0 && lit1))

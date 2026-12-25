@@ -110,6 +110,9 @@ typedef struct yei_panel {
      *         sets them, kshow P_ATK .. P_REL says them); drawn as four bars pulled out, not as a curve */
     const char *fbank;
     const char *fname[4];
+    /* phead   (J-C80) what the PADS pages' line says instead of the last knob: a left, b right (24 each); 1 the right
+     *         is the one the pads edit */
+    int  (*phead)(char *a, char *b);
 } yei_panel_t;
 extern const yei_panel_t YEI_P106, YEI_PMONO, YEI_PFIVE, YEI_PCOMBO, YEI_P80, YEI_PCZ, YEI_PB3, YEI_PJ8, YEI_PDX7, YEI_POBX;   /* yei_panels_*.c */
 const yei_panel_t *yei_panel_for(uint8_t engi);   /* 0 = not a Yei synth */

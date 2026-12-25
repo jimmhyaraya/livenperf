@@ -1947,6 +1947,12 @@ static __attribute__((noinline)) void part_fade(int32_t *b, uint32_t n, uint32_t
         b[i] = mulq16(b[i], g += (uint32_t)d);
 }
 
+/* the part's send to the chorus: J-C80 has its own instead (P_CHOR says which: eng_dual.c C8_CHO) */
+#if YEI
+#define PART_CHO(t) ((t)->engine == ENGI_DUAL ? 0 : (t)->p[P_CHOR])
+#else
+#define PART_CHO(t) ((t)->p[P_CHOR])
+#endif
 #if YEI
 #define SPR_WN 32u                                      /* blocks: ~23 ms */
 static uint8_t spr_w[NTRK], rot_w[NTRK], spr_v[NTRK];
@@ -1963,7 +1969,7 @@ static __attribute__((noinline)) void mix_spread(track_t *t, int32_t *b, uint32_
     int32_t gla = 4096 - (pa > 0 ? pa * 64 : 0), gra = 4096 + (pa < 0 ? pa * 64 : 0);
     int32_t glb = 4096 - (pb > 0 ? pb * 64 : 0), grb = 4096 + (pb < 0 ? pb * 64 : 0);
     int32_t glm = (gla + glb) >> 1, grm = (gra + grb) >> 1, gld = (gla - glb) >> 1, grd = (gra - grb) >> 1;
-    int32_t c = t->p[P_CHOR] * 258, dl = t->p[P_DLY] * 258, r = t->p[P_REV] * 258, pk = t->peak;
+    int32_t c = PART_CHO(t) * 258, dl = t->p[P_DLY] * 258, r = t->p[P_REV] * 258, pk = t->peak;
     int32_t xmax = c > dl ? c : dl;
     xmax = 0x7FFFFFFF / ((xmax > r ? xmax : r) | 1);
     for (i = 0; i < n; i++)
@@ -2049,6 +2055,8 @@ static uint32_t part_tail(const track_t *t, uint32_t jc)
 #if YEI
     if (ORG_B3(t))
         n += 6u;                                        /* J-B3's lines (je_b3.c): 2.9 ms, and its filters */
+    if (t->engine == ENGI_DUAL && c8_ens_on(t))
+        n += 14u;                                       /* J-C80's ensemble: 8.5 ms */
 #endif
     return jc ? n + JCH_TAIL : n;
 }
@@ -2161,8 +2169,8 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
     if (jc)
         T_SPREAD(t) = 0;                                /* Jr-106: the chorus is the stereo already (and its fade out) */
 #if YEI
-    if (ORG_B3(t))
-        T_SPREAD(t) = 0;                                /* (J-B3's cabinet too) */
+    if (ORG_B3(t) || t->engine == ENGI_DUAL)
+        T_SPREAD(t) = 0;                                /* (J-B3's cabinet too, and J-C80's ensemble) */
 #endif
 #if FELUCCA_CPU2
     nr = track_render(t, b, n);
@@ -2260,14 +2268,16 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
     } else
 #endif
 #if YEI
-    if (!T_SPREAD(t) && (ORG_B3(t) || (t->engine == ENGI_WHEEL && wheel_rot_pan(t, &rp0, &rp1)))) {
+    if (!T_SPREAD(t) && (ORG_B3(t) || (t->engine == ENGI_DUAL && c8_ens_on(t)) || (t->engine == ENGI_WHEEL && wheel_rot_pan(t, &rp0, &rp1)))) {
         /* Yei 0.5 (JJ): J-FISA / J-B3's rotary, stereo: the mono render turned between left and right sample by sample
          * (wheel_rot_pan), then mixed as the J-106's stereo chorus (the sends from the mid) */
         int32_t lvl = LEVEL_Q12[t->p[P_LEVEL] & 127], pan = t->p[P_PAN], k, pm, dp;
         int32_t gl = 4096 - (pan > 0 ? pan * 64 : 0), gr = 4096 + (pan < 0 ? pan * 64 : 0);
-        int32_t g[TR_N] = {lvl, gl, gr, t->p[P_CHOR] * 258, t->p[P_DLY] * 258, t->p[P_REV] * 258, 0, 0}, gd[TR_N];
+        int32_t g[TR_N] = {lvl, gl, gr, PART_CHO(t) * 258, t->p[P_DLY] * 258, t->p[P_REV] * 258, 0, 0}, gd[TR_N];
         static int32_t bl[CTL], br[CTL];                /* (one part at a time: no second core in the Yei) */
-        if (ORG_B3(t)) {
+        if (t->engine == ENGI_DUAL) {                   /* J-C80's CHORUS and TREMOLO (b has its fade already) */
+            c8_ens(t, b, bl, br, n);
+        } else if (ORG_B3(t)) {
             b3_cab(t, b, bl, br, n);
             if (g1 < 65536u) {                          /* (its lines still hold what was before the fade) */
                 part_fade(bl, n, g0, g1);
@@ -2302,7 +2312,7 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
                                                          * them, no spill in the loop: the ISR's cost as before 1.5) */
         int32_t lvl = LEVEL_Q12[t->p[P_LEVEL] & 127], pan = t->p[P_PAN];
         int32_t gl = 4096 - (pan > 0 ? pan * 64 : 0), gr = 4096 + (pan < 0 ? pan * 64 : 0);
-        int32_t c = t->p[P_CHOR] * 258, d = t->p[P_DLY] * 258, r = t->p[P_REV] * 258, pk = t->peak;
+        int32_t c = PART_CHO(t) * 258, d = t->p[P_DLY] * 258, r = t->p[P_REV] * 258, pk = t->peak;
         int32_t xmax = c > d ? c : d;
         xmax = 0x7FFFFFFF / ((xmax > r ? xmax : r) | 1);   /* sends: loud chords at a high LEVEL */
         int32_t g[TR_N] = {lvl, gl, gr, c, d, r, 0, 0}, gd[TR_N];
@@ -2368,6 +2378,8 @@ static void part_fx_rest(track_t *t)
 #if YEI
     if (t->engine == ENGI_TONE)
         memset(B3_MEM(t), 0, sizeof(b3_part_t));        /* (its lines: QA YB3-1) */
+    if (t->engine == ENGI_DUAL)
+        memset(c8_part(t)->ln, 0, sizeof c8_part(t)->ln);
 #endif
 #if FELUCCA_JUNO
     if (t->engine == ENGI_JUNO) {

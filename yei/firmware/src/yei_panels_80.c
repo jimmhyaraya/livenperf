@@ -1,129 +1,155 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya */
-/* Yei Edition: J-C80's panel (inspired by a classic 1977 eight-voice polysynth; DUAL, eng_dual.c, engine 16) on the
- * panel framework (yei_panel.h).
- *   K1..K8   LAYERS:  SINE LEVEL (the sines', past the filters), LFO RATE, DETUNE II (cents, signed), BALANCE (I .. I+II .. II),
- *                     PULSE WIDTH (P_ED_FX), PWM (LFO > SHP), LFO > PITCH, GLIDE
- *            FILTER:  BRILLIANCE (the low-pass cutoff), RESONANCE (both filters'), HPF (the high-pass cutoff), INITIAL LEVEL
- *                     (signed), ATTACK LEVEL (ENV > FLT, signed), F-ATTACK, F-DECAY (the filters' envelope), LFO > FILTER
- *                     (0.6.4: UNI DETUNE, LFO DELAY and TREMOLO, which the original has not or as another thing, gave
- *                     their knobs to SINE LEVEL, F-ATTACK and F-DECAY; a sound keeps the values it had)
- *            FX:      J-106's
- *   PADS     RING MOD (0.6.4, TREMOLO before: OFF -> SLOW, 5 Hz, a tremolo -> FAST, 80 Hz and up, metallic) RANGE LAYER (0.6: I+II, the preset's BALANCE -> I alone -> II alone) | I SAW, I PULSE, I SINE: layer I's
- *            waves, each on / off (one always stays on) | II SAW, II PULSE, II SINE: layer II's | VIBRATO (0.6.3: LFO > PITCH
- *            on / off, its depth kept) | CHORUS (on / off, the amount, FX fader 4, kept) | VOICE (0.6.3: POLY, MONO, UNISON) | LFO TRIG | GLIDE
- *            (on / off, the time on LAYERS K8 kept) | LFO WAVE: SINE -> SAW -> SQUARE -> S&H | (TAP: the
- *            framework's). The balance itself is K4's. (LAYER SWAP, SEQ PLAY's up to 0.5, mirrored it: nothing on the
- *            presets with the layers even, 17 of the 24)
- *   SEQ      TOUCH, a switch: full pressure (as channel pressure: the filter opens, the LFO's vibrato) and LFO > PITCH
- *            at least 2 */
+/* Yei Edition: J-C80's panel (inspired by a classic 1977 eight-voice polysynth; DUAL, eng_dual.c, engine 16), its two
+ * channels as the original's panel has them (its service manual's drawing; UX), on the panel framework (yei_panel.h).
+ *   Ch II    pad 15 of both pages: the channel the pages VCO and VCF, the faders, FEET, the waves and the tones are of;
+ *            dark I, lit II. Not the sound's: any load shows I
+ *   K1..K8   MAIN:    MIX, BRILLIANCE, RESONANCE (all the filters'), PITCH BEND (each note up to its pitch) | SUB OSCILLATOR:
+ *                     SPEED, VCO, VCF, VCA
+ *            VCO:     the pulse's SPEED, PWM, PW, NOISE | HPF, its RESONANCE, LPF, its RESONANCE
+ *            VCF:     INITIAL LEVEL (down), ATTACK LEVEL, ATTACK DECAY RELEASE | SINE | the touch to the brilliance, INITIAL
+ *                     (the velocity) and AFTER
+ *            MOD:     RING MODULATOR: ATTACK DECAY DEPTH SPEED MODULATION | DETUNE II, PORTAMENTO, the ensemble's SPEED
+ *            FX:      as every synth's; the faders' fourth there the ensemble's DEPTH
+ *   PADS 1   FEET (six) | pulse, saw (each on / off) | SUB OSCILLATOR's wave: sine, saw, saw down, square, noise
+ *   PADS 2   the TONE SELECTOR, the channel's 11 tones and PANEL: lit by itself once a value of the channel is moved, pressed
+ *            it brings back what the channel had before a tone was taken | TREMOLO, CHORUS
+ *   SEQ      TOUCH, a switch: full pressure */
 #include "yei_panels_common.h"
 
 /* Yei 0.1.1 colours (P2 LIVEnPERF): one hue per synth, the same tone on every page (JJ, 25-Dec;
  * the LFO knobs paler, +22 %); the pads the same hue at full saturation */
 #define Y80_COL0 0xB3F8u   /* #b77fc4 */
-#define Y80_COL1 Y80_COL0
 #define Y80_COLFX Y80_COL0
 #define Y80_COLLFO 0xE67Cu   /* #e2cce7 */
 #define Y80_PA 0xCF00FFu         /* the synth's pads */
+#define Y80_K(x) (YEI_K_OWN0 + (x))    /* the channel's value x (je_c80b.c C8_PSPD ..) */
 
-/* the balance's three positions (BALANCE, P_E3): LAYER's */
-static uint32_t y80_bal(const track_t *t)
-{
-    int32_t b = t->p[P_E3];
-    return b <= 8 ? 0u : b >= 119 ? 1u : 2u;     /* 0 I, 1 II, 2 I+II */
-}
-static ypn_keep_t y80_vbk;                       /* the depth VIBRATO (pad 10) puts back */
-#define Y80_VIB_DEF 3                            /* .. with none kept */
-static ypn_keep_t y80_mix;                       /* the balance LAYER (pad 3) comes back to (this load's, YEI-P-13) */
+enum { Y8_FT0, Y8_PLS = 6, Y8_SAW, Y8_L0, Y8_CH = 14, Y8_T0 = 16, Y8_PNL = 27, Y8_TRM, Y8_CHO, Y8_CH2 };
 
-/* the ring modulator's three positions: 0 off, 1 slow, 2 fast (eng_dual.c C80_RS: 64 is 10 Hz) */
-static uint32_t y80_ring(const track_t *t) { return !t->p[C80_RM] ? 0u : t->p[C80_RS] < 64 ? 1u : 2u; }
-static void y80_ring_next(track_t *t)
+static uint32_t y80_gen;               /* the load the channel shown was chosen after, + 1 */
+static uint8_t y80_c;
+static uint32_t y80_ch(void) { return y80_gen == jr_load_gen + 1u ? y80_c : 0u; }
+static struct { uint32_t gen; int16_t v[22]; } y80_pnl[2];    /* PANEL: a channel's own values, from before a tone */
+
+static int32_t y80_feet(const track_t *t, uint32_t k) { return (k ? t->p[C8_FEET] / 6 : t->p[C8_FEET]) % 6; }
+static int y80_lit(int p)
 {
-    static const char *const N[3] = {"OFF", "SLOW", "FAST"};
-    static const struct { uint8_t id, v[2]; } R[5] = {   /* share, speed, its envelope's depth, attack, decay */
-        {C80_RM, {64, 100}}, {C80_RS, {49, 107}}, {C80_RD, {0, 16}}, {C80_RA, {0, 40}}, {C80_RE, {0, 90}}};
-    uint32_t k = (y80_ring(t) + 1u) % 3u, i;
-    if (!k)
-        yei_put(t, C80_RM, 0);
-    for (i = 0; k && i < NELEM(R); i++)
-        yei_put(t, R[i].id, R[i].v[k - 1u]);
-    ui_say("RING MOD ", N[k]);
+    const track_t *t = TSEL;
+    uint32_t k = y80_ch();
+    int32_t n;
+    if (p < Y8_PLS)
+        return y80_feet(t, k) == p;
+    if (p >= Y8_L0 && p < Y8_L0 + 5) {
+        static const uint8_t W[5] = {0, 2, 1, 3, 4};   /* (N_LWAVE; 1, the triangle's place: J-C80's saw down, voice.c lfo_wave) */
+        return t->p[P_LWAVE] == W[p - Y8_L0];
+    }
+    if (p >= Y8_T0 && p <= Y8_PNL) {
+        n = c8_tone_of(t->p, k);
+        return n < 0 ? p == Y8_PNL : p == Y8_T0 + n;
+    }
+    switch (p) {
+    case Y8_PLS: return t->p[C8_V(k, C8_WAV)] >> 1 & 1;
+    case Y8_SAW: return t->p[C8_V(k, C8_WAV)] & 1;
+    case Y8_CH: case Y8_CH2: return k != 0;
+    case Y8_TRM: return t->p[C8_CHO] == 2;
+    case Y8_CHO: return t->p[C8_CHO] == 1;
+    default: return 0;
+    }
 }
 
 static void y80_press(int p)
 {
+    static const char *const FN[6] = {"16'", "8'", "5 1/3'", "4'", "2 2/3'", "2'"},
+        *const LN[5] = {"SINE", "SAW", "SAW DOWN", "SQUARE", "NOISE"};
+    static const uint8_t W[5] = {0, 2, 1, 3, 4};
     track_t *t = TSEL;
-    static const char *const WN[3] = {"SAW", "PULSE", "SINE"};
-    if (ypn_common_pad(t, p, 12))
-        return;
-    switch (p) {
-    case 0:
-        y80_ring_next(t);
-        break;
-    case 2: {                                   /* LAYER: I+II -> I alone -> II alone (eng_dual.c glides there) */
-        static const char *const LN[3] = {"I", "II", "I+II"};
-        uint32_t b = y80_bal(t);
-        if (b == 2u)
-            ypn_keep(&y80_mix, t->p[P_E3]);
-        b = b == 2u ? 0u : b + 1u;
-        yei_put(t, P_E3, b == 0u ? 0 : b == 1u ? 127 : ypn_kept(&y80_mix, 64));
-        ui_say("LAYER ", LN[b]);
-        break;
-    }
-    case 3: case 4: case 5: case 6: case 7: case 8: {   /* a layer's wave on / off (N_DUAL_W: the bits of v + 1) */
-        uint32_t id = p < 6 ? P_E0 : P_E1, bit = 1u << ((p - 3) % 3), b = DUAL_WB(t->p[id]);
-        if ((b ^ bit) == 0u) {
-            ui_message("ONE STAYS ON");
-            break;
+    uint32_t k = y80_ch(), i;
+    int32_t a = y80_feet(t, 0), b = y80_feet(t, 1);
+    const char *c = k ? "II " : "I ";
+    if (p < Y8_PLS) {
+        yei_put(t, C8_FEET, k ? a + 6 * p : p + 6 * b);
+        ui_say(c, FN[p]);
+    } else if (p == Y8_PLS || p == Y8_SAW) {
+        yei_put(t, C8_V(k, C8_WAV), t->p[C8_V(k, C8_WAV)] ^ (p == Y8_PLS ? 2 : 1));
+        ui_say(p == Y8_PLS ? "PULSE " : "SAW ", y80_lit(p) ? "ON" : "OFF");
+    } else if (p >= Y8_L0 && p < Y8_L0 + 5) {
+        yei_put(t, P_LWAVE, W[p - Y8_L0]);
+        ui_say("SUB OSC ", LN[p - Y8_L0]);
+    } else if (p == Y8_CH || p == Y8_CH2) {
+        y80_c = !k, y80_gen = jr_load_gen + 1u;
+        ui_say("CHANNEL ", k ? "I" : "II");
+    } else if (p == Y8_TRM || p == Y8_CHO) {
+        yei_put(t, C8_CHO, y80_lit(p) ? 0 : p == Y8_CHO ? 1 : 2);
+        ui_say(p == Y8_CHO ? "CHORUS " : "TREMOLO ", y80_lit(p) ? "ON" : "OFF");
+    } else if (p == Y8_PNL) {
+        if (c8_tone_of(t->p, k) < 0)
+            return;
+        if (y80_pnl[k].gen != jr_load_gen + 1u) {
+            ui_message("TURN A KNOB");
+            return;
         }
-        b ^= bit;
-        yei_put(t, id, (int32_t)b - 1);
-        ui_say(b & bit ? (p < 6 ? "I ON " : "II ON ") : (p < 6 ? "I OFF " : "II OFF "), WN[(p - 3) % 3]);
-        break;
-    }
-    case 9:
-        ypn_switch(t, P_LD_PIT, &y80_vbk, Y80_VIB_DEF, "VIBRATO ");
-        break;
-    case 10:
-        ypn_chorus(t);
-        break;
-    case 11:
-        ypn_voice(t);
-        break;
-    case 13:
-        ypn_glide(t);
-        break;
-    case 14:
-        ypn_lwave(t);
-        break;
-    default:
-        break;
+        for (i = 0; i < C8_NV; i++)
+            yei_put(t, C8_V(k, i), y80_pnl[k].v[i]);
+        ui_say(c, "PANEL");
+    } else if (p >= Y8_T0 && p < Y8_PNL) {
+        if (c8_tone_of(t->p, k) < 0) {                 /* (PANEL's: kept, its pad brings them back) */
+            for (i = 0; i < C8_NV; i++)
+                y80_pnl[k].v[i] = t->p[C8_V(k, i)];
+            y80_pnl[k].gen = jr_load_gen + 1u;
+        }
+        for (i = 0; i < C8_NV; i++)
+            yei_put(t, C8_V(k, i), C8_TONE[k][p - Y8_T0][i]);
+        ui_say(c, C8_TN[k][p - Y8_T0]);
     }
 }
 
-static int y80_lit(int p)
+/* the channel's knobs */
+static uint32_t y80_kparam(uint32_t id)
 {
-    const track_t *t = TSEL;
-    int c = ypn_common_lit(t, p, 12);
-    if (c >= 0)
-        return c;
-    switch (p) {
-    case 0: return ypn_off_step(y80_ring(t), 3);
-    case 2: return ypn_step((y80_bal(t) + 1u) % 3u, 3);   /* I+II, I, II */
-    case 3: case 4: case 5:
-        return (DUAL_WB(t->p[P_E0]) >> (p - 3)) & 1u;
-    case 6: case 7: case 8:
-        return (DUAL_WB(t->p[P_E1]) >> (p - 6)) & 1u;
-    case 9: return t->p[P_LD_PIT] != 0;
-    case 10: return t->p[P_CHOR] != 0;
-    case 11: return ypn_voice_lit(t);
-    case 13: return t->p[P_GLIDE] != 0;
-    case 14: return ypn_lwave_lit(t);
-    default:
-        return 0;
-    }
+    return id >= Y80_K(0u) && id < Y80_K((uint32_t)C8_NV) ? C8_V(y80_ch(), id - Y80_K(0u)) : P_COUNT;
+}
+static int y80_kshow(const track_t *t, uint32_t id, char *v)
+{
+    uint32_t q = y80_kparam(id);
+    int32_t x;
+    if (id == C8_RM && t->p[id] == 0)                  /* (its own way down: OFF) */
+        return str_cpy(v, "OFF", 24), 0;
+    if (q == P_COUNT)
+        return -1;
+    x = t->p[q];
+    if (id == Y80_K(C8_IL) && x)
+        *v++ = '-';
+    jr_fmt10(v, x, 0, 127);
+    return (int)(x * 100 / 127);
+}
+static void y80_kturn(track_t *t, uint32_t id, int32_t s)
+{
+    uint32_t q = y80_kparam(id);
+    if (q != P_COUNT)
+        yei_put(t, q, clamp(t->p[q] + s, 0, 127));
+}
+static int32_t y80_adsr(track_t *t, uint32_t i, int32_t v)
+{
+    uint32_t q = C8_V(1, C8_A + (i & 3u));
+    if (!y80_ch())
+        return -1;                                     /* (channel I's are the host's) */
+    if (v >= 0)
+        yei_put(t, q, clamp(v, 0, 127));
+    return t->p[q];
+}
+static const char *y80_pgname(uint32_t pg)
+{
+    static const char *const N[2][2] = {{"VCO I", "VCO II"}, {"VCF I", "VCF II"}};
+    return pg == 1u || pg == 2u ? N[pg - 1u][y80_ch()] : 0;
+}
+/* the PADS pages' line: both tones */
+static int y80_phead(char *a, char *b)
+{
+    int32_t n = c8_tone_of(TSEL->p, 0), m = c8_tone_of(TSEL->p, 1);
+    str_cpy(a, "I  ", 24), str_cpy(a + 3, n < 0 ? "PANEL" : C8_TN[0][n], 21);
+    str_cpy(b, "II  ", 24), str_cpy(b + 4, m < 0 ? "PANEL" : C8_TN[1][m], 20);
+    return y80_ch() != 0;
 }
 
 static ypn_hold_t y80_vib;
@@ -140,19 +166,31 @@ static void y80_seq(int which, int held)
     ypn_momentary(&y80_vib, t, P_LD_PIT, ypn_more(t->p[P_LD_PIT], 2), held, "TOUCH ");
 }
 
-/* (0.7, JJ) the pads of several options: the one chosen as the label (yei_panel.h opt) */
-static const yei_opt_t y80_opt[] = {{"RANGE", {"Rng 32'", "Rng 16'", "Rng 8'", "Rng 4'"}}, {"VOICE", {"Poly", "Mon", "Uni"}}, {"LFO WAVE", {"LFO Sin", "LFO Saw", "LFO Sqr", "LFO S&H"}}, {"LFO TRIG", {"Trg N", "Trg F"}}, {"RING MOD", {"Ring Slo", "Ring Fst"}}, {"LAYER", {"Lay I+II", "Lay I", "Lay II"}}, {0}};
 /* (UX) the knob pages in the order of the original panel, eight round knobs: sections and names */
-static const yei_psec_t Y80_KS_0[] = {{"PORTA", 0, 0}, {"PITCH II", 1, 1}, {"SUB OSC", 2, 4}, {"VCO", 5, 6}, {"VCF", 7, 7}, {0}};
-static const yei_psec_t Y80_KS_1[] = {{"VCF", 0, 0}, {"VCF ENV", 1, 4}, {"VCA", 5, 5}, {"MIX", 6, 6}, {"OVERALL", 7, 7}, {0}};
+static const yei_psec_t Y80_KS_0[] = {{"MIX", 0, 0}, {"OVERALL", 1, 2}, {"TOUCH", 3, 3}, {"SUB OSC", 4, 7}, {0}};
+static const yei_psec_t Y80_KS_1[] = {{"VCO", 0, 3}, {"VCF", 4, 7}, {0}};
+static const yei_psec_t Y80_KS_2[] = {{"VCF ENV", 0, 4}, {"VCA", 5, 5}, {"TOUCH", 6, 7}, {0}};
+static const yei_psec_t Y80_KS_3[] = {{"RING MODULATOR", 0, 3}, {"RING", 4, 4}, {"CH II", 5, 5}, {"PORTA", 6, 6}, {"CHORUS", 7, 7}, {0}};
 static const yei_psec_t Y80_KS_FX[] = {{"SOUND", 0, 0}, {"REVERB", 1, 2}, {"ECHO", 3, 6}, {"OUTPUT", 7, 7}, {0}};
+static const yei_psec_t Y80_PSEC[] = {{"FEET", 0, 5}, {"VCO", 6, 7}, {"SUB OSC", 8, 12},
+                                      {"TONE SELECTOR", 16, 23}, {"TONE", 24, 27}, {"EFFECT", 28, 29}, {0}};
 static const char *const Y80_DIAL[YEI_NPG][8] = {
-    {"TIME", "DETUNE", "SPEED", "VCO", "VCF", "PWM", "WIDTH", "HPF"},
-    {"RESO", "INITIAL", "ATT LVL", "ATTACK", "DECAY", "SINE", "I - II", "BRILL"},
+    {"I - II", "BRILL", "RESO", "BEND", "SPEED", "VCO", "VCF", "VCA"},
+    {"SPEED", "PWM", "PW", "NOISE", "HPF", "RES H", "LPF", "RES L"},
+    {"INI LVL", "ATT LVL", "ATTACK", "DECAY", "RELEASE", "SINE", "INITIAL", "AFTER"},
+    {"ATTACK", "DECAY", "DEPTH", "SPEED", "MOD", "DETUNE", "TIME", "SPEED"},
     {"VINTAGE", "TIME", "LEVEL", "HEADS", "TIME", "REPEAT", "LEVEL", "LEVEL"}};
+static const yei_pad_t Y80_PAD2[15] = {
+    {"TONE 1", Y80_PA, "Str 1"}, {"TONE 2", Y80_PA, "Str 3"}, {"TONE 3", Y80_PA, "Brs 1"}, {"TONE 4", Y80_PA, "Flu"},
+    {"TONE 5", Y80_PA, "EP"}, {"TONE 6", Y80_PA, "Clv 1"}, {"TONE 7", Y80_PA, "Hrp 1"}, {"TONE 8", Y80_PA, "Org 1"},
+    {"TONE 9", Y80_PA, "Gtr 1"}, {"TONE 10", Y80_PA, "Fnk 1"}, {"TONE 11", Y80_PA, "Fnk 3"}, {"PANEL", Y80_PA, "Pnl"},
+    {"TREMOLO", Y80_PA, "Trm"}, {"CHORUS", Y80_PA, "Cho"}, {"CHANNEL", Y80_PA, "Ch II"}};
+static const char *y80_label(int i)                    /* (channel II's tones) */
+{
+    static const char *const L[11] = {"Str 2", "Str 4", "Brs 2", "Brs 3", "Bas", "Clv 2", "Hrp 2", "Org 2", "Gtr 2", "Fnk 2", "Fnk 4"};
+    return i >= Y8_T0 && i < Y8_PNL && y80_ch() ? L[i - Y8_T0] : 0;
+}
 const yei_panel_t YEI_P80 = {
-    .tint = {{0x8F00FF, 0xEC00B2}, {0x8F00FF, 0xCF00FF, 0xEC00B2}, {0x8F00FF, 0xB800FF, 0xD900E4, 0xEC00B2}},   /* (0.7, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
-    .opt = y80_opt,
     .engi = ENGI_DUAL,
     .logo = "J-C80",
     .model = "C80",
@@ -160,27 +198,43 @@ const yei_panel_t YEI_P80 = {
     .band2 = 0x1884u,   /* #1e1122: the band at 22 % */
     .seg = 0xB3F8u,   /* #b77fc4: the preset number, the bars' colour */
     .pg = {
-        {"VCO", Y80_COL0, {{"GLI", "GLIDE", P_GLIDE, 0, 0}, {"DET", "DETUNE II", P_E2, 2, 0},
-            {"RTE", "LFO RATE", P_LRATE, 0, Y80_COLLFO}, {"VIB", "LFO > PITCH", P_LD_PIT, 0, Y80_COLLFO},
-            {"MOD", "LFO > FILTER", P_LD_FLT, 0, Y80_COLLFO}, {"PWM", "PWM", P_LD_SHP, 0, Y80_COLLFO},
-            {"PW", "PULSE WIDTH", P_ED_FX, 0, 0}, {"HPF", "HPF", P_E6, 0, 0}}},
-        {"VCF", Y80_COL1, {{"RES", "RESONANCE", P_E5, 0, 0}, {"IL", "INITIAL LVL", P_E7, 2, 0},
-            {"AL", "ATTACK LVL", P_ED_FLT, 2, 0}, {"F-A", "F-ATTACK", C80_FA, 0, 0},
-            {"F-D", "F-DECAY", C80_FD, 0, 0}, {"SIN", "SINE LEVEL", C80_SIN, 0, 0},
-            {"BAL", "BALANCE", P_E3, 0, 0}, {"BRI", "BRILLIANCE", P_E4, 0, 0}}},
+        {"MAIN", Y80_COL0, {{"MIX", "MIX I - II", C8_MIX, 0, 0}, {"BRI", "BRILLIANCE", C8_BRI, 0, 0},
+            {"RES", "RESONANCE", C8_RES, 0, 0}, {"BND", "PITCH BEND", C8_IPB, 0, 0},
+            {"SPD", "SUB SPEED", P_LRATE, 0, Y80_COLLFO}, {"VCO", "SUB > VCO", P_LD_PIT, 0, Y80_COLLFO},
+            {"VCF", "SUB > VCF", P_LD_FLT, 0, Y80_COLLFO}, {"VCA", "SUB > VCA", P_LD_AMP, 0, Y80_COLLFO}}},
+        {"VCO", Y80_COL0, {{"SPD", "PWM SPEED", Y80_K(C8_PSPD), 0, 0}, {"PWM", "PWM", Y80_K(C8_PWM), 0, 0},
+            {"PW", "PULSE WIDTH", Y80_K(C8_PW), 0, 0}, {"NOI", "NOISE", Y80_K(C8_NOI), 0, 0},
+            {"HPF", "HPF", Y80_K(C8_HPF), 0, 0}, {"RSH", "HPF RESO", Y80_K(C8_RH), 0, 0},
+            {"LPF", "LPF", Y80_K(C8_LPF), 0, 0}, {"RSL", "LPF RESO", Y80_K(C8_RL), 0, 0}}},
+        {"VCF", Y80_COL0, {{"IL", "INIT LEVEL", Y80_K(C8_IL), 0, 0}, {"AL", "ATTACK LEVEL", Y80_K(C8_AL), 0, 0},
+            {"F-A", "F-ATTACK", Y80_K(C8_FA), 0, 0}, {"F-D", "F-DECAY", Y80_K(C8_FD), 0, 0},
+            {"F-R", "F-RELEASE", Y80_K(C8_FR), 0, 0}, {"SIN", "SINE LEVEL", Y80_K(C8_SIN), 0, 0},
+            {"T-I", "INIT > BRILL", Y80_K(C8_IB), 0, 0}, {"T-A", "AFT > BRILL", Y80_K(C8_AB), 0, 0}}},
+        {"MOD", Y80_COL0, {{"R-A", "RING ATTACK", C8_RA, 0, 0}, {"R-D", "RING DECAY", C8_RE, 0, 0},
+            {"R-E", "RING DEPTH", C8_RD, 0, 0}, {"R-S", "RING SPEED", C8_RS, 0, 0},
+            {"R-M", "RING MOD", C8_RM, 0, 0}, {"DET", "DETUNE II", C8_DET, 2, 0},
+            {"PRT", "PORTAMENTO", P_GLIDE, 0, 0}, {"CSP", "CHORUS SPEED", C8_CSP, 0, Y80_COLLFO}}},
         YEI_FX_PAGE_INS(Y80_COLFX),                    /* (0.6: LEVEL last, INSERT first) */
     },
     .pad = {
-        {"RING MOD", Y80_PA, "Ring"}, {"RANGE", Y80_PA, "Rng"}, {"LAYER", Y80_PA, "Lay"}, {"I SAW", Y80_PA, "1 Saw"},
-        {"I PULSE", Y80_PA, "1 Pls"}, {"I SINE", Y80_PA, "1 Sin"}, {"II SAW", Y80_PA, "2 Saw"},
-        {"II PULSE", Y80_PA, "2 Pls"}, {"II SINE", Y80_PA, "2 Sin"}, {"VIBRATO", Y80_PA, "Vib"},
-        {"CHORUS", Y80_PA, "Cho"}, {"VOICE", Y80_PA, "Voic"}, {"LFO TRIG", Y80_PA, "LFO Trg"}, {"GLIDE", Y80_PA, "Glid"}, {"LFO WAVE", Y80_PA, "LFO Wav"},
-        YEI_PAD_FREE,
+        {"16'", Y80_PA, "16'"}, {"8'", Y80_PA, "8'"}, {"5 1/3'", Y80_PA, "5 1/3'"}, {"4'", Y80_PA, "4'"},
+        {"2 2/3'", Y80_PA, "2 2/3'"}, {"2'", Y80_PA, "2'"}, {"PULSE", Y80_PA, "SQR"}, {"SAW", Y80_PA, "SAW"},
+        {"SUB SINE", Y80_PA, "SINE"}, {"SUB SAW", Y80_PA, "SAW"}, {"SUB DOWN", Y80_PA, "INV"}, {"SUB SQR", Y80_PA, "SQR"},
+        {"SUB NOISE", Y80_PA, "Noi"}, YEI_PAD_FREE, {"CHANNEL", Y80_PA, "Ch II"}, YEI_PAD_FREE,
     },
+    .pad2 = Y80_PAD2,
+    .psec = Y80_PSEC,
     .pad_press = y80_press,
     .pad_lit = y80_lit,
+    .pad_label = y80_label,
     .seq_btn = y80_seq,
     .seq_name = {"TOUCH"},
-    .ksec = {Y80_KS_0, Y80_KS_1, Y80_KS_FX},
+    .ksec = {Y80_KS_0, Y80_KS_1, Y80_KS_2, Y80_KS_3, Y80_KS_FX},
     .kdial = Y80_DIAL,
+    .kshow = y80_kshow,
+    .kturn = y80_kturn,
+    .kparam = y80_kparam,
+    .pgname = y80_pgname,
+    .adsr = y80_adsr,
+    .phead = y80_phead,
 };

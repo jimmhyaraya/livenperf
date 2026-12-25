@@ -1665,7 +1665,7 @@ static void jr_fbank_say(void)                  /* FADER BANK (ui_input.c): what
 static void jr_ffx(uint32_t i, uint32_t v)
 {
     static const char *const N[4] = {"VOL ", "REV ", "ECO ", "CH "};
-    static const uint8_t ID[4] = {YEI_K_VOLUME, P_REV, P_DLY, P_CHOR};
+    const uint8_t ID[4] = {YEI_K_VOLUME, P_REV, P_DLY, eng_idx(TSEL->eng_req) == ENGI_DUAL ? C8_CDP : P_CHOR};   /* (J-C80: the ensemble's DEPTH) */
     track_t *t = TSEL;
     const yei_knob_t *kn;
     char s[8];
@@ -2897,12 +2897,22 @@ static const char *jr_pad_opt(const yei_panel_t *pn, const yei_pad_t *pd, uint32
 /* (0.7, UX) a wave's label as the panel draws it, 19 x 11, 2 px thick, in colour c: 1 if s names one (y -99: only asked) */
 static int jr_wave(int32_t x, int32_t y, const char *s, uint16_t c)
 {
-    int32_t i, k = str_eq(s, "SAW") ? 1 : str_eq(s, "TRI") ? 2 : str_eq(s, "PLS") || str_eq(s, "SQR") ? 3 : 0;
+    int32_t i, k = str_eq(s, "SAW") ? 1 : str_eq(s, "TRI") ? 2 : str_eq(s, "PLS") || str_eq(s, "SQR") ? 3 : str_eq(s, "SINE") ? 4 : str_eq(s, "INV") ? 5 : 0;
     if (!k || y == -99)
         return k != 0;
     if (k == 3) {
         cv_rect(x + 1, y + 9, 5, 2, c), cv_rect(x + 5, y, 2, 11, c), cv_rect(x + 5, y, 8, 2, c);
         cv_rect(x + 12, y, 2, 11, c), cv_rect(x + 12, y + 9, 6, 2, c);
+        return 1;
+    }
+    if (k == 4) {
+        for (i = 0; i < 19; i++)
+            cv_rect(x + i, y + 5 - ((osc_sine((uint32_t)i * 238609294u) * 5) >> 15), 2, 2, c);
+        return 1;
+    }
+    if (k == 5) {
+        for (cv_rect(x, y, 2, 11, c), i = 0; i < 19; i++)
+            cv_rect(x + 1 + i, y + i / 2, 2, 2, c);
         return 1;
     }
     for (i = 0; i < 19; i++)
@@ -2951,6 +2961,13 @@ static void jr_pad_text(int32_t x, int32_t y, const char *s, uint16_t fg, uint16
 static void jr_center_pads(const yei_panel_t *pn)
 {
     uint32_t p, lit, c;
+    if (!jr_cstrip && pn->phead) {
+        char a[24], b[24];
+        int r = pn->phead(a, b);                        /* (the one the pads edit white) */
+        cv_text(10, 3, &AF_M, a, r ? JR_GRAY : JR_WHITE);
+        cv_text_r(230, 3, &AF_M, b, r ? JR_WHITE : JR_GRAY, JR_BLACK);
+        return;
+    }
     if (!jr_cstrip) {
         jr_center_knobs(pn);
         return;

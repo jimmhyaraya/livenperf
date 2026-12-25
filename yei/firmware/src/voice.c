@@ -35,6 +35,10 @@ static int32_t lfo_wave(track_t *t, uint32_t ph)
 #endif
     switch (t->p[P_LWAVE]) {
     case 1:
+#if FELUCCA_JUNO
+        if (t->engine == ENGI_DUAL)                     /* (J-C80's SUB OSCILLATOR has no triangle: the saw down) */
+            return 32767 - (int32_t)(ph >> 16);
+#endif
         return osc_tri(ph);
     case 2:
         return (int32_t)(ph >> 16) - 32768;
@@ -1593,7 +1597,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         voice_smooth(&vdc_r[ti % NTRK][1], T_SPREAD(t) ? SPREAD_BUF(t) : out, n);
 #if FELUCCA_JUNO
     if (t->engine == ENGI_DUAL)                         /* J-C80's ring modulator, on the sum of its voices */
-        dual_ring(t, out, T_SPREAD(t) ? SPREAD_BUF(t) : 0, n);
+        c8_ring(t, out, T_SPREAD(t) ? SPREAD_BUF(t) : 0, n);
 #endif
     if (T_SPREAD(t) && !placed)
         SPREAD_SUM(out, t);                /* out: every voice; spread_buf: the left ones */

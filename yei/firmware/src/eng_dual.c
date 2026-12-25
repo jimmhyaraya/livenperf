@@ -1,176 +1,241 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya */
-/* DUAL (J-C80, engine 16: core.h ENGI_DUAL): inspired by a classic 1977 eight-voice polysynth. The engine is shared with
- * LIVEnPERF: shared/engines/je_c80.c (its description there). Here: where its values are, the pages, the knobs, the
- * factory sounds.
- *   WAV1 WAV2  layer I's and II's oscillator: SAW, PLS, SIN or a mix (bit 0 saw, 1 pulse, 2 sine of the value + 1)
- *   DET   layer II against layer I, cents     BAL   0 layer I alone, 64 both at full level, 127 layer II alone
- *   BRI RES  the low-pass: cutoff, resonance  HPF   the high-pass's cutoff
- *   IL    the filter envelope's INITIAL LEVEL, signed; its ATTACK LEVEL is the track's ENV > FLT
- *   P_ED_FX  PW, the pulse's width, added to the track's SHP
- *   C80_LAW 0: a sound saved before 0.6.4, which plays as it did (c80_render0); 1: by the service manual; 2: .. and the
- *           filters follow the key an octave an octave (the factory sounds and what is saved from them)
- * The touch is channel pressure (t->at: MIDI 0xD0; J-C80's SEQ held sets it full). */
-#define C80_W1 P_E0
-#define C80_W2 P_E1
-#define C80_DET P_E2
-#define C80_BAL P_E3
-#define C80_BRI P_E4
-#define C80_RES P_E5
-#define C80_HPF P_E6
-#define C80_IL P_E7
-#define C80_AL P_ED_FLT
-#define C80_PW P_ED_FX
-#define C80_LAW P_FM2_ATK              /* (the retired DIGITAL's operator values: every store keeps them) */
-#define C80_FA P_FM1_ATK
-#define C80_FD P_FM1_DEC
-#define C80_FR P_FM1_REL
-#define C80_HR P_FM1_SUS
-#define C80_SIN P_FM1_LEVEL
-#define C80_VB P_FM2_DEC
-#define C80_RM P_FM2_REL
-#define C80_RS P_FM3_ATK
-#define C80_RD P_FM3_DEC
-#define C80_RA P_FM3_REL
-#define C80_RE P_FM4_ATK
-#define C80_MEM(t) ENG_MEM((t) >= &trk[0] && (t) < &trk[NPART] ? (t) - trk : 0)
-#define C80_TOUCH(t) ((t)->at)
-/* the velocity played (UNISON's voices hold 36 % of it), and m->cutoff less voice.c's envelope and accent */
-#define C80_VEL(t, v) ((t)->p[P_VOICE] == V_UNISON ? clamp((v)->vel * 100 / 36, 1, 127) : (int32_t)(v)->vel)
-#define C80_MV(t, v, m) ((m)->cutoff - (((m)->envq15 * (t)->p[P_ED_FLT]) >> 7) - \
-                         ((v)->vel > 100 ? ((m)->envq15 * (((v)->vel - 100) * 8) / 9) >> 7 : 0))
+/* DUAL (J-C80, engine 16: core.h ENGI_DUAL): inspired by a classic 1977 eight-voice polysynth, its two channels whole.
+ * The engine is shared with LIVEnPERF: shared/engines/je_c80b.c (its description there). Here: where its values are, the
+ * tones of its TONE SELECTOR, the factory sounds.
+ * No value of voice.c's own touches it (the engine's envelopes are its own: engine_t.ownenv), so the places of those, of
+ * the matrix (mod.c: none on this engine) and of the retired engines' hold its 54: every store keeps them. */
+#define C8_LAW P_FM2_ATK               /* 3: these values; else a sound of before 0.9.5 (c8_up) */
+static const uint8_t C8_ID[2][22] = {  /* je_c80b.c C8_PSPD .. C8_AB, channel I (its volume's envelope the track's: the faders) and II */
+    {P_LN0, P_LN1, P_ED_FX, P_LN2, P_LN3, P_LN4, P_LN5, P_LN6, P_LN7, P_FM1_ATK, P_FM1_DEC, P_FM1_SUS, P_FM1_REL, P_FM1_LEVEL,
+     P_FM2_DEC, P_ATK, P_DEC, P_SUS, P_REL, P_FM2_SUS, P_FM2_REL, P_FM2_LEVEL},
+    {P_M1SRC, P_M1DST, P_M1AMT, P_M2SRC, P_M2DST, P_M2AMT, P_M3SRC, P_M3DST, P_M3AMT, P_M4SRC, P_M4DST, P_M4AMT, P_FM3_ATK, P_FM3_DEC,
+     P_FM3_SUS, P_FM3_REL, P_FM3_LEVEL, P_FM4_ATK, P_FM4_DEC, P_FM4_SUS, P_FM4_REL, P_FM4_LEVEL}};
+#define C8_V(k, x) C8_ID[k][x]
+#define C8_MIX P_E0
+#define C8_DET P_E1
+#define C8_BRI P_E2
+#define C8_RES P_E3
+#define C8_FEET P_E4
+#define C8_IPB P_E5
+#define C8_CSP P_E6
+#define C8_CDP P_E7
+#define C8_RM P_FTYPE
+#define C8_RS P_ED_FLT
+#define C8_RD P_ED_PIT
+#define C8_RA P_ED_SHP
+#define C8_RE P_LD_SHP
+#define C8_CHO P_CHOR
+#define C8_MEM(t) ENG_MEM((t) >= &trk[0] && (t) < &trk[NPART] ? (t) - trk : 0)
+#define C8_TOUCH(t) ((t)->at)
+/* the velocity played (UNISON's voices hold 36 % of it) */
+#define C8_VEL(t, v) ((t)->p[P_VOICE] == V_UNISON ? clamp((v)->vel * 100 / 36, 1, 127) : (int32_t)(v)->vel)
 static uint32_t uni_turns(uint32_t r, int32_t p16, int32_t d16);   /* (engines.c) */
-#include JE_SRC(je_c80.c)
-ENG_MEM_FITS("DUAL", sizeof(c80_part_t));
-#define dual_ring c80_ring             /* (voice.c track_render) */
-#define DUAL_WB C80_WB                 /* (yei_panels_80.c) */
+#include JE_SRC(je_c80b.c)
+ENG_MEM_FITS("DUAL", sizeof(c8_part_t));
 
-static const preset_t DUAL_PRESETS[] = {
-    /* name, {WAV1, WAV2, DET, BAL, BRI, RES, HPF, INITIAL LEVEL}, {A D S R} of the volume, ATTACK LEVEL, mono, FX
-     * (0.6.4: set again for the original's filters and envelope, the rest of each in DUAL_Y; the filters are given for the
-     * key C4, the basses' for A0 .. A1: C80_LAW 2)
-     * bank 1: brass, leads, bass */
-    {"Dual Brass", {0, 0, 7, 64, 70, 26, 6, -30}, {30, 84, 112, 64}, 22, 0, FX(0, 20, 16, 48)},
-    {"Brass Swell", {0, 2, 9, 64, 64, 30, 8, -40}, {50, 100, 116, 82}, 26, 0, FX(0, 24, 20, 60)},
-    {"Soft Horns", {0, 4, 5, 60, 58, 14, 10, -26}, {34, 90, 110, 66}, 16, 0, FX(0, 20, 16, 56)},
-    {"Bright Stab", {0, 2, 11, 64, 62, 34, 14, -10}, {0, 66, 60, 40}, 40, 0, FX(0, 10, 20, 40)},
-    {"Touch Lead", {0, 1, 6, 64, 66, 36, 4, -16}, {4, 80, 116, 44}, 18, 1, FX(0, 10, 30, 40)},
-    {"Sine Lead", {3, 4, 4, 48, 54, 14, 0, 0}, {6, 80, 120, 40}, 8, 1, FX(0, 20, 34, 44)},
-    {"Glide Lead", {2, 0, 12, 64, 70, 42, 8, -12}, {2, 76, 110, 40}, 34, 1, FX(0, 10, 30, 36)},
-    {"Fat Bass", {0, 1, 8, 64, 71, 36, 0, 0}, {0, 64, 90, 24}, 50, 1, FX(0, 0, 0, 8)},
-    /* bank 2: strings, pads, choirs, sweeps */
-    {"Dual String", {0, 0, 14, 64, 66, 10, 30, -14}, {56, 90, 120, 76}, 6, 0, FX(0, 40, 16, 64)},
-    {"Slow String", {1, 0, 12, 64, 62, 12, 26, -24}, {84, 100, 122, 90}, 8, 0, FX(0, 40, 20, 70)},
-    {"Warm Pad", {2, 4, 10, 64, 54, 16, 4, -20}, {68, 100, 118, 88}, 8, 0, FX(0, 36, 20, 68)},
-    {"Glass Pad", {3, 1, 9, 72, 76, 40, 40, -10}, {60, 96, 112, 90}, 16, 0, FX(0, 30, 30, 70)},
-    {"Air Choir", {5, 3, 6, 64, 50, 70, 44, -6}, {70, 100, 118, 84}, 6, 0, FX(0, 40, 16, 72)},
-    {"Dark Sweep", {0, 2, 16, 64, 36, 80, 4, -10}, {40, 118, 110, 96}, 44, 0, FX(0, 30, 30, 70)},
-    {"Rising Tide", {2, 0, 10, 64, 56, 76, 8, -50}, {90, 118, 124, 100}, 14, 0, FX(0, 30, 30, 72)},
-    {"PWM Ens.", {1, 1, 8, 64, 64, 14, 20, -12}, {50, 90, 120, 80}, 5, 0, FX(0, 36, 16, 62)},
-    /* bank 3: bells, keys, plucks, bass, init */
-    {"Tine Bells", {3, 4, 50, 64, 84, 16, 30, 0}, {0, 96, 0, 92}, 20, 0, FX(0, 20, 30, 64)},
-    {"Chime Keys", {5, 3, 31, 56, 70, 26, 20, 0}, {0, 88, 20, 70}, 32, 0, FX(0, 20, 24, 56)},
-    {"Dual Piano", {4, 3, 8, 50, 58, 14, 12, 0}, {0, 90, 30, 60}, 38, 0, FX(0, 30, 16, 44)},
-    {"Touch Clav", {1, 0, 4, 64, 68, 40, 40, 0}, {0, 70, 30, 24}, 50, 0, FX(0, 10, 10, 30)},
-    {"Pluck Harp", {0, 3, 7, 60, 52, 28, 12, 0}, {0, 84, 0, 80}, 48, 0, FX(0, 20, 24, 60)},
-    {"Deep Bass", {0, 3, 6, 56, 63, 26, 0, 0}, {0, 70, 100, 28}, 42, 1, FX(0, 0, 0, 6)},
-    {"Wah Bass", {1, 0, 10, 64, 63, 86, 0, -20}, {0, 72, 90, 28}, 56, 1, FX(0, 0, 0, 6)},
-    {"Init", {0, 0, 7, 64, 70, 10, 0, 0}, {0, 64, 127, 16}, 0, 0, FX(0, 0, 0, 0)},
-};
-/* (0.6.4) by the service manual: the filter envelope's ATTACK (1 ms x 1000^(v/127)), DECAY and RELEASE (10 ms x ..), the
- * high-pass's resonance against RES (64: as much), the sines' level, velocity > brilliance; no ring modulator (pad 1's) */
-typedef struct { uint8_t fa, fd, fr, hr, sin, vb; } dual_y_t;
-static const dual_y_t DUAL_Y[NELEM(DUAL_PRESETS)] = {
-    {78, 88, 72, 44, 100, 50},                                    /* DUAL BRASS: 70 ms, 1.2 s */
-    {114, 100, 84, 44, 100, 40},                                  /* BRASS SWELL: 0.5 s, 2.3 s */
-    {82, 84, 72, 50, 80, 45},                                     /* SOFT HORNS */
-    {20, 62, 50, 50, 100, 60},                                    /* BRIGHT STAB */
-    {50, 84, 60, 44, 100, 60},                                    /* TOUCH LEAD */
-    {40, 80, 60, 64, 110, 40},                                    /* SINE LEAD */
-    {30, 80, 60, 44, 100, 50},                                    /* GLIDE LEAD */
-    {0, 66, 40, 34, 100, 50},                                     /* FAT BASS */
-    {96, 100, 84, 64, 100, 25},                                   /* DUAL STRING: 0.19 s */
-    {114, 104, 94, 64, 100, 25},                                  /* SLOW STRING */
-    {112, 106, 92, 60, 80, 30},                                   /* WARM PAD */
-    {90, 96, 92, 84, 90, 30},                                     /* GLASS PAD */
-    {100, 100, 90, 40, 60, 20},                                   /* AIR CHOIR */
-    {122, 118, 104, 10, 100, 30},                                 /* DARK SWEEP: 0.8 s, 6 s */
-    {127, 112, 104, 10, 100, 30},                                 /* RISING TIDE: 1 s */
-    {92, 96, 84, 64, 100, 25},                                    /* PWM ENSEMBLE */
-    {0, 90, 96, 64, 100, 50},                                     /* TINE BELLS */
-    {0, 80, 74, 60, 100, 50},                                     /* CHIME KEYS */
-    {0, 78, 66, 60, 90, 60},                                      /* DUAL PIANO */
-    {0, 58, 40, 70, 100, 60},                                     /* TOUCH CLAV */
-    {0, 66, 84, 60, 90, 50},                                      /* PLUCK HARP */
-    {0, 68, 44, 50, 110, 50},                                     /* DEEP BASS */
-    {56, 68, 44, 10, 100, 50},                                    /* WAH BASS */
-    {0, 70, 60, 64, 127, 0},                                      /* INIT */
-};
-static void dual_preset_y(int16_t *p, uint32_t pi)     /* engines.c yei_preset_x, after DUAL_X */
+/* the values above as a knob, a load and a store see them (params.c track_desc): their places' own ranges are others */
+static const param_desc_t C8_PD = {"CH", F_PCT, 0, 127, 0, 0, 0}, C8_PDW = {"WAV", F_INT, 0, 7, 1, 0, 0};
+static const char *const N_C8_CHO[] = {"OFF", "CHO", "TREM"};
+static const param_desc_t C8_PDC = {"CHO", F_ENUM, 0, 2, 0, N_C8_CHO, 0};
+static const param_desc_t *c8_desc(uint32_t id)        /* 0: the common one */
 {
-    const dual_y_t *y = &DUAL_Y[pi % NELEM(DUAL_Y)];
-    p[C80_LAW] = 2;
-    p[C80_FA] = y->fa;
-    p[C80_FD] = y->fd;
-    p[C80_FR] = y->fr;
-    p[C80_HR] = y->hr;
-    p[C80_SIN] = y->sin;
-    p[C80_VB] = y->vb;
+    if (id == P_CHOR)
+        return &C8_PDC;
+    if (id == C8_V(0, C8_WAV) || id == C8_V(1, C8_WAV))
+        return &C8_PDW;
+    return id == P_ED_FLT || id == P_ED_PIT || id == P_ED_SHP || id == P_ED_FX || id == P_LD_SHP || id == P_FTYPE ||
+           (id >= P_M1SRC && id <= P_M4AMT) || (id >= P_FM1_ATK && id <= P_FM4_LEVEL && id != C8_LAW) ||
+           (id >= P_LN0 && id <= P_LN7) ? &C8_PD : 0;
 }
-#define DUAL_LV(trim) P_LEVEL + 1, 104 + (trim)
-#define DUAL_GL(g) P_GLIDE + 1, (g)      /* ms an octave (voice.c gl_rate): 36 51, 40 62, 72 261 */
-#define DUAL_VIB(d, r) P_LD_PIT + 1, (d), P_LRATE + 1, (r)
-/* the rest of each preset (engines.c yei_preset_x): up to four (track parameter id + 1, value) pairs */
-static const yei_px_t DUAL_X[NELEM(DUAL_PRESETS)] = {
-    {{DUAL_LV(-34)}},                                             /* DUAL BRASS */
-    {{DUAL_VIB(1, 80), DUAL_LV(-37)}},                            /* BRASS SWELL */
-    {{DUAL_LV(-27)}},                                             /* SOFT HORNS */
-    {{DUAL_LV(-28)}},                                             /* BRIGHT STAB */
-    {{DUAL_GL(40), DUAL_LV(-30)}},                                /* TOUCH LEAD */
-    {{DUAL_VIB(2, 84), DUAL_GL(36), DUAL_LV(-30)}},               /* SINE LEAD */
-    {{DUAL_GL(72), DUAL_LV(-30)}},                                /* GLIDE LEAD */
-    {{P_TRANS + 1, -12, DUAL_LV(-22)}},                           /* FAT BASS */
-    {{P_LD_SHP + 1, 20, DUAL_LV(-34)}},                           /* DUAL STRING */
-    {{P_LD_SHP + 1, 24, DUAL_VIB(1, 76), DUAL_LV(-34)}},          /* SLOW STRING */
-    {{DUAL_LV(-29)}},                                             /* WARM PAD */
-    {{DUAL_LV(-37)}},                                             /* GLASS PAD */
-    {{DUAL_VIB(1, 70), DUAL_LV(-33)}},                            /* AIR CHOIR */
-    {{P_LD_FLT + 1, 10, P_LRATE + 1, 30, DUAL_LV(-42)}},          /* DARK SWEEP */
-    {{DUAL_LV(-42)}},                                             /* RISING TIDE */
-    {{P_LD_SHP + 1, 40, P_LRATE + 1, 60, DUAL_LV(-32)}},          /* PWM ENSEMBLE */
-    {{DUAL_LV(-26)}},                                             /* TINE BELLS */
-    {{DUAL_LV(-20)}},                                             /* CHIME KEYS */
-    {{DUAL_LV(-23)}},                                             /* DUAL PIANO */
-    {{DUAL_LV(-19)}},                                             /* TOUCH CLAV */
-    {{DUAL_LV(-24)}},                                             /* PLUCK HARP */
-    {{P_TRANS + 1, -24, DUAL_LV(-24)}},                           /* DEEP BASS */
-    {{P_TRANS + 1, -24, P_LWAVE + 1, 4, DUAL_LV(-26)}},           /* WAH BASS */
-    {{DUAL_LV(-35)}},                                             /* INIT */
+
+/* the TONE SELECTOR: its 22 tones by the original's boards, a resistor R to each control: the share 10K / (10K + R) of it
+ * (its loading not counted), a wire full, nothing 0; the times and the resonances the other way round (more voltage is
+ * faster, and Q 0.5) */
+#define C8_NT 11u
+static const char *const C8_TN[2][C8_NT] = {{"STRING 1", "STRING 3", "BRASS 1", "FLUTE", "E.PIANO", "CLAVI 1", "HARPSI 1", "ORGAN 1", "GUITAR 1", "FUNKY 1", "FUNKY 3"},
+                                          {"STRING 2", "STRING 4", "BRASS 2", "BRASS 3", "BASS", "CLAVI 2", "HARPSI 2", "ORGAN 2", "GUITAR 2", "FUNKY 2", "FUNKY 4"}};
+static const uint8_t C8_TONE[2][C8_NT][22] = {
+    {   /* PSPD PWM PW WAV NOI | HPF RH LPF RL | IL AL A D R | SIN | A D S R LEV | IB AB */
+        {0, 0, 0, 5, 0, 76, 46, 115, 0, 49, 93, 95, 69, 14, 6, 109, 113, 113, 15, 127, 58, 0},             /* STRING 1 */
+        {0, 0, 0, 5, 0, 0, 0, 127, 0, 0, 84, 112, 101, 67, 0, 119, 127, 73, 61, 127, 45, 0},               /* STRING 3 */
+        {0, 0, 0, 5, 0, 0, 0, 84, 51, 24, 55, 109, 106, 0, 6, 57, 101, 78, 0, 127, 45, 64},                /* BRASS 1 */
+        {0, 0, 0, 5, 0, 21, 76, 73, 95, 66, 9, 82, 106, 34, 0, 87, 127, 66, 36, 127, 18, 18},              /* FLUTE */
+        {0, 8, 42, 2, 0, 22, 41, 30, 69, 0, 70, 0, 82, 0, 64, 32, 99, 7, 46, 58, 51, 0},                   /* ELECTRIC PIANO */
+        {0, 0, 89, 3, 0, 78, 49, 89, 63, 0, 64, 0, 97, 32, 0, 0, 85, 16, 0, 58, 14, 0},                    /* CLAVICHORD 1 */
+        {0, 0, 73, 2, 0, 93, 0, 108, 17, 0, 0, 0, 0, 0, 0, 0, 99, 0, 34, 127, 0, 0},                       /* HARPSICHORD 1 */
+        {0, 0, 0, 5, 0, 0, 0, 64, 127, 0, 0, 0, 0, 0, 0, 0, 127, 100, 0, 127, 0, 0},                       /* ORGAN 1 */
+        {0, 0, 55, 6, 0, 60, 51, 89, 93, 6, 42, 0, 63, 0, 0, 32, 78, 21, 46, 58, 40, 0},                   /* GUITAR 1 */
+        {45, 11, 78, 7, 0, 70, 72, 32, 67, 127, 109, 6, 29, 72, 66, 0, 67, 64, 29, 127, 76, 122},          /* FUNKY 1 */
+        {73, 10, 70, 6, 0, 73, 127, 0, 127, 127, 127, 127, 127, 127, 93, 0, 127, 113, 41, 127, 127, 49},   /* FUNKY 3 */
+    }, {
+        {0, 0, 0, 5, 0, 78, 0, 118, 0, 0, 0, 0, 0, 0, 0, 23, 105, 113, 41, 127, 40, 0},                    /* STRING 2 */
+        {0, 0, 0, 5, 0, 34, 0, 109, 0, 86, 32, 57, 112, 36, 0, 72, 0, 113, 27, 108, 40, 55},               /* STRING 4 */
+        {0, 0, 0, 5, 0, 0, 0, 89, 34, 66, 42, 117, 72, 0, 0, 61, 99, 113, 0, 127, 40, 64},                 /* BRASS 2 */
+        {0, 0, 0, 5, 0, 34, 82, 55, 76, 40, 109, 76, 69, 36, 0, 57, 72, 60, 43, 108, 40, 64},              /* BRASS 3 */
+        {0, 0, 73, 2, 0, 0, 0, 58, 127, 9, 95, 0, 57, 18, 0, 38, 97, 0, 0, 127, 40, 0},                    /* BASS */
+        {0, 11, 127, 3, 0, 0, 0, 0, 0, 0, 127, 0, 87, 0, 0, 0, 67, 24, 21, 58, 49, 0},                     /* CLAVICHORD 2 */
+        {0, 0, 73, 2, 0, 100, 0, 108, 0, 0, 0, 0, 0, 0, 0, 0, 78, 0, 0, 127, 0, 0},                        /* HARPSICHORD 2 */
+        {0, 0, 0, 6, 0, 0, 0, 78, 127, 0, 0, 0, 0, 0, 0, 0, 46, 26, 0, 127, 0, 0},                         /* ORGAN 2 */
+        {0, 0, 0, 1, 0, 40, 127, 45, 127, 0, 102, 0, 99, 36, 76, 0, 113, 4, 27, 58, 40, 0},                /* GUITAR 2 */
+        {0, 0, 0, 5, 0, 73, 46, 89, 82, 91, 86, 78, 57, 0, 0, 34, 72, 30, 0, 86, 70, 0},                   /* FUNKY 2 */
+        {0, 0, 0, 5, 0, 76, 127, 78, 106, 0, 127, 67, 76, 0, 127, 0, 67, 58, 0, 127, 58, 81},              /* FUNKY 4 */
+    }};
+static void c8_tone(int16_t *p, uint32_t k, uint32_t n)      /* tone n on channel k */
+{
+    uint32_t i;
+    for (i = 0; i < C8_NV; i++)
+        p[C8_V(k, i)] = C8_TONE[k][n % C8_NT][i];
+}
+static int32_t c8_tone_of(const int16_t *p, uint32_t k)      /* the tone channel k has as it is, -1: none (PANEL); its */
+{                                                            /* RELEASE is SUSTAIN's: not looked at */
+    uint32_t n, i;
+    for (n = 0; n < C8_NT; n++) {
+        for (i = 0; i < C8_NV && (i == C8_R || p[C8_V(k, i)] == C8_TONE[k][n][i]); i++)
+            ;
+        if (i == C8_NV)
+            return (int32_t)n;
+    }
+    return -1;
+}
+
+/* the factory sounds: two tones each, the pairs of the ones who made it known first */
+static const preset_t DUAL_PRESETS[] = {
+    /* name, {MIX, DETUNE II, BRILLIANCE, RESONANCE, FEET, PITCH BEND, the ensemble's SPEED, DEPTH}, -, -, mono, FX */
+    {"Brass 16+8", {64, 6, 64, 64, 6, 0, 40, 64}, {0, 0, 0, 0}, 0, 0, FX(0, 0, 10, 44)},
+    {"Night Brass", {64, 6, 64, 64, 0, 0, 40, 64}, {0, 0, 0, 0}, 0, 0, FX(0, 0, 16, 60)},
+    {"Night String", {64, 7, 64, 64, 6, 0, 40, 64}, {0, 0, 0, 0}, 0, 0, FX(0, 0, 16, 60)},
+    {"Soft Guitar", {64, 5, 64, 64, 0, 0, 40, 64}, {0, 0, 0, 0}, 0, 0, FX(0, 0, 20, 44)},
+    {"Guitar Bass", {64, 5, 64, 64, 1, 0, 40, 64}, {0, 0, 0, 0}, 0, 0, FX(0, 0, 10, 30)},
+    {"Two Guitars", {64, 5, 64, 64, 6, 0, 40, 64}, {0, 0, 0, 0}, 0, 0, FX(0, 0, 24, 50)},
+    {"Air Flute", {30, 5, 64, 64, 7, 0, 40, 64}, {0, 0, 0, 0}, 0, 0, FX(0, 0, 24, 60)},
+    {"Strings 1+2", {64, 7, 64, 64, 7, 0, 36, 70}, {0, 0, 0, 0}, 0, 0, FX(0, 0, 12, 54)},
+    {"E.Piano", {46, 4, 64, 64, 7, 0, 72, 80}, {0, 0, 0, 0}, 0, 0, FX(0, 0, 8, 36)},
+    {"Clavi 1+2", {64, 4, 64, 64, 7, 0, 40, 64}, {0, 0, 0, 0}, 0, 0, FX(0, 0, 6, 24)},
+    {"Harpsi 1+2", {64, 3, 64, 64, 19, 0, 40, 64}, {0, 0, 0, 0}, 0, 0, FX(0, 0, 6, 40)},
+    {"Organ 1+2", {64, 3, 64, 64, 19, 0, 72, 80}, {0, 0, 0, 0}, 0, 0, FX(0, 0, 6, 36)},
+    {"Funky 1+2", {64, 6, 64, 64, 7, 0, 40, 64}, {0, 0, 0, 0}, 0, 0, FX(0, 0, 10, 30)},
+    {"Funky 3+4", {64, 6, 64, 64, 7, 0, 40, 64}, {0, 0, 0, 0}, 0, 0, FX(0, 0, 10, 30)},
+    {"Brass 1+3", {64, 6, 64, 64, 7, 20, 40, 64}, {0, 0, 0, 0}, 0, 0, FX(0, 0, 10, 40)},
+    {"Brass+String", {64, 7, 64, 64, 6, 0, 36, 70}, {0, 0, 0, 0}, 0, 0, FX(0, 0, 12, 54)},
+    {"Flute+String", {60, 7, 64, 64, 9, 0, 36, 70}, {0, 0, 0, 0}, 0, 0, FX(0, 0, 16, 60)},
+    {"Bass", {127, 0, 64, 64, 0, 0, 40, 64}, {0, 0, 0, 0}, 0, 1, FX(0, 0, 0, 8)},
+    {"Organ+String", {56, 6, 64, 64, 7, 0, 36, 70}, {0, 0, 0, 0}, 0, 0, FX(0, 0, 10, 54)},
+    {"Flute+Guitar", {60, 5, 64, 64, 7, 0, 40, 64}, {0, 0, 0, 0}, 0, 0, FX(0, 0, 24, 56)},
+    {"Ring Bells", {64, 5, 64, 64, 19, 0, 40, 64}, {0, 0, 0, 0}, 0, 0, FX(0, 0, 20, 60)},
+    {"Trem. Piano", {56, 4, 64, 64, 7, 0, 72, 80}, {0, 0, 0, 0}, 0, 0, FX(0, 0, 10, 40)},
+    {"Slow Dawn", {58, 9, 58, 64, 1, 0, 36, 70}, {0, 0, 0, 0}, 0, 0, FX(0, 0, 20, 72)},
+    {"Init", {0, 0, 64, 64, 7, 0, 40, 64}, {0, 0, 0, 0}, 0, 0, FX(0, 0, 0, 0)},
 };
-#undef DUAL_LV
-#undef DUAL_GL
-#undef DUAL_VIB
+typedef struct { uint8_t t1, t2, rel, cho, ring, vel; } c8_y_t;   /* the tones; both RELEASEs (the original's SUSTAIN lever) */
+static const c8_y_t C8_Y[NELEM(DUAL_PRESETS)] = {
+    {2, 2, 60, 0, 0, 100}, /* Brass 16+8 */
+    {2, 2, 66, 0, 0, 100}, /* Night Brass */
+    {1, 1, 76, 0, 0, 100}, /* Night String */
+    {8, 8, 50, 0, 0, 100}, /* Soft Guitar */
+    {8, 4, 44, 0, 0, 100}, /* Guitar Bass */
+    {8, 8, 56, 0, 0, 100}, /* Two Guitars */
+    {3, 9, 56, 0, 0, 100}, /* Air Flute */
+    {0, 0, 70, 1, 0, 100}, /* Strings 1+2 */
+    {4, 5, 46, 2, 0, 100}, /* E.Piano */
+    {5, 5, 24, 0, 0, 100}, /* Clavi 1+2 */
+    {6, 6, 34, 0, 0, 100}, /* Harpsi 1+2 */
+    {7, 7, 20, 2, 0, 100}, /* Organ 1+2 */
+    {9, 9, 36, 0, 0, 100}, /* Funky 1+2 */
+    {10, 10, 30, 0, 0, 100}, /* Funky 3+4 */
+    {2, 3, 50, 0, 0, 100}, /* Brass 1+3 */
+    {2, 0, 66, 1, 0, 100}, /* Brass+String */
+    {3, 1, 70, 1, 0, 100}, /* Flute+String */
+    {8, 4, 24, 0, 0, 100}, /* Bass */
+    {7, 0, 60, 1, 0, 100}, /* Organ+String */
+    {3, 8, 60, 0, 0, 100}, /* Flute+Guitar */
+    {4, 6, 76, 0, 1, 100}, /* Ring Bells */
+    {4, 8, 50, 2, 0, 100}, /* Trem. Piano */
+    {1, 2, 90, 1, 0, 100}, /* Slow Dawn */
+    {1, 1, 30, 0, 0, 100}, /* Init */
+};
+#define DUAL_LV(trim) (104 + (trim))
+static const uint8_t DUAL_LVL[NELEM(DUAL_PRESETS)] = {   /* (tools/yei_levels.py) */
+    DUAL_LV(-30),   /* Brass 16+8 */
+    DUAL_LV(-30),   /* Night Brass */
+    DUAL_LV(-30),   /* Night String */
+    DUAL_LV(-30),   /* Soft Guitar */
+    DUAL_LV(-30),   /* Guitar Bass */
+    DUAL_LV(-30),   /* Two Guitars */
+    DUAL_LV(-30),   /* Air Flute */
+    DUAL_LV(-30),   /* Strings 1+2 */
+    DUAL_LV(-30),   /* E.Piano */
+    DUAL_LV(-30),   /* Clavi 1+2 */
+    DUAL_LV(-30),   /* Harpsi 1+2 */
+    DUAL_LV(-30),   /* Organ 1+2 */
+    DUAL_LV(-30),   /* Funky 1+2 */
+    DUAL_LV(-30),   /* Funky 3+4 */
+    DUAL_LV(-30),   /* Brass 1+3 */
+    DUAL_LV(-30),   /* Brass+String */
+    DUAL_LV(-30),   /* Flute+String */
+    DUAL_LV(-30),   /* Bass */
+    DUAL_LV(-30),   /* Organ+String */
+    DUAL_LV(-30),   /* Flute+Guitar */
+    DUAL_LV(-30),   /* Ring Bells */
+    DUAL_LV(-30),   /* Trem. Piano */
+    DUAL_LV(-30),   /* Slow Dawn */
+    DUAL_LV(-30),   /* Init */
+};
+static void dual_preset_x(int16_t *p, uint32_t pi)     /* engines.c yei_preset_x */
+{
+    const c8_y_t *y = &C8_Y[pi % NELEM(C8_Y)];
+    p[C8_LAW] = 3;
+    c8_tone(p, 0, y->t1), c8_tone(p, 1, y->t2);
+    p[C8_V(0, C8_R)] = p[C8_V(1, C8_R)] = y->rel;
+    p[C8_CHO] = y->cho;
+    p[C8_RM] = y->ring ? 90 : 0, p[C8_RS] = 104, p[C8_RD] = 20, p[C8_RA] = 0, p[C8_RE] = 90;
+    p[P_LEVEL] = DUAL_LVL[pi % NELEM(DUAL_LVL)];
+    p[P_LRATE] = 76;                                   /* (the SUB OSCILLATOR, its depths at 0) */
+}
+/* a sound of before 0.9.5 (je_c80.c: one pair of filters, one of envelopes for the two layers) on both channels */
+static void c8_up(int16_t *p)
+{
+    static const uint8_t W[7] = {1, 2, 3, 0, 1, 2, 3}, S[7] = {0, 0, 0, 1, 1, 1, 1};
+    int16_t o[P_COUNT];
+    uint32_t k, i;
+    memcpy(o, p, sizeof o);
+    for (k = 0; k < 2u; k++) {
+        uint32_t w = (uint32_t)o[k ? P_E1 : P_E0] % 7u;
+        int32_t rl = o[P_E5] * 127 / 127;
+        const int16_t x[22] = {60, (int16_t)clamp(o[P_LD_SHP] / 2, 0, 127), (int16_t)clamp(o[P_ED_FX] ? (o[P_ED_FX] > 64 ? o[P_ED_FX] - 64 : 64 - o[P_ED_FX]) / 2 : 0, 0, 127),
+                               (int16_t)(W[w] | 4), 0, o[P_E6], (int16_t)clamp(o[P_E5] + o[P_FM1_SUS] - 64, 0, 127), o[P_E4], (int16_t)rl,
+                               (int16_t)clamp(-o[P_E7] * 2, 0, 127), (int16_t)clamp(o[P_ED_FLT] * 2, 0, 127), o[P_FM1_ATK], o[P_FM1_DEC], o[P_FM1_REL],
+                               (int16_t)(S[w] ? o[P_FM1_LEVEL] : 0), o[P_ATK], o[P_DEC], o[P_SUS], o[P_REL], 127, o[P_FM2_DEC], 40};
+        for (i = 0; i < C8_NV; i++)
+            p[C8_V(k, i)] = x[i];
+    }
+    p[C8_MIX] = o[P_E3], p[C8_DET] = o[P_E2], p[C8_BRI] = p[C8_RES] = 64, p[C8_FEET] = 7, p[C8_IPB] = 0, p[C8_CSP] = 40, p[C8_CDP] = 64;
+    p[C8_RM] = o[P_FM2_REL], p[C8_RS] = o[P_FM3_ATK], p[C8_RD] = o[P_FM3_DEC], p[C8_RA] = o[P_FM3_REL], p[C8_RE] = o[P_FM4_ATK];
+    p[C8_CHO] = o[P_CHOR] > 0;
+    p[C8_LAW] = 3;
+}
 
 static const engine_t ENG_DUAL = {
     .name = "DUAL",
-    .page_title = {"LAYERS", "FILTER"},
+    .page_title = {"BOTH", "BOTH"},
     .edit = {
-        {"WAV1", F_ENUM, 0, 6, 0, N_C80_W, 0},
-        {"WAV2", F_ENUM, 0, 6, 0, N_C80_W, 0},
-        {"DET", F_INT, -50, 50, 7, 0, "ct"},
-        {"BAL", F_PCT, 0, 127, 64, 0, 0},
-        {"BRI", F_CUTOFF, 0, 127, 70, 0, 0},
-        {"RES", F_PCT, 0, 127, 20, 0, 0},
-        {"HPF", F_CUTOFF, 0, 127, 0, 0, 0},
-        {"IL", F_BIPCT, -64, 63, 0, 0, 0},
+        {"MIX", F_PCT, 0, 127, 64, 0, 0},
+        {"DET", F_INT, -50, 50, 6, 0, "ct"},
+        {"BRI", F_PCT, 0, 127, 64, 0, 0},
+        {"RES", F_PCT, 0, 127, 64, 0, 0},
+        {"FEET", F_INT, 0, 35, 7, 0, 0},
+        {"BEND", F_PCT, 0, 127, 0, 0, 0},
+        {"SPD", F_PCT, 0, 127, 40, 0, 0},
+        {"DEP", F_PCT, 0, 127, 64, 0, 0},
     },
     .presets = DUAL_PRESETS,
     .npresets = NELEM(DUAL_PRESETS),
-    .knob = {P_E4, P_E5, P_E3, P_E2},
-    .poly = 8,                     /* eight voices (tests/yei_engines_test.c: a voice <= JUNO's heaviest) */
-    .keep = 0x33u,                 /* the filters' integrators over a retrigger */
-    .mem = sizeof(c80_part_t),
-    .block = c80_block,
-    .note_on = c80_note_on,
-    .render = c80_render,
+    .knob = {P_E2, P_E3, P_E0, P_E1},
+    .poly = 8,                     /* eight voices */
+    .mem = sizeof(c8_part_t),
+    .block = c8_block,
+    .note_on = c8_note_on,
+    .render = c8_render,
+    .ownenv = 1,
+    .done = c8_done,
 };

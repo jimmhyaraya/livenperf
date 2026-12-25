@@ -176,7 +176,7 @@ static const uint8_t TONE_LV[NELEM(TONE_PRESETS)] = {74, 85, 81, 104, 75, 78, 82
  * load_end, project.c) and wherever else its mark shows up (jr106.c jr_today: an editor's values, one by one). 1: it was */
 static int yei_past(const int16_t *p, uint32_t e)       /* 1: not brought yet */
 {
-    return e == ENGI_TONE ? p[TONE_LAW] != 2 : e == ENGI_LADDER ? p[MINI_LAW] != 3 : e == ENGI_OBX && p[OBX_HW] != 3;
+    return e == ENGI_TONE ? p[TONE_LAW] != 2 : e == ENGI_LADDER ? p[MINI_LAW] != 3 : e == ENGI_DUAL ? p[C8_LAW] != 3 : e == ENGI_OBX && p[OBX_HW] != 3;
 }
 static int yei_today(int16_t *p, uint32_t e)
 {
@@ -186,6 +186,8 @@ static int yei_today(int16_t *p, uint32_t e)
         b3_up(p);
     else if (e == ENGI_LADDER)
         mini_up(p);
+    else if (e == ENGI_DUAL)
+        c8_up(p);
     else
         obx_up(p);
     return 1;
@@ -215,6 +217,11 @@ static void yei_preset_x(int16_t *p, uint32_t e, uint32_t pi)
             ju8_preset_x(p, pi);
         return;
     }
+    if (e == ENGI_DUAL) {                       /* (0.9.5) J-C80: its tones and the rest (eng_dual.c) */
+        if (pi < NELEM(DUAL_PRESETS))
+            dual_preset_x(p, pi);
+        return;
+    }
     const yei_px_t *x = 0;
     uint32_t i;
     if (e == ENGI_LADDER) {                     /* J-MINI (0.6.4): the filter's contour and the rest (eng_ladder.c LADDER_X) */
@@ -224,8 +231,6 @@ static void yei_preset_x(int16_t *p, uint32_t e, uint32_t pi)
     }
     if (e == ENGI_POLYMOD && pi < NELEM(POLYMOD_X))
         x = &POLYMOD_X[pi], polymod_preset_x(p, pi);
-    else if (e == ENGI_DUAL && pi < NELEM(DUAL_X))
-        x = &DUAL_X[pi], dual_preset_y(p, pi);
     else if (e == ENGI_WHEEL && pi < NELEM(WHEEL_X))
         x = &WHEEL_X[pi];
     if (!x)
@@ -251,7 +256,7 @@ static void yei_uni_spread(track_t *t, voice_t *v, uint32_t r)
     } else if (t->engine == ENGI_POLYMOD) {
         v->ph[1] += uni_turns(r, v->pitch16, t->p[P_E2] * 16);
     } else if (t->engine == ENGI_DUAL) {
-        v->ph[1] += uni_turns(r, v->pitch16, t->p[P_E2] * 16 / 100);
+        v->ph[1] += uni_turns(r, v->pitch16, t->p[C8_DET] * 16 / 100);
     }
 }
 #endif

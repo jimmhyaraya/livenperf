@@ -175,6 +175,10 @@ static __attribute__((noinline)) int mod_begin(track_t *t)
     uint32_t k, j;
     modw_t *mw = &MOD(t);
     mw->on = 0;
+#if FELUCCA_JUNO
+    if (t->engine == ENGI_DUAL)                         /* (J-C80's channel II lives in the slots: eng_dual.c) */
+        return 0;
+#endif
     for (k = 0; k < NMSLOT; k++)                        /* (VEL and TIME: at the notes, not here) */
         if (p[P_M1SRC + 3u * k] && p[P_M1DST + 3u * k] && p[P_M1AMT + 3u * k] && p[P_M1DST + 3u * k] < MD_VEL)
             break;
@@ -273,6 +277,10 @@ static __attribute__((noinline)) int mod_has(const track_t *t, uint32_t d)
 {
     const int16_t *p = t->p;
     uint32_t k;
+#if FELUCCA_JUNO
+    if (eng_idx(t->eng_req) == ENGI_DUAL)               /* (no matrix there: mod_begin) */
+        return 0;
+#endif
     for (k = 0; k < NMSLOT; k++)
         if (p[P_M1DST + 3u * k] == (int16_t)d && p[P_M1AMT + 3u * k] && p[P_M1SRC + 3u * k] > 0 &&
             p[P_M1SRC + 3u * k] < MS_N)
