@@ -341,6 +341,8 @@ def pin_app(built, j106=False):
         return built
     plain = built
     pads, fill, size0 = [0] * len(refs), 0, (pin_sym(built[1], "mix_part_run") or (0, 0))[1]
+    frozen, tried = False, {0}      # (fillings already built: one that did not bring it there is not asked again,
+                                    #  DevOps 2026-12-25: the FM-1's -test went from one to the other seven times)
 
     def make():
         return build_app(pads[-1], fill, (pads[0], pads[1]) if j106 else None)
@@ -350,8 +352,13 @@ def pin_app(built, j106=False):
         for _ in range(7):
             size = (pin_sym(built[1], "mix_part_run") or (0, 0))[1]
             nf = pin_fill(size, want, fill, size0) if want and size != want else fill
+            if frozen:
+                nf = fill
+            elif nf != fill and nf in tried:   # (no filling brings it there: none, if with them it came out longer)
+                frozen, nf = True, 0 if fill and size > want else fill
+            tried.add(nf)
             new = pin_plan(built[1], refs, pads)
-            if nf != fill:          # (it grows before mix_block: its bytes off the last filling at once)
+            if nf != fill and not frozen:   # (it grows before mix_block: its bytes off the last filling at once)
                 new[-1] = (new[-1] - (want - size)) % PIN_WAY
             if new == pads and nf == fill:
                 for (n, r), p in zip(refs, pads):
@@ -367,7 +374,10 @@ def pin_app(built, j106=False):
                              "built without them (LNP_PIN=0 to build one so)")
         print(f"pin: {pads} bytes and {fill} instructions do not build or do not fit: built without them")
         return plain
-    raise SystemExit("pin: the code did not come to its place in seven builds")
+    if strict:
+        raise SystemExit("pin: the code did not come to its place in seven builds")
+    print("pin: the code did not come to its place in seven builds: built without the bytes")
+    return plain
 
 
 def check(img, syms, dis, rt):

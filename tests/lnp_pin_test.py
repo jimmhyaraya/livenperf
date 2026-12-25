@@ -101,5 +101,33 @@ build.LNP_REL = None
 check(build.pin_app((b"", table(ref), "", ""))[1] == table(ref), "no release, no place: as it is")
 build.BOARD = keep
 
+# (DevOps 2026-12-25, the FM-1's -test) a filling that does not bring mix_part_run to its size: not asked for twice;
+# mix_block still comes to its place, and no build is thrown away after seven
+def sim(unit, base=0x17C6):
+    calls = []
+
+    def fake(pad=0, fill=0, front=None):
+        calls.append((pad, fill))
+        size = base + unit * fill
+        at = ref + 142 + pad + (size - base)
+        return (b"", f"02000120         .text\t\t 00000000 _start\n0200a000 l     F .text\t\t {size:08x} mix_part_run\n"
+                     f"{at:08x} l     F .text\t\t 00002b4a mix_block\n", "", "")
+    keep_build, keep_rel, keep_board = build.build_app, build.LNP_REL, build.BOARD
+    build.build_app, build.LNP_REL, build.BOARD = fake, None, "smk37"
+    try:
+        out = build.pin_app(fake())
+    finally:
+        build.build_app, build.LNP_REL, build.BOARD = keep_build, keep_rel, keep_board
+    return out, calls
+
+
+want = build.pin_ref("smk37:mix_part_run_size")
+out, calls = sim(2, want - 12)
+check((build.pin_sym(out[1], "mix_block")[0] - ref) % 4096 == 0 and build.pin_sym(out[1], "mix_part_run")[1] == want,
+      "six fillings of 2 bytes: both at their places")
+out, calls = sim(6, want - 22)
+check((build.pin_sym(out[1], "mix_block")[0] - ref) % 4096 == 0, f"fillings of 6 bytes for 22: mix_block at its place {calls}")
+check(build.pin_sym(out[1], "mix_part_run")[1] == want - 22 and len(calls) <= 7, f"and no filling kept {calls}")
+
 print("lnp_pin:", "FAILED" if fails else "ok")
 sys.exit(1 if fails else 0)
