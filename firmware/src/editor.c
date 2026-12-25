@@ -12,7 +12,7 @@
  *   F0 7D 46 4C cmd args.. F7     (7D = non-commercial ID, "FL")
  * Values are 14 bit, two 7-bit bytes LSB first, offset by 8192 (so -8192..8191).
  * Every request gets a reply with the same cmd; 23/24/26 are also pushed
- * while watched. Frames arrive through sx_frames (usb.c), replies leave
+ * while watched. Frames arrive through sx_frame (usb.c), replies leave
  * through ota_wire_send(). */
 #ifndef UI_SMALL                 /* (2.7) compiled for size: not the audio path (gfx.c UI_SMALL); the host tests: nothing */
 #define UI_SMALL
@@ -70,38 +70,10 @@ UI_SMALL static void ed_str(const char *s, uint32_t max)   /* ASCII, 0-terminate
         ed_b((uint8_t)s[i] & 0x7Fu);
     ed_b(0);
 }
-/* LIVEnPERF 1.4.5 (DevOps on the Pro: REAPER sending the port's own output back into it): a frame that is one of our
- * replies of the last 250 ms is an echo, not a request. Answered, its answer echoed again, ~45 a second without end */
-#define ED_ECHO_N 8u                                /* (LIVEnPERF 2.0, QA VBF-SX-4: a slower loop, a DAW's big buffer */
-#define ED_ECHO_MS 2000u                            /* through MIDI thru: 2 s, the last 8 replies; it looped at 260 ms) */
-/* (2.0, QA QW-V20-E32: PRESET's reply is its request, engine and preset: the editor hearing the sounds in turn asked
- * one again within 2 s and got no answer) a reply the same as its request is an echo within 250 ms, or within 2 s
- * while no other request came since (a loop sends that one alone) */
-#define ED_ECHO_SAME_MS 250u
-static uint32_t ed_echo_crc[ED_ECHO_N], ed_echo_ms[ED_ECHO_N], ed_rq_crc;
-static uint8_t ed_echo_i, ed_echo_same[ED_ECHO_N], ed_rq_on;
-UI_SMALL static int ed_echo(const uint8_t *f, uint32_t n)  /* f: the bytes between F0 and F7 */
-{
-    uint32_t c = st_crc32(f, n), i, dt;
-    for (i = 0; i < ED_ECHO_N; i++) {
-        dt = fm1_ms - (ed_echo_ms[i] & ~1u);
-        if (ed_echo_ms[i] && dt < ED_ECHO_MS && ed_echo_crc[i] == c &&
-            (!ed_echo_same[i] || dt < ED_ECHO_SAME_MS || c == ed_rq_crc))
-            return 1;
-    }
-    return 0;
-}
 UI_SMALL static void ed_send(void)
 {
-    uint32_t c = st_crc32(ed_out + 1, ed_n - 1u);
-    ed_echo_same[ed_echo_i % ED_ECHO_N] = (uint8_t)(ed_rq_on && c == ed_rq_crc);   /* (2.0: the same as its request) */
-    ed_echo_crc[ed_echo_i % ED_ECHO_N] = c;                /* (LIVEnPERF 1.4.5: its echo known) */
-    ed_echo_ms[ed_echo_i++ % ED_ECHO_N] = fm1_ms | 1u;
     ed_out[ed_n++] = 0xF7;
-    if (ota_wire_send(ed_out, ed_n) < 0)
-        lnp_sx_drops++;                                  /* LIVEnPERF 1.4.3 (STATS): a reply the host never got */
-    else
-        lnp_sx_out++;                                    /* (and one queued whole) */
+    ota_wire_send(ed_out, ed_n);
 }
 UI_SMALL static int32_t ed_rv(const uint8_t *p) { return (int32_t)(p[0] | p[1] << 7) - 8192; }
 
@@ -135,22 +107,6 @@ UI_SMALL static void ed_pack7(const uint8_t *p, uint32_t n)      /* pack7: a top
 }
 static uint8_t ed_smp_buf[512] __attribute__((aligned(4)));
 static uint8_t ed_smp_open[SMP_USER_SLOTS];        /* SMP_BEGIN done, END not yet: WRITE / END may act */
-/* (LIVEnPERF 2.0, Port M7) the CRCs counted as the data comes, a piece at a time (st_crc32's, c ~0 at the start, ~ at
- * the end): SMP_END and a BK commit stay short (the VIBE holds the core's lock through each). A sample's from the
- * flash as written, in order from its data's start (ed_smp_at: where the next goes, 0: out of order, counted at END) */
-UI_SMALL static uint32_t ed_crc_on(uint32_t c, const uint8_t *b, uint32_t n)
-{
-    static const uint32_t T[16] = {
-        0x00000000u, 0x1DB71064u, 0x3B6E20C8u, 0x26D930ACu, 0x76DC4190u, 0x6B6B51F4u, 0x4DB26158u, 0x5005713Cu,
-        0xEDB88320u, 0xF00F9344u, 0xD6D6A3E8u, 0xCB61B38Cu, 0x9B64C2B0u, 0x86D3D2D4u, 0xA00AE278u, 0xBDBDF21Cu};
-    while (n--) {
-        c ^= *b++;
-        c = (c >> 4) ^ T[c & 15u];
-        c = (c >> 4) ^ T[c & 15u];
-    }
-    return c;
-}
-static uint32_t ed_smp_crc[SMP_USER_SLOTS], ed_smp_at[SMP_USER_SLOTS];
 UI_SMALL static uint32_t ed_smp_slot(uint32_t k) { return SMP_USER_OFF(k); }
 UI_SMALL static void ed_smp_inval(uint32_t k)
 {
@@ -188,8 +144,7 @@ UI_SMALL static int ed_smp_end(uint32_t k, const uint8_t *a, uint32_t na)
             return 2;
     ed_smp_open[k] = 0;
     ed_smp_inval(k);
-    if ((ed_smp_at[k] == SMP_USER_DATA + h->data_len ? ~ed_smp_crc[k]
-                                                      : st_crc32(smp_user_xip(k) + SMP_USER_DATA, h->data_len)) != h->crc)
+    if (st_crc32(smp_user_xip(k) + SMP_USER_DATA, h->data_len) != h->crc)
         return 3;
     if (fl_write(ed_smp_slot(k), ed_smp_buf, sizeof(smp_user_hdr_t)))
         return 4;
@@ -208,8 +163,7 @@ UI_SMALL static uint32_t ed_eng(const track_t *t) { return is_drum(t) ? NENGINES
  * track was selected (v3: RELOAD and STEP_CHANGED carry the selected track). Pushes
  * go out only into a half-empty SysEx ring, so they never wait. */
 #define ED_PUSH_MAX 4u                                   /* frames per pass */
-#define ED_NV (P_COUNT + G_COUNT + NPX)                  /* (LIVEnPERF 2.6: then the engine's own values, scope 0 ids P_X0..) */
-#define ED_IX(scope, id) ((scope) ? P_COUNT + (id) : (id) < P_COUNT ? (id) : G_COUNT + (id))
+#define ED_NV (P_COUNT + G_COUNT)
 /* v4: the parameters of the tracks that are not selected which TRACK_CHANGED follows (the mixer) */
 static const uint8_t ED_TIDS[3] = {P_LEVEL, P_PAN, P_MUTE};
 #define ED_NT (NTRK * 3u)
@@ -227,10 +181,7 @@ static struct {
     uint32_t tpos;
 } ed_w;
 
-UI_SMALL static int16_t *ed_val(uint32_t i) 
-{
-    return i < P_COUNT ? &TSEL->p[i] : i < P_COUNT + G_COUNT ? &song.g[i - P_COUNT] : &TSEL->p[i - G_COUNT];
-}
+UI_SMALL static int16_t *ed_val(uint32_t i) { return i < P_COUNT ? &TSEL->p[i] : &song.g[i - P_COUNT]; }
 #if LNP_ED_SEQ
 UI_SMALL static uint32_t ed_step_sig(const track_t *t, uint32_t i)   /* all 10 bytes (a drum step's lanes too), v7: + its nudge and locks, v8: + its condition */
 {
@@ -349,7 +300,7 @@ UI_SMALL static void ed_known(uint32_t k, uint32_t id)            /* the editor'
 {
     uint32_t j;
     if (k == song.sel) {
-        ed_w.v[ED_IX(0, id)] = trk[k].p[id];
+        ed_w.v[id] = trk[k].p[id];
         return;
     }
     for (j = 0; j < 3u; j++)
@@ -364,7 +315,7 @@ UI_SMALL static void ed_sync(void)                                /* main loop *
         return;
     ed_w.run_ms = now;
     if (!usb.config || usb.resets != ed_w.resets || now - ed_w.last_ms > 3000u) {
-        lnp_ed_on = ed_w.on = 0;                         /* no host, USB reset, or 3 s without a request (LIVEnPERF 1.1: lnp_ed_on) */
+        ed_w.on = 0;                                     /* no host, USB reset, or 3 s without a request */
         return;
     }
     if (sync_reload || ed_eng(TSEL) != ed_w.eng || TSEL->preset != ed_w.preset || song.sel != ed_w.sel) {
@@ -403,8 +354,8 @@ UI_SMALL static void ed_sync(void)                                /* main loop *
         ed_w.v[k] = v;
         ed_w.t[k] = (uint16_t)now;
         ed_begin(ED_CHANGED);
-        ed_b(k < P_COUNT || k >= P_COUNT + G_COUNT ? 0u : 1u);
-        ed_b(k < P_COUNT ? k : k < P_COUNT + G_COUNT ? k - P_COUNT : k - G_COUNT);
+        ed_b(k < P_COUNT ? 0u : 1u);
+        ed_b(k < P_COUNT ? k : k - P_COUNT);
         ed_v(v);
         ed_send();
         n++;
@@ -439,21 +390,12 @@ static const param_desc_t *ed_tdesc(const track_t *t, uint32_t id)   /* the stat
         const param_desc_t *d = e->desc ? e->desc(t, id - P_E0) : 0;
         return d ? d : &e->edit[id - P_E0];
     }
-    if (id < P_COUNT && !is_drum(t)) {                   /* (2.6, Web) a common value as the engine means it: its range */
-        static const param_desc_t FIXED = {"--", F_INT, 0, 0, 0, 0, 0};
-        const engine_t *e = ENGINES[t->eng_req % NENGINES];
-        const param_desc_t *d = e->cdesc ? e->cdesc(t, id) : 0;
-        if (id == P_ED_FLT && e->fltv)                   /* (the page's FLT is that value there: this one stays 0) */
-            d = &FIXED;
-        if (d)
-            return d;
-    }
-    return id < P_COUNT ? &TP[id] : track_desc(t, id);   /* (2.6: the engine's own; one it has not: min = max) */
+    return &TP[id];
 }
 /* descriptor and value slot of (scope, id): scope 0 = the selected track, 1 = global */
 UI_SMALL static const param_desc_t *ed_desc(uint32_t scope, uint32_t id, int16_t **vp)
 {
-    if (scope == 0 && id < P_NALL) {
+    if (scope == 0 && id < P_COUNT) {
         *vp = &TSEL->p[id];
         return ed_tdesc(TSEL, id);
     }
@@ -478,7 +420,7 @@ _Static_assert(sizeof proj_tmp >= sizeof(project_t) && sizeof proj_tmp >= sizeof
 static persist_t ed_bk_set;                             /* LIST's snapshot of the settings */
 static uint8_t ed_bk_ml[MIDI_PART];                     /* .. and of the MIDI part (2.6, object 10: project.c) */
 static uint8_t ed_bk_valid, ed_bk_put, ed_bk_id;
-static uint32_t ed_bk_len, ed_bk_crc, ed_bk_pos, ed_bk_ms, ed_bk_run;   /* (2.0: ed_bk_run, the CRC as it comes) */
+static uint32_t ed_bk_len, ed_bk_crc, ed_bk_pos, ed_bk_ms;
 UI_SMALL static void ed_bk_u32(uint32_t v) { uint32_t i; for (i = 0; i < 5u; i++) ed_b((v >> (7u * i)) & 127u); }
 UI_SMALL static uint32_t ed_bk_r32(const uint8_t *a)
 {
@@ -501,8 +443,12 @@ UI_SMALL static const uint8_t *ed_bk_obj(uint32_t id, uint32_t *len)   /* 0 = no
             *len = sizeof proj_slot[0];
         return (const uint8_t *)&proj_slot[id - 2u];
     }
-    if (id == 6u || id == 7u)                             /* SLOOP's user preset banks: none (LIVEnPERF 1.0: 52.., lnp_bk.c) */
-        return (const uint8_t *)&up_crec_none;
+    if (id == 6u || id == 7u) {                           /* a user preset bank, read where it is (upreset.c) */
+        const up_bank_t *bk = up_bank_xip[id - 6u];
+        if (bk)
+            *len = sizeof *bk;
+        return bk ? (const uint8_t *)bk : (const uint8_t *)&up_rec_none;
+    }
     if (id == 8u) {                                       /* the FM6 patch bank, in flash (XIP) */
         if (fm6_bank_cur >= 0)
             *len = sizeof(fm6_bank_t);
@@ -547,17 +493,24 @@ UI_SMALL static uint32_t ed_bk_commit(void)
     uint32_t id = ed_bk_id, n = ed_bk_len;
     if (lnp_flash_busy())                                 /* (LIVEnPERF: PLAY or Show since the begin, every id: */
         return lnp_flash_rc();                            /* nothing written; Auditor H1) */
-    if (ed_bk_pos != n || ~ed_bk_run != ed_bk_crc)
+    if (ed_bk_pos != n || st_crc32(raw, n) != ed_bk_crc)
         return 2;
     if (id == 1u)
         return settings_restore(raw, n);
-    if (id >= 2u && id <= 5u)
-        return 2;                                         /* (LIVEnPERF 1.0: SLOOP's projects' place is the user presets') */
     if (id <= 5u)
         return project_restore(id == 0u ? 4u : id - 2u, raw, n);
-    if (id == 6u || id == 7u)                             /* (LIVEnPERF 1.0: SLOOP's banks, an older backup's: the
-                                                         * editor brings them to 52.. itself; lnp_bk.c) */
-        return 2;
+    if (id == 6u || id == 7u) {                           /* a user preset bank (n 0: empty) */
+        const up_bank_t *b = (const up_bank_t *)raw;
+        if (ed_flash_busy())
+            return 3;
+        if (n && (n != sizeof *b || b->magic != UP_BANK_MAGIC || b->rsize != sizeof(up_rec_t) || b->nslot != UP_PER_BANK))
+            return 2;
+        if (!flash_ok || st_save(OBJ_UPRESET0 + id - 6u, raw, n))
+            return 4;
+        up_bank_find(id - 6u);                            /* (the bank is read where it is now) */
+        up_gen++;
+        return 0;
+    }
     if (id == 8u) {                                       /* the FM6 patch bank (n 0: empty) */
         if (ed_flash_busy())
             return 3;
@@ -689,7 +642,6 @@ UI_SMALL static int ed_backup(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 
                     ed_bk_len = len;
                     ed_bk_crc = ed_bk_r32(a + 7);
                     ed_bk_pos = 0;
-                    ed_bk_run = 0xFFFFFFFFu;
                     ed_bk_ms = fm1_ms;
                     rc = 0;
                 }
@@ -700,7 +652,6 @@ UI_SMALL static int ed_backup(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 
             uint32_t k = ed_unpack7(a + 7, na - 7u, ed_smp_buf, 256u);
             if (k && k <= ed_bk_len - ed_bk_pos) {
                 memcpy(ED_BK_RAW + ed_bk_pos, ed_smp_buf, k);
-                ed_bk_run = ed_crc_on(ed_bk_run, ED_BK_RAW + ed_bk_pos, k);
                 ed_bk_pos += k;
                 ed_bk_ms = fm1_ms;
                 rc = 0;
@@ -735,14 +686,8 @@ UI_SMALL static int ed_backup(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 
 }
 #endif
 
-#if LNP_TEST && !BOARD_SMK37   /* (LIVEnPERF 1.0.1, Jim 2026-12-10: the FM-1's -test fits again: no FM6 patches' or SYN */
-#define LNP_ED_KITS 0          /* kits' commands; tools/hil uses neither, backups keep both; the release has them) */
-#else
-#define LNP_ED_KITS 1
-#endif
 #include "editor_fm6.c"                               /* v9: the FM6 patches (68..71) */
 #include "editor_dsyn.c"                              /* v10: the SYN drum kits (72..76) */
-#include "editor_lang.c"                              /* LIVEnPERF 2.5: the language pack (102) */
 
 #if LNP_ED_SEQ
 #include "editor_live.c"                              /* v12: the LIVE page (77) */
@@ -760,19 +705,15 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
         ed_send();
         return;
     }
-    if (LNP_ED_KITS && ed_fm6_handle(cmd, a, na)) {                       /* v9: FM6 patches */
+    if (ed_fm6_handle(cmd, a, na)) {                       /* v9: FM6 patches */
         ed_send();
         return;
     }
-    if (LNP_ED_KITS && ed_dsyn_handle(cmd, a, na)) {                      /* v10: the SYN drum kits */
+    if (ed_dsyn_handle(cmd, a, na)) {                      /* v10: the SYN drum kits */
         ed_send();
         return;
     }
     if (lnp_on_ed_cmd(cmd, a, na)) {                       /* LIVEnPERF: STATS (lnp_stats.c) */
-        ed_send();
-        return;
-    }
-    if (ed_lang_handle(cmd, a, na)) {                      /* LIVEnPERF 2.5: the language pack */
         ed_send();
         return;
     }
@@ -792,7 +733,7 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
         ed_b(NSTEP);
         ed_b(P_E0);
         for (i = 0; i < NENGINES; i++)
-            ed_str(ENG_HIDDEN(i) ? "-" : ENGINES[i]->name, 8);   /* (LIVEnPERF 1.1: a retired engine's place) */
+            ed_str(ENGINES[i]->name, 8);
         ed_b(NTRK);                                       /* v3 */
         ed_b(ED_PROTO);                                   /* v5..: the protocol version (9: FM6 patches, 10: SYN kits) */
         lnp_on_ed_info();                                 /* (LIVEnPERF: its contract, lnp_bk.c) */
@@ -808,7 +749,7 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
                 *vp = (int16_t)clamp(ed_rv(a + 2), d->min, d->max);
             }
             ui.force = 1;
-            ed_w.v[ED_IX(a[0], a[1])] = *vp;   /* the editor's own change: no push */
+            ed_w.v[a[0] ? P_COUNT + a[1] : a[1]] = *vp;   /* the editor's own change: no push */
         }
         ed_b(a[0]);
         ed_b(a[1]);
@@ -823,8 +764,6 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
             ed_v(TSEL->p[i]);
         for (i = 0; i < G_COUNT; i++)
             ed_v(song.g[i]);
-        for (i = P_X0; i < P_NALL; i++)                   /* (LIVEnPERF 2.6) */
-            ed_v(TSEL->p[i]);
         break;
     case ED_DESC:
         if (na < 2u || !(d = ed_desc(a[0], a[1], &vp)))
@@ -860,13 +799,9 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
     case ED_PRESET:                                        /* engine, preset */
         if (na < 2u || a[0] >= NENGINES)
             return;
-        {
-            uint32_t e = a[0], p = ENGINES[e]->npresets ? a[1] % ENGINES[e]->npresets : 0u;
-            org_fac_live(&e, &p);                          /* (2.6: J-B3's 9..15 are J-FISA's) */
-            if (e != TSEL->eng_req)
-                set_engine(e);
-            apply_preset(p);
-        }
+        if (a[0] != TSEL->eng_req)
+            set_engine(a[0]);
+        apply_preset(a[1]);
         ui.force = 1;
         ed_b(ed_eng(TSEL));
         ed_b(TSEL->preset);
@@ -892,13 +827,9 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
         break;
 #endif
     case ED_NAMES:                                         /* preset names of an engine */
-        if (na < 1u)
+        if (na < 1u || a[0] >= NENGINES)
             return;
         ed_b(a[0]);
-        if (a[0] >= NENGINES) {                            /* (LIVEnPERF 2.6: the drums, no engine: none, said) */
-            ed_b(0), ed_str("", 8), ed_str("", 8);
-            break;
-        }
         ed_b(ENGINES[a[0]]->npresets);
         for (i = 0; i < ENGINES[a[0]]->npresets; i++)
             ed_str(ENGINES[a[0]]->presets[i].name, 12);
@@ -912,7 +843,6 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
             return;
         rc = lnp_flash_busy() ? lnp_flash_rc() : ed_smp_erase(a[0], cmd == ED_SMP_ERASE) ? 1u : 0u;   /* (LIVEnPERF: 3 playing, 6 SHOW) */
         ed_smp_open[a[0]] = (uint8_t)(cmd == ED_SMP_BEGIN && !rc);
-        ed_smp_at[a[0]] = SMP_USER_DATA, ed_smp_crc[a[0]] = 0xFFFFFFFFu;
         ed_b(a[0]);
         ed_b(rc);
         break;
@@ -935,15 +865,6 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
                 rc = fl_erase4k_quiet(ed_smp_slot(a[0]) + off, &took) ? 2u : 0u;
             if (!rc && fl_write(ed_smp_slot(a[0]) + off, ed_smp_buf, len))
                 rc = 3;
-            if (!rc && off == ed_smp_at[a[0]]) {           /* (2.0: its CRC, from the flash as written) */
-                fm1_irq_off();
-                fl_inval(ed_smp_slot(a[0]) + off, len);
-                fm1_irq_on();
-                ed_smp_crc[a[0]] = ed_crc_on(ed_smp_crc[a[0]], smp_user_xip(a[0]) + off, len);
-                ed_smp_at[a[0]] = off + len;
-            } else {
-                ed_smp_at[a[0]] = 0;
-            }
         }
         ed_b(a[0]);
         ed_b(off);
@@ -973,8 +894,6 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
             ed_str(nm, 8);
             ed_b(usr_nz[i] ? (h->data_len + 1023u) / 1024u : 0u);
         }
-        for (i = 0; i < SMP_USER_SLOTS; i++)               /* LIVEnPERF 1.1: then each slot's room in KiB, 0: none */
-            ed_b(i < LNP_SMP_SLOTS ? SMP_USER_LEN(i) / 1024u : 0u);
         break;
 #if LNP_ED_SEQ
     case ED_UP_LIST: {                                     /* start, count -> start, count, total, per slot: used, engine, name */
@@ -989,43 +908,41 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
             cnt = UP_SLOTS - s0;
         ed_b(s0);
         ed_b(cnt);
-        ed_b(UP_SLOTS < 127u ? UP_SLOTS : 127u);          /* (LIVEnPERF 1.0: SLOOP's protocol, a 7-bit slot: 1..127) */
+        ed_b(UP_SLOTS);
         for (i = s0; i < s0 + cnt; i++) {
             char nm[13] = {0};
             uint32_t j, u = (uint32_t)up_used(i);
             for (j = 0; u && j < 12u; j++)
-                nm[j] = up_crec(i)->name[j];
+                nm[j] = up_rec(i)->name[j];
             ed_b(u);
-            ed_b(u ? up_eng(up_crec(i)) : 0u);
+            ed_b(u ? up_rec(i)->engine : 0u);
             ed_str(nm, 12);
         }
         break;
     }
     case ED_UP_GET: {                                      /* slot -> slot, used, engine, name, P_COUNT x v14, 16 x (note, flags) */
-        int16_t v[P_NALL];
+        int16_t v[P_COUNT];
         char nm[13] = {0};
-        const up_crec_t *r;
+        const up_rec_t *r;
         uint32_t u;
         if (na < 1u || a[0] >= UP_SLOTS)
             return;
-        r = up_crec(a[0]);
+        r = up_rec(a[0]);
         u = (uint32_t)up_used(a[0]);
         if (u)
-            up_cvalues(r, v);                               /* today's P_* order, clamped */
+            up_values(r, v);                               /* today's P_* order, clamped */
         for (i = 0; u && i < 12u; i++)
             nm[i] = r->name[i];
         ed_b(a[0]);
         ed_b(u);
-        ed_b(u ? up_eng(r) : 0u);
+        ed_b(u ? r->engine : 0u);
         ed_str(nm, 12);
         for (i = 0; i < P_COUNT; i++)
             ed_v(u ? v[i] : 0);
         for (i = 0; i < 16u; i++) {
-            ed_b(0u);                                      /* (LIVEnPERF 1.0: no pattern kept) */
-            ed_b(0u);
+            ed_b(u ? r->note[i] : 0u);
+            ed_b(u ? r->flags[i] : 0u);
         }
-        for (i = P_X0; i < P_NALL; i++)                     /* (LIVEnPERF 2.6) the engine's own values, NPX x v14 */
-            ed_v(u ? v[i] : 0);
         break;
     }
     case ED_UP_PUT: {                                      /* slot, engine, name, values, pattern -> slot, rc */
@@ -1035,18 +952,11 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
             return;
         rc = (uint32_t)up_parse(a, na, &r, &slot);
         if (!rc) {
-            int16_t v[P_NALL];
-            const uint8_t *xa = a + na - 2u * NPX;         /* (2.6) ... and back, after the pattern: a file of before
-                                                            * has none (its sound made this engine's, up_xvals) */
-            uint32_t n0 = 0;
-            for (; a[2u + n0]; n0++)
-                ;
-            for (i = 0; i < NPX; i++)
-                v[P_X0 + i] = (int16_t)((int32_t)((xa[2u * i] & 127u) | (xa[2u * i + 1u] & 127u) << 7) - 8192);
-            up_valuesx(&r, na == 3u + n0 + 2u * P_COUNT + 32u + 2u * NPX ? &v[P_X0] : 0, v);   /* each inside its range */
+            int16_t v[P_COUNT];
+            up_values(&r, v);                              /* each value inside its range */
             for (i = 0; i < P_COUNT; i++)
                 r.p[i] = v[i];
-            rc = ed_flash_busy() ? 3u : up_putx(slot, &r, &v[P_X0], UP_KIND_KEEP) ? 2u : 0u;
+            rc = ed_flash_busy() ? 3u : up_put(slot, &r) ? 2u : 0u;
         }
         ed_b(a[0]);
         ed_b(rc);
@@ -1079,13 +989,13 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
         if (na < 1u)
             return;
         ed_b(a[0]);
-        ed_b(a[0] >= UP_SLOTS ? 1u : ed_flash_busy() ? 3u : up_put(a[0], 0, 0) ? 2u : 0u);
+        ed_b(a[0] >= UP_SLOTS ? 1u : ed_flash_busy() ? 3u : up_put(a[0], 0) ? 2u : 0u);
         break;
 #endif
     case ED_WATCH:                                         /* on -> on */
         if (na < 1u)
             return;
-        lnp_ed_on = ed_w.on = a[0] & 1u;                 /* (LIVEnPERF 1.1: lnp_ed_on, lnp_parts.c lnp_smp_fb) */
+        ed_w.on = a[0] & 1u;
         ed_w.v4 = (uint8_t)(ed_w.on && (a[0] & 2u));     /* v4: also TRACK_CHANGED; the reply says it is known */
         ed_w.resets = usb.resets;
         if (ed_w.on)
@@ -1136,13 +1046,13 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
         break;
     }
 #endif
-    case ED_TRACK_DUMP:                                    /* track -> track, engine, preset, P_COUNT x v14 (LIVEnPERF 2.6: P_NALL) */
+    case ED_TRACK_DUMP:                                    /* track -> track, engine, preset, P_COUNT x v14 */
         if (na < 1u || a[0] >= NTRK)
             return;
         ed_b(a[0]);
         ed_b(ed_eng(&trk[a[0]]));
         ed_b(trk[a[0]].preset);
-        for (i = 0; i < P_NALL; i++)
+        for (i = 0; i < P_COUNT; i++)
             ed_v(trk[a[0]].p[i]);
         break;
 #if LNP_ED_SEQ
@@ -1198,7 +1108,7 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
 #endif
     case ED_TRACK_PARAM: {                                 /* track, id [, v14] -> track, id, v14 */
         track_t *t;
-        if (na < 2u || a[0] >= NTRK || a[1] >= P_NALL)
+        if (na < 2u || a[0] >= NTRK || a[1] >= P_COUNT)
             return;
         t = &trk[a[0]];
         d = ed_tdesc(t, a[1]);
@@ -1319,35 +1229,20 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
     ed_send();
 }
 
-/* main loop: editor frames first; anything else stays for ota_service(). LIVEnPERF 1.4.3: 1 = a frame was
- * waiting and is not the editor's (the main loop's ota_service may take it); 0 = none, or taken here */
-UI_SMALL static int ed_service(void)
+/* main loop: editor frames first; anything else stays for ota_service() */
+UI_SMALL static void ed_service(void)
 {
     const uint8_t *p;
     uint32_t n;
     ed_sync();                                             /* v2 pushes (while watched) */
     lnp_state_poll();                                      /* LIVEnPERF: STATE's pushes (lnp_state.c, the app) */
-    lnp_ctlh_out();                                        /* LIVEnPERF 2.0: an SMK-37 controller's lights and text */
-    for (;;) {                                             /* LIVEnPERF 2.4 (QA M2): every controller frame waiting, */
-        if (!ota_frame_get(&p, &n))                        /* not one a loop: a host's refresh is several at once */
-            return 0;
-        if (!LNP_CTL_FRAME(p, n))                          /* LIVEnPERF 2.0: the controller's SysEx (lnp_ctl.c, */
-            break;                                         /* lnp_ctlh.c) */
-        ota_frame_done();
-    }
-    if (n < 4u || p[0] != ED_HDR0 || p[1] != ED_HDR1 || p[2] != ED_HDR2)
-        return 1;
-    if (ed_echo(p, n)) {                                   /* (LIVEnPERF 1.4.5: our own reply, echoed: no answer) */
-        ota_frame_done();
-        return 0;
-    }
+    if (!ota_frame_get(&p, &n) || n < 4u || p[0] != ED_HDR0 || p[1] != ED_HDR1 || p[2] != ED_HDR2)
+        return;
     ed_w.last_ms = fm1_ms;                                 /* any request keeps WATCH alive */
-    ed_rq_crc = st_crc32(p, n), ed_rq_on = 1;              /* (2.0, QA QW-V20-E32: its reply the same, ed_send) */
     if (p[3] >= ED_SMP_BEGIN) {                            /* large frames: handled in place, then freed */
         ed_handle(p, n);
         ota_frame_done();
-        ed_rq_on = 0;
-        return 0;
+        return;
     }
     {
         static uint8_t f[64];
@@ -1357,6 +1252,4 @@ UI_SMALL static int ed_service(void)
         ota_frame_done();                                  /* free the frame buffer before replying */
         ed_handle(f, k);
     }
-    ed_rq_on = 0;
-    return 0;
 }

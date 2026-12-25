@@ -205,7 +205,7 @@ int main(void)
     bad += check("FUN2 -> FUN6: every parameter mapped, SLICER OFF, CHORD OFF (4 tracks)", ok);
     bad += check("FUN2 -> FUN6: engine bytes kept (WHEEL 7, ANALOG 0, TRIO 6), drum 0",
                  q.t[0].engine == 7 && q.t[1].engine == 0 && q.t[2].engine == 6 && q.t[3].engine == 0 &&
-                 str_eq(ENGINES[7]->name, "J-B3") && str_eq(ENGINES[6]->name, "TRIO") && NENGINES > 8);
+                 str_eq(ENGINES[7]->name, "WHEEL") && str_eq(ENGINES[6]->name, "TRIO") && NENGINES > 8);
 
     /* a FUN4 image (SLOOP 2.0 .. 2.3, as stored) -> FUN5: the same, zero nudges, every lock free */
     memset(&v4, 0, sizeof v4);
@@ -357,9 +357,9 @@ int main(void)
         ok = pt_get(&q2.t[1], P_AT) == -8192 && LNP_AT_AMT(pt_get(&q2.t[1], P_AT)) == -64;
         pt_set(&q2.t[1], P_AT, 8191);
         ok &= pt_get(&q2.t[1], P_AT) == 8191 && LNP_AT_AMT(8191) == 63 && LNP_AT_SENS(8191) == 15u && LNP_AT_DST(8191) == 7u;
-        ok &= LNP_AT_PACK(5, LNP_AT_CUT, 16) == 2085 && TP[P_AT].def == 2085 && LNP_AT_PACK(10, 4, -64) == -8118;
+        ok &= LNP_AT_PACK(5, LNP_AT_CUT, 32) == 4133 && TP[P_AT].def == 4133 && LNP_AT_PACK(10, 4, -64) == -8118;
         pt_set(&q2.t[1], P_AT, TP[P_AT].def);
-        bad += check("FUN7: P_AT kept (-8192, 8191, the default 2085 = SENS 5 FILTER +16)", ok && pt_get(&q2.t[1], P_AT) == TP[P_AT].def);
+        bad += check("FUN7: P_AT kept (-8192, 8191, the default 4133 = SENS 5 FILTER +32)", ok && pt_get(&q2.t[1], P_AT) == TP[P_AT].def);
         v6.t[0].x[3] ^= 1u;
         memcpy(&buf, &v6, sizeof v6);
         bad += check("FUN6 with a bad checksum: refused", !proj_import(&q2, &buf, (int)sizeof v6));
