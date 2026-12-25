@@ -8,6 +8,8 @@
   pasaje_nucleos.py --lista [--yei]                           los tramos y sus sonidos, sin tocar nada
       --sonido         el otro pasaje: 10 sonidos, acordes de 4, 5 y 6 notas solos, sin pedal, bateria ni robo de voces, para
                        juzgar el sonido aparte de la carga (LIVEnPERF y Yei, 2 min 52 s)
+      --pausa 3000     ms de mas entre cargar el primer sonido y su primer acorde: LIVEnPERF guarda el cambio de sonido antes
+                       de 1 s si llevaba 3 s callado, y sin la pausa el borrado puede caer sobre ese acorde
       --solo 1,3       solo esos sonidos        --port TEXTO   --audio N
 
 Por cada sonido, unos 29 s (21 en la Yei, que va sin bateria): 1) acordes de 4, 5, 6 y 8 notas solos; 2) los mismos con bateria; 3) pedal de sustain y 14 notas
@@ -59,7 +61,7 @@ def bateria(t0, t1):
     return ev
 
 
-def tramos(lista, con_bateria, solo=None):
+def tramos(lista, con_bateria, solo=None, pausa=0):
     """-> (eventos [(ms, tipo, ...)], tramos [{nombre, ini, fin}], notas [{n, ini, fin, tramo}], duracion)"""
     ev, tr, notas, t = [], [], [], 1500
 
@@ -71,7 +73,8 @@ def tramos(lista, con_bateria, solo=None):
         if solo and k + 1 not in solo:
             continue
         ev.append((t, "preset", e1, s1))
-        t += 700
+        t += 700 + pausa
+        pausa = 0
         for bat in (False, True) if con_bateria else (False,):
             nom, a = "%d %s, acordes%s" % (k + 1, s1, " con bateria" if bat else ""), t
             for c in ACORDES:
@@ -106,14 +109,15 @@ def tramos(lista, con_bateria, solo=None):
     return ev, tr, notas, t + 500
 
 
-def tramos_sonido(lista, solo=None):
+def tramos_sonido(lista, solo=None, pausa=0):
     """lo mismo que tramos(), con el pasaje --sonido: cada acorde se apaga antes del siguiente"""
     ev, tr, notas, t = [], [], [], 1500
     for k, (s, e) in enumerate(lista):
         if solo and k + 1 not in solo:
             continue
         ev.append((t, "preset", e, s))
-        t += 900
+        t += 900 + pausa
+        pausa = 0
         a, nom = t, "%d %s, solo sonido" % (k + 1, s)
         for c in SONIDO:
             for n in c:
@@ -219,6 +223,7 @@ def main():
     a.add_argument("--port")
     a.add_argument("--audio", type=int)
     a.add_argument("--solo")
+    a.add_argument("--pausa", type=int, default=0)
     a.add_argument("--corrida", type=int, default=0)
     a.add_argument("--lista", action="store_true")
     a.add_argument("--salida", default="pasaje")
@@ -226,7 +231,7 @@ def main():
     lista = (YEI_SONIDO if o.yei else LNP_SONIDO) if o.sonido else YEI if o.yei else LNP
 
     def arma(v):
-        return tramos_sonido(v, solo) if o.sonido else tramos(v, not o.yei, solo)
+        return tramos_sonido(v, solo, o.pausa) if o.sonido else tramos(v, not o.yei, solo, o.pausa)
 
     solo = {int(x) for x in o.solo.split(",")} if o.solo else None
     if o.lista:
