@@ -337,6 +337,8 @@ $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/tab_ram_test" tests/tab_ram_test.
 run "LIVEnPERF 2.6: the tables rebuilt in RAM at boot" "$OUT/tab_ram_test"
 $CC -o "$OUT/midi_uart_test" tests/midi_uart_test.c
 run "TRS MIDI parser" "$OUT/midi_uart_test"
+$CC -w -Ifirmware/hal -o "$OUT/lnp_scan_test" tests/lnp_scan_test.c
+run "the FM-1's key scan on a model of its panel: columns, lights, keys, knobs, what a tick costs" "$OUT/lnp_scan_test"
 $CC -Ifirmware/hal -o "$OUT/encoder_test" tests/encoder_test.c
 run "knobs: one click = one step (slow, fast, pauses, bounce)" "$OUT/encoder_test"
 HALF=$(sed -n 's/^#define HALF_FRAMES \([0-9]*\).*/\1/p' firmware/src/core.h)
