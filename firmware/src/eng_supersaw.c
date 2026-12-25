@@ -49,6 +49,7 @@ static void supersaw_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, co
     ssw_vc_t *V = ssw_of(t, v);
     uint32_t i, k, inc = m->inc, ph[SSW_N], sub = V->sub, k0 = SSW_SET[(uint32_t)p[P_E2] % 3u][0];
     uint32_t k1 = SSW_SET[(uint32_t)p[P_E2] % 3u][1], ik[SSW_N];
+    int32_t x[CTL];                              /* the side saws' sum (not cleared: libc.c's memset goes byte by byte) */
     int32_t d = p[P_E0] * 258, xm = p[P_E1] * 258, c, sd, lsub = p[P_E3] * 200, hp = V->hp, st[5], hk;
     int32_t cut = (p[P_E5] << 8) + m->cutoff + ((64 * (v->pitch16 - 60 * 16)) >> 4), gk = lad_gk(cut);
     int32_t rk = lad_k(p[P_E6] * 16300 / 127, gk), drv = 256 + p[P_E7] * 6;
@@ -63,14 +64,19 @@ static void supersaw_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, co
     }
     for (i = 0; i < 5u; i++)
         st[i] = v->s[i];
+    for (k = k0; k < k1; k++) {
+        uint32_t q = ph[k], iq = ik[k];
+        if (k == k0)                                                    /* (never the centre one) */
+            for (i = 0; i < n; i++, q += iq)
+                x[i] = osc_saw(q, iq);
+        else if (k != 3u)
+            for (i = 0; i < n; i++, q += iq)
+                x[i] += osc_saw(q, iq);
+        ph[k] += iq * n;
+    }
     for (i = 0; i < n; i++) {
-        int32_t s = 0, y;
-        for (k = k0; k < k1; k++) {
-            if (k != 3u)
-                s += osc_saw(ph[k], ik[k]);
-            ph[k] += ik[k];
-        }
-        s = mulq15(osc_saw(ph[3] - ik[3], ik[3]), c) + mulq15(s >> 2, sd);
+        int32_t s, y;
+        s = mulq15(osc_saw(V->ph[3] + ik[3] * i, ik[3]), c) + mulq15(x[i] >> 2, sd);
         if (lsub)
             s += mulq15(sine_i(sub), lsub);
         sub += inc >> 1;
