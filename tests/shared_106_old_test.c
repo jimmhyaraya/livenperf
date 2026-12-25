@@ -69,6 +69,9 @@
 #define JUNO_VCA60 jo_JUNO_VCA60
 #define jch_feed jo_jch_feed
 #define jch_line jo_jch_line
+#define jch_tap jo_jch_tap
+#define jch_out jo_jch_out
+#define jch_taps jo_jch_taps
 #define jenv_atk jo_jenv_atk
 #define jenv_dr jo_jenv_dr
 #define jlfo_pass jo_jlfo_pass
@@ -83,6 +86,10 @@
 #define juno_ba jo_juno_ba
 #define juno_vcf_t jo_juno_vcf_t
 #define juno_vcf jo_juno_vcf
+#define juno_vcf_lo jo_juno_vcf_lo
+#define juno_vcf_hi jo_juno_vcf_hi
+#define juno_hpf jo_juno_hpf
+#define juno_run jo_juno_run
 #define juno_env jo_juno_env
 #define juno_env_step jo_juno_env_step
 #define juno_gq jo_juno_gq
