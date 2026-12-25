@@ -34,14 +34,19 @@ static void clav_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     int32_t dk = 32767 - (60 + mute * 4) * 128 / (8 + p[P_E3]);   /* the brightness, a block: ~25 .. 420 ms */
     tsvf_t c;
     pe_rmp_t rd;                                               /* LIVEnPERF 2.2: DRV moved, a ramp (was a step) */
+    uint32_t w1 = pk ? 0x14000000u : 0x55555555u;              /* LIVEnPERF (CPU): NECK, BRDG: only the pickup that is heard */
     pe_rmp(&rd, 4096 + pe_was(t, P_E5) * 80, drv);
     cut = (32 << 8) + (((p[P_E2] + p[P_E6] * (int32_t)v->vel / 127 - mute / 3) * br) >> 7) + m->cutoff +
           ((v->pitch16 - 60 * 16) << 3);
     tsvf_coef(&c, cut, 40);
     for (i = 0; i < n; i++) {
         int32_t s, y;
-        int32_t nk = osc_pulse(ph, inc, 0x55555555u), bd = osc_pulse(ph, inc, 0x14000000u);
-        s = pk == 0 ? nk : pk == 1 ? bd << 1 : pk == 2 ? (nk + (bd << 1)) >> 1 : nk - (bd << 1);
+        if (pk < 2u) {
+            s = osc_pulse(ph, inc, w1) << pk;
+        } else {
+            int32_t nk = osc_pulse(ph, inc, 0x55555555u), bd = osc_pulse(ph, inc, 0x14000000u);
+            s = pk == 2u ? (nk + (bd << 1)) >> 1 : nk - (bd << 1);
+        }
         ph += inc;
         if (sn) {
             s += mulq15((int32_t)(noise32(&seed) >> 17) - 16384, sn);
