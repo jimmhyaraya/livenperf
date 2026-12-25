@@ -202,7 +202,7 @@ UI_SMALL static void draw_menu(void)
             cv_text(4, 146, &FONT_S, "FONT: TERMINUS (OFL)", C_DIM);
             cv_text(4, 159, &FONT_S, "SAMPLES: VERSILIAN (CC0)", C_DIM);
             cv_text(4, 172, &FONT_S, "+ SONIC PI (CC0)", C_DIM);
-            cv_text(4, 185, &FONT_S, "PHASE: CRISPYZEBRA (GPL)", C_DIM);
+            cv_text(4, 185, &FONT_S, "J-CZ1: REF. MAME (BSD)", C_DIM);
             cv_text(4, 198, &FONT_S, "VOICE: REF. KLATTSCH (MIT)", C_DIM);
         } else {
             int32_t x = 4;
@@ -268,7 +268,8 @@ UI_SMALL static void enc_drop(void)                             /* knob turns no
 
 UI_SMALL static void menu_close(void)
 {
-    if (song.playing || transport_req)
+    if (song.playing || transport_req || ci_on || lnp_w1 || lnp_show)   /* LIVEnPERF 2.3.1 (Auditor): nor in the COUNT
+                                                       * IN, PLAY's wait for the 1 or SHOW (nothing written there) */
         settings_later = 1;                            /* (a flash write stops the audio: once stopped) */
     else
         settings_save();                               /* palette / panel table, if changed */
