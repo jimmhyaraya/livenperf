@@ -109,11 +109,12 @@ static void scene_block(uint32_t s, uint32_t b)
     }
 }
 
-typedef struct { uint64_t hash; uint32_t jobs, timeouts, blocks, voices; } res_t;
+typedef struct { uint64_t hash; uint32_t jobs, timeouts, blocks, voices, early; } res_t;
 
 static res_t render(uint32_t s, int32_t share)
 {
-    res_t r = {0xcbf29ce484222325ull, 0, 0, 0, 0};
+    res_t r = {0xcbf29ce484222325ull, 0, 0, 0, 0, 0};
+    lnp_vs_early = 0;
     uint32_t b, i, k;
     cpu1_host_mode();
     scene_setup(s);
@@ -132,7 +133,7 @@ static res_t render(uint32_t s, int32_t share)
     }
     r.jobs = cpu1_host_jobs();
     r.timeouts = cpu1_host_timeouts();
-    r.blocks = vsp.blocks, r.voices = vsp.voices;
+    r.blocks = vsp.blocks, r.voices = vsp.voices, r.early = lnp_vs_early;
     return r;
 }
 
@@ -194,6 +195,9 @@ int main(int argc, char **argv)
             const char *why = 0;
             if (child(s, sh[m], &r))
                 why = "crashed";
+            else if (r.early)                            /* (the Pro, 4c9f7867: this core's voices before cpu1_run, the
+                                                         * two cores took turns: 104 % of the block against 87) */
+                why = "a voice of the shared part rendered before the hand-off: the cores would not work at once";
             else if (lost) {
                 if (r.timeouts > 1u || r.jobs > lost)
                     why = "jobs handed over after the lost one (core 1 should be held)";

@@ -1263,8 +1263,9 @@ static void mix_drums(uint32_t n, mixacc_t *mx)
 /* ---- LIVEnPERF: a part's VOICES over the two cores. The units above give core 1 whole parts and the drums; with one
  * sound and the drums this core has every voice and all the buses, and core 1 the drums alone. Here the first part this
  * core renders, when its engine allows it (engine_t.vs_render, core.h), is rendered in two halves (mix_part_run_x):
- *   before the hand-off  its block up to the voices: each voice's envelope and modulation, this core's voices rendered
- *                        into b0, the others' vmod_t kept in m[]
+ *   before the hand-off  its block up to the voices: each voice's envelope and modulation, every vmod_t kept in m[],
+ *                        no voice rendered
+ *   after the hand-off   this core's voices into b0 (vs_own), then its other units, while core 1 works
  *   core 1's job         after its units: the kept voices into b1 (vs_run)
  *   after the wait       b0 += b1, then the part's chorus, DRIVE, INSERT, level, pan and sends, as ever
  * A voice adds into the buffer it is given and writes its own state alone, and integer sums commute: the same output,
@@ -1278,6 +1279,7 @@ static void mix_drums(uint32_t n, mixacc_t *mx)
 static struct {
     track_t *t;                                         /* the part, 0: none this block */
     const engine_t *e;                                  /* its engine */
+    uint8_t own;                                        /* m[]'s entries this core renders (bits) */
     uint8_t take, nq, keep, kept;                       /* its first half is running; voices kept for core 1; this core's */
     uint8_t vi[NVOICE];
     vmod_t m[NVOICE];
@@ -1291,19 +1293,29 @@ static int lnp_vs_take(track_t *t, voice_t *v, const vmod_t *m)
         return 0;
     if (vsp.kept < vsp.keep || (vsp.e->vs_ok && !vsp.e->vs_ok(t, v))) {
         vsp.kept++;
-        return 0;
+        vsp.own |= (uint8_t)(1u << vsp.nq);             /* (this core's: vs_own, after the hand-off) */
     }
     vsp.vi[vsp.nq] = (uint8_t)(v - t->v);
     vsp.m[vsp.nq++] = *m;
     return 1;
 }
-static void vs_run(uint32_t n)                          /* the kept voices into b1: core 1, or this core when it is not there */
+static void vs_run(uint32_t n)                          /* core 1's voices into b1: core 1, or this core when it is not there */
 {
     uint32_t i;
     for (i = 0; i < n; i++)
         vsp.b1[i] = 0;
     for (i = 0; i < vsp.nq; i++)
-        vsp.e->vs_render(vsp.t, &vsp.t->v[vsp.vi[i]], vsp.b1, n, &vsp.m[i]);
+        if (!((vsp.own >> i) & 1u))
+            vsp.e->vs_render(vsp.t, &vsp.t->v[vsp.vi[i]], vsp.b1, n, &vsp.m[i]);
+}
+/* this core's voices into b0, in their order, AFTER the hand-off: while core 1 renders its units and its voices (the
+ * Pro, 4c9f7867: rendered before it, the two cores took turns and this one waited for the drums and the voices, idle) */
+static void vs_own(uint32_t n)
+{
+    uint32_t i;
+    for (i = 0; i < vsp.nq; i++)
+        if ((vsp.own >> i) & 1u)
+            vsp.e->render(vsp.t, &vsp.t->v[vsp.vi[i]], vsp.b0, n, &vsp.m[i]);
 }
 /* the part whose voices are shared this block and how many this core keeps: the first part of this core (c1: core 1's
  * units), of an engine with vs_render, with nothing fading (an engine or a preset going out renders with its old values: mix_part), a whole
@@ -1682,13 +1694,13 @@ static void mix_block(int32_t *out, uint32_t n)
     c1 = cpu1_on() ? units_split() : 0;                 /* core 1's units this block */
     vsp.t = c1 ? vs_pick(c1, n) : 0;                    /* LIVEnPERF: a part's voices over the two cores (vsp, above) */
     vsp.nq = 0;
-    if (vsp.t) {                                        /* .. its first half, before the hand-off */
-        vsp.take = 1, vsp.kept = 0;
+    if (vsp.t) {                                        /* .. its first half, before the hand-off: no voice rendered */
+        vsp.take = 1, vsp.kept = 0, vsp.own = 0;
         mix_part_run_x(vsp.t, n, &acc[0], vsp.b0, &vsp.cx, 1);
         vsp.take = 0;
         vsu = 1u << (uint32_t)(vsp.t - trk);
-        vsj = vsp.nq ? 0x80u : 0u;
-        vsp.blocks += vsp.nq != 0, vsp.voices += vsp.nq;
+        vsj = vsp.nq > vsp.kept ? 0x80u : 0u;
+        vsp.blocks += vsp.nq > vsp.kept, vsp.voices += (uint32_t)(vsp.nq - vsp.kept);
     }
     if (c1) {
         for (i = 0; i < n; i++)
@@ -1699,6 +1711,8 @@ static void mix_block(int32_t *out, uint32_t n)
                 vs_run(n);                              /* (LIVEnPERF: core 1 did not take them: here) */
         }
     }
+    if (vsu)
+        vs_own(n);                                      /* LIVEnPERF: this core's voices of the shared part, meanwhile */
     mix_units(U_ALL & ~c1 & ~vsu, n, &acc[0], part_buf[0]);    /* this core's units, meanwhile */
     if (c1) {
         uint32_t w0 = cpu1_ticks();
@@ -1717,7 +1731,8 @@ static void mix_block(int32_t *out, uint32_t n)
                                                          * once already): silent this block and given up, faded as any
                                                          * voice given up; one core has no room for them anyway */
                 for (i = 0; i < vsp.nq; i++)
-                    voice_kill(&vsp.t->v[vsp.vi[i]]);
+                    if (!((vsp.own >> i) & 1u))
+                        voice_kill(&vsp.t->v[vsp.vi[i]]);
                 vsj = 0;
             }
         }

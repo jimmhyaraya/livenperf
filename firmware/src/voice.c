@@ -908,7 +908,8 @@ static int32_t env_tick(track_t *t, voice_t *v)
  * voices' end, a voice lnp_vs_take took not rendered here (core 1 renders it, fx.c vs_run); what the rest needs kept in
  * cx. ph 2: the rest, from cx (out: this core's voices plus core 1's). Between the two nothing reads or writes the part */
 typedef struct { uint32_t nr, fade, held; int32_t g0, g1; uint32_t hold; int16_t pe_new[PE_N], pc_new[2]; } trk_ctx_t;
-static int lnp_vs_take(track_t *t, voice_t *v, const vmod_t *m);   /* fx.c */
+static int lnp_vs_take(track_t *t, voice_t *v, const vmod_t *m);
+static uint32_t lnp_vs_early;   /* fx.c */
 static uint32_t track_render_x(track_t *t, int32_t *out, uint32_t n, trk_ctx_t *cx, uint32_t ph)
 {
     const engine_t *e = ENGINES[t->engine];
@@ -1128,8 +1129,11 @@ static uint32_t track_render_x(track_t *t, int32_t *out, uint32_t n, trk_ctx_t *
             m.cut0 += ((lfo * (pm[2] - p[P_LD_FLT])) >> 7) + ((m.envq15 * (pm[0] - p[P_ED_FLT])) >> 7);
             m.shp0 += ((lfo * (pm[3] - p[P_LD_SHP])) >> 7) + ((m.envq15 * (pm[1] - p[P_ED_SHP])) >> 7);
         }
-        if (ph != 1u || !lnp_vs_take(t, v, &m))         /* (LIVEnPERF: or core 1 renders it) */
+        if (ph != 1u || !lnp_vs_take(t, v, &m)) {       /* (LIVEnPERF: the first half renders none: fx.c vs_own, vs_run) */
+            if (ph == 1u)
+                lnp_vs_early++;                         /* (the tests: a voice rendered before the hand-off, never) */
             e->render(t, v, out, n, &m);
+        }
         nr++;
     }
     if (ph == 1u) {                                     /* (LIVEnPERF: the first half ends here) */
