@@ -862,7 +862,7 @@ static void t_last(void)
     x = n_prog;
     t = frames();
     TSEL->preset++;                              /* (the number alone: the sound stays) */
-    run(20000);                                  /* (0.9.5: the 10 s after which it was written all the same are gone) */
+    run(20000);                                  /* (0.9.4: the 10 s after which it was written all the same are gone) */
     r = rough(t, frames());
     ok = n_prog == x && n_erase == e && smooth(r, own);
     chord(0);

@@ -5,7 +5,7 @@
  * chose a sound, played and switched off lost it. Here a preset is 4 bytes written into a sector already erased (no
  * erase: the interrupts off for a page program, 2 ms as a rule, 3 ms at most), at the first silence
  * LAST_MS after it was chosen, so not on a sounding note. Always right after a half of the audio was rendered: the 2.9 ms to
- * the next are the program's. (0.9.5: up to 0.9.4 who played on without a silence got it after 10 s, over the notes: a
+ * the next are the program's. (0.9.4: up to 0.9.3 who played on without a silence got it after 10 s, over the notes: a
  * block of audio late now and then, measured on the Elite. Now it waits: switched off while a note has sounded ever since
  * the choice, the keyboard comes back on the sound before.)
  * A sector: magic and sequence number (8 B, the magic last), then 1022 records: the preset's number and its complement (a
