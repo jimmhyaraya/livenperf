@@ -3216,6 +3216,10 @@ static void __attribute__((noinline)) midi_cc(track_t *t, uint32_t cc, uint32_t 
     uint32_t i, id = 0xFFFFu;
     if (midi_learned(cc, value))                       /* (a learned CC is the user's: not the map's) */
         return;
+    if (cc == 1u) {                                    /* LIVEnPERF: the mod wheel, a vibrato (voice.c) */
+        lnp_modw[trk_index(t) % NTRK] = (uint8_t)(value & 127u);
+        return;
+    }
     if (cc == 64u) {                                   /* the sustain pedal (2.6): >= 64 down */
         sus_set(t, value >= 64u);
         return;

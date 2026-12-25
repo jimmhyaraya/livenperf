@@ -15,6 +15,8 @@
  *   CC 41..48            the faders, A1..B4: GLO > FADERS (LNP_FADERS), picked up where the value is
  *   CC 49..56            (2.5, Port) the same slots, relative: an endless knob of another make, from the level as it is
  *   CC 23                the pedal: REH a press the next part; SHOW let go before 1 s the next part, held 1 s the next song
+ * Any other controller, no HELLO: the pads (their pressure) and CC 41..48 only, where channel 16 is nobody's in GLO >
+ * MIDI (lnp_seq.c lnp_ctlh_any). Without LNP_FADERS (the FM-1) CC 41..48 are the table as it comes: lnp_ctlh_fader.
  * Channel 1 (the keys, the wheels) is the PLAY channel's as any keyboard's. Back to the SMK (USB only, ed_service's
  * time, as STATE's pushes: lnp_ctlh_out), changes only, at most 30 messages a second, all again at its HELLO and every
  * 2 s: 02 PADS (the colours, 0..127), 04 BUTTONS (15 levels: the B_* order, then PLAY's red), 06 STATE, 05 TEXT (0 song,
@@ -147,6 +149,17 @@ UI_SMALL static void lnp_ctlh_input(void)
             ui_message(h ? "CONTROLLER ON" : "CONTROLLER GONE");
         ui.force = 1;
     }
+    for (i = 0; i < 8u; i++) {                           /* (hosted or not: lnp_seq.c lnp_ctlh_any) */
+        uint32_t v = lnp_ctlh_fad[i];
+        if (!(v & 0x80u))
+            continue;
+        lnp_ctlh_fad[i] = 0;
+#if LNP_FADERS
+        lnp_fader_in(LNP_FD_MIDI + i, v & 127u);
+        if (h)
+            lnp_ctlh_touch = ((fm1_ms | 1u) & 0xFFFFFFu) | 0xFEu << 24;
+#endif
+    }
     if (!h)
         return;
     f = irq_save();
@@ -205,16 +218,6 @@ UI_SMALL static void lnp_ctlh_input(void)
         ui_say("MASTER ", b);
         lnp_ctlh_val(0, v, 0, 127, "MASTER", b);       /* (2.4) */
         lnp_ctlh_touch = ((fm1_ms | 1u) & 0xFFFFFFu) | 0xFFu << 24;
-    }
-    for (i = 0; i < 8u; i++) {
-        uint32_t v = lnp_ctlh_fad[i];
-        if (!(v & 0x80u))
-            continue;
-        lnp_ctlh_fad[i] = (uint8_t)(v & 127u);
-#if LNP_FADERS
-        lnp_fader_in(i, v & 127u);
-        lnp_ctlh_touch = ((fm1_ms | 1u) & 0xFFFFFFu) | 0xFEu << 24;
-#endif
     }
 #if LNP_FADERS
     for (i = 0; i < 8u; i++) {                           /* (2.5, Port) the levels by an endless knob: its slot moved from */

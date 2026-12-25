@@ -1028,8 +1028,10 @@ static const char *const LNP_FTN[NTRK + 1u] = {"PRST", "PRST", "PRST", "PRST", "
 #define LNP_FD_DB 3                                      /* the dead band, and how near counts as caught */
 _Static_assert(NTRK + 1u == 5u && LNP_FD_CPRM == 27u, "lnp_song.c: the codes' tracks");
 static uint8_t lnp_fbank;                                /* the faders' bank: 0 A, 1 B (the SMK's FADER BANK) */
-static uint8_t lnp_fsel, lnp_fcaught, lnp_fknown;        /* (2.0: by slot, 8; known: its last value seen) */
-static uint8_t lnp_fprev[8], lnp_flast[8];
+static uint8_t lnp_fsel;
+static uint16_t lnp_fcaught, lnp_fknown;                 /* (2.0: by slot, 8; known: its last value seen; bits 8..15 a MIDI */
+static uint8_t lnp_fprev[16], lnp_flast[16];             /* controller's fader on that slot, LNP_FD_MIDI: its own place) */
+#define LNP_FD_MIDI 8u
 static uint32_t lnp_fsig, lnp_fmsg;
 
 static uint32_t lnp_fd_code(uint32_t i)
@@ -1227,26 +1229,27 @@ static void lnp_fd_set(uint32_t i, uint32_t v)
 
 /* (2.0) a fader at v (0..127), slot i (0..7, bank A 0-3, B 4-7), the main loop; from the SMK's own (lnp_smk.c
  * lnp_faders, its bank's 4 every frame) or a board's / the MIDI's. A new context (a song, part, track, bank, page
- * change): every slot caught again, its first value after only seen */
-UI_SMALL static void lnp_fader_in(uint32_t i, uint32_t v)
+ * change): every slot caught again, its first value after only seen. fi: the slot, + LNP_FD_MIDI a MIDI controller's
+ * (lnp_ctlh.c): the board's own on the same slot stays elsewhere, each is caught by itself, the last one moved has it */
+UI_SMALL static void lnp_fader_in(uint32_t fi, uint32_t v)
 {
     uint32_t sig = lnp_cur ^ (uint32_t)lnp_scene << 8 ^ (uint32_t)song.sel << 12 ^ (uint32_t)lnp_place << 24 ^ (uint32_t)lnp_fbank << 15 ^
                    (uint32_t)lnp_show << 16 ^ (uint32_t)lnp_stage << 17 ^ (uint32_t)ui.home << 18 ^ (uint32_t)ui.page << 20,
-             prev, b = 1u << (i & 7u);
+             prev, i = fi & 7u, b = 1u << (fi & 15u);
     int32_t cur;
     if (sig != lnp_fsig)
         lnp_fsig = sig, lnp_fcaught = 0, lnp_fknown = 0;
-    if (i >= 8u || v > 127u)
+    if (fi >= 16u || v > 127u)
         return;
     if (!(lnp_fknown & b)) {
-        lnp_fknown |= (uint8_t)b;
-        lnp_fprev[i] = lnp_flast[i] = (uint8_t)v;
+        lnp_fknown |= (uint16_t)b;
+        lnp_fprev[fi] = lnp_flast[fi] = (uint8_t)v;
         return;
     }
-    prev = lnp_fprev[i];
+    prev = lnp_fprev[fi];
     if (v == prev)
         return;
-    lnp_fprev[i] = (uint8_t)v;
+    lnp_fprev[fi] = (uint8_t)v;
     if (!ui.home && !lnp_stage && !ui.menu && cur_page()->graph == GR_LFAD && lnp_fsel != i)
         lnp_fsel = (uint8_t)i, ui.force = 1;             /* (on GLO > FADERS a fader picks its slot) */
     if (!(lnp_fcaught & b)) {
@@ -1265,14 +1268,14 @@ UI_SMALL static void lnp_fader_in(uint32_t i, uint32_t v)
             }
             return;
         }
-        lnp_fcaught |= (uint8_t)b;
-        lnp_flast[i] = (uint8_t)prev;
+        lnp_fcaught = (uint16_t)((lnp_fcaught & ~(0x101u << i)) | b);
+        lnp_flast[fi] = (uint8_t)prev;
     }
-    if (v != 0u && v != 127u && clamp((int32_t)v - lnp_flast[i], -(LNP_FD_DB - 1), LNP_FD_DB - 1) ==
-                                    (int32_t)v - lnp_flast[i])
+    if (v != 0u && v != 127u && clamp((int32_t)v - lnp_flast[fi], -(LNP_FD_DB - 1), LNP_FD_DB - 1) ==
+                                    (int32_t)v - lnp_flast[fi])
         return;                                          /* (the dead band) */
     lnp_on_touch(0, 1);                                  /* (QA NV-15: a fader that acts, a no to a question armed) */
-    lnp_flast[i] = (uint8_t)v;
+    lnp_flast[fi] = lnp_flast[i] = (uint8_t)v;           /* (the slot's: lnp_fader_rel's CC) */
     lnp_fd_set(i, v);
 }
 
@@ -1302,7 +1305,7 @@ UI_SMALL static int32_t lnp_fader_rel(uint32_t i, int32_t s)
     if (!ui.home && !lnp_stage && !ui.menu && cur_page()->graph == GR_LFAD && lnp_fsel != i)
         lnp_fsel = (uint8_t)i, ui.force = 1;             /* (on GLO > FADERS it picks its slot, as a fader) */
     lnp_on_touch(0, 1);                                  /* (as a fader that acts: a no to a question armed) */
-    lnp_fcaught &= (uint8_t)~(1u << i);                  /* (a real fader on this slot catches it again: no jump back) */
+    lnp_fcaught &= (uint16_t)~(0x101u << i);                  /* (a real fader on this slot catches it again: no jump back) */
     lnp_flast[i] = (uint8_t)v;
     lnp_fd_set(i, (uint32_t)v);
     return v;
