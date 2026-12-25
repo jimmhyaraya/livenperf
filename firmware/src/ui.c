@@ -1245,9 +1245,6 @@ load:
  * rest of the factory list, then the user presets), and PC_USER_BANK the user presets straight (PC n = user preset n).
  * Bank 0 and no CC 0 are the old behaviour. The drum track ignores the bank (one GM kit). */
 #define PC_USER_BANK 8u
-#ifndef AUDIO_TOUCHED                                 /* (LIVEnPERF 2.6.3, audio.c; the host tests and the emulator: none) */
-#define AUDIO_TOUCHED() ((void)0)
-#endif
 UI_SMALL static void pc_poll(void)
 {
     uint32_t i;
@@ -1257,7 +1254,6 @@ UI_SMALL static void pc_poll(void)
         if (!r)
             continue;
         pc_req[i] = 0;
-        AUDIO_TOUCHED();                              /* (LIVEnPERF 2.6.3, QA S261-1) */
         n = r - 1u;
         if (is_drum(&trk[i])) {
             if (n >= DRUM_KITS || LNP_KIT_OFF(n) || (n >= DRUM_UKT && !lnp_ukt_at(n - DRUM_UKT)))   /* (LIVEnPERF 2.5) */

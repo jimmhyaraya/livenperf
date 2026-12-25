@@ -917,10 +917,6 @@ same function, apply it by hand, add a test that fails without it, and add a lin
 - (2.6.3) ui_input.c edit_param (marked): every F_INT with a list of two names or more turns a name a detent (QA S27-04:
   PHYS's CHRD, NOISE's LEN; LOFI's WAV# and DCY with them; S262-2: not J-8's TUN2 in Hz).
 - (2.6.3) fx.c mix_part_run, the muted branch (marked): the DRIVE's and the TONE's states cleared (QA SV26-08).
-- (2.6.3) audio.c audio_block: nothing rendered while audio_hold (marked); felucca.c audio_duck_out sets it, a write
-  begun in silence with the transport stopped (QA S261-1), one at a time (F263-2). ui.c pc_poll: AUDIO_TOUCHED (marked).
-- (2.7 paso A) ui_input.c edit_param (marked): every F_INT with a list of names turns a name a detent (QA S27-04: PHYS's
-  CHRD, NOISE's LEN; LOFI's WAV# and DCY with them).
 - firmware/app.ld (.lnp_pad0), firmware/src/main.c (lnp_pad0), tools/build.py (pin_app), fx.c (lnp_mute_rest out of mix_part_run): the mixing code's place, LIVEnPERF 2.7
 - firmware/src/fx.c (LNP_FILL1 in mix_part_run), firmware/src/main.c (lnp_pada, lnp_padb), tools/build.py (pin_plan, pin_fill, PIN_FRONT): a measuring build's mix_part_run as long as the 2.6.2's, and (measure X.Y.7) the J-106's renders at their places, LIVEnPERF 2.7
 - (2.6.3) firmware/app.ld, core.h (LNP_LATE), seq.c's lnp_midi_panic and fx.c's lnp_mute_rest: two functions seldom run after

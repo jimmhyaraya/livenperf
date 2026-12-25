@@ -330,11 +330,19 @@ def pin_app(built, j106=False):
     names = (["dco_render", "dco_post"] if j106 else []) + ["mix_block"]
     refs = [(n, pin_ref(key if n == "mix_block" else f"{key}:{n}")) for n in names]
     want = pin_ref(f"{key}:mix_part_run_size")
+    # (the coordinator 2026-12-25) a version's package is never built without the pin by oversight: it stops. A
+    # measuring build (LNP_ID_Z), a -test package and a build that is not a release only say it
+    strict = LNP_REL is not None and not os.environ.get("LNP_ID_Z") and os.environ.get("LNP_TEST") != "1"
     if any(r is None for _, r in refs):
+        if strict:
+            raise SystemExit(f"pin: no measured place for {key} (tools/lnp_pin.txt): a release is not built without "
+                             "it (LNP_PIN=0 to build one so)")
         print(f"pin: no measured place for {key} (tools/lnp_pin.txt): built as it is")
         return built
     plain = built
     pads, fill, size0 = [0] * len(refs), 0, (pin_sym(built[1], "mix_part_run") or (0, 0))[1]
+    frozen, tried = False, {0}      # (fillings already built: one that did not bring it there is not asked again,
+                                    #  DevOps 2026-12-25: the FM-1's -test went from one to the other seven times)
 
     def make():
         return build_app(pads[-1], fill, (pads[0], pads[1]) if j106 else None)
@@ -344,8 +352,13 @@ def pin_app(built, j106=False):
         for _ in range(7):
             size = (pin_sym(built[1], "mix_part_run") or (0, 0))[1]
             nf = pin_fill(size, want, fill, size0) if want and size != want else fill
+            if frozen:
+                nf = fill
+            elif nf != fill and nf in tried:   # (no filling brings it there: none, if with them it came out longer)
+                frozen, nf = True, 0 if fill and size > want else fill
+            tried.add(nf)
             new = pin_plan(built[1], refs, pads)
-            if nf != fill:          # (it grows before mix_block: its bytes off the last filling at once)
+            if nf != fill and not frozen:   # (it grows before mix_block: its bytes off the last filling at once)
                 new[-1] = (new[-1] - (want - size)) % PIN_WAY
             if new == pads and nf == fill:
                 for (n, r), p in zip(refs, pads):
@@ -356,9 +369,15 @@ def pin_app(built, j106=False):
             pads, fill = new, nf
             built = make()
     except SystemExit:
+        if strict:
+            raise SystemExit(f"pin: {pads} bytes and {fill} instructions do not build or do not fit: a release is not "
+                             "built without them (LNP_PIN=0 to build one so)")
         print(f"pin: {pads} bytes and {fill} instructions do not build or do not fit: built without them")
         return plain
-    raise SystemExit("pin: the code did not come to its place in seven builds")
+    if strict:
+        raise SystemExit("pin: the code did not come to its place in seven builds")
+    print("pin: the code did not come to its place in seven builds: built without the bytes")
+    return plain
 
 
 def check(img, syms, dis, rt):
@@ -529,7 +548,9 @@ def main():
         print("build: the flash is full: building again with the boot logo as text (FELUCCA_LOGO_TEXT=1, 4.6 KB less)")
         os.environ["FELUCCA_LOGO_TEXT"] = "1"
         img, syms, dis, rt = build_app()
-    if os.environ.get("LNP_PIN") in ("1", "2"):     # (2: the J-106's renders at their places too)
+    # (2.7, measured on the Pro and the Elite 2026-12-25: with LNP_PIN=1 the 2.7 sheds what the 2.6.2 does and the
+    # passage's F3 sounds; without, more notes are shed; 2 is worse) every build pins the mixing; LNP_PIN=0: as it falls
+    if os.environ.get("LNP_PIN", "1") in ("1", "2"):   # (2: the J-106's renders at their places too)
         img, syms, dis, rt = pin_app((img, syms, dis, rt), os.environ.get("LNP_PIN") == "2")
     errors, notes = check(img, syms, dis, rt)
     hal_err = mmio_check()

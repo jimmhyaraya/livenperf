@@ -286,7 +286,6 @@ for s in 0 1 2 3; do "$OUT/lnp_ovf24_test" $s 4 > "$OUT/lnp_ovf24_$s.log" 2>&1 &
 run "LIVEnPERF 2.4: no sum past 32 bits in the render: every preset at full, every INSERT, FX and PUNCH (4 shards)" \
     sh -c "cat '$OUT'/lnp_ovf24_[0-3].log; ! grep -L '^lnp_ovf24: .* 0 failed\$' '$OUT'/lnp_ovf24_[0-3].log | grep ."
 run "LIVEnPERF 2.4: an automatic write never while a voice sounds" sh tests/lnp_aq24.sh
-run "LIVEnPERF 2.6.3: a note played while a write runs, stopped: whole, not cut" sh tests/lnp_hold.sh
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_stuck_test" tests/lnp_stuck_test.c -lm
 run "LIVEnPERF 1.4.3: no note left sounding (LATCH off with a key held, a sound changed under the ARP and the pedal, a note again on another track)" "$OUT/lnp_stuck_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -DLNP_TEXTURE=1 -DLNP_SEQ_UI=1 -o "$OUT/fx251_test" tests/fx251_test.c -lm
