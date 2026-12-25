@@ -13,6 +13,8 @@ trap 'rm -rf "$d"' EXIT
 #include <stdio.h>
 static uint32_t fm1_ms;
 static volatile uint32_t audio_halves, audio_loud_half;
+static volatile uint8_t audio_hold;               /* (2.6.3: no write held here, tests/lnp_hold.sh) */
+static uint32_t audio_unheld;
 static int voices;
 static int audio_quiet(void) { return !voices; }
 C
