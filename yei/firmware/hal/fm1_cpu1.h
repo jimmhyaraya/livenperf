@@ -232,6 +232,9 @@ static inline int fm1_cpu1_wait_mark(void)
     }
 }
 
+/* a clock for the work of either core: 24 ticks a us (src/voice.c C1V_TICKS) */
+static inline uint32_t fm1_cpu1_ticks(void) { return FM1_C1_T4; }
+
 /* bytes of core 1's stack ever used (the mark left untouched below them) */
 static uint32_t fm1_cpu1_stack_used(void)
 {
