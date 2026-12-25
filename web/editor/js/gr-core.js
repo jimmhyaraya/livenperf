@@ -115,7 +115,10 @@ export function responseLines(dbs, { ghosts = [], fill = true } = {}) {
   const pts = (d) => d.map((v, i) => [i / RESP_N, dbY(v)]);
   return [...ghosts.map((g) => ({ pts: pts(g), ghost: true })), { pts: pts(dbs), fill: fill ? "bottom" : undefined }];
 }
-export const fmtHz = (h) => (h >= 1000 ? (h >= 10000 ? Math.round(h / 1000) : Math.round(h / 100) / 10) + " KHZ" : Math.round(h) + " HZ");
+// (UX 2026-12-25) rounded as the knobs beside them and the unit do: 3.36 S, 43 MS, .411 HZ, 1.0 KHZ
+export const fmtHz = (x) => { const h = Math.round(x); return h >= 10000 ? Math.round(h / 1000) + " KHZ" : h >= 1000 ? (Math.floor(h / 100) / 10).toFixed(1) + " KHZ" : h + " HZ"; };
+export const fmtTime = (x) => { const t = Math.round(x * 10); return t < 100 ? (t / 10).toFixed(1) + " MS" : t < 10000 ? Math.floor((t + 5) / 10) + " MS" : t < 100000 ? (Math.floor(t / 100) / 100).toFixed(2) + " S" : (Math.floor(t / 1000) / 10).toFixed(1) + " S"; };
+export const fmtLfo = (x) => { const h = Math.round(x * 1000); return (h < 1000 ? (h / 1000).toFixed(3).replace(/^0/, "") : h < 9995 ? (Math.floor((h + 5) / 10) / 100).toFixed(2) : (Math.floor((h + 50) / 100) / 10).toFixed(1)) + " HZ"; };
 // the usual response picture: the curve, the cutoff marked, "LP · 1.2 KHZ · RES 30" (marks the frequency axis too)
 export function responsePicture(dbs, { fc = null, ghost = null, label = "" } = {}) {
   return { lines: responseLines(dbs, { ghosts: ghost ? [ghost] : [] }), marks: fc ? [freqX(fc)] : [], label, grid: { cols: 3, rows: 3, logX: true } };
@@ -162,7 +165,7 @@ export function envPicture(p, { bpm = 120, own = null, law = null } = {}) {
   pts.push([X(wa + wd + wh), s]);
   for (let i = 1; i <= 40; i++) { const u = i / 40; pts.push([X(wa + wd + wh + u * wr), s * rel(u)]); }
   pts.push([X(tot), 0]);
-  const ms = (x) => (x < 100 ? Math.round(x * 10) / 10 + " MS" : x < 10000 ? Math.round(x) + " MS" : Math.round(x / 100) / 10 + " S");
+  const ms = fmtTime;
   return {
     lines: [{ pts, fill: "bottom" }],
     dots: [[X(wa), 0.9], [X(wa + wd), s], [X(wa + wd + wh), s]],
@@ -203,7 +206,7 @@ export function lfoPicture(p, { bpm = 120, seconds = null, law: j = null, vals =
     pts.push([i / N, y(v * f)]);
     if (fadeMs) env.push([i / N, y(f * (uni ? (hi + 1) / 2 : hi))]);
   }
-  const rate = syncK ? ["", "4BAR", "2BAR", "1BAR", "1/2", "1/4", "1/8", "8T", "1/16", "16T", "1/32"][clamp(syncK, 1, 10)] : (hz < 10 ? Math.round(hz * 100) / 100 : Math.round(hz * 10) / 10) + " HZ";
+  const rate = syncK ? ["", "4BAR", "2BAR", "1BAR", "1/2", "1/4", "1/8", "8T", "1/16", "16T", "1/32"][clamp(syncK, 1, 10)] : fmtLfo(hz);
   const lines = [];
   if (hi > 1 && !uni) lines.push({ pts: [[0, y(0)], [1, y(0)]], ghost: true });   // (the note)
   if (fadeMs) lines.push({ pts: env, ghost: true });
