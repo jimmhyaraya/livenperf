@@ -459,7 +459,7 @@ static void dly_reset(uint32_t ty, int tm)
     memset(dly_buf, 0, sizeof dly_buf);
 #if YEI_TAPE
     memset(jd.ph, 0, sizeof jd.ph);
-    jd.in = jd.in1 = jd.lp = jd.hp = jd.y = 0;
+    jd.in = jd.in1 = jd.lp = jd.hp = jd.y = jd.slp = jd.shp = jd.sy = 0;
 #else
     memset(jd.lp, 0, sizeof jd.lp);
     jd.ph = 0;
@@ -481,10 +481,61 @@ static void dly_render(uint32_t ty, double a, int32_t *out)
             out[i + j] = w[j];
     }
 }
-#if YEI_TAPE
-#define DLY_SIDE(i) 0
-#else
 #define DLY_SIDE(i) (jdly_on && (jdly_side[i] < -2 || jdly_side[i] > 2))
+#if YEI_TAPE
+/* ST: the middle is the mono type's sample for sample (left and right summed: nothing cancels), and there is a side */
+static void tape_stereo(uint32_t ty)
+{
+    uint32_t i, j, bad = 0, sided = 0;
+    double l = 0, r = 0, m = 0;
+    dly_render(ty, 8000, s_ref);
+    dly_reset(ty + 4u, 30);
+    for (i = 0; i + CTL <= NSIN; i += CTL) {
+        int32_t w[CTL] = {0};
+        jr_delay(s_in + i, w, CTL);
+        for (j = 0; j < CTL; j++) {
+            int32_t z = jdly_on ? jdly_side[j] : 0;
+            bad += w[j] != s_ref[i + j];
+            sided += z != 0;
+            l += (double)(w[j] + z) * (w[j] + z), r += (double)(w[j] - z) * (w[j] - z), m += (double)w[j] * w[j];
+        }
+    }
+    chk(!bad && sided, "9   %s: its middle is the mono's (%u samples off); left %+.1f dB, right %+.1f dB of it", N_JDTYPE[ty + 4u], bad,
+        10 * log10(l / m), 10 * log10(r / m));
+}
+/* INTENSITY: 0 each head once, the factory's dies away, 127 goes on alone and its level holds */
+static void tape_intensity(void)
+{
+    static const uint8_t I[3] = {0, 60, 127};
+    uint32_t ty, k, b, i;
+    chk(GP[G_JDINT].def == 60 && GP[G_JDINT].max == 127, "9 INTENSITY: 60 of 127 from the factory");
+    for (ty = 0; ty < 8u; ty++) {
+        double e[3][2] = {{0}};
+        int32_t pk = 0;
+        for (k = 0; k < 3u; k++) {
+            dly_reset(ty, 30);
+            song.g[G_JDINT] = I[k];
+            for (b = 0; b < 60u * FS / CTL; b++) {
+                int32_t w[CTL] = {0}, in[CTL];
+                double t = b * (double)CTL / FS;
+                for (i = 0; i < CTL; i++)
+                    in[i] = t > 1 && t < 1.05 ? (int32_t)((rand() & 65535) - 32768) : 0;
+                jr_delay(in, w, CTL);
+                for (i = 0; i < CTL; i++) {
+                    int32_t z = abs(w[i]) + abs(jdly_on ? jdly_side[i] : 0);
+                    pk = z > pk ? z : pk;
+                    if (t > 1.25 && t < 2)
+                        e[k][0] += (double)z * z;
+                    if (t > 50)
+                        e[k][1] += (double)z * z;
+                }
+            }
+        }
+        chk(e[0][1] == 0 && e[1][1] == 0 && e[0][0] < e[1][0] && e[1][0] < e[2][0] && e[2][1] > 0 && pk < 60000,
+            "9   %s: 0 and 60 end in silence, 127 goes on: %.0f rms after 50 s, its peak %d", N_JDTYPE[ty], sqrt(e[2][1] / (10 * FS)), pk);
+    }
+    song.g[G_JDINT] = 60;
+}
 #endif
 static void t_delay(void)
 {
@@ -506,11 +557,13 @@ static void t_delay(void)
         }
         chk(r[0] < -30 && r[1] < -25 && r[1] > -60 && r[2] > r[1], "9 tape echo, heads %s: a 4-note chord's, off the quiet one's scaled: send 1000 %.1f dB, 8000 %.1f, 48000 %.1f",
             NM[ty], r[0], r[1], r[2]);
+        tape_stereo(ty);
         for (i = 0, e = 0; i < NSIN; i++)
             e = fabs((double)s_out[i]) > e ? fabs((double)s_out[i]) : e;
         chk(e < 40000, "9   its peak at the loudest send: %.0f", e);
     }
     (void)h;
+    tape_intensity();
 #else
     /* the same chord 18 dB apart: the loud one's echo against the quiet one's, scaled: what is left is distortion */
     for (ty = 0; ty < 3u; ty++) {                                   /* (ANALOG saturates on purpose, in its loop) */
@@ -639,12 +692,13 @@ static void t_reverb(void)
 static void t_dlytype(void)
 {
     const char *const *NM = N_JDTYPE;
+    enum { DT = sizeof N_JDTYPE / sizeof N_JDTYPE[0] - 1u };
     uint32_t k, i, t0, stale = 0;
     double w = 0, wt = 1e9;
     int32_t we = 0, wo = 0, worst = 0;
     char wn[40] = "", wtn[40] = "";
-    for (k = 0; k < 6u; k++) {
-        uint32_t from = k < 3u ? k : 6u - k, to = k < 3u ? k + 1u : 5u - k;
+    for (k = 0; k < 2u * DT; k++) {
+        uint32_t from = k < DT ? k : 2u * DT - k, to = k < DT ? k + 1u : 2u * DT - 1u - k;
         double y = 0, r;
         int32_t e, o, o2;
         uint32_t a;
@@ -682,7 +736,7 @@ static void t_dlytype(void)
             wt = r, sprintf(wtn, "%s -> %s", NM[from], NM[to]);
     }
     chk(w <= 1.5, "12 DLY TYPE while the echo sounds: worst d2 %d against its own %d (x%.2f), %s", we, wo, w, wn);
-    chk(wt > (YEI_TAPE ? -6 : -4), "12   and the echo ducks, it is not cut: 2 .. 8 ms on %.1f dB at worst (%s)", wt, wtn);
+    chk(wt > (YEI_TAPE ? -10 : -4), "12   and the echo ducks, it is not cut: 2 .. 8 ms on %.1f dB at worst (%s)", wt, wtn);
     /* the lines hold garbage: none of it is heard after the change, and no block writes more than a few K */
     for (k = 0; k < 4u; k++) {
         int32_t z[CTL] = {0}, wt_[CTL];

@@ -1282,7 +1282,7 @@ int main(int argc, char **argv)
     {
         /* (0.7: the 11 synths; J-106 and J-PRO follow the original's panel and leave pads free: J-106 its 14, J-PRO 4, 5,
          * 14 and 15, no other synth any but the 16th; 0.7.3: no TAP) */
-        uint32_t g, q, nf;
+        uint32_t g, q, nf, n;
         int ok = 1;
         for (g = 0; g < 11u; g++) {
             yload(YG11[g] * YEI_GSIZE);
@@ -1302,8 +1302,26 @@ int main(int argc, char **argv)
         yui_button(B_ARP, 100);
         ycheck(TSEL->p[P_AMODE] == AM_OFF && ui.home, "Yei 0.3: ARP tapped again: off");
         yui_button(B_ARP, 800);
-        ycheck(TSEL->p[P_AMODE] == AM_OFF && ui.home && jr_arpg && jr_knob(0) && jr_knob(0)->param == P_AMODE,
+        ycheck(TSEL->p[P_AMODE] == AM_OFF && ui.home && jr_arpg && jr_knob(0) && jr_knob(0)->param == YEI_K_BPM && jr_knob(1) && jr_knob(1)->param == P_AMODE,
                "0.7.6: ARP held 0.6 s: its page of round knobs in the panel (the ARP unchanged)");
+        {   /* BPM there: the song's (no asterisk), up and down, its ends */
+            int32_t b0 = song.g[G_BPM];
+            fm1_ms += 300, jr_turn(0, 1);
+            ok = song.g[G_BPM] == b0 + 1 && !jr_dirty;
+            fm1_ms += 300, jr_turn(0, -1);
+            ok = ok && song.g[G_BPM] == b0;
+            ycheck(ok, "the ARP page's K1: BPM, one a step, the sound not marked");
+            ydraw(), yshot("j106_arp_page");
+        }
+        {   /* a project stored with HOLD on, the ARP on or off: NOTE REPEAT lets it go */
+            for (n = 0, ok = 1; n < 2u; n++) {
+                TSEL->p[P_AMODE] = n ? AM_UP : AM_OFF, TSEL->p[P_AHOLD] = 1;
+                yui_button(B_LFO, 100);
+                ok = ok && !TSEL->p[P_AHOLD];
+            }
+            TSEL->p[P_AMODE] = AM_OFF;
+            ycheck(ok, "a stored HOLD, the ARP on or off: NOTE REPEAT turns it off (it has no knob now)");
+        }
         yui_button(B_ARP, 100);
         ycheck(TSEL->p[P_AMODE] == AM_UP && ui.home && jr_arpg,
                "0.7.6: ARP tapped on its page: on, the page stays");
@@ -1506,7 +1524,7 @@ int main(int argc, char **argv)
         jr_fader(0, 4);
         ycheck(t->p[P_ATK] == 4, "ENV bank: a fast first push from the bottom past ATTACK 0 takes it over (YEI-F-01)");
         jr_ffx(1, 41);
-        ycheck(jr_hot == 3u, "FX bank: fader 2: REV LEVEL's knob lit");
+        ycheck(jr_hot == 2u, "FX bank: fader 2: REV LEVEL's knob lit");
         smk_fbank = 1;                                  /* (the footer: FADERS FX, as main.c's fader path has it) */
         ydraw();
         yshot("j106_fx_fader");                         /* the FX page, REV LEVEL lit */
@@ -2020,9 +2038,9 @@ int main(int argc, char **argv)
         }
         yload(0);
     }
-    {   /* YEI-P-14: the global knobs (not the preset's) are marked: FX BPM RTM DTY DTM, J-106 / J-FISA TUNE */
+    {   /* YEI-P-14: the global knobs (not the preset's) are marked: FX RTM HDS ETM REP, J-106 / J-FISA TUNE */
         static const yei_panel_t *const PN[5] = {&YEI_P106, &YEI_PMONO, &YEI_PFIVE, &YEI_PCOMBO, &YEI_P80};
-        /* (0.7.3: FX K1 is TEMPO on every synth, the song's; TUNE on J-106's DCO, J-MINI's CTRL and J-FISA's) */
+        /* (TUNE on J-106's DCO, J-MINI's CTRL and J-FISA's) */
         static const uint32_t NG[5] = {5, 5, 4, 5, 4};
         uint32_t y, pg, k, n;
         int ok = 1;
@@ -2032,7 +2050,7 @@ int main(int argc, char **argv)
                     const yei_knob_t *kn = &PN[y]->pg[pg].k[k];
                     if (jr_kglobal(kn)) {
                         n++;
-                        ok &= (kn->param >= YEI_K_VOLUME && kn->param <= YEI_K_TUNE) || kn->param == YEI_K_BPM || kn->param == YEI_K_REVTIME;
+                        ok &= (kn->param >= YEI_K_VOLUME && kn->param <= YEI_K_TUNE) || kn->param == YEI_K_DLYREP || kn->param == YEI_K_REVTIME;
                     } else {
                         ok &= kn->param < P_COUNT || kn->param == YEI_K_ENV || kn->param == YEI_K_PWM ||
                               kn->param == YEI_K_W2 || (kn->param >= YEI_K_OWN && kn->param < YEI_K_OWN + 16u) || !kn->lab || !kn->lab[0];
@@ -2041,7 +2059,7 @@ int main(int argc, char **argv)
             if (n != NG[y])
                 ok = 0, printf("yei: P-14 %s: %u global knobs\n", PN[y]->logo, n);
         }
-        ycheck(ok, "YEI-P-14: every global knob (TEMPO, REV TIME, DLY TYPE, DLY TIME, TUNE) is drawn as one, no other");
+        ycheck(ok, "YEI-P-14: every global knob (REV TIME, ECHO HEADS TIME REPEAT, TUNE) is drawn as one, no other");
     }
     {   /* (0.6, JJ) the preset's LEVEL is the last knob of the FX page on the eleven synths, LEVEL / LVL, and on no
          * other knob; INSERT, which was there, is on one knob */
@@ -2063,9 +2081,9 @@ int main(int argc, char **argv)
                     if (kn->lab && kn->lab[0])
                         nl += kn->param == P_LEVEL, ni += kn->param == P_ITYPE;
                 }
-            /* (0.7.3, Jim: FX K1 is the tempo on every synth; INSERT has no knob, a sound saved with one says INS on pad 16) */
-            if (pn->pg[jr_npage(pn) - 1u].k[0].param != YEI_K_BPM)
-                one = 0, printf("yei: %s: FX K1 is not the tempo\n", pn->logo);
+            /* (JJ: FX K1 is VINTAGE, J-BEAT's DRIVE; the tempo the ARP page's K1; INSERT has no knob, a sound saved with one says INS on pad 16) */
+            if (pn->pg[jr_npage(pn) - 1u].k[0].param != (VELO_ENG[y] == ENGI_DRUM ? P_E7 : P_VINT) || jr_arp_pg.k[0].param != YEI_K_BPM)
+                one = 0, printf("yei: %s: FX K1 or the ARP page's\n", pn->logo);
             fx = &pn->pg[jr_npage(pn) - 1u].k[7];
             if (nl != 1u || fx->param != P_LEVEL || strcmp(fx->name, "LEVEL") || strcmp(fx->lab, "LVL") || fx->show ||
                 strcmp(pn->pg[jr_npage(pn) - 1u].name, "FX"))
@@ -2074,9 +2092,9 @@ int main(int argc, char **argv)
                 one = 0, printf("yei: %s: INSERT on %u knobs\n", pn->logo, ni);
         }
         ycheck(ok, "(0.6) LEVEL (LVL) is the FX page's K8 on the eleven synths, and on no other knob");
-        ycheck(one, "(0.7.3) FX K1 is the tempo on each synth; INSERT is on no knob");
+        ycheck(one, "FX K1 is VINTAGE on each synth (J-BEAT: DRIVE), the tempo the ARP page's K1; INSERT is on no knob");
     }
-    {   /* VINTAGE (Jim): the FX page's K2 on the ten synths with voices, the sound's own, 0.0 .. 10.0; J-BEAT's K2 empty */
+    {   /* VINTAGE (Jim): the FX page's K1 on the ten synths with voices, the sound's own, 0.0 .. 10.0; J-BEAT's is DRIVE */
         uint32_t y, pg, k;
         int ok = 1;
         for (y = 0; y < VELO_NSYN; y++) {
@@ -2086,11 +2104,11 @@ int main(int argc, char **argv)
             for (pg = 0; pn && pg <= fx; pg++)
                 for (k = 0; k < 8u; k++)
                     nv += pn->pg[pg].k[k].param == P_VINT;
-            if (!pn || nv != (beat ? 0u : 1u) || (beat ? pn->pg[fx].k[1].param != YEI_K_NONE : pn->pg[fx].k[1].param != P_VINT) ||
-                (!beat && (strcmp(pn->kdial[fx][1], "VINTAGE") || jr_kglobal(&pn->pg[fx].k[1]))))
+            if (!pn || nv != (beat ? 0u : 1u) || pn->pg[fx].k[0].param != (beat ? P_E7 : P_VINT) ||
+                (!beat && (strcmp(pn->kdial[fx][0], "VINTAGE") || jr_kglobal(&pn->pg[fx].k[0]))))
                 ok = 0, printf("yei: VINTAGE: %s\n", pn ? pn->logo : "no panel");
         }
-        ycheck(ok, "VINTAGE is the FX page's K2 on the ten synths with voices, the sound's; J-BEAT has none");
+        ycheck(ok, "VINTAGE is the FX page's K1 on the ten synths with voices, the sound's; J-BEAT has none");
         for (ok = 1, y = 0; y < 11u; y++) {
             char n[16], v[24];
             uint32_t i;
@@ -2098,12 +2116,12 @@ int main(int argc, char **argv)
                 continue;
             yload(jr_list_at(y, 0));
             jr_page = (uint8_t)(jr_npage(jr_pn()) - 1u), jr_arpg = 0;
-            ok &= TSEL->p[P_VINT] == 0 && jr_kshow(1, n, v) == 0 && !strcmp(v, "0.0") && !strcmp(n, "VINTAGE");
+            ok &= TSEL->p[P_VINT] == 0 && jr_kshow(0, n, v) == 0 && !strcmp(v, "0.0") && !strcmp(n, "VINTAGE");
             for (i = 0; i < 40u; i++)
-                fm1_ms += 300, jr_turn(1, 1), jr_glide_run();
-            ok &= TSEL->p[P_VINT] == 10 && jr_kshow(1, n, v) == 100 && !strcmp(v, "10.0");
+                fm1_ms += 300, jr_turn(0, 1), jr_glide_run();
+            ok &= TSEL->p[P_VINT] == 10 && jr_kshow(0, n, v) == 100 && !strcmp(v, "10.0");
             for (i = 0; i < 40u; i++)
-                fm1_ms += 300, jr_turn(1, -1), jr_glide_run();
+                fm1_ms += 300, jr_turn(0, -1), jr_glide_run();
             ok &= TSEL->p[P_VINT] == 0;
             if (!ok)
                 printf("yei: VINTAGE knob on %s: %d %s %s\n", jr_pn()->logo, TSEL->p[P_VINT], n, v);
@@ -2111,6 +2129,31 @@ int main(int argc, char **argv)
         jr_page = 0;
         yload(0);
         ycheck(ok, "VINTAGE's knob: 0.0 in every factory preset, up to 10.0 and back to 0.0");
+    }
+    {   /* (JJ) the echo's four knobs: HEADS eight words, REPEAT to its ends, all global; shots of each */
+        char n[16], v[24], nm[24];
+        uint32_t i, k;
+        int ok = 1;
+        yload(0);
+        ydraw();
+        jr_page = (uint8_t)jr_fxp(), jr_arpg = 0, jr_dirty = 0;
+        for (i = 0; i < 8u; i++) {
+            song.g[G_JDTYPE] = (int16_t)i;
+            jr_hot = 3;
+            ok &= jr_kshow(3, n, v) == (int32_t)(i * 100u / 7u) && str_eq(v, N_JDTYPE[i]);
+            snprintf(nm, sizeof nm, "fx_heads_%u", (unsigned)i);
+            ydraw(), yshot(nm);
+        }
+        song.g[G_JDTYPE] = 0;
+        ok &= song.g[G_JDINT] == 60;
+        for (k = 0; k < 2u; k++) {
+            for (i = 0; i < 200u; i++)
+                fm1_ms += 300, jr_turn(5, k ? -1 : 1);
+            ok &= song.g[G_JDINT] == (k ? 0 : 127) && jr_kshow(5, n, v) == (k ? 0 : 100) && str_eq(v, k ? "0.0" : "10.0");
+        }
+        song.g[G_JDINT] = GP[G_JDINT].def;
+        ycheck(ok && !jr_dirty, "FX K4 HEADS (8 words), K6 REPEAT 0.0 .. 10.0, 60 from the factory: globals, no asterisk");
+        jr_page = 0;
     }
     {   /* YEI-G-10: the first boot after another firmware's data was cleared says so, once */
         jr_old_cleared = 1;

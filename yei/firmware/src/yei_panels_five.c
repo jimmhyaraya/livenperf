@@ -404,14 +404,14 @@ static void yfive_kturn(track_t *t, uint32_t id, int32_t s)
 }
 
 static const yei_psec_t YF_KS_MOD[] = {{"POLY-MOD", 0, 1}, {"LFO", 2, 2}, {"WHEEL-MOD", 4, 5}, {"GLIDE", 6, 6}, {0}},
-                        YF_KS_FX[] = {{"TEMPO", 0, 0}, {"SOUND", 1, 1}, {"REVERB", 2, 3}, {"DELAY", 4, 6}, {"OUTPUT", 7, 7}, {0}},
+                        YF_KS_FX[] = {{"SOUND", 0, 0}, {"REVERB", 1, 2}, {"ECHO", 3, 6}, {"OUTPUT", 7, 7}, {0}},
                         YF_KS_OSC[] = {{"OSC A", 0, 1}, {"OSC B", 2, 4}, {"MIXER", 5, 7}, {0}},
                         YF_KS_FLT[] = {{"FILTER", 0, 2}, {"FILTER ENV", 4, 7}, {0}};
 static const char *const YF_DIAL[YEI_NPG][8] = {
     {"FILT ENV", "OSC B", "FREQ", 0, "SOURCE", 0, "TIME", 0},
     {"FREQ", "WIDTH", "FREQ", "FINE", "WIDTH", "OSC A", "OSC B", "NOISE"},
     {"CUTOFF", "RESO", "ENV AMT", 0, "ATTACK", "DECAY", "SUST", "RELEASE"},
-    {"BPM", "VINTAGE", "TIME", "LEVEL", "TYPE", "TIME", "LEVEL", "LEVEL"}};
+    {"VINTAGE", "TIME", "LEVEL", "HEADS", "TIME", "REPEAT", "LEVEL", "LEVEL"}};
 static uint32_t yfive_kparam(uint32_t id)
 {
     return id == YF_KFA ? PRO_FRQA : id == YF_KFB ? P_E2 : id == YF_KPWB ? PRO_PWB : id == YF_KMIX ? PRO_WMIX : P_COUNT;

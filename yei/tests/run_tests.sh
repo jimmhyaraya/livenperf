@@ -27,7 +27,7 @@
 # YEI LEVEL (tests/yei_level_test.c, 0.6): every factory preset of the 11 synths as the keyboard loads and plays it: its
 #                   loudness (LUFS) inside its synth's band, 4 notes at velocity 127 (five voicings) under the limiter
 #                   at VOLUME 10. tools/yei_levels.py measures with it and writes each preset's LEVEL.
-# YEI VINTAGE (tests/yei_vint_test.c): VINTAGE on the ten synths with voices (yei_render.c: its knob, FX K2).
+# YEI VINTAGE (tests/yei_vint_test.c): VINTAGE on the ten synths with voices (yei_render.c: its knob, FX K1).
 # YEI RAMP (tests/yei_ramp_test.c, 0.2): a part's LEVEL, PAN, sends and MASTER ramped per sample (fx.c tr_begin,
 #                   master_ramp): a knob jumping between blocks, the output's largest sample-to-sample jump ramped vs
 #                   stepped (as before), plain / SPREAD / Jr-106's chorus, every gain exactly at its target after.

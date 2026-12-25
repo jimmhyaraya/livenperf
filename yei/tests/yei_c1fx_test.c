@@ -149,7 +149,7 @@ static void play(const scene_t *s, rec_t *R)
                 song.g[G_RSIZE] = (int16_t)(29 + (b - 60u) / 2u);      /* REV TIME turned under the chord */
             if (b >= 200u && b < 240u)
                 song.g[G_JDTIME] = (int16_t)(30 + (b - 200u));
-            if (b == 260u) song.g[G_JDTYPE] = 2;
+            if (b == 260u) song.g[G_JDTYPE] = 5, song.g[G_JDINT] = 100;
             if (b == 420u) song.g[G_JDTYPE] = 3;
             if (b == 540u) song.g[G_RTYPE] = 2;
             if (b == 600u) host_preset_req(t, ENGI_TONE, 0);            /* another sound, as ui.c asks for it */

@@ -101,12 +101,13 @@ const yei_panel_t *yei_panel_for(uint8_t engi);   /* 0 = not a Yei synth */
 /* yei_knob_t.param past the track's parameters (P_COUNT < 128): the knobs that are not one track parameter */
 #define YEI_K_VOLUME  0xF0u        /* the overall level (smk_master 0..1023), 0.0 .. 10.0 */
 #define YEI_K_REVTYPE 0xF1u        /* the reverb: ROOM HALL SPRING, each with its size and damping fixed (globals) */
-#define YEI_K_DLYTYPE 0xF2u        /* the delay's TYPE (G_JDTYPE: MONO PING-PONG STEREO ANALOG) */
+#define YEI_K_DLYTYPE 0xF2u        /* the delay's TYPE (G_JDTYPE, params.c N_JDTYPE) */
 #define YEI_K_DLYTIME 0xF3u        /* the delay's TIME (G_JDTIME) */
 #define YEI_K_TUNE    0xF4u        /* fine tune, global, in cents (G_TUNE) */
 #define YEI_K_ENV     0xF5u        /* P_ED_FLT's amount 0.0 .. 10.0; its sign is a pad's (yei_env_flip): "ENV -" */
 #define YEI_K_PWM     0xF6u        /* J-106: the pulse width (P_E1, MAN) or its LFO depth (P_LD_SHP, LFO): pad PWM */
 #define YEI_K_REVTIME 0xF9u        /* the reverb's TIME (G_RSIZE), global; REV TYPE loads its own */
+#define YEI_K_DLYREP  0xFAu        /* the tape echo's INTENSITY, its repeats (G_JDINT) */
 #define YEI_K_OWN     0xE0u        /* .. 0xEF: a panel's own knobs (its kshow / kturn) */
 #define YEI_K_BPM     0xF8u        /* the tempo (G_BPM), global: the arpeggio and the delay */
 #define YEI_K_W2      0xF7u        /* J-MINI (Yei 0.3): OSC 2's wave alone (P_E1's bits 0-1, eng_ladder.c WAV2: SAW TRI SQR

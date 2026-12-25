@@ -124,7 +124,7 @@ int main(void)
                 if (g == np - 1u) {
                     if (id == P_ITYPE && k == 0u)       /* (0.6: INSERT first where no other page has it, J-C80) */
                         seen[id]++;
-                    else if (id != FXP.k[k].param || K->show != FXP.k[k].show)
+                    else if ((id != FXP.k[k].param || K->show != FXP.k[k].show) && !(k == 0u && P->engi == ENGI_DRUM && id == P_E7))
                         FAIL("%s FX K%u: not J-106's", P->logo, k + 1u);
                     continue;
                 }
@@ -154,8 +154,8 @@ int main(void)
                 if (seen[id]++)
                     FAIL("%s %s K%u (%s): parameter %u on two knobs", P->logo, P->pg[g].name, k + 1u, K->name, id);
             }
-        if (seen[P_LEVEL] || seen[P_ITYPE] || seen[P_IMIX] || np < 3u || P->pg[np - 1u].k[7].param != P_LEVEL || P->pg[np - 1u].k[0].param != YEI_K_BPM)
-            FAIL("%s: LEVEL is the FX page's K8 only, BPM its K1, INSERT on no knob (0.7.3)", P->logo);
+        if (seen[P_LEVEL] || seen[P_ITYPE] || seen[P_IMIX] || np < 3u || P->pg[np - 1u].k[7].param != P_LEVEL || P->pg[np - 1u].k[0].param != (P->engi == ENGI_DRUM ? P_E7 : P_VINT))
+            FAIL("%s: LEVEL is the FX page's K8 only, VINTAGE its K1 (J-BEAT: DRIVE), INSERT on no knob", P->logo);
         for (k = 0; k < 31u; k++) {         /* (0.7: a second page, where there is one; with it a pad may be free) */
             const yei_pad_t *D = k < 16u ? &P->pad[k] : P->pad2 ? &P->pad2[k - 16u] : 0;
             if (!D || (k != 15u && !D->name && !D->col && !D->lab))       /* (a free pad; 0.7.9: J-B3's 5, J-FISA's 6 too) */

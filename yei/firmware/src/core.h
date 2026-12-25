@@ -123,6 +123,8 @@ enum {                          /* global parameters */
 #if FELUCCA_JUNO
 #define G_JDTYPE G_DRLVL                /* Jr-106: its delay's TYPE (fx.c jr_delay) and TIME, in the old GM drum part's */
 #define G_JDTIME G_DRREV                /* inert ids (kept by projects and the autosave) */
+#define G_JDINT G_DFDBK                 /* the Yei's tape echo, INTENSITY: the old delay's feedback, on no page of the Yei's
+                                         * so far, so its projects hold the factory's 60 */
 #endif
 
 /* stored parameters of an older layout -> today's P_* order. A store keeps np = the P_COUNT it was

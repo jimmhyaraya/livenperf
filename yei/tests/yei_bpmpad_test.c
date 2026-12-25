@@ -674,7 +674,7 @@ int main(void)
     for (g=0;g<11;g++) {
         const yei_panel_t *pn; uint32_t own, on=0, rise=0, was=0, other=0, t0;
         yload(YG11[g]*64u); ydraw(); pn=jr_pn();
-        jr_pads=0; jr_pk=0; jr_page=(uint8_t)jr_fxp(); ydraw();
+        jr_pads=0; jr_pk=0; jr_page=(uint8_t)jr_fxp(); jr_arpg=1; ydraw();   /* (the tempo: the ARP page's K1) */
         for (k=0;k<8;k++) if (jr_knob(k) && jr_knob(k)->param==YEI_K_BPM) break;
         if (k==8) { bad++; printf("%u: no BPM knob\n",g); continue; }
         song.g[G_BPM]=120; jr_pad_leds(); own=padled_rgb[15];
