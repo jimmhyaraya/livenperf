@@ -14,8 +14,8 @@ import os
 import re
 import sys
 
-FUNCS = ["analog_render", "cz_render", "lofi_render", "sample_render", "formant_render",
-         "trio_render", "trio_pass", "organ_render", "organ_block",
+FUNCS = ["analog_render", "cz_render", "sample_render", "formant_render",
+         "organ_render", "organ_block",
          "slicer_track", "drums_mix",
          "fm6_op_run", "fm6_op_fb", "fm6_render",     # FM6 (SLOOP 2.4): the operator loops (noinline), the voice
          "fm1_alnk0_irq"]

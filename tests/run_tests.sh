@@ -118,6 +118,12 @@ for v in "" "-DLNP_PADS=1 -DLNP_FADERS=1"; do
         run "LIVEnPERF 2.0: an SMK-37 controller heard (HELLO, channel 16, the lights / text / state back, gone, TRS) $v" "$OUT/lnp_ctlh_test"
     fi
 done
+for v in "" "-DLNP_PADS=1 -DLNP_FADERS=1"; do
+    if san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w $v \
+        -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_anyctl_test" tests/lnp_anyctl_test.c -lm; then
+        run "LIVEnPERF: any controller's 16 pads and 8 faders (channel 16), the mod wheel (CC 1) $v" "$OUT/lnp_anyctl_test"
+    fi
+done
 $CC -O2 -Wall -Wno-unused-function -Ifirmware/src -o "$OUT/lnp_ctl_peer" tests/lnp_ctl_peer.c
 for v in "" "-DLNP_PADS=1 -DLNP_FADERS=1"; do
     if san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w $v \

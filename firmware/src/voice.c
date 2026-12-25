@@ -29,6 +29,8 @@ static volatile int32_t perf_modw;
 #define SMK_VIB_HZ 6u
 #define SMK_VIB_K (SMK_VIB_HZ * 179u)          /* (AFTERTOUCH's VIBRATO, as the SMK's mod wheel's) */
 #endif
+static volatile uint8_t lnp_modw[NTRK];        /* LIVEnPERF: a MIDI keyboard's mod wheel (CC 1, seq.c midi_cc), 0..127: the
+                                                * vibrato, as the SMK's own */
 static volatile uint8_t perf_at[NTRK];         /* LIVEnPERF 0.6: each track's pressure now, 0..127 (lnp_smk.c: the pads;
                                                 * 2.0-A, not the SMK: a MIDI keyboard's pressure, lnp_seq.c lnp_on_at_msg) */
 static int16_t at_g[NTRK];                      /* the pressure gliding (Q4, ~6 ms): let go at once, no step of the sound */
@@ -1066,6 +1068,8 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             default: break;
             }
         }
+        if (ti < NTRK && at_v < (int32_t)lnp_modw[ti])
+            at_v = lnp_modw[ti];                        /* (the wheel or the pressure, the deeper) */
 #if !BOARD_SMK37
         at_ph = (at_vph[ti % NTRK] += n * (SMK_VIB_HZ * 97391u));   /* (one step a block, whatever the voices) */
 #endif

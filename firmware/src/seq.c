@@ -3216,6 +3216,10 @@ static void __attribute__((noinline)) midi_cc(track_t *t, uint32_t cc, uint32_t 
     uint32_t i, id = 0xFFFFu;
     if (midi_learned(cc, value))                       /* (a learned CC is the user's: not the map's) */
         return;
+    if (cc == 1u) {                                    /* LIVEnPERF: the mod wheel, a vibrato (voice.c) */
+        lnp_modw[trk_index(t) % NTRK] = (uint8_t)(value & 127u);
+        return;
+    }
     if (cc == 64u) {                                   /* the sustain pedal (2.6): >= 64 down */
         sus_set(t, value >= 64u);
         return;
@@ -3638,6 +3642,7 @@ static void events_block(uint32_t n)
                 }
                 if (d1 == 64u)
                     midi_pedal(ch, TSEL, d2);
+                lnp_on_wheel(ch, TSEL, d1);           /* (LIVEnPERF: CC 1 follows the chosen track) */
                 midi_cc(TSEL, d1, d2);
                 continue;
             }
@@ -3670,6 +3675,7 @@ static void events_block(uint32_t n)
                 if (!song.g[G_ROUTE] && (t = midi_track(ch)) != 0) {
                     if (d1 == 64u)
                         midi_pedal(ch, t, d2);
+                    lnp_on_wheel(ch, t, d1);
                     midi_cc(t, d1, d2);
                 }
                 else if (!song.g[G_ROUTE])

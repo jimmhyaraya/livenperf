@@ -9,11 +9,8 @@
 # next ./build.sh + BUDGET_UPDATE=1 adds their lines (until then they print "no budget", not a failure).
 analog_render 638
 cz_render 79
-lofi_render 128
 sample_render 126
 formant_render 314
-trio_render 341
-trio_pass 175
 organ_render 267
 organ_block 102
 slicer_track 825

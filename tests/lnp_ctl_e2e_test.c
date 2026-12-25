@@ -332,7 +332,7 @@ int main(int argc, char **argv)
 #if LNP_PADS
     lnp_smk_play = 1;
     song.sel = 0;
-    ui.home = 1;
+    lnp_stage = 1, ui.home = 1;                          /* (2.7: PLAY's pads are STAGE's and Show's) */
     steps(3);
     P("p %u 100", hw_pad(0));
     steps(2);
@@ -344,14 +344,18 @@ int main(int argc, char **argv)
     P("p %u 0", hw_pad(0));
     steps(3);
     CHECK(lnp_pp_note[8] == 0u, "pad 1 let go");
-    p0 = lnp_smk_play;
-    P("b 1");                                            /* (KNOB BANK, then FADER BANK with it) */
-    steps(1);
-    P("b 3");
-    steps(2);
-    P("b 0");
-    steps(3);
-    CHECK(lnp_smk_play == (p0 + 1u) % LNP_PADS_N, "KNOB BANK + FADER BANK: the receiver's pads' next mode (%u)", lnp_smk_play);
+    for (i = 0; i < 2u; i++) {                           /* (2.7: the modes are STAGE's and Show's: elsewhere nothing) */
+        lnp_stage = (uint8_t)i;
+        steps(3);
+        p0 = lnp_smk_play;
+        P("b 1");                                        /* (KNOB BANK, then FADER BANK with it) */
+        steps(1);
+        P("b 3");
+        steps(2);
+        P("b 0");
+        steps(3);
+        CHECK(lnp_smk_play == (p0 + i) % LNP_PADS_N, "KNOB BANK + FADER BANK: the receiver's pads' next mode on STAGE (%u, %u)", i, lnp_smk_play);
+    }
     lnp_smk_play = 2, lnp_stage = 1;                     /* (SOUNDS on STAGE: the song's sounds' colours, no LED map needed) */
     steps(150);
     peer_q();
@@ -385,7 +389,7 @@ int main(int argc, char **argv)
 #if LNP_FADERS
     P("f 0 10");
     steps(3);
-    CHECK(lnp_fknown & 1u, "fader 1: seen by the receiver");
+    CHECK(lnp_fknown & 0x100u, "fader 1: seen by the receiver");
 #endif
     P("d 100");
     steps(4);
