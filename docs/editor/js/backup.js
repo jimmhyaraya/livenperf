@@ -14,10 +14,10 @@
 //   99 (2.5) the banks' drum tunings and 100 the user drum kits (kits.js), with the songs. The order matters: 100 before the banks;
 //   99 after them all (every write of the settings frees the rows no stored bank names) and before anything else of the settings
 // Not in it: 0 (the working project: the FM-1 builds it from the song it loads) and 35 (USR4's flash holds the songs).
-import { LNP, SONG5, encodeSetobj, decodeSetobj, keepUnitMaps, SONG_LAY, isSongId, songLayOf, convertSongs, checkSongLens } from "./format.js?v=caefe607";
-import { readInfo, bkList, bkRead, bkWrite, bkWriteSet, setLeftOut, smpWrite, crc32, DeviceError, SMP } from "./proto.js?v=caefe607";
-import { UP2, UP3, isUserBank2, userLayout, decodeUpBank, encodeUpBank, encodeUpBank3, anyUserBank, userBanksFor, uLabel, withoutNewer, withoutVint, newerLost } from "./soundfile.js?v=caefe607";
-import { KITS, TUNES, kitSlots, kitLabel, carryDrums, isUserKit, tuneRows, tuningAt } from "./kits.js?v=caefe607";
+import { LNP, SONG5, encodeSetobj, decodeSetobj, keepUnitMaps, SONG_LAY, isSongId, songLayOf, convertSongs, checkSongLens } from "./format.js?v=aaffc7b2";
+import { readInfo, bkList, bkRead, bkWrite, bkWriteSet, setLeftOut, smpWrite, crc32, DeviceError, SMP } from "./proto.js?v=aaffc7b2";
+import { UP2, UP3, isUserBank2, userLayout, decodeUpBank, encodeUpBank, encodeUpBank3, anyUserBank, userBanksFor, uLabel, withoutNewer, withoutVint, newerLost, usersGone, userNow } from "./soundfile.js?v=aaffc7b2";
+import { KITS, TUNES, kitSlots, kitLabel, carryDrums, isUserKit, tuneRows, tuningAt } from "./kits.js?v=aaffc7b2";
 
 // does the file's (or move's) songs need a newer unit than songVer? (v4: 1.4.1's, v5: 2.0's; older songs go to any)
 export const songsNewer = (m, songVer) => { const F = songLayOf(m); return F.v >= 4 && (songVer || 0) < F.v; };
@@ -223,7 +223,7 @@ async function userWrite(rq, id, d, progress, out) {
   const left = async (x) => { await bkWrite(rq, id, x.b); out.usersNewer.push(...x.left); };
   if (newerLost(d, 0) && newerLost(d, (await readInfo(rq)).nengines)) return left(withoutNewer(d, id - UP3.OBJ0));
   try { await bkWrite(rq, id, d, progress); } catch (e) {
-    const x = e.key === "invalid" && d.length === UP3.BANK ? withoutNewer(d, id - UP3.OBJ0) : null; if (!x || !x.left.length) throw e;
+    const x = e.key === "invalid" && d.length === UP3.BANK ? withoutNewer(d, id - UP3.OBJ0, await readInfo(rq)) : null; if (!x || !x.left.length) throw e;
     await left(x);
   }
 }
@@ -282,6 +282,25 @@ function fileUsers(want, ids, full = false) {
 }
 // (1.4) this unit's USER layout; when every bank is empty (lengths say nothing) an empty 1.4 bank is written to the first:
 // taken, it is 1.4's; refused (rc 2), 1.0..1.3's. Only before a write (the bank was empty: nothing lost)
+// (2.7) a file's or move's USER sounds this unit would play as a plain one (its engine retired, soundfile.js userNow) and does not
+// have as they are: [{slot, name, engine}], for the question before writing. The unit's own USER is read only when there are some
+export async function usersGoneIn(rq, m, info) {
+  const v2 = [...m.keys()].filter(isUserBank2).sort((a, b) => a - b), has = (id) => m.has(id) && m.get(id).length;
+  const recs = v2.some(has) ? fileUsers(m, v2) : [6, 7].flatMap((id, b) => (has(id) ? decodeUpBank(m.get(id)).map((r, k) => [b * 16 + k, r]) : []));
+  if (!recs.some(([, r]) => r && !r.newer && userNow(info, r.engine))) return [];
+  const items = await bkList(rq), lay = userLayout(items), mine = [];
+  for (const id of lay.ids) { const it = items.find((x) => x.id === id); if (it && it.len) mine.push(...anyUserBank(await bkRead(rq, it)).recs); }
+  return usersGone(info, recs.filter(([k]) => k < lay.slots), mine);
+}
+// does the unit have nothing of what the file (objectsOf) holds of the person's? By its USER sounds; without any, by its banks and setlist
+export async function noneLeft(rq, m) {
+  const items = await bkList(rq), read = async (id) => { const it = items.find((x) => x.id === id); return it && it.len ? await bkRead(rq, it) : new Uint8Array(0); }, v2 = [...m.keys()].filter(isUserBank2).sort((a, b) => a - b), one = (r) => JSON.stringify([r.name, r.engine, [...(r.p || [])]]);
+  const recs = fileUsers(m, v2).map(([, r]) => one(r));
+  if (recs.length) { const mine = new Set(); for (const id of userLayout(items).ids) { const b = await read(id); if (b.length) for (const r of anyUserBank(b).recs) if (r) mine.add(one(r)); } return !recs.some((r) => mine.has(r)); }
+  const ids = [...m.keys()].filter((id) => (isSongId(id) || id === LNP.OBJ_SETLIST) && m.get(id).length); if (!ids.length) return false;
+  for (const id of ids) if (String(await read(id)) === String(m.get(id))) return false;
+  return true;
+}
 // USER slots a file or move would bring that this unit has no room for (1-based, as "U601"): so the question can list them BEFORE writing
 export async function userOver(rq, m) {
   const ids = [...m.keys()].filter(isUserBank2).sort((a, b) => a - b);

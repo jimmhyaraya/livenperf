@@ -28,7 +28,7 @@ static const juno_x_t JUNO_X[2] = {
   await p.setInputFiles('#juno input[type=file], section:has-text("Juno patches") input[type=file]', "/tmp/juno_test.h"); await p.waitForTimeout(500);
   t(/2 patches/.test(await p.textContent("#juno")) && /A02/.test(await p.textContent("#juno")) && /Test "Lead"/.test(await p.textContent("#juno")), "the file read: 2 patches, A01-A02, names");
   await p.locator('#juno tr', { hasText: "Test Brass" }).locator("button", { hasText: "Hear" }).click(); await p.waitForTimeout(4000);
-  t(/Test Brass on track 1/.test(await p.textContent("#msg")) && /♪ playing/.test(await p.textContent("#juno")), "Hear: the patch plays on track 1 before any USER is made: " + await p.textContent("#msg"));
+  t(/Test Brass: play the keys/.test(await p.textContent("#msg")) && /♪ playing/.test(await p.textContent("#juno")), "Hear: the patch plays before any USER is made: " + await p.textContent("#msg"));
   await p.locator('#juno button:has-text("Stop")').click(); await p.waitForTimeout(2500);
   t(!/♪ playing/.test(await p.textContent("#juno")), "Stop: the track back");
   await p.selectOption("#juno select", "brass"); await p.waitForTimeout(300);
@@ -38,10 +38,10 @@ static const juno_x_t JUNO_X[2] = {
   await p.fill("#juno input[type=search]", ""); await p.waitForTimeout(300);
   const before = (await p.textContent("main")).match(/(\d+) USER slots free/)[1];
   await p.locator('#juno button:has-text("Tick the ones shown")').click();
-  await p.locator('#juno button:has-text("Make 2 USER sounds")').click(); await p.waitForTimeout(6000);
-  t(/2 Juno patch\(es\) are USER sounds now/.test(await p.textContent("#msg")), "written: " + await p.textContent("#msg"));
+  await p.locator('#juno button:has-text("Make 2 USER presets")').click(); await p.waitForTimeout(6000);
+  t(/2 Juno patch\(es\) are USER presets now/.test(await p.textContent("#msg")), "written: " + await p.textContent("#msg"));
   await p.click('button[data-tab="sounds"]'); await p.waitForTimeout(2500);
-  t(/TEST BRASS/i.test(await p.textContent("#sb")) && /DCO/.test(await p.textContent("#sb")), "the USER list (Sounds tab) shows them on DCO");
+  t(/TEST BRASS/i.test(await p.textContent("#sb")) && /J-106/.test(await p.textContent("#sb")), "the USER list (Presets tab) shows them on J-106 (DCO before 2.6)");
   t(errs.length === 0, "no page errors " + errs.join("; "));
   await b.close();
   console.log(`juno: ${n} tests OK (free before: ${before})`);

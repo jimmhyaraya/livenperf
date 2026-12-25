@@ -144,26 +144,39 @@ export class Store {
     return len === 0 || (id === LNP.OBJ_SETLIST ? [S.ugr, S.ped, S.ext, S.size, S.sizeRmt, S.sizeFad].includes(len) : len === L.bank);
   }
   get dirty() { return !!this.source && this.changed().length > 0; }   // (nothing read or opened yet: nothing to lose)
-  // what the person changed, counted as they see it: each song, the set's order, each song's parts, each groove,
-  // the pedal map and play settings
-  changeCount() {
-    let n = 0;
-    if (!this.source) return 0;
-    const L = this.lay;
+  // what the person changed, as they see it: [{t: "song" | "order" | "groove" | "play" | "pats" | "kit", i}]. A song with its parts
+  // is one; "order" is the set's order, "play" the pedal map and the play settings
+  changes() {
+    const out = [];
+    if (!this.source) return out;
+    const L = this.lay, S = LNP.SETOBJ, songs = new Set();
     for (let b = 0; b < L.banks; b++) {
       const id = LNP.OBJ_SONG0 + b, cur = this.objectBytes(id), base = this.base.get(id) || new Uint8Array(L.bank);
-      for (let i = 0; i < L.perBank; i++) if (!eq(cur.subarray(i * L.size, (i + 1) * L.size), base.subarray(i * L.size, (i + 1) * L.size))) n++;
+      for (let i = 0; i < L.perBank; i++) if (!eq(cur.subarray(i * L.size, (i + 1) * L.size), base.subarray(i * L.size, (i + 1) * L.size))) songs.add(b * L.perBank + i);
     }
-    const S = LNP.SETOBJ, cur = this.objectBytes(LNP.OBJ_SETLIST), base = this.base.get(LNP.OBJ_SETLIST);
-    if (!base) return n + 1;
-    const diff = (a, z) => !eq(cur.subarray(a, z), base.subarray(a, z));
-    if (diff(0, 5) || diff(8, 40)) n++;                                       // the order
-    for (let k = 0; k < LNP.SONGS; k++) if (diff(S.scn + k * 128, S.scn + (k + 1) * 128)) n++;   // a song's parts
-    for (let g = 0; g < LNP.UGR; g++) if (diff(S.ugr + g * 32, S.ugr + (g + 1) * 32)) n++;      // a groove
-    if (diff(5, 8) || diff(S.ped, cur.length)) n++;                               // pedals and play
-    if (this.pbankOn && this.pbank && !eq(this.pbank, this.base.get(PATS))) n++;   // the pattern bank
-    if (this.kits) { const b = kitSlots(this.base.get(KITS.OBJ)); kitSlots(this.kits).forEach((k, i) => { if (!(k ? eq(k, b[i]) : !b[i])) n++; }); }   // a user kit
-    return n;
+    const cur = this.objectBytes(LNP.OBJ_SETLIST), base = this.base.get(LNP.OBJ_SETLIST), diff = (a, z) => !eq(cur.subarray(a, z), base.subarray(a, z));
+    if (base) for (let k = 0; k < LNP.SONGS; k++) if (diff(S.scn + k * 128, S.scn + (k + 1) * 128)) songs.add(k);
+    for (const i of [...songs].sort((x, y) => x - y)) out.push({ t: "song", i });
+    if (!base || diff(0, 5) || diff(8, 40)) out.push({ t: "order" });
+    if (base) for (let g = 0; g < LNP.UGR; g++) if (diff(S.ugr + g * 32, S.ugr + (g + 1) * 32)) out.push({ t: "groove", i: g });
+    if (base && (diff(5, 8) || diff(S.ped, cur.length))) out.push({ t: "play" });
+    if (this.pbankOn && this.pbank && !eq(this.pbank, this.base.get(PATS))) out.push({ t: "pats" });
+    if (this.kits) { const b = kitSlots(this.base.get(KITS.OBJ)); kitSlots(this.kits).forEach((k, i) => { if (!(k ? eq(k, b[i]) : !b[i])) out.push({ t: "kit", i }); }); }
+    return out;
+  }
+  changeCount() { return this.changes().length; }
+  // the songs the unit has whose place is empty here: a Send erases them there
+  gone() {
+    return this.songs.filter((s) => {
+      if (s.used || s.bad) return false;
+      const at = this.songAt(s.slot), d = this.base.get(at.id);
+      return !!(d && d.length) && d[at.i * at.size] === LNP.USED;
+    }).map((s) => s.slot);
+  }
+  // the name a song has on the unit ("" when it has none there): one erased here is said by it
+  baseName(i) {
+    const at = this.songAt(i), d = this.base.get(at.id);
+    return d && d.length ? decodeBank(d, at.id - LNP.OBJ_SONG0, this.lay)[at.i].name || "" : "";
   }
   setObjects(objs, L = this.lay) {      // Map id -> bytes (missing: empty), its song banks in layout L
     this.songs = this.songs.slice();                     // (a new array: read(keep) holds on to the old one)

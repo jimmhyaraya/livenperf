@@ -115,7 +115,10 @@ export function responseLines(dbs, { ghosts = [], fill = true } = {}) {
   const pts = (d) => d.map((v, i) => [i / RESP_N, dbY(v)]);
   return [...ghosts.map((g) => ({ pts: pts(g), ghost: true })), { pts: pts(dbs), fill: fill ? "bottom" : undefined }];
 }
-export const fmtHz = (h) => (h >= 1000 ? (h >= 10000 ? Math.round(h / 1000) : Math.round(h / 100) / 10) + " KHZ" : Math.round(h) + " HZ");
+// (UX 2026-12-25) rounded as the knobs beside them and the unit do: 3.36 S, 43 MS, .411 HZ, 1.0 KHZ
+export const fmtHz = (x) => { const h = Math.round(x); return h >= 10000 ? Math.round(h / 1000) + " KHZ" : h >= 1000 ? (Math.floor(h / 100) / 10).toFixed(1) + " KHZ" : h + " HZ"; };
+export const fmtTime = (x) => { const t = Math.round(x * 10); return t < 100 ? (t / 10).toFixed(1) + " MS" : t < 10000 ? Math.floor((t + 5) / 10) + " MS" : t < 100000 ? (Math.floor(t / 100) / 100).toFixed(2) + " S" : (Math.floor(t / 1000) / 10).toFixed(1) + " S"; };
+export const fmtLfo = (x) => { const h = Math.round(x * 1000); return (h < 1000 ? (h / 1000).toFixed(3).replace(/^0/, "") : h < 9995 ? (Math.floor((h + 5) / 10) / 100).toFixed(2) : (Math.floor((h + 50) / 100) / 10).toFixed(1)) + " HZ"; };
 // the usual response picture: the curve, the cutoff marked, "LP · 1.2 KHZ · RES 30" (marks the frequency axis too)
 export function responsePicture(dbs, { fc = null, ghost = null, label = "" } = {}) {
   return { lines: responseLines(dbs, { ghosts: ghost ? [ghost] : [] }), marks: fc ? [freqX(fc)] : [], label, grid: { cols: 3, rows: 3, logX: true } };
@@ -162,7 +165,7 @@ export function envPicture(p, { bpm = 120, own = null, law = null } = {}) {
   pts.push([X(wa + wd + wh), s]);
   for (let i = 1; i <= 40; i++) { const u = i / 40; pts.push([X(wa + wd + wh + u * wr), s * rel(u)]); }
   pts.push([X(tot), 0]);
-  const ms = (x) => (x < 100 ? Math.round(x * 10) / 10 + " MS" : x < 10000 ? Math.round(x) + " MS" : Math.round(x / 100) / 10 + " S");
+  const ms = fmtTime;
   return {
     lines: [{ pts, fill: "bottom" }],
     dots: [[X(wa), 0.9], [X(wa + wd), s], [X(wa + wd + wh), s]],
@@ -184,26 +187,29 @@ export function lfoAt(wave, ph, rnd = 0) {
     default: return sine(ph);
   }
 }
-export function lfoPicture(p, { bpm = 120, seconds = null, law: j = null } = {}) {
+export function lfoPicture(p, { bpm = 120, seconds = null, law: j = null, vals = {} } = {}) {
                                                   // (law, J-106: its own RATE; FADE is a DELAY there: silence, then up)
   const syncK = p[P.LSYNC] | 0, wave = clamp(p[P.LWAVE] | 0, 0, 4), uni = !!p[P.LPOL];
   const hz = syncK ? (24 / LSYNC_PULSES[clamp(syncK, 1, 10)]) * (bpm / 60) : j ? j.hz(p[P.LRATE]) : lfoHz(p[P.LRATE] | 0);
   const span = seconds || clamp(3 / hz, 0.25, 4);                             // (about three cycles, 0.25 .. 4 s)
   const [hold, fadeMs] = !p[P.LFADE] ? [0, 0] : j ? j.delay(p[P.LFADE]) : [0, timeMs(p[P.LFADE])], ph0 = ((p[P.LPHASE] | 0) & 127) / 128;
-  const N = 480, pts = [], env = [], rn = noise(7);
+  const N = 480, pts = [], env = [], rn = noise(7), mix = vals && vals.lfoMix;
+  // (vals.lfoMix, J-PRO: SAW, TRI, SQUARE summed, a bit each: SAW and SQUARE go up from the note, twice as far, TRI about it; -1 .. 2 at most)
+  const hi = mix & 5 ? 2 : 1, y = (v) => (uni ? 0.08 + (v / ((hi + 1) / 2)) * 0.84 : 0.08 + ((v + 1) / (hi + 1)) * 0.84);
   let cyc = -1, r = 0;
   for (let i = 0; i <= N; i++) {
     const tt = (i / N) * span, ph = ph0 + tt * hz, c = Math.floor(ph);
     if (c !== cyc) { cyc = c; r = rn(); }
-    let v = lfoAt(wave, ph, r);
+    let v = mix == null ? lfoAt(wave, ph, r) : clamp([2, 1, 3].reduce((s, w, b) => s + (mix >> b & 1 ? lfoAt(w, ph, r) + (w === 1 ? 0 : 1) : 0), 0), -1, 2);
     if (uni) v = (v + 1) / 2;
     const f = fadeMs ? clamp((tt * 1000 - hold) / fadeMs, 0, 1) : 1;
-    pts.push([i / N, uni ? 0.08 + v * f * 0.84 : 0.5 + v * f * 0.42]);
-    if (fadeMs) env.push([i / N, uni ? 0.08 + f * 0.84 : 0.5 + f * 0.42]);
+    pts.push([i / N, y(v * f)]);
+    if (fadeMs) env.push([i / N, y(f * (uni ? (hi + 1) / 2 : hi))]);
   }
-  const rate = syncK ? ["", "4BAR", "2BAR", "1BAR", "1/2", "1/4", "1/8", "8T", "1/16", "16T", "1/32"][clamp(syncK, 1, 10)] : (hz < 10 ? Math.round(hz * 100) / 100 : Math.round(hz * 10) / 10) + " HZ";
+  const rate = syncK ? ["", "4BAR", "2BAR", "1BAR", "1/2", "1/4", "1/8", "8T", "1/16", "16T", "1/32"][clamp(syncK, 1, 10)] : fmtLfo(hz);
   const lines = [];
+  if (hi > 1 && !uni) lines.push({ pts: [[0, y(0)], [1, y(0)]], ghost: true });   // (the note)
   if (fadeMs) lines.push({ pts: env, ghost: true });
   lines.push({ pts, fill: uni ? "bottom" : undefined });
-  return { lines, label: `${LFO_WAVES[wave]} · ${rate}${uni ? " · UNI" : ""}${fadeMs ? (j ? " · DELAY" : " · FADE") : ""}`, grid: { cols: 8, rows: 4 }, marks: [] };
+  return { lines, label: `${mix == null ? LFO_WAVES[wave] : [2, 1, 3].filter((_, b) => mix >> b & 1).map((w) => LFO_WAVES[w]).join("+") || "OFF"} · ${rate}${uni ? " · UNI" : ""}${fadeMs ? (j ? " · DELAY" : " · FADE") : ""}`, grid: { cols: 8, rows: 4 }, marks: [] };
 }

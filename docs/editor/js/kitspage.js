@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The user drum kits' page (2.5; UX Expert, ux/2.5/kits-web-es.txt; the model is store.js / kits.js). Everything is changed in the
-// working copy and goes to the unit with Send; what is not sent shows on the drum, the kit, the list and the bar below.
-import { KITS, KIT_NAMES, DRUM_LIM, kitSlots, kitName, kitDrum, kitWithDrum, kitWithName, kitShown, newKit } from "./kits.js?v=caefe607";
-import { DRUM_LANE, LNP, SONG5, cleanName, decodeBank } from "./format.js?v=caefe607";
-import { hearDrum } from "./kithear.js?v=caefe607";
+// working copy and goes to the unit with Save (app.js send); what is not saved shows on the drum, the kit, the list and the page's bar.
+import { KITS, KIT_NAMES, DRUM_LIM, kitSlots, kitName, kitDrum, kitWithDrum, kitWithName, kitShown, newKit } from "./kits.js?v=aaffc7b2";
+import { DRUM_LANE, LNP, SONG5, cleanName, decodeBank } from "./format.js?v=aaffc7b2";
+import { hearDrum } from "./kithear.js?v=aaffc7b2";
 
 // c: {h, T, st, render, header, say, pHelp, slotLabel, send, busy, dev, version}
 export function kitsPage(c) {
   const { h, T, st, render, say, pHelp } = c;
-  let cur = 0, one = false, open = -1, hist = [], mark = null, list = null, bar = null, title = null, hearing = -1, deaf = false;
+  let cur = 0, one = false, open = -1, hist = [], mark = null, list = null, title = null, hearing = -1, deaf = false;
   const replaced = new Set();                               // (places whose kit was changed for another: said in Send's list)
   const eq = (a, b) => (a && b ? a.every((x, i) => x === b[i]) : !a && !b);
   const now = () => kitSlots(st.kits), base = (i) => st.kitBase(i), dirty = (i, k = now()[i]) => !eq(k, base(i));
@@ -122,7 +122,7 @@ export function kitsPage(c) {
     if (!k) return h("section", { class: "card edit" }, head, h("p", {}, T("ktFree")), usedBox(i, null), h("div", { class: "acts2" }, base(i) ? null : btn("here", T("ktHere"), () => pick(i), { class: "primary" }), undoB), base(i) ? h("p", { class: "note" }, T("ktFullS")) : null);
     const input = h("input", { type: "text", "data-kk": "name", "data-k": i, value: kitName(k), autocomplete: "off", spellcheck: false,
       // (drawn around while typing: the field itself stays, for a phone's keyboard)
-      oninput: (e) => { const v = cleanName(e.target.value, 8); if (v !== e.target.value && !e.isComposing) e.target.value = v; change(() => st.setKit(i, kitWithName(now()[i], v)), i + ".name"); title.textContent = named(i, now()[i]); const l = list, b = bar; l.replaceWith(listCard()); b.replaceWith(sendBar()); c.header(); },
+      oninput: (e) => { const v = cleanName(e.target.value, 8); if (v !== e.target.value && !e.isComposing) e.target.value = v; change(() => st.setKit(i, kitWithName(now()[i], v)), i + ".name"); title.textContent = named(i, now()[i]); const l = list; l.replaceWith(listCard()); c.header(); },
       onchange: (e) => { const v = cleanName(e.target.value, 8).trim(); if (v !== e.target.value || v !== kitRaw(now()[i])) { change(() => st.setKit(i, kitWithName(now()[i], v)), i + ".name"); } setTimeout(() => { const a = document.activeElement, key = a && a.dataset ? a.dataset.kk : null; if (input.isConnected) draw(key); }, 0); } });
     const free = st.kitFree();
     return h("section", { class: "card edit" }, head, usedBox(i, k),
@@ -141,22 +141,18 @@ export function kitsPage(c) {
           h("span", { class: "n" }, "K" + (i + 1)), h("span", { class: "nm" }, k ? kitName(k) : T("ktEmpty")), (k || u) && !missing() ? h("span", { class: "meta" }, u ? nBanks(u) : T("ktNoUse")) : null, dirty(i, k) ? dot(T("ktUnsent")) : null); })));
     return list;
   }
-  function sendBar() {
-    const D = st.kitsChanged(), ks = now();
-    bar = h("div", { class: "ktbar", hidden: !D.length }, h("div", { class: "what" }, h("b", {}, (D.length === 1 ? T("ktBar1") : T("ktBarN", { n: D.length })) + ": " + D.map((i) => named(i, ks[i] || base(i))).join(", "))),
-      btn("undo", T("ktUndo"), undo, { disabled: !past().length }), btn("send", T("send"), () => c.send(), { class: "primary", disabled: !c.dev() || c.busy() }));
-    return bar;
-  }
   return {
     view() {
       const say1 = (t) => [h("section", { class: "card" }, h("h2", {}, T("ktTitle"), pHelp("kit.title", T("ktTitle"))), h("p", {}, t))];
       if (!st.source) return say1(T("ktNoRead"));
       if (!st.kits) { const v = c.version(); return say1(v && st.source === "device" ? T("ktOld", { v }) : T("ktOldX")); }
-      return [h("div", { class: "ktpage" + (one ? " one" : "") }, h("div", { class: "kitcols" }, listCard(), card()), sendBar())];
+      return [h("div", { class: "ktpage" + (one ? " one" : "") }, h("div", { class: "kitcols" }, listCard(), card()))];
     },
     // a changed kit with no name: its place, else -1
     nameless() { const ks = now(), i = st.kitsChanged().find((x) => ks[x] && !kitName(ks[x])); if (i != null) { cur = i; one = true; } return i ?? -1; },
     label: (i) => named(i, now()[i]),
+    changed: (i) => named(i, now()[i] || base(i)),        // (one emptied here: by the name it has on the unit)
+    undo, canUndo: () => past().length > 0,
     // what Send asks before it writes, once: moved (the unit changed since it was read) first, then each kit and each bank
     askSend(moved, fell = []) {
       const ks = now(), D = st.kitsChanged(), kits = D.map((i) => { const n = users(i).length; return `${named(i, ks[i] || base(i))}: ${T(!ks[i] ? "ktDel" : !base(i) ? "ktAdd" : replaced.has(i) ? "ktRep" : "ktChg")}` + (n ? ", " + nBanks(n) : ""); });

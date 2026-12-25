@@ -25,7 +25,7 @@ const BASE = process.env.BASE || "http://localhost:8766/editor/";
   assert.match(await msg(p), /^Done/); assert.ok(await shown(p));
   // Send: a file with a tuned song says so (no code in the text), in both languages; sent again on the unit that has it: only "Sent"
   p = await old(); await p.setInputFiles("#fOpen", set); await p.waitForTimeout(400); await p.click("#bSend"); await p.waitForTimeout(2500);
-  assert.doesNotMatch(await msg(p), /=>|T\(/); assert.match(await msg(p), /Sent.*does not take three options.*drum tuning of a bank/i); await p.click("#bLang"); assert.match(await msg(p), /afinación de batería/i);
+  assert.doesNotMatch(await msg(p), /=>|T\(/); assert.match(await msg(p), /Saved.*does not take three options.*drum tuning of a bank/i); await p.click("#bLang"); assert.match(await msg(p), /afinación de batería/i);
   p = await open(Q); await p.click('#tabs button[data-tab="set"]').catch(() => {}); await p.setInputFiles("#fOpen", await save(p, "#bSave")); await p.waitForTimeout(300); assert.doesNotMatch(await msg(p), /tuning/);
   // (QW-24-4) an old error does not cover the next action's result; clicks that are no action leave it
   const bad = path.join(dir, "bad.json"); fs.writeFileSync(bad, "{oops"); const E = /not a LIVEnPERF backup/;

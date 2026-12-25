@@ -18,7 +18,7 @@ const assert = require("node:assert/strict");
   await p.selectOption(".uto select >> nth=1", "3"); await p.locator(".uto button", { hasText: "Put the 2" }).click(); await p.waitForTimeout(500);
   console.log(await p.textContent("#msg"));
   assert.match(await p.textContent("#sb .scard:has-text(\"DEMO BASS\") .scin"), /IN 1 SONG/);
-  assert.match(await p.textContent("header, body"), /Send \d+ change/);
+  assert.match(await p.textContent("header, body"), /Save to .*\(\d+\)/);
   await p.click('#tabs button[data-tab="set"]'); await p.waitForTimeout(1500);
   const rows = p.locator("#sounds table.snd").first().locator(":scope > tbody > tr:not(.under)");
   for (const k of [3, 4, 9]) console.log(k + 1, (await rows.nth(k).textContent()).replace(/\s+/g, " ").slice(0, 60));

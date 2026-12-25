@@ -49,11 +49,9 @@ const BASE = "http://localhost:8766/editor/";
   const mbx = await msg.boundingBox();
   t(mbx.width > 195 + 20 && mbx.x >= 11 && mbx.x + mbx.width <= 379, `T03: the notice is wider than half the window (${Math.round(mbx.width)} px) and inside it`);
   t(await p.evaluate(() => parseFloat(getComputedStyle(document.body).paddingBottom) > 30), "T02: the page gets room under a notice that stays");
-  const errText = await msg.innerText();
+  // (QW-24-4: what the person does next closes an old error and says its own; a notice that comes without that waits: dnd.cjs)
   await p.locator("#bRead").click(); await p.waitForTimeout(1500);
-  t((await msg.innerText()) === errText && !(await msg.evaluate((e) => e.hidden)), "T04: an ok notice does not replace the error");
-  await msg.click(); await p.waitForTimeout(300);
-  t(/Read/.test(await msg.innerText()) && (await msg.getAttribute("role")) === "status", "T04: closing the error shows the notice that waited");
+  t(/Read/.test(await msg.innerText()) && (await msg.getAttribute("role")) === "status", "T04: Read closes the old error and says its own");
   await p.keyboard.press("Escape"); await p.waitForTimeout(200);
   t(await p.evaluate(() => parseFloat(getComputedStyle(document.body).paddingBottom) < 2), "T02: the room goes away with the notice");
   await p.context().close();
