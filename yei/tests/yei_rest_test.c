@@ -4,6 +4,7 @@
  * sounds with their sends changed while they play, the delay's TYPE and TIME and the reverb's SIZE and DAMP turned, long
  * silences, each rendered with the rest and always computed (FX_NOREST): bit for bit the same. How many blocks each
  * effect rested is said: a scene with no send must rest, one with sends must not while it sounds.
+ * And (QA YR-01) the delay's tail after a loud chord ends in 0, each type, short to long: at rest at most 20 s later.
  *   cc -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o build/host/yei_rest_test tests/yei_rest_test.c -lm  (FELUCCA_JUNO=1) */
 static int norest;
 #define FX_NOREST norest
@@ -91,6 +92,33 @@ static res_t scene_fork(uint32_t seed, int mode, int off)
     return r;
 }
 
+/* a chord of J-PRO with the delay up, let go: seconds until the delay is at rest; -1: never in 25 s */
+static double tail(int type, int time)
+{
+    static int32_t o[2 * CTL];
+    track_t *t = &trk[0];
+    uint32_t b, i, nb = 25u * 44100u / CTL;
+    host_tracks_init();
+    host_preset(t, ENGI_POLYMOD, 9);
+    yei_preset_x(t->p, ENGI_POLYMOD, 9);
+    t->p[P_REV] = 0, t->p[P_DLY] = 110;
+    song.g[G_JDTYPE] = (int16_t)type, song.g[G_JDTIME] = (int16_t)time;
+    for (b = 0; b < 4000u; b++)                         /* (a change of type fades) */
+        mix_block(o, CTL);
+    for (i = 0; i < 6u; i++)
+        trk_note_on(t, 40u + i * 5u, 110);
+    for (b = 0; b < 1400u; b++)
+        mix_block(o, CTL);
+    for (i = 0; i < 6u; i++)
+        trk_note_off(t, 40u + i * 5u);
+    for (b = 0; b < nb; b++) {
+        mix_block(o, CTL);
+        if (jd.rest > DLY_LEN / CTL)
+            return b * (double)CTL / 44100;
+    }
+    return -1;
+}
+
 int main(void)
 {
     static const char *const M[3] = {"no sends", "sends and knobs at random", "sends, 30 s of silence, sends"};
@@ -109,6 +137,15 @@ int main(void)
         printf("yei rest: %-30s %u scenes, %u differ; at rest: reverb %.0f %%, delay %.0f %% of the blocks; %u never %s\n", M[m], n, diff,
                100 * rv / all, 100 * dl / all, none, diff || none ? "FAIL" : "ok");
         bad += diff + none;
+    }
+    for (m = 0; m < 4; m++) {
+        static const int T[3] = {10, 64, 127};
+        double d[3];
+        uint32_t fail = 0;
+        for (s = 0; s < 3u; s++)
+            d[s] = tail(m, T[s]), fail |= d[s] < 0 || d[s] > 20;
+        printf("yei rest: the delay's tail, type %d: at rest %.1f, %.1f, %.1f s after the keys %s\n", m, d[0], d[1], d[2], fail ? "FAIL" : "ok");
+        bad += fail;
     }
     printf("yei rest: %s\n", bad ? "FAILED" : "all ok");
     return bad != 0;

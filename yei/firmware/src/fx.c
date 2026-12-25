@@ -1036,6 +1036,18 @@ static inline int32_t jd_read(const int16_t *l, uint32_t mask, uint32_t w, int32
     b = jd_load(l[(w - d - 1u) & mask]);
     return a + (((b - a) * f) >> 8);
 }
+/* (0.8.0, QA YR-01) the tail's last steps, up to 24 either way, to 0: a low-pass goes all the way to its input and the
+ * feedback rounds towards zero. Both rounded down, and the line stayed at -1 or -2 for good: never at rest */
+#define JD_SMALL(a) ((uint32_t)((a) + 24) <= 48u)
+static inline int32_t jd_lp(int32_t lp, int32_t a, int32_t k)
+{
+    int32_t s = mulq16(a - lp, (uint32_t)k);
+    return lp + (YEI && !s && a > lp && JD_SMALL(a) ? 1 : s);
+}
+static inline int32_t jd_fb(int32_t v, int32_t fb)
+{
+    return YEI && v < 0 && JD_SMALL(v) ? -mulq16(-v, (uint32_t)fb) : mulq16(v, (uint32_t)fb);
+}
 static __attribute__((noinline)) void jr_delay(const int32_t *dly_in, int32_t *wet, uint32_t n)
 {
     uint32_t i, nt = (uint32_t)clamp(FXG(JDTYPE, 0), 0, 3), ty, two, mask, w = fx.dly_w, old, chg;
@@ -1084,17 +1096,17 @@ static __attribute__((noinline)) void jr_delay(const int32_t *dly_in, int32_t *w
         }
         t = clamp(t, 16 << 8, (int32_t)(mask - 2u) << 8);
         a = jd_read(dly_buf, mask, w, t, old);          /* the line's end (the left's) */
-        lp0 += mulq16(a - lp0, (uint32_t)kl);
+        lp0 = jd_lp(lp0, a, kl);
         if (two) {
             b = jd_read(dly_buf + 32768, mask, w, ty == 2u ? (t * 3) >> 2 : t, old);   /* the right's; STEREO: at 3/4 */
-            lp1 += mulq16(b - lp1, (uint32_t)kl);
+            lp1 = jd_lp(lp1, b, kl);
             y = mulq15(a + b, 6963);                    /* the mid: (l + r) / 2 x 0.85 / 2 */
             z = mulq15(a - b, 6963);                    /* the side */
             /* PING-PONG: the input into the left; each into the other */
-            dly_buf[32768u + (w & mask)] = jd_store((ty == 1u ? 0 : x) + mulq16(ty == 1u ? lp0 : lp1, (uint32_t)fb));
+            dly_buf[32768u + (w & mask)] = jd_store((ty == 1u ? 0 : x) + jd_fb(ty == 1u ? lp0 : lp1, fb));
         } else
             y = mulq15(ty == 3u ? lp0 : a, 13926);      /* x 0.85 (the line holds x 2) */
-        b = mulq16(ty == 1u ? lp1 : lp0, (uint32_t)fb);
+        b = jd_fb(ty == 1u ? lp1 : lp0, fb);
         if (ty == 3u)
             b = softclip(b);                            /* the BBD's loop: it saturates softly */
         dly_buf[w & mask] = jd_store(x + b);
