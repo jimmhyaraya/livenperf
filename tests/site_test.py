@@ -49,6 +49,17 @@ try:
     pkg[2000:2016] = b"FELUCCA-LOADER-1"
     (tmp / "p.fwsc").write_bytes(bytes(pkg))
     make_site.main(tmp / "p.fwsc", "9.9", tmp / "site")
+    for ident, good in (("FM-1_567110", True), ("FM-1_123456", False)):   # (1.1: LIVEnPERF's own identity)
+        q = bytearray(pkg)
+        for i in range(make_site.BLOCKS):
+            q[i * make_site.BLK + make_site.KEEP] = (ord(ident[i]) + i + 1) & 0xFF if i < len(ident) else 0x7D
+        (tmp / "q.fwsc").write_bytes(bytes(q))
+        try:
+            make_site.main(tmp / "q.fwsc", "9.9", tmp / ("site_" + ident))
+            took = True
+        except SystemExit:
+            took = False
+        check(f"make_site: identity {ident} {'taken' if good else 'refused'}", took == good)
     app = tmp / "site" / "webapp"
     sw = (app / "sw.js").read_text(encoding="utf-8")
     files = json.loads(re.search(r"const FILES = (\[.*?\]);", sw).group(1))
