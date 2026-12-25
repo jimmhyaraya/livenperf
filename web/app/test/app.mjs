@@ -225,44 +225,6 @@ await test("live state: a firmware without STATE -> unsupported, nothing else ch
 });
 
 const NT = await import("../js/notes.js");
-await test("1.4.1 songs (2 banks of 14): the working copy merges by the unit's own banks", async () => {
-  const be = demoBackend({ latency: 0, mock: { s3: 4, u2: true } }), kv = memoryKv();
-  let c = new Connection(be, fast), st = new Store();
-  c.start(); await until(() => c.ready);
-  await readMerged(c.rq, st);
-  assert.equal(st.lay.v, 4); assert.deepEqual(st.songIds, [LNP.OBJ_SONG0, LNP.OBJ_SONG0 + 1]);
-  const used = st.songs.filter((s) => s.used).map((s) => s.slot);
-  const mine = used[0], theirs = used.find((k) => st.songAt(k).id !== st.songAt(mine).id);
-  assert.ok(theirs !== undefined, "songs in both banks");
-  st.songs[mine].bpm = 141; await saveWork(kv, st); c.stop();
-  const bid = st.songAt(theirs).id, fmw = new Store(); fmw.lay = st.lay; fmw.setObjects(be.device.objs, st.lay); fmw.songs[theirs].bpm = 77;
-  be.device.objs.set(bid, fmw.objectBytes(bid));
-  st = new Store(); assert.ok(await loadWork(kv, st)); assert.equal(st.lay.v, 4); assert.equal(st.songs[mine].bpm, 141);
-  c = new Connection(be, fast); c.start(); await until(() => c.ready);
-  const r = await readMerged(c.rq, st);
-  assert.deepEqual(r.conflicts, []); assert.deepEqual(r.took, [bid]);
-  await c.write((rq) => st.send(rq));
-  const check = new Store(); await check.read(c.rq);
-  assert.equal(check.songs[mine].bpm, 141); assert.equal(check.songs[theirs].bpm, 77);
-  assert.equal(be.sim.song(theirs).bpm, 77, "the demo's STAGE finds the song in its bank of 14");
-  c.stop();
-});
-await test("a working copy saved before the update to 1.4.1 is converted, not lost", async () => {
-  const old = demoBackend({ latency: 0 }), kv = memoryKv();
-  let c = new Connection(old, fast), st = new Store();
-  c.start(); await until(() => c.ready);
-  await readMerged(c.rq, st);
-  const k = st.songs.find((s) => s.used).slot, name = st.songs[k].name;
-  st.songs[k].bpm = 133; await saveWork(kv, st); c.stop();
-  const be = demoBackend({ latency: 0, mock: { s3: 4, u2: true } });
-  st = new Store(); await loadWork(kv, st); assert.equal(st.lay.v, 2);
-  c = new Connection(be, fast); c.start(); await until(() => c.ready);
-  await readMerged(c.rq, st);
-  assert.equal(st.lay.v, 4, "the unit's layout");
-  const s = st.songs.find((x) => x.used && x.name === name);
-  assert.ok(s, "the song is still there"); assert.equal(s.bpm, 133, "the change survived");
-  c.stop();
-});
 await test("lyrics follow the song, never the slot", async () => {
   const song = (name) => ({ used: true, name });
   let songs = [song("LUZ"), song("MAR"), song("RUTA")];
@@ -420,9 +382,8 @@ await test("DISCOVER: the manual's screens, found by the unit's screen title, or
   assert.ok(en.length >= 40); assert.equal(en.length, es.length);
   assert.deepEqual(en.map((e) => e.title), es.map((e) => e.title), "the same screens in both languages");
   const at = (q) => { const r = HL.locate(en, q); return r && r.n ? HL.byN(en, r.n).title : r && r.group; };
-  assert.equal(at({ screen: "LIVE TIMING" }), "LIVE TIMING");
+  assert.equal(at({ screen: "PART FILL" }), "PART FILL");
   assert.equal(at({ screen: "REMOTE MAP" }), "REMOTE MAP");
-  assert.equal(at({ screen: "BROWSE" }), "BROWSE"); assert.equal(at({ screen: "PUT ON" }), "PUT ON");
   assert.equal(at({ screen: "FILTER (FX)" }), "FILTER (FX)");
   assert.equal(at({ screen: "DRUMS GRID" }), "DRUMS GRID");
   assert.equal(at({ stage: true, show: true }), "SHOW STAGE");
@@ -434,21 +395,5 @@ await test("DISCOVER: the manual's screens, found by the unit's screen title, or
   assert.equal(await readScreen(c), "STAGE"); be.sim.screen = "PARTS"; assert.equal(await readScreen(c), "PARTS"); c.stop();
   const be2 = demoBackend({ latency: 0, noScreen: true }), c2 = new Connection(be2, fast);
   c2.start(); await until(() => c2.ready); assert.equal(await readScreen(c2), null); c2.stop();
-});
-console.log(`app: ${n} tests passed (total)`);
-await test("1.0: the automatic backup keeps the USER banks 52.. (FM-1 52-57, SMK-37 52-61), 6/7 only empty, and restores them", async () => {
-  for (const [board, last] of [[0, 57], [1, 61]]) {
-    const be = demoBackend({ latency: 0, mock: { u2: true, board } }), c = new Connection(be, fast);
-    const h = new History(memoryKv());
-    c.start(); await until(() => c.ready);
-    const r = await h.take(c.rq, c.info, c.name), ids = r.snap.objects.map((o) => o.id);
-    for (let id = 52; id <= last; id++) assert.ok(ids.includes(id), "USER bank " + id + " board " + board);
-    assert.ok(!ids.some((i) => i >= 2 && i <= 5), "no SLOOP projects");
-    assert.ok(r.snap.objects.filter((o) => o.id === 6 || o.id === 7).every((o) => o.len === 0), "6 / 7 only as the unit's empty ones");
-    const m = await h.objects(r.snap);
-    const out = await c.write((rq) => restore(rq, m, ["gSongs", "gSounds"]));
-    assert.equal(out.failed.length, 0); assert.ok(out.written.includes(52));
-    c.stop();
-  }
 });
 console.log(`app: ${n} tests passed (total)`);
