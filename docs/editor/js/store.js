@@ -2,10 +2,10 @@
 // Copyright (C) 2026 ARAMAR SpA. Dual licence: see LICENSING-APP.txt at the root of the repository.
 // LIVEnPERF editor: the working copy. READ everything from the FM-1 -> edit -> SEND only what changed (banks first,
 // the setlist last: contract v1 section 3). A file on the computer holds the same objects.
-import { keepUnitMaps, LNP, PBANK, decodeBank, encodeBank, decodeSetobj, encodeSetobj, USER_SLOTS, SONG_LAY, songIds, isSongId, songLayOf, convertSongs, checkSongLens, encode5, SONG5 } from "./format.js?v=a9d001ae";
-import { userLayout } from "./soundfile.js?v=a9d001ae";
-import { KITS, TUNES, kitSlots, kitBytes, kitName, tuneRows, tuneBytes, tuningAt, tuningOf, carryDrums, kitBack } from "./kits.js?v=a9d001ae";
-import { readInfo, bkList, bkRead, bkWrite, bkWriteSet, setLeftOut, crc32, DeviceError } from "./proto.js?v=a9d001ae";
+import { keepUnitMaps, LNP, PBANK, decodeBank, encodeBank, decodeSetobj, encodeSetobj, USER_SLOTS, SONG_LAY, songIds, isSongId, songLayOf, convertSongs, checkSongLens, encode5, SONG5 } from "./format.js?v=7d3c68cb";
+import { userLayout } from "./soundfile.js?v=7d3c68cb";
+import { KITS, TUNES, kitSlots, kitBytes, kitName, tuneRows, tuneBytes, tuningAt, tuningOf, carryDrums, kitBack } from "./kits.js?v=7d3c68cb";
+import { readInfo, bkList, bkRead, bkWrite, bkWriteSet, setLeftOut, crc32, DeviceError } from "./proto.js?v=7d3c68cb";
 
 const PATS = 51;                        // (0.9) the pattern bank: read and sent with the songs (before them) when the unit has it
 // the objects of a layout's unit (1.4: songs in 41..47; before, 41..49)
@@ -165,6 +165,14 @@ export class Store {
     return out;
   }
   changeCount() { return this.changes().length; }
+  // the songs the unit has whose place is empty here: a Send erases them there
+  gone() {
+    return this.songs.filter((s) => {
+      if (s.used || s.bad) return false;
+      const at = this.songAt(s.slot), d = this.base.get(at.id);
+      return !!(d && d.length) && d[at.i * at.size] === LNP.USED;
+    }).map((s) => s.slot);
+  }
   // the name a song has on the unit ("" when it has none there): one erased here is said by it
   baseName(i) {
     const at = this.songAt(i), d = this.base.get(at.id);

@@ -348,10 +348,10 @@ let lastCh = [];                                       // (st.changes() as heade
 const chName = (c) => (c.t === "song" ? T("chgSong", { x: st.songs[c.i].name || st.baseName(c.i) || slotLabel(c.i) }) : c.t === "groove" ? T("chgGroove", { x: `USER ${c.i + 1}` })
   : c.t === "kit" ? T("chgKit", { x: KP().changed(c.i) }) : T({ order: "chgOrder", play: "chgPlay", pats: "chgPats" }[c.t]));
 function saveBar(ch) {
-  const n = ch.length, b = $("bBarSave"), u = $("bBarUndo");
-  $("savebar").hidden = !n || !!sed; $("savebar").setAttribute("aria-label", T("barLabel"));
+  const n = ch.length, b = $("bBarSave"), u = $("bBarUndo"), file = !dev && !n && st.source === "file";   // (a file just opened, no unit yet)
+  $("savebar").hidden = !n && !file || !!sed; $("savebar").setAttribute("aria-label", T("barLabel"));
   $("sbText").textContent = (!dev ? T("barConnect") : n === 1 ? T("barOne") : T("barMany", { n })) + ":";
-  $("sbWhat").textContent = ch.slice(0, 3).map(chName).join(", ") + (n > 3 ? " " + T("barMore", { n: n - 3 }) : "");
+  $("sbWhat").textContent = file ? T("barFile") : ch.slice(0, 3).map(chName).join(", ") + (n > 3 ? " " + T("barMore", { n: n - 3 }) : "");
   b.textContent = T(busy ? busyAs : dev ? "send" : "barDo"); b.disabled = busy;
   u.hidden = tab !== "kits" || !ch.some((c) => c.t === "kit") || !KP().canUndo();   // (it undoes a kit's change, no other)
 }
@@ -393,7 +393,8 @@ async function connect(how, keep) {          // keep: the changes here stay, not
     if (dev.id && ((dev.id.version >= 568000 && dev.id.version <= 568999) || /yei/i.test(dev.id.text || ""))) { const d0 = dev; dev = null; try { d0.close(); } catch {} busy = false; say(T("yeiUnit"), "err"); header(); return; }
     if (how === "demo") sayK("demoNote", null, "ok"); else say("");
     busy = false;
-    await read(true, st.dirty && (keep || !confirm(T("confirmRead"))));   // (keep: changes not sent stay, compared with this device)
+    const file = st.source === "file";                         // (a file opened with no unit is something to lose, edited or not)
+    await read(true, (st.dirty || file) && (keep || !confirm(T(file ? "confirmFile" : "confirmRead"))));   // (keep: changes not sent stay, compared with this device)
   } catch (e) { dev = null; sayErr(e); }
   finally { busy = false; header(); }
 }
@@ -405,7 +406,7 @@ async function read(force, keep = false) {
   undo = null; glo = null; if (langC) langC.forget();                                // (QW-D2: the Device tab reads the unit again too)
   busyOn("reading"); sayK("reading"); progress(0);
   try {
-    await st.read(dev.rq, progress, keep);
+    await st.read(dev.rq, progress, keep); erasedHere.clear();
     await namesRead();
     unitName = unitOf(dev, st.info);
     const v = dev.id ? lnpVersion(dev.id.version) : "";
@@ -427,10 +428,15 @@ function goneList(l) {
   const t = l.slice(0, 3).map((g) => `${g.name || slotLabel(g.slot)} (${[...new Set(g.engines)].map((e) => NEW_ENG[e] || "ENG " + e).join(", ")})`);
   return t.join(", ") + (l.length > 3 ? " " + T("goneMore", { n: l.length - 3 }) : "");
 }
+const erasedHere = new Set();                            // (places emptied with Erase since the last read or file)
 async function send() {
   if (!dev || busy) return;
   if (sed) { sayK("sendSoundOpen", null, "warn"); return; }   // the unit reloads the song on Send: a sound open on a track would change under the edits
   const undo0 = undo; undo = null;                       // (RD-40) what was sent cannot be undone from here (QW-26-24: cancelled, it can)
+  // (QA E385-1) songs the unit has and the editor does not (a file opened, then this unit connected): asked, by name. Not the ones erased here
+  // by hand, each asked then; with a kit changed, the question about the kits says them
+  const wipe = st.kitsChanged().length ? [] : st.gone().filter((i) => !erasedHere.has(i));
+  if (wipe.length && !confirm(T("wipeQ", { list: wipe.map((i) => chName({ t: "song", i })).join(", ") }))) { undo = undo0; sayK("wipeNo", null, "warn"); return; }
   const kc = st.kitsChanged().length, bare = kc ? KP().nameless() : -1;
   if (bare >= 0) { tab = "kits"; render(); sayK("ktNoName", { k: "K" + (bare + 1) }, "err"); return; }
   busyOn("sending"); sayK("sending"); progress(0);
@@ -483,7 +489,7 @@ async function openFile(file) {
     await sq(soundClose1);
     const f = JSON.parse(await file.text());
     st.fromFile(f, st.source === "device" && !confirm(T("fileMaps")));
-    undo = null;
+    undo = null; erasedHere.clear();
     cur = st.setobj.set.slot[0] ?? null;
     if (st.carried) { const again = () => say(T(f.kind === "full" ? "fileFull" : "fileOk") + " " + carriedSaid(), "warn", again); again(); }
     else sayK(f.kind === "full" ? "fileFull" : "fileOk", null, "ok");
@@ -570,7 +576,7 @@ function songCard() {
   dup.title = T("tipDup");
   const erase = h("button", { class: "small danger", title: T("tipErase"), onclick: () => {
     if (!confirm(T("eraseQ", { name: s.name }))) return;
-    st.songs[k] = emptySong(k); st.setobj.set.slot = st.setobj.set.slot.filter((x) => x !== k); cur = st.setobj.set.slot[0] ?? null; render(); } }, T("erase"));
+    st.songs[k] = emptySong(k); erasedHere.add(k); st.setobj.set.slot = st.setobj.set.slot.filter((x) => x !== k); cur = st.setobj.set.slot[0] ?? null; render(); } }, T("erase"));
   const head = h("section", { class: "card" },
     h("h2", {}, `${T("song")} · ${slotLabel(k)}`, hq("set.song", T("song")), h("span", { class: "sp" }), dup, hq("set.dup", T("duplicate")), erase, hq("set.erase", T("erase"))),
     h("div", { class: "grid" },
@@ -4100,7 +4106,7 @@ $("fOpen").onchange = (e) => { if (e.target.files[0]) openFile(e.target.files[0]
 $("sNames").onchange = (e) => { names = e.target.value === "banks" ? "banks" : "songs"; localStorage.setItem("lnp-ed-names", names); namesWrite(); if (said) said(); render(); };
 $("bLang").onclick = () => { lang = lang === "es" ? "en" : "es"; localStorage.setItem("lnp-ed-lang", lang); if (said) said(); render(); };
 $("tabs").onclick = (e) => { const t = e.target.dataset.tab; if (t) { if (undo && undo.where === "drop") undo = null; tab = t; render(); if (t === "device" && langC && !busy) langC.again(); } };
-window.addEventListener("beforeunload", (e) => { if (dev && (st.dirty || langC && langC.busy())) { e.preventDefault(); e.returnValue = T("unsaved"); } });
+window.addEventListener("beforeunload", (e) => { if (st.dirty || dev && langC && langC.busy()) { e.preventDefault(); e.returnValue = T("unsaved"); } });
 if (new URLSearchParams(location.search).has("demo")) connect("demo");
 if (com.takeHash(location.hash)) { history.replaceState(null, "", location.pathname + location.search); tab = "community"; }   // (back from Google)
 if (cmRestore()) tab = "community";                          // (the sound picked before signing in)

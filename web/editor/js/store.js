@@ -165,6 +165,14 @@ export class Store {
     return out;
   }
   changeCount() { return this.changes().length; }
+  // the songs the unit has whose place is empty here: a Send erases them there
+  gone() {
+    return this.songs.filter((s) => {
+      if (s.used || s.bad) return false;
+      const at = this.songAt(s.slot), d = this.base.get(at.id);
+      return !!(d && d.length) && d[at.i * at.size] === LNP.USED;
+    }).map((s) => s.slot);
+  }
   // the name a song has on the unit ("" when it has none there): one erased here is said by it
   baseName(i) {
     const at = this.songAt(i), d = this.base.get(at.id);

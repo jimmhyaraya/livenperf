@@ -53,6 +53,26 @@ const BASE = process.env.BASE || "http://localhost:8766/editor/";
   // changed while the unit is still being read: the button says so, and goes on by itself
   { const q = await b.newPage(); q.on("pageerror", (e) => errs.push(e.message)); await q.goto(BASE + "?demo&fw=2.6"); await q.waitForFunction(() => document.querySelector("#song input[type=number]")); await q.locator("#song input[type=number]").first().fill("118");
     await q.waitForFunction(() => { const e = document.querySelector("#bBarSave"); return e.disabled && e.textContent === "Reading..."; }, null, { timeout: 5000 }); if (process.env.SHOTS) await q.screenshot({ path: process.env.SHOTS + "/pc-en-8-reading.png" }); await q.waitForFunction(() => { const e = document.querySelector("#bBarSave"); return !e.disabled && e.textContent === "Save to FM-1"; }, null, { timeout: 15000 }); await q.close(); }
+  // a file with two banks less than the unit (QA E385-1..3): it is not lost by connecting, and Save asks before it erases them, by name
+  for (const lang of ["en", "es"]) {
+    const c = await b.newContext({ viewport: { width: 1280, height: 800 } }), en = lang === "en"; await c.addInitScript((l) => localStorage.setItem("lnp-ed-lang", l), lang);
+    const q = await c.newPage(), asked = [], yes = []; q.on("pageerror", (e) => errs.push(e.message)); q.on("dialog", (d) => { asked.push(d.message()); (yes.length ? yes.shift() : true) ? d.accept() : d.dismiss(); });
+    const ready = () => q.waitForFunction(() => !document.querySelector("#bRead").disabled), row = (n) => q.locator("#lists ol.list li", { hasText: n }).first(), erase = async (n) => { await row(n).click(); await q.locator("#song button.danger").first().click(); };
+    const said = () => q.textContent("#msg"), used = () => q.locator("#lists > section").nth(1).locator("li:not(.empty)").count(), what = async () => (await q.textContent("#savebar .what")).trim();
+    await q.goto(BASE + "?demo&fw=2.6"); await q.waitForTimeout(1500); await ready(); await erase("CONVERSION"); await erase("PARABIEN"); assert.equal(await used(), 14);
+    const [dl] = await Promise.all([q.waitForEvent("download"), q.click("#bSave")]), file = await dl.path();
+    // erased here by hand: each was asked then, Save does not ask again
+    let n = asked.length; assert.equal(n, 2); await q.click("#bBarSave"); await q.waitForFunction(() => /^(Saved|Guardado)/.test(document.querySelector("#msg").textContent)); assert.equal(asked.length, n);
+    // the file with no unit: the bar offers to connect; leaving with it edited asks
+    await q.goto(BASE); await q.waitForTimeout(500); await q.setInputFiles("#fOpen", { name: "a.json", mimeType: "application/json", buffer: require("fs").readFileSync(file) }); await q.waitForTimeout(400);
+    assert.equal(await what(), en ? "Connect your device to save: the file you opened" : "Conecta tu equipo para guardar: el archivo que abriste"); if (process.env.SHOTS && en) await q.screenshot({ path: process.env.SHOTS + "/pc-en-9-file.png" });
+    n = asked.length; yes.push(false); await q.click("#bDemo"); await q.waitForTimeout(1500); await ready(); assert.equal(asked.length, n + 1); assert.match(asked.at(-1), en ? /^You have a file open/ : /^Tienes un archivo abierto/); assert.equal(await used(), 14, "kept: the file's");
+    yes.push(false); await q.click("#bBarSave"); await q.waitForTimeout(500); assert.match(asked.at(-1), en ? /^Saving erases from the FM-1 .*: bank CONVERSION, bank PARABIEN\./ : /^Al guardar se borra del FM-1 .*: banco CONVERSION, banco PARABIEN\./); assert.equal(await said(), en ? "Nothing was saved." : "No se guardó nada."); assert.ok(await q.isVisible("#savebar"));
+    n = asked.length; await q.click("#bBarSave"); await q.waitForFunction(() => /^(Saved|Guardado)/.test(document.querySelector("#msg").textContent)); assert.equal(asked.length, n + 1, "asked once"); assert.equal(await used(), 14); assert.ok(!await q.isVisible("#savebar"));
+    await c.close();
+  }
+  // leaving the page with changes and no unit asks too
+  { const q = await b.newPage(), kinds = []; q.on("dialog", (d) => { kinds.push(d.type()); d.accept(); }); await q.goto(BASE + "?demo&fw=2.6"); await q.waitForTimeout(1500); await q.waitForFunction(() => !document.querySelector("#bRead").disabled); await q.locator("#song input[type=number]").first().click(); await q.locator("#song input[type=number]").first().fill("99"); await q.locator("#bOff").click(); await q.waitForTimeout(300); kinds.length = 0; await q.reload(); assert.deepEqual(kinds, ["beforeunload"]); await q.close(); }
   // an SMK: by its name
   const p = await b.newPage(); await p.goto(BASE + "?demo&fw=2.6&board=1"); await p.waitForTimeout(1500); await p.waitForFunction(() => !document.querySelector("#bRead").disabled); await p.locator("#song input[type=number]").first().fill("99"); assert.match(await p.textContent("#savebar"), /not saved to your SMK-37:.*Save to SMK-37/s); assert.equal(await p.textContent("#bSend"), "Save to SMK-37 (1)");
   assert.deepEqual(errs, []); await b.close(); console.log("savebar OK");
