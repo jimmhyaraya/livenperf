@@ -1186,6 +1186,7 @@ int main(int argc, char **argv)
         ysettle();
         ycheck(!ypn_seq_lit(0) && TSEL->at == 0, "0.5 (QA C-02): a knob moves TOUCH's value: let go, the pressure back to 0");
         yload(0);
+        ysettle();                                      /* (the panel follows: its page) */
         yblocks(40);
         ysetup();
     }

@@ -110,8 +110,8 @@ static void check_load(uint32_t e, uint32_t pi, cres_t *res)
     for (k = 0; k < NELEM(TM); k++)
         if (strstr(nm, TM[k]))
             FAIL("%s/%u %s: a trademark in the name", en->name, pi, nm);
-    for (i = 0; i < P_E0; i++)
-        if (t->p[i] < TP[i].min || t->p[i] > TP[i].max)
+    for (i = 0; i < P_E0; i++)                          /* (the synth's own range where it has one, param_desc_of) */
+        if (t->p[i] < param_desc_of(e, i)->min || t->p[i] > param_desc_of(e, i)->max)
             FAIL("%s/%u %s: parameter %u = %d out of %d..%d", en->name, pi, nm, i, t->p[i], TP[i].min, TP[i].max);
     for (i = 0; i < 8u; i++)
         if (t->p[P_E0 + i] < en->edit[i].min || t->p[P_E0 + i] > en->edit[i].max)

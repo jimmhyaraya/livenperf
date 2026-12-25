@@ -25,10 +25,11 @@ static uint32_t nf, bad[10], done[10];
 #define FAIL(i, ...) (bad[i]++, nf++ < 60u ? (printf("  L-%u ", i), printf(__VA_ARGS__), printf("\n")) : 0)
 
 /* the interlocked pads, as the panels number them (PADS 2: 16 ..); off: the lit one pressed goes out */
-static const struct { uint8_t list; int8_t off, n; uint8_t p[8]; } GROUP[] = {
+static const struct { uint8_t list; int8_t off, n; uint8_t p[12]; } GROUP[] = {
     {0, 0, 3, {2, 3, 4}},                                   /* J-106 RANGE */
     {6, 0, 3, {13, 14, 15}},                                 /* J-B3's LESLIE */
     {3, 0, 8, {7, 8, 9, 10, 11, 12, 13, 14}},               /* J-FISA's voices */
+    {4, 0, 6, {0, 1, 2, 3, 4, 5}}, {4, 0, 5, {8, 9, 10, 11, 12}}, {4, 0, 12, {16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27}},   /* J-C80 FEET, SUB OSC, TONE */
     {5, 0, 4, {4, 5, 6, 7}},                                /* J-CZ1 LINE SELECT */
     {10, 0, 2, {2, 3}}, {10, 0, 2, {6, 7}}, {10, 1, 2, {9, 10}}, {10, 0, 3, {16, 17, 18}},   /* J-OBX SAW / PULSE, OSC 2, LFO */
 };
@@ -152,7 +153,7 @@ int main(void)
                         ui.force = 1, ui_draw();
                         opens = same(&s0, &s1) && memcmp(scr, host_screen, sizeof scr);
                     }
-                    if (opens)
+                    if (opens || (same(&s0, &s1) && ui.msg[0] && (v != w || !strcmp(ui.msg, "TURN A KNOB"))))   /* (J-C80: Ch II, what the pages edit; PANEL, nothing kept yet) */
                         continue;
                     if (!ui.msg[0])
                         FAIL(3, "%s %u pad %u (%s): says nothing", pn->logo, k + 1u, id + 1u, d->name);

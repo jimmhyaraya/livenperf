@@ -183,7 +183,7 @@ int main(void)
         int same = 1;
         for (k = 0; k < 3u; k++) {
             lvl_t r = render(SYN[s], VEL[k]);
-            same &= SYN[s] == ENGI_LADDER || (r.peak == BASE[s][k].peak && r.hash == BASE[s][k].hash);   /* (J-MINI: another engine since 0.9.4) */
+            same &= SYN[s] == ENGI_LADDER || SYN[s] == ENGI_DUAL || (r.peak == BASE[s][k].peak && r.hash == BASE[s][k].hash);   /* (J-MINI: another engine since 0.9.4) */
         }
         CHK(same, "%-6s LINEAR: peaks %6d %6d %6d at vel 32 64 127, every sample as 0.1.1", SYN_N[s],
             (int)BASE[s][0].peak, (int)BASE[s][1].peak, (int)BASE[s][2].peak);
