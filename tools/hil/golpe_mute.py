@@ -6,13 +6,15 @@
   golpe_mute.py --jim-dijo-si --cambio --salida C263
                                                   3 min: 24 veces DRIVE 60, otra vez el sonido con TONE -40, y dos notas: la
                                                   primera contra la segunda. En la mitad, la nota de antes paso por MUTE
+  golpe_mute.py --jim-dijo-si --tone 0            solo deja TONE de la parte 1 ahi, sin tocar
   golpe_mute.py --emulador livenperf.wasm         prueba el guion
   golpe_mute.py --analiza M263                    vuelve a leer una toma ya grabada
 
 Tres casos en la parte 1: DRIVE 60, TONE a la izquierda (-40) con DRIVE 60, y J-B3 con el rotary rapido. En cada uno, 10 notas,
 alternadas: N, sin MUTE antes; y M, una nota, MUTE a los 500 ms, se suelta con MUTE puesto, 900 ms, se quita MUTE y suena la nota.
 Se compara el mayor salto entre muestras seguidas, y el mayor nivel, de los primeros 30 ms del sonido: M contra N del mismo caso.
-Golpe: el mayor de las M pasa el doble del mayor de las N. SUENA y cambia el sonido vivo de la parte 1; MUTE termina en 0.
+Golpe: el mayor de las M pasa el doble del mayor de las N. SUENA y cambia el sonido vivo de la parte 1; MUTE termina en 0,
+y TONE donde estaba (cargar otro sonido no lo mueve: con TONE puesto, lo que se mida despues lleva un filtro mas).
 No escribe presets ni bancos."""
 import argparse
 import json
@@ -26,7 +28,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lnp_proto as L  # noqa: E402
 import pasaje_nucleos as PN  # noqa: E402
-from cpu_motores import v14  # noqa: E402
+from cpu_motores import s14, v14  # noqa: E402
 
 DUMP, TRACK_PARAM = 29, 31                                 # (editor.c)
 P_ATK, P_DIST, P_CHOR, P_DLY, P_REV, P_MUTE, P_TFLT, P_E7 = 1, 33, 34, 35, 36, 40, 50, 71   # (core.h)
@@ -132,6 +134,7 @@ def main():
     a.add_argument("--port")
     a.add_argument("--audio", type=int)
     a.add_argument("--cambio", action="store_true")
+    a.add_argument("--tone", type=int)
     a.add_argument("--analiza")
     a.add_argument("--salida", default="golpe-mute")
     o = a.parse_args()
@@ -149,6 +152,11 @@ def main():
     s = u.t.stats()
     if s and (s["playing"] or s["show"]):
         raise SystemExit("detener la musica y salir de SHOW")
+    b = u.q.pide(2, bytes([0, P_TFLT]))
+    tono = s14(b, 2)
+    if o.tone is not None:
+        u.q.pide(TRACK_PARAM, bytes([0, P_TFLT]) + v14(o.tone))
+        return print("TONE de la parte 1: %d -> %d" % (tono, s14(u.q.pide(2, bytes([0, P_TFLT])), 2)))
     tabla = {e: [n.strip().upper() for n in ns] for e, ns in u.q.motores()}
     for _, e, n, _ in CASOS:
         if n not in tabla.get(e, []):
@@ -166,7 +174,8 @@ def main():
         x, desfase, reales = u.toca(ev, dur)
     finally:
         u.crudo([0xB0, 123, 0])
-        u.q.pide(TRACK_PARAM, bytes([0, P_MUTE]) + v14(0))
+        for k, v in ((P_MUTE, 0), (P_TFLT, tono)):
+            u.q.pide(TRACK_PARAM, bytes([0, k]) + v14(v))
     mide(x, u.fs, desfase, notas)
     with wave.open(o.salida + ".wav", "wb") as f:
         f.setnchannels(2)
