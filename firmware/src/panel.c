@@ -22,21 +22,12 @@ static const char *const B_NAME[NB] = {"FX", "SEL", "ENV", "LFO", "EDIT", "GLO",
  * K4 ALGORITHM, K5-K8 its KNOB 1-4 on the right; 1.0 (Jim 2026-12-09): K2 PRESETS (the levels), K3 SELECT (the pages),
  * the FM-1's two swapped */
 static const char *const E_NAME[NE] = {"K3 SELECT", "K4 ALGORITHM", "K2 PRESETS", "K5", "K6", "K7", "K8"};
-/* (LIVEnPERF 0.9.3, Jim on the Elite) HARDWARE CALIBRATION asks for each button by the name printed where the factory
- * map has it (PRESS SCALE for SEL), not the FM-1's */
-static const char *const B_CAL[NB] = {"FX", "SCALE", "CHORD", "NOTE REPEAT", "BT", "GLOBE", "PATCH", "PARA", "ARP", "SEQ",
-                                       "SEQ PLAY", "SEQ REC", "OCTAVE-", "OCTAVE+"};
 #define PANEL_MAGIC 0x4C4E5334u          /* "LNS4" (LIVEnPERF, SMK-37): bump when PANEL_DEFAULT changes */
 #define PANEL_MAGIC_K23 0x4C4E5333u      /* "LNS3": before 1.0, K2 SELECT and K3 PRESETS (panel_up) */
 #else
-/* LIVEnPERF 1.4.2 (Jim 2026-12-15, after the SMK-37 and the VIBE port): the FM-1's two swapped as well. The knob printed
- * SELECT goes through the levels (the role PRESETS, the "drill"), the one printed PRESETS turns the pages (the role
- * SELECT): HARDWARE CALIBRATION asks for each role by the knob printed where it is now */
-static const char *const E_NAME[NE] = {"PRESETS", "ALGORITHM", "SELECT", "KNOB 1", "KNOB 2",
+static const char *const E_NAME[NE] = {"SELECT", "ALGORITHM", "PRESETS", "KNOB 1", "KNOB 2",
                                         "KNOB 3", "KNOB 4"};
-#define B_CAL B_NAME                     /* (HARDWARE CALIBRATION: the buttons as printed) */
-#define PANEL_MAGIC 0x50414E36u          /* "PAN6": bump when PANEL_DEFAULT changes (1.4.2: SELECT / PRESETS swapped) */
-#define PANEL_MAGIC_K23 0x50414E35u      /* "PAN5": before 1.4.2 (panel_up) */
+#define PANEL_MAGIC 0x50414E35u          /* "PAN5": bump when PANEL_DEFAULT changes */
 #endif
 
 typedef struct {
@@ -63,13 +54,13 @@ static const panel_t PANEL_DEFAULT = {
 static const panel_t PANEL_DEFAULT = {
     PANEL_MAGIC,
     {2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 0, 1},   /* PLAY = 12, REC = 13 */
-    {6, 1, 0, 2, 3, 4, 5},                           /* (1.4.2) SELECT = enc 6 (printed PRESETS), ALGORITHM = enc 1,
-                                                      * PRESETS = enc 0 (printed SELECT) */
+    {0, 1, 6, 2, 3, 4, 5},                           /* SELECT = enc 0, ALGORITHM = enc 1, PRESETS = enc 6 */
     {1, 1, 1, 1, 1, 1, 1},
 };
 #endif
 
-UI_SMALL static int panel_up(panel_t *q)                  /* (1.0 SMK, 1.4.2 FM-1) a map from before: SELECT and PRESETS swapped, as taught */
+#if BOARD_SMK37
+UI_SMALL static int panel_up(panel_t *q)                  /* (1.0) a map from before: SELECT and PRESETS swapped, as taught */
 {
     uint8_t e = q->enc[EN_SELECT];
     int8_t d = q->dir[EN_SELECT];
@@ -80,6 +71,9 @@ UI_SMALL static int panel_up(panel_t *q)                  /* (1.0 SMK, 1.4.2 FM-
     q->magic = PANEL_MAGIC;
     return 1;
 }
+#else
+#define panel_up(q) 0
+#endif
 
 UI_SMALL static void panel_init(void)                     /* also after a flash load: ids are used as array indexes and shifts */
 {
@@ -115,8 +109,7 @@ UI_SMALL static int32_t panel_enc(uint32_t role)
         return 0;
     s = fm1_enc_take(panel.enc[role]) * panel.dir[role] + lnp_on_enc(role);   /* (LIVEnPERF: the MIDI remote) */
     if (s)
-        ui_input_ms = fm1_ms, lnp_turned = 1;      /* a knob turning is not idle either: autosave waits (LIVEnPERF 1.4.3:
-                                                    * nor is a question armed still asked, QA QF-03) */
+        ui_input_ms = fm1_ms;                      /* a knob turning is not idle either: autosave waits */
     return s;
 }
 
@@ -129,7 +122,7 @@ struct { uint32_t magic, palette, lowcut, zoom; } settings __attribute__((sectio
  * word keeps SYNC and the REC screen's MODE / START (seq.c rec_tempo, rec_count) */
 enum { LIGHTS_OFF, LIGHTS_LOW, LIGHTS_MID, LIGHTS_HIGH, LIGHTS_N };
 enum { KEYS_OFF, KEYS_C, KEYS_WHITE, KEYS_ALL, KEYS_N };   /* (ALL: SLOOP 2.4; an older SLOOP reads it as OFF) */
-static uint8_t lights_lvl = LIGHTS_LOW, lights_keys;   /* (LIVEnPERF 1.0.1: LOW from the factory, the lights' rule) */
+static uint8_t lights_lvl, lights_keys;
 static uint8_t lights_notes;                   /* 1: on a synth track the sounding notes light their keys */
 static uint8_t lights_sync;                    /* GLO > SYSTEM > SYNC (G_SYNC), kept here: 0 INT, 1 USB, 2 TRS */
 static uint8_t lights_mout;                    /* GLO > SYSTEM > MIDI (G_MIDI): 1 = the sequencer goes to MIDI OUT too */

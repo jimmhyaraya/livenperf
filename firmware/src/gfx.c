@@ -285,7 +285,6 @@ static void lnp_cut(const char *kind, const char *s, int32_t a, int32_t b);
 #define LNP_CUT(k, s, a, b) ((void)0)
 #define LNP_CUTN(b, n) ((b)[n] = 0)
 #endif
-#include "lnp_names.h"                                /* LIVEnPERF 1.1: SONGS or BANKS, where drawn */
 static int32_t text_w(const felucca_font_t *f, const char *s);
 static int32_t cv_text(int32_t x, int32_t y, const felucca_font_t *f, const char *s, uint16_t c)
 {
@@ -298,7 +297,6 @@ static int32_t cv_text(int32_t x, int32_t y, const felucca_font_t *f, const char
 #endif
     for (a = 0; a < 16u; a++)
         ramp[a] = rgb565_over(c, a, 15u);              /* (on black: c * a / 15, as before) */
-    s = lnp_names(s);                                  /* (LIVEnPERF 1.1: GLO > SETUP NAMES) */
     for (; *s; s++) {
         uint32_t gi = glyph(f, (uint8_t)*s), gx, gy, w, bpr;
         const uint8_t *gd;
@@ -335,7 +333,7 @@ static int32_t cv_text(int32_t x, int32_t y, const felucca_font_t *f, const char
 static int32_t text_w(const felucca_font_t *f, const char *s)
 {
     int32_t w = 0;
-    for (s = lnp_names(s); *s; s++)                    /* (LIVEnPERF 1.1: GLO > SETUP NAMES) */
+    for (; *s; s++)
         w += f->adv[glyph(f, (uint8_t)*s)];
     return w;
 }

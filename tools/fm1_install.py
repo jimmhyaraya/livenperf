@@ -27,7 +27,7 @@ Exit codes: 0 done, 1 cancelled or other error, 2 bad arguments or package,
 3 FM-1 not found, 4 connection lost or the device stopped, 5 timeout (no
 loader / no restart), 6 wrong model, another identity after the install, or the
 FM-1 is in the update mode of another firmware (only SLOOP's own loader,
-ota-FM-1_9XX or ota-SMK-37 Pro_9XX, is resumed).
+ota-FM-1_9XX, ota-FM-1_567XYZ (LIVEnPERF 2.3.2) or ota-SMK-37 Pro_9XX, is resumed).
 
 Packages: 20 interleave blocks (FM-1, SLOOP, SMK-37 Pro up to v011) or more (the stock SMK-37 Pro
 v016 has 36: the extra markers are 0x7D); the count is detected and checked with the files' CRCs.
@@ -50,10 +50,11 @@ MAXDATA = 512
 BLOCKS, BLK, KEEP = 20, 0x30, 0x2F         # BLOCKS: the identity blocks (more may follow, see block_count)
 MAX_BLOCKS = 64
 LOADER_MARK = b"FELUCCA-LOADER-1"
-PORT_RE = re.compile(r"fm-1|livenperf|smk|elite|mke-p37|starry|felucca|sloop|clipper|melodee|fomni|x0x|makkuro|maku|rainbow|snoop|vector|vox|ota|composite|sinco|usb-midi", re.I)   # never probe other gear
+PORT_RE = re.compile(r"fm-1|livenperf|smk|elite|mke-p37|starry|felucca|sloop|clipper|melodee|fomni|x0x|makkuro|maku|rainbow|snoop|vector|vox|ota|fmini|update|composite|sinco|usb-midi", re.I)   # never probe other gear
 # (the FM-1 and the SMK-37 family under SLOOP / Felucca, under CLIPPER, the other SMK-37 ports, the update loaders,
 # the stock firmware: as web/fm1ota.js PORT_RE)
-OWN_LOADER_RE = re.compile(r"ota-(FM-1|SMK-37 Pro|SMK-37 Elite|MKE-P37)_9\d\d", re.I)   # SLOOP's own update loader
+OWN_LOADER_RE = re.compile(r"ota-(FM-1|SMK-37 Pro|SMK-37 Elite|MKE-P37)_(9\d\d|567\d{3})", re.I)   # SLOOP's own update
+# loader; LIVEnPERF 2.3.2: an FM-1 release's is ota-FM-1_567XYZ (its identity), up to 2.3.1 ota-FM-1_900
 UBOOT = bytes([0xF0, 0x22, 0x24, 0x35, 0x7D, 0xF7])   # LIVEnPERF: the soft key (usb.c, loader.c): mask-ROM UBOOT
 MODELS = {"fm1": "FM-1", "pro": "SMK-37 Pro", "elite": "SMK-37 Elite"}   # LIVEnPERF: --model, the device in hand
 
@@ -63,7 +64,7 @@ DELAY = {"open": 0.3, "start": 2.0, "reply": 0.01, "loader": 3.0, "reboot": 3.0,
          "wait_loader": 30.0, "wait_reboot": 40.0}
 
 EXIT = {"usage": 2, "badpkg": 2, "notfound": 3, "model": 6, "lost": 4, "stopped": 4, "badreq": 4,
-        "noloader": 5, "noreturn": 5, "mismatch": 6, "foreign": 6,
+        "noloader": 5, "noreturn": 5, "mismatch": 6, "foreign": 6, "finish": 6,
         "fm1pkg": 6, "board": 6, "fm1confirm": 6, "nomodel": 2, "pkgmodel": 6}
 
 
@@ -312,6 +313,7 @@ class Updater:
     def __init__(self, backend, port=None):
         self.backend = backend
         self.port = port
+        self.others = None                      # the ports there when the update started, the keyboard's own not (find_new)
 
     def candidates(self, only_port):
         names = self.backend.input_names()
@@ -339,10 +341,29 @@ class Updater:
             link.close()
         return None
 
+    def find_new(self, want):
+        """LIVEnPERF (DevOps, an SMK-37 Elite on a Mac mini, 2026-12-24): a port no name of ours fits, that was not there
+        when the update started: macOS may show the keyboard under a name it kept from another device of the same USB
+        ids ("FMini-1 Update"). Told by its answer; the gear that was there already (others) is never probed"""
+        outs = self.backend.output_names()
+        for name in self.backend.input_names():
+            out = None if name in self.others or PORT_RE.search(name) else pair_output(name, outs)
+            if not out:
+                continue
+            try:
+                link = self.backend.open(name, out)
+            except Exception:
+                continue
+            ident = handshake(link, 2)
+            if ident and want(ident):
+                return Device(link, ident, name)
+            link.close()
+        return None
+
     def wait_for(self, want, secs):
         end = time.monotonic() + secs
         while time.monotonic() < end:
-            dev = self.find(want, only_port=False)
+            dev = self.find(want, only_port=False) or (self.others is not None and self.find_new(want)) or None
             if dev:
                 return dev
             time.sleep(DELAY["retry"])
@@ -380,6 +401,7 @@ class Updater:
     def check(self, dev, image, step):
         """step 1: the running firmware checks the package and starts the loader"""
         step("start", dev.id.text)
+        self.others = set(self.backend.input_names()) - {dev.name}
         dev.link.send(UPGRADE)
         time.sleep(DELAY["start"])
         served, finished, lost = self.serve(dev.link, image, FINISH_CHECK, DELAY["idle_check"],
@@ -401,6 +423,7 @@ class Updater:
         """step 2: the loader reads and writes the whole package, then restarts. LIVEnPERF (the SMK resume test):
         cut, a percentage: no more reads served from there, as a cut would (-> "cut")"""
         step("write", 0)
+        self.others = set(self.backend.input_names()) - {ota.name}
         ota.link.send(UPGRADE)
         time.sleep(DELAY["start"])
 
@@ -492,6 +515,10 @@ class Updater:
             dev.link.close()           # another firmware's loader: its image layout may differ
             raise InstallError("foreign", f"the FM-1 is in the update mode of another firmware ({dev.id.text}): "
                                           "finish that update with its own updater (M-UPGRADE), then install again")
+        if dev.id.loader and is_stock(image):
+            dev.link.close()           # LIVEnPERF 2.5: the stock app covers the language's place, and no keyboard has
+            raise InstallError("finish", FINISH_FIRST_MSG)   # shown a cut 2.5 finished with it; by any loader of ours
+                                       # (an SMK-37's says _900 in every version: it does not tell a 2.5)
         ota = dev if dev.id.loader else self.check(dev, image, step)
         if self.write(ota, image, step, cut) == "cut":
             return None
@@ -672,6 +699,11 @@ def not_found(up):
                         f"\n  MIDI inputs: {', '.join(names) if names else '(none)'}")
 
 
+FINISH_FIRST_MSG = ("this update was interrupted. Finish it with a LIVEnPERF package first "
+                    "(https://github.com/jimmhyaraya/livenperf/releases). Once the keyboard starts, "
+                    "you can go back to the factory firmware. Nothing was sent.")
+
+
 class _Cut(Exception):
     """LIVEnPERF --cut-at: the reads stop here"""
     def __init__(self, pct):
@@ -779,7 +811,7 @@ def run(a, backend, out, ask):
         finally:
             prog.end()
         print("UBOOT: back up the whole flash now (jl-uboot-tool). Then power-cycle: the device starts in update "
-              "mode; run this install again (without --uboot) to finish, or install the stock package", file=out)
+              "mode; run this install again (without --uboot) to finish", file=out)
         return 0
     if a.stop_at_loader:
         if not a.yes and not ask("Start the update loader and stop there (nothing is written to the app)? [y/N] "):

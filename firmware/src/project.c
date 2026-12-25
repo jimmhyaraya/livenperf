@@ -759,12 +759,6 @@ UI_SMALL static void project_load(uint32_t slot)
 static project_t autosave_buf __attribute__((section(".pool")));
 static uint32_t autosave_hash, autosave_ms, autosave_checked;
 
-#ifndef AUDIO_OUT_QUIET                                 /* LIVEnPERF 1.4.2: the output silent ~300 ms (audio.c); the */
-#define AUDIO_OUT_QUIET() 1                             /* host tests and the emulator: always */
-#endif
-#ifndef AUDIO_DUCK_TICK
-#define AUDIO_DUCK_TICK() ((void)0)
-#endif
 UI_SMALL static int audio_quiet(void)
 {
     uint32_t p, i;
@@ -782,14 +776,13 @@ UI_SMALL static void autosave_tick(void)                /* main loop */
 {
 #if FELUCCA_FLASH
     uint32_t h, now = fm1_ms;
-    if (!flash_ok || song.playing || transport_req || rec_wait || FT_ON || ui.menu ||   /* LIVEnPERF 1.2.3: the */
-        now - ui_input_ms < (lnp_bg ? LNP_BG_IDLE : AUTOSAVE_IDLE) || now - autosave_ms < AUTOSAVE_GAP ||
-        now - autosave_checked < 1000u)                 /* background clock on, only 30 s untouched (Jim on the Elite: */
-        return;                                         /* the write stopped the buttons' lights a moment; it never */
-    autosave_checked = now;                             /* ends alone, so an edit still gets written) */
+    if (!flash_ok || song.playing || transport_req || rec_wait || FT_ON || ui.menu ||
+        now - ui_input_ms < AUTOSAVE_IDLE || now - autosave_ms < AUTOSAVE_GAP || now - autosave_checked < 1000u)
+        return;
+    autosave_checked = now;
     proj_capture(&autosave_buf);
     h = autosave_buf.sum;
-    if (h == autosave_hash || !audio_quiet() || !AUDIO_OUT_QUIET())   /* (LIVEnPERF 1.4.2: the tails too: no click) */
+    if (h == autosave_hash || !audio_quiet())
         return;
     if (st_save(OBJ_AUTOSAVE, &autosave_buf, sizeof autosave_buf) == 0)
         autosave_hash = h;
@@ -834,20 +827,11 @@ typedef struct {
 #endif
     uint32_t lights;                               /* SLOOP 2.3: the backlight (panel.c lights_word); appended,
                                                     * so 2.2 still reads its part (st_load cuts at its size) */
-#if BOARD_SMK37
-    smk_wcal_t wcal;                               /* LIVEnPERF 1.0: HARDWARE CALIBRATION's wheels (smk_wheel.h), appended
-                                                    * as lights was: an older copy reads without them (self-calibrating) */
-#endif
 } persist_t;
-#define PERSIST_SIZE_V23 (__builtin_offsetof(persist_t, lights) + 4u)   /* (LIVEnPERF: without the wheels) */
-_Static_assert(sizeof(side_rec_t) == 88u + VEL2_LEN && sizeof(side_rec_t) <= ST_SIDE_MAX, "the side record: theme, favourites, (LIVEnPERF 1.1) VELO, NAMES, (1.2) VELO per engine");
+_Static_assert(sizeof(side_rec_t) == 80u && sizeof(side_rec_t) <= ST_SIDE_MAX, "the side record: theme, favourites");
 static side_rec_t side_out;
 #define PERSIST_SIZE_V22 __builtin_offsetof(persist_t, lights)   /* the settings as 2.2 wrote them (no lights) */
-#if BOARD_SMK37
-_Static_assert(sizeof(persist_t) == PERSIST_SIZE_V22 + 4u + sizeof(smk_wcal_t), "lights, then (LIVEnPERF) the wheels");
-#else
 _Static_assert(sizeof(persist_t) == PERSIST_SIZE_V22 + 4u, "lights: the last word, no padding before it");
-#endif
 #if FELUCCA_ARRANGER
 _Static_assert(__builtin_offsetof(persist_t, arrangement) == 48u && sizeof(arr_config_t) == 36u,
                "the web editor's Song page edits bytes 48..83 of the settings (web/editor.html ARR)");
@@ -888,13 +872,7 @@ UI_SMALL static void persist_boot(void)                    /* before settings_in
         int n = st_load(OBJ_SETTINGS, &p, sizeof p);
         if (n == (int)PERSIST_SIZE_V22 && p.magic == PERSIST_MAGIC)
             p.lights = 0;                          /* from 2.2: backlight off */
-#if BOARD_SMK37
-        if (n < (int)sizeof p)
-            memset(&p.wcal, 0, sizeof p.wcal);     /* (LIVEnPERF 1.0: no wheels taught yet) */
-        else if (p.magic == PERSIST_MAGIC && p.wcal.magic == SMK_WCAL_MAGIC)
-            wcal = p.wcal, wcal_gen++;
-#endif
-        if (((n == (int)sizeof p || n == (int)PERSIST_SIZE_V22 || n == (int)PERSIST_SIZE_V23) && p.magic == PERSIST_MAGIC)
+        if (((n == (int)sizeof p || n == (int)PERSIST_SIZE_V22) && p.magic == PERSIST_MAGIC)
 #if FELUCCA_ARRANGER
             || (n == (int)(16u + sizeof(panel_t)) && p.magic == 0x50455232u)
 #endif
@@ -1089,9 +1067,6 @@ UI_SMALL static void persist_fill(persist_t *p)              /* the settings as 
 #if FELUCCA_ARRANGER
     p->arrangement = arrangement;
 #endif
-#if BOARD_SMK37
-    p->wcal = wcal;                                /* (LIVEnPERF 1.0) */
-#endif
 }
 
 UI_SMALL static void settings_save(void)
@@ -1123,12 +1098,12 @@ UI_SMALL static int panel_valid(const panel_t *q)           /* a permutation of 
     if (q->magic != PANEL_MAGIC)
         return 0;
     for (i = 0; i < NB; i++) {
-        if (q->btn[i] >= FM1_NBTN || (b >> q->btn[i]) & 1u)   /* (LIVEnPERF 1.4.3: the board's, the SMK-37's 18) */
+        if (q->btn[i] >= 14u || (b >> q->btn[i]) & 1u)
             return 0;
         b |= 1u << q->btn[i];
     }
     for (i = 0; i < NE; i++) {
-        if (q->enc[i] >= FM1_NENC || (e >> q->enc[i]) & 1u || (q->dir[i] != 1 && q->dir[i] != -1))
+        if (q->enc[i] >= 7u || (e >> q->enc[i]) & 1u || (q->dir[i] != 1 && q->dir[i] != -1))
             return 0;
         e |= 1u << q->enc[i];
     }
@@ -1138,11 +1113,10 @@ UI_SMALL static int panel_valid(const panel_t *q)           /* a permutation of 
 UI_SMALL static uint32_t settings_restore(const void *raw, uint32_t n)
 {
     persist_t p;
-    if (n != sizeof p && n != PERSIST_SIZE_V22 && n != PERSIST_SIZE_V23 && n != PERSIST_SIZE_V23 + 16u)   /* (LIVEnPERF 1.0:
-                                                    * an FM-1's onto an SMK-37 and back, the wheels or not) */
+    if (n != sizeof p && n != PERSIST_SIZE_V22)
         return 2;
     memset(&p, 0, sizeof p);
-    memcpy(&p, raw, n < sizeof p ? n : sizeof p);
+    memcpy(&p, raw, n);
     if (p.magic != PERSIST_MAGIC || p.palette >= NPALETTES || p.lowcut > 1u || p.zoom > 1u || (panel_up(&p.panel), !panel_valid(&p.panel)))   /* (LIVEnPERF 1.0) */
         return 2;
 #if FELUCCA_ARRANGER
@@ -1150,9 +1124,6 @@ UI_SMALL static uint32_t settings_restore(const void *raw, uint32_t n)
         return 2;
     if ((song.playing || transport_req) && memcmp(&p.arrangement, &arrangement, sizeof arrangement))
         return 3;                                    /* SLOOP 2.5: a new song order only when stopped (as on the SONG screen) */
-#endif
-#if BOARD_SMK37
-    p.wcal = wcal;                                 /* (LIVEnPERF 1.0: the wheels are this unit's, not the backup's) */
 #endif
     if (!flash_ok || settings_write(&p))
         return 4;
@@ -1233,8 +1204,16 @@ UI_SMALL static void section_load(uint32_t s)                    /* stopped: the
 }
 UI_SMALL static void sections_write(void)                        /* the dirty sections and song into flash */
 {
-    sec_dirty = 0;                                      /* (LIVEnPERF 1.0: SLOOP's projects' sectors hold the user
-                                                         * presets now: no section written, storage.c st_save) */
+    uint32_t i;
+#if FELUCCA_FLASH
+    if (flash_ok)
+        for (i = 0; i < 4u; i++)
+            if (((sec_dirty >> i) & 1u) && st_save(OBJ_PROJECT0 + i, &proj_slot[i], sizeof proj_slot[i]) == 0)
+                sec_dirty &= (uint8_t)~(1u << i);       /* (a failed write stays dirty: tried again later) */
+    if (!flash_ok)
+#endif
+        sec_dirty = 0;
+    (void)i;
     if (song_dirty || fav_dirty) {                      /* (2.7: the favourites too) */
         song_dirty = 0;
         settings_save();
@@ -1296,7 +1275,7 @@ UI_SMALL static void sections_flush(void)                        /* main loop */
         settings_later = 0;
         song_dirty = 1;                                 /* (settings_save when quiet, with the song) */
     }
-    if ((!sec_dirty && !song_dirty) || song.playing || transport_req || !audio_quiet() || !AUDIO_OUT_QUIET() || fm1_ms - ui_input_ms < 1500u ||
+    if ((!sec_dirty && !song_dirty) || song.playing || transport_req || !audio_quiet() || fm1_ms - ui_input_ms < 1500u ||
         fm1_ms - tried < 5000u)
         return;
     tried = fm1_ms;                                     /* (a failed write: again in 5 s, not every frame) */

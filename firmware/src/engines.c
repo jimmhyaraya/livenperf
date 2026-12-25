@@ -24,48 +24,24 @@ static uint32_t uni_turns(uint32_t r, int32_t p16, int32_t d16)
     return b ? (uint32_t)(((uint64_t)r * pitch_inc((uint32_t)clamp(p16 + d16, 0, 2047))) / b) : r;
 }
 
-/* (LIVEnPERF 1.1) CHIP (eng_chip.c) plays TRIO in its own EDIT order: TRIO reads its values through chip_trio_p */
-static const int16_t *chip_trio_p(const track_t *t);
-#define TRIO_P(t) chip_trio_p(t)
 #include "eng_analog.c"
+#include "eng_digital.c"
 #include "eng_phase.c"
 #include "eng_lofi.c"
 #include "eng_sample.c"
 #include "eng_formant.c"
 #include "eng_trio.c"
-#include "eng_chip.c"           /* LIVEnPERF 1.1: LOFI + TRIO */
 #include "eng_drawbar.c"
+#include "eng_grain.c"
 #include "eng_fm6.c"            /* FM6: 6-operator FM, msfa ported (fm6_core.c, Apache-2.0); SLOOP 2.4 */
 #include "eng_phys.c"           /* PHYS: physical models, from Felucca 1.0 (DaisySP, Rings: MIT); SLOOP 2.5 */
 #include "eng_noise.c"          /* NOISE: from Felucca 1.0; SLOOP 2.5 */
-#include "eng_ladder.c"         /* LADDER: LIVEnPERF 1.1, the first classic engine */
-#include "eng_bbd.c"            /* LIVEnPERF 1.1: the classic engines' chorus and ensemble */
-#include "eng_polymod.c"
-#include "eng_dco.c"
-#include "eng_acid.c"
-#include "eng_strings.c"
-#include "eng_tine.c"
-#include "eng_clav.c"
-#include "eng_ops4.c"           /* (LIVEnPERF after 1.2.3) OPS4: SLOOP's DIGITAL, its own number and sounds */
-#include "eng_wave.c"           /* (after 1.2.3) WAVE: wavetables and vector, our own tables */
-#include "eng_supersaw.c"       /* (after 1.2.3) SUPERSAW: seven saws a voice */
-#include "eng_la.c"             /* (after 1.3, lot B) LA: an attack over a sustain */
-#include "eng_reed.c"           /* (after 1.3) REED: accordion, bandoneon, harmonica */
-#include "eng_blade.c"          /* (after 1.3) BLADE: two layers a voice */
-#if LNP_CUERPO
-#include "eng_cuerpo.c"         /* (2.1 prototype) CUERPO: a source that excites a ringing body (PHYS's modal bank) */
-#endif
 
 typedef union {
+    gr_part_t grain;
     drw_part_t drawbar;                  /* eng_drawbar.c: the part's wheels, percussion and rotary (sloop-lab) */
     fm6_part_t fm6;                      /* eng_fm6.c: six notes and the operator buses */
     uint32_t phys[PHYS_ARENA / 4u];      /* eng_phys.c: two SYMP slots or three small ones */
-    bbd_t bbd;                           /* (LIVEnPERF 1.1) eng_bbd.c: DCO's chorus, STRINGS' ensemble; TINE's tremolo */
-    ssw_part_t supersaw;                 /* (after 1.2.3) eng_supersaw.c: each voice's seven phases */
-    reed_part_t reed;                    /* (after 1.3) eng_reed.c: each voice's four reeds, shake and air */
-#if LNP_CUERPO
-    cb_part_t cuerpo;                    /* (2.1 prototype) eng_cuerpo.c: each voice's modes and exciter */
-#endif
 } eng_arena_t;
 static eng_arena_t eng_arena[NPART] __attribute__((section(".pool")));
 static uint8_t eng_arena_own[NPART];            /* the engine + 1 whose state is in it, 0 = none */
@@ -112,55 +88,17 @@ static int phys_render_draws(const track_t *t, int32_t model)   /* model: the MO
 #include "eng_slice.c"
 #endif
 
-/* (LIVEnPERF 1.1, Jim 2026-12-11) retired engines: DIGITAL (1), TRIO (6: in CHIP) and GRAIN (8). The stores keep
- * engine numbers, so their places stay, empty: never offered (eng_retired), a sound that names one comes in as the
- * nearest engine (eng_migrate) */
-/* (TRIO's place keeps ENG_TRIO, never offered: a TRIO sound loads as it was, then lnp_parts.c lnp_retired makes it
- * CHIP's; DIGITAL's and GRAIN's are silent: their sounds become the nearest preset) */
-static void retired_note_on(track_t *t, voice_t *v) { (void)t; v->active = 0; }
-static void retired_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
-{
-    (void)t, (void)out, (void)n, (void)m;
-    v->active = 0;
-}
-static const preset_t RETIRED_PRESET[1] = {{"-", {0}, {0, 0, 127, 0}, 0, 0}};
-static const engine_t ENG_RETIRED = {
-    "-", {"-", "-"},
-    {{"-", F_INT, 0, 0, 0, 0, 0}, {"-", F_INT, 0, 0, 0, 0, 0}, {"-", F_INT, 0, 0, 0, 0, 0}, {"-", F_INT, 0, 0, 0, 0, 0},
-     {"-", F_INT, 0, 0, 0, 0, 0}, {"-", F_INT, 0, 0, 0, 0, 0}, {"-", F_INT, 0, 0, 0, 0, 0}, {"-", F_INT, 0, 0, 0, 0, 0}},
-    RETIRED_PRESET, 1, -1, retired_note_on, retired_render, 0x8410, {P_LEVEL, P_LEVEL, P_LEVEL, P_LEVEL},
-};   /* (one empty preset: a part on it until lnp_retired never divides by 0 presets) */
-static const engine_t *const ENGINES[NENGINES] = {&ENG_ANALOG, &ENG_RETIRED, &ENG_PHASE, &ENG_CHIP, &ENG_SAMPLE,
+static const engine_t *const ENGINES[NENGINES] = {&ENG_ANALOG, &ENG_DIGITAL, &ENG_PHASE, &ENG_LOFI, &ENG_SAMPLE,
                                                     &ENG_FORMANT, &ENG_TRIO, &ENG_DRAWBAR,   /* 7: ENGI_DRAWBAR (eng_drawbar.c) */
-                                                    &ENG_RETIRED,
+                                                    &ENG_GRAIN,
                                                     &ENG_FM6,    /* 9 (ENGI_FM6): always; SLICE after it (core.h) */
                                                     &ENG_PHYS, &ENG_NOISE,
-                                                    &ENG_LADDER, /* 12 (ENGI_LADDER, LIVEnPERF 1.1) */
-                                                    &ENG_POLYMOD, &ENG_DCO, &ENG_ACID, &ENG_STRINGS, &ENG_TINE, &ENG_CLAV,   /* 13 .. 18 */
-                                                    &ENG_OPS4,   /* 19 (ENGI_OPS4, after 1.2.3) */
 #if FELUCCA_SLICE
-                                                    &ENG_SLICE,  /* 20 (ENGI_SLICE) */
-#else
-                                                    &ENG_RETIRED,
-#endif
-                                                    &ENG_WAVE, &ENG_SUPERSAW,   /* 21, 22 (after 1.2.3) */
-                                                    &ENG_LA, &ENG_REED, &ENG_BLADE,   /* 23 .. 25 (after 1.3) */
-#if LNP_CUERPO
-                                                    &ENG_CUERPO,   /* 26 (2.1 prototype) */
+                                                    &ENG_SLICE,
 #endif
 };
 _Static_assert(ENGI_FM6 == 9u, "ENGINES[ENGI_FM6] is FM6");
-_Static_assert(ENGI_DIGITAL == 1u && ENGI_CHIP == 3u && ENGI_SAMPLE == 4u && ENGI_TRIO == 6u && ENGI_GRAIN == 8u && ENGI_PHYS == 10u && ENGI_NOISE == 11u && ENGI_LADDER == 12u && ENGI_POLYMOD == 13u &&
-               ENGI_DCO == 14u && ENGI_ACID == 15u && ENGI_STRINGS == 16u && ENGI_TINE == 17u && ENGI_CLAV == 18u &&
-               ENGI_OPS4 == 19u && ENGI_SLICE == 20u && ENGI_WAVE == 21u && ENGI_SUPERSAW == 22u &&
-               ENGI_LA == 23u && ENGI_REED == 24u && ENGI_BLADE == 25u, "ENGINES[] order");
-
-/* (LIVEnPERF 1.1) the engine a retired one's sounds go to: DIGITAL FM6, TRIO CHIP, GRAIN SAMPLE (Jim 2026-12-11) */
-static uint32_t eng_live(uint32_t e)
-{
-    e %= NENGINES;
-    return e == ENGI_DIGITAL ? ENGI_FM6 : e == ENGI_TRIO ? ENGI_CHIP : e == ENGI_GRAIN ? ENGI_SAMPLE : e;
-}
+_Static_assert(ENGI_GRAIN == 8u && ENGI_PHYS == 10u && ENGI_NOISE == 11u && ENGI_SLICE == 12u, "ENGINES[] order");
 
 /* every factory sound as loud as the others: a level trim per preset, 1/2 dB, measured on a phrase
  * that fits the sound (tools/level_presets.py writes preset_trim.h); a track keeps it in P_ED_FX */

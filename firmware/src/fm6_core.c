@@ -463,20 +463,9 @@ static int32_t fm6_osc_base(const uint8_t *op, int32_t note, int32_t extra)
     return ((4458616 * ((op[FP_FC] & 3) * 100 + op[FP_FF] % 100u)) >> 3) + (det > 7 ? 13457 * (det - 7) : 0);
 }
 
-/* LIVEnPERF 1.2 (Jim 2026-12-12: FM6 hardly followed the velocity, 2.4 dB from 40 to 127 against ~17 for the other
- * engines; tools/velocity_engines.py): a carrier's velocity sensitivity is at least LNP_FM6_KVS, so every voice gets
- * louder played harder as the others do (5: ~17 dB, as the SMK-37's velocity squared; 3: ~10 dB, the FM-1's linear).
- * A carrier set higher keeps its own; the modulators (the brightness) as the voice has them */
-#ifndef LNP_FM6_KVS
-#if defined(LNP_VEL_SMK) ? LNP_VEL_SMK : BOARD_SMK37
-#define LNP_FM6_KVS 5
-#else
-#define LNP_FM6_KVS 3
-#endif
-#endif
 /* a note-on (msfa note init) of patch p, MIDI note `note` (transposed), velocity vel. fresh: from silence
- * (phases, gains, feedback 0); else a retrigger keeps them, as msfa does. car: the carriers (fm6_carriers; LIVEnPERF) */
-static void fm6_note_init(fm6_note_t *n, const uint8_t *p, int32_t note, int32_t vel, int fresh, uint32_t car)
+ * (phases, gains, feedback 0); else a retrigger keeps them, as msfa does */
+static void fm6_note_init(fm6_note_t *n, const uint8_t *p, int32_t note, int32_t vel, int fresh)
 {
     uint32_t k;
     note = note < 0 ? 0 : note > 127 ? 127 : note;
@@ -491,7 +480,7 @@ static void fm6_note_init(fm6_note_t *n, const uint8_t *p, int32_t note, int32_t
         const uint8_t *op = p + k * FP_OP;
         int32_t ol = fm6_scaleout(op[FP_OL]) + fm6_scale_level(note, op);
         ol = (ol > 127 ? 127 : ol) << 5;
-        ol += fm6_scale_vel(vel, (car >> k) & 1u && op[FP_KVS] < LNP_FM6_KVS ? LNP_FM6_KVS : op[FP_KVS]);   /* (LIVEnPERF 1.2) */
+        ol += fm6_scale_vel(vel, op[FP_KVS]);
         fm6_env_init(&n->env[k], op, ol < 0 ? 0 : ol, fm6_scale_rate(note, op[FP_RS]));
         n->base[k] = fm6_osc_base(op, note, 0);
         n->fixed |= (uint8_t)((op[FP_MODE] & 1u) << k);
