@@ -55,6 +55,7 @@ static pos_t where(void)                                 /* the footer: k/n and 
     memset(&p, 0, sizeof p);
     p.k = page_pos(&p.n);
     strncpy(p.t, cur_page()->title, 9);
+    lnp_panel_count(cur_page(), p.t, &p.k, &p.n);           /* (2.7: a panel's two rows one screen, as the footer says it) */
     lnp_foot_title(cur_page(), p.t, &p.k, &p.n);
     return p;
 }
@@ -96,6 +97,7 @@ static void check_here(void)                             /* this screen */
     uint32_t s0 = scr(), v0 = vals(), q;
     pos_t p = where(), r;
     int lists = lnp_on_lists(), glo = is_glo(), seq = seq_here(), d;
+    int row0 = !ui.home && !lists && !glo ? lnp_panel_row(cur_page()) : -1;
     npg++;
     CHECK(p.k >= 1u && p.k <= p.n, "%s: the footer's %s %u/%u", what, p.t, p.k, p.n);
     for (d = -1; d <= 1; d += 2) {
@@ -106,7 +108,16 @@ static void check_here(void)                             /* this screen */
             turn(q, d);
             r = where();
             nsteps++;
-            if (in)
+            if (row0 >= 0 && q == 1u && lnp_panel_row(cur_page()) == row0 + d)
+                CHECK(r.k == (uint32_t)(row0 + d) / 2u + 1u && r.n == p.n, "%s, row %d: PRESETS %+d: %s %u/%u", what, row0, d,
+                      r.t, r.k, r.n);                    /* (PRESETS: a row a detent; its screen's number) */
+            else if (row0 > 0 && (row0 & 1) && q != 1u && d < 0 && !in && lnp_panel_row(cur_page()) == row0 - 1) {
+                knob(EN_SELECT, 1);                      /* (the first screen's second row, SELECT back: its first row) */
+                CHECK(scr() == s0 && vals() == v0, "%s, row %d: %s -1 to the first row, PRESETS +1: not back", what, row0, WN[q]);
+                if (scr() != s0)
+                    return;
+                continue;
+            } else if (in)
                 CHECK(r.k == p.k + (uint32_t)d && r.n == p.n && !lnp_stage, "%s, %s %u/%u: %s %+d -> %s %u/%u", what, p.t,
                       p.k, p.n, WN[q], d, r.t, r.k, r.n);
             else if (!seq)
@@ -118,6 +129,8 @@ static void check_here(void)                             /* this screen */
                       r.k, r.n, d > 0 ? "first" : "last");
             if (scr() != s0)
                 turn(q, -d);
+            if (scr() != s0 && q != 1u && row0 > 0 && lnp_panel_row(cur_page()) == row0 - 1)
+                knob(EN_SELECT, 1);                      /* (SELECT comes back to the screen's first row: the second by PRESETS) */
             CHECK(scr() == s0 && (lists || vals() == v0), "%s, %s %u/%u: %s %+d and back: %s", what, p.t, p.k, p.n, WN[q], d,
                   scr() != s0 ? "another screen" : "something edited");
             if (scr() != s0)
@@ -225,14 +238,16 @@ int main(void)
     FORK(strcpy(nm, "a user's kit"); lnp_drums_open(2); frames(4);
          TDRUM->p[P_E0] = (int16_t)(DRUM_SAMPLED + 1u); frames(3);
          press(B_SAVE); press(B_SAVE); frames(260); ui.msg_t = 0;
-         CHECK(lnp_kin() == LNP_KP_SOUND && where().n == 2u, "in the kit, SOUND 1/2 (%u, %u)", lnp_kin(), where().n);
+         /* (2.7, Jim 2026-12-25, UX: NAME in the sequence, 3/3; 2.5: alone, reached by SAVE only) */
+         CHECK(lnp_kin() == LNP_KP_SOUND && where().n == 3u, "in the kit, SOUND 1/3 (%u, %u)", lnp_kin(), where().n);
          check_here(); knob(EN_PRESET, 1);
-         CHECK(lnp_kin() == LNP_KP_MORE, "MORE 2/2"); check_here(); walk_level();
-         lnp_kpg = LNP_KP_NAME; frames(3); ui.msg_t = 0;
-         CHECK(lnp_kin() == LNP_KP_NAME && !where().n, "NAME, no number");
+         CHECK(lnp_kin() == LNP_KP_MORE, "MORE 2/3"); check_here(); walk_level();
+         CHECK(lnp_kin() == LNP_KP_NAME && where().k == 3u && where().n == 3u, "NAME 3/3 the last (%u, %u/%u)", lnp_kin(),
+               where().k, where().n);
          uint32_t s0 = scr();
-         knob(EN_PRESET, 1); knob(EN_PRESET, -2); CHECK(scr() == s0, "NAME: SELECT nothing");
-         knob_now(EN_SELECT, 1); CHECK(scr() == s0 && !ui.msg_t, "NAME: PRESETS nothing, no notice (%s)", ui.msg));
+         knob(EN_PRESET, 1); CHECK(scr() == s0, "NAME: SELECT +1 stays");
+         knob_now(EN_SELECT, 1); CHECK(scr() == s0, "NAME: PRESETS +1 stays");
+         knob(EN_PRESET, -1); CHECK(lnp_kin() == LNP_KP_MORE, "NAME: SELECT -1: MORE (%u)", lnp_kin()));
     /* (the Auditor's) a detent of SELECT with a button's hold pending: dropped, KIT's kit never its */
     FORK(lnp_drums_open(2); frames(4); int16_t kit = TDRUM->p[P_E0];
          enc_hold = 0; ui.hold_kind = 1; ENC_ADD(EN_PRESET, 1); lnp_lvl_wheel(); drum_screen_input(0, 0, 0);

@@ -391,7 +391,8 @@ int main(int argc, char **argv)
             char ti[20] = "";
             uint32_t tk = 1, tn = 1;
             lnp_foot_title(cur_page(), ti, &tk, &tn);
-            CHECK(lnp_kin() == LNP_KP_NAME && !strcmp(ti, "NAME") && !tn, "UX: NAME, no number (%s %u)", ti, tn);
+            CHECK(lnp_kin() == LNP_KP_NAME && !strcmp(ti, "NAME") && tk == 3u && tn == 3u,   /* (2.7, UX: in the sequence) */
+                  "UX: NAME 3/3 (%s %u/%u)", ti, tk, tn);
         }
         press(B_SEQ);
         CHECK(lnp_kin() == LNP_KP_NAME, "UX: SEQ in NAME: nothing"));

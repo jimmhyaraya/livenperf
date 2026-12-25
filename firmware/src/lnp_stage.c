@@ -1442,10 +1442,17 @@ UI_SMALL static void lnp_stage_knob(uint32_t k, int32_t st)
     ui.force = 1;
 }
 
+UI_SMALL static int lnp_shf_line(void)                   /* the message up is the shift's ("DRUMS n  PRESET n") */
+{
+    return ui.msg[0] == 'D' && ui.msg[1] == 'R' && ui.msg[2] == 'U' && ui.msg[5] == ' ' && ui.msg[6] != 'V';
+}
 UI_SMALL static void lnp_shf_off(void)
 {
-    if (lnp_shf_t)
+    if (lnp_shf_t) {
         lnp_shf_bpm = 1;
+        if (ui.msg_t && lnp_shf_line())  /* (its line as long as the shift, no longer) */
+            ui.msg_t = 0, ui.force = 1;
+    }
     lnp_shf_t = 0;
 }
 UI_SMALL static int lnp_shf_on(void)
@@ -1474,6 +1481,8 @@ UI_SMALL static void lnp_show_input(uint32_t pressed, uint32_t home)
     lnp_show_btn_off();
     lnp_vol_sync();
     sh = (uint32_t)lnp_shf_on();
+    if (sh && ui.msg_t && lnp_shf_line())
+        ui.msg_t = UI_MSG_T;                             /* (UX: the shift's line while it is on) */
     for (k = 0; k < NE; k++) {
         int32_t st = panel_enc(k);
         if (!st)
@@ -1481,6 +1490,8 @@ UI_SMALL static void lnp_show_input(uint32_t pressed, uint32_t home)
         if (sh && (k == EN_ALGO || k == EN_SELECT)) {    /* (2.7, Jim 2026-12-23: DRUMS VOL, PRESET VOL; 12-25: under */
             if (!lnp_vol_knob(k == EN_SELECT, accel(k, st, 127)))   /* the shift, K3 the drums', K4 the preset's) */
                 locked = 1;
+            else if (!lnp_show_list)
+                lnp_shf_say();                           /* (UX: the two values as they are now; HOME's list: the one turned) */
             lnp_shf_t = (fm1_ms + LNP_SH_TURN) | 1u;
             continue;
         }
@@ -2302,9 +2313,12 @@ UI_SMALL static void lnp_prst_wheel(int32_t s)
         return;
     }
     (void)t0, (void)rest;
-    if (!ui.menu && !ui.hold_kind && !lnp_drum_sib(s))  /* (2.7, Jim 12-25, UX: the row of controls, then the next page: a */
-        lnp_page_step(s);                                /* page is a row of four, so the pages too. 2.5 to 2.6.2 it only
-                                                          * said "PAGES: SELECT") */
+    if (!ui.menu && !ui.hold_kind && !lnp_drum_sib(s)) { /* (2.7, Jim 12-25, UX: the row of controls, then the next page: a */
+        lnp_step_row = 1;                                /* page is a row of four, so the pages too: a row a detent, the
+                                                          * banks' wheel a screen. 2.5 to 2.6.2 it only said "PAGES: SELECT") */
+        lnp_page_step(s);
+        lnp_step_row = 0;
+    }
 }
 /* SEQ tapped: the drums' GROOVE; on the drums' pages the next one, round (2.3, UX D7: GROOVE, GRID, KIT, DRUM,
  * GROOVE, as FX, ENV, LFO walk theirs), where HOME goes back kept (D6). From a preset's page HOME comes back to it,
@@ -2313,7 +2327,8 @@ UI_SMALL static void lnp_seq_tap(void)
 {
     uint8_t r, fs;
     if (lnp_kin()) {                                     /* (2.5, UX: in a user's kit, SOUND <-> MORE; HOME leaves) */
-        (void)lnp_kit_page(lnp_kpg == LNP_KP_SOUND ? 1 : -1);
+        if (lnp_kpg != LNP_KP_NAME)                      /* (NAME: nothing, as before; 2.7: the wheels reach it) */
+            (void)lnp_kit_page(lnp_kpg == LNP_KP_SOUND ? 1 : -1);
         return;
     }
     if (!ui.home && !lnp_stage && !ui.menu && (on_drum_page() || cur_page()->graph == GR_LGRV)) {

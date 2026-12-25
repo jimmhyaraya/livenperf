@@ -85,8 +85,13 @@ UI_SMALL static int lnp_on_open_family(uint32_t fam)   /* 1: opened from the sta
     uint32_t f = cur_page()->fam;
     if (fam == FAM_SAVE || fam == FAM_GLO || st || ui.home || ui.menu || LNP_SEQ_UI)
         lnp_pdr = 0;                                     /* (2.3, V23-04: from the drums' pages, below; from a preset's */
-    else if (on_drum_page() || cur_page()->graph == GR_LGRV)   /* page to another the drums' kept) */
+    else if (on_drum_page() || cur_page()->graph == GR_LGRV) { /* page to another the drums' kept) */
         lnp_pdr = (uint8_t)(lnp_drum_sib_at() + 1u), lnp_pdr_r[0] = lnp_ret, lnp_pdr_r[1] = lnp_from_stg;
+        if (fam == FAM_FX && !is_drum(TSEL)) {           /* (2.7, UX: from GROOVE too FX is the drums', as from GRID: the
+                                                          * button is its group's shortcut; lnp_midi.c gives the track back) */
+            lnp_drums_take();
+        }
+    }
     else if (!lnp_ret_sub())
         lnp_pdr = 0;
     if (st)
@@ -192,6 +197,13 @@ UI_SMALL static uint32_t lnp_edit_pages(uint8_t *idx, uint32_t max, int32_t *cur
         }
     return n;
 }
+/* the screen a page is drawn on: a panel's two rows share one (the footer counts them so, lnp_panel_pos) */
+UI_SMALL static uint32_t lnp_edit_scr(uint32_t pi)
+{
+    int r = lnp_panel_row(&PAGES[pi]);
+    return r >= 0 ? 0x100u + (uint32_t)r / 2u : pi;
+}
+static uint8_t lnp_step_row;                             /* this step is the presets' wheel's (K3): a row; else a screen */
 UI_SMALL static int lnp_edit_step(int32_t s)
 {
     uint8_t idx[48];
@@ -200,6 +212,23 @@ UI_SMALL static int lnp_edit_step(int32_t s)
     if (cur < 0)
         return 0;
     to = cur + s;
+    if (!lnp_step_row) {                                 /* (UX 4: K2 and < > the next screen's first row; back, the
+                                                          * screen before's first) */
+        int32_t d = s > 0 ? 1 : -1, k = s > 0 ? s : -s;
+        for (to = cur; k > 0; k--) {
+            int32_t j = to;
+            while (j >= 0 && j < (int32_t)n && lnp_edit_scr(idx[j]) == lnp_edit_scr(idx[to]))
+                j += d;
+            if (j < 0 || j >= (int32_t)n) {
+                if (j < 0 && to == cur)
+                    to = -1;                             /* (off the first screen: the drums' way back, below) */
+                break;
+            }
+            while (j > 0 && lnp_edit_scr(idx[j - 1]) == lnp_edit_scr(idx[j]))
+                j--;
+            to = j;
+        }
+    }
     if (to < 0 && lnp_drum_fx()) {                       /* the drums' first page of FX: back on DRUM, where HOME goes kept */
         uint8_t r = lnp_pdr_r[0], fs = lnp_pdr_r[1];
         lnp_pdr = 0;
@@ -803,7 +832,7 @@ UI_SMALL static void lnp_foot_title(const page_t *pg, char *ti, uint32_t *k, uin
         *n = lnp_edit_pages(idx, sizeof idx, &c), *k = (uint32_t)(c < 0 ? 0 : c) + 1u;
     }
     if ((i = (uint32_t)lnp_kin()) != 0u)               /* (2.5: a user's kit, its pages) */
-        str_cpy(ti, i == 1u ? "SOUND" : i == 2u ? "MORE" : "NAME", 10), *k = i == 2u ? 2u : 1u, *n = i == 3u ? 0u : 2u;   /* (NAME: alone, no "1/1") */
+        str_cpy(ti, i == 1u ? "SOUND" : i == 2u ? "MORE" : "NAME", 10), *k = i, *n = 3u;   /* (2.7, UX: NAME in the sequence, 3/3) */
     if (lnp_glo_page())
         ti[0] = 0;                                 /* (GLO: its name in the badge, its title left; here "k/9") */
     if (ui.home || ui.menu || lnp_spk || on_drum_page() || lnp_glo_page())

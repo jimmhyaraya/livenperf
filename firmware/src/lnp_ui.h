@@ -187,6 +187,7 @@ typedef struct {
 static const char *lnp_glo_help(uint32_t g, uint32_t k, lnp_gh_t *m);
 static void lnp_glo_draw(uint32_t g);
 static void lnp_foot_title(const page_t *pg, char *ti, uint32_t *k, uint32_t *n);
+static void lnp_drums_take(void);                               /* (2.7, lnp_play.c) the keys and the pages on the drums; lnp_poll gives the player back */
 static int lnp_foot_groups(const page_t *pg);                   /* (2.7) the footer's first row: the groups of pages, this one lit */
 static int32_t lnp_foot_badge(const track_t *t, char *en);
 static uint8_t lnp_ft_bare;                                     /* (2.2, Jim: ALL PRESETS, BANK PRESETS) lnp_foot_title: the

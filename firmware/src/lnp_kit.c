@@ -340,6 +340,7 @@ UI_SMALL static int lnp_kit_name_done(void)              /* 1 taken */
     lnp_kpg = LNP_KP_MORE;
     return 1;
 }
+static void lnp_kit_name_open(void);
 UI_SMALL static int lnp_kit_save_tap(void)               /* SAVE tapped on KIT 3/4 or in the kit: 1 done here */
 {
     uint32_t k = drum_kit(), i, left;
@@ -352,10 +353,7 @@ UI_SMALL static int lnp_kit_save_tap(void)               /* SAVE tapped on KIT 3
         } else if (lnp_kpg == LNP_KP_SOUND) {
             return 0;                                    /* (HOLD SAVE TO SAVE) */
         } else if (!lnp_kact) {
-            memset(lnp_knb, ' ', 8), lnp_knb[8] = 0;
-            for (i = 0; i < 8u && lnp_ukw[LNP_UKT_NAME + i]; i++)
-                lnp_knb[i] = lnp_char_step((char)lnp_ukw[LNP_UKT_NAME + i], 0);
-            lnp_kpos = 0, lnp_kpg = LNP_KP_NAME;
+            lnp_kit_name_open();
         } else if (lnp_audio_busy()) {
             ui_message(lnp_kact == 1u ? "STOP TO COPY" : "STOP TO DELETE");
         } else {
@@ -476,13 +474,30 @@ UI_SMALL static void lnp_kit_input(void)                 /* in the kit: its knob
         if ((s = panel_enc(EN_K1 + c)) != 0)
             lnp_kit_knob(c, s);
 }
-UI_SMALL static int lnp_kit_page(int32_t s)              /* SELECT: SOUND <-> MORE; NAME stays. 1 done here */
+UI_SMALL static void lnp_kit_name_open(void)             /* NAME, the kit's letters in it */
 {
-    uint32_t p = (uint32_t)clamp((int32_t)lnp_kpg + s, LNP_KP_SOUND, LNP_KP_MORE);
+    uint32_t i;
+    memset(lnp_knb, ' ', 8), lnp_knb[8] = 0;
+    for (i = 0; i < 8u && lnp_ukw[LNP_UKT_NAME + i]; i++)
+        lnp_knb[i] = lnp_char_step((char)lnp_ukw[LNP_UKT_NAME + i], 0);
+    lnp_kpos = 0, lnp_kpg = LNP_KP_NAME;
+}
+/* SELECT: SOUND, MORE, NAME (2.7, Jim 2026-12-25, UX: NAME in the sequence, no page reached by a button only; 2.5: NAME
+ * stayed). Back from NAME as HOME from it: its letters not taken are said. 1 done here */
+UI_SMALL static int lnp_kit_page(int32_t s)
+{
+    uint32_t p = (uint32_t)clamp((int32_t)lnp_kpg + s, LNP_KP_SOUND, LNP_KP_NAME);
     if (!lnp_kin())
         return 0;
-    if (lnp_kpg != LNP_KP_NAME && p != lnp_kpg)
-        lnp_kpg = (uint8_t)p, ui.msg_t = 0, ui.force = 1;
+    if (p == lnp_kpg)
+        return 1;
+    ui.msg_t = 0, ui.force = 1;
+    if (lnp_kpg == LNP_KP_NAME && lnp_kit_nm_dirty())
+        ui_message("NAME NOT SAVED");
+    if (p == LNP_KP_NAME)
+        lnp_kit_name_open();
+    else
+        lnp_kpg = (uint8_t)p;
     return 1;
 }
 

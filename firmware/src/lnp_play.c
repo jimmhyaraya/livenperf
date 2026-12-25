@@ -246,6 +246,12 @@ UI_SMALL static void lnp_drums_open(uint32_t page)
     drum_page = (uint8_t)(page == 1u ? 0u : page == 2u ? 1u : 2u);
     ui.force = 1;
 }
+UI_SMALL static void lnp_drums_take(void)                /* (2.7: FX pressed on GROOVE, lnp_ui.c lnp_on_open_family) */
+{
+    if (!is_drum(TSEL))
+        lnp_grid_sel = (uint8_t)(song.sel + 1u);
+    track_select(TRK_DRUM);
+}
 /* off the drums' pages to a sound's (EDIT, ENV, LFO there): the keys back on the chosen sound's player */
 UI_SMALL static void lnp_drums_back(void)
 {

@@ -7,6 +7,8 @@
  *     the shift for one action (the drums' and the preset's volume), over by itself
  *   5 the fourth wheel off STAGE: the intensity of what is seen, its first detent only shown
  *   6 a knob turned with SAVE down: no save
+ *   8 a panel of several screens: K2 (and the SMK's < >) a screen a detent, K3 a row; GROOVE's FX the drums'; a kit of
+ *     the user's SOUND MORE NAME
  *   7 the footer's first row while editing: the groups of pages, this one lit; LAYER: K4 the chosen preset's volume
  * The FM-1's roles: EN_PRESET the banks' wheel (K2), EN_SELECT the presets' (K3), EN_ALGO the fourth (K4).
  *   cc -O1 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -Itests -o lnp_wheels_test tests/lnp_wheels_test.c -lm */
@@ -73,12 +75,16 @@ static void t_sequence(uint32_t wheel, const char *nm)
     first = ui.page;
     for (i = 0; i < NELEM(PAGES); i++)
         want += seq_at(PAGES[i].fam) >= 0 && PAGES[i].scope != SC_SONG && PAGES[i].scope != SC_DRUM &&
-                PAGES[i].scope != SC_STEP && page_shown(&PAGES[i]);
+                PAGES[i].scope != SC_STEP && page_shown(&PAGES[i]) &&
+                !(wheel == K2 && lnp_panel_row(&PAGES[i]) > 0 && (lnp_panel_row(&PAGES[i]) & 1));   /* (K2: a screen a
+                                                          * detent, a panel's two rows one screen; K3 every row) */
     for (i = 0; i < 80u; i++) {
         uint32_t p = ui.page;
         int a = seq_at(cur_page()->fam);
         CHECK(a >= at, "%s: page '%s' after a later group's", nm, cur_page()->title);
         CHECK(!seen[p], "%s: page '%s' twice", nm, cur_page()->title);
+        CHECK(wheel != K2 || lnp_panel_row(cur_page()) < 0 || !(lnp_panel_row(cur_page()) & 1), "%s: on a screen's second row (%d)",
+              nm, lnp_panel_row(cur_page()));
         at = a, seen[p] = 1, n++, fams |= 1u << a;
         knob(wheel, 1);
         if (ui.page == p)
@@ -327,6 +333,92 @@ static void t_layer(void)                                /* LAYER: the chosen pr
     TSEL->p[P_LEVEL] = 90;
     k4_one("LAYER", P_LEVEL, -1);
 }
+/* 8 a panel of several screens (J-8): K2 a screen, to its first row, back to the one before's first; K3 a row; the
+ * SMK's < > as K2 */
+static void t_screens(void)
+{
+    int r;
+    host_preset(TSEL, ENGI_JU8, 0), frames(6);
+    press(B_EDIT), frames(20);
+    CHECK(lnp_panel_row(cur_page()) == 0, "J-8, EDIT: row %d", lnp_panel_row(cur_page()));
+    knob(K3, 1);
+    CHECK(lnp_panel_row(cur_page()) == 1, "J-8, K3 +1: row %d, not 1", lnp_panel_row(cur_page()));
+    knob(K2, 1);
+    CHECK(lnp_panel_row(cur_page()) == 2, "J-8, K2 +1 from row 1: row %d, not 2 (the next screen's first)", lnp_panel_row(cur_page()));
+    knob(K3, 1);
+    knob(K2, -1);
+    CHECK(lnp_panel_row(cur_page()) == 0, "J-8, K2 -1 from row 3: row %d, not 0 (the screen before's first)", lnp_panel_row(cur_page()));
+    knob(K2, 1), knob(K2, 1);
+    r = lnp_panel_row(cur_page());
+    CHECK(r == 4, "J-8, K2 +1 twice: row %d, not 4", r);
+    knob(K3, -1);
+    CHECK(lnp_panel_row(cur_page()) == 3, "J-8, K3 -1: row %d, not 3", lnp_panel_row(cur_page()));
+#if BOARD_SMK37
+    fm1_in.buttons |= 1u << (SMK_BTN_LEFT + 1), fm1_in.pressed |= 1u << (SMK_BTN_LEFT + 1), frames(3);
+    fm1_in.buttons &= ~(1u << (SMK_BTN_LEFT + 1)), frames(6);
+    CHECK(lnp_panel_row(cur_page()) == 4, "J-8, > from row 3: row %d, not 4 (as K2)", lnp_panel_row(cur_page()));
+#endif
+}
+/* 9 GROOVE: FX is the drums' too (the button its group's shortcut); a kit of the user's: SOUND MORE NAME, 3/3 */
+static void t_groove_fx(void)
+{
+    track_t a;
+    uint32_t sel = song.sel;
+    press(B_SEQ), frames(300);
+    CHECK(cur_page()->graph == GR_LGRV, "SEQ: not GROOVE");
+    press(B_FX), frames(20);
+    CHECK(lnp_drum_fx() && is_drum(TSEL), "FX on GROOVE: not the drums' FX (page '%s', track %u)", cur_page()->title, song.sel);
+    a = trk[sel];
+    knob(EN_K1, 3);
+    CHECK(!diff(&a, &trk[sel]), "FX on GROOVE, KNOB 1: the preset moved");
+    press(B_HOME), frames(30);
+    press(B_HOME), frames(30);
+    press(B_EDIT), frames(30);
+    CHECK(!is_drum(TSEL) || on_drum_page(), "after the drums' FX, EDIT: the drum track's pages as a preset's");
+}
+static void t_kit_name(void)
+{
+    char ti[20];
+    uint32_t k, n;
+    lnp_drums_open(2), frames(4);
+    TDRUM->p[P_E0] = (int16_t)(DRUM_SAMPLED + 1u), frames(3);
+    press(B_SAVE), press(B_SAVE), frames(260), ui.msg_t = 0;
+    CHECK(lnp_kin() == LNP_KP_SOUND, "not in the kit (%d)", lnp_kin());
+    knob(K2, 1), knob(K2, 1);
+    lnp_foot_title(cur_page(), ti, &k, &n);
+    CHECK(lnp_kin() == LNP_KP_NAME && k == 3u && n == 3u, "the kit, K2 twice: page %d, %s %u/%u, not NAME 3/3", lnp_kin(), ti, k, n);
+    knob(K2, 1);
+    CHECK(lnp_kin() == LNP_KP_NAME, "NAME, K2 +1: left it");
+    knob(K3, -1);
+    CHECK(lnp_kin() == LNP_KP_MORE, "NAME, K3 -1: not MORE (%d)", lnp_kin());
+    knob(K2, -1);
+    CHECK(lnp_kin() == LNP_KP_SOUND, "MORE, K2 -1: not SOUND (%d)", lnp_kin());
+}
+/* 10 the shift's line: both volumes as they are after each turn, up while the shift is on, gone with it */
+static void t_shift_line(void)
+{
+    char m[32];
+    lnp_show_enter(), frames(4), rest(3000), ui.msg_t = 0;
+    press(B_SAVE);
+    CHECK(ui.msg_t && !strncmp(ui.msg, "DRUMS ", 6), "SAVE in Show: '%s'", ui.msg_t ? ui.msg : "");
+    knob(K3, -9);
+    snprintf(m, sizeof m, "DRUMS %d  PRESET %d", song.g[G_DRLVL] * 100 / 127, TSEL->p[P_LEVEL] * 100 / 127);
+    CHECK(ui.msg_t && !strcmp(ui.msg, m), "the shift, K3 -9: the line '%s', not '%s'", ui.msg_t ? ui.msg : "", m);
+    knob(K4, -11);
+    snprintf(m, sizeof m, "DRUMS %d  PRESET %d", song.g[G_DRLVL] * 100 / 127, TSEL->p[P_LEVEL] * 100 / 127);
+    CHECK(ui.msg_t && !strcmp(ui.msg, m), "the shift, K4 -11: the line '%s', not '%s'", ui.msg_t ? ui.msg : "", m);
+    {
+        uint32_t i, on = 0, bad = 0;
+        for (i = 0; i < 400u && lnp_shf_on(); i++) {     /* (frame by frame, far longer than a message lasts) */
+            frames(1);
+            if (lnp_shf_on())
+                on++, bad += !(ui.msg_t && !strcmp(ui.msg, m));
+        }
+        CHECK(on > 20u && !bad, "the shift on for %u frames: its line away in %u of them", on, bad);
+        frames(2);
+        CHECK(i < 400u && !(ui.msg_t && !strncmp(ui.msg, "DRUMS ", 6)), "the shift over: its line still up");
+    }
+}
 static void t_save(void)
 {
     char said[48] = "";
@@ -378,6 +470,10 @@ int main(void)
     FORK(t_k4_row());
     FORK(t_strip());
     FORK(t_layer());
+    FORK(t_screens());
+    FORK(t_groove_fx());
+    FORK(t_kit_name());
+    FORK(t_shift_line());
     FORK(t_save());
     printf("the wheels: %s\n", fails ? "FAILED" : "ok");
     return fails != 0;
