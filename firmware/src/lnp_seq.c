@@ -780,7 +780,7 @@ static void lnp_ui_midi(uint32_t pkt)                    /* the UI side: whole o
  * PLAY's when the drums are the track it plays), what those tracks sent to MIDI OUT ended; LATCH on one
  * of them, or PLAY's channel, off, its LAYER's partner with it (lnp_pan_lat: the main loop's LATCH, lnp_midi.c). The
  * sequencer plays on */
-UI_SMALL static void lnp_midi_panic(uint32_t ch, uint32_t cc)
+UI_SMALL static LNP_LATE void lnp_midi_panic(uint32_t ch, uint32_t cc)
 {
     uint32_t m = 0, own = 0xFFu, n, w, ti, c, v;
     track_t *t;

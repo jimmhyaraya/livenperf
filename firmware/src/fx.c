@@ -937,7 +937,7 @@ static uint8_t tone_left[NTRK];                         /* the fade's blocks lef
 #else
 #define LNP_FILL1() do { } while (0)
 #endif
-static __attribute__((noinline)) void lnp_mute_rest(track_t *t, int hold)
+static LNP_LATE void lnp_mute_rest(track_t *t, int hold)
 {
     if (t->p[P_TFLT] < 0 && !hold)
         memset(tflt[(uint32_t)(t - trk) % NTRK].z, 0, sizeof tflt[0].z);

@@ -87,6 +87,7 @@ jobs:
         fi
         case "$GITHUB_REF_NAME" in
         release/v*) V="${GITHUB_REF_NAME#release/v}"
+                    export LNP_PIN=1                      # (2.6.3) the mixing code where the 2.6.2 has it (tools/build.py)
                     LNP_TEST=1 BOARD=smk37 sh ./build.sh --release "$V" && syms smk37-test &&
                     BOARD=smk37 sh ./build.sh --release "$V" && syms smk37 &&
                     LNP_TEST=1 BOARD=smk37 MODEL=elite sh ./build.sh --release "$V" &&

@@ -6,6 +6,13 @@
  * pattern and the pattern parameters of its track_t). The parts share one budget of
  * NVOICE sounding voices (voice.c). */
 #include <stdint.h>
+/* LIVEnPERF 2.6.3: a function seldom run, after all the others in the image (app.ld): what lies before the mixing's code
+ * stays as long as the 2.6.2's (tools/build.py LNP_PIN) */
+#ifdef __APPLE__
+#define LNP_LATE __attribute__((noinline))
+#else
+#define LNP_LATE __attribute__((noinline, section(".lnp_late")))
+#endif
 #define NVOICE 8                 /* voices per part, and the budget shared by all parts */
 #define NPOLY 8
 #define NPART 3                  /* synth parts: tracks 1..3 */
