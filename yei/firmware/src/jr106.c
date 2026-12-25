@@ -16,7 +16,7 @@
  *   FADER 1..4  ENV bank: the selected track's A D S R, each taking over once it reaches the patch's value (the
  *               envelope view, for a moment: the patch's in grey, the faders' in colour, an arrow on each fader still
  *               to move); FADER BANK: ENV <-> FX, VOLUME REV-LEVEL DLY-LEVEL CHORUS (0.6; DRIVE before, and on J-BEAT:
- *               jr_ffx, main.c); (Yei 0.3) the footer always says which: FADERS ENV / FX (jr_draw_fbank)
+ *               jr_ffx, main.c); (Yei 0.3) the footer always says which: FADERS ENV / FX (jr_draw_bank)
  *   PADS        SWITCHES layer: (0.6) pad 16, TAP, the framework's, whatever the panel's table holds
  *               there (jr_pad_def), the others the synth's (pad_press / pad_lit; a pad with no name is free: dark,
  *               nothing). PATCH layer (PATCH tapped): the list being played, top row = its pages
@@ -2199,22 +2199,15 @@ static void jr_pad_leds(void)
 #define JR_SIG_LINE RGB(227, 207, 92)
 #define JR_HEAD_H 28                   /* (Yei 0.4, screen B) the status bar: rows 0..27 */
 #define JR_STAT_Y 8                    /* .. its small text (AF_S): capitals on rows 11..19 */
-#define JR_BAND_H 40                   /* the preset's band: rows 28..67 */
-#define JR_FOOT_H 45                   /* the footer: rows 195..239 */
-#define JR_CTR_H (240 - JR_HEAD_H - JR_BAND_H - JR_FOOT_H)   /* the centre: rows 68..194 (127) */
-/* (0.7, Jim: what the pads do before the preset's name) the PADS page: the band and the footer thinner, the centre
- * that much taller (rows 52..211, 160); UX's measures, here alone */
-#define JR_BAND_HC 28
-#define JR_FOOT_HC 30
+/* (0.7, Jim; every screen since 25-Dec, JJ) the preset's band and the footer thin, the centre taller; UX's measures */
+#define JR_BAND_HC 28                  /* the band: rows 28..55 */
+#define JR_FOOT_HC 30                  /* the footer: rows 210..239 */
 #define JR_PADS_PITCH 67               /* .. its two rows of pads: a section's name at 22, its line at 32, the pads at 36, */
 #define JR_PADS_TOP 36                 /* 24 px square (0.7.9, JJ 31: SEQ's line gave its place), their labels 27 and 39 under the pad's top */
 static const yei_panel_t *jr_pn(void);
 /* (0.7, JJ) the knob page shown as round knobs (yei_panel_t.kdial) */
 static int jr_dial(void) { return jr_pn() && jr_pn()->kdial && !jr_pads && !jr_patch && !jr_write && !jr_plv && !(jr_view_t && jr_view == 2); }
-static int jr_cmp(void) { return ((jr_pads || jr_plv) && !jr_patch && !jr_write && !(jr_view_t && jr_view == 2)) || jr_dial(); }   /* (JJ, 25-Dec: PARA's list too: the band and the footer of every screen) */
-#define JR_BH (jr_cmp() ? JR_BAND_HC : JR_BAND_H)
-#define JR_FH (jr_cmp() ? JR_FOOT_HC : JR_FOOT_H)
-#define JR_CH (240 - JR_HEAD_H - JR_BH - JR_FH)
+#define JR_CH (240 - JR_HEAD_H - JR_BAND_HC - JR_FOOT_HC)   /* the centre: 154 rows */
 #define JR_BAT_X 203                   /* the battery, lying (jr_draw_batt); the status bar's text ends 4 px before */
 #define JR_BAR_X 13                    /* the bars (centre's rows): 8 tracks 12 px wide every 28 px from x 13, */
 #define JR_BAR_Y 23                    /* .. rows 23..107 (screen 91..175), labels' capitals from 179 */
@@ -2354,15 +2347,14 @@ static void jr_draw_name(const yei_panel_t *pn)
     /* (QA Y70-20) the thin band has the footer's tag too: EDITED (the user's version plays), else J-FAV */
     tag = cur != YEI_NONE && cur / YEI_GSIZE != YEI_GU && yei_store_edited((uint16_t)cur) ? 1 :
           jr_list_cur(t) == JR_LUSER ? 2 : 0;
-    h = jr_h(jr_h(jr_h(jr_hs(jr_h(2166136261u, cur), b), (uint32_t)dirty | tag << 1), pn->band), (uint32_t)jr_cmp());
+    h = jr_h(jr_h(jr_hs(jr_h(2166136261u, cur), b), (uint32_t)dirty | tag << 1), pn->band);
     if (h == last && !ui.force)
         return;
     last = h;
     if (dirty)                                          /* changed: the asterisk (the Juno's MANUAL) */
         str_cpy(b + str_len(b), "*", sizeof b - str_len(b));
-    cv_begin(240, (uint32_t)JR_BH, pn->band);
-    if (jr_cmp()) {                                     /* (0.7) the PADS page: the thin band, the name a size down
-                                                         * (AF_J, bold), the preset's number at its right */
+    cv_begin(240, JR_BAND_HC, pn->band);
+    {                                                   /* the name in AF_J, bold, the preset's number at its right */
         char nb[12];
         int32_t w;
         if (cur == YEI_NONE)
@@ -2387,46 +2379,22 @@ static void jr_draw_name(const yei_panel_t *pn)
             cv_text(7, CAP_IN(M, JR_BAND_HC), &AF_M, b, JR_WHITE);
         cv_text(231 - text_w(&AF_J, nb), CAP_IN(J, JR_BAND_HC), &AF_J, nb, ux_mix(pn->band, JR_WHITE, 85));
         cv_blit(0, JR_HEAD_H);
-        return;
     }
-    /* Yei 0.4, screen B: the band at three quarters of 0.3's height (rows 28..67); the name in Rajdhani Bold 40 (AF_R,
-     * capitals 26 px) from x 7, centred on the band; one wider than 226 px a size down: 34 (AF_P, 22), 24 (AF_J, 16;
-     * bold: twice, 1 px apart), else AF_M. (EDITED: in the footer, jr_draw_bank) */
-    if (text_w(&AF_R, b) <= 226)
-        cv_text(7, CAP_IN(R, JR_BAND_H), &AF_R, b, JR_WHITE);
-    else if (text_w(&AF_P, b) <= 226)
-        cv_text(7, CAP_IN(P, JR_BAND_H), &AF_P, b, JR_WHITE);
-    else if (text_w(&AF_J, b) <= 226) {
-        cv_text(7, CAP_IN(J, JR_BAND_H), &AF_J, b, JR_WHITE);
-        cv_text(8, CAP_IN(J, JR_BAND_H), &AF_J, b, JR_WHITE);
-    } else
-        cv_text(7, CAP_IN(M, JR_BAND_H), &AF_M, b, JR_WHITE);
-    cv_blit(0, JR_HEAD_H);
 }
 
-/* Yei 0.4, screen B: the footer (rows 195..239): left, the knobs' page big in its colour under a small KNOBS; right,
- * the faders' bank big in a pill (ENV white, FX blue: FADER BANK, ui_input.c smk_fbank) under a small FADERS; between
- * them the preset's number in its list, small, EDITED above it (the user's version of the preset playing) or what the
- * preset comes from (J-106: 106 / 60; USER: USER; PATCH / WRITE: the list browsed, the number its page's range); (0.6)
- * LIM, the output limiter's dB, right of KNOBS (jr_lim_text) */
+/* the footer (0.7, one line; every screen since 25-Dec): left, the knobs' page in its colour; LIM, the output limiter's dB
+ * (jr_lim_text); right, FADERS and their bank (ENV or the panel's own, FX: FADER BANK, ui_input.c smk_fbank) in the
+ * synth's tone. PATCH and WRITE: between the two the list browsed and the page's numbers. The preset's number and its
+ * tag (EDITED, J-FAV) are in the band */
 static const char *jr_fbn(void) { return jr_pn() && jr_pn()->fbank ? jr_pn()->fbank : "ENV"; }   /* (J-B3: BARS) */
-#define JR_FB_F (jr_pn() && jr_pn()->fbank ? &AF_J : &AF_P)   /* (.. its letter: BARS is wider) */
-#define JR_FB_L (231 - text_w(JR_FB_F, jr_fbn()))   /* ENV's left */
 static uint16_t jr_fb_col(const yei_panel_t *pn) { return ux_mix(pn->pg[0].col, JR_WHITE, 15); }   /* the synth's tone, as a page's name */
-static void jr_draw_fbank(const yei_panel_t *pn)       /* (JJ, 25-Dec) as the knobs' page at the left: its letter and colour, no pill */
-{
-    cv_text_r(231, 2, &AF_S, "FADERS", ux_mix(pn->band2, JR_WHITE, 65), pn->band2);
-    cv_text_r(231, 41 - (int32_t)JR_FB_F->asc, JR_FB_F, smk_fbank ? "FX" : jr_fbn(), jr_fb_col(pn), pn->band2);
-}
 /* (0.6) LIM: how much the output limiter (fx.c master_out) turns the sound down now, in dB with one decimal: green 0
  * (nothing), yellow from 0.1, red over 3. Its true lowest gain: every sample's peak since the last look (lim_top) and
  * where it stands (lim_env, on its way back). The highest is held JR_LIM_HOLD so it can be read; looked at every
  * JR_LIM_MS and drawn, only that number, when it changes */
 #define JR_LIM_MS 125u
 #define JR_LIM_HOLD 1000u
-#define JR_LIM_X 56                    /* in the footer's first row, between KNOBS and the preset's EDITED / 106 */
-#define JR_LIM_W 64
-#define JR_LIMC_X (jr_pn() && jr_pn()->fbank ? 72 : 84)                   /* (0.7) .. on the PADS page's thin footer: after the page's name */
+#define JR_LIMC_X (jr_pn() && jr_pn()->fbank ? 72 : 84)                   /* in the footer: after the page's name */
 #define JR_LIMC_Y (11 - (int32_t)AF_S_CAP_Y)
 #define JR_LIMC_W 52                   /* ("LIM 26.9" whole: 18 + 2 + 31 (QA Y79-4: clear of PADS 1), up to FADERS at 136 with the ENV pill) */
 static struct { uint32_t t, hold; uint16_t db, pk, drawn; } jr_lm;   /* the number shown (tenths of a dB), the peak since t */
@@ -2472,97 +2440,58 @@ static void jr_lim_text(int32_t x, int32_t y, uint16_t bg)   /* "LIM 2.4" on the
         uint32_t n = str_len(b);
         b[n] = '.', b[n + 1u] = (char)('0' + d % 10u), b[n + 2u] = 0;
     }
-    x = cv_text(x, y, &AF_S, "LIM", ux_mix(bg, JR_WHITE, 65)) + (jr_cmp() ? 2 : 5);
+    x = cv_text(x, y, &AF_S, "LIM", ux_mix(bg, JR_WHITE, 65)) + 2;
     cv_text(x, y + AF_S.asc - AF_M.asc, &AF_M, b, c);   /* (a size up, on LIM's baseline) */
     jr_lm.drawn = (uint16_t)d;
 }
 static void jr_draw_lim(const yei_panel_t *pn)          /* the number alone, when it changes */
 {
-    if (jr_lm.db == jr_lm.drawn)
+    if (jr_patch || jr_write || jr_lm.db == jr_lm.drawn)   /* (their footer has no LIM) */
         return;
-    cv_begin(jr_cmp() ? JR_LIMC_W : JR_LIM_W, AF_S.h, pn->band2);
+    cv_begin(JR_LIMC_W, AF_S.h, pn->band2);
     jr_lim_text(0, 0, pn->band2);
-    if (jr_cmp())
-        cv_blit(JR_LIMC_X, 240 - JR_FOOT_HC + JR_LIMC_Y);
-    else
-        cv_blit(JR_LIM_X, 240 - JR_FOOT_H + 2);
+    cv_blit(JR_LIMC_X, 240 - JR_FOOT_HC + JR_LIMC_Y);
 }
 static void jr_draw_bank(const yei_panel_t *pn)
 {
     static uint32_t last;
     const track_t *t = TSEL;
     const yei_page_t *pg = jr_pgp(pn);
-    uint32_t cur = jr_cur(t), lay = jr_patch || jr_write, h;
-    uint32_t l = jr_write ? JR_LUSER : jr_patch ? jr_plist % JR_NLIST : jr_list_cur(t), n = jr_list_len(l);
-    uint32_t idx = lay ? jr_list_at(l, jr_ppage * 8u) : cur;   /* (PATCH / WRITE: the page's first) */
-    int32_t cx;
+    uint32_t lay = jr_patch || jr_write, h;
+    uint32_t l = jr_write ? JR_LUSER : jr_patch ? jr_plist % JR_NLIST : jr_list_cur(t);
     const char *sub = "";
     const char *pgn = jr_write ? "WRITE" : jr_patch ? "PATCH" : jr_view_t && jr_view == 2 ? jr_fbn() : jr_pads ? (pn->pad2 ? jr_pp2 ? "PADS 2" : "PADS 1" : "PADS") :
                       jr_arpg ? pg->name : jr_pgname(pn, jr_page);
     uint16_t pc = jr_write ? JR_LED_ON : jr_patch ? JR_PURPLE :
                   ux_mix(pg->col, JR_WHITE, 15);
-    int ed = !lay && cur != YEI_NONE && cur / YEI_GSIZE != YEI_GU &&
-             yei_store_edited((uint16_t)cur);   /* EDITED: the user's version of the preset playing */
-    char num[12];
-    if (lay)                                            /* PATCH / WRITE: the list browsed */
+    char num[12] = "";
+    if (lay) {                                          /* PATCH / WRITE: the list browsed, "9-16" */
         sub = JR_SYN_NAME[l];
-    else if (l == JR_LUSER)
-        sub = "J-FAV";
-    else if (l == JR_L106 && idx != YEI_NONE)           /* J-106: the model the preset comes from */
-        sub = YEI_GROUPS[idx / YEI_GSIZE].model ? YEI_GROUPS[idx / YEI_GSIZE].model : "";
-    if (lay)                                            /* "9-16" */
-        jr_range(num, jr_ppage, n);
-    else if (cur == YEI_NONE)
-        str_cpy(num, "-", sizeof num);
-    else
-        fmt_int(num, (int32_t)jr_lin(cur) + 1);
-    h = jr_hs(jr_hs(jr_hs(jr_h(jr_h(jr_h(2166136261u, l), (uint32_t)(uintptr_t)pn), (uint32_t)ed), pgn), num), sub);
-    h = jr_h(jr_h(jr_h(h, smk_fbank), pc), (uint32_t)jr_cmp());
+        jr_range(num, jr_ppage, jr_list_len(l));
+    }
+    h = jr_hs(jr_hs(jr_hs(jr_h(jr_h(2166136261u, l), (uint32_t)(uintptr_t)pn), pgn), num), sub);
+    h = jr_h(jr_h(h, smk_fbank), pc);
     if (h == last && !ui.force)
         return;
     last = h;
-    if (jr_cmp()) {                                     /* (0.7) the PADS page's thin footer, one line: PADS 1, LIM,
-                                                         * FADERS and their bank in a small pill (the number: in the band) */
+    {
         const char *fs = smk_fbank ? "FX" : jr_fbn();
         int32_t fw = text_w(&AF_J, fs) + 1;
         cv_begin(240, JR_FOOT_HC, pn->band2);
         cv_text(9, CAP_IN(J, JR_FOOT_HC), &AF_J, pgn, pc);
         cv_text(10, CAP_IN(J, JR_FOOT_HC), &AF_J, pgn, pc);
-        jr_lim_text(JR_LIMC_X, JR_LIMC_Y, pn->band2);
+        if (lay) {                                      /* centred in the room left (by ENV: still when the bank changes) */
+            int32_t w1 = text_w(&AF_M, sub), x = (10 + text_w(&AF_J, pgn) + 230 - text_w(&AF_J, jr_fbn()) - w1 - 8 - text_w(&AF_M, num)) / 2;
+            cv_text(x, CAP_IN(M, JR_FOOT_HC), &AF_M, sub, ux_mix(pn->band2, JR_WHITE, 65));
+            cv_text(x + w1 + 8, CAP_IN(M, JR_FOOT_HC), &AF_M, num, JR_WHITE);
+        } else {
+            jr_lim_text(JR_LIMC_X, JR_LIMC_Y, pn->band2);
+            cv_text_r(231 - fw - 5, JR_LIMC_Y, &AF_S, "FADERS", ux_mix(pn->band2, JR_WHITE, 65), pn->band2);
+        }
         cv_text(231 - fw, CAP_IN(J, JR_FOOT_HC), &AF_J, fs, jr_fb_col(pn));   /* (twice, a pixel apart: as the page's name) */
         cv_text(232 - fw, CAP_IN(J, JR_FOOT_HC), &AF_J, fs, jr_fb_col(pn));
-        cv_text_r(231 - fw - 5, JR_LIMC_Y, &AF_S, "FADERS", ux_mix(pn->band2, JR_WHITE, 65), pn->band2);
         cv_blit(0, 240 - JR_FOOT_HC);
-        return;
     }
-    cv_begin(240, JR_FOOT_H, pn->band2);
-    jr_draw_fbank(pn);
-    cv_text(9, 2, &AF_S, "KNOBS", ux_mix(pn->band2, JR_WHITE, 65));
-    jr_lim_text(JR_LIM_X, 2, pn->band2);
-    if (pn->pad2 && !jr_patch && !jr_write)             /* (0.7, UX / JJ) which page of pads the pads are, on a knob page too */
-        cv_text_r(JR_FB_L - 8, 2, &AF_S, jr_pp2 ? "PADS 2" : "PADS 1", ux_mix(pn->band2, JR_WHITE, 65), pn->band2);
-    {
-        const aafont_t *pf = text_w(&AF_P, pgn) <= 100 ? &AF_P : &AF_J, *nf = &AF_J;
-        int32_t xe = cv_text(9, 41 - (int32_t)pf->asc, pf, pgn, pc) + 6, xm = JR_FB_L - 6, nw;
-        /* the number's centre between the page and the faders' ENV (the wider: still when the bank changes); one
-         * that would touch them (PATCH's "145-152") in the room left, a size down if it must */
-        cx = (118 + JR_FB_L) / 2 + 4;
-        if (text_w(nf, num) > xm - xe)
-            nf = &AF_M;
-        nw = text_w(nf, num);
-        if (cx - nw / 2 < xe)
-            cx = xe + nw / 2;
-        if (cx + (nw + 1) / 2 > xm)
-            cx = xm - (nw + 1) / 2;
-        cv_text_in(cx - nw / 2 - 2, 41 - (int32_t)nf->asc, nw + 4, nf, num, ux_mix(pn->band2, JR_WHITE, 80), pn->band2);
-    }
-    if (ed) {
-        cv_rrect(cx - 24, 4, 48, 13, 3, JR_WHITE, pn->band2);
-        cv_text_in(cx - 24, 4 + CAP_IN(S, 13), 48, &AF_S, "EDITED", pn->band2, JR_WHITE);
-    } else if (sub[0]) {
-        cv_text_in(cx - 30, 4 + CAP_IN(S, 13), 60, &AF_S, sub, ux_mix(pn->band2, JR_WHITE, 65), pn->band2);
-    }
-    cv_blit(0, 240 - JR_FOOT_H);
 }
 
 /* the page's 8 bars, always: the knob touched last (or the first) framed white, its name and value above */
@@ -2859,21 +2788,19 @@ static void jr_center_patch(void)
     }
     for (k = 0; k < 8u; k++) {
         uint32_t lin = jr_ppage * 8u + k, idx = lin < n ? jr_list_at(l, lin) : YEI_NONE;
-        int32_t x = k < 4u ? 0 : 121, y = JR_BAR_Y + 1 + (int32_t)(k % 4u) * 26, nw;
-        char nm[17], nb[8], nf[20];
+        int32_t x = k < 4u ? 0 : 121, y = JR_BAR_Y + 3 + (int32_t)(k % 4u) * 32, nw;
+        char nm[17], nb[8];
         int cur1 = idx != YEI_NONE && idx == cur, has = idx != YEI_NONE && jr_name_of(idx, nm);
         uint16_t bg = cur1 ? (jr_write ? RGB(70, 14, 20) : RGB(42, 35, 56)) : JR_BLACK;
-        const aafont_t *f;
         if (idx == YEI_NONE)
             continue;
         fmt_int(nb, (int32_t)lin + 1);
         if (cur1)
-            cv_rrect(x, y, 119, 24, 4, bg, JR_BLACK);
+            cv_rrect(x, y, 119, 28, 4, bg, JR_BLACK);
         nw = lin >= 99u ? 23 : 16;
-        cv_text_r(x + nw, y + CAP_IN(S, 24), &AF_S, nb, jr_write || cur1 ? JR_LED_ON : JR_GRAY, bg);
-        f = !has || text_w(&AF_M, nm) > 116 - nw - 3 ? &AF_S : &AF_M;   /* (a long name: whole, in the small letters) */
-        text_fit(nf, sizeof nf, has ? nm : "(empty)", f, 116 - nw - 3);
-        cv_text_on(x + nw + 3, y + (f == &AF_M ? CAP_IN(M, 24) : CAP_IN(S, 24)), f, nf, has ? JR_WHITE : JR_TRACK, bg);
+        cv_text_r(x + nw, y + CAP_IN(S, 28), &AF_S, nb, jr_write || cur1 ? JR_LED_ON : JR_GRAY, bg);
+        cv_text_tight(x + nw + 2, y + CAP_IN(M, 28), &AF_M, has ? nm : "(empty)", has ? JR_WHITE : JR_GRAY, bg,
+                      114 - nw);                         /* (JJ: every name one size; a long one closer, whole) */
     }
 }
 
@@ -2944,8 +2871,8 @@ static void jr_center_pads(const yei_panel_t *pn)
 {
     char ls[2][2][8][12];                               /* (the knob-sized page's labels: row, line, pad) */
     uint32_t p, lit, c;
-    int32_t cm = jr_cmp(), top = cm ? JR_PADS_TOP : 24, pitch = cm ? JR_PADS_PITCH : 43, sq = cm ? 24 : 18;
-    int32_t sx = (30 - sq) / 2, big = cm;
+    int32_t top = JR_PADS_TOP, pitch = JR_PADS_PITCH, sq = 24;
+    int32_t sx = (30 - sq) / 2, big = 1;
     if (!jr_cstrip) {
         jr_center_knobs(pn);
         return;
@@ -2979,7 +2906,7 @@ static void jr_center_pads(const yei_panel_t *pn)
     for (p = 0; p < 16u; p++) {
         const yei_pad_t *pd = jr_pad_def(pn, p);     /* (pad 16: the framework's TAP) */
         const char *s = pd->lab ? pd->lab : pd->name, *sl = s && p < 15u ? jr_pad_opt(pn, pd, p) : 0;
-        int32_t x = (int32_t)(p % 8u) * 30, y = top + (int32_t)(p / 8u) * pitch + (pn->psec && !cm ? 13 : 0), sp = -1, i;
+        int32_t x = (int32_t)(p % 8u) * 30, y = top + (int32_t)(p / 8u) * pitch, sp = -1, i;
         char b[12];
         uint8_t q[3];
         c = jr_pad_col(pn, p, &lit);
@@ -3004,28 +2931,21 @@ static void jr_center_pads(const yei_panel_t *pn)
                 sp = i;                                 /* (two words: a line each; three: split at the first space, 0.7) */
         if (sp >= 0)
             b[sp] = 0;
-        if (cm && jr_wave(x + 5, y + 28, b))            /* (a wave: drawn, as on the panel) */
+        if (jr_wave(x + 5, y + 28, b))            /* (a wave: drawn, as on the panel) */
             continue;
-        if (cm) {
-            str_cpy(ls[p / 8u][0][p % 8u], b, 12);
-            if (sp >= 0)
-                str_cpy(ls[p / 8u][1][p % 8u], b + sp + 1, 12);
-            continue;
-        }
-        y += 20 - (int32_t)AF_S_CAP_Y;                  /* (the capitals 2 px under the square) */
-        cv_text_in(x, y, 30, &AF_S, b, RGB(216, 216, 216), JR_BLACK);
+        str_cpy(ls[p / 8u][0][p % 8u], b, 12);
         if (sp >= 0)
-            cv_text_in(x, y + 10, 30, &AF_S, b + sp + 1, RGB(216, 216, 216), JR_BLACK);
+            str_cpy(ls[p / 8u][1][p % 8u], b + sp + 1, 12);
     }
-    for (p = 0; cm && p < 4u; p++)                      /* (.. each line of each row at once: jr_lab_row) */
+    for (p = 0; p < 4u; p++)                            /* (.. each line of each row at once: jr_lab_row) */
         jr_lab_row(big ? &AF_M : &AF_S, top + (int32_t)(p / 2u) * pitch + 27 + (int32_t)(p % 2u) * 12 -
                    (big ? (int32_t)AF_M_CAP_Y : (int32_t)AF_S_CAP_Y), ls[p / 2u][p % 2u]);
     if (pn->psec) {                                     /* (0.7, UX) the sections' names over their pads, a line under each */
         const yei_psec_t *e;
         for (e = pn->psec; e->name; e++)
             if ((e->a >= 16u) == (jr_pp2 != 0)) {
-                int32_t a = e->a & 15, y0 = (cm ? 22 : 24) + (a / 8) * pitch, x0 = (a % 8) * 30 + 3, x1 = ((e->b & 15) % 8) * 30 + 27;
-                cv_text_in((x0 + x1) / 2 - 40, y0 - (cm ? (int32_t)AF_S_CAP_Y : 3), 80, &AF_S, e->name, pn->pg[0].col, JR_BLACK);
+                int32_t a = e->a & 15, y0 = 22 + (a / 8) * pitch, x0 = (a % 8) * 30 + 3, x1 = ((e->b & 15) % 8) * 30 + 27;
+                cv_text_in((x0 + x1) / 2 - 40, y0 - (int32_t)AF_S_CAP_Y, 80, &AF_S, e->name, pn->pg[0].col, JR_BLACK);
                 cv_rect(x0, y0 + 10, x1 - x0, 1, pn->pg[0].col);
             }
     }
@@ -3099,7 +3019,7 @@ static void jr_draw_center(const yei_panel_t *pn)
     static uint8_t dok;                                 /* the round knobs are on the screen, drawn whole, as dlast / dsig say */
     uint32_t v = jr_patch || jr_write ? 3u : jr_view_t && jr_view == 2u ? 2u : jr_plv ? 4u : jr_pads ? 1u : 0u, h, k, l;
     uint32_t dial = v == 0u && jr_dial(), dh = 0, cs = 0, ds[8] = { 0 };
-    h = jr_h(jr_h(jr_h(jr_h(jr_h(2166136261u, v), jr_page | (uint32_t)jr_arpg << 7), jr_hot), (uint32_t)(uintptr_t)pn), (uint32_t)jr_cmp());
+    h = jr_h(jr_h(jr_h(jr_h(2166136261u, v), jr_page | (uint32_t)jr_arpg << 7), jr_hot), (uint32_t)(uintptr_t)pn);
     if (v <= 1u || v == 4u) {                           /* the bars (PADS: its knob's line): what they show */
         char n[16], s[24];
         uint32_t keep = jr_page, pg;
@@ -3170,7 +3090,7 @@ static void jr_draw_center(const yei_panel_t *pn)
             jr_dmask = 0xFF;
             jr_dx = 0;
             cv_oy = 0;
-            cv_blit((k % 4u) * 60u, (uint32_t)(JR_HEAD_H + JR_BH + y0));
+            cv_blit((k % 4u) * 60u, (uint32_t)(JR_HEAD_H + JR_BAND_HC + y0));
         }
         if (cs != clast || (cs && ch >> 5)) {           /* (the curve alone: it moved, or a cell under it was drawn) */
             clast = cs;
@@ -3178,7 +3098,7 @@ static void jr_draw_center(const yei_panel_t *pn)
             cv_oy = -94;
             pn->curve(60, 1);
             cv_oy = 0;
-            cv_blit(60, (uint32_t)(JR_HEAD_H + JR_BH + 94));
+            cv_blit(60, (uint32_t)(JR_HEAD_H + JR_BAND_HC + 94));
         }
         return;
     }
@@ -3211,7 +3131,7 @@ static void jr_draw_center(const yei_panel_t *pn)
         else
             jr_center_knobs(pn);
         cv_oy = 0;
-        cv_blit(0, (uint32_t)(JR_HEAD_H + JR_BH + y0));
+        cv_blit(0, (uint32_t)(JR_HEAD_H + JR_BAND_HC + y0));
     }
 }
 

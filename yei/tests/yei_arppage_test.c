@@ -648,14 +648,14 @@ static void ylim(void)
                         printf("yei:   %s view %u: LIM's '%s' over '%s'\n", jr_pn()->logo, k, ybx[i].s, ybx[j].s);
                         n++;
                     }
-            n += li == ybx_n;
+            n += (li == ybx_n) != (k == 4u || k == 5u);  /* (PATCH and WRITE have none) */
             if (li < ybx_n && ybx[li + 1u].x1 > (int32_t)worst)
                 worst = (uint32_t)ybx[li + 1u].x1;
         }
     jr_page = jr_pads = jr_patch = jr_write = 0;
     jr_view_t = 0;
     smk_fbank = 0;
-    ycheck(!n && worst <= JR_LIM_X + JR_LIM_W && worst < 229u, "0.6 LIM: on the 11 synths' footers (pages, PADS, PATCH, WRITE, ENV): over nothing, inside its place")
+    ycheck(!n && worst <= JR_LIMC_X + JR_LIMC_W && worst < 229u, "0.6 LIM: on the 11 synths' footers (pages, PADS, PATCH, WRITE, ENV): over nothing, inside its place")
         || printf("yei:   %u overlaps, its right end %u\n", n, worst);
     lim_env = LIM_T, lim_top = 0;
     jr_lm.db = jr_lm.pk = 0;

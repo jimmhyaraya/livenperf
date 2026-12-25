@@ -195,8 +195,8 @@ int main(int argc, char **argv)
         jr_fader(0, (uint32_t)jr_adsr(t, 0));
         jr_fader(0, (uint32_t)x);
         jr_view = 2, jr_view_t = 50, ydraw();
-        y = JR_HEAD_H + JR_BAND_H + JR_BAR_Y + (127 - jr_adsr(t, 0)) * (JR_BAR_H - 18) / 127 + 6;
-        bad += px(y * 240 + 34) != JR_AMBER || (k && px((JR_HEAD_H + JR_BAND_H + JR_BAR_Y + JR_BAR_H - 12) * 240 + 34) == JR_AMBER);
+        y = JR_HEAD_H + JR_BAND_HC + JR_BAR_Y + (127 - jr_adsr(t, 0)) * (JR_BAR_H - 18) / 127 + 6;
+        bad += px(y * 240 + 34) != JR_AMBER || (k && px((JR_HEAD_H + JR_BAND_HC + JR_BAR_Y + JR_BAR_H - 12) * 240 + 34) == JR_AMBER);
     }
     CK(!bad && !strcmp(jr_fbn(), "BARS"), "P-4 the faders: BARS, taken over at the sound's, 0 .. 8 (%u bad)", bad);
     for (n = bad = 0; n < 4000u; n++) {                 /* P-5 */

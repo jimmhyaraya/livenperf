@@ -545,6 +545,7 @@ static int32_t text_w(const aafont_t *f, const char *s)
     return (pen + 8) >> 4;
 }
 
+static int32_t txt_tight;                           /* 1/16 px less between two letters of a word (cv_text_tight), else 0 */
 static int32_t text_run(int32_t x, int32_t y, const aafont_t *f, const char *s, const uint16_t *rv, int32_t *bb)
 {
     int32_t pen = 0, err = 0, x0 = 0x7FFF, y0 = 0x7FFF, x1 = -0x7FFF, y1 = -0x7FFF;
@@ -555,7 +556,7 @@ static int32_t text_run(int32_t x, int32_t y, const aafont_t *f, const char *s, 
         const aag_t *g;
         int32_t pos, d0, d1;
         if (prev)
-            pen += kern(f, prev, c);
+            pen += kern(f, prev, c) - (s[0] != ' ' && s[-1] != ' ' ? txt_tight : 0);
         g = &f->g[glyph(f, c)];
         if (f->psh && g[1].off != g->off) {
             pos = pen - (pen & (step - 1));          /* the phase position at or left of the pen */
@@ -655,6 +656,19 @@ static int32_t ink_in(const aafont_t *f, const char *s, int32_t w)
 static int32_t cv_text_in(int32_t x0, int32_t y, int32_t w, const aafont_t *f, const char *s, uint16_t fg, uint16_t bg)
 {
     return cv_text_on(x0 + ink_in(f, s, w), y, f, s, fg, bg);
+}
+
+/* s whole in maxw px: one a little wider gets its letters closer, the blanks as they are */
+static void cv_text_tight(int32_t x, int32_t y, const aafont_t *f, const char *s, uint16_t fg, uint16_t bg, int32_t maxw)
+{
+    int32_t ov = text_w(f, s) - maxw, g = 0;
+    const char *q;
+    for (q = s; q[0] && q[1]; q++)
+        g += q[0] != ' ' && q[1] != ' ';
+    if (ov > 0 && g)
+        txt_tight = (ov * 16 + g - 1) / g;
+    cv_text_on(x, y, f, s, fg, bg);
+    txt_tight = 0;
 }
 
 /* s into d (n bytes), at most maxw px wide: never a smaller font, the end ellipsised. 1 = cut */

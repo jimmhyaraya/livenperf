@@ -29,7 +29,7 @@ static void yhk_text(int32_t x1, const char *s, uint32_t flags)
 }
 static void yhk_blit(uint32_t y)
 {
-    if (y == 195u) {                                    /* (0.4, screen B: the footer from row 195; 0.6: LIM alone at 197) */
+    if (y == 210u) {                                    /* (the footer, from row 210; LIM alone under it) */
         strcpy(yfoot, ypend);
         yfoot_cut = ypend_cut;
         yfoot_x1 = ypend_x1;
@@ -544,8 +544,7 @@ static uint32_t ylim_ink(uint16_t c)                 /* pixels of colour c in LI
 {
     uint32_t x, y, n = 0;
     c = (uint16_t)(c >> 8 | c << 8);
-    /* (0.7: the pages of round knobs have the thin footer, LIM after the page's name) */
-    uint32_t x0 = jr_cmp() ? JR_LIMC_X - 2u : 50u, x1 = jr_cmp() ? JR_LIMC_X + JR_LIMC_W : 121u;
+    uint32_t x0 = JR_LIMC_X - 2u, x1 = JR_LIMC_X + JR_LIMC_W;
     for (y = ylim_y; y < ylim_y + 15u; y++)
         for (x = x0; x < x1; x++)
             n += host_screen[y * 240u + x] == c;
@@ -560,7 +559,7 @@ static void ylim(void)
     double w = 0;
     yload(YEI_GP * 64u);
     ui.home = 1;
-    ylim_y = jr_cmp() ? (uint32_t)(240 - JR_FOOT_HC + JR_LIMC_Y) : 197u;
+    ylim_y = (uint32_t)(240 - JR_FOOT_HC + JR_LIMC_Y);
     /* its number against the limiter's own gain, and the integer logarithm against the real one */
     for (k = LIM_T; k < 12000000u; k += k / 97u + 1u) {
         double e = fabs(jr_lim_db10(k) - 200 * log10((double)k / LIM_T));
@@ -652,14 +651,14 @@ static void ylim(void)
                         printf("yei:   %s view %u: LIM's '%s' over '%s'\n", jr_pn()->logo, k, ybx[i].s, ybx[j].s);
                         n++;
                     }
-            n += li == ybx_n;
+            n += (li == ybx_n) != (k == 4u || k == 5u);  /* (PATCH and WRITE have none) */
             if (li < ybx_n && ybx[li + 1u].x1 > (int32_t)worst)
                 worst = (uint32_t)ybx[li + 1u].x1;
         }
     jr_page = jr_pads = jr_patch = jr_write = 0;
     jr_view_t = 0;
     smk_fbank = 0;
-    ycheck(!n && worst <= JR_LIMC_X + JR_LIMC_W && JR_LIM_X + JR_LIM_W <= 125 && worst < 229u, "0.6 LIM: on the 11 synths' footers (pages, PADS, PATCH, WRITE, ENV): over nothing, inside its place")
+    ycheck(!n && worst <= JR_LIMC_X + JR_LIMC_W && worst < 229u, "0.6 LIM: on the 11 synths' footers (pages, PADS, PATCH, WRITE, ENV): over nothing, inside its place")
         || printf("yei:   %u overlaps, its right end %u\n", n, worst);
     lim_env = LIM_T, lim_top = 0;
     jr_lm.db = jr_lm.pk = 0;
@@ -1366,12 +1365,12 @@ int main(int argc, char **argv)
                 ydraw();
                 memcpy(s0, host_screen, sizeof s0);
                 /* (0.7: the thin footer of the round knobs' pages and PADS: the bank a word in its one line) */
-                fl = jr_cmp() ? (uint32_t)(JR_LIMC_X + JR_LIMC_W) : (uint32_t)JR_FB_L;
+                fl = (uint32_t)(JR_LIMC_X + JR_LIMC_W);
                 smk_fbank = 1;
                 ydraw();
                 ok &= memcmp(s0, host_screen, sizeof s0);
                 for (k = 0; k < 240u * 240u; k++)       /* (nothing else moved) */
-                    if (s0[k] != host_screen[k] && (k / 240u < (uint32_t)(240 - JR_FH) || k % 240u < fl))
+                    if (s0[k] != host_screen[k] && (k / 240u < (uint32_t)(240 - JR_FOOT_HC) || k % 240u < fl))
                         ok = 0;
                 if (pg == 3u)
                     yshot("pads_j106_fx_bank");
@@ -1779,14 +1778,14 @@ int main(int argc, char **argv)
     jr_ppage = 18;                                      /* J-106 145-152 (C-) */
     ydraw();
     yshot("j106_patch");
-    ycheck(!strcmp(yfoot, "FADERS|ENV|KNOBS|LIM|0|PATCH|145-152|J-106|") && !yfoot_cut && yfoot_x1 <= 232,
+    ycheck(!strcmp(yfoot, "PATCH|PATCH|J-106|145-152|ENV|ENV|") && !yfoot_cut && yfoot_x1 <= 232,
            "Yei 0.4: PATCH's footer (screen B): PATCH, 145-152, J-106") || printf("yei:   footer %s\n", yfoot);
     jr_patch = 0;
     jr_write = 1;
     jr_ppage = 0;
     ydraw();
     yshot("j106_write");
-    ycheck(!strcmp(yfoot, "FADERS|ENV|KNOBS|LIM|0|WRITE|1-8|J-FAV|"), "Yei 0.6: WRITE's footer (screen B): WRITE, 1-8, J-FAV") || printf("yei:   footer %s\n", yfoot);
+    ycheck(!strcmp(yfoot, "WRITE|WRITE|J-FAV|1-8|ENV|ENV|"), "Yei 0.6: WRITE's footer (screen B): WRITE, 1-8, J-FAV") || printf("yei:   footer %s\n", yfoot);
     jr_write = 0;
     {   /* Yei 0.3: the footer: the list, PRESET and the number in it (no GROUP, no BANK); the widest: 256 EDITED */
         int ok;
