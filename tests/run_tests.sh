@@ -496,6 +496,11 @@ $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-r
 run "LIVEnPERF 2.0-A: the page's model for a port (lnp_view: columns, title k/n, footer, rows, header)" "$OUT/lnp_view_test"
 $CC -O1 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -Itests -o "$OUT/lnp_drumfx_test" tests/lnp_drumfx_test.c -lm
 run "LIVEnPERF 2.6.3: FX pressed on the drums' pages: FILTER, SLICER and INSERT move the drums, not the preset" "$OUT/lnp_drumfx_test"
+for b in fm1: "smk:-DBOARD_SMK37=1"; do
+    $CC -O1 -w ${b#*:} -Ibuild/gen -Ifirmware/src -Ifirmware/hal -Itests -o "$OUT/lnp_wheels_${b%%:*}" tests/lnp_wheels_test.c -lm
+    run "LIVEnPERF 2.7 (${b%%:*}): the wheels: a preset's pages one sequence, Show's shift, the fourth wheel the intensity of what is seen" \
+        "$OUT/lnp_wheels_${b%%:*}"
+done
 # LIVEnPERF 2.1 (Jim 2026-12-18, the presets first): the navigation, FM-1 and SMK-37 (the same code), ASan + UBSan
 for b in fm1: "smk:-DBOARD_SMK37=1"; do
     san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \
@@ -506,13 +511,13 @@ done
 for b in fm1: "smk:-DBOARD_SMK37=1"; do
     san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \
         -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_glo23_${b%%:*}" tests/lnp_glo23_test.c -lm &&
-    run "LIVEnPERF 2.3 (${b%%:*}): GLO: SELECT, PRESETS, ALGORITHM walk its pages and edit nothing; SAVE held nothing; PLAYER CH only with MULTI, GLO k/n; CLICK OFF/ON; the SMK: MODE CONTROL asked, < > and the pads nothing" "$OUT/lnp_glo23_${b%%:*}"
+    run "LIVEnPERF 2.3 (${b%%:*}): GLO: SELECT, PRESETS walk its pages and edit nothing, ALGORITHM nothing; SAVE held nothing; PLAYER CH only with MULTI, GLO k/n; CLICK OFF/ON; the SMK: MODE CONTROL asked, < > and the pads nothing" "$OUT/lnp_glo23_${b%%:*}"
 done
 # LIVEnPERF 2.5 (Jim 2026-12-22): SELECT turns the pages on every screen that has more than one, ASan + UBSan
 for b in fm1: "smk:-DBOARD_SMK37=1"; do
     san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \
         -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_select_${b%%:*}" tests/lnp_select_test.c -lm &&
-    run "LIVEnPERF 2.5 (${b%%:*}): SELECT turns the pages on every screen, no wrap, nothing edited; PRESETS none (GLO apart), said once" "$OUT/lnp_select_${b%%:*}"
+    run "LIVEnPERF 2.5 (${b%%:*}): SELECT and PRESETS turn the pages on every screen, no wrap, nothing edited; a preset's pages and the drums' one sequence" "$OUT/lnp_select_${b%%:*}"
 done
 # LIVEnPERF 2.7 (Jim 2026-12-23): a synth's panel on the pages, from the list both firmwares read, ASan + UBSan
 for b in short:-DLNP_PANEL_SHORT=1 long:-DLNP_PANEL_SHORT=0; do   # (the FM-1's short names; the list's own, as the SMK-37 shows)
@@ -525,7 +530,7 @@ done
 for b in fm1: "smk:-DBOARD_SMK37=1"; do
     san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \
         -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_showvol_${b%%:*}" tests/lnp_showvol_test.c -lm &&
-    run "LIVEnPERF 2.7 (${b%%:*}): SHOW: PRESETS the preset's volume, ALGORITHM the drums', given back leaving Show" "$OUT/lnp_showvol_${b%%:*}"
+    run "LIVEnPERF 2.7 (${b%%:*}): SHOW's shift (SAVE): ALGORITHM the preset's volume, PRESETS the drums', given back leaving Show" "$OUT/lnp_showvol_${b%%:*}"
 done
 # LIVEnPERF 2.6 (Jim on the Pro): the red mark only for what was edited, FM-1 and SMK-37, ASan + UBSan
 for b in fm1: "smk:-DBOARD_SMK37=1"; do

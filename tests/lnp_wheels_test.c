@@ -1,0 +1,331 @@
+/* LIVEnPERF 2.7 (Jim 2026-12-25, UX definicion-de-controles-lnp): the wheels' logic.
+ *   1 editing a preset, its pages are one sequence (EDIT ENV LFO FX ARP SEL) by either wheel, stopping at the ends; a
+ *     button opens its group's first page
+ *   2 the drums: GROOVE GRID KIT DRUM, then their pages of FX, and back
+ *   3 GLO: the two wheels its pages, the fourth nothing
+ *   4 SHOW: the banks' wheel says the bank, then changes it; the presets' wheel the preset; the fourth the tempo; SAVE
+ *     the shift for one action (the drums' and the preset's volume), over by itself
+ *   5 the fourth wheel off STAGE: the intensity of what is seen, its first detent only shown
+ *   6 a knob turned with SAVE down: no save
+ * The FM-1's roles: EN_PRESET the banks' wheel (K2), EN_SELECT the presets' (K3), EN_ALGO the fourth (K4).
+ *   cc -O1 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -Itests -o lnp_wheels_test tests/lnp_wheels_test.c -lm */
+#define LNP_ATUN 1
+#define LNP_VIEW 1
+#define LNP_NO_CALIB 1
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+#include <sys/wait.h>
+#include "editor_host.c"
+#define K2 EN_PRESET
+#define K3 EN_SELECT
+#define K4 EN_ALGO
+static int fails;
+#define CHECK(c, ...) do { if (!(c)) { fails++; printf("FAIL: "); printf(__VA_ARGS__); printf("\n"); } } while (0)
+#define FORK(...) do { int st_ = 0; pid_t p_; fflush(stdout); if (!(p_ = fork())) { __VA_ARGS__; fflush(stdout); \
+                       _exit(fails ? 1 : 0); } waitpid(p_, &st_, 0); fails += st_ != 0; } while (0)
+#if BOARD_SMK37                                         /* (the SMK-37's panel: K2, K3, K4 the same roles) */
+static void frames(uint32_t n) { while (n--) { ui_frame(); lnp_smk_poll(); lnp_poll(); } }
+static void down(uint32_t b) { fm1_in.buttons |= 1u << panel.btn[b]; fm1_in.pressed |= 1u << panel.btn[b]; fm1_press_ms = fm1_ms; }
+static void up(uint32_t b) { fm1_in.buttons &= ~(1u << panel.btn[b]); fm1_in.released |= 1u << panel.btn[b]; }
+#define ENC_ADD(e, s) (fm1_in.enc_steps[panel.enc[e]] = (int16_t)(fm1_in.enc_steps[panel.enc[e]] + (s)))
+#else
+static void frames(uint32_t n) { while (n--) { ui_frame(); lnp_poll(); } }
+static void down(uint32_t b) { uint32_t i = panel.btn[b]; fm1_in.buttons |= 1u << i, edges_btn |= 1u << i; }
+static void up(uint32_t b) { fm1_in.buttons &= ~(1u << panel.btn[b]); }
+#define ENC_ADD(e, s) (encs[panel.enc[e]] += (s))
+#endif
+static void press(uint32_t b) { down(b); frames(3); up(b); frames(3); }
+static void knob(uint32_t e, int32_t s) { ENC_ADD(e, s); frames(3); fm1_ms += 500; frames(1); }
+static void rest(uint32_t ms) { fm1_ms += ms; frames(2); }
+static int diff(const track_t *a, const track_t *b)
+{
+    int c = 0;
+    uint32_t i;
+    for (i = 0; i < sizeof a->p / sizeof a->p[0]; i++)
+        c += a->p[i] != b->p[i];
+    return c;
+}
+static void boot(void)
+{
+    harness_init(); frames(10); lnp_put(1, 1); lnp_put(2, 1);
+    lnp_set.slot[lnp_set.n++] = 1; lnp_set.slot[lnp_set.n++] = 2; lnp_set_touch(); lnp_set_save(); frames(5);
+    lnp_stage = 1; ui.force = 1; frames(5); ui.msg_t = 0; lnp_gd = 0; lnp_step(1); frames(10); ui.msg_t = 0;
+}
+static int seq_at(uint32_t fam)
+{
+    static const uint8_t F[6] = {FAM_EDIT, FAM_ENV, FAM_LFO, FAM_FX, FAM_ARP, FAM_SCL};
+    int i;
+    for (i = 0; i < 6; i++)
+        if (F[i] == fam)
+            return i;
+    return -1;
+}
+static void t_sequence(uint32_t wheel, const char *nm)
+{
+    uint8_t seen[256] = {0};
+    uint32_t i, n = 0, want = 0, first, fams = 0;
+    int at = 0;
+    press(B_EDIT);
+    frames(300);
+    first = ui.page;
+    for (i = 0; i < NELEM(PAGES); i++)
+        want += seq_at(PAGES[i].fam) >= 0 && PAGES[i].scope != SC_SONG && PAGES[i].scope != SC_DRUM &&
+                PAGES[i].scope != SC_STEP && page_shown(&PAGES[i]);
+    for (i = 0; i < 80u; i++) {
+        uint32_t p = ui.page;
+        int a = seq_at(cur_page()->fam);
+        CHECK(a >= at, "%s: page '%s' after a later group's", nm, cur_page()->title);
+        CHECK(!seen[p], "%s: page '%s' twice", nm, cur_page()->title);
+        at = a, seen[p] = 1, n++, fams |= 1u << a;
+        knob(wheel, 1);
+        if (ui.page == p)
+            break;
+    }
+    CHECK(n == want && fams == 0x3Fu, "%s: %u pages walked of %u, groups %#x", nm, n, want, fams);
+    CHECK(cur_page()->fam == FAM_SCL, "%s: the last page is '%s'", nm, cur_page()->title);
+    for (i = 0; i < 80u; i++)
+        knob(wheel, -1);
+    CHECK(ui.page == first, "%s: back, not on the first page", nm);
+    knob(wheel, -1);
+    CHECK(ui.page == first && !lnp_stage, "%s: it does not stop at the first page", nm);
+}
+static void t_buttons(void)
+{
+    static const uint8_t B[6] = {B_EDIT, B_ENV, B_LFO, B_FX, B_ARP, B_SCL};
+    uint32_t f, p0;
+    for (f = 0; f < 6u; f++) {
+        press(B[f]);
+        frames(20);
+        p0 = ui.page;
+        knob(K2, 1);
+        press(B_HOME);
+        frames(20);
+        press(B[f]);
+        frames(20);
+        CHECK(ui.page == p0, "button %u: not its group's first page", f);
+    }
+}
+static void t_drums(uint32_t wheel, const char *nm)
+{
+    uint32_t i, fx = 0, p;
+    press(B_SEQ);
+    frames(300);
+    CHECK(cur_page()->graph == GR_LGRV, "%s: SEQ not on GROOVE", nm);
+    for (i = 1; i <= 3u; i++) {
+        knob(wheel, 1);
+        CHECK(on_drum_page() && lnp_drum_sib_at() == i, "%s: the drums' page %u", nm, i);
+    }
+    for (i = 0; i < 12u; i++) {
+        p = ui.page;
+        knob(wheel, 1);
+        if (ui.page == p && !on_drum_page())
+            break;
+        CHECK(!on_drum_page() && cur_page()->fam == FAM_FX && is_drum(TSEL) && page_for_drum(cur_page()),
+              "%s: after DRUM, '%s' (drums %d)", nm, cur_page()->title, is_drum(TSEL));
+        fx++;
+    }
+    CHECK(fx >= 4u, "%s: %u of the drums' pages of FX", nm, fx);
+    for (i = 0; i < fx; i++)
+        knob(wheel, -1);
+    CHECK(on_drum_page() && lnp_drum_sib_at() == 3u, "%s: back from the drums' FX, not on DRUM", nm);
+    for (i = 0; i < 6u; i++)
+        knob(wheel, -1);
+    CHECK(cur_page()->graph == GR_LGRV && !on_drum_page(), "%s: back, not on GROOVE", nm);
+}
+static void t_glo(void)
+{
+    int16_t g[sizeof song.g / sizeof song.g[0]];
+    uint32_t p;
+    press(B_GLO);
+    frames(300);
+    p = ui.page;
+    memcpy(g, song.g, sizeof g);
+    knob(K4, 1), knob(K4, 2), knob(K4, -1);
+    CHECK(ui.page == p && !memcmp(g, song.g, sizeof g), "GLO: the fourth wheel did something");
+    knob(K2, 1);
+    CHECK(ui.page != p && cur_page()->fam == FAM_GLO, "GLO: the banks' wheel not its pages");
+    p = ui.page;
+    knob(K3, 1);
+    CHECK(ui.page != p && cur_page()->fam == FAM_GLO, "GLO: the presets' wheel not its pages");
+}
+static int32_t vol(uint32_t dr) { int32_t sv; return lnp_vol_get(dr, &sv); }
+static void t_show(void)
+{
+    uint32_t b0, pl;
+    int32_t d0, v0;
+    int16_t bpm;
+    lnp_show = 1;
+    frames(5);
+    ui.msg_t = 0;
+    b0 = lnp_cur;
+    knob(K2, 1);
+    CHECK(lnp_cur == b0 && ui.msg_t && !strncmp(ui.msg, "BANK ", 5), "SHOW: the bank's first detent: '%s'", ui.msg);
+    knob(K2, 1);
+    frames(30);
+    CHECK(lnp_cur != b0, "SHOW: the bank's second detent did not change it");
+    pl = lnp_place;
+    knob(K3, 1);
+    CHECK(lnp_place != pl, "SHOW: the presets' wheel");
+    bpm = song.g[G_BPM];
+    knob(K4, 1);
+    CHECK(song.g[G_BPM] == bpm + 1, "SHOW: the fourth wheel is not the tempo");
+    bpm = song.g[G_BPM], d0 = vol(1), v0 = vol(0), pl = lnp_place;
+    ui.msg_t = 0;
+    press(B_SAVE);
+    CHECK(lnp_shf_on() && ui.msg_t && !strncmp(ui.msg, "DRUMS ", 6), "SHOW: SAVE, the shift: '%s'", ui.msg);
+    knob(K3, 2);
+    CHECK(vol(1) > d0 && vol(0) == v0 && lnp_place == pl, "SHOW, shift: K3 is not the drums' volume");
+    knob(K4, -2);
+    CHECK(vol(0) < v0 && song.g[G_BPM] == bpm, "SHOW, shift: K4 is not the preset's volume");
+    CHECK(lnp_shf_on(), "SHOW, shift: over while turning");
+    rest(2100);
+    CHECK(!lnp_shf_on(), "SHOW, shift: on 2 s after the last detent");
+    knob(K4, 1);
+    CHECK(song.g[G_BPM] == bpm, "SHOW: just after the shift K4's first detent moved the tempo");
+    knob(K4, 1);
+    CHECK(song.g[G_BPM] == bpm + 1, "SHOW: K4's second detent");
+    press(B_SAVE);
+    rest(2500);
+    CHECK(lnp_shf_on(), "SHOW, shift: over before 3 s");
+    rest(700);
+    CHECK(!lnp_shf_on(), "SHOW, shift: on after 3 s with nothing turned");
+    press(B_SAVE);
+    knob(EN_K1, 1);
+    CHECK(!lnp_shf_on(), "SHOW, shift: on after another knob");
+    press(B_SAVE);
+    press(B_SAVE);
+    CHECK(!lnp_shf_on(), "SHOW, shift: SAVE again does not end it");
+    d0 = vol(1);
+    down(B_SAVE);
+    frames(3);
+    rest(3500);
+    knob(K3, 1);
+    CHECK(vol(1) > d0, "SHOW: SAVE held and K3 turned is not the drums' volume");
+    up(B_SAVE);
+    frames(3);
+    CHECK(d0 >= 0, "SHOW: no volume");
+    lnp_show_exit();
+    frames(5);
+    CHECK(!lnp_shf_on(), "the shift out of Show");
+}
+static void k4_one(const char *nm, uint32_t id, int32_t dir)   /* on the page shown: the first detent, then the next */
+{
+    track_t a = *TSEL;
+    int16_t g = song.g[G_DRLVL];
+    ui.msg_t = 0;
+    rest(2500);
+    knob(K4, dir);
+    CHECK(!diff(&a, TSEL) && song.g[G_DRLVL] == g, "K4 on %s: the first detent moved something", nm);
+    CHECK(ui.msg_t, "K4 on %s: the first detent says nothing", nm);
+    knob(K4, dir);
+    if (id == LNP_K4_DRUMS)
+        CHECK(song.g[G_DRLVL] == g + dir, "K4 on %s: not the drums' volume", nm);
+    else
+        CHECK(diff(&a, TSEL) == 1 && TSEL->p[id] == a.p[id] + dir, "K4 on %s: value %u %d -> %d, %d changed", nm,
+              (unsigned)id, a.p[id], TSEL->p[id], diff(&a, TSEL));
+}
+static void goto_page(uint32_t btn, const char *title)
+{
+    uint32_t i;
+    press(btn);
+    for (i = 0; i < 12u && strcmp(cur_page()->title, title); i++)
+        knob(K2, 1);
+    CHECK(!strcmp(cur_page()->title, title), "no page '%s'", title);
+}
+static void t_k4(void)
+{
+    uint32_t e, i;
+    TSEL->p[P_LEVEL] = 90, TSEL->p[P_ED_FLT] = 10, TSEL->p[P_SLDEPTH] = 60, TSEL->p[P_IMIX] = 60;
+    goto_page(B_ENV, "ENV"), k4_one("ENV", P_LEVEL, 1);
+    goto_page(B_ENV, "ENV DEST"), k4_one("ENV DEST", P_ED_FLT, -1);
+    goto_page(B_LFO, "LFO"), k4_one("LFO, no target", P_LD_PIT, 1);
+    press(B_HOME);
+    TSEL->p[P_LD_PIT] = 3, TSEL->p[P_LD_FLT] = -20;
+    goto_page(B_LFO, "LFO DEST"), k4_one("LFO DEST, the filter's the highest", P_LD_FLT, 1);
+    goto_page(B_FX, "FX"), k4_one("FX SENDS", P_LEVEL, -1);
+    goto_page(B_FX, "SLICER"), k4_one("SLICER", P_SLDEPTH, 1);
+    goto_page(B_FX, "INSERT"), k4_one("INSERT", P_IMIX, 1);
+    goto_page(B_FX, "DLY"), k4_one("DELAY", P_DLY, 1);
+    goto_page(B_FX, "REV/CHO"), k4_one("REVERB", P_REV, 1);
+    goto_page(B_SCL, "SEL"), k4_one("SEL", P_LEVEL, 1);
+    goto_page(B_EDIT, "VINTAGE"), k4_one("VINTAGE", P_VINT, 1);
+    press(B_SEQ), frames(300), k4_one("GROOVE", LNP_K4_DRUMS, 1);
+    knob(K2, 2), k4_one("KIT", LNP_K4_DRUMS, -1);
+    press(B_HOME), frames(20);
+    for (i = 0; i < NELEM(LNP_K4_ROW); i++) {            /* the table: a value its engine has, on a row it has */
+        const uint8_t *r = LNP_K4_ROW[i];
+        e = r[0];
+        CHECK(e < NENGINES && !ENG_HIDDEN(e), "the table's line %u: engine %u", i, e);
+        TSEL->eng_req = (uint8_t)e;
+        CHECK(r[2] == LNP_K4_LFO || lnp_k4_has(r[2]), "the table's line %u: %s has no value %u", i, ENGINES[e]->name, r[2]);
+        CHECK(ENGINES[e]->panel ? r[1] * 4u < ENGINES[e]->panel->n : r[1] < 2u, "the table's line %u: %s has no row %u", i,
+              ENGINES[e]->name, r[1]);
+    }
+}
+static void t_k4_row(void)                               /* the first sound's engine, its first row of EDIT */
+{
+    uint32_t e = TSEL->eng_req % NENGINES, i, id = P_LEVEL;
+    press(B_EDIT);
+    frames(300);
+    for (i = 0; i < NELEM(LNP_K4_ROW); i++)
+        if (LNP_K4_ROW[i][0] == e && !LNP_K4_ROW[i][1])
+            id = LNP_K4_ROW[i][2];
+    CHECK(lnp_panel_row(cur_page()) == 0, "EDIT: not on the first row");
+    if (id != LNP_K4_LFO)
+        k4_one("EDIT's first row", id, id == P_LEVEL ? -1 : 1);
+}
+static void t_save(void)
+{
+    char said[48] = "";
+    uint32_t t;
+    int16_t bpm = song.g[G_BPM];
+    track_t a;
+    press(B_EDIT), frames(20), knob(EN_K1, 2), press(B_HOME), frames(20);
+    CHECK(lnp_stage, "not on STAGE");
+    a = *TSEL;
+    ui.msg_t = 0;
+    down(B_SAVE);
+    frames(3);
+    for (t = 0; t < 1500u; t += 50u) {
+        fm1_ms += 50u;
+        if (t == 300u)
+            ENC_ADD(K4, 1);
+        frames(1);
+        if (ui.msg_t)
+            strcpy(said, ui.msg);
+    }
+    up(B_SAVE);
+    frames(3);
+    CHECK(!strcmp(said, "SAVE CANCELLED"), "SAVE held and a knob turned: '%s'", said);
+    CHECK(song.g[G_BPM] == bpm && !diff(&a, TSEL), "SAVE held: the knob turned moved something");
+    said[0] = 0, ui.msg_t = 0;
+    down(B_SAVE);
+    frames(3);
+    for (t = 0; t < 1500u; t += 50u) {
+        fm1_ms += 50u;
+        frames(1);
+        if (ui.msg_t)
+            strcpy(said, ui.msg);
+    }
+    up(B_SAVE);
+    frames(3);
+    CHECK(strcmp(said, "SAVE CANCELLED") && said[0], "SAVE held alone: '%s'", said);
+}
+int main(void)
+{
+    boot();
+    FORK(t_sequence(K2, "the banks' wheel"));
+    FORK(t_sequence(K3, "the presets' wheel"));
+    FORK(t_buttons());
+    FORK(t_drums(K2, "the banks' wheel"));
+    FORK(t_drums(K3, "the presets' wheel"));
+    FORK(t_glo());
+    FORK(t_show());
+    FORK(t_k4());
+    FORK(t_k4_row());
+    FORK(t_save());
+    printf("the wheels: %s\n", fails ? "FAILED" : "ok");
+    return fails != 0;
+}

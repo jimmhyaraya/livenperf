@@ -145,6 +145,10 @@ UI_SMALL static int lnp_drum_sib(int32_t s)      /* SELECT on GROOVES or a drums
         return 0;
     if (lnp_kit_page(s))                                 /* (2.5: in a user's kit, its own pages) */
         return 1;
+    if (i == 3u && s > 0) {                              /* (2.7, Jim 12-25, UX: one sequence, no page hidden: after DRUM */
+        open_family(FAM_FX);                             /* the drums' pages of FX, as FX pressed there; lnp_edit_step) */
+        return 1;
+    }
     if (!LNP_DGRID && j == 1)                            /* (no GRID: GROOVE <-> KIT) */
         j += s > 0 ? 1 : -1;
     lnp_drum_go(i, (uint32_t)j);
@@ -155,6 +159,66 @@ UI_SMALL static int lnp_drum_sib(int32_t s)      /* SELECT on GROOVES or a drums
 UI_SMALL static int lnp_page_walk(int32_t s)
 {
     return lnp_lists_wheel(EN_SELECT, s) || lnp_page_step(s);
+}
+/* (2.7, Jim 2026-12-25, UX definicion-de-controles 4) editing a preset, its pages are one sequence, EDIT ENV LFO FX ARP
+ * SEL, a page a detent, stopping at the ends: no page is reached by its button only. The drums': GROOVE GRID KIT DRUM
+ * (lnp_drum_sib), then their pages of FX (lnp_drum_fx). A button is a shortcut to its group's first page */
+static const uint8_t LNP_SEQF[6] = {FAM_EDIT, FAM_ENV, FAM_LFO, FAM_FX, FAM_ARP, FAM_SCL};
+UI_SMALL static int lnp_seq_fam(uint32_t fam)
+{
+    uint32_t i;
+    for (i = 0; i < 6u; i++)
+        if (LNP_SEQF[i] == fam)
+            return 1;
+    return 0;
+}
+UI_SMALL static int lnp_drum_fx(void)                    /* a page of FX opened from the drums' pages: the drums' */
+{
+    return !LNP_SEQ_UI && !lnp_stage && !ui.home && !ui.menu && lnp_pdr && is_drum(TSEL) && cur_page()->fam == FAM_FX;
+}
+UI_SMALL static uint32_t lnp_edit_pages(uint8_t *idx, uint32_t max, int32_t *cur)
+{
+    uint32_t i, f, n = 0, dr = (uint32_t)lnp_drum_fx();
+    *cur = -1;
+    for (f = dr ? 3u : 0u; f < (dr ? 4u : 6u); f++)
+        for (i = 0; i < NPAGES && n < max; i++) {
+            const page_t *p = &PAGES[i];
+            if (p->fam != LNP_SEQF[f] || p->scope == SC_SONG || p->scope == SC_DRUM || p->scope == SC_STEP ||
+                !page_shown(p) || (dr && !page_for_drum(p)))
+                continue;
+            if (i == ui.page)
+                *cur = (int32_t)n;
+            idx[n++] = (uint8_t)i;
+        }
+    return n;
+}
+UI_SMALL static int lnp_edit_step(int32_t s)
+{
+    uint8_t idx[48];
+    int32_t cur, to;
+    uint32_t n = lnp_edit_pages(idx, sizeof idx, &cur), f0 = cur_page()->fam;
+    if (cur < 0)
+        return 0;
+    to = cur + s;
+    if (to < 0 && lnp_drum_fx()) {                       /* the drums' first page of FX: back on DRUM, where HOME goes kept */
+        uint8_t r = lnp_pdr_r[0], fs = lnp_pdr_r[1];
+        lnp_pdr = 0;
+        lnp_fx_back = 0;
+        lnp_drums_open(3);
+        lnp_ret = r, lnp_from_stg = fs;
+        ui.msg_t = 0;
+        ui.force = 1;
+        return 1;
+    }
+    to = clamp(to, 0, (int32_t)n - 1);
+    if (to == cur)
+        return 1;
+    ui.page = idx[to];
+    if (PAGES[ui.page].fam != f0)
+        lnp_fx_back = 0;                                 /* (walked out of FX: HOME as from the page reached) */
+    ui.fam_last[PAGES[ui.page].fam] = ui.page;
+    page_entered();
+    return 1;
 }
 /* page_step: a step within a level of the SAVE pages; TRACKS is MIX, the song's level's last page, after NAME */
 UI_SMALL static int lnp_page_step(int32_t s)
@@ -167,6 +231,8 @@ UI_SMALL static int lnp_page_step(int32_t s)
         return 0;                                  /* (LIVEnPERF: on STAGE, SELECT is the tempo) */
     if (!trk && pg->graph == GR_LGRV)
         return lnp_drum_sib(s);                    /* (2.0: GROOVE, GRID, KIT, DRUM siblings) */
+    if (!trk && !LNP_SEQ_UI && !ui.menu && lnp_seq_fam(fam) && pg->scope != SC_STEP)
+        return lnp_edit_step(s);                   /* (2.7: a preset's pages, one sequence) */
     if (trk)                                       /* LIVEnPERF: TRACKS is MIX, a page of the song's level, after NAME */
         fam = FAM_SAVE;
     lv = trk ? 2u : lnp_level(pg);
@@ -705,6 +771,11 @@ UI_SMALL static void lnp_foot_title(const page_t *pg, char *ti, uint32_t *k, uin
     if (on_drum_page() || (!ui.home && pg->graph == GR_LGRV)) {   /* (2.0, UX: the drums' four pages, siblings) */
         i = lnp_drum_sib_at();
         str_cpy(ti, LNP_DRUM_SIB[i], 10), *k = i + (LNP_DGRID || !i ? 1u : 0u), *n = LNP_DGRID ? 4u : 3u;
+    }
+    if (lnp_drum_fx()) {                               /* (2.7: the drums' pages of FX, counted alone) */
+        uint8_t idx[16];
+        int32_t c;
+        *n = lnp_edit_pages(idx, sizeof idx, &c), *k = (uint32_t)(c < 0 ? 0 : c) + 1u;
     }
     if ((i = (uint32_t)lnp_kin()) != 0u)               /* (2.5: a user's kit, its pages) */
         str_cpy(ti, i == 1u ? "SOUND" : i == 2u ? "MORE" : "NAME", 10), *k = i == 2u ? 2u : 1u, *n = i == 3u ? 0u : 2u;   /* (NAME: alone, no "1/1") */
@@ -1519,6 +1590,184 @@ UI_SMALL static int lnp_on_oct(uint32_t b)          /* recording PAT: OCT- a res
         ui_message("PAT FULL: UNDO / CLEAR");
     return 1;
 }
+/* (2.7, Jim 2026-12-25, UX definicion-de-controles 3 and k4-intensidad-por-pantalla) the fourth wheel (ALGORITHM, K4)
+ * off STAGE: the intensity of what is seen, though that value has its knob. A level of its own: that one; the
+ * oscillators' mix; how far the envelope moves the filter; an LFO page or row: the depth of its highest target, picked
+ * when the page is entered (none: the pitch's); DELAY and REVERB: this preset's send; the drums' pages: the drums' volume;
+ * nothing clear: the preset's volume. Its first detent only says what it turns and its value. Nothing in GLO, on the
+ * banks' lists, BANK and NAME: no sound is seen there */
+#define LNP_K4_LFO 0xFEu
+static void lnp_drlink(void);                           /* (lnp_parts.c) */
+static int lnp_on_lists(void);                           /* (lnp_stage.c) */
+static uint8_t lnp_act_run;                              /* (lnp_song.c) */
+#define LNP_K4_DRUMS 0xFDu
+#define LNP_K4_NONE 0xFFu
+static const uint8_t LNP_K4_ROW[][3] = {                /* an engine's row of EDIT (the engine, the row): its value */
+    {0, 0, P_E0 + 2},   /* ANALOG row 1: MIX */
+    {0, 1, P_ED_FLT},   /* ANALOG row 2: FLT */
+    {2, 0, LNP_K4_LFO},   /* J-CZ1 row 1: Destino del LFO que esté más alto */
+    {2, 1, P_E0 + 3},   /* J-CZ1 row 2: ENV */
+    {2, 2, P_E0 + 3},   /* J-CZ1 row 3: ENV */
+    {2, 3, P_X0 + 2},   /* J-CZ1 row 4: LEVEL */
+    {4, 1, P_ED_FLT},   /* SAMPLE row 2: FLT */
+    {7, 2, LNP_K4_LFO},   /* J-B3 row 3: Destino del LFO que esté más alto */
+    {9, 1, P_E0 + 2},   /* J-DX7 row 2: MLVL */
+    {9, 2, LNP_K4_LFO},   /* J-DX7 row 3: Destino del LFO que esté más alto */
+    {9, 3, LNP_K4_LFO},   /* J-DX7 row 4: Destino del LFO que esté más alto */
+    {12, 0, LNP_K4_LFO},   /* J-MINI row 1: Destino del LFO que esté más alto */
+    {12, 2, P_ED_FLT},   /* J-MINI row 3: FLT */
+    {12, 3, P_ED_FLT},   /* J-MINI row 4: FLT */
+    {13, 0, LNP_K4_LFO},   /* J-PRO row 1: Destino del LFO que esté más alto */
+    {13, 1, P_E0 + 3},   /* J-PRO row 2: MIXB */
+    {13, 2, P_ED_FLT},   /* J-PRO row 3: FLT */
+    {13, 3, P_ED_FLT},   /* J-PRO row 4: FLT */
+    {13, 4, P_E0 + 3},   /* J-PRO row 5: MIXB */
+    {14, 0, LNP_K4_LFO},   /* J-106 row 1: Destino del LFO que esté más alto */
+    {14, 2, P_ED_FLT},   /* J-106 row 3: FLT */
+    {14, 3, P_LEVEL},   /* J-106 row 4: LVL */
+    {15, 0, P_E0 + 3},   /* ACID row 1: ENVM */
+    {15, 1, P_E0 + 5},   /* ACID row 2: ACC */
+    {16, 1, P_E0 + 5},   /* STRINGS row 2: ENS */
+    {17, 1, P_E0 + 4},   /* TINE row 2: TREM */
+    {22, 0, P_E0 + 1},   /* SUPERSAW row 1: MIX */
+    {22, 1, P_ED_FLT},   /* SUPERSAW row 2: FLT */
+    {23, 0, P_E0 + 1},   /* LA row 1: ALVL */
+    {23, 1, P_ED_FLT},   /* LA row 2: FLT */
+    {24, 1, P_E0 + 4},   /* REED row 2: BELW */
+    {25, 0, LNP_K4_LFO},   /* J-C80 row 1: Destino del LFO que esté más alto */
+    {25, 1, LNP_K4_LFO},   /* J-C80 row 2: Destino del LFO que esté más alto */
+    {25, 2, P_ED_FLT},   /* J-C80 row 3: FLT */
+    {25, 3, P_ED_FLT},   /* J-C80 row 4: FLT */
+    {25, 4, P_E0 + 0},   /* J-C80 row 5: BAL */
+    {25, 5, P_X0 + 3},   /* J-C80 row 6: RING */
+    {25, 6, P_E0 + 0},   /* J-C80 row 7: BAL */
+    {27, 0, LNP_K4_LFO},   /* J-8 row 1: Destino del LFO que esté más alto */
+    {27, 1, P_E0 + 3},   /* J-8 row 2: MIX */
+    {27, 2, P_E0 + 2},   /* J-8 row 3: ENV */
+    {27, 3, P_E0 + 2},   /* J-8 row 4: ENV */
+    {27, 4, LNP_K4_LFO},   /* J-8 row 5: Destino del LFO que esté más alto */
+    {27, 5, P_E0 + 3},   /* J-8 row 6: MIX */
+    {27, 6, P_E0 + 2},   /* J-8 row 7: ENV */
+    {28, 0, LNP_K4_LFO},   /* J-OBX row 1: Destino del LFO que esté más alto */
+    {28, 1, P_E0 + 3},   /* J-OBX row 2: MIX */
+    {28, 2, P_E0 + 2},   /* J-OBX row 3: ENV */
+    {28, 3, P_E0 + 2},   /* J-OBX row 4: ENV */
+    {28, 4, P_X0 + 3},   /* J-OBX row 5: NOIS */
+    {28, 5, P_E0 + 3},   /* J-OBX row 6: MIX */
+    {28, 6, P_E0 + 2},   /* J-OBX row 7: ENV */
+    {29, 2, LNP_K4_LFO},   /* J-FISA row 3: Destino del LFO que esté más alto */
+};
+UI_SMALL static uint32_t lnp_k4_has(uint32_t id)         /* the selected preset's engine has value id */
+{
+    const param_desc_t *d = track_desc(TSEL, id);
+    return d && d->label && d->label[0] != '-' && d->max != d->min;
+}
+UI_SMALL static uint32_t lnp_k4_lfo(void)
+{
+    static uint8_t at, id;                               /* the page (+ 1) it was picked on, and for whom */
+    static uint8_t who;
+    uint32_t k, best = P_LD_PIT;
+    int32_t top = 0;
+    if (at == ui.page + 1u && who == (uint8_t)(song.sel * 32u + TSEL->eng_req % NENGINES))
+        return id;
+    for (k = 0; k < 4u; k++) {
+        int32_t v = TSEL->p[P_LD_PIT + k];
+        v = v < 0 ? -v : v;
+        if (lnp_k4_has(P_LD_PIT + k) && v > top)
+            top = v, best = P_LD_PIT + k;
+    }
+    at = (uint8_t)(ui.page + 1u), who = (uint8_t)(song.sel * 32u + TSEL->eng_req % NENGINES);
+    return id = (uint8_t)best;
+}
+UI_SMALL static uint32_t lnp_k4_target(void)             /* a value of the selected preset, LNP_K4_DRUMS, LNP_K4_NONE */
+{
+    const page_t *pg = cur_page();
+    uint32_t id = pg->id[0], i, e = TSEL->eng_req % NENGINES;
+    if (on_drum_page() || pg->graph == GR_LGRV || pg->graph == GR_LSCN2)
+        return LNP_K4_DRUMS;                             /* (GROOVE GRID KIT DRUM, the bank's DRUMS) */
+    if (ui.home || ui.menu || !lnp_seq_fam(pg->fam) || pg->scope == SC_STEP)
+        return LNP_K4_NONE;
+    if (pg->graph == GR_SLCR)
+        return P_SLDEPTH;
+    if (pg->graph == GR_INS)
+        return P_IMIX;
+    if (is_drum(TSEL))
+        return LNP_K4_DRUMS;                             /* (the drums' TONE, and the bank's DELAY and REVERB from it) */
+    if (pg->scope == SC_GLOBAL && (id == G_DTIME || id == G_RSIZE))
+        return id == G_DTIME ? P_DLY : P_REV;
+    if (pg->fam == FAM_LFO)
+        id = LNP_K4_LFO;
+    else if (id == P_X8 || id == P_ED_FLT || id == P_FTYPE)
+        id = P_ED_FLT;
+    else if (id == P_VINT)
+        return P_VINT;
+    else if (lnp_panel_row(pg) >= 0) {
+        id = P_LEVEL;
+        for (i = 0; i < NELEM(LNP_K4_ROW); i++)
+            if (LNP_K4_ROW[i][0] == e && LNP_K4_ROW[i][1] == (uint32_t)lnp_panel_row(pg))
+                id = LNP_K4_ROW[i][2];
+    } else
+        id = P_LEVEL;
+    if (id == LNP_K4_LFO)
+        id = lnp_k4_lfo();
+    return lnp_k4_has(id) ? id : P_LEVEL;
+}
+UI_SMALL static void lnp_k4_turn(int32_t s)
+{
+    static uint32_t t0;
+    static uint16_t was;
+    char b[24], val[12];
+    const char *un = "", *pre = "";
+    uint32_t id = lnp_k4_target(), look;
+    if (id == LNP_K4_NONE) {
+        const page_t *pg = cur_page();                   /* the chosen preset's volume where a list shows it: BANK PRESETS' */
+        uint32_t k = ui.menu ? 0u : ui.home || pg->scope == SC_TRK ? 2u : lnp_on_lists() && pg->graph == GR_LSND ? 3u : 0u;
+        if (k) {                                         /* LEVEL (KNOB 3), MIX's (KNOB 2): that knob's steps */
+            fm1_irq_off();
+            lnp_rmt_steps(EN_K1 + k - 1u, s);
+            fm1_irq_on();
+        }
+        return;
+    }
+    look = was != (uint16_t)(id | (uint32_t)ui.page << 8) || fm1_ms - t0 >= 2000u;   /* (the first detent: shown only) */
+    was = (uint16_t)(id | (uint32_t)ui.page << 8), t0 = fm1_ms;
+    if (id == LNP_K4_DRUMS) {
+        if (!look && !lnp_act_run) {
+            song.g[G_DRLVL] = TDRUM->p[P_LEVEL] = (int16_t)clamp(song.g[G_DRLVL] + accel(EN_ALGO, s, 127), 0, 127);
+            lnp_drlink();
+        }
+        str_cpy(b, "DRUMS VOL ", sizeof b);
+        fmt_int(b + str_len(b), song.g[G_DRLVL] * 100 / 127);
+    } else {
+        page_t pg = *cur_page();                         /* (page_desc: a value that follows another, engine_t.fltv) */
+        const param_desc_t *d;
+        int16_t *vp;
+        pg.scope = SC_TRACK, pg.id[0] = (uint8_t)id;
+        d = page_desc(&pg, 0, &vp);
+        if (!d || !vp)
+            return;
+        if (!look) {
+            const char *say = param_touch(TSEL, id);
+            if (say)
+                ui_message(say);
+            *vp = (int16_t)(d->fmt == F_INT && d->names && d->names[1] ? names_turn(d, *vp, s)
+                            : clamp(*vp + accel(EN_ALGO, s, d->names ? 0 : d->max - d->min), d->min, d->max));
+            ml_knob(TSEL, (uint32_t)(vp - TSEL->p));
+            if (say)
+                return;
+        }
+        param_format(d, *vp, val, &un);
+        pre = id == P_LEVEL ? "PRESET VOL" : id == P_ED_FLT ? "ENV>" : id >= P_LD_PIT && id <= P_LD_AMP ? "LFO>" : "";
+        str_cpy(b, pre, sizeof b);
+        if (id != P_LEVEL)
+            str_cpy(b + str_len(b), d->label, sizeof b - str_len(b));
+        str_cpy(b + str_len(b), " ", sizeof b - str_len(b));
+        str_cpy(b + str_len(b), val, sizeof b - str_len(b));
+        str_cpy(b + str_len(b), un, sizeof b - str_len(b));
+    }
+    ui_message(b);
+    ui.force = 1;
+}
 /* (2.0, Jim 2026-12-17: no T1 / T2 / T3) ALGORITHM: on STAGE (and Show) the tempo (SELECT the sounds, ui_input.c).
  * (2.0.1, Jim 2026-12-18: off STAGE it changed the song's sound under the page, turned by mistake while walking the
  * menus) elsewhere KNOB 1's, the blue knob (the SMK's K5): its steps handed to KNOB 1 (lnp_on_enc), the page's first
@@ -1535,29 +1784,11 @@ UI_SMALL static int lnp_on_algo(int32_t s)
     if (lnp_in_glo()) {                                /* (2.3, Jim on the Elite, UX's GLO review 5.1 A: in GLO the
                                                           * left wheels only walk its pages, as PRESETS; a global
                                                           * setting changes only by the knob under its column) */
-        lnp_page_step(s);
-        return 1;
+        return 1;                                        /* (2.7, Jim 12-25, UX: the fourth wheel nothing in GLO; its
+                                                          * pages by the two before it) */
     }
-    if (!ui.menu) {                                      /* (2.0.1, coordinator on QA AMP-01: where KNOB 1 picks the
-                                                         * song's sound or kit, nothing: SOUNDS, LAYER / PARTS, MIX, KIT) */
-        const page_t *pg = cur_page();
-        if (on_drum_page() ? lnp_drum_sib_at() == 2u
-                           : ui.home || pg->scope == SC_TRK || pg->graph == GR_LSND || pg->graph == GR_LSCN ||
-                                 pg->graph == GR_LSCNL)
-            return 1;
-        if (pg->graph == GR_LPED || pg->graph == GR_LRMT)
-            return 1;                                    /* (2.2, QA N21-13: GLO's PEDAL MAP and REMOTE MAP, lists of
-                                                          * rows as the three below: nothing either) */
-        if (!lnp_stage && !lnp_show && pg->fam == FAM_SAVE && lnp_level(pg) == 1u)
-            return 1;                                    /* (2.1, QA N21-11: the three lists, PRESETS, BANKS, BANK LIST,
-                                                          * PUT IN BANK's places and ADD's picker too: nothing. Their rows
-                                                          * have KNOB 1 and the presets' wheel; PRESETS' row is the preset
-                                                          * heard, PUT IN BANK's the place written: AMP-01's rule, and
-                                                          * 2.0.1's ALL SOUNDS, where ALGORITHM did nothing) */
-    }
-    fm1_irq_off();
-    lnp_rmt_steps(EN_K1, s);
-    fm1_irq_on();
+    lnp_k4_turn(s);                                      /* (2.7: the intensity of what is seen; 2.0.1 to 2.6.2 KNOB 1's
+                                                          * steps, the page's first value) */
     return 1;
 }
 UI_SMALL static int lnp_on_knob(uint32_t k, int32_t s)   /* on STAGE, the performance knobs (not the page under it) */

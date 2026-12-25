@@ -1,10 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* LIVEnPERF 2.7 (Jim 2026-12-23, ux/show-volumen): the volumes by knob in SHOW, and only there. The real firmware (the
  * editor's harness, the FM-1; -DBOARD_SMK37=1 the SMK-37's panel: K2, K3, K4), the factory banks:
- *   1. PRESETS (EN_SELECT, the SMK's K3): the chosen preset's level, +1 / -1 a detent, 0..127, the same preset; a layer
- *      moves the same steps
- *   2. ALGORITHM (EN_ALGO, K4): the drums' level (G_DRLVL and the drum track's), the tempo as it was; muted: still muted
- *   3. SELECT (EN_PRESET, K2) still chooses the presets; each keeps what was turned while Show is on that bank
+ * (Jim 2026-12-25, UX definicion-de-controles 2: under Show's shift, SAVE tapped; K3 the drums', K4 the preset's)
+ *   1. the shift and ALGORITHM (EN_ALGO, K4): the chosen preset's level, +1 / -1 a detent, 0..127, the same preset; a
+ *      layer moves the same steps
+ *   2. the shift and PRESETS (EN_SELECT, K3): the drums' level (G_DRLVL and the drum track's), the tempo as it was;
+ *      muted: still muted
+ *   3. PRESETS without the shift chooses the presets; each keeps what was turned while Show is on that bank
  *   4. Show left: every place's level, MIX's kept rows and the drums' as Show found them; another bank and back: as saved
  *   5. HOME's list open: the value changes and is said ("PRESET VOL 62", 23 letters at most)
  *   6. the screen: the bar and the saved value's mark over rows 120..174 for 1.5 s, then those rows as before and
@@ -35,6 +37,15 @@ static void bup(uint32_t b) { fm1_in.buttons &= ~(1u << panel.btn[b]); }
 static void press(uint32_t b) { bdown(b); frames(3); bup(b); frames(3); }
 static void knob_now(uint32_t e, int32_t s) { ENC_ADD(e, s); frames(3); }
 static void knob(uint32_t e, int32_t s) { knob_now(e, s); fm1_ms += 500; frames(2); }   /* (a rest: no acceleration) */
+/* (2.7, Jim 2026-12-25, UX definicion-de-controles 2) the volumes under Show's shift: SAVE tapped, then the presets' wheel
+ * (K3) the drums', the fourth (K4) the preset's; without it K3 chooses the preset, K4 the tempo, K2 the bank */
+#define SND EN_SELECT
+#define VP EN_ALGO
+#define VD EN_SELECT
+static void shift(void) { if (!lnp_shf_on()) { press(B_SAVE); ui.msg_t = 0; ui.force = 1; frames(1); } }
+static void vknob_now(uint32_t e, int32_t s) { shift(); knob_now(e, s); }
+static void vknob(uint32_t e, int32_t s) { shift(); knob(e, s); }
+static void sknob(uint32_t e, int32_t s) { if (lnp_shf_on()) { press(B_SAVE); ui.msg_t = 0; } knob(e, s); }
 static int fails;
 #define CHECK(c, ...) do { if (!(c)) { printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); \
                            fails++; } } while (0)
@@ -102,22 +113,22 @@ int main(void)
     /* 1. PRESETS: the chosen preset's level, a value a detent, 0..127; the preset stays */
     FORK(uint32_t p0; int32_t l0, d0, b0;
          show(); p0 = lnp_place, l0 = plv(), d0 = song.g[G_DRLVL], b0 = song.g[G_BPM];
-         knob(EN_SELECT, -3);
+         vknob(VP, -3);
          CHECK(plv() == l0 - 3 && lv(p0) == l0 - 3, "SHOW, PRESETS -3: the level %d, was %d", plv(), l0);
          CHECK(lnp_place == p0, "SHOW, PRESETS: the preset changed (%u, was %u)", (unsigned)lnp_place, (unsigned)p0);
-         knob(EN_SELECT, 2);
+         vknob(VP, 2);
          CHECK(plv() == l0 - 1, "SHOW, PRESETS +2: the level %d, was %d", plv(), l0 - 3);
          CHECK(song.g[G_DRLVL] == d0 && song.g[G_BPM] == b0, "SHOW, PRESETS: the drums' level or the tempo moved");
-         for (i = 0; i < 140u; i++) knob(EN_SELECT, 1);
+         for (i = 0; i < 140u; i++) vknob(VP, 1);
          CHECK(plv() == 127, "SHOW, PRESETS up: stops at 127 (%d)", plv());
-         for (i = 0; i < 140u; i++) knob(EN_SELECT, -1);
+         for (i = 0; i < 140u; i++) vknob(VP, -1);
          CHECK(plv() == 0, "SHOW, PRESETS down: stops at 0 (%d)", plv());
          CHECK(!ui.msg_t || strcmp(ui.msg, "SHOW LOCK"), "SHOW, PRESETS: SHOW LOCK"));
 
     /* 2. ALGORITHM: the drums' level; the tempo stays; muted: still muted */
     FORK(int32_t l0, d0, b0;
          show(); l0 = plv(), d0 = song.g[G_DRLVL], b0 = song.g[G_BPM];
-         knob(EN_ALGO, -4);
+         vknob(VD, -4);
          CHECK(song.g[G_DRLVL] == d0 - 4 && TDRUM->p[P_LEVEL] == d0 - 4, "SHOW, ALGORITHM -4: the drums %d / %d, were %d",
                song.g[G_DRLVL], TDRUM->p[P_LEVEL], d0);
          CHECK(song.g[G_BPM] == b0, "SHOW, ALGORITHM: the tempo %d, was %d", song.g[G_BPM], b0);
@@ -126,29 +137,29 @@ int main(void)
          CHECK(song.g[G_DRLVL] == d0 - 4 && TDRUM->p[P_LEVEL] == d0 - 4, "SHOW, ALGORITHM: the drums' level did not stay");
          press(B_SEQ);
          CHECK(lnp_drums_muted(), "SHOW, SEQ: the drums not muted");
-         knob(EN_ALGO, 2);
+         vknob(VD, 2);
          CHECK(song.g[G_DRLVL] == d0 - 2 && lnp_drums_muted(), "SHOW, the drums muted, ALGORITHM +2: %d, muted %d",
                song.g[G_DRLVL], lnp_drums_muted());
-         for (i = 0; i < 140u; i++) knob(EN_ALGO, 1);
+         for (i = 0; i < 140u; i++) vknob(VD, 1);
          CHECK(song.g[G_DRLVL] == 127, "SHOW, ALGORITHM up: stops at 127 (%d)", song.g[G_DRLVL]));
 
     /* 3. SELECT still chooses the presets; each keeps what was turned in this Show. 4. Show left: all as it found them */
     FORK(uint32_t p0, p1; int32_t a0[LNP_SNDS + 1], a1[LNP_SNDS + 1], l1; uint32_t e0, w0;
          all_lv(a0);
          show(); p0 = lnp_place; e0 = fl_erases, w0 = fl_progs;
-         knob(EN_SELECT, -5);
-         knob(EN_PRESET, 1); p1 = lnp_place;
+         vknob(VP, -5);
+         sknob(SND, 1); p1 = lnp_place;
          CHECK(p1 != p0, "SHOW, SELECT: the preset did not change");
          l1 = plv();
          CHECK(l1 == a0[p1], "SHOW, the next preset: its own level %d, saved %d", l1, a0[p1]);
-         knob(EN_SELECT, 4);
+         vknob(VP, 4);
          CHECK(plv() == clamp(l1 + 4, 0, 127) && lv(p0) == a0[p0] - 5, "SHOW: the second preset %d, the first %d (was %d)",
                plv(), lv(p0), a0[p0]);
-         knob(EN_PRESET, -1);
+         sknob(SND, -1);
          CHECK(lnp_place == p0 && plv() == a0[p0] - 5, "SHOW, back on the first preset: %d, turned to %d", plv(), a0[p0] - 5);
-         knob(EN_PRESET, 2);
+         sknob(SND, 2);
          CHECK(lv(p1) == clamp(l1 + 4, 0, 127), "SHOW, the second preset left: %d, turned to %d", lv(p1), l1 + 4);
-         knob(EN_ALGO, -6);
+         vknob(VD, -6);
          CHECK(fl_erases == e0 && fl_progs == w0, "SHOW's volumes wrote the flash");
          lnp_show_exit(); frames(5);
          all_lv(a1);
@@ -167,12 +178,12 @@ int main(void)
     FORK(uint32_t k0, p0; int32_t a0[LNP_SNDS + 1], a1[LNP_SNDS + 1];
          all_lv(a0);
          show(); k0 = lnp_cur, p0 = lnp_place;
-         knob(EN_SELECT, -7); knob(EN_ALGO, -9);
-         knob(EN_PRESET, 1); knob(EN_SELECT, -2); knob(EN_PRESET, -1);
+         vknob(VP, -7); vknob(VD, -9);
+         sknob(SND, 1); vknob(VP, -2); sknob(SND, -1);
          press(lnp_at(lnp_cur, lnp_spos) ? (BOARD_SMK37 ? B_GLO : B_EDIT) : (BOARD_SMK37 ? B_EDIT : B_GLO)); frames(5);
          CHECK(lnp_cur != k0, "SHOW: the bank did not change");
          all_lv(a1);
-         knob(EN_SELECT, -3); knob(EN_ALGO, 3);
+         vknob(VP, -3); vknob(VD, 3);
          CHECK(plv() == a1[lnp_place] - 3 && song.g[G_DRLVL] == clamp(a1[LNP_SNDS] + 3, 0, 127),
                "SHOW, the next bank: the preset %d (was %d), the drums %d (were %d)", plv(), a1[lnp_place], song.g[G_DRLVL],
                a1[LNP_SNDS]);
@@ -180,7 +191,7 @@ int main(void)
          all_lv(a1);
          for (i = 0; i <= LNP_SNDS; i++)
              CHECK(a1[i] == a0[i], "SHOW, the bank loaded again: place %u's level %d, saved %d", (unsigned)i, a1[i], a0[i]);
-         knob(EN_SELECT, -1);
+         vknob(VP, -1);
          lnp_show_exit(); frames(5);
          all_lv(a1);
          for (i = 0; i <= LNP_SNDS; i++)
@@ -196,21 +207,21 @@ int main(void)
          CHECK(ta < NPART && tb < NPART && ta != tb, "the layer's players: %u %u", (unsigned)ta, (unsigned)tb);
          if (ta < NPART && tb < NPART) {
              la = trk[ta].p[P_LEVEL], lb = trk[tb].p[P_LEVEL];
-             knob(EN_SELECT, -6);
+             vknob(VP, -6);
              CHECK(trk[ta].p[P_LEVEL] == la - 6 && trk[tb].p[P_LEVEL] == lb - 6, "SHOW, a layer, PRESETS -6: %d and %d, were %d and %d",
                    trk[ta].p[P_LEVEL], trk[tb].p[P_LEVEL], la, lb);
-             knob(EN_SELECT, 2);
+             vknob(VP, 2);
              CHECK(trk[ta].p[P_LEVEL] == la - 4 && trk[tb].p[P_LEVEL] == lb - 4, "SHOW, a layer, PRESETS +2: %d and %d",
                    trk[ta].p[P_LEVEL], trk[tb].p[P_LEVEL]);
              {   /* (UX) one of the two at the top: both stop, their difference kept */
                  int32_t i, df = trk[ta].p[P_LEVEL] - trk[tb].p[P_LEVEL], top;
                  for (i = 0; i < 40; i++)
-                     knob(EN_SELECT, 8);
+                     vknob(VP, 8);
                  top = trk[ta].p[P_LEVEL] > trk[tb].p[P_LEVEL] ? trk[ta].p[P_LEVEL] : trk[tb].p[P_LEVEL];
                  CHECK(top == 127 && trk[ta].p[P_LEVEL] - trk[tb].p[P_LEVEL] == df, "SHOW, a layer at the top: %d and %d, their difference %d",
                        trk[ta].p[P_LEVEL], trk[tb].p[P_LEVEL], df);
                  for (i = 0; i < 40; i++)
-                     knob(EN_SELECT, -8);
+                     vknob(VP, -8);
                  CHECK((trk[ta].p[P_LEVEL] == 0 || trk[tb].p[P_LEVEL] == 0) && trk[ta].p[P_LEVEL] - trk[tb].p[P_LEVEL] == df,
                        "SHOW, a layer at the bottom: %d and %d, their difference %d", trk[ta].p[P_LEVEL], trk[tb].p[P_LEVEL], df);
              }
@@ -225,12 +236,12 @@ int main(void)
          press(B_HOME); frames(3);
          CHECK(lnp_show_list, "SHOW, HOME: no list");
          ui.msg_t = 0;
-         knob_now(EN_SELECT, -2);
+         vknob_now(VP, -2);
          snprintf(m, sizeof m, "PRESET VOL %d", (int)((l0 - 2) * 100 / 127));
          CHECK(plv() == l0 - 2 && ui.msg_t && !strcmp(ui.msg, m), "SHOW's list, PRESETS -2: %d, said '%s', not '%s'", plv(),
                ui.msg_t ? ui.msg : "", m);
          fm1_ms += 500; frames(2); ui.msg_t = 0;
-         knob_now(EN_ALGO, -3);
+         vknob_now(VD, -3);
          snprintf(m, sizeof m, "DRUMS VOL %d", (int)((d0 - 3) * 100 / 127));
          CHECK(song.g[G_DRLVL] == d0 - 3 && ui.msg_t && !strcmp(ui.msg, m), "SHOW's list, ALGORITHM -3: %d, said '%s', not '%s'",
                song.g[G_DRLVL], ui.msg_t ? ui.msg : "", m);
@@ -242,7 +253,7 @@ int main(void)
          show(); l0 = plv(), d0 = song.g[G_DRLVL];
          memcpy(before, screen, sizeof before);
          CHECK(!count(82, 150, 103, 119, C_AMB) && !count(180, 240, 176, 195, RED), "SHOW at rest: a VOL shown, nothing turned");
-         knob_now(EN_SELECT, -9);
+         vknob_now(VP, -9);
          big_is("PRESET VOL", l0 - 9, l0, C_AMB);
          fm1_ms += 1000; frames(2);
          big_is("PRESET VOL (1 s)", l0 - 9, l0, C_AMB);
@@ -251,15 +262,17 @@ int main(void)
          CHECK(LNP_VOL_SMALL ? count(82, 150, 103, 119, C_AMB) > 30u : !count(82, 150, 103, 119, C_AMB),
                "at rest, the preset turned: VOL on the engine's line (%u px)", count(82, 150, 103, 119, C_AMB));
          CHECK(!count(180, 240, 176, 195, RED), "at rest: the drums' VOL shown, not turned");
-         knob_now(EN_ALGO, 5);
+         vknob_now(VD, 5);
          big_is("DRUMS VOL", d0 + 5, d0, RED);
          rest();
          CHECK(!memcmp(before + 120 * 240, screen + 120 * 240, 55u * 240u * 2u), "1.5 s after the drums': rows 120..174");
          CHECK(LNP_VOL_SMALL ? count(180, 240, 176, 195, RED) > 30u : !count(180, 240, 176, 195, RED),
                "at rest, the drums turned: VOL on their row (%u px)", count(180, 240, 176, 195, RED));
-         knob(EN_ALGO, -5); knob(EN_SELECT, 9);
+         vknob(VD, -5); vknob(VP, 9);
          rest();
-         CHECK(!memcmp(before, screen, sizeof before), "both back at the saved value: the screen not as before"));
+         /* (from row 14: the battery's drawing, rows 4..12, goes with the time, and SAVE's taps take some) */
+         CHECK(!memcmp(before + 14 * 240, screen + 14 * 240, sizeof before - 14u * 240u * 2u),
+               "both back at the saved value: the screen not as before"));
 
     /* 7. rehearsal: the wheels as before */
     FORK(uint32_t p0 = lnp_place; int32_t a0[LNP_SNDS + 1], a1[LNP_SNDS + 1], b0 = song.g[G_BPM];
@@ -278,10 +291,10 @@ int main(void)
     FORK(int32_t l0;
          show(); l0 = plv();
          lnp_fcaught = 0xFFu;
-         knob(EN_SELECT, -2);
+         vknob(VP, -2);
          CHECK(lnp_fcaught == 0xFEu, "SHOW, K3: the faders caught %02X, A1 let go alone", lnp_fcaught);
          lnp_fcaught = 0xFFu;
-         knob(EN_ALGO, -2);
+         vknob(VD, -2);
          CHECK(lnp_fcaught == 0xFDu, "SHOW, K4: the faders caught %02X, A2 let go alone", lnp_fcaught);
          rest();
          CHECK(!lnp_vol_on(), "the view still on");
@@ -301,7 +314,7 @@ int main(void)
           FORK(uint32_t a = lnp_place_of(0), b = lnp_place_of(1), v0, v1, o1;
                if (ly) layer_on(a, b);
                show();
-               knob_now(EN_SELECT, 127);
+               vknob_now(VP, 127);
                rest();
                v0 = count(0, 240, 103, 119, C_AMB);
                song.octave = 1; ui.force = 1; frames(3);
@@ -309,7 +322,7 @@ int main(void)
                CHECK(plv() == 127 && v0 > 15u, "%s: the volume at 100 on the engine's line (%u px)", ly ? "a layer" : "no layer", v0);
                CHECK(v1 > v0 + 15u || v1 > 60u, "%s: OCT beside it (%u px, %u the volume alone)", ly ? "a layer" : "no layer", v1, v0);
                CHECK(!count(237, 240, 103, 119, C_AMB), "%s: nothing at the screen's edge", ly ? "a layer" : "no layer");
-               knob_now(EN_SELECT, -127); rest();
+               vknob_now(VP, -127); rest();
                o1 = count(0, 240, 103, 119, C_AMB);
                CHECK(o1 > 30u && !count(237, 240, 103, 119, C_AMB), "%s: the volume at 0 and OCT: inside too (%u px)", ly ? "a layer" : "no layer", o1));
     }
@@ -329,7 +342,7 @@ int main(void)
     if (fails)
         printf("lnp_showvol %s: FAIL (%d cases)\n", BOARD_SMK37 ? "smk" : "fm1", fails);
     else
-        printf("lnp_showvol %s: ok (SHOW: PRESETS the preset's volume, ALGORITHM the drums', a layer, the list, the screen; "
+        printf("lnp_showvol %s: ok (SHOW's shift: ALGORITHM the preset's volume, PRESETS the drums', a layer, the list, the screen; "
                "given back leaving Show)\n", BOARD_SMK37 ? "smk" : "fm1");
     return fails != 0;
 }
