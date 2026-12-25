@@ -430,6 +430,58 @@ static void t_shift_line(void)
         CHECK(ui.msg_t && !strcmp(ui.msg, "DRUMS ON"), "the shift over: DRUMS ON taken down with it");
     }
 }
+static void t_shift_after(void)                          /* (QA CT-1) */
+{
+    uint32_t pl, i;
+    int16_t d0;
+    lnp_show_enter(), frames(4), rest(3000), ui.msg_t = 0;
+    pl = lnp_place;
+    press(B_SAVE), knob(K3, -3);
+    for (i = 0; i < 600u && lnp_shf_on(); i++)           /* the shift's turn runs out */
+        frames(1);
+    CHECK(!lnp_shf_on(), "the shift does not end");
+    d0 = song.g[G_DRLVL];
+    knob(K3, 1);
+    CHECK(lnp_place == pl && song.g[G_DRLVL] == d0, "the shift just over, K3 +1: the preset changed (%u, was %u)",
+          (unsigned)lnp_place, (unsigned)pl);
+    knob(K3, 1);
+    CHECK(lnp_place != pl, "K3's second detent: the preset");
+    knob(K3, -1), rest(3000);
+    pl = lnp_place;
+    press(B_SAVE), knob(K3, -2);                         /* SAVE, K3, SAVE, K3: the shift off (UX), the preset stays */
+    d0 = song.g[G_DRLVL];
+    press(B_SAVE);
+    CHECK(!lnp_shf_on(), "SAVE again: the shift still on");
+    knob(K3, 1);
+    CHECK(lnp_place == pl && song.g[G_DRLVL] == d0, "SAVE K3 SAVE K3: the preset %u (%u), the drums %d (%d)",
+          (unsigned)lnp_place, (unsigned)pl, song.g[G_DRLVL], d0);
+    press(B_SAVE), knob(K4, -2), press(B_SAVE);          /* the preset's volume turned, not the drums': K3 at once */
+    knob(K3, 1);
+    CHECK(lnp_place != pl, "SAVE K4 SAVE K3: the preset not chosen");
+    knob(K3, -1), rest(3000);
+    press(B_SAVE);
+    CHECK(lnp_shf_on(), "SAVE: the shift");
+    press(B_SAVE);
+    CHECK(!lnp_shf_on(), "SAVE twice with nothing turned: off");
+    rest(3000), pl = lnp_place;
+    knob(K3, 1);
+    CHECK(lnp_place != pl, "a shift with nothing turned, long over: K3 the preset at once");
+}
+static void t_lfo_again(void)                            /* (QA CT-2) */
+{
+    TSEL->p[P_LD_PIT] = 3, TSEL->p[P_LD_FLT] = -20;
+    goto_page(B_LFO, "LFO DEST"), k4_one("LFO DEST, the filter's", P_LD_FLT, 1);
+    press(B_HOME), frames(20);
+    TSEL->p[P_LD_PIT] = 40;                              /* the pitch's the highest now; K4 not turned anywhere else */
+    rest(2500);
+    goto_page(B_LFO, "LFO DEST"), k4_one("LFO DEST come back to, the pitch's the highest", P_LD_PIT, 1);
+    TSEL->p[P_LD_FLT] = 60;                              /* still turning: the one picked stays */
+    {
+        int16_t f = TSEL->p[P_LD_FLT], q = TSEL->p[P_LD_PIT];
+        knob(K4, 1);
+        CHECK(TSEL->p[P_LD_PIT] == q + 1 && TSEL->p[P_LD_FLT] == f, "K4 kept turning: its target changed under it");
+    }
+}
 static void t_save(void)
 {
     char said[48] = "";
@@ -485,6 +537,8 @@ int main(void)
     FORK(t_groove_fx());
     FORK(t_kit_name());
     FORK(t_shift_line());
+    FORK(t_shift_after());
+    FORK(t_lfo_again());
     FORK(t_save());
     printf("the wheels: %s\n", fails ? "FAILED" : "ok");
     return fails != 0;

@@ -116,6 +116,7 @@ static int lnp_kin(void) { return 0; }
 static int lnp_kit_page(int32_t s) { (void)s; return 0; }
 /* (2.7: the fourth wheel's intensity, lnp_ui.c lnp_k4_target: the drums' link, the lists; tests/lnp_wheels_test.c the real ones) */
 static void lnp_drlink(void) {}
+static void lnp_drums_take(void) {}
 static int lnp_on_lists(void) { return 0; }
 static void lnp_kit_input(void) {}
 static void lnp_kit_cols(void) {}

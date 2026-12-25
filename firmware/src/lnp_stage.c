@@ -1056,6 +1056,9 @@ UI_SMALL static int lnp_stage_tap(uint32_t layer)    /* (Jim, 2026-12-04: in reh
 static uint32_t lnp_shf_t, lnp_shf_bk, lnp_shf_bw;                   /* the shift on until (ms | 1), 0: off; the bank said at (| 1); the
                                                           * last bank asked for at */
 static uint8_t lnp_shf_bpm;                               /* the shift just over: K4's first detent only shows the tempo */
+static uint8_t lnp_shf_k3;                               /* K3 turned a volume under this shift */
+static uint8_t lnp_shf_snd;                              /* (QA CT-1) and K3's first only shows the list: no preset changed */
+static uint32_t lnp_shf_vt;                              /* the shift over at (ms | 1): how long K3's first only shows */
 static uint32_t lnp_home_t0;                             /* HOME down since (fm1_ms | 1), 0: up */
 static uint8_t lnp_home_fired, lnp_last_dir, lnp_home_hint;   /* hint: "LET GO" shown for this MIDI hold (Jim 0.7) */
 
@@ -1131,7 +1134,7 @@ UI_SMALL static void lnp_show_exit(void)
     lnp_latch_off();
     lnp_kb_pick = 0;
     lnp_ly_off = LNP_LY_REH;
-    lnp_shf_t = 0, lnp_shf_bk = 0, lnp_shf_bpm = 0;         /* (2.7: the shift) */
+    lnp_shf_t = 0, lnp_shf_bk = 0, lnp_shf_bpm = 0, lnp_shf_snd = 0, lnp_shf_vt = 0, lnp_shf_k3 = 0;   /* (2.7: the shift) */
     lnp_show_list = 0;
     lnp_stage = 1;                                       /* (back on the same screen: STAGE, in rehearsal) */
     vis_on = 0;
@@ -1450,6 +1453,8 @@ UI_SMALL static void lnp_shf_off(void)
 {
     if (lnp_shf_t) {
         lnp_shf_bpm = 1;
+        lnp_shf_snd = lnp_shf_k3, lnp_shf_k3 = 0;        /* (the drums' volume was turned: K3 by habit goes on) */
+        lnp_shf_vt = fm1_ms | 1u;                        /* (from here: over at) */
         if (ui.msg_t && lnp_shf_line())  /* (its line as long as the shift, no longer) */
             ui.msg_t = 0, ui.force = 1;
     }
@@ -1493,6 +1498,8 @@ UI_SMALL static void lnp_show_input(uint32_t pressed, uint32_t home)
             else if (!lnp_show_list)
                 lnp_shf_say();                           /* (UX: the two values as they are now; HOME's list: the one turned) */
             lnp_shf_t = (fm1_ms + LNP_SH_TURN) | 1u;
+            if (k == EN_SELECT)
+                lnp_shf_k3 = 1;
             continue;
         }
         if (sh)                                          /* (any other control: the shift over) */
@@ -1504,7 +1511,13 @@ UI_SMALL static void lnp_show_input(uint32_t pressed, uint32_t home)
                 lnp_shf_bpm = 0, ui.bpm_t = 40, ui.force = 1;   /* (shown, not moved: turned out of habit after a volume) */
             else
                 lnp_tempo_step(accel(EN_ALGO, st, 200));
+        } else if (k == EN_SELECT && !lnp_show_list && lnp_shf_snd && (fm1_ms | 1u) - lnp_shf_vt < LNP_SH_LOOK) {
+            lnp_shf_snd = 0;                             /* (QA CT-1: the shift just over, the drums' volume still being
+                                                          * turned: the preset that sounds stays, its list is shown) */
+            lnp_sound_look();
+            ui.force = 1;
         } else if (k == EN_SELECT && !lnp_show_list) {
+            lnp_shf_snd = 0;
             lnp_sound_knob(st);                          /* (2.0, Jim) the song's sounds; nothing saved (D3: every detent;
                                                           * 2.0.1: the list shown while searching) */
             ui.force = 1;
@@ -1542,7 +1555,7 @@ UI_SMALL static void lnp_show_input(uint32_t pressed, uint32_t home)
                 lnp_shf_off();
             else {
                 lnp_shf_t = (fm1_ms + LNP_SH_IDLE) | 1u;
-                lnp_shf_bpm = 0;
+                lnp_shf_bpm = 0, lnp_shf_snd = 0, lnp_shf_vt = 0, lnp_shf_k3 = 0;
                 lnp_shf_say();
             }
             break;

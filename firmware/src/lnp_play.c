@@ -197,6 +197,10 @@ UI_SMALL static void lnp_sound_knob(int32_t d)
     lnp_sndl_t = now;
     lnp_sound_step(d);
 }
+UI_SMALL static void lnp_sound_look(void)                /* (2.7, QA CT-1) the list shown, nothing chosen */
+{
+    lnp_sndl_until = (fm1_ms + LNP_SNDL_MS) | 1u;
+}
 UI_SMALL static void lnp_ring_stop(void)         /* STOP ▶: every sound still ringing, not the chosen one, not the drums */
 {
     uint32_t t, any = 0;

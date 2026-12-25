@@ -181,7 +181,10 @@ int main(void)
          all_lv(a0);
          show(); k0 = lnp_cur, p0 = lnp_place; e0 = fl_erases, w0 = fl_progs;
          vknob(VP, -7); vknob(VD, -9);
-         sknob(SND, 1); p1 = lnp_place; vknob(VP, -2); sknob(SND, -1);
+         sknob(SND, 1);                                  /* (QA CT-1: the drums' wheel just turned under the shift: its
+                                                          * first detent after it chooses nothing) */
+         CHECK(lnp_place == p0, "SHOW, the shift just over: the drums' wheel chose a preset at once");
+         knob(SND, 1); p1 = lnp_place; vknob(VP, -2); sknob(SND, -1);
          press(lnp_at(lnp_cur, lnp_spos) ? (BOARD_SMK37 ? B_GLO : B_EDIT) : (BOARD_SMK37 ? B_EDIT : B_GLO)); frames(5);
          CHECK(lnp_cur != k0, "SHOW: the bank did not change");
          k1 = lnp_cur;

@@ -1720,9 +1720,12 @@ UI_SMALL static uint32_t lnp_k4_lfo(void)
 {
     static uint8_t at, id;                               /* the page (+ 1) it was picked on, and for whom */
     static uint8_t who;
-    uint32_t k, best = P_LD_PIT;
+    static uint32_t t;                                   /* (QA CT-2: kept while the wheel keeps turning, 2 s as its first
+                                                          * detent; left alone, the page come back to: picked again) */
+    uint32_t k, best = P_LD_PIT, t0 = t;
     int32_t top = 0;
-    if (at == ui.page + 1u && who == (uint8_t)(song.sel * 32u + TSEL->eng_req % NENGINES))
+    t = fm1_ms;
+    if (at == ui.page + 1u && who == (uint8_t)(song.sel * 32u + TSEL->eng_req % NENGINES) && fm1_ms - t0 < 2000u)
         return id;
     for (k = 0; k < 4u; k++) {
         int32_t v = TSEL->p[P_LD_PIT + k];
