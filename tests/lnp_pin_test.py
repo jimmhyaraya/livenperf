@@ -36,5 +36,29 @@ try:
     check(False, "no mix_block: said")
 except SystemExit:
     pass
+# (measure X.Y.7 and the 8 bytes of mix_part_run) several places at once, each moved by the bytes before the ones before it
+def table3(a, b, c, size=0x17e2):
+    return (f"{a:08x} l     F .text\t\t 0000089e dco_render\n{b:08x} l     F .text\t\t 000002b6 dco_post\n"
+            f"0200ca50 l     F .text\t\t {size:08x} mix_part_run\n{c:08x} l     F .text\t\t 00002b4a mix_block\n")
+
+
+check(build.pin_sym(table3(0x2000200, 0x2000b00, 0x2011768), "mix_part_run") == (0x200CA50, 0x17E2), "a function's place and size")
+check(build.pin_sym(table3(1, 2, 3), "dco") is None, "a name's part is not it")
+r3 = [("dco_render", build.pin_ref("smk37:dco_render")), ("dco_post", build.pin_ref("smk37:dco_post")), ("mix_block", ref)]
+check(r3[0][1] == 0x020569F6 and r3[1][1] == 0x020579E4, "the J-106's measured places")
+at = [0x2000200, 0x2000200 + 0x89E, 0x2011768 + 0xBB8]
+pads = build.pin_plan(table3(*at), r3, [0, 0, 0])
+moved = [at[0] + pads[0], at[1] + pads[0] + pads[1], at[2] + sum(pads)]
+check(all((m - r[1]) % 4096 == 0 for m, r in zip(moved, r3)), f"three places with {pads}: all at theirs")
+check(pads[1] == (0x020579E4 - 0x020569F6 - 0x89E) % 4096, "between the two renders: what the 2.6.2 has between them")
+check(build.pin_plan(table3(*moved), r3, pads) == pads, "there already: the same bytes")
+p2 = build.pin_plan(table3(moved[0], moved[1], moved[2] + 8), r3, pads)
+check(p2[:2] == pads[:2] and p2[2] == (pads[2] - 8) % 4096, "the last one 8 bytes further: only its own bytes change")
+check(build.pin_fill(0x17E2, 0x17EA, 0, 0x17E2) == 4, "8 bytes short: four instructions, taken for 2 bytes each")
+check(build.pin_fill(0x17F2, 0x17EA, 4, 0x17E2) == 2, "four made it 16 bytes longer: 4 bytes each, two")
+check(build.pin_fill(0x17A8, 0x179E, 0, 0x17A8) == 0, "longer than the measured one: none")
+check(build.pin_fill(0x17E2, 0x17E5, 0, 0x17E2) == 0, "an odd number of bytes: none")
+check(build.pin_fill(0x1700, 0x17EA, 0, 0x1700) == 0, "more than sixteen: none")
+check(build.pin_ref("smk37:mix_part_run_size") == 0x17EA, "mix_part_run's measured size")
 print("lnp_pin:", "FAILED" if fails else "ok")
 sys.exit(1 if fails else 0)

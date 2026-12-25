@@ -924,3 +924,4 @@ same function, apply it by hand, add a test that fails without it, and add a lin
 - firmware/src/core.h, params.c, lnp_ui.c: the panel's rows 8 -> 12 (P_PKN 48), LIVEnPERF 2.7
 - firmware/src/params.c (page_id), lnp_ui.c: a panel's switch a place (LNP_SW, J-106 on the FM-1), LIVEnPERF 2.7
 - firmware/app.ld (.lnp_pad0), firmware/src/main.c (lnp_pad0), tools/build.py (pin_app), fx.c (lnp_mute_rest out of mix_part_run): the mixing code's place, LIVEnPERF 2.7
+- firmware/src/fx.c (LNP_FILL1 in mix_part_run), firmware/src/main.c (lnp_pada, lnp_padb), tools/build.py (pin_plan, pin_fill, PIN_FRONT): a measuring build's mix_part_run as long as the 2.6.2's, and (measure X.Y.7) the J-106's renders at their places, LIVEnPERF 2.7
