@@ -100,7 +100,7 @@ ok(engineOf(0) === "ANALOG" && engineOf("analog") === "ANALOG" && engineOf(1) ==
 }
 {                                                                             // (2.6) the J-106's own times; what each engine makes of the common ids
   const p = base(), at = (a, d, r) => { p[P.ATK] = a; p[P.DEC] = d; p[P.REL] = r; return picture("env", "DCO", p, { law: J106_LAW }).label; };
-  ok(/^A 4\.2 MS/.test(at(0, 64, 64)) && /^A 3306 MS/.test(at(127, 64, 64)), "J-106: ATTACK from a loop to 3.3 s");
+  ok(/^A 4\.2 MS/.test(at(0, 64, 64)) && /^A 3\.30 S/.test(at(127, 64, 64)), "J-106: ATTACK from a loop to 3.3 s");
   let was = 0; for (let v = 0; v < 128; v++) { const m = J106_LAW.fall(v).ms; ok(m >= was, "J-106: a longer DECAY at " + v); was = m; }
   ok(J106_LAW.hz(0) < 0.04 && J106_LAW.hz(127) > 29 && J106_LAW.hz(127) < 31, "J-106: RATE 0.04 to 30 Hz");
   p[P.LFADE] = 60; ok(/DELAY$/.test(picture("lfo", "DCO", p, { law: J106_LAW }).label) && /FADE$/.test(picture("lfo", "DCO", p).label), "J-106: DELAY, the others FADE");

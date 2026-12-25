@@ -11,7 +11,7 @@
 //    SMK-37's < >, MODE and pads mode; sent with the songs (Send). Only the bits shown here change.
 // GLO > VELO (the curves per engine) lives in the settings' side record: no object reaches it yet (asked of Core).
 
-import { v14enc, v14dec } from "./proto.js?v=7d3c68cb";
+import { v14enc, v14dec } from "./proto.js?v=18257e4a";
 
 // ------------------------------------------------------------------ live ---
 // G_* ids (core.h), what GLO shows (params.c GP, lnp_pages.c), the values' names
@@ -22,18 +22,18 @@ export const LIVE = [
   { id: G.TUNE, page: "clock", label: "TUNE", min: -50, max: 50, unit: "ct" },
   { id: G.SYNC, page: "clock", label: "SYNC", names: ["INT", "USB", "TRS"] },
   { id: G.CLKOUT, page: "clock", label: "CLOCK OUT", names: ["OFF", "OUT"] },
-  { id: G.DUCK, page: "play", label: "DUCK", min: 0, max: 127 },
+  { id: G.DUCK, page: "play", label: "DUCK", min: 0, max: 127, fmt: 1 },
   { id: G.OUT, page: "midi", label: "OUT", names: ["KEYS", "SEQ"] },
   { id: G.BEND, page: "midi", label: "BEND", min: 1, max: 12, unit: "st" },
   { id: G.DRMAP, page: "midi", label: "DR MAP", names: ["GM", "1-16"] },
   { id: 4, page: "dly", label: "TIME", names: ["1/4", "1/8", "1/16", "1/32", "8T", "16T", "1/8D", "1/16D", "1/4D"] },
-  { id: 5, page: "dly", label: "REPEAT", min: 0, max: 120 },
-  { id: 6, page: "dly", label: "TONE", min: 0, max: 127 },
-  { id: 7, page: "dly", label: "LEVEL", min: 0, max: 127 },
-  { id: 8, page: "rev", label: "SIZE", min: 0, max: 127 },
-  { id: 9, page: "rev", label: "DARK", min: 0, max: 127 },
-  { id: 10, page: "rev", label: "SPEED", min: 0, max: 127 },
-  { id: 11, page: "rev", label: "DEPTH", min: 0, max: 127 },
+  { id: 5, page: "dly", label: "REPEAT", min: 0, max: 120, fmt: 1 },
+  { id: 6, page: "dly", label: "TONE", min: 0, max: 127, fmt: 1 },
+  { id: 7, page: "dly", label: "LEVEL", min: 0, max: 127, fmt: 1 },
+  { id: 8, page: "rev", label: "SIZE", min: 0, max: 127, fmt: 1 },
+  { id: 9, page: "rev", label: "DARK", min: 0, max: 127, fmt: 1 },
+  { id: 10, page: "rev", label: "SPEED", min: 0, max: 127, fmt: 4 },
+  { id: 11, page: "rev", label: "DEPTH", min: 0, max: 127, fmt: 1 },
   { id: G.CH1, page: "tch", label: "T1", label20: "PLAYER 1", names: MCH },
   { id: G.CH2, page: "tch", label: "T2", label20: "PLAYER 2", names: MCH },
   { id: G.CH3, page: "tch", label: "T3", label20: "PLAYER 3", names: MCH },
