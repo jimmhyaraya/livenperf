@@ -6,6 +6,7 @@
  *   G-3  every three: a synth without that page on the way does not lose it; a page chosen there does count
  *   G-4  PADS, PARA's list and the arpeggio's page stay; no page past a synth's last
  *   G-5  the knobs have the new sound's values and changing page or synth changes none
+ *   G-6  J-PRO's and J-MINI's KEYBOARD, a knob and pads: whichever moves, both read the same; every sound
  *   cc -O1 -w -pthread -DFELUCCA_JUNO=1 -Ibuild/gen -Ifirmware/src -Itests -o build/host/yei_page_test tests/yei_page_test.c -lm */
 #define YEI_RENDER_LIB 1
 #include "yei_render.c"
@@ -95,6 +96,38 @@ int main(void)
             bad += memcmp(v, TSEL->p, sizeof v) != 0;
         }
     CK(!bad, "G-5 the new sound's values, none changed (%u bad)", bad);
+    for (a = bad = n = 0; a < 2u; a++)
+        for (i = 0; i < yg_count(a ? YEI_GM : YEI_GP); i++)
+            for (p = 0; p < 24u; p++) {
+                char nm[16], s1[24];
+                uint32_t k = 3, x, y;
+                if (!p)
+                    yload((a ? YEI_GM : YEI_GP) * YEI_GSIZE + i), hand(a ? 3 : 2), memcpy(v, TSEL->p, sizeof v);
+                fm1_ms += 200;
+                if (p < 12u)
+                    jr_turn(k, p < 6u ? 1 : -1);
+                else if (a)
+                    ymono_press(12 + (int)(p & 1u));
+                else
+                    for (q = 0; q < 16u; q++)
+                        if (jr_pn()->pad[q].name && strstr(jr_pn()->pad[q].name, "KEY"))
+                            jr_pn()->pad_press((int)q);
+                jr_kshow(k, nm, s1);
+                if (a) {
+                    x = (uint32_t)(ymono_lit(12) != 0) | (uint32_t)(ymono_lit(13) != 0) << 1;
+                    y = !strcmp(s1, "OFF") ? 0 : !strcmp(s1, "1/3") ? 1 : !strcmp(s1, "2/3") ? 2 : !strcmp(s1, "FULL") ? 3 : 9;
+                } else {
+                    for (q = 0, x = 9; q < 16u; q++)
+                        if (jr_pn()->pad[q].name && strstr(jr_pn()->pad[q].name, "KEY"))
+                            x = jr_pn()->pad_lit((int)q) == 1;
+                    y = !strcmp(s1, "FULL");
+                }
+                n++;
+                bad += x != y;
+                for (q = 0; q < P_COUNT; q++)
+                    bad += q != (a ? (uint32_t)MINI_TRK : (uint32_t)PM_TRK) && v[q] != TSEL->p[q];
+            }
+    CK(!bad, "G-6 KEYBOARD, the knob and the pads the same, nothing else moved (%u turns and presses, %u bad)", n, bad);
     printf("yei page: %s (%d FAIL)\n", cfails ? "FAILED" : "all ok", cfails);
     return cfails != 0;
 }

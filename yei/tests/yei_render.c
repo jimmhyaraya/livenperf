@@ -2095,11 +2095,11 @@ int main(int argc, char **argv)
             for (pg = 0; pn && pg <= fx; pg++)
                 for (k = 0; k < 8u; k++)
                     nv += pn->pg[pg].k[k].param == P_VINT;
-            if (!pn || nv != (beat ? 0u : 1u) || (beat ? pn->pg[fx].k[1].param != YEI_K_NONE : pn->pg[fx].k[1].param != P_VINT) ||
+            if (!pn || nv != (beat ? 0u : 1u) || (beat ? pn->pg[fx].k[1].param != P_E7 : pn->pg[fx].k[1].param != P_VINT) ||
                 (!beat && (strcmp(pn->kdial[fx][1], "VINTAGE") || jr_kglobal(&pn->pg[fx].k[1]))))
                 ok = 0, printf("yei: VINTAGE: %s\n", pn ? pn->logo : "no panel");
         }
-        ycheck(ok, "VINTAGE is the FX page's K2 on the ten synths with voices, the sound's; J-BEAT has none");
+        ycheck(ok, "VINTAGE is the FX page's K2 on the ten synths with voices, the sound's; J-BEAT's is DRIVE");
         for (ok = 1, y = 0; y < 11u; y++) {
             char n[16], v[24];
             uint32_t i;
