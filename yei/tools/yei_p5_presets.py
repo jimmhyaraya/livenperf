@@ -19,10 +19,9 @@ cl = lambda v, a=0, b=127: int(max(a, min(b, round(v))))
 #   DECAY, RELEASE, their tau: the filter's at 5.6 0.10 s (Brass), the volume's at 7.5 0.9 s (the electric pianos), a
 #   RELEASE of 5.3 0.055 s: 0.145 ms x 3.2^k. (A RELEASE past 6: not measured, the takes are cut.)
 # (Until 0.7's first test builds: one point, 5.8 = 0.6 s, read off a phrase with chords: three to six times too long.)
-# Past 7.5 the times grow less, twice a mark (measured on the rev. 2's long releases, a note at a time: Descending
-# Bells, RELEASE 8.7, 10 dB down in 1.4 s and 20 in 2.2; Unison Glide and Fourths, RELEASE 8, 10 dB in 0.7 and 1.4 s:
-# 3.2 a mark gave two to three times that; three programs, not a calibration: an estimate, to be heard)
-TAU = lambda k: 0.000145 * 3.2 ** min(k, 7.5) * 2.0 ** max(k - 7.5, 0)
+# (Up to 0.8.7 twice a mark past 7.5, read on three releases of the video's rev. 2, whose knobs nobody saw; now 3.2 all
+# the way, as the service manual's envelope chip has it: JJ, by ear)
+TAU = lambda k: 0.000145 * 3.2 ** k
 # ATTACK: ours is a straight line, its whole time 0.13 s at 64 and twice that every 8 (measured, 48 .. 127): the
 # original's 10 to 90 % is 0.8 of it
 atk = lambda k: 0 if k < 0.3 else cl(64 + 8 * math.log2(0.00028 * 3.2 ** k / 0.8 / 0.13))
