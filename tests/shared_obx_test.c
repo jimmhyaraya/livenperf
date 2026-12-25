@@ -209,7 +209,7 @@ int main(int argc, char **argv)
         for (i = 0; i < NELEM(PAGES); i++) {
             if (PAGES[i].scope == SC_TRACK && PAGES[i].id[0] == P_ED_FLT)
                 pg = &PAGES[i];
-            if (PAGES[i].scope == SC_TRACK && PAGES[i].id[0] >= P_X0 && PAGES[i].id[0] < P_NALL)
+            if (PAGES[i].scope == SC_TRACK && PAGES[i].id[0] >= P_X0 && PAGES[i].id[0] < P_VINT)   /* (QA T27-1: VINTAGE is every engine's) */
                 np++, x += page_shown(&PAGES[i]) != 0;
             if (PAGES[i].id[0] >= P_PK0 && page_shown(&PAGES[i]))
                 pk++;
