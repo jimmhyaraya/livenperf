@@ -101,7 +101,7 @@ static void ycombo_seq(int which, int held)
 }
 
 /* (0.7, JJ) the pads of several options: the one chosen as the label (yei_panel.h opt) */
-static const yei_opt_t ycb_opt[] = {{"RANGE", {"RNG 32'", "RNG 16'", "RNG 8'", "RNG 4'"}}, {0}};
+static const yei_opt_t ycb_opt[] = {{"RANGE", {"Rng 32'", "Rng 16'", "Rng 8'", "Rng 4'"}}, {0}};
 /* (UX) the knob pages in the order of the original panel, eight round knobs: sections and names */
 static const yei_psec_t YCB_KS_0[] = {{"VIBRATO", 0, 3}, {"EXTRA", 4, 7}, {0}};
 static const yei_psec_t YCB_KS_1[] = {{"VOICES", 0, 3}, {"PERCUSSION", 4, 5}, {0}};
@@ -131,10 +131,10 @@ const yei_panel_t YEI_PCOMBO = {
         YEI_FX_PAGE_C(YC_COLFX),
     },
     .pad = {
-        {"TREMOLO", YC_PA, "TRM"}, {"RANGE", YC_PA, "RNG"}, {"CHORUS", YC_PA, "CHO"}, {"VIB ON", YC_PA, "VIB"},
-        {"PERC", YC_PA}, YEI_PAD_FREE, {"BASS", YC_PA, "BAS"}, {"SOLO", YC_PA}, {"GARAGE", YC_PA, "GAR"},
-        {"SKA", YC_PA}, {"SURF", YC_PA}, {"PSYCH", YC_PA, "PSY"}, {"BRIGHT", YC_PA, "BRT"}, {"DEEP", YC_PA},
-        {"MELLOW", YC_PA, "MEL"}, YEI_PAD_FREE,
+        {"TREMOLO", YC_PA, "Trm"}, {"RANGE", YC_PA, "Rng"}, {"CHORUS", YC_PA, "Cho"}, {"VIB ON", YC_PA, "Vib"},
+        {"PERC", YC_PA, "Per"}, YEI_PAD_FREE, {"BASS", YC_PA, "Bas"}, {"SOLO", YC_PA, "Solo"}, {"GARAGE", YC_PA, "Gar"},
+        {"SKA", YC_PA, "Ska"}, {"SURF", YC_PA, "Surf"}, {"PSYCH", YC_PA, "Psy"}, {"BRIGHT", YC_PA, "Brt"}, {"DEEP", YC_PA, "Dep"},
+        {"MELLOW", YC_PA, "Mel"}, YEI_PAD_FREE,
     },
     .pad_press = ycombo_press,
     .pad_lit = ycombo_lit,

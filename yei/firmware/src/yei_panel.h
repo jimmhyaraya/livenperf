@@ -31,8 +31,8 @@ typedef struct { const char *lab;   /* 3-letter label under the bar, e.g. "FRQ" 
                  uint16_t col;      /* RGB565 bar colour, 0 = the page's */ } yei_knob_t;
 typedef struct { const char *name; uint16_t col; yei_knob_t k[8]; } yei_page_t;
 typedef struct { const char *name; uint32_t col;                  /* pad LED colour 0xRRGGBB: the synth's (YEI_PAD_RED: TAP's alone) */
-                 const char *lab;   /* (added) its label on the PADS page, 0 = name: a word up to ~30 px of AF_S
-                                     * ("CHO"), or two ("LFO TRIG": a line each, split at the last space) */
+                 const char *lab;   /* (added) its label on the PADS page, 0 = name: a word up to 26 px of AF_N
+                                     * ("Cho"), or two ("LFO Trg": a line each); its letters: tools/gen_aa_font.py N_CHARS */
 } yei_pad_t;
 /* a free pad (pad 16 in the tables: the framework's TAP): no name, dark, pad_press never called */
 #define YEI_PAD_FREE {0, 0, 0}

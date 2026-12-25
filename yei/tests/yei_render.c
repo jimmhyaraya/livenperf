@@ -402,7 +402,8 @@ static void ypad3(void)
             int d3;
             yload(YG11[g] * 64u + pi);
             pn = jr_pn();
-            if (pn == &YEI_PCZ || pn == &YEI_PB3)       /* (their pads are the original's; tests/yei_czpanel_test.c, yei_b3panel_test.c) */
+            if (pn == &YEI_PCZ || pn == &YEI_PB3 || pn == &YEI_POBX)   /* (their pads are the original's; tests/yei_czpanel_test.c,
+                                                         * yei_b3panel_test.c, yei_obxpanel_test.c) */
                 break;
             memcpy(p0, t->p, sizeof p0);
             v0 = velo_get(0);
@@ -1299,9 +1300,9 @@ int main(int argc, char **argv)
             }
             ok = ok && (jr_pn()->pad[2].name || jr_pn() == &YEI_PCZ || jr_pn() == &YEI_PB3) && !jr_pn()->pad[15].name && jr_pn()->pad[0].name &&
                  strcmp(jr_pn()->pad[0].name, "KNOBS") && nf == (YG11[g] == YEI_GA ? 2u : YG11[g] == YEI_GP ? 5u :
-                        jr_pn() == &YEI_PB3 ? 10u : jr_pn() == &YEI_PCOMBO ? 2u : jr_pn() == &YEI_PCZ ? 3u : 1u);   /* (0.7.9, JJ: no ROT pad, the wheel) */
+                        jr_pn() == &YEI_PB3 ? 10u : jr_pn() == &YEI_PCOMBO || jr_pn() == &YEI_POBX ? 2u : jr_pn() == &YEI_PCZ ? 3u : 1u);   /* (0.7.9, JJ: no ROT pad, the wheel) */
         }
-        ycheck(ok, "Yei 0.7: pad 16 free in the 11 tables, 1 and 3 the synth's, one colour; free pads: J-106's 14, J-PRO's 4, 5, 14, 15, J-B3's 3, 8 .. 15, J-FISA's 6, J-CZ1's 3, 4");
+        ycheck(ok, "Yei 0.7: pad 16 free in the 11 tables, 1 and 3 the synth's, one colour; free pads: J-106's 14, J-PRO's 4, 5, 14, 15, J-B3's 3, 8 .. 15, J-FISA's 6, J-CZ1's 3, 4, J-OBX's 15");
         ysetup();
         TSEL->p[P_AMODE] = 0;
         yui_button(B_ARP, 100);
@@ -1458,7 +1459,7 @@ int main(int argc, char **argv)
             }
         }
         ysetup();
-        ycheck(ok && n == 6u, "P-03: RANGE pad lit 10 / 26 / 55 / 100 % on the six synths that have it");
+        ycheck(ok && n == 5u, "P-03: RANGE pad lit 10 / 26 / 55 / 100 % on the five synths that have it");
     }
 
     /* YEI-P-04: the faders pick the value up again after the same preset is loaded again (A12 Brass Swell: A11's
@@ -2422,63 +2423,17 @@ int main(int argc, char **argv)
     ydraw();
     yshot("j80_patch");
     jr_patch = 0;
-    {   /* Yei 0.3: the PADS page of each synth (after FX): the 16 pads as their LEDs, their labels; the labels fit (a
-         * line's advance at most 32 px, two neighbours' lines 2 px apart at least by their advances).
-         * (0.7) measured as the page draws them (jr106.c jr_center_pads): a size up (AF_M) where every label of the synth
-         * fits so, AF_S where not; a wave's name (SAW, TRI, PLS, SQR) is its drawing, 17 px */
+    {   /* Yei 0.3: the PADS page of each synth (after FX): the 16 pads as their LEDs, their labels; their labels fit:
+         * tests/yei_padlabel_test.c */
         static const uint8_t *const G = YG11;            /* (0.6: the 11) */
         static const char *const N[11] = {"pads_j106", "pads_jmono", "pads_jfive", "pads_jcombo", "pads_j80", "pads_jcz1",
                                          "pads_jb3", "pads_jbeat", "pads_j8", "pads_jobx", "pads_jdx7"};
-        uint32_t g, p, ln;
-        int fit = 1, redraw = 1;
+        uint32_t g;
+        int redraw = 1;
         for (g = 0; g < 11u; g++) {
             const yei_panel_t *pn;
-            int32_t w[16][2];
-            const aafont_t *fo = &AF_M;
             yload(G[g] * YEI_GSIZE + (g == 0u ? 10u : 1u));
             pn = jr_pn();
-          again:
-            for (p = 0; p < 16u; p++) {
-                const yei_pad_t *pd = jr_pad_def(pn, p);   /* (16 TAP: the framework's) */
-                const char *s = pd->lab ? pd->lab : pd->name;
-                const char *sp = s ? strchr(s, ' ') : 0;
-                char a[16] = "";
-                if (s)
-                    snprintf(a, sizeof a, "%.*s", sp ? (int)(sp - s) : (int)strlen(s), s);
-                w[p][0] = jr_wave(0, -99, a) ? 17 : text_w(fo, a);
-                w[p][1] = sp ? text_w(fo, sp + 1) : 0;
-                if (pn == &YEI_PCZ && w[p][0] <= 34) {  /* (its page of drawn names: jr_lab_row moves them aside; the most
-                                                         * they are moved, and that the row holds: tests/yei_czpanel_test.c) */
-                    continue;
-                }
-                for (ln = 0; ln < 2u; ln++)
-                    if (w[p][ln] > 32 || (p % 8u && (w[p][ln] + w[p - 1u][ln] + 1) / 2 > 28)) {
-                        if (fo == &AF_M) {              /* (not a size up: the page draws this synth's in AF_S) */
-                            fo = &AF_S;
-                            goto again;
-                        }
-                        fit = 0;
-                        printf("yei: %s pad %u label '%s' line %u: %d px (does not fit)\n", pn->logo, p + 1u, s, ln + 1u,
-                               (int)w[p][ln]);
-                    }
-            }
-            {                                           /* (0.7) an option as the label: 30 px a line at most */
-                static const yei_opt_t FIVE[] = {{"", {"LFO SAW", "LFO TRI", "LFO SQR"}}, {"", {"FRQ A", "FRQ B", "FRQ A+B"}},
-                                                 {"", {"PW A", "PW A+B"}}, {0}};
-                const yei_opt_t *o;
-                uint32_t k;
-                for (o = pn->opt ? pn->opt : pn == &YEI_PFIVE ? FIVE : 0; o && o->name; o++)
-                    for (k = 0; k < 5u && o->o[k]; k++) {
-                        const char *s = o->o[k], *sp = strchr(s, ' ');
-                        char a[16];
-                        snprintf(a, sizeof a, "%.*s", sp ? (int)(sp - s) : (int)strlen(s), s);
-                        if (text_w(&AF_S, a) > 30 || (sp && text_w(&AF_S, sp + 1) > 30)) {
-                            fit = 0;
-                            printf("yei: %s option label '%s': %d / %d px (30 a line)\n", pn->logo, s, (int)text_w(&AF_S, a),
-                                   sp ? (int)text_w(&AF_S, sp + 1) : 0);
-                        }
-                    }
-            }
             jr_pshown = pn;                             /* (another synth: not its first page again) */
             jr_page = 2;
             jr_pads = 1;
@@ -2496,7 +2451,6 @@ int main(int argc, char **argv)
                 jr_pad(q);
             }
         }
-        ycheck(fit, "Yei 0.3: PADS page: every pad label of the 11 synths fits (30 px a pad)");
         ycheck(redraw, "Yei 0.3: PADS page: a pad pressed, the page redrawn");
         jr_page = jr_pads = 0;
     }

@@ -153,9 +153,9 @@ const yei_panel_t YEI_P106 = {
         YEI_FX_PAGE_INS(J6_COLFX),
     },
     {{"POLY 1", J6_PA, "1"}, {"POLY 2", J6_PA, "2"}, {"16'", J6_PA}, {"8'", J6_PA}, {"4'", J6_PA}, {"PWM LFO", J6_PA, "LFO"},
-     {"PULSE", J6_PA, "PLS"}, {"SAW", J6_PA}, {"VCF INV", J6_PA, "INV"}, {"VCA ENV", J6_PA, "ENV"},
-     {"CHORUS OFF", J6_PA, "OFF"}, {"CHORUS I", J6_PA, "I"}, {"CHORUS II", J6_PA, "II"}, YEI_PAD_FREE,
-     {"PORTA", J6_PA, "PORT"}, YEI_PAD_FREE},
+     {"PULSE", J6_PA, "PLS"}, {"SAW", J6_PA}, {"VCF INV", J6_PA, "Inv"}, {"VCA ENV", J6_PA, "Env"},
+     {"CHORUS OFF", J6_PA, "Off"}, {"CHORUS I", J6_PA, "I"}, {"CHORUS II", J6_PA, "II"}, YEI_PAD_FREE,
+     {"PORTA", J6_PA, "Port"}, YEI_PAD_FREE},
     j6_pad, j6_lit, j6_seq, j6_status, {"VIBRATO"},
     .tint = {{0x0095FF, 0x2756FF}, {0x0095FF, 0x0065FF, 0x2756FF}, {0x0095FF, 0x0074FF, 0x0D60FF, 0x2756FF}},   /* (0.7, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
     .psec = J6_PSEC,

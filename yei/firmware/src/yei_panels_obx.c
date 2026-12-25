@@ -145,8 +145,8 @@ static const char *const YX_DIAL[YEI_NPG][8] = {
     {"FREQ", "RESO", "MOD", "PORTA", "ATTACK", "DECAY", "SUST", "RELEASE"},
     {"VINTAGE", "TIME", "LEVEL", "HEADS", "TIME", "REPEAT", "LEVEL", "LEVEL"}};
 static const yei_pad_t YX_PAD2[15] = {
-    {"LFO SINE", YX_PA, "SIN"}, {"LFO SQUARE", YX_PA, "SQR"}, {"LFO S&H", YX_PA, "S/H"}, {"LFO OSC 1", YX_PA, "Osc1"},
-    {"LFO OSC 2", YX_PA, "Osc2"}, {"LFO FILTER", YX_PA, "FILT"}, {"PWM OSC 1", YX_PA, "Osc1"}, {"PWM OSC 2", YX_PA, "Osc2"},
+    {"LFO SINE", YX_PA, "Sin"}, {"LFO SQUARE", YX_PA, "SQR"}, {"LFO S&H", YX_PA, "S/H"}, {"LFO OSC 1", YX_PA, "Osc 1"},
+    {"LFO OSC 2", YX_PA, "Osc 2"}, {"LFO FILTER", YX_PA, "Filt"}, {"PWM OSC 1", YX_PA, "Osc 1"}, {"PWM OSC 2", YX_PA, "Osc 2"},
     YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE};
 const yei_panel_t YEI_POBX = {
     .engi = ENGI_OBX,
@@ -167,10 +167,10 @@ const yei_panel_t YEI_POBX = {
         YEI_FX_PAGE_INS(YX_COLFX),
     },
     .pad = {
-        {"UNISON", YX_PA, "UNI"}, {"CHORD", YX_PA, "CHRD"}, {"SAW 1", YX_PA, "Saw1"}, {"PULSE 1", YX_PA, "Pls1"},
-        {"SYNC", YX_PA, "SYNC"}, {"F-ENV", YX_PA, "FEnv"}, {"SAW 2", YX_PA, "Saw2"}, {"PULSE 2", YX_PA, "Pls2"},
-        {"OSC 1", YX_PA, "Osc1"}, {"OSC 2 HALF", YX_PA, "HALF"}, {"OSC 2 FULL", YX_PA, "FULL"}, {"NOISE", YX_PA, "NOIS"},
-        {"4 POLE", YX_PA, "4Pol"}, {"TRACK", YX_PA, "TRK"}, YEI_PAD_FREE, YEI_PAD_FREE,
+        {"UNISON", YX_PA, "Uni"}, {"CHORD", YX_PA, "Crd"}, {"SAW 1", YX_PA, "Saw 1"}, {"PULSE 1", YX_PA, "Pls 1"},
+        {"SYNC", YX_PA, "Syn"}, {"F-ENV", YX_PA, "F Env"}, {"SAW 2", YX_PA, "Saw 2"}, {"PULSE 2", YX_PA, "Pls 2"},
+        {"OSC 1", YX_PA, "Osc 1"}, {"OSC 2 HALF", YX_PA, "Half"}, {"OSC 2 FULL", YX_PA, "Full"}, {"NOISE", YX_PA, "Noi"},
+        {"4 POLE", YX_PA, "4 Pol"}, {"TRACK", YX_PA, "Trk"}, YEI_PAD_FREE, YEI_PAD_FREE,
     },
     .pad2 = YX_PAD2,
     .psec = YX_PSEC,

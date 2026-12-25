@@ -117,8 +117,8 @@ const yei_panel_t YEI_PB3 = {
         YEI_FX_PAGE_C(YB_COLFX),
     },
     .pad = {
-        {"VOL SOFT", YB_PA, "VolS"}, {"VIB ON", YB_PA, "VibOn"}, YEI_PAD_FREE, {"PERC ON", YB_PA, "ON"},
-        {"PERC SOFT", YB_PA, "SOFT"}, {"PERC FAST", YB_PA, "FAST"}, {"PERC 3RD", YB_PA, "3RD"}, YEI_PAD_FREE,
+        {"VOL SOFT", YB_PA, "Vol S"}, {"VIB ON", YB_PA, "Vib On"}, YEI_PAD_FREE, {"PERC ON", YB_PA, "On"},
+        {"PERC SOFT", YB_PA, "Soft"}, {"PERC FAST", YB_PA, "Fast"}, {"PERC 3RD", YB_PA, "3rd"}, YEI_PAD_FREE,
         YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE,
     },
     .psec = YB3_PSEC,

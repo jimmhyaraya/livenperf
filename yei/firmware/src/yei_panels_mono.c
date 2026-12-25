@@ -230,9 +230,9 @@ const yei_panel_t YEI_PMONO = {
     },
     .page0 = 1,
     .pad = {
-        {"FLT EG", YM_PA}, {"LFO", YM_PA}, {"GLIDE", YM_PA, "GLID"}, {"DECAY", YM_PA, "DEC"}, {"OSC MOD", YM_PA},
-        {"OSC3 KEYB", YM_PA, "3 KB"}, {"OSC 1", YM_PA}, {"OSC 2", YM_PA}, {"OSC 3", YM_PA}, {"NOISE", YM_PA, "NOIS"},
-        {"PINK", YM_PA}, {"FLT MOD", YM_PA}, {"KB 1", YM_PA}, {"KB 2", YM_PA}, {"POLY", YM_PA}, YEI_PAD_FREE,
+        {"FLT EG", YM_PA, "Flt EG"}, {"LFO", YM_PA}, {"GLIDE", YM_PA, "Glid"}, {"DECAY", YM_PA, "Dec"}, {"OSC MOD", YM_PA, "Osc Mod"},
+        {"OSC3 KEYB", YM_PA, "3 KB"}, {"OSC 1", YM_PA, "Osc 1"}, {"OSC 2", YM_PA, "Osc 2"}, {"OSC 3", YM_PA, "Osc 3"}, {"NOISE", YM_PA, "Noi"},
+        {"PINK", YM_PA, "Pink"}, {"FLT MOD", YM_PA, "Flt Mod"}, {"KB 1", YM_PA}, {"KB 2", YM_PA}, {"POLY", YM_PA, "Poly"}, YEI_PAD_FREE,
     },
     .psec = YM_PSEC,
     .kshow = ymono_kshow,

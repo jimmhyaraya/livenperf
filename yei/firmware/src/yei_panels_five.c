@@ -113,28 +113,28 @@ static const uint8_t YF_AT[31] = {YF_ORDER_1, YF_NONE, YF_ORDER_2};
 #define YF_C_A YF_PA
 #define YF_C_B YF_PA
 #define YF_C_GEN YF_PA
-#define YF_D_YF_PMF {"PM FREQ A", YF_C_PM, "FRQ A"}
+#define YF_D_YF_PMF {"PM FREQ A", YF_C_PM, "Frq A"}
 #define YF_D_YF_PMP {"PM PW A", YF_C_PM, "PW A"}
-#define YF_D_YF_PMV {"PM FILTER", YF_C_PM, "FILT"}
+#define YF_D_YF_PMV {"PM FILTER", YF_C_PM, "Filt"}
 #define YF_D_YF_LSAW {"LFO SAW", YF_C_LFO, "SAW"}
 #define YF_D_YF_LTRI {"LFO TRI", YF_C_LFO, "TRI"}
 #define YF_D_YF_LSQR {"LFO SQR", YF_C_LFO, "SQR"}
-#define YF_D_YF_WFA {"WM FREQ A", YF_C_WM, "FRQ A"}
-#define YF_D_YF_WFB {"WM FREQ B", YF_C_WM, "FRQ B"}
+#define YF_D_YF_WFA {"WM FREQ A", YF_C_WM, "Frq A"}
+#define YF_D_YF_WFB {"WM FREQ B", YF_C_WM, "Frq B"}
 #define YF_D_YF_WPA {"WM PW A", YF_C_WM, "PW A"}
 #define YF_D_YF_WPB {"WM PW B", YF_C_WM, "PW B"}
-#define YF_D_YF_WFLT {"WM FILTER", YF_C_WM, "FILT"}
+#define YF_D_YF_WFLT {"WM FILTER", YF_C_WM, "Filt"}
 #define YF_D_YF_ASAW {"A SAW", YF_C_A, "SAW"}
 #define YF_D_YF_APLS {"A PULSE", YF_C_A, "PLS"}
-#define YF_D_YF_SYNC {"SYNC", YF_C_A, "SYNC"}
+#define YF_D_YF_SYNC {"SYNC", YF_C_A, "Syn"}
 #define YF_D_YF_BSAW {"B SAW", YF_C_B, "SAW"}
 #define YF_D_YF_BTRI {"B TRI", YF_C_B, "TRI"}
 #define YF_D_YF_BPLS {"B PULSE", YF_C_B, "PLS"}
-#define YF_D_YF_LO {"B LO FREQ", YF_C_B, "LO FRQ"}
-#define YF_D_YF_UNI {"UNISON", YF_C_GEN, "UNI"}
-#define YF_D_YF_REL {"RELEASE", YF_C_GEN, "REL"}
-#define YF_D_YF_FKBD {"FLT KBD", YF_C_GEN, "KBD"}
-#define YF_D_YF_BKBD {"B KBD", YF_C_B, "KBD"}
+#define YF_D_YF_LO {"B LO FREQ", YF_C_B, "Lo Frq"}
+#define YF_D_YF_UNI {"UNISON", YF_C_GEN, "Uni"}
+#define YF_D_YF_REL {"RELEASE", YF_C_GEN, "Rel"}
+#define YF_D_YF_FKBD {"FLT KBD", YF_C_GEN, "Kbd"}
+#define YF_D_YF_BKBD {"B KBD", YF_C_B, "Kbd"}
 #define YF_D_YF_NONE YEI_PAD_FREE
 #define YF_P(f) YF_D_##f
 

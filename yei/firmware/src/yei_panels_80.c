@@ -141,7 +141,7 @@ static void y80_seq(int which, int held)
 }
 
 /* (0.7, JJ) the pads of several options: the one chosen as the label (yei_panel.h opt) */
-static const yei_opt_t y80_opt[] = {{"RANGE", {"RNG 32'", "RNG 16'", "RNG 8'", "RNG 4'"}}, {"VOICE", {"POLY", "MON", "UNI"}}, {"LFO WAVE", {"LFO SIN", "LFO SAW", "LFO SQR", "LFO S&H"}}, {"LFO TRIG", {"TRIG NOTE", "TRIG FREE"}}, {"RING MOD", {"RING SLO", "RING FAST"}}, {"LAYER", {"LAY I+II", "LAY I", "LAY II"}}, {0}};
+static const yei_opt_t y80_opt[] = {{"RANGE", {"Rng 32'", "Rng 16'", "Rng 8'", "Rng 4'"}}, {"VOICE", {"Poly", "Mon", "Uni"}}, {"LFO WAVE", {"LFO Sin", "LFO Saw", "LFO Sqr", "LFO S&H"}}, {"LFO TRIG", {"Trg N", "Trg F"}}, {"RING MOD", {"Ring Slo", "Ring Fst"}}, {"LAYER", {"Lay I+II", "Lay I", "Lay II"}}, {0}};
 /* (UX) the knob pages in the order of the original panel, eight round knobs: sections and names */
 static const yei_psec_t Y80_KS_0[] = {{"PORTA", 0, 0}, {"PITCH II", 1, 1}, {"SUB OSC", 2, 4}, {"VCO", 5, 6}, {"VCF", 7, 7}, {0}};
 static const yei_psec_t Y80_KS_1[] = {{"VCF", 0, 0}, {"VCF ENV", 1, 4}, {"VCA", 5, 5}, {"MIX", 6, 6}, {"OVERALL", 7, 7}, {0}};
@@ -171,10 +171,10 @@ const yei_panel_t YEI_P80 = {
         YEI_FX_PAGE_INS(Y80_COLFX),                    /* (0.6: LEVEL last, INSERT first) */
     },
     .pad = {
-        {"RING MOD", Y80_PA, "RING"}, {"RANGE", Y80_PA, "RNG"}, {"LAYER", Y80_PA, "LAY"}, {"I SAW", Y80_PA, "1 SAW"},
-        {"I PULSE", Y80_PA, "1 PLS"}, {"I SINE", Y80_PA, "1 SIN"}, {"II SAW", Y80_PA, "2 SAW"},
-        {"II PULSE", Y80_PA, "2 PLS"}, {"II SINE", Y80_PA, "2 SIN"}, {"VIBRATO", Y80_PA, "VIB"},
-        {"CHORUS", Y80_PA, "CHO"}, {"VOICE", Y80_PA, "VOIC"}, {"LFO TRIG", Y80_PA}, {"GLIDE", Y80_PA, "GLID"}, {"LFO WAVE", Y80_PA},
+        {"RING MOD", Y80_PA, "Ring"}, {"RANGE", Y80_PA, "Rng"}, {"LAYER", Y80_PA, "Lay"}, {"I SAW", Y80_PA, "1 Saw"},
+        {"I PULSE", Y80_PA, "1 Pls"}, {"I SINE", Y80_PA, "1 Sin"}, {"II SAW", Y80_PA, "2 Saw"},
+        {"II PULSE", Y80_PA, "2 Pls"}, {"II SINE", Y80_PA, "2 Sin"}, {"VIBRATO", Y80_PA, "Vib"},
+        {"CHORUS", Y80_PA, "Cho"}, {"VOICE", Y80_PA, "Voic"}, {"LFO TRIG", Y80_PA, "LFO Trg"}, {"GLIDE", Y80_PA, "Glid"}, {"LFO WAVE", Y80_PA, "LFO Wav"},
         YEI_PAD_FREE,
     },
     .pad_press = y80_press,

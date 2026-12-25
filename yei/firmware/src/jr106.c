@@ -1434,7 +1434,7 @@ static const yei_pad_t *jr_pad_def(const yei_panel_t *pn, uint32_t p)
                                                          * an INSERT (its knob gone too): INS, to put it out and back */
         JR_PAD_FW = (yei_pad_t){0};
         if (jr_ins_on())
-            JR_PAD_FW = (yei_pad_t){"INSERT", pn->pad[0].col, "INS"};
+            JR_PAD_FW = (yei_pad_t){"INSERT", pn->pad[0].col, "Ins"};
         return &JR_PAD_FW;
     }
     return jr_pp2 && pn->pad2 && p < 15u ? &pn->pad2[p] : &pn->pad[p & 15u];
@@ -2229,8 +2229,8 @@ static void jr_pad_leds(void)
 /* (0.7, Jim; every screen since 25-Dec, JJ) the preset's band and the footer thin, the centre taller; UX's measures */
 #define JR_BAND_HC 28                  /* the band: rows 28..55 */
 #define JR_FOOT_HC 30                  /* the footer: rows 210..239 */
-#define JR_PADS_PITCH 67               /* .. its two rows of pads: a section's name at 22, its line at 32, the pads at 36, */
-#define JR_PADS_TOP 36                 /* 24 px square (0.7.9, JJ 31: SEQ's line gave its place), their labels 27 and 39 under the pad's top */
+#define JR_PADS_PITCH 67               /* .. its two rows of pads: a section's name at 22, its line at 32, the pads at 36 (JR_PAD_H) */
+#define JR_PADS_TOP 36
 static const yei_panel_t *jr_pn(void);
 /* (0.7, JJ) the knob page shown as round knobs (yei_panel_t.kdial) */
 static int jr_dial(void) { return jr_pn() && jr_pn()->kdial && !jr_pads && !jr_patch && !jr_write && !jr_plv && !(jr_view_t && jr_view == 2); }
@@ -2845,11 +2845,9 @@ static void jr_center_patch(void)
     }
 }
 
-/* (Yei 0.3) the PADS page: the 16 pads as two rows of 8 (as on the keyboard), each a square in the colour its LED
- * shows now (jr_pad_col): lit filled (a step of several, RANGE, LFO WAVE ..: the light the LED gives), off its 1 px
- * outline in the pad's colour; a free pad a gray outline. Its label under it (yei_pad_t.lab, else its name; two words:
- * a line each) in light gray, whatever the state. The line on top: the knob of the page the knobs edit (the one shown
- * before PADS), as on the other pages */
+/* (Yei 0.3) the PADS page: the 16 pads as two rows of 8 (as on the keyboard), each in the light its LED shows now
+ * (jr_pad_col), its label in it (yei_pad_t.lab, else its name; two words: a line each). The line on top: the knob of the
+ * page the knobs edit (the one shown before PADS), as on the other pages */
 /* (0.7, JJ) a pad of several options: the one chosen as its label (the panel's own words, or its table by the pad's name) */
 static const char *jr_pad_opt(const yei_panel_t *pn, const yei_pad_t *pd, uint32_t p)
 {
@@ -2865,127 +2863,90 @@ static const char *jr_pad_opt(const yei_panel_t *pn, const yei_pad_t *pd, uint32
             return o->o[yei_step_k];
     return 0;
 }
-/* (0.7, UX) a wave's label as the panel draws it, 21 x 11, 2 px thick: 1 if s names one (y -99: only asked) */
-static int jr_wave(int32_t x, int32_t y, const char *s)
+/* (0.7, UX) a wave's label as the panel draws it, 19 x 11, 2 px thick, in colour c: 1 if s names one (y -99: only asked) */
+static int jr_wave(int32_t x, int32_t y, const char *s, uint16_t c)
 {
     int32_t i, k = str_eq(s, "SAW") ? 1 : str_eq(s, "TRI") ? 2 : str_eq(s, "PLS") || str_eq(s, "SQR") ? 3 : 0;
     if (!k || y == -99)
         return k != 0;
     if (k == 3) {
-        cv_rect(x + 1, y + 9, 5, 2, JR_WHITE), cv_rect(x + 5, y, 2, 11, JR_WHITE), cv_rect(x + 5, y, 8, 2, JR_WHITE);
-        cv_rect(x + 12, y, 2, 11, JR_WHITE), cv_rect(x + 12, y + 9, 6, 2, JR_WHITE);
+        cv_rect(x + 1, y + 9, 5, 2, c), cv_rect(x + 5, y, 2, 11, c), cv_rect(x + 5, y, 8, 2, c);
+        cv_rect(x + 12, y, 2, 11, c), cv_rect(x + 12, y + 9, 6, 2, c);
         return 1;
     }
     for (i = 0; i < 19; i++)
-        cv_rect(x + i, y + 9 - (k == 1 ? i / 2 : i < 10 ? i : 18 - i), 2, 2, JR_WHITE);
+        cv_rect(x + i, y + 9 - (k == 1 ? i / 2 : i < 10 ? i : 18 - i), 2, 2, c);
     if (k == 1)
-        cv_rect(x + 19, y, 2, 11, JR_WHITE);
+        cv_rect(x + 19, y, 2, 11, c);
     return 1;
 }
-/* (QA Y79-4) a row of 8 labels (one line of them), each over its pad's middle, moved off it only as far as its neighbour
- * asks: 3 px between two inks at least (FRQ FRQ), the row inside the screen */
-#define JR_LAB_GAP 3
-static void jr_lab_row(const aafont_t *f, int32_t y, char s[8][12])
+/* (0.9.4, UX, approved by JJ on 25-Dec) the PADS page: each pad as large as its place, 28 x 48, its label inside it, one
+ * size on every synth (AF_N, capitals 10 px): a line, or two words one over the other; J-CZ1's 1+2' and 1+1' upright, a
+ * line each. The label black or white, whichever reads better on the pad's light. A free pad its outline alone */
+#define JR_PAD_W 28
+#define JR_PAD_H 48
+#define JR_PAD_LH 17                                    /* the pitch of two lines */
+static uint16_t jr_pad_ink(const uint8_t *q)            /* (the light's weight, 0 .. 2550) */
 {
-    int32_t x[8], w[8], o[8], b[4], p, e;
-    for (p = 0; p < 8; p++) {
-        w[p] = o[p] = 0;
-        if (s[p][0]) {
-            text_ink(f, s[p], b);
-            w[p] = b[2] - b[0], o[p] = b[0];
+    return q[0] * 3u + q[1] * 6u + q[2] >= 900u ? JR_BLACK : JR_WHITE;
+}
+static void jr_pad_text(int32_t x, int32_t y, const char *s, uint16_t fg, uint16_t bg)
+{
+    char b[12];
+    int32_t i, n = 1;
+    if (jr_wave(x + 4, y + JR_PAD_H / 2 - 5, s, fg))
+        return;
+    str_cpy(b, s, sizeof b);
+    if (b[0] == '1' && b[1] == '+' && b[2]) {           /* (the three on one middle; the last one's ' hangs at its right) */
+        char t[2] = {0};
+        for (i = 0; i < 3; i++) {
+            t[0] = b[i];
+            cv_text_on(x + ink_in(&AF_N, t, JR_PAD_W), y + i * 14 + CAP_IN(N, 20), &AF_N, i < 2 ? t : b + 2, fg, bg);
         }
-        x[p] = p * 30 + HALF_UP(30 - w[p]);
+        return;
     }
-    for (p = 0, e = -JR_LAB_GAP; p < 8; p++)            /* to the right, as the one before asks .. */
-        if (w[p]) {
-            x[p] = x[p] < e + JR_LAB_GAP ? e + JR_LAB_GAP : x[p];
-            e = x[p] + w[p];
-        }
-    for (p = 7, e = 240 + JR_LAB_GAP; p >= 0; p--)      /* .. and back from the edge */
-        if (w[p]) {
-            x[p] = x[p] + w[p] > e - JR_LAB_GAP ? e - JR_LAB_GAP - w[p] : x[p];
-            e = x[p];
-            cv_text(x[p] - o[p], y, f, s[p], JR_WHITE);
-        }
+    for (i = 0; b[i] && n == 1; i++)
+        if (b[i] == ' ')
+            b[i] = 0, n = 2;
+    y += (JR_PAD_H - 19 - (n - 1) * JR_PAD_LH) / 2 + CAP_IN(N, 19);
+    cv_text_in(x, y, JR_PAD_W, &AF_N, b, fg, bg);
+    if (n == 2)
+        cv_text_in(x, y + JR_PAD_LH, JR_PAD_W, &AF_N, b + i, fg, bg);
 }
 static void jr_center_pads(const yei_panel_t *pn)
 {
-    char ls[2][2][8][12];                               /* (the knob-sized page's labels: row, line, pad) */
     uint32_t p, lit, c;
-    int32_t top = JR_PADS_TOP, pitch = JR_PADS_PITCH, sq = 24;
-    int32_t sx = (30 - sq) / 2, big = 1;
     if (!jr_cstrip) {
         jr_center_knobs(pn);
         return;
     }
-    {   /* (UX) the labels a size up (AF_M) where none touches its neighbour's: half of one and half of the other 29 px at
-         * most (a free pad: nothing; a wave drawn: 17), and 30 at the screen's edges */
-        int32_t w[16][2], ln;
-        for (p = 0; p < 16u; p++) {
-            const yei_pad_t *pd = jr_pad_def(pn, p);
-            const char *s = pd->lab ? pd->lab : pd->name, *o = s && p < 15u ? jr_pad_opt(pn, pd, p) : 0;
-            char b[12], *q;
-            w[p][0] = w[p][1] = 0;
-            if (!s)
-                continue;
-            str_cpy(b, o ? o : s, sizeof b);
-            for (q = b; *q && *q != ' '; q++)
-                ;
-            if (*q) {
-                *q = 0;
-                w[p][1] = text_w(&AF_M, q + 1);
-            }
-            w[p][0] = jr_wave(0, -99, b) ? 17 : text_w(&AF_M, b);   /* (its ink, the edge's 2 px apart) */
-        }
-        for (p = 0; big && p < 16u; p++)
-            for (ln = 0; ln < 2; ln++)
-                big = big && (p % 8u == 7u ? w[p][ln] <= 30 : (w[p][ln] + w[p + 1u][ln] + 1) / 2 <= 29) &&
-                      (p % 8u || w[p][ln] <= 30);
-    }
-    for (p = 0; p < 32u; p++)
-        ls[p / 16u][p / 8u % 2u][p % 8u][0] = 0;
     for (p = 0; p < 16u; p++) {
-        const yei_pad_t *pd = jr_pad_def(pn, p);     /* (pad 16: the framework's TAP) */
-        const char *s = pd->lab ? pd->lab : pd->name, *sl = s && p < 15u ? jr_pad_opt(pn, pd, p) : 0;
-        int32_t x = (int32_t)(p % 8u) * 30, y = top + (int32_t)(p / 8u) * pitch, sp = -1, i;
-        char b[12];
+        const yei_pad_t *pd = jr_pad_def(pn, p);        /* (pad 16: the framework's) */
+        const char *s = pd->lab ? pd->lab : pd->name, *o = s && p < 15u ? jr_pad_opt(pn, pd, p) : 0;
+        int32_t x = (int32_t)(p % 8u) * 30 + 1, y = JR_PADS_TOP + (int32_t)(p / 8u) * JR_PADS_PITCH, k, i;
         uint8_t q[3];
+        uint16_t bg = RGB(44, 44, 48);
+        if (!s) {
+            cv_rrect(x, y, JR_PAD_W, JR_PAD_H, 5, bg, JR_BLACK);
+            cv_rrect(x + 1, y + 1, JR_PAD_W - 2, JR_PAD_H - 2, 4, JR_BLACK, bg);
+            continue;
+        }
         c = jr_pad_col(pn, p, &lit);
-        if (!lit && !s)
-            c = pd->col ? pd->col : 0x101012u;          /* (off: the outline in its colour; free: gray) */
-        for (sp = 0; sp < 3; sp++) {                    /* (the LED's light, linear, in the screen's codes: gamma 2, each channel) */
-            int32_t ch = (int32_t)(c >> (16 - 8 * sp)) & 255;
+        for (k = 0; k < 3; k++) {                       /* (the LED's light, linear, in the screen's codes: gamma 2, each channel) */
+            int32_t ch = (int32_t)(c >> (16 - 8 * k)) & 255;
             for (i = 0; i * i < ch * 255; i++)
                 ;
-            q[sp] = (uint8_t)i;
+            q[k] = (uint8_t)i;
         }
-        sp = -1;
-        cv_rrect(x + sx, y, sq, sq, 4, RGB(q[0], q[1], q[2]), JR_BLACK);
-        if (!lit && !s)                                 /* (0.4, QA R-03: 18 px, two label lines fit both rows; 0.7: an off pad
-                                                         * of a panel with dim: filled, in its dim light) */
-            cv_rrect(x + sx + 1, y + 1, sq - 2, sq - 2, 3, JR_BLACK, JR_BLACK);
-        if (!s)
-            continue;                                   /* (a free pad) */
-        str_cpy(b, sl ? sl : s, sizeof b);
-        for (i = 0; b[i] && sp < 0; i++)
-            if (b[i] == ' ')
-                sp = i;                                 /* (two words: a line each; three: split at the first space, 0.7) */
-        if (sp >= 0)
-            b[sp] = 0;
-        if (jr_wave(x + 5, y + 28, b))            /* (a wave: drawn, as on the panel) */
-            continue;
-        str_cpy(ls[p / 8u][0][p % 8u], b, 12);
-        if (sp >= 0)
-            str_cpy(ls[p / 8u][1][p % 8u], b + sp + 1, 12);
+        bg = RGB(q[0], q[1], q[2]);
+        cv_rrect(x, y, JR_PAD_W, JR_PAD_H, 5, bg, JR_BLACK);
+        jr_pad_text(x, y, o ? o : s, jr_pad_ink(q), bg);
     }
-    for (p = 0; p < 4u; p++)                            /* (.. each line of each row at once: jr_lab_row) */
-        jr_lab_row(big ? &AF_M : &AF_S, top + (int32_t)(p / 2u) * pitch + 27 + (int32_t)(p % 2u) * 12 -
-                   (big ? (int32_t)AF_M_CAP_Y : (int32_t)AF_S_CAP_Y), ls[p / 2u][p % 2u]);
     if (pn->psec) {                                     /* (0.7, UX) the sections' names over their pads, a line under each */
         const yei_psec_t *e;
         for (e = pn->psec; e->name; e++)
             if ((e->a >= 16u) == (jr_pp2 != 0)) {
-                int32_t a = e->a & 15, y0 = 22 + (a / 8) * pitch, x0 = (a % 8) * 30 + 3, x1 = ((e->b & 15) % 8) * 30 + 27;
+                int32_t a = e->a & 15, y0 = 22 + (a / 8) * JR_PADS_PITCH, x0 = (a % 8) * 30 + 2, x1 = ((e->b & 15) % 8) * 30 + 28;
                 cv_text_in((x0 + x1) / 2 - 40, y0 - (int32_t)AF_S_CAP_Y, 80, &AF_S, e->name, pn->pg[0].col, JR_BLACK);
                 cv_rect(x0, y0 + 10, x1 - x0, 1, pn->pg[0].col);
             }

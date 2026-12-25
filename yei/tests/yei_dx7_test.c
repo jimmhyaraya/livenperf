@@ -905,7 +905,7 @@ static void check_panel(void)
         CHECK(t->p[P_ED_FX] == (1 << k) && !P->pad_lit((int)k + 3), "OP %u off: P_ED_FX %d, lit %d", k + 1u, t->p[P_ED_FX],
               P->pad_lit((int)k + 3));
         P->pad_press((int)k + 3);
-        CHECK(strstr(said, k % 2u ? "MODULATOR" : "CARRIER"), "OP %u on: it says '%s'", k + 1u, said);   /* (1 3 5 carry) */
+        CHECK(strstr(said, k % 2u ? "MODUL" : "CARRIER"), "OP %u on: it says '%s'", k + 1u, said);   /* (1 3 5 carry) */
     }
     /* pad 1, MOD TIME (0.6): NORMAL (the preset's) -> LONG -> SHORT -> NORMAL again, its light with it */
     for (pi = 0; pi < NP; pi++) {

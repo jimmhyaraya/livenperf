@@ -105,8 +105,8 @@ const yei_panel_t YEI_PBEAT = {
         YEI_FX_PAGE_DRUM(YR_COLFX),
     },
     .pad = {
-        {"SNAP", YR_PA, "SNP"}, {"RANGE", YR_PA, "RNG"}, {"LONG", YR_PA}, {"KICK", YR_PA, "KCK"},
-        {"SNARE", YR_PA, "SNR"}, {"CLAP", YR_PA, "CLP"}, {"RIM", YR_PA}, {"HAT CL", YR_PA, "CH"}, {"HAT OP", YR_PA, "OH"},
+        {"SNAP", YR_PA, "Snp"}, {"RANGE", YR_PA, "Rng"}, {"LONG", YR_PA, "Lng"}, {"KICK", YR_PA, "Kck"},
+        {"SNARE", YR_PA, "Snr"}, {"CLAP", YR_PA, "Clp"}, {"RIM", YR_PA, "Rim"}, {"HAT CL", YR_PA, "CH"}, {"HAT OP", YR_PA, "OH"},
         {"TOM L", YR_PA, "LT"}, {"TOM M", YR_PA, "MT"}, {"TOM H", YR_PA, "HT"}, {"BELL/CYM", YR_PA, "B/C"},
         {"KICK 2", YR_PA, "BD2"}, {"SNARE 2", YR_PA, "SD2"}, YEI_PAD_FREE,
     },

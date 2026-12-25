@@ -30,6 +30,7 @@ static uint8_t ypn_which;                              /* (jr106.c: SEQ 0, a pad
 static uint32_t jr_load_gen = 1;                       /* (jr106.c: the framework's loads) */
 static uint8_t jr_seq_mw;                               /* (.. the wheel a SEQ holds) */
 static uint32_t jr_cur(const track_t *t) { (void)t; return 0; }   /* (jr106.c: the preset number; one here) */
+static void ui_message(const char *s) { (void)s; }
 static uint32_t hits_n, hit_note;                     /* (seq.c yei_hit: J-BEAT's pads strike a drum) */
 static void yei_hit(const track_t *t, uint32_t note, uint32_t vel) { (void)t; (void)vel; hits_n++; hit_note = note; }
 static char said[64];
@@ -40,21 +41,13 @@ static void ui_say(const char *a, const char *b) { snprintf(said, sizeof said, "
 #include "../firmware/src/yei_panels_combo.c"
 #include "../firmware/src/yei_panels_80.c"
 #include "../firmware/src/yei_panels_beat.c"
-#ifdef ENGI_OBX
-#include "../firmware/src/yei_panels_obx.c"
-#endif
 
 static int fails;
 #define FAIL(...) (printf("FAIL: " __VA_ARGS__), printf("\n"), fails++)
-#ifdef ENGI_OBX
-#define NPN 6u
-static const yei_panel_t *const PN[NPN] = {&YEI_PMONO, &YEI_PFIVE, &YEI_PCOMBO, &YEI_P80, &YEI_PBEAT, &YEI_POBX};
-static const uint32_t P0[NPN] = {0, 0, WHEEL_COMBO_P0, 0, 0, 0};
-#else
+/* (J-OBX's: tests/yei_obxpanel_test.c) */
 #define NPN 5u
 static const yei_panel_t *const PN[NPN] = {&YEI_PMONO, &YEI_PFIVE, &YEI_PCOMBO, &YEI_P80, &YEI_PBEAT};
 static const uint32_t P0[NPN] = {0, 0, WHEEL_COMBO_P0, 0, 0};
-#endif
 
 static int kept(uint32_t i)
 {

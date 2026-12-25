@@ -164,7 +164,7 @@ static void yj8_seq(int which, int held)
 }
 
 /* (0.7, JJ) the pads of several options: the one chosen as the label (yei_panel.h opt) */
-static const yei_opt_t yj8_opt[] = {{"RANGE", {"RNG 16'", "RNG 8'", "RNG 4'", "RNG 2'"}}, {"KEY FOLLOW", {"KEY 33", "KEY 67", "KEY 100", "KEY 120"}}, {"V1 WAVE", {"V1 TRI", "V1 SAW", "V1 PLS", "V1 SQR"}}, {"V2 WAVE", {"V2 SIN", "V2 SAW", "V2 PLS", "V2 NOI"}}, {"V2 MODE", {"V2 NRM", "V2 SYN", "V2 LOW"}}, {"MOD DEST", {"MOD 1+2", "MOD V1", "MOD V2"}}, {"PW MODE", {"PW MAN", "PW LFO", "PW E1"}}, {"24 DB", {"12 DB", "24 DB"}}, {"VCF ENV", {"VCF E2", "VCF E1", "VCF E1-", "VCF E2-"}}, {"VCF LFO", {"VLFO 1", "VLFO 2", "VLFO 3", "VLFO 4"}}, {"LFO WAVE", {"LFO SIN", "LFO SAW", "LFO SQR", "LFO S&H"}}, {"LFO DLY", {"DLY .25", "DLY 1S", "DLY 2.5"}}, {"ASSIGN", {"POLY", "UNI", "SOLO"}}, {"GLIDE", {"GLID FAST", "GLID MID", "GLID SLO"}}, {0}};
+static const yei_opt_t yj8_opt[] = {{"RANGE", {"Rng 16'", "Rng 8'", "Rng 4'", "Rng 2'"}}, {"KEY FOLLOW", {"Key 33", "Key 67", "Key 100", "Key 120"}}, {"V1 WAVE", {"V1 Tri", "V1 Saw", "V1 Pls", "V1 Sqr"}}, {"V2 WAVE", {"V2 Sin", "V2 Saw", "V2 Pls", "V2 Noi"}}, {"V2 MODE", {"V2 Nrm", "V2 Syn", "V2 Low"}}, {"MOD DEST", {"Mod 1+2", "Mod V1", "Mod V2"}}, {"PW MODE", {"PW Man", "PW LFO", "PW E1"}}, {"24 DB", {"12 dB", "24 dB"}}, {"VCF ENV", {"VCF E2", "VCF E1", "VCF E1-", "VCF E2-"}}, {"VCF LFO", {"VCF L1", "VCF L2", "VCF L3", "VCF L4"}}, {"LFO WAVE", {"LFO Sin", "LFO Saw", "LFO Sqr", "LFO S&H"}}, {"LFO DLY", {"Dly .25", "Dly 1s", "Dly 2.5"}}, {"ASSIGN", {"Poly", "Uni", "Solo"}}, {"GLIDE", {"Glid Fst", "Glid Mid", "Glid Slo"}}, {0}};
 /* (UX) the knob pages in the order of the original panel, eight round knobs: sections and names */
 static const yei_psec_t YJ8_KS_0[] = {{"LFO", 0, 0}, {"VCO MODULATOR", 1, 3}, {"VCO-1", 4, 4}, {"VCO-2", 5, 6}, {"MIX", 7, 7}, {0}};
 static const yei_psec_t YJ8_KS_1[] = {{"HPF", 0, 0}, {"VCF", 1, 3}, {"ENV-1", 4, 7}, {0}};
@@ -194,11 +194,11 @@ const yei_panel_t YEI_PJ8 = {
         YEI_FX_PAGE_INS(YJ8_COLFX),
     },
     .pad = {
-        {"CHORUS", YJ8_PA, "CHO"}, {"RANGE", YJ8_PA, "RNG"}, {"KEY FOLLOW", YJ8_PA, "KEY FLW"}, {"V1 WAVE", YJ8_PA, "V1 WAV"},
-        {"V2 WAVE", YJ8_PA, "V2 WAV"}, {"V2 MODE", YJ8_PA, "V2 MD"}, {"MOD DEST", YJ8_PA, "MOD DST"}, {"PW MODE", YJ8_PA, "PW MD"},
-        {"24 DB", YJ8_PA},
-        {"VCF ENV", YJ8_PA}, {"VCF LFO", YJ8_PA}, {"LFO WAVE", YJ8_PA}, {"LFO DLY", YJ8_PA}, {"ASSIGN", YJ8_PA, "ASG"},
-        {"GLIDE", YJ8_PA, "GLID"}, YEI_PAD_FREE,
+        {"CHORUS", YJ8_PA, "Cho"}, {"RANGE", YJ8_PA, "Rng"}, {"KEY FOLLOW", YJ8_PA, "Key Flw"}, {"V1 WAVE", YJ8_PA, "V1 Wav"},
+        {"V2 WAVE", YJ8_PA, "V2 Wav"}, {"V2 MODE", YJ8_PA, "V2 Md"}, {"MOD DEST", YJ8_PA, "Mod Dst"}, {"PW MODE", YJ8_PA, "PW Md"},
+        {"24 DB", YJ8_PA, "24 dB"},
+        {"VCF ENV", YJ8_PA, "VCF Env"}, {"VCF LFO", YJ8_PA}, {"LFO WAVE", YJ8_PA, "LFO Wav"}, {"LFO DLY", YJ8_PA, "LFO Dly"}, {"ASSIGN", YJ8_PA, "Asg"},
+        {"GLIDE", YJ8_PA, "Glid"}, YEI_PAD_FREE,
     },
     .pad_press = yj8_press,
     .pad_lit = yj8_lit,

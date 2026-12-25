@@ -10,7 +10,6 @@
  *   P-4  the faders: they read what they set; the steps' differences and the lines' stay; nothing past 0 .. 99
  *   P-5  random turns, pads and faders on random sounds: every value in range, a render in bounds
  *   P-6  only what changed is drawn: a page drawn by its cells is the same as drawn whole
- *   P-7  the names of the pads fit their rows
  * With a directory: the screens. cc -O1 -w -pthread -Ibuild/gen -Ifirmware/src -Itests -o build/host/yei_czpanel_test ... */
 #define YEI_RENDER_LIB 1
 #include "yei_render.c"
@@ -278,25 +277,6 @@ int main(int argc, char **argv)
         }
     }
     CK(!bad, "P-6 a turn draws what it changed: the same as the page drawn whole (%u bad)", bad);
-    /* P-7 */
-    for (bad = pg = 0; pg < 2u; pg++)
-        for (k = 0; k < 16u; k += 8u) {
-            const yei_pad_t *pd = pg ? YEI_PCZ.pad2 : YEI_PCZ.pad;
-            int32_t x = -JR_LAB_GAP, far = 0;
-            for (i = 0; i < 8u; i++) {
-                int32_t wd, c;
-                if (k + i == 15u || !pd[k + i].name)
-                    continue;
-                wd = text_w(&AF_S, pd[k + i].lab ? pd[k + i].lab : pd[k + i].name);
-                c = (int32_t)i * 30 + (30 - wd) / 2;
-                c = c < x + JR_LAB_GAP ? x + JR_LAB_GAP : c;
-                far = c - ((int32_t)i * 30 + (30 - wd) / 2) > far ? c - ((int32_t)i * 30 + (30 - wd) / 2) : far;
-                x = c + wd;
-            }
-            if (x > 244 || far > 10)
-                bad++, printf("  row %u: to %d, moved %d\n", pg * 2 + k / 8u, (int)x, (int)far);
-        }
-    CK(!bad, "P-7 the pads' names fit their rows");
     if (argc > 1) {                                             /* the screens */
         yload(YEI_GZ * YEI_GSIZE + 1u);
         for (pg = 0; pg < 5u; pg++) {

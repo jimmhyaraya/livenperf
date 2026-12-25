@@ -587,6 +587,8 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "Yei Edition: sounds saved before J-B3 and J-MINI had one engine each: loaded whole, their controls where they were" "$OUT/yei_today_test"
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_name_test" tests/yei_name_test.c -lm
     run "Yei Edition: the synth's name never leaves the status bar; every notice whole beside it" "$OUT/yei_name_test"
+    $CC -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_padlabel_test" tests/yei_padlabel_test.c -lm
+    run "Yei Edition: the labels inside the PADS page's pads: whole, one size, legible, every option of every synth" "$OUT/yei_padlabel_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_c80_test" tests/yei_c80_test.c -lm
     run "Yei Edition: J-C80 (DUAL, engine 16) by the service manual: the sine past the filters, Q 0.5 .. 5, the filters' envelope, velocity and touch, the ring modulator" "$OUT/yei_c80_test"
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_obxpanel_test" tests/yei_obxpanel_test.c -lm

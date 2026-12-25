@@ -509,10 +509,10 @@ static const char *const YCZ_DIAL[YEI_NPG][8] = {
 static const yei_psec_t YCZ_SEC[] = {{"EFFECT", 0, 1}, {"LINE SELECT", 4, 7}, {"PORTA", 8, 9}, {"MOD", 13, 14},
     {"DCO 1", 17, 18}, {"DCW 1", 19, 20}, {"DCA 1", 21, 22}, {"DCO 2", 25, 26}, {"DCW 2", 27, 28}, {"DCA 2", 29, 30}, {0}};
 static const yei_pad_t YCZ_PAD2[15] = {
-    {"VIBRATO", YZ_PA, "VIB"}, {"DCO 1 WAVE", YZ_PA, "WFrm"}, {"DCO 1 ENV", YZ_PA, "ENV"}, {"DCW 1 KEY", YZ_PA, "KeyF"},
-    {"DCW 1 ENV", YZ_PA, "ENV"}, {"DCA 1 KEY", YZ_PA, "KeyF"}, {"DCA 1 ENV", YZ_PA, "ENV"}, {"DETUNE", YZ_PA, "DET"},
-    YEI_PAD_FREE, {"DCO 2 WAVE", YZ_PA, "WFrm"}, {"DCO 2 ENV", YZ_PA, "ENV"}, {"DCW 2 KEY", YZ_PA, "KeyF"},
-    {"DCW 2 ENV", YZ_PA, "ENV"}, {"DCA 2 KEY", YZ_PA, "KeyF"}, {"DCA 2 ENV", YZ_PA, "ENV"}};
+    {"VIBRATO", YZ_PA, "Vib"}, {"DCO 1 WAVE", YZ_PA, "W Frm"}, {"DCO 1 ENV", YZ_PA, "Env"}, {"DCW 1 KEY", YZ_PA, "Key F"},
+    {"DCW 1 ENV", YZ_PA, "Env"}, {"DCA 1 KEY", YZ_PA, "Key F"}, {"DCA 1 ENV", YZ_PA, "Env"}, {"DETUNE", YZ_PA, "Det"},
+    YEI_PAD_FREE, {"DCO 2 WAVE", YZ_PA, "W Frm"}, {"DCO 2 ENV", YZ_PA, "Env"}, {"DCW 2 KEY", YZ_PA, "Key F"},
+    {"DCW 2 ENV", YZ_PA, "Env"}, {"DCA 2 KEY", YZ_PA, "Key F"}, {"DCA 2 ENV", YZ_PA, "Env"}};
 #define YZ_EMPTY {"", 0, YEI_K_NONE, 0, 0}
 const yei_panel_t YEI_PCZ = {
     .engi = ENGI_PHASE,
@@ -536,10 +536,10 @@ const yei_panel_t YEI_PCZ = {
         YEI_FX_PAGE_INS(YZ_COLFX),
     },
     .pad = {
-        {"BEND RANGE", YZ_PA, "BndR"}, {"VIBRATO ON", YZ_PA, "VibOn"}, YEI_PAD_FREE, YEI_PAD_FREE, {"LINE 1", YZ_PA, "1"},
-        {"LINE 2", YZ_PA, "2"}, {"LINE 1+2'", YZ_PA, "1+2'"}, {"LINE 1+1'", YZ_PA, "1+1'"}, {"PORTA TIME", YZ_PA, "TIME"},
-        {"PORTA ON", YZ_PA, "ON"}, {"SOLO", YZ_PA, "SOLO"}, {"TONE MIX", YZ_PA, "TMix"}, {"KEY TRANS", YZ_PA, "KeyT"}, {"RING", YZ_PA, "RING"},
-        {"NOISE", YZ_PA, "NOISE"}, YEI_PAD_FREE,
+        {"BEND RANGE", YZ_PA, "Bnd R"}, {"VIBRATO ON", YZ_PA, "Vib On"}, YEI_PAD_FREE, YEI_PAD_FREE, {"LINE 1", YZ_PA, "1"},
+        {"LINE 2", YZ_PA, "2"}, {"LINE 1+2'", YZ_PA, "1+2'"}, {"LINE 1+1'", YZ_PA, "1+1'"}, {"PORTA TIME", YZ_PA, "Tim"},
+        {"PORTA ON", YZ_PA, "On"}, {"SOLO", YZ_PA, "Solo"}, {"TONE MIX", YZ_PA, "T Mix"}, {"KEY TRANS", YZ_PA, "Key T"}, {"RING", YZ_PA, "Ring"},
+        {"NOISE", YZ_PA, "Noi"}, YEI_PAD_FREE,
     },
     .pad2 = YCZ_PAD2,
     .psec = YCZ_SEC,

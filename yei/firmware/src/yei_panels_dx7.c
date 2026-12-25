@@ -116,7 +116,7 @@ static void ydx_seq(int which, int held)
 }
 
 /* (0.7, JJ) the pads of several options: the one chosen as the label (yei_panel.h opt) */
-static const yei_opt_t ydx_opt[] = {{"RANGE", {"RNG 32'", "RNG 16'", "RNG 8'", "RNG 4'"}}, {"VOICE", {"POLY", "MON", "UNI"}}, {"LFO WAVE", {"LFO SIN", "LFO SAW", "LFO SQR", "LFO S&H"}}, {"LFO TRIG", {"TRIG NOTE", "TRIG FREE"}}, {"MOD TIME", {"MOD SHRT", "MOD NRM", "MOD LNG"}}, {0}};
+static const yei_opt_t ydx_opt[] = {{"RANGE", {"Rng 32'", "Rng 16'", "Rng 8'", "Rng 4'"}}, {"VOICE", {"Poly", "Mon", "Uni"}}, {"LFO WAVE", {"LFO Sin", "LFO Saw", "LFO Sqr", "LFO S&H"}}, {"LFO TRIG", {"Trg N", "Trg F"}}, {"MOD TIME", {"Mod Sht", "Mod Nrm", "Mod Lng"}}, {0}};
 /* (UX) the knob pages in the order of the original panel, eight round knobs: sections and names */
 static const yei_psec_t YDX_KS_0[] = {{"ALGORITHM", 0, 1}, {"OSCILLATOR", 2, 3}, {"MODULATORS", 4, 6}, {"PORTA", 7, 7}, {0}};
 static const yei_psec_t YDX_KS_1[] = {{"LFO", 0, 4}, {"EXTRA", 5, 7}, {0}};
@@ -146,10 +146,10 @@ const yei_panel_t YEI_PDX7 = {
         YEI_FX_PAGE_INS(YDX_COLFX),
     },
     .pad = {
-        {"MOD TIME", YDX_PA}, {"RANGE", YDX_PA, "RNG"}, {"VIBRATO", YDX_PA, "VIB"}, {"OP 1", YDX_PA, "OP1"},
+        {"MOD TIME", YDX_PA, "Mod Tim"}, {"RANGE", YDX_PA, "Rng"}, {"VIBRATO", YDX_PA, "Vib"}, {"OP 1", YDX_PA, "OP1"},
         {"OP 2", YDX_PA, "OP2"}, {"OP 3", YDX_PA, "OP3"}, {"OP 4", YDX_PA, "OP4"}, {"OP 5", YDX_PA, "OP5"},
-        {"OP 6", YDX_PA, "OP6"}, {"VOICE", YDX_PA, "VOIC"}, {"LFO TRIG", YDX_PA}, {"GLIDE", YDX_PA, "GLID"},
-        {"CHORUS", YDX_PA, "CHO"}, {"LFO WAVE", YDX_PA}, {"TREMOLO", YDX_PA, "TRM"}, YEI_PAD_FREE,
+        {"OP 6", YDX_PA, "OP6"}, {"VOICE", YDX_PA, "Voic"}, {"LFO TRIG", YDX_PA, "LFO Trg"}, {"GLIDE", YDX_PA, "Glid"},
+        {"CHORUS", YDX_PA, "Cho"}, {"LFO WAVE", YDX_PA, "LFO Wav"}, {"TREMOLO", YDX_PA, "Trm"}, YEI_PAD_FREE,
     },
     .pad_press = ydx_press,
     .pad_lit = ydx_lit,
