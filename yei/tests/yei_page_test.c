@@ -106,7 +106,7 @@ int main(void)
                     yload((a ? YEI_GM : YEI_GP) * YEI_GSIZE + i), jr_draw(), hand(a ? 3 : 2), memcpy(v, TSEL->p, sizeof v);
                 for (q = 0; !a && !p && q < 32u; q++) {
                     const yei_pad_t *pd = q < 16u ? jr_pn()->pad : jr_pn()->pad2;
-                    if (pd && pd[q & 15u].name && !strcmp(pd[q & 15u].name, "FLT KBD"))
+                    if (pd && (q & 15u) < 15u && pd[q & 15u].name && !strcmp(pd[q & 15u].name, "FLT KBD"))
                         kb = q;
                 }
                 fm1_ms += 200;

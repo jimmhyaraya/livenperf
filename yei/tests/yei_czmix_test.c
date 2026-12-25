@@ -204,6 +204,36 @@ int main(void)
         bad += j == 40000u;
     }
     CK(!bad, "X-6 576 pairs, POLY MONO LEGATO, random notes: every voice let go and ended (%u bad)", bad);
+    {                                                       /* a turn never touches a voice's sound under it (QA, CZF-3) */
+        uint32_t late = 0, seen = 0;
+        uint8_t mine[NVOICE];
+        int16_t ref[NVOICE];
+        for (i = bad = 0; i < 24u; i++) {
+            cz_part_t *z = CZ_MEM(t);
+            put(i);
+            ycz_tmix(t, 1 + (int32_t)((i + 7u) % 24u), 9, 1), yei_mix_poll();
+            quiet(t);
+            for (j = 0; j < 24u; j++) {
+                if (!(j % 5u))                              /* notes held through one turn or several, let go now and then */
+                    trk_note_on(t, 45u + (j / 5u) * 4u, 100);
+                if (j % 10u == 8u)
+                    trk_note_off(t, 45u + (j / 10u) * 4u);
+                blk(t, 0);
+                ycz_tmix(t, 1 + (int32_t)((i + 8u + j) % 24u), 9, 1);
+                for (uint32_t b = 0; b < 40u; b++) {
+                    for (k = 0; k < NVOICE; k++)
+                        mine[k] = t->v[k].active ? z->v[k].mx : 0, ref[k] = mine[k] ? z->mix[mine[k] - 1u].ref : 0;
+                    yei_mix_poll();
+                    for (k = 0; k < NVOICE; k++)
+                        if (mine[k])
+                            seen++, bad += z->mix[mine[k] - 1u].ref != ref[k];
+                    blk(t, 0);
+                }
+                late += !cz_mix_on(t);                      /* .. and is there for the next note in 40 blocks */
+            }
+        }
+        CK(!bad && !late && seen > 10000u, "X-7 TONE turned under held notes: what sounds keeps its sound, the next has the new one (%u looked at, %u bad, %u late)", seen, bad, late);
+    }
     printf("yei czmix: %s (%d FAIL)\n", cfails ? "FAILED" : "all ok", cfails);
     return cfails != 0;
 }

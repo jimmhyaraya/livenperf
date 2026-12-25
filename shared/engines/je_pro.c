@@ -342,10 +342,21 @@ static inline int32_t pro_saw(uint32_t ph, uint32_t inc)
     int32_t s = (int32_t)(ph >> 16) - 32768;
     return ph + inc < inc + inc ? s - blep(ph, inc) : s;
 }
+/* the pulse, W wide: two saws, the plain parts taken apart first (one call for both; the same to the last bit) */
+static int32_t pro_pls(uint32_t ph, uint32_t inc, uint32_t w)
+{
+    uint32_t p2 = ph + w, i2 = inc + inc;
+    int32_t s = (int32_t)(ph >> 16) - (int32_t)(p2 >> 16);
+    if (ph + inc < i2)
+        s -= blep(ph, inc);
+    if (p2 + inc < i2)
+        s += blep(p2, inc);
+    return s >> 1;
+}
 /* oscillator A, band-limited, and plain (SYNC's step is measured on that): the saw at half scale, the pulse as high */
 static inline int32_t pro_osc(uint32_t pls, uint32_t ph, uint32_t inc, uint32_t w)
 {
-    return pls ? (pro_saw(ph, inc) - pro_saw(ph + w, inc)) >> 1 : pro_saw(ph, inc) >> 1;
+    return pls ? pro_pls(ph, inc, w) : pro_saw(ph, inc) >> 1;
 }
 static inline int32_t pro_plain(uint32_t pls, uint32_t ph, uint32_t w)
 {
@@ -597,6 +608,17 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
             mix[i + 1u] = 0;
     } else {
         uint32_t ph = pb;
+#ifdef PRO_MORE
+        uint32_t xq = xb;
+        if (we == 1u && xb == 4u) {                     /* triangle and pulse, the heaviest sounds' B: the loops below in one */
+            for (i = 0; i < n; i++, ph += ib, mixb += dmix) {
+                int32_t b = osc_tri(ph), c = pro_pls(ph, ib, wbw);
+                mix[i + 1u] = (mulq15(b, mixb) >> 1) + mulq15(c, mixb);
+                bb[i] = clamp(b + c * 2 + 32768, -98304, 98304);
+            }
+            xq = 0;
+        } else
+#endif
         if (we == 0u) {
             if (bz)                                         /* (not heard, it only bends: its share is none) */
                 for (i = 0; i < n; i++, ph += ib)
@@ -609,7 +631,7 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
                 }
         } else if (we == 2u) {
             for (i = 0; i < n; i++, ph += ib, mixb += dmix) {
-                int32_t b = (pro_saw(ph, ib) - pro_saw(ph + wbw, ib)) >> 1;
+                int32_t b = pro_pls(ph, ib, wbw);
                 mix[i + 1u] = mulq15(b, mixb);
                 bb[i] = b * 2 + off;
             }
@@ -624,22 +646,22 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
             }
         }
 #ifdef PRO_MORE
-        if (xb & 1u)                                    /* B's other waves, as the original adds them */
+        if (xq & 1u)                                    /* B's other waves, as the original adds them */
             for (i = 0, ph = pb, mixb = mixb0; i < n; i++, ph += ib, mixb += dmix0) {
                 int32_t b = pro_saw(ph, ib);
                 mix[i + 1u] += mulq15(b, mixb) >> 1, bb[i] += b + 32768;
             }
-        if (xb & 2u)
+        if (xq & 2u)
             for (i = 0, ph = pb, mixb = mixb0; i < n; i++, ph += ib, mixb += dmix0) {
                 int32_t b = osc_tri(ph);
                 mix[i + 1u] += mulq15(b, mixb) >> 1, bb[i] += b;
             }
-        if (xb & 4u)
+        if (xq & 4u)
             for (i = 0, ph = pb, mixb = mixb0; i < n; i++, ph += ib, mixb += dmix0) {
-                int32_t b = (pro_saw(ph, ib) - pro_saw(ph + wbw, ib)) >> 1;
+                int32_t b = pro_pls(ph, ib, wbw);
                 mix[i + 1u] += mulq15(b, mixb), bb[i] += b * 2 + 32768;
             }
-        if (xb && (sb | wm | dwm | fm | dfm))           /* (Core: two or three waves summed, up to six units, times POLY MOD's
+        if (xq && (sb | wm | dwm | fm | dfm))           /* (Core: two or three waves summed, up to six units, times POLY MOD's
                                                          * most went past 32 bits: three units at the most, which every sum of
                                                          * two waves but SAW + PULSE stays within) */
             for (i = 0; i < n; i++)
@@ -658,7 +680,7 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     if (!(sync | (uint32_t)(sb | wm | dwm | dia))) {    /* A by itself */
         if (pls) {
             for (i = 0; i < n; i++, pa += ia)
-                w += (uint32_t)dw, mix[i + 1u] += (pro_saw(pa, ia) - pro_saw(pa + w, ia)) >> 1;
+                w += (uint32_t)dw, mix[i + 1u] += pro_pls(pa, ia, w);
         } else {
             for (i = 0; i < n; i++, pa += ia)
                 mix[i + 1u] += pro_saw(pa, ia) >> 1;
@@ -670,7 +692,7 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
                     mix[i + 1u] += pro_saw(pa0, ia) >> 1;
             } else {
                 for (i = 0; i < n; i++, pa0 += ia)
-                    w0 += (uint32_t)dw, mix[i + 1u] += (pro_saw(pa0, ia) - pro_saw(pa0 + w0, ia)) >> 1;
+                    w0 += (uint32_t)dw, mix[i + 1u] += pro_pls(pa0, ia, w0);
             }
         }
 #endif
@@ -679,7 +701,7 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
         for (i = 0; i < n; i++, pa += ia) {
             w = (1u << 31) + ((uint32_t)clamp(pw0 + mulq15(bb[i], wm), -PRO_WLIM(p), PRO_WLIM(p)) << 17);
             pw0 += dw, wm += dwm;
-            mix[i + 1u] += (pro_saw(pa, ia) - pro_saw(pa + w, ia)) >> 1;
+            mix[i + 1u] += pro_pls(pa, ia, w);
         }
         pb += ib * n;
     } else {
