@@ -349,7 +349,7 @@ static inline int32_t pro_saw(uint32_t ph, uint32_t inc)
 /* the pulse, W wide: two saws (the same to the last bit). Its plain part stays in the loop and the samples beside an edge,
  * a few in a hundred, go out of it: a call at every sample cost the instrument 3 % of its time, both edges' divides
  * inside every loop are 1.4 KB more of code to fetch */
-static JE_HOT __attribute__((noinline)) int32_t pro_edge(uint32_t ph, uint32_t inc, uint32_t p2)
+static JE_HOT int32_t pro_edge(uint32_t ph, uint32_t inc, uint32_t p2)
 {
     return blep(p2, inc) - blep(ph, inc);
 }

@@ -23,7 +23,7 @@ jobs:
         # a diagnostic run (nothing to install): the pulse's edges out of the loops, and the heaviest voices in RAM or not
         OD="${JIELI_TOOLCHAIN:-$HOME/.jieli/toolchain}/common/bin/objdump"
         one() {
-          FELUCCA_SLICE=0 FELUCCA_CPU2=1 FELUCCA_JUNO=1 BOARD=smk37 MODEL=elite sh ./build.sh --release 0.9.1 > /tmp/b.log 2>&1 || { grep -v "^loader" /tmp/b.log | tail -60; exit 1; }
+          FELUCCA_SLICE=0 FELUCCA_CPU2=1 FELUCCA_JUNO=1 BOARD=smk37 MODEL=elite sh ./build.sh --release 0.9.1 > /tmp/b.log 2>&1 || { grep -v "^loader" /tmp/b.log | tail -60; "$OD" -r -j .hot_text build/felucca.o | grep -i "jump\|call" | sed "s/^/REL /"; exit 1; }
           tail -12 /tmp/b.log
           "$OD" -h build/felucca.elf | sed "s/^/HDR $1 /"
           "$OD" -t build/felucca.elf | awk -v V="$1" '$3=="F" || $4 ~ /text/ || $NF ~ /_hot_|_c1_|_etext/ {print "SYM", V, $1, $5, $NF}' | sort -k3 || true
