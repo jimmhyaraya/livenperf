@@ -261,6 +261,15 @@ static __attribute__((noinline)) void track_dist(track_t *t, int32_t *b, uint32_
  * get quieter instead of crushed. */
 #define LIM_T 18000
 static int32_t lim_env = LIM_T;
+#if YEI
+/* (JJ: loud J-106 chords, a little saturated) the gain stays where the peaks put it until none has come near them for
+ * 30 ms, and only then goes back: it went back between two peaks of a low note, up and down with each, and bent it
+ * (-25 dB of distortion in a chord, now -31, as one note's). Under the limiter: not a sample changed */
+#ifndef LIM_HOLD
+#define LIM_HOLD 1323
+#endif
+static int32_t lim_hold;
+#endif
 #if FELUCCA_JUNO
 static volatile int32_t lim_top;        /* Yei 0.6: the highest lim_env has risen to since the screen last took it (its LIM
                                          * readout, jr106.c jr_lim_poll): the limiter's lowest gain, LIM_T / lim_top */
@@ -382,11 +391,21 @@ static inline void master_out(int32_t *l, int32_t *r)
     a = al > ar ? al : ar;
     if (a > lim_env) {
         lim_env += (a - lim_env) >> 2;
+#if YEI
+        lim_hold = LIM_HOLD;
+#endif
 #if FELUCCA_JUNO
         if (lim_env > lim_top)            /* (only while it rises: nothing on the other samples) */
             lim_top = lim_env;
 #endif
-    } else if (lim_env > LIM_T)
+    }
+#if YEI
+    else if (a > lim_env - (lim_env >> 4))
+        lim_hold = LIM_HOLD;
+    else if (lim_hold)
+        lim_hold--;
+#endif
+    else if (lim_env > LIM_T)
         lim_env -= ((lim_env - LIM_T) >> 12) + 1;
     if (lim_env > LIM_T) {
         int32_t g = (int32_t)(((uint32_t)LIM_T << 15) / (uint32_t)lim_env);   /* < 32768 */
