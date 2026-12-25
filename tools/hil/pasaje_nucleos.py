@@ -138,6 +138,7 @@ class Uno:
         self.real = not a.emulador
         self.t = EmuTarget(a.emulador) if a.emulador else FM1Target(a.port)
         self.q, self.fs, self.y = Equipo(self.t, 1, 8), FS, None
+        self.relleno = 0 if a.yei else 1                    # (la Yei no hace caso de la orden con un byte de mas)
         self.cuentas, self.trozos, self.faltas, self.reloj, self.n = [], [], 0, [], 0
         if a.serie:
             from medicion_yei import Yei
@@ -204,7 +205,7 @@ class Uno:
             elif e[1] == "cuenta":
                 self.cuentas.append(self.contadores())     # (en silencio, al final del tramo; no corre las horas que siguen)
             elif e[1] == "preset":
-                self.crudo(L.frame(8, bytes([e[2], e[3], 0])))   # (el 0: sin el, un pedido igual a la ultima respuesta se descarta)
+                self.crudo(L.frame(8, bytes([e[2], e[3]] + [0] * self.relleno)))   # (el 0: sin el, un pedido igual a la ultima respuesta se descarta)
             if self.real:
                 reales.append(round((time.perf_counter() - t0) * 1000 - e[0], 1))
         if self.real:
@@ -257,6 +258,14 @@ def main():
         if falta:
             raise SystemExit("esta version no tiene %s: cambiar la lista LNP" % falta)
         num = [sum(((tabla[e].index(n), e) for n, e in zip(x[::2], x[1::2])), ()) for x in lista]
+    if o.yei:                                               # (cada sonido entra de verdad, con la misma orden de la toma)
+        for x in num:
+            for n, e in zip(x[::2], x[1::2]):
+                u.q.pide(8, bytes([e, n ^ 1]), 1.0)
+                r = u.q.pide(8, bytes([e, n] + [0] * u.relleno), 1.0)
+                if r is None or list(r[:2]) != [e, n]:
+                    raise SystemExit("el sonido %d del motor %d no entra: contesta %s" % (n, e, r and list(r)))
+                time.sleep(0.3 if u.real else 0)
     ev, _, _, dur = arma(num)           # (los mismos tiempos, con numeros para el equipo y nombres para leer)
     _, tr, notas, _ = arma(lista)
     if not o.yei and u.t.stats() and (u.t.stats()["playing"] or u.t.stats()["show"]):
