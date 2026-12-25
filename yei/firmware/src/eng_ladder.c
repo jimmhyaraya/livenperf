@@ -47,13 +47,13 @@
 
 static const preset_t LADDER_PRESETS[] = {
     /* name, {WAVE, WAV2, DTN, OSC2, OSC3, CUT, EMPH, DRV}, {A D S R}, CONTOUR, mono; the rest: LADDER_X. The basses and
-     * leads are mono (LEGATO), the brass, pads, stabs, the bell and INIT POLY, as in LIVEnPERF (Yei 0.1 to 0.6.1 had all
-     * of them mono; JJ, 0.6.2: back). 0.6.4: tuned again for the filter's own contour and the original's levels: the
+     * leads are mono (LEGATO), the brass, pads, stabs and the bell POLY, as in LIVEnPERF (Yei 0.1 to 0.6.1 had all
+     * of them mono; JJ, 0.6.2: back; INIT mono again, 0.9.1). 0.6.4: tuned again for the filter's own contour and the original's levels: the
      * basses close while the note holds, the brass opens after the volume */
     {"Mini Bass", {0, 0, 6, 100, 100, 61, 32, 28}, {0, 80, 104, 24}, 22, 1, FX(0, 0, 0, 4)},                /* M11 */
     {"Mini Lead", {0, 2, 8, 110, 0, 84, 54, 34}, {2, 70, 110, 30}, 11, 1, FX(0, 0, 26, 20)},
     {"Fat Brass", {0, 0, 12, 127, 60, 59, 24, 14}, {14, 80, 100, 34}, 18, 0, FX(0, 20, 14, 26)},
-    {"Init", {0, 0, 8, 100, 0, 70, 30, 8}, {0, 64, 127, 16}, 0, 0, FX(0, 0, 0, 0)},
+    {"Init", {0, 0, 8, 100, 0, 70, 30, 8}, {0, 64, 127, 16}, 0, 1, FX(0, 0, 0, 0)},
     {"Pedal Bass", {0, 2, 0, 100, 80, 53, 16, 16}, {0, 90, 100, 30}, 11, 1, FX(0, 0, 0, 4)},
     {"Rubber Bass", {2, 2, 4, 90, 0, 54, 40, 16}, {0, 72, 90, 20}, 27, 1, FX(0, 0, 0, 4)},
     {"Bounce Bass", {2, 0, 5, 100, 70, 57, 42, 26}, {0, 70, 84, 16}, 28, 1, FX(0, 0, 0, 4)},
@@ -136,6 +136,7 @@ static void ladder_preset_x(int16_t *p, uint32_t pi)
     p[P_LD_FLT] = x->ldflt;
     p[P_LRATE] = x->lrate;
     p[P_ED_PIT] = x->edpit;
+    p[P_PRIO] = pi == 3u;           /* INIT, a sound to start from: the original's one note, the lowest key (POLY's pad off) */
 }
 
 /* a sound of before (MINI_LAW 0 or 1) to the original's panel, MINI_LAW 2, the same sound: its waves, its intervals as

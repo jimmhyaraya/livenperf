@@ -139,7 +139,7 @@ static uint32_t ymono_kparam(uint32_t id) { return ym_place(id); }
 
 /* the pads: 0 FLT EG, 1 LFO (the modulation's two sources: off, OSC 3 and NOISE), 2 GLIDE, 3 DECAY, 4 OSC MOD, 5 OSC 3
  * KEYB, 6 7 8 9 the mixer's OSC 1 2 3 NOISE, 10 PINK, 11 FILTER MOD, 12 13 KEYBOARD CONTROL 1 and 2 (1/3 and 2/3, summed),
- * 14 VOICE (ours: POLY MONO LEGATO) */
+ * 14 POLY (ours: off, one note as the original; 0.9.1, JJ: VOICE before) */
 static const struct { uint8_t sw2, bit; const char *say; } YM_SW[15] = {
     {1, 2, "MOD SRC FLT EG "}, {1, 4, "MOD SRC LFO "}, {2, 0, 0}, {2, 0, 0}, {0, 32, "OSC MOD "}, {1, 1, "OSC 3 KEYB "},
     {0, 1, "OSC 1 "}, {0, 2, "OSC 2 "}, {0, 4, "OSC 3 "}, {0, 8, "NOISE "}, {0, 16, "PINK "}, {0, 64, "FILTER MOD "},
@@ -173,11 +173,11 @@ static void ymono_press(int p)
         uint32_t k = ym_trk(t) ^ (p == 12 ? 1u : 2u);
         yei_put(t, MINI_TRK, (int32_t)k + 1);
         ui_say("KEYB CONTROL ", N[k]);
-    } else {                                    /* VOICE: POLY, MONO (each note again), LEGATO */
-        static const char *const VN[3] = {"POLY", "MONO", "LEGATO"};
-        int32_t v = t->p[P_VOICE] >= V_LEGATO ? V_POLY : t->p[P_VOICE] + 1;
-        yei_put(t, P_VOICE, v);
-        ui_say("VOICE ", VN[v]);
+    } else {                                    /* POLY: ours; off, the original: one note, the lowest key, no new attack */
+        int on = t->p[P_VOICE] != V_POLY;       /* while a key is held (a sound saved MONO stays so until it is pressed) */
+        yei_put(t, P_VOICE, on ? V_POLY : V_LEGATO);
+        yei_put(t, P_PRIO, on ? 0 : 1);
+        ui_say("POLY ", on ? "ON" : "OFF");
     }
 }
 
@@ -196,7 +196,7 @@ static int ymono_lit(int p)
         return ym_trk(t) & 1u;
     if (p == 13)
         return (ym_trk(t) >> 1) & 1u;
-    return ypn_step((uint32_t)clamp(t->p[P_VOICE], V_POLY, V_LEGATO), 3);
+    return t->p[P_VOICE] == V_POLY;
 }
 
 static ypn_hold_t ym_seq;
@@ -208,25 +208,23 @@ static void ymono_seq(int which, int held)
                   "GLIDE SWITCH ");         /* (QA: was "GLIDE OFF: OFF") */
 }
 
-static const yei_opt_t ym_opt[] = {{"VOICE", {"POLY", "MON", "LEG"}}, {0}};
 static const yei_psec_t YM_PSEC[] = {{"MOD SRC", 0, 1}, {"PLAY", 2, 3}, {"OSC", 4, 5}, {"MIXER", 6, 7}, {"MIXER", 8, 10},
                                      {"MODIFIERS", 11, 13}, {0}};
 /* (UX) the knob pages in the order of the original panel, eight round knobs: sections and names */
 static const yei_psec_t YM_KS_0[] = {{"CONTROLLERS", 0, 2}, {"LFO", 3, 3}, {"WHEEL", 4, 4}, {0}};
 static const yei_psec_t YM_KS_1[] = {{"OSC-1", 0, 1}, {"OSC-2", 2, 3}, {"OSC-2", 4, 4}, {"OSC-3", 5, 7}, {0}};
-static const yei_psec_t YM_KS_2[] = {{"MIXER", 0, 3}, {"EXTRA", 4, 5}, {0}};
+static const yei_psec_t YM_KS_2[] = {{"MIXER", 0, 3}, {0}};
 static const yei_psec_t YM_KS_3[] = {{"FILTER", 0, 3}, {"FILTER CONTOUR", 4, 6}, {0}};
 static const yei_psec_t YM_KS_FX[] = {{"TEMPO", 0, 0}, {"SOUND", 1, 1}, {"REVERB", 2, 3}, {"DELAY", 4, 6}, {"OUTPUT", 7, 7}, {0}};
 static const char *const YM_DIAL[YEI_NPG][8] = {
     {"TUNE", "GLIDE", "MOD MIX", "RATE", "MOD"},
     {"RANGE", "WAVE", "RANGE", "FREQ", "WAVE", "RANGE", "FREQ", "WAVE"},
-    {"OSC 1", "OSC 2", "OSC 3", "NOISE", "DRIVE", "WIDTH"},
+    {"OSC 1", "OSC 2", "OSC 3", "NOISE"},
     {"CUTOFF", "EMPH", "AMOUNT", "KEYB", "ATTACK", "DECAY", "SUST"},
     {"BPM", "VINTAGE", "TIME", "LEVEL", "TYPE", "TIME", "LEVEL", "LEVEL"}};
 #define YM_NO {"", 0, YEI_K_NONE, 0, 0}
 const yei_panel_t YEI_PMONO = {
     .tint = {{0x00FFA4, 0x5AFF35}, {0x00FFA4, 0x00FF64, 0x5AFF35}, {0x00FFA4, 0x00FF78, 0x1DFF55, 0x5AFF35}},   /* (0.7, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
-    .opt = ym_opt,
     .engi = ENGI_LADDER,
     .logo = "J-MINI",
     .model = "MINI",
@@ -243,7 +241,7 @@ const yei_panel_t YEI_PMONO = {
             {"FRQ", "OSC-3 FREQ", YM_KF3, 0, 0}, {"WAV", "OSC-3 WAVE", YM_KW3, 0, 0}}},
         {"MIXER", YM_COL1, {{"O1", "OSC 1 VOLUME", YM_KL1, 0, 0}, {"O2", "OSC 2 VOLUME", P_E3, 0, 0},
             {"O3", "OSC 3 VOLUME", P_E4, 0, 0}, {"NOI", "NOISE VOLUME", YM_KNL, 0, 0},
-            {"DRV", "MIXER DRIVE", P_E7, 0, 0}, {"PW", "PULSE WIDTH", P_ED_FX, 0, 0}, YM_NO, YM_NO}},
+            YM_NO, YM_NO, YM_NO, YM_NO}},   /* (0.9.1, JJ: the original's only; DRIVE and PULSE WIDTH stay in the sounds) */
         {"FILTER", YM_COL1, {{"CUT", "CUTOFF", P_E5, 0, 0}, {"EMP", "EMPHASIS", P_E6, 0, 0},
             {"ENV", "CONTOUR", P_ED_FLT, 2, 0}, {"KBD", "KEYB CONTROL", YM_KKB, 1, 0}, {"F-A", "F-ATTACK", MINI_FATK, 0, 0},
             {"F-D", "F-DECAY", MINI_FDEC, 0, 0}, {"F-S", "F-SUSTAIN", MINI_FSUS, 0, 0}, YM_NO}},
@@ -253,7 +251,7 @@ const yei_panel_t YEI_PMONO = {
     .pad = {
         {"FLT EG", YM_PA}, {"LFO", YM_PA}, {"GLIDE", YM_PA, "GLID"}, {"DECAY", YM_PA, "DEC"}, {"OSC MOD", YM_PA},
         {"OSC3 KEYB", YM_PA, "3 KB"}, {"OSC 1", YM_PA}, {"OSC 2", YM_PA}, {"OSC 3", YM_PA}, {"NOISE", YM_PA, "NOIS"},
-        {"PINK", YM_PA}, {"FLT MOD", YM_PA}, {"KB 1", YM_PA}, {"KB 2", YM_PA}, {"VOICE", YM_PA, "VOIC"}, YEI_PAD_FREE,
+        {"PINK", YM_PA}, {"FLT MOD", YM_PA}, {"KB 1", YM_PA}, {"KB 2", YM_PA}, {"POLY", YM_PA}, YEI_PAD_FREE,
     },
     .psec = YM_PSEC,
     .kshow = ymono_kshow,
