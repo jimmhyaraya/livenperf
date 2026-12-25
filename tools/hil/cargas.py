@@ -3,13 +3,14 @@
 # Copyright (C) 2026 Jimmhy Araya
 """What each function of LIVEnPERF costs the audio: the same held notes with the function off and on, in turns.
 
-  cargas.py --jim-dijo-si [--port X] [--veces 4] [--salida cargas]     about 9 minutes
+  cargas.py --jim-dijo-si [--port X] [--veces 4] [--salida cargas]     about 14 minutes
+  cargas.py --jim-dijo-si --primero                             only the USB audio, the screen and all together, 4 minutes
   cargas.py --emulador livenperf.wasm --veces 1                        tries the script (the emulator measures no load)
 
 It SOUNDS and changes the live sound; it stores nothing but GLO's CLICK, put back at the end. Load: % of a block's time,
 the mean of a window; peak: its longest block. loop: the main loop's longest turn, ms (screen, lights, MIDI in).
-NOT seen by these counters: the interrupt that reads the keys and drives the lights (the audio's time leaves it out), and
-the main loop's own load."""
+The cases "8 notes struck" have the drums playing and the chord struck every 700 ms, the attack counted: the ones that
+can shed notes. The peak leaves out what the 10 kHz interrupt takes (keys, lights, USB audio); late and shed see it."""
 import argparse
 import csv
 import os
@@ -17,8 +18,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cpu_motores import BLOQUE_US, CC_EFECTO, CC_PUNCH, NFX, v14  # noqa: E402
-from medicion_26 import TRACK_PARAM, Medidor, nucleo1  # noqa: E402
-from targets import EmuTarget, FM1Target, TargetError  # noqa: E402
+from medicion_26 import OCHO, TRACK_PARAM, Medidor, nucleo1  # noqa: E402
+from targets import FS, PORT_RE, EmuTarget, FM1Target, TargetError  # noqa: E402
 
 AMODE, ARATE, GLO = 17, 18, 98                             # (core.h P_AMODE P_ARATE; lnp_bk.c LNP_BK_GLO: CLICK first)
 ACORDE = [48, 55, 60, 64]
@@ -29,12 +30,63 @@ CC_LIBRE = 85                                              # (no function in the
 class Cargas:
     def __init__(self, t, canal, veces):
         self.t, self.m, self.veces, self.filas = t, Medidor(t, canal, "cargas"), veces, []
-        self.st = self.m.q.ch
+        self.st, self.rec = self.m.q.ch, None
 
     def param(self, k, v):
         b = self.m.q.pide(TRACK_PARAM, bytes([0, k]) + v14(v))
         if b is None or bytes(b[:4]) != bytes([0, k]) + v14(v):
             raise TargetError("parameter %d not taken" % k)
+
+    def usb(self, on):
+        """the computer records the keyboard's USB audio (nothing is kept)"""
+        if self.rec:
+            self.rec.stop()
+            self.rec.close()
+            self.rec = None
+        if on and not isinstance(self.t, EmuTarget):
+            import sounddevice as sd
+            dev = [k for k, d in enumerate(sd.query_devices()) if d["max_input_channels"] >= 2 and PORT_RE.search(d["name"])]
+            if not dev:
+                raise TargetError("no USB audio input")
+            self.rec = sd.InputStream(device=dev[0], channels=2, dtype="int16", samplerate=FS, callback=lambda *a: None)
+            self.rec.start()
+            self.t.wait(300)
+
+    def todo(self, on):
+        """USB audio, CLICK and a page being drawn, over the drums that already play"""
+        self.click(on)
+        self.m.pantalla("EDIT" if on else "STAGE")
+        self.usb(on)
+
+    def golpes(self, que, caso, on, ms=4200):
+        """the attack counted: the chord struck again and again"""
+        self.m.q.carga(*(self.m.busca("REED KEYS", 14) or (14, 0)))  # (of the heaviest with 8 notes)
+        self.param(AMODE, 1 if que == "arp" and on else 0)
+        self.t.wait(1700)                                  # (a button's notice on the screen lasts 1.5 s)
+        self.t.stats(clear=True)
+        x = []
+        for k in range(ms // 700):
+            self.m.notas(OCHO, 100)
+            for _ in range(5):
+                self.t.wait(100)
+                x.append(self.lee())
+            self.m.notas(OCHO, 0)
+            self.t.wait(200)
+        self.apunta(que, caso, on, x, 0)
+
+    def lee(self):
+        s = self.t.stats()
+        if s is None:
+            raise TargetError("STATS does not answer")
+        return s
+
+    def apunta(self, que, caso, on, x, midi):
+        s, n = x[-1], len(x)
+        self.filas.append({"que": que, "caso": caso, "on": int(on), "carga": round(sum(v["cpu_pct"] for v in x) / n, 2),
+                           "pico": round(100 * s.get("audio_max_us", 0) / BLOQUE_US, 1),
+                           "c1": round(sum(nucleo1(v)["c1_busy"] for v in x) / n, 2),
+                           "voces": round(sum(v.get("voices", 0) for v in x) / n, 1), "loop": s.get("loop_max_ms", 0),
+                           "late": s.get("late", 0), "shed": s.get("shed", 0), "midi": midi})
 
     def ventana(self, que, caso, on, notas, medio=None, ms=3000):
         """notes down, 600 ms for the attack, the counters cleared, the window"""
@@ -44,7 +96,7 @@ class Cargas:
         self.m.notas(notas, 100)
         self.t.wait(600)
         self.t.stats(clear=True)
-        cpu, c1, voces, i = [], [], [], 0
+        x, i = [], 0
         for _ in range(ms // 100):
             if medio:
                 for _ in range(10):                        # (10 messages every 10 ms: about 1000 a second)
@@ -54,17 +106,9 @@ class Cargas:
                     self.t.wait(10)
             else:
                 self.t.wait(100)
-            s = self.t.stats()
-            if s is None:
-                raise TargetError("STATS does not answer")
-            cpu.append(s["cpu_pct"])
-            voces.append(s.get("voices", 0))
-            c1.append(nucleo1(s)["c1_busy"])
+            x.append(self.lee())
         self.m.notas(notas, 0)
-        self.filas.append({"que": que, "caso": caso, "on": int(on), "carga": round(sum(cpu) / len(cpu), 2),
-                           "pico": round(100 * s.get("audio_max_us", 0) / BLOQUE_US, 1), "c1": round(sum(c1) / len(c1), 2),
-                           "voces": round(sum(voces) / len(voces), 1), "loop": s.get("loop_max_ms", 0),
-                           "late": s.get("late", 0), "shed": s.get("shed", 0), "midi": i})
+        self.apunta(que, caso, on, x, i)
 
     def par(self, que, caso, notas, pone=None, medio=None):
         """off and on, in turns, the order turned round each time"""
@@ -72,8 +116,11 @@ class Cargas:
             for on in (False, True) if v % 2 == 0 else (True, False):
                 if pone:
                     pone(on)
-                self.ventana(que, caso, on, notas, medio if on else None)
-                if pone and que == "punch":
+                if notas:
+                    self.ventana(que, caso, on, notas, medio if on else None)
+                else:
+                    self.golpes(que, caso, on)
+                if pone and que in ("punch", "usb", "all"):
                     pone(False)
         a, b = ([f for f in self.filas if (f["que"], f["caso"], f["on"]) == (que, caso, k)] for k in (0, 1))
         med = lambda w, k: sum(f[k] for f in w) / len(w)  # noqa: E731
@@ -101,12 +148,21 @@ class Cargas:
             self.m.q.cc(CC_PUNCH, 127 if on else 0)
         return pone
 
-    def corre(self):
+    def corre(self, primero):
         t = self.t
         self.glo = self.m.objeto(GLO)
         try:
+            self.m.play(True)
+            self.par("nothing", "8 notes struck", None)
+            self.par("usb", "8 notes struck", None, self.usb)
+            self.par("arp", "8 notes struck", None)
+            self.par("screen", "8 notes struck", None, lambda on: self.m.pantalla("EDIT" if on else "STAGE"))
+            self.par("all", "8 notes struck", None, self.todo)
+            self.m.pantalla("STAGE")
             self.m.play(False)
-            self.par("nada", "the same, twice", ACORDE)    # (what two equal windows differ in: under this, nothing is known)
+            if primero:
+                return
+            self.par("nothing", "the same, twice", ACORDE)  # (what two equal windows differ in: under this, nothing is known)
             self.par("arp", "1 note held", [60])
             self.par("arp", "4 notes held", ACORDE)
             self.par("midi", "CC %d, no function" % CC_LIBRE, ACORDE, medio=lambda i: t.midi(0xB0 | self.st, CC_LIBRE, i & 127))
@@ -119,6 +175,7 @@ class Cargas:
             self.par("pattern", "drums playing", ACORDE, self.m.play)
             self.par("click", "drums playing", ACORDE, self.click)
         finally:
+            self.usb(False)
             self.m.q.cc(CC_PUNCH, 0)
             self.m.play(False)
             if self.t.bk_write(GLO, bytes(self.glo)):
@@ -133,6 +190,7 @@ def main():
     a.add_argument("--port")
     a.add_argument("--canal", type=int, default=1)
     a.add_argument("--veces", type=int, default=4)
+    a.add_argument("--primero", action="store_true")
     a.add_argument("--salida", default="cargas")
     o = a.parse_args()
     if not (o.emulador or o.jim_dijo_si):
@@ -141,7 +199,7 @@ def main():
     print("INFO", t.info()["text"])
     c = Cargas(t, o.canal, o.veces)
     try:
-        c.corre()
+        c.corre(o.primero)
         s = t.stats()
         print("crashes %s  c1_gave_up %s  boots %s" % tuple(s.get(k, "?") for k in ("crashes", "c1_gave_up", "boots")))
     finally:
