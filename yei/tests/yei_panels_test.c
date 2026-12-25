@@ -124,6 +124,8 @@ int main(void)
                 if (g == np - 1u) {
                     if (id == P_ITYPE && k == 0u)       /* (0.6: INSERT first where no other page has it, J-C80) */
                         seen[id]++;
+                    else if (id == P_E7 && k == 1u && P->engi == ENGI_DRUM)   /* (J-BEAT, no VINTAGE: its DRIVE) */
+                        seen[id]++;
                     else if (id != FXP.k[k].param || K->show != FXP.k[k].show)
                         FAIL("%s FX K%u: not J-106's", P->logo, k + 1u);
                     continue;

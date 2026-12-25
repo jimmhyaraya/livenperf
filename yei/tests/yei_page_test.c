@@ -101,25 +101,27 @@ int main(void)
             for (p = 0; p < 24u; p++) {
                 char nm[16], s1[24];
                 uint32_t k = 3, x, y;
+                static uint32_t kb;                         /* J-PRO's pad */
                 if (!p)
-                    yload((a ? YEI_GM : YEI_GP) * YEI_GSIZE + i), hand(a ? 3 : 2), memcpy(v, TSEL->p, sizeof v);
+                    yload((a ? YEI_GM : YEI_GP) * YEI_GSIZE + i), jr_draw(), hand(a ? 3 : 2), memcpy(v, TSEL->p, sizeof v);
+                for (q = 0; !a && !p && q < 32u; q++) {
+                    const yei_pad_t *pd = q < 16u ? jr_pn()->pad : jr_pn()->pad2;
+                    if (pd && pd[q & 15u].name && !strcmp(pd[q & 15u].name, "FLT KBD"))
+                        kb = q;
+                }
                 fm1_ms += 200;
                 if (p < 12u)
                     jr_turn(k, p < 6u ? 1 : -1);
                 else if (a)
                     ymono_press(12 + (int)(p & 1u));
                 else
-                    for (q = 0; q < 16u; q++)
-                        if (jr_pn()->pad[q].name && strstr(jr_pn()->pad[q].name, "KEY"))
-                            jr_pn()->pad_press((int)q);
+                    jr_pn()->pad_press((int)kb);
                 jr_kshow(k, nm, s1);
                 if (a) {
                     x = (uint32_t)(ymono_lit(12) != 0) | (uint32_t)(ymono_lit(13) != 0) << 1;
                     y = !strcmp(s1, "OFF") ? 0 : !strcmp(s1, "1/3") ? 1 : !strcmp(s1, "2/3") ? 2 : !strcmp(s1, "FULL") ? 3 : 9;
                 } else {
-                    for (q = 0, x = 9; q < 16u; q++)
-                        if (jr_pn()->pad[q].name && strstr(jr_pn()->pad[q].name, "KEY"))
-                            x = jr_pn()->pad_lit((int)q) == 1;
+                    x = jr_pn()->pad_lit((int)kb) == 1;
                     y = !strcmp(s1, "FULL");
                 }
                 n++;
