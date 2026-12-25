@@ -11,15 +11,10 @@
  * issued: T4_CNT read before the command went out; *took gets the microseconds to the read that saw it clear. */
 #pragma once
 #define FL_ERR_LATE_READY (-4)
-#ifndef FL_WAIT_IDLE                /* LIVEnPERF 1.4.2: the includer's work while the part is busy (felucca.c: the LEDs' */
-#define FL_WAIT_IDLE() ((void)0)    /* scan); RAM-resident, as the loop: registers and RAM only */
-#endif
 RAMINL int fl_wait_issued(uint32_t issued, uint32_t normal, uint32_t extended, uint32_t *took_us)
 {
     for (;;) {
-        uint32_t status, dt;
-        FL_WAIT_IDLE();
-        status = fl_rdsr(0x05), dt = (T4_CNT - issued) / 24u;
+        uint32_t status = fl_rdsr(0x05), dt = (T4_CNT - issued) / 24u;
         if (!(status & 1u)) {
             *took_us = dt;
             return dt <= normal ? 0 : FL_ERR_LATE_READY;

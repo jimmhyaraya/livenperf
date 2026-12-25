@@ -69,8 +69,6 @@ UI_SMALL static int ed_fm6_handle(uint32_t cmd, const uint8_t *a, uint32_t n)
             fm6_set_patch(a[1], v);
             fm6_slot[a[1]] = (uint8_t)trk[a[1]].p[P_E7];   /* the part's own patch now, PTCH as it is: fm6_poll keeps
                                                             * it until PTCH turns or a sound loads */
-            if (trk[a[1]].eng_req == ENGI_FM6)
-                fm6_own(a[1], 1);                          /* (2.6: ALG and FB the values themselves) */
             ui.force = 1;
         } else if (!rc && a[0] == ED_FM6_BANK && a[1] < FM6_BANK_N) {
             rc = ed_fm6_bank_write(a[1], a + 2);
