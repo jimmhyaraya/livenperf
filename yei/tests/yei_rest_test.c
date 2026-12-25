@@ -16,7 +16,7 @@ static int norest;
 #include "hostsim.c"
 #undef main
 
-typedef struct { unsigned long long h; uint32_t rv, dl, n; } res_t;
+typedef struct { unsigned long long h; uint32_t rv, dl, n, snd; } res_t;   /* snd: a voice still sounding when the silence ends (a long RELEASE) */
 static uint32_t rs;
 static uint32_t rnd(uint32_t n) { rs = rs * 1664525u + 1013904223u; return (rs >> 8) % n; }
 
@@ -64,6 +64,9 @@ static res_t scene(uint32_t seed, int mode)
             }
         if (mode != 1 && b % 1501u == 0u)               /* (the knobs of an effect at rest) */
             song.g[rnd(2) ? G_JDTIME : G_JDTYPE] = (int16_t)rnd(4);
+        if (mode == 2 && b == nb - 3001u)
+            for (i = 0; i < NVOICE; i++)
+                r.snd |= t->v[i].active != 0;
         mix_block(o, CTL);
         r.rv += pl.rest >= PL_REST;
         r.dl += jd.rest > DLY_LEN / CTL;
@@ -132,7 +135,7 @@ int main(void)
             if (!a.n || a.h != b.h)
                 diff++, printf("yei rest: %s, scene %u: not the same\n", M[m], s);
             rv += a.rv, dl += a.dl, all += a.n;
-            none += m != 1 && (!a.rv || !a.dl);
+            none += m != 1 && (!a.rv || !a.dl) && !a.snd;
         }
         printf("yei rest: %-30s %u scenes, %u differ; at rest: reverb %.0f %%, delay %.0f %% of the blocks; %u never %s\n", M[m], n, diff,
                100 * rv / all, 100 * dl / all, none, diff || none ? "FAIL" : "ok");
