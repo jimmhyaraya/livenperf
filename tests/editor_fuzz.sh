@@ -6,10 +6,10 @@ set -e
 cd "$(dirname "$0")/.."
 OUT=build/host/edfz
 mkdir -p "$OUT/gen"
-# SMP_DATA read through a pointer: the user sample slots are addressed as offsets from it (one flash), which
-# -fsanitize=bounds would take for an overflow of the array; AddressSanitizer still checks every byte
-{ echo '#define SMP_DATA (smp_data_v)'; sed 's/^static const uint8_t SMP_DATA\[/static const uint8_t SMP_DATA_ARR[/' build/gen/felucca_samples.h;
-  echo 'static const uint8_t *volatile smp_data_v = SMP_DATA_ARR;'; } > "$OUT/gen/felucca_samples.h"
+rm -f "$OUT/gen/felucca_samples.h"            # (1.1: no longer made here)
+# (LIVEnPERF 1.1) the sample audio is read through eng_sample.c smp_mem, a pointer (the user slots are addressed as
+# offsets from SMP_DATA, one flash, which -fsanitize=bounds would take for an overflow of the array); AddressSanitizer
+# still checks every byte. Before, this script made SMP_DATA such a pointer itself
 ${CC:-cc} -O1 -g -w -fsanitize=address,undefined -fno-sanitize=shift-base,signed-integer-overflow -fno-sanitize-recover=all \
     -I"$OUT/gen" -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/editor_fuzz" tests/editor_fuzz.c -lm
 N=${1:-20000}
