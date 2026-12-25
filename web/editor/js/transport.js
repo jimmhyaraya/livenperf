@@ -36,24 +36,56 @@ function linked(send, onPush) {
   return { link, rq: (r, opt) => link.request(r, opt) };
 }
 
+// the notes of every MIDI input (the unit's keys if it sends them, any keyboard plugged in): cb(note, vel) on each
+// note-on; returns the function that stops listening (null: no Web MIDI or not allowed)
+let lastAccess = null;
+export async function midiNotes(cb) {
+  if (!hasWebMidi()) return null;
+  try { lastAccess = lastAccess || (await navigator.requestMIDIAccess()); } catch { return null; }
+  const f = (e) => { const d = e.data; if (d && d.length >= 3 && (d[0] & 0xF0) === 0x90 && d[2] > 0) cb(d[1], d[2]); };
+  const ins = [...lastAccess.inputs.values()];
+  ins.forEach((i) => { i.addEventListener("midimessage", f); if (i.open) i.open().catch(() => {}); });
+  return () => ins.forEach((i) => i.removeEventListener("midimessage", f));
+}
+
+// (2026-12-16, live recording into a pattern) note-ons and note-offs with their time: cb(note, velocity, on, timeStamp ms)
+export async function midiEvents(cb) {
+  if (!hasWebMidi()) return null;
+  try { lastAccess = lastAccess || (await navigator.requestMIDIAccess()); } catch { return null; }
+  const f = (e) => { const d = e.data, k = d && d[0] & 0xF0; if (d && d.length >= 3 && (k === 0x90 || k === 0x80)) cb(d[1], d[2], k === 0x90 && d[2] > 0, e.timeStamp || performance.now()); };
+  const ins = [...lastAccess.inputs.values()];
+  ins.forEach((i) => { i.addEventListener("midimessage", f); if (i.open) i.open().catch(() => {}); });
+  return ins.length ? () => ins.forEach((i) => i.removeEventListener("midimessage", f)) : null;
+}
+
+let usbOut = null;
+// one MIDI channel message to the FM-1 on USB; false when there is none
+export function usbMidi(bytes) {
+  if (!usbOut) return false;
+  try { usbOut.send(Array.from(bytes)); return true; } catch { return false; }
+}
+
 export async function openUsb({ onPush, onLost } = {}) {
   if (!hasWebMidi()) throw Object.assign(new Error("noMidi"), { key: "noMidi" });
   let access;
   try { access = await navigator.requestMIDIAccess({ sysex: true }); }
   catch { throw Object.assign(new Error("denied"), { key: "denied" }); }
+  lastAccess = access;
   for (const re of [FM1_PORT, GENERIC_PORT]) {
   const live = (p) => p.state !== "disconnected" && re.test(p.name || "");
   const ins = [...access.inputs.values()].filter(live), outs = [...access.outputs.values()].filter(live);
   for (const input of ins) {
-    const output = outs.find((o) => o.name === input.name) || (outs.length === 1 ? outs[0] : null);
+    const nm = input.name || "";                               // (Windows: "MIDIOUT2 (LIVEnPERF FM-1)" pairs with "LIVEnPERF FM-1")
+    const output = outs.find((o) => o.name === nm) || outs.find((o) => nm && o.name && (o.name.includes(nm) || nm.includes(o.name))) || (outs.length === 1 ? outs[0] : null);
     if (!output) continue;
     const { link, rq } = linked((d) => output.send(d), onPush);
     input.onmidimessage = (e) => link.receive(e.data);
     try {
       await rq([1, []], { timeout: 500, retries: 3 });          // INFO: the first one that answers is the FM-1
-      access.onstatechange = (e) => { if (e.port === input && e.port.state === "disconnected") { link.close(); onLost && onLost(); } };
+      access.onstatechange = (e) => { if (e.port === input && e.port.state === "disconnected") { if (usbOut === output) usbOut = null; link.close(); onLost && onLost(); } };
       const id = await identify(input, output);
-      return { name: input.name, id, rq, close: () => { link.close(); input.onmidimessage = null; access.onstatechange = null; } };
+      usbOut = output;
+      return { name: input.name, id, rq, close: () => { if (usbOut === output) usbOut = null; link.close(); input.onmidimessage = null; access.onstatechange = null; } };
     } catch { link.close(); input.onmidimessage = null; }
   }
   }
@@ -95,9 +127,17 @@ export function openEmu({ onPush, onWaiting, onRestart } = {}) {
   });
 }
 
-export function openDemo({ onPush, board = 0 } = {}) {
-  const dev = makeMockDevice({ latency: 3, board });
+// (2026-12-17, the play panel) one MIDI channel message to the emulator tab; false when there is none open
+export function emuMidi(bytes) {
+  if (!emuWin || emuWin.closed) return false;
+  emuWin.postMessage({ lnp: "midi", bytes: Array.from(bytes) }, location.origin);
+  return true;
+}
+
+export function openDemo({ onPush, board = 0, u2 = false, s3 = false, vel = false, engines } = {}) {
+  const dev = makeMockDevice({ latency: 3, board, u2, s3, vel, engines });
   const { link, rq } = linked((d) => dev.send(d), onPush);
   dev.onmessage = (d) => link.receive(d);
+  globalThis.__lnpDemo = dev;                                    // (the tests look at the demo unit)
   return Promise.resolve({ name: board === 1 ? "Demo SMK-37" : "Demo FM-1", rq, close: () => link.close(), mock: dev });
 }

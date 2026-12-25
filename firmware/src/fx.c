@@ -198,6 +198,12 @@ static uint32_t delay_samples(void)
     uint32_t s = dly_samples((uint32_t)song.g[G_DTIME]);
     return s < 16u ? 16u : s >= DLY_LEN ? DLY_LEN - 1u : s;
 }
+/* LIVEnPERF 2.0 (Jim on the FM-1 and the Pro, 2026-12-16: the BPM moved, the echoes glitched; DevOps measured it on
+ * the delay's LEVEL alone): a new delay time (the BPM, TIME, a song loaded) jumped the read point from one sample to
+ * the next. Now the old read fades out and the new one in over DLY_XF samples (~12 ms, no pitch glide); a time asked
+ * for during a fade waits for its end. Nothing changes while the time stays: the same samples, bit for bit */
+#define DLY_XF_LOG2 9u
+static uint32_t dly_cur, dly_old, dly_xf;               /* the read point, the one it leaves, samples of fade left */
 
 /* process the three buses for one block; sends in, wet out (stereo). The LFOs (chorus, reverb line)
  * are computed per block and ramped: no sine per sample */
@@ -206,6 +212,12 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
                      int32_t *wet_r, uint32_t n)
 {
     uint32_t i, k, dl = delay_samples();
+    if (dl != dly_cur && !dly_xf) {                     /* (LIVEnPERF 2.0: the read point fades to the new time) */
+        if (dly_cur)
+            dly_old = dly_cur, dly_xf = 1u << DLY_XF_LOG2;
+        dly_cur = dl;
+    }
+    dl = dly_cur;
     int32_t fb = song.g[G_DFDBK] * 230, col = 2000 + song.g[G_DCOLOR] * 240;
     if (thr_dly && fb < 89 * 230)                       /* ECHO THROW: FDBK at least 70 %, gliding with it (2.6) */
         fb += ((89 * 230 - fb) * thr_dly) >> 15;
@@ -242,6 +254,11 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
         fx.cho_w++;
         /* delay with a low-passed feedback (in the middle) */
         x = dly_buf[(fx.dly_w - dl) & (DLY_LEN - 1u)];
+        if (dly_xf) {                                   /* (LIVEnPERF 2.0: the old read fading out) */
+            int32_t xo = dly_buf[(fx.dly_w - dly_old) & (DLY_LEN - 1u)];
+            dly_xf--;
+            x += ((xo - x) * (int32_t)dly_xf) >> DLY_XF_LOG2;
+        }
         fx.dly_lp += mulq15(x - fx.dly_lp, col);
         dly_buf[fx.dly_w & (DLY_LEN - 1u)] =
             (int16_t)clamp((dly_in[i] >> 1) + mulq15(fx.dly_lp, fb), -32768, 32767);
@@ -464,6 +481,7 @@ typedef struct {
     uint32_t ph;                        /* the sweep's phase */
     int32_t hp, lp1, lp2, dc, hold;     /* low cut (Q8), the two low-passes, DC blocker (Q8), CRUSH's held sample */
     int32_t px[PH_ST], py[PH_ST], fb;   /* PHASR: each stage's last input and output, the fed back */
+    int32_t ax;                         /* (LIVEnPERF 1.1) SOFT .. FUZZ: the shape's last input (ADAA) */
     int16_t line[IL_LEN];               /* FLANG / CHOR, at a quarter (headroom) */
 } ins_t;
 /* (in .bss, not the pool: tools/build.py keeps 8 KiB of the pool spare; RAM has room) */
@@ -499,6 +517,49 @@ static inline int32_t ins_shape(uint32_t ty, int32_t v, uint32_t sh)
         return v;
     }
 }
+/* (LIVEnPERF 1.1, Jim 2026-12-11: antialiasing) SOFT .. FUZZ with first-order antiderivative antialiasing (ADAA):
+ * the shape's mean between the last input and this one, (F(x1) - F(x0)) / (x1 - x0), F the shape's integral; inputs
+ * closer than 32: the shape at their middle. Half a sample later than before; the harmonics past Nyquist that folded
+ * back as inharmonic tones mostly gone. TANH_LC (tools/gen_tables.py): the integral of TANH_Q15 (SOFT, FUZZ's lower half) */
+static int64_t ins_lnc(int32_t x)                       /* the integral of softclip from 0 to x (even) */
+{
+    uint32_t a = (uint32_t)(x < 0 ? -x : x), i = a >> 8, r = a & 255u;
+    if (i >= 256u)
+        return (int64_t)TANH_LC[256] + (int64_t)TANH_Q15[256] * (a - 65536u);
+    return (int64_t)TANH_LC[i] + (int32_t)(TANH_Q15[i] * r) + (int32_t)(((TANH_Q15[i + 1u] - TANH_Q15[i]) * (int32_t)(r * r)) >> 9);
+}
+static int64_t ins_aint(uint32_t ty, int32_t v)         /* the integral of ins_shape(ty, .) from 0 to v */
+{
+    int64_t q = (int64_t)v * v >> 1;
+    switch (ty) {
+    case IT_SOFT:
+        return ins_lnc(v);
+    case IT_HARD:
+        return v > 24000 || v < -24000 ? 24000LL * (v < 0 ? -v : v) - 288000000LL : q;
+    case IT_FOLD: {                                     /* the triangle's integral: one period's is 0 */
+        int64_t pp = (int64_t)((uint32_t)(v + 16384) & 0xFFFFu), g;
+        g = pp < 32768 ? (pp * pp >> 1) - 16384 * pp : 49152 * (pp - 32768) - ((pp * pp - 1073741824LL) >> 1);
+        return g + (g >> 1);                            /* x 1.5 as the shape */
+    }
+    case IT_FUZZ:
+        return v > 0 ? (v > 20000 ? 20000LL * v - 200000000LL : q) : ins_lnc(v) >> 1;
+    default:
+        return q;
+    }
+}
+static inline int32_t ins_adaa(uint32_t ty, int32_t x0, int32_t x1)
+{
+    int32_t d = x1 - x0;
+    int64_t num;
+    uint32_t k = 0;
+    if (d < 32 && d > -32)
+        return ins_shape(ty, x0 + (d >> 1), 0);
+    num = ins_aint(ty, x1) - ins_aint(ty, x0);          /* |num| <= 36864 |d|: a mean within the shape's range */
+    while (d > 65535 || d < -65535)                     /* (32-bit divide: both scaled down together) */
+        d >>= 1, k++;
+    return (int32_t)(num >> k) / d;
+}
+
 static inline uint32_t ins_bits_sh(int32_t a) { return 15u - (uint32_t)(clamp(a, 0, 127) >> 3); }   /* BITS 1..16 */
 
 /* SOFT .. FUZZ: low cut -> DRIVE -> shape -> TONE -> LEVEL -> DC blocker; CRUSH: held sample -> bits -> LPF. The state
@@ -533,13 +594,15 @@ static __attribute__((noinline)) void ins_drive(ins_t *s, const int16_t *p, int3
         s->hold = hd;
     } else {
         uint32_t k = (uint32_t)ins_lpk(p[P_IB]);
-        int32_t lvl = LEVEL_Q12[p[P_IC] & 127], hp = s->hp, dc = s->dc;
+        int32_t lvl = LEVEL_Q12[p[P_IC] & 127], hp = s->hp, dc = s->dc, ax = s->ax;
         for (i = 0; i < n; i++) {
             x = b[i];
             w += clamp(tw - w, -SL_SLOPE, SL_SLOPE);
             hp += ((x << 8) - hp) >> 8;                 /* ~27 Hz low cut (Q8: no offset left by the rounding) */
             v = clamp(x - (hp >> 8), -230000, 230000);
-            y = ins_shape(ty, ((v >> 3) * g) >> 9, 0) << 4;   /* (>> 3 first: 32 bits; x16 as CRUSH) */
+            v = ((v >> 3) * g) >> 9;                    /* (>> 3 first: 32 bits) */
+            y = ins_adaa(ty, ax, v) << 4;               /* (x16 as CRUSH) */
+            ax = v;
             v = mulq16(y - lp1, k);                     /* TONE: two one-pole low-passes */
             y = v + lp1;
             lp1 = y + v;
@@ -552,6 +615,7 @@ static __attribute__((noinline)) void ins_drive(ins_t *s, const int16_t *p, int3
         }
         s->hp = hp;
         s->dc = dc;
+        s->ax = ax;
     }
     s->w = w;
     s->lp1 = lp1;
@@ -707,6 +771,7 @@ static void mix_part_run(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b)
             if (djf_block(f, t->p[P_TFLT], &fc, tflt_reso()))
                 tflt_run(f, &fc, b, n, 0);
         }
+        const int32_t *sd = lnp_side_of(t);             /* LIVEnPERF (after 1.2.3): the part's side (eng_bbd.c: DCO's chorus) */
         int32_t lvl0, dl, gl0, dgl, gr0, dgr;          /* (2.7) LEVEL (and a new sound's trim) and PAN glide (drums.c
                                                          * mix_glide), ramped sample by sample inside the block */
         if (!t->mix_on)
@@ -736,6 +801,8 @@ static void mix_part_run(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b)
             mx->l[i] += (x * (gl >> 4) + 128) >> 8;     /* (x may pass 2^19: PAN's Q12 to Q8, exact at rest: 64 a step;
                                                          * #4: x >> 4 floored the part to 16 LSB) */
             mx->r[i] += (x * (gr >> 4) + 128) >> 8;
+            if (sd)                                     /* LIVEnPERF: + left, - right, as the part's level and pan */
+                lnp_side_mix(&mx->l[i], &mx->r[i], sd[i], lv, g, gl, gr);
         }
         t->peak = pk;
     }
@@ -977,7 +1044,7 @@ static void texture_reset(uint32_t src)
 /* USR k: the next sample of its first zone, looped (sample_next's decoder, its own state) */
 static inline int32_t tx_usr_next(const smp_zone_t *z)
 {
-    uint32_t pos = tx.upos, b = SMP_DATA[z->off + (pos >> 1)];
+    uint32_t pos = tx.upos, b = smp_mem[z->off + (pos >> 1)];
     uint32_t code = (pos & 1u) ? (b >> 4) : (b & 15u);
     int32_t step = IMA_STEP[(uint32_t)tx.ui <= 88u ? tx.ui : 88], vd = step >> 3;
     if (code & 4u) vd += step;

@@ -15,8 +15,7 @@ STATS_NAMES = ["uptime_ms", "cpu_q8", "audio_max_us", "late", "halves", "shed", 
                "usb_retries", "usb_stalls", "usb_max_gap", "midi_rx", "midi_tx", "flash_max_ms",
                "flash_writes", "show", "song", "part", "playing", "flash_id", "voices",
                "loop_max_ms", "loop_slow", "loop_slow_at", "sx_drops", "erases", "erase_max_us",
-               "sx_in", "sx_lost", "sx_out",   # (1.4.3)
-               "c1_job_max_us", "c1_wait_max_us", "vs_set", "vs_blocks", "vs_voices"]   # (2.6.2: voices over the two cores)
+               "sx_in", "sx_lost", "sx_out"]   # (1.4.3)
 
 # panel.c B_* (the MIDI remote's buttons CC 102 + k, TEST BUTTONS bit k) and EN_* (TEST ENC role)
 BUTTONS = ["FX", "SEL", "ENV", "LFO", "EDIT", "GLO", "HOME", "SAVE", "ARP", "SEQ", "PLAY", "REC", "OCT-", "OCT+"]
@@ -38,7 +37,7 @@ REMOTE_VALUE_CC = {"FILTER": 3, "SPACE": 9, "DUST": 14, "PUNCH": 15}
 
 TEST_RC = {0: "ok", 1: "bad arguments", 2: "locked", 3: "taken back (a real control was touched)", 4: "flash cap reached"}
 MARK_TYPES = {1: "MIDI_IN", 2: "ACTION", 3: "PART", 4: "SONG", 5: "FLASH_B", 6: "FLASH_E", 7: "BUTTON",
-              8: "KEY", 9: "SOUND", 10: "SETTINGS"}
+              8: "KEY", 9: "SOUND"}
 US_WRAP = (1 << 32) // 24 + 1                      # (the unit's t_us: TIMER4 / 24, back to 0 after ~178.96 s)
 
 
@@ -86,21 +85,15 @@ def crc32(b):
 
 def parse_info(f):
     """INFO's reply: the version string (ASCII up to the first byte < 32) and the LIVEnPERF tail: lnp_proto, LNP_VER,
-    set_ver, and from 0.6 the board (0 FM-1, 1 SMK-37 Pro, 2 VIBE; set_ver is 3 or more, so a byte of 0-2 is it), from
-    2.1 the version (21: major * 10 + minor) after it; 2.2: 100 + it from a development build (no --release)."""
+    set_ver, and from 0.6 the board (0 FM-1, 1 SMK-37 Pro; set_ver is 3 or more, so a last byte of 0 / 1 is it)."""
     body = f[5:-1]
     z = body.index(0) if 0 in body else len(body)
     txt = bytes(b for b in body[:z] if 32 <= b < 127).decode("ascii", "replace")
-    rel = body[-1] if len(body) >= 5 and (body[-1] >= 21 or not body[-1]) and body[-2] <= 2 else None   # (2.1: then the version, 21;
-    #                                                                     2.2: a development build's 122, lnp_ver.h;
-    #                                                                     a branch's build, FELUCCA 0.0: 0)
-    if rel is not None:
-        body = body[:-1]
-    nb = len(body) >= 4 and body[-1] <= 2
+    nb = len(body) >= 4 and body[-1] <= 1
     t = body[:-1] if nb else body
-    return {"raw": list(f[5:-1]), "text": txt, "lnp_proto": t[-3] if len(t) >= 3 else None,
+    return {"raw": list(body), "text": txt, "lnp_proto": t[-3] if len(t) >= 3 else None,
             "song_ver": t[-2] if len(t) >= 3 else None, "set_ver": t[-1] if len(t) >= 3 else None,
-            "board": (body[-1] if nb else 0), "rel": rel, "test_build": "-test" in txt}
+            "board": (body[-1] if nb else 0), "test_build": "-test" in txt}
 
 
 def parse_stats(f):
@@ -138,36 +131,6 @@ def parse_bk_get(f):
 # ---- TEST (cmd 98) ----
 def test_req(sub, args=b""):
     return frame(TEST, bytes([sub]) + bytes(args))
-
-
-# TEST sub 13 LED (2.2): what an LED shows, nothing of the unit changed (TEST-PROTOCOL.txt)
-LED, LED_GROUP, LED_PAD, LED_BUTTON, LED_ALL = 13, 0, 1, 2, 127
-LED_OFF, LED_LIT, LED_GLOW, LED_MID, LED_FREE = 0, 1, 2, 3, 127   # (MID: the SMK-37 Pro only)
-# the SMK-37 Pro's LEDs by hardware id (LED_GROUP's index; firmware/hal/smk_input.h SMK_LEDC)
-SMK_LEDS = ["KNOB BANK", "FADER BANK", "<", ">", "OCTAVE-", "OCTAVE+", "ARP", "NOTE REPEAT", "SCALE", "CHORD",
-            "GLOBE", "BT", "PATCH", "PARA", "FX", "SEQ", "SEQ PLAY", "SEQ REC", "SEQ PLAY RED"]
-
-
-def led_args(group, index, value=LED_LIT, rgb=None):
-    """sub 13's args: LED_GROUP / LED_BUTTON index (an SMK_LEDS name, a BUTTONS name, or a number) and value;
-    LED_PAD index 0..15 with rgb (0..127 each; value LED_LIT) or value LED_OFF / LED_FREE"""
-    if isinstance(index, str):
-        index = SMK_LEDS.index(index) if group == LED_GROUP else BUTTONS.index(index)
-    a = bytes([group & 127, index & 127, value & 127])
-    if group == LED_PAD and value == LED_LIT:
-        r, g, b = rgb or (127, 127, 127)
-        a += bytes([r & 127, g & 127, b & 127])
-    return a
-
-
-def led_req(group, index, value=LED_LIT, rgb=None):
-    """the whole TEST LED request: target.test(LED, led_args(...)) sends the same"""
-    return test_req(LED, led_args(group, index, value, rgb))
-
-
-def led_all_req(dark=False):
-    """ALL: dark=True every LED and pad off (the overrides after it on a dark panel); False every override let go"""
-    return test_req(LED, bytes([LED_ALL, 1 if dark else 0, 0]))
 
 
 def parse_test(f):

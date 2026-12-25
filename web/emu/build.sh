@@ -9,7 +9,12 @@ cd "$(dirname "$0")/../.."
 [ -f build/gen/felucca_tables.h ] || { echo "emu: run ./build.sh once first (build/gen)"; exit 1; }
 command -v emcc >/dev/null 2>&1 || { echo "emu: no emcc (Emscripten)"; exit 1; }
 OUT=${OUT:-build/emu}
-VERSION=$(sed -n 's/^#define LNP_VERSION "\([^"]*\)".*/\1/p' firmware/src/splash.c | head -n 1)
+# the version: the latest release tag (v1.4.2 -> 1.4.2), passed to the firmware too (its splash and GLO > INFO);
+# splash.c's own default only without git tags (the page said v0.9 on 1.4.2: QA 2026-12-16)
+VERSION=${EMU_VERSION:-$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null | sed 's/^v//')}
+VERSION=${VERSION:-$(sed -n 's/^#define LNP_VERSION "\([^"]*\)".*/\1/p' firmware/src/splash.c | head -n 1)}
+case "${EMU_CFLAGS:-}" in *LNP_VERSION*) ;; *) EMU_CFLAGS="${EMU_CFLAGS:-} -DLNP_VERSION=\"$VERSION\"" ;; esac
+# (a preview of what is not released yet: EMU_VERSION=2.0-dev EMU_CFLAGS='-DLNP_VERSION="2.0-dev"' OUT=docs/emu-2.0)
 mkdir -p "$OUT/fonts"
 # shellcheck disable=SC2086
 emcc ${EMU_OPT:--O2} -ffp-contract=off -std=gnu99 -w ${EMU_CFLAGS:-} \

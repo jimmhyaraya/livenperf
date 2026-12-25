@@ -1,0 +1,30 @@
+LIVEnPERF FM6 example bank (LIVEnPERF's own voices; GPL-3.0-only). 32-voice bulk dump: the voices below,
+then init voices. Written by tools/gen_fm6_bank.py; the levels matched to FM6's factory patches.
+
+B1  BRIGHT EP  comping    -17.7 LUFS (factory median -17.8), peak 0.55
+B2  SOFT EP    comping    -17.1 LUFS (factory median -17.8), peak 0.55
+B3  HARD TINE  comping    -18.4 LUFS (factory median -17.8), peak 0.55
+B4  BELL KEYS  comping    -17.4 LUFS (factory median -17.8), peak 0.55
+B5  PLUCK KEYS comping    -18.0 LUFS (factory median -17.8), peak 0.55
+B6  VIBE BARS  comping    -17.5 LUFS (factory median -17.8), peak 0.55
+B7  TUBE BELLS melody     -17.8 LUFS (factory median -17.8), peak 0.37
+B8  STEEL PANS melody     -18.5 LUFS (factory median -17.8), peak 0.54
+B9  GLASS TINE melody     -18.4 LUFS (factory median -17.8), peak 0.45
+B10 SOFT HARP  melody     -18.4 LUFS (factory median -17.8), peak 0.44
+B11 ZITHER     melody     -17.4 LUFS (factory median -17.8), peak 0.51
+B12 CLEAN GTR  comping    -18.3 LUFS (factory median -17.8), peak 0.55
+B13 PICK BASS  bass       -18.4 LUFS (factory median -17.8), peak 0.42
+B14 SLAP BASS  bass       -18.8 LUFS (factory median -17.8), peak 0.51
+B15 SAW BASS   bass       -18.3 LUFS (factory median -17.8), peak 0.52
+B16 WOOD BASS  bass       -18.5 LUFS (factory median -17.8), peak 0.41
+B17 SYN BRASS  comping    -18.4 LUFS (factory median -17.8), peak 0.55
+B18 SOFT HORNS held       -18.2 LUFS (factory median -17.8), peak 0.55
+B19 AIR FLUTE  melody     -19.2 LUFS (factory median -17.8), peak 0.34
+B20 REED LEAD  melody     -18.0 LUFS (factory median -17.8), peak 0.39
+B21 SAW LEAD   melody     -17.7 LUFS (factory median -17.8), peak 0.42
+B22 STR ENSMB  held       -17.5 LUFS (factory median -17.8), peak 0.53
+B23 WARM PADS  held       -17.2 LUFS (factory median -17.8), peak 0.53
+B24 VOX PADS   held       -17.2 LUFS (factory median -17.8), peak 0.53
+B25 SWEEP PADS held       -17.3 LUFS (factory median -17.8), peak 0.54
+B26 PERC ORGAN held       -17.1 LUFS (factory median -17.8), peak 0.54
+B27 ROCK ORGAN held       -17.1 LUFS (factory median -17.8), peak 0.53

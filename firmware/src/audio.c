@@ -25,6 +25,60 @@ static volatile uint32_t t5_nested_ticks;              /* TIMER4 ticks TIMER5 sp
 static int16_t scope_buf[SCOPE_N], scope_bufr[SCOPE_N];   /* left, right (the visualiser): the mix at full level */
 static uint32_t scope_w;
 
+/* LIVEnPERF 1.4.2 (Jim on the FM-1, 2026-12-15: every autosave clicked, a live instrument must never): the output's
+ * level, so a flash write (felucca.c fl_erase4k_quiet: the audio stops ~50 ms) waits for real silence (an automatic one:
+ * project.c AUDIO_OUT_QUIET, the reverb's and the DUST's tails too, not only the voices) or fades the output out first and
+ * back in after (audio_duck: a SAVE by hand while a tail still sounds). Quiet: every sample within +-8 of Q15 (~-72 dBFS) */
+#define AUDIO_QUIET_Q15 8
+#define AUDIO_QUIET_HALVES 52u                  /* ~300 ms of halves under it */
+static uint32_t audio_pk;                       /* the half being rendered: its peak (Q15) */
+static volatile uint32_t audio_loud_half, audio_pk_last;   /* audio_halves when one went over it; the last half's peak */
+static volatile uint8_t audio_duck, audio_ducked;   /* main: 1 = fade out and hold silent, 0 = back; the ISR: silent halves */
+/* an automatic write waits for that silence, but never for ever (Auditor B1: TEXTURE ALWAYS, or a drone left on, is
+ * never that quiet, and the setlist, SONG/NAME, the settings and the autosave would never be written): one kept waiting
+ * AUDIO_QUIET_WAIT goes anyway, faded out and back by audio_duck (the sound pauses ~50 ms, no click). A wait not asked
+ * about for 3 s is over (nothing pending any more) */
+#define AUDIO_QUIET_WAIT 10000u
+static uint32_t audio_qw0, audio_qw_last;
+static int audio_out_quiet(void)
+{
+    uint32_t now = fm1_ms;
+    if (audio_halves - audio_loud_half >= AUDIO_QUIET_HALVES) {
+        audio_qw0 = 0;
+        return 1;
+    }
+    if (!audio_qw0 || now - audio_qw_last > 3000u)
+        audio_qw0 = now | 1u;
+    audio_qw_last = now;
+    if (now - (audio_qw0 & ~1u) < AUDIO_QUIET_WAIT)   /* (bit 0: a wait on) */
+        return 0;
+    audio_qw0 = 0;                              /* (the next one waits its own 10 s) */
+    return 1;
+}
+#define AUDIO_OUT_QUIET() audio_out_quiet()
+static void audio_gate(int32_t *o)              /* the ISR, a half rendered: its level, then the duck's ramps */
+{
+    uint32_t i, n = 2u * HALF_FRAMES;
+    audio_pk_last = audio_pk;
+    if (audio_pk > AUDIO_QUIET_Q15)
+        audio_loud_half = audio_halves;
+    audio_pk = 0;
+    if (audio_duck || LNP_CTL_ON()) {           /* (LIVEnPERF 2.0: the SMK-37 as a controller, silent) */
+        if (!audio_ducked)                      /* a half down to nothing (5.8 ms), then silence */
+            for (i = 0; i < n; i++)
+                o[i] = (o[i] >> 8) * (int32_t)(HALF_FRAMES - (i >> 1));
+        else
+            for (i = 0; i < n; i++)
+                o[i] = 0;
+        if (audio_ducked < 255u)
+            audio_ducked++;
+    } else if (audio_ducked) {                  /* back: a half up from nothing */
+        for (i = 0; i < n; i++)
+            o[i] = (o[i] >> 8) * (int32_t)(i >> 1);
+        audio_ducked = 0;
+    }
+}
+
 static void audio_block(int32_t *out, uint32_t n)       /* mix (fx.c), then Q15 -> 24 bit */
 {
     uint32_t i;
@@ -37,6 +91,13 @@ static void audio_block(int32_t *out, uint32_t n)       /* mix (fx.c), then Q15 
         {
             scope_bufr[scope_w & (SCOPE_N - 1u)] = vis_tap[2u * i + 1u];   /* (fx.c: MASTER all the way up) */
             scope_buf[scope_w++ & (SCOPE_N - 1u)] = vis_tap[2u * i];
+        }
+        {   /* (LIVEnPERF 1.4.2: the level, audio_gate) */
+            uint32_t a = (uint32_t)(out[2u * i] < 0 ? -out[2u * i] : out[2u * i]);
+            uint32_t b = (uint32_t)(out[2u * i + 1u] < 0 ? -out[2u * i + 1u] : out[2u * i + 1u]);
+            a = a > b ? a : b;
+            if (a > audio_pk)
+                audio_pk = a;
         }
         out[2u * i] <<= OUT_SHIFT;
         out[2u * i + 1u] <<= OUT_SHIFT;
@@ -69,6 +130,7 @@ void fm1_alnk0_irq(void)                       /* via isr_alnk0 (hal/fm1_isr.S) 
 #endif
         for (b = 0; b < HALF_FRAMES; b += CTL)
             audio_block(o + 2u * b, CTL);
+        audio_gate(o);                                  /* (LIVEnPERF 1.4.2: the level; the duck around a flash write) */
         fm1_audio_ack_half();
         audio_halves++;
 #if FELUCCA_CPU1
