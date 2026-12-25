@@ -7,6 +7,8 @@
  *   P-3  the pads: each its tablet alone, there and back, its light with it; the free ones nothing
  *   P-4  the faders: BARS, the first four drawbars: they take over where the sound is, and set 0 .. 8 from end to end
  *   P-5  random turns, pads and faders on random sounds: in range, a render in bounds
+ *   P-6  QA YB3-1, YB3-2: under a held chord, a sound picked, before's or the console's: the next note starts no sharper than
+ *        that sound's own; the first control that moves, SPREAD at 0 and at 90, no sharper than the chord's own start
  * With a directory: the screens. cc -O1 -w -pthread -Ibuild/gen -Ifirmware/src -Itests -o X tests/yei_b3panel_test.c -lm */
 #define YEI_RENDER_LIB 1
 #include "yei_render.c"
@@ -40,6 +42,58 @@ static void look(char s[11][24], int *l)
         l[k] = jr_pn()->pad_lit((int)k);
 }
 
+/* the sharpest corner of the output (4th difference) in n blocks */
+static double corner(uint32_t n)
+{
+    static double h[2][5];
+    static int32_t o[2 * CTL];
+    double m = 0;
+    uint32_t i, c, j;
+    while (n--) {
+        mix_block(o, CTL);
+        for (i = 0; i < 2u * CTL; i++) {
+            double *q = h[i & 1u], d;
+            for (j = 4; j; j--)
+                q[j] = q[j - 1u];
+            q[0] = o[i];
+            d = fabs(q[0] - 4 * q[1] + 6 * q[2] - 4 * q[3] + q[4]);
+            m = d > m ? d : m;
+        }
+    }
+    return m;
+}
+static void chord(int on)
+{
+    static const uint8_t K[4] = {36, 48, 55, 60};
+    uint32_t i;
+    for (i = 0; i < 4u; i++)
+        midi_in_q[mi_w++ % MQ] = (on ? 0x09u | 0x90u << 8 : 0x08u | 0x80u << 8) | (uint32_t)K[i] << 16 | (on ? 110u << 24 : 0u);
+}
+/* the chord's own start, the sharpest of twelve: when its contacts close against the wheels is chance */
+static double start_of(void)
+{
+    double m = 0, d;
+    uint32_t i;
+    for (i = 0; i < 12u; i++) {
+        chord(0), corner(1500u + i * 37u), chord(1), d = corner(40u);
+        m = d > m ? d : m;
+    }
+    chord(0), corner(1500u);
+    return m;
+}
+static void dress(track_t *t, uint32_t law, uint32_t s)
+{
+    static const char *const B[4] = {"888888888", "888000000", "008000000", "800000568"};
+    uint32_t i;
+    t->p[P_REV] = t->p[P_DLY] = t->p[P_CHOR] = 0;
+    if (law < 2u)
+        return;
+    for (i = 0; i < 9u; i++)
+        t->p[B3_BAR(i)] = (int16_t)(B[s % 4u][i] - '0');
+    t->p[B3_VON] = s % 3u > 0u, t->p[B3_VSEL] = (int16_t)(s % 6u), t->p[B3_PERC] = (int16_t)(s % 8u);
+    t->p[TONE_LAW] = 2, t->p[P_E6] = s % 2u ? 90 : 0;
+}
+
 int main(int argc, char **argv)
 {
     static int16_t before[P_COUNT];
@@ -52,7 +106,7 @@ int main(int argc, char **argv)
     ysetup();
     t = TSEL;
     for (pr = bad = n = 0; pr < 24u; pr++)              /* P-1 */
-        for (i = 0; i < 18u + 4u; i++) {
+        for (i = 0; i < 19u + 4u; i++) {
             load(pr);
             memcpy(before, t->p, sizeof before);
             for (k = 0; k < 3u; k++)
@@ -60,26 +114,28 @@ int main(int argc, char **argv)
             jr_pads = 1, ydraw(), jr_pads = 0;
             jr_plv = 1, ydraw(), jr_plv = 0;
             look(s0, l0);
-            for (k = 0; k < 10u; k++) {                 /* (at their ends: K at 8 up, at 0 down) */
+            for (k = 0; k < 11u; k++) {                 /* (at their ends: K at 8 up, at 0 down) */
                 page(k / 8u);
-                if (k != 9u && (!strcmp(s0[k], "8") || !strcmp(s0[k], "0")))
-                    kturn(k % 8u, s0[k][0] == '8' ? 1 : -1);
+                if (k == 10u ? !t->p[P_E6] || t->p[P_E6] == 127 : k != 9u && (!strcmp(s0[k], "8") || !strcmp(s0[k], "0")))
+                    kturn(k % 8u, k == 10u ? (t->p[P_E6] ? 1 : -1) : s0[k][0] == '8' ? 1 : -1);
             }
+            if (!before[P_E6] || before[P_E6] == 127)
+                jr_dirty = 0;                           /* (a plain knob marks the sound edited at its end too, on every synth) */
             bad += memcmp(before, t->p, sizeof before) != 0 || jr_dirty;
-            if (i < 10u)
-                page(i / 8u), kturn(i % 8u, !strcmp(s0[i], "8") || !strcmp(s0[i], "C3") ? -1 : 1);
-            else if (i < 17u && jr_pn()->pad[i - 10u].name)
-                jr_pad(i - 10u);
-            else if (i >= 18u)
-                jr_pn()->adsr(t, i - 18u, atoi(s0[i - 18u]) ? 0 : 127);
+            if (i < 11u)
+                page(i / 8u), kturn(i % 8u, i == 10u ? (t->p[P_E6] > 60 ? -8 : 8) : !strcmp(s0[i], "8") || !strcmp(s0[i], "C3") ? -1 : 1);
+            else if (i < 18u && jr_pn()->pad[i - 11u].name)
+                jr_pad(i - 11u);
+            else if (i >= 19u)
+                jr_pn()->adsr(t, i - 19u, atoi(s0[i - 19u]) ? 0 : 127);
             else
                 continue;
             n++;
             look(s1, l1);
             for (k = 0; k < 11u; k++)
-                bad += (strcmp(s0[k], s1[k]) != 0) != (i < 10u ? k == i : i >= 18u && k == i - 18u);
+                bad += (strcmp(s0[k], s1[k]) != 0) != (i < 11u ? k == i : i >= 19u && k == i - 19u);
             for (k = 0; k < 7u; k++)
-                bad += (l0[k] != l1[k]) != (i >= 10u && i < 17u && k == i - 10u);
+                bad += (l0[k] != l1[k]) != (i >= 11u && i < 18u && k == i - 11u);
             bad += t->p[TONE_LAW] != 2 || !jr_dirty || !in_range(t);
         }
     CK(!bad, "P-1 a sound of before, looked at: as it was; %u first moves: the console's, only what moved moves (%u bad)", n, bad);
@@ -158,6 +214,26 @@ int main(int argc, char **argv)
             ydraw();
     }
     CK(!bad, "P-5 %u random moves: in range (%u bad)", n, bad);
+    smk_master = 1023, song.master_q12 = 1600;          /* P-6: what leaves the mix */
+    {
+        double w = 0, w2 = 0, x, a;
+        for (n = bad = 0; n < 96u; n++) {
+            uint32_t s = n % 24u, to = 1u + (n / 24u & 1u);
+            jr_load_q(YEI_GH * YEI_GSIZE + s, 1), dress(t, 1u + n / 48u, s);
+            corner(380), chord(1), corner(1400);
+            jr_load_q(YEI_GH * YEI_GSIZE + (s + 5u) % 24u, 1), dress(t, to, s + 1u);
+            x = corner(46), a = start_of();
+            w = x / a > w ? x / a : w, bad += x > 2 * a || a < 4;
+        }
+        CK(!bad, "P-6 a sound picked under a chord, 96: at most %.1f of its own start (%u bad)", w, bad);
+        for (n = bad = 0; n < 48u; n++) {
+            jr_load_q(YEI_GH * YEI_GSIZE + n % 24u, 1), dress(t, 1, 0), t->p[P_SPRD] = n < 24u ? 0 : 90;
+            corner(380), a = start_of(), chord(1), corner(1400);
+            b3_up(t->p), x = corner(14), chord(0), corner(1500);
+            w2 = x / a > w2 ? x / a : w2, bad += x > 2 * a || a < 4;
+        }
+        CK(!bad, "P-6 the first control moved under a chord, SPREAD 0 and 90, 48: at most %.1f of its start (%u bad)", w2, bad);
+    }
     printf(cfails ? "yei b3panel: %d FAIL\n" : "yei b3panel: all ok\n", cfails);
     return cfails != 0;
 }

@@ -689,6 +689,8 @@ static void jr_turn(uint32_t j, int32_t s)
         return;
     }
     default:
+        if (k->param == P_E6 && eng_idx(t->eng_req) == ENGI_TONE && (s > 0 ? t->p[P_E6] < 127 : t->p[P_E6] > 0))
+            b3_up(t->p);                                /* (J-B3's DRIVE, as its panel's others) */
         if (k->param == P_E6 && eng_idx(t->eng_req) == ENGI_POLYMOD && t->p[PM_LAW] == 3)
             jr_pro_cut(t, s, j);
         else if (k->param == PM_FATK && eng_idx(t->eng_req) == ENGI_POLYMOD) {   /* (0.7.4) F-ATTACK past the value's 127:
