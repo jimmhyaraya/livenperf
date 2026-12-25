@@ -2161,7 +2161,7 @@ static void jr_pad_leds(void)
 static const yei_panel_t *jr_pn(void);
 /* (0.7, JJ) the knob page shown as round knobs (yei_panel_t.kdial) */
 static int jr_dial(void) { return jr_pn() && jr_pn()->kdial && !jr_pads && !jr_patch && !jr_write && !jr_plv && !(jr_view_t && jr_view == 2); }
-static int jr_cmp(void) { return (jr_pads && !jr_patch && !jr_write && !jr_plv && !(jr_view_t && jr_view == 2)) || jr_dial(); }
+static int jr_cmp(void) { return ((jr_pads || jr_plv) && !jr_patch && !jr_write && !(jr_view_t && jr_view == 2)) || jr_dial(); }   /* (JJ, 25-Dec: PARA's list too: the band and the footer of every screen) */
 #define JR_BH (jr_cmp() ? JR_BAND_HC : JR_BAND_H)
 #define JR_FH (jr_cmp() ? JR_FOOT_HC : JR_FOOT_H)
 #define JR_CH (240 - JR_HEAD_H - JR_BH - JR_FH)
@@ -3002,9 +3002,11 @@ static void jr_center_pads(const yei_panel_t *pn)
 
 /* (Yei 0.4, JJ) PARA's list: the three pages side by side, 8 rows each, a knob's label in its page's colour and its
  * value; the page the knobs edit brighter, its touched knob white. The line above: as the bars' */
-#define JR_LV_ROW 12
+#define JR_LV_ROW 16                   /* (JJ, UX, 25-Dec: 12 before; the thin band and footer gave 27 rows) */
+#define JR_LV_DY ((int32_t)AF_M_CAP_Y + 10 - (int32_t)AF_S_CAP_Y - 8)   /* (AF_S on AF_M's base line) */
 static void jr_center_list(const yei_panel_t *pn)
 {
+    int32_t m, big;
     uint32_t pg, k, keep = jr_page, np = jr_npage(pn);
     char n[16], v[24];
     if (!jr_cstrip) {
@@ -3018,7 +3020,7 @@ static void jr_center_list(const yei_panel_t *pn)
         jr_page = (uint8_t)pg;
         for (k = 0; k < 8u; k++) {
             const yei_knob_t *kn = jr_knob(k);
-            int32_t y = JR_BAR_Y + 2 + (int32_t)k * JR_LV_ROW, cur = pg == keep, hot = cur && k == jr_hot;
+            int32_t y = JR_BAR_Y + (int32_t)k * JR_LV_ROW, cur = pg == keep, hot = cur && k == jr_hot;
             if (!kn)
                 continue;
             jr_kshow(k, n, v);
@@ -3026,12 +3028,18 @@ static void jr_center_list(const yei_panel_t *pn)
                 jr_cut4(v, 1);
             else
                 v[8] = 0;
-            cv_text(x + (np > 3u ? 2 : 4), y, &AF_S, kn->lab, hot ? JR_WHITE : cur ? pc : JR_GRAY);
-            cv_text_r(x + cw - (np > 3u ? 2 : 4), y, &AF_S, v, hot || cur ? JR_WHITE : JR_GRAY, JR_BLACK);
+            /* the value a size up (AF_M) where its row has room, on the name's line; where not even AF_S has it
+             * (DTY MONO in four columns), both 1 px nearer the column's edges */
+            m = np > 3u ? 2 : 4;
+            big = text_w(&AF_S, kn->lab) + 3 + text_w(&AF_M, v) <= cw - 2 * m;
+            if (np > 3u && !big && text_w(&AF_S, kn->lab) + 2 + text_w(&AF_S, v) > cw - 2 * m)
+                m = 1;
+            cv_text(x + m, y + JR_LV_DY, &AF_S, kn->lab, hot ? JR_WHITE : cur ? pc : JR_GRAY);
+            cv_text_r(x + cw - m, y + (big ? 0 : JR_LV_DY), big ? &AF_M : &AF_S, v, hot || cur ? JR_WHITE : JR_GRAY, JR_BLACK);
         }
         for (k = 0; pn->pgname && pn->pgname(pg) && k < 8u; k++)   /* (UX: a page of one of several: which, in its first free row) */
             if (!jr_knob(k)) {
-                cv_text(x + 2, JR_BAR_Y + 2 + (int32_t)k * JR_LV_ROW, &AF_S, pn->pgname(pg), pg == keep ? pc : JR_GRAY);
+                cv_text(x + 2, JR_BAR_Y + (int32_t)k * JR_LV_ROW + JR_LV_DY, &AF_S, pn->pgname(pg), pg == keep ? pc : JR_GRAY);
                 break;
             }
         if (x)
