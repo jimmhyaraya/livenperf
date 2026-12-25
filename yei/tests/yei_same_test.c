@@ -13,6 +13,16 @@
 #include "yei_files.h"
 #include <sys/wait.h>
 
+/* VINTAGE is in one tree and not in the other (yei_same.sh says which): it stays 0 here, takes no draw of the case's
+ * random and no place in the hash of the values, so the two trees play the same cases */
+#ifdef SAME_VINT
+#define SAME_N (P_COUNT - 1u)
+#define SAME_ID(i) ((i) + ((i) >= P_VINT))
+#else
+#define SAME_N P_COUNT
+#define SAME_ID(i) (i)
+#endif
+
 static uint32_t rs;
 static uint32_t rnd(uint32_t n) { rs ^= rs << 13, rs ^= rs >> 17, rs ^= rs << 5; return (rs >> 7) % n; }
 static uint64_t hash(uint64_t h, const void *a, size_t n)
@@ -71,13 +81,14 @@ static void one(uint32_t l, uint32_t c)
                 t->p[MARK[i]] = V[rnd(5)];
     }
     if (kind & 2u)
-        for (i = P_DEC; i < P_COUNT; i++)
-            if (rnd(i < P_E0 ? 4 : 2) == 0)
-                cast(t, i);
+        for (i = P_DEC; i < SAME_N; i++)
+            if (rnd(SAME_ID(i) < P_E0 ? 4 : 2) == 0)
+                cast(t, SAME_ID(i));
     if (kind && rnd(3) == 0)
         t->p[P_VOICE] = (int16_t)rnd(4);
     moves = kind && (c / n / 4u & 1u);
-    hp = hash(hp, t->p, sizeof t->p);
+    for (i = 0; i < SAME_N; i++)
+        hp = hash(hp, &t->p[SAME_ID(i)], sizeof t->p[0]);
     nn = 3u + rnd(6), root = 24u + rnd(60);
     for (b = 0; b < 330u; b++) {
         if (b % 12u == 0u && (k = b / 12u) < nn)
@@ -97,7 +108,7 @@ static void one(uint32_t l, uint32_t c)
             default: break;
             }
         if (moves && b % 23u == 11u)
-            for (i = 0; i < 20u && !cast(t, P_DEC + rnd(P_COUNT - P_DEC)); i++) {}
+            for (i = 0; i < 20u && !cast(t, SAME_ID(P_DEC + rnd(SAME_N - P_DEC))); i++) {}
         blk1(o);
         hs = hash(hash(hash(hash(hs, o, sizeof o), mix_l, sizeof *mix_l * CTL), mix_r, sizeof *mix_r * CTL), wet, sizeof *wet * CTL);
         if (f)

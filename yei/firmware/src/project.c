@@ -65,6 +65,9 @@
  * ANALOG's filter TYPE (P_FTYPE, 101) and ENV SYNC (P_ESYNC, 102), before the engine values (P_COUNT 111, P_E0 103; 16
  * spare, room for 4). A FUN10 of 1.2 .. 1.4 (104) loads by count: the INSERT OFF, TYPE LP, ENV SYNC OFF (as they
  * played), its engine values and their motion moved up by seven.
+ * VINTAGE (P_VINT, 103; P_COUNT 112, P_E0 104) is not one of them: a FUN10 keeps its 111 (PROJ_NP) and VINTAGE goes in four
+ * of the spare bytes (PROJ_VINT_OFF, a track each), which firmware before it never reads: a project loads there as ever,
+ * without VINTAGE; one of before loads here with 0; one with VINTAGE 0 is byte for byte the one of before.
  * Firmware 1.2 .. 1.4 refuses a FUN10 of more parameters than its own (np > P_COUNT): a 1.5 project shows EMPTY there. FUN9 / FUN8 / FUN7 load as before (their 64 records of 4 bytes read by proj_motion_v9, every
  * step's nudge 0: the timing they always had; parameters mapped by count, the four new ones at their defaults:
  * SYNC OFF, TRIG NOTE, POL BI, QUANTIZE ON, SPREAD 0, which play as before 1.2), and so do FUN6..FUN1. Firmware before 1.2
@@ -166,6 +169,9 @@ _Static_assert(sizeof(project_v5_t) == 3352u && sizeof(project_v6_t) == 3388u, "
  * channels make, else CH1-4), which is all a firmware before 1.5.5 reads (these bytes it never did): a TRACK project plays
  * there as that block. Every project before has them 0: channels 1..4, MIDI IN as its G_ROUTE says */
 #define PROJ_MIDI_OFF (PROJ_FM6_OFF - 3u)
+#define PROJ_VINT_OFF (PROJ_MIDI_OFF - NTRK)   /* VINTAGE, a byte a track: 0..10 (above: read as 0) */
+#define PROJ_NP (P_COUNT - 1u)                 /* the parameters a FUN10 holds in a row: all but P_VINT */
+_Static_assert(P_VINT + 1 == P_E0, "VINTAGE is the last before the engine's values: proj_motion_ids maps ids by the count");
 typedef union { uint32_t align; uint8_t raw[PROJ_STORE_SIZE]; } project_store_t;
 _Static_assert(G_COUNT == 27u, "FUN7 globals retain original IDs");
 _Static_assert(sizeof(project_store_t) == 3840u && PROJ_STORE_V7 == sizeof(project_v6_t), "FUN10 / FUN7 sizes");
@@ -619,6 +625,15 @@ static void proj_midi_unpack(project_t *q, const uint8_t *b)
         q->g[G_ROUTE] = ROUTE_TRACK;
 }
 
+/* the motion as a store of PROJ_NP parameters names it: the ids past P_VINT one lower (proj_motion_ids puts them back;
+ * VINTAGE itself is no motion parameter, motion.c motion_param) */
+static void proj_motion_pack(motion_store_t *o, const motion_store_t *m)
+{
+    uint32_t i;
+    *o = *m;
+    for (i = 0; i < m->count; i++)
+        o->event[i].param -= MOTION_ID(&m->event[i]) > P_VINT;   /* (the lock's bit 7 kept) */
+}
 /* A stable serialized schema: first header retains FUN6's fields; at byte66
  * np, format flags, then four byte-param tracks and nine-byte steps; FUN8: the patches at PROJ_FM6_OFF. */
 static int proj_pack(project_store_t *out, const project_t *q)
@@ -629,11 +644,14 @@ static int proj_pack(project_store_t *out, const project_t *q)
             if (q->fm6[t][i] > 127u) return 0;
     if (!chain_valid(&q->chain) || !motion_valid(&q->motion) || P_COUNT > 127u) return 0;
     memset(out, 0, sizeof *out); memcpy(b, &magic, 4); memcpy(b + 4, &size, 4);
-    memcpy(b + 8, q->g, sizeof q->g); b[62] = q->sel; b[63] = q->parts; b[64] = q->phys; b[65] = q->rsv; b[66] = P_COUNT;
+    memcpy(b + 8, q->g, sizeof q->g); b[62] = q->sel; b[63] = q->parts; b[64] = q->phys; b[65] = q->rsv; b[66] = PROJ_NP;
     for (t = 0; t < NTRK; t++) {
         for (i = 0; i < P_COUNT; i++) {
             if (q->t[t].p[i] < -64 || q->t[t].p[i] > 127) return 0;
-            b[pos++] = (uint8_t)(q->t[t].p[i] + 64);
+            if (i == P_VINT)
+                b[PROJ_VINT_OFF + t] = (uint8_t)clamp(q->t[t].p[i], 0, 10);
+            else
+                b[pos++] = (uint8_t)(q->t[t].p[i] + 64);
         }
         b[pos++] = q->t[t].engine; b[pos++] = q->t[t].preset;
         for (i = 0; i < NSTEP; i++) {
@@ -651,9 +669,9 @@ static int proj_pack(project_store_t *out, const project_t *q)
             b[pos++] = (uint8_t)(s->probability | (r >> 1) << 7);
         }
     }
-    if (pos + sizeof q->chain + sizeof q->motion > PROJ_MIDI_OFF) return 0;
+    if (pos + sizeof q->chain + sizeof q->motion > PROJ_VINT_OFF) return 0;
     memcpy(b + pos, &q->chain, sizeof q->chain); pos += sizeof q->chain;
-    memcpy(b + pos, &q->motion, sizeof q->motion);
+    proj_motion_pack((motion_store_t *)(void *)(b + pos), &q->motion);
     proj_midi_pack(b, q);
     memcpy(b + PROJ_FM6_OFF, q->fm6, sizeof q->fm6);
     {   /* the name (0-padded; stops at the first 0) */
@@ -755,7 +773,11 @@ static int proj_unpack(project_t *q, const uint8_t *b, uint32_t st)
         return 0;
     if (!proj_motion_ids(&q->motion, np) || !chain_valid(&q->chain) || !motion_valid(&q->motion)) return 0;
     if (v10)
+    {
         proj_midi_unpack(q, b);                         /* (1.5.5: 0 in every FUN10 before, FUN9..FUN7 have none) */
+        for (t = 0; t < NTRK && np <= PROJ_NP; t++)
+            q->t[t].p[P_VINT] = b[PROJ_VINT_OFF + t] <= 10u ? b[PROJ_VINT_OFF + t] : 0;
+    }
     for (t = 0; t < NTRK; t++) {
         if (v7)
             memcpy(q->fm6[t], FM6_INIT, FM6_PACKED);

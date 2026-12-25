@@ -1204,27 +1204,6 @@ int main(void)
             }
         CK(nb == 0, "REV TYPE keeps its name at every REV TIME (every type x 128 sizes):");
     }
-    {   /* (0.7.9, QA Y79-5, Y79-6) the REV TYPE knob, also with one type only: it draws, and a turn that finds
-         * no other type leaves the REV TIME the player chose */
-        char n[32], v[32];
-        uint8_t pg = jr_page, ag = jr_arpg;
-        int32_t j, kj = -1, r, x, nb = 0;
-        jr_arpg = 0, jr_page = 2;
-        for (j = 0; j < 8; j++)
-            if (jr_knob((uint32_t)j) && jr_knob((uint32_t)j)->param == YEI_K_REVTYPE) kj = j;
-        CK(kj >= 0, "the FX page has the REV TYPE knob:");
-        if (kj >= 0) {
-            for (r = 0; r < JR_NRT; r++) {
-                song.g[G_RTYPE] = JR_RTG[r], song.g[G_RDAMP] = JR_RDP[r], song.g[G_RSIZE] = 68;
-                x = jr_kshow((uint32_t)kj, n, v);
-                nb += x < 0 || x > 100 || strcmp(v, JR_RTN[r]);
-                if (r == 0) jr_turn((uint32_t)kj, -1), nb += song.g[G_RSIZE] != 68;
-                if (r == JR_NRT - 1) jr_turn((uint32_t)kj, 1), nb += song.g[G_RSIZE] != 68;
-            }
-            CK(nb == 0, "REV TYPE draws 0..100 with its name, and a turn past the last type keeps REV TIME:");
-        }
-        jr_page = pg, jr_arpg = ag;
-    }
     printf("yei quiet: %s (%d FAIL)\n", bad ? "FAILED" : "all ok", bad);
     return bad != 0;
 }

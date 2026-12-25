@@ -2020,10 +2020,10 @@ int main(int argc, char **argv)
         }
         yload(0);
     }
-    {   /* YEI-P-14: the global knobs (not the preset's) are marked: FX VOL RTY DTY TIM, J-106 / J-FISA TUNE */
+    {   /* YEI-P-14: the global knobs (not the preset's) are marked: FX BPM RTM DTY DTM, J-106 / J-FISA TUNE */
         static const yei_panel_t *const PN[5] = {&YEI_P106, &YEI_PMONO, &YEI_PFIVE, &YEI_PCOMBO, &YEI_P80};
         /* (0.7.3: FX K1 is TEMPO on every synth, the song's; TUNE on J-106's DCO, J-MINI's CTRL and J-FISA's) */
-        static const uint32_t NG[5] = {6, 6, 5, 6, 5};
+        static const uint32_t NG[5] = {5, 5, 4, 5, 4};
         uint32_t y, pg, k, n;
         int ok = 1;
         for (y = 0; y < 5u; y++) {
@@ -2041,7 +2041,7 @@ int main(int argc, char **argv)
             if (n != NG[y])
                 ok = 0, printf("yei: P-14 %s: %u global knobs\n", PN[y]->logo, n);
         }
-        ycheck(ok, "YEI-P-14: every global knob (TEMPO, REV TYPE, DLY TYPE, DLY TIME, TUNE) is drawn as one, no other");
+        ycheck(ok, "YEI-P-14: every global knob (TEMPO, REV TIME, DLY TYPE, DLY TIME, TUNE) is drawn as one, no other");
     }
     {   /* (0.6, JJ) the preset's LEVEL is the last knob of the FX page on the eleven synths, LEVEL / LVL, and on no
          * other knob; INSERT, which was there, is on one knob */
@@ -2075,6 +2075,42 @@ int main(int argc, char **argv)
         }
         ycheck(ok, "(0.6) LEVEL (LVL) is the FX page's K8 on the eleven synths, and on no other knob");
         ycheck(one, "(0.7.3) FX K1 is the tempo on each synth; INSERT is on no knob");
+    }
+    {   /* VINTAGE (Jim): the FX page's K2 on the ten synths with voices, the sound's own, 0.0 .. 10.0; J-BEAT's K2 empty */
+        uint32_t y, pg, k;
+        int ok = 1;
+        for (y = 0; y < VELO_NSYN; y++) {
+            const yei_panel_t *pn = yei_panel_for(VELO_ENG[y]);
+            const uint32_t fx = pn ? jr_npage(pn) - 1u : 0u, beat = VELO_ENG[y] == ENGI_DRUM;
+            uint32_t nv = 0;
+            for (pg = 0; pn && pg <= fx; pg++)
+                for (k = 0; k < 8u; k++)
+                    nv += pn->pg[pg].k[k].param == P_VINT;
+            if (!pn || nv != (beat ? 0u : 1u) || (beat ? pn->pg[fx].k[1].param != YEI_K_NONE : pn->pg[fx].k[1].param != P_VINT) ||
+                (!beat && (strcmp(pn->kdial[fx][1], "VINTAGE") || jr_kglobal(&pn->pg[fx].k[1]))))
+                ok = 0, printf("yei: VINTAGE: %s\n", pn ? pn->logo : "no panel");
+        }
+        ycheck(ok, "VINTAGE is the FX page's K2 on the ten synths with voices, the sound's; J-BEAT has none");
+        for (ok = 1, y = 0; y < 11u; y++) {
+            char n[16], v[24];
+            uint32_t i;
+            if (y == 7u)                                /* J-BEAT */
+                continue;
+            yload(jr_list_at(y, 0));
+            jr_page = (uint8_t)(jr_npage(jr_pn()) - 1u), jr_arpg = 0;
+            ok &= TSEL->p[P_VINT] == 0 && jr_kshow(1, n, v) == 0 && !strcmp(v, "0.0") && !strcmp(n, "VINTAGE");
+            for (i = 0; i < 40u; i++)
+                fm1_ms += 300, jr_turn(1, 1), jr_glide_run();
+            ok &= TSEL->p[P_VINT] == 10 && jr_kshow(1, n, v) == 100 && !strcmp(v, "10.0");
+            for (i = 0; i < 40u; i++)
+                fm1_ms += 300, jr_turn(1, -1), jr_glide_run();
+            ok &= TSEL->p[P_VINT] == 0;
+            if (!ok)
+                printf("yei: VINTAGE knob on %s: %d %s %s\n", jr_pn()->logo, TSEL->p[P_VINT], n, v);
+        }
+        jr_page = 0;
+        yload(0);
+        ycheck(ok, "VINTAGE's knob: 0.0 in every factory preset, up to 10.0 and back to 0.0");
     }
     {   /* YEI-G-10: the first boot after another firmware's data was cleared says so, once */
         jr_old_cleared = 1;

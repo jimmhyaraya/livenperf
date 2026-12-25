@@ -859,6 +859,26 @@ static __attribute__((noinline)) void esync_coef(track_t *t)   /* (not inlined: 
 }
 
 /* one control tick (CTL samples) of the amplitude envelope; returns Q15 */
+/* VINTAGE (P_VINT, shared/engines/je_vint.h, the same as LIVEnPERF's): each voice's own tuning, cutoff and envelope speed.
+ * J-FISA's by the note's name (twelve oscillators, the octaves divided), J-B3's by its wheels, PHYS by the key; the engines
+ * that take their pitch in 1/16 semitones in those steps; DRUM none. J-106's envelopes are its processor's, the same in
+ * every voice: only its tuning and filter differ */
+static uint32_t vint_clk[NTRK];                         /* each part's blocks (its drift) */
+static uint32_t vint_how(uint32_t e)
+{
+    return e == ENGI_WHEEL ? JE_VINT_NOTES : e == ENGI_TONE ? JE_VINT_KEYS | JE_VINT_GEARS : e == ENGI_PHYS ? JE_VINT_KEYS :
+           e == 3u /* LOFI */ || e == ENGI_SAMPLE || e == 8u /* GRAIN */ || e == 11u /* NOISE */ ? JE_VINT_STEP : 0u;
+}
+static __attribute__((noinline)) void vint_voice(const track_t *t, const voice_t *v, int32_t *q, int32_t *cut)
+{
+    uint32_t k = (uint32_t)(t - trk) % NTRK;
+    je_vint(t->p[P_VINT], vint_how(t->engine), k, (uint32_t)(v - t->v), v->note, v->age, vint_clk[k], q, cut);
+}
+/* stage s's step or coefficient k (0 ATK, 1 DEC, 2 REL) as voice v has it */
+static uint32_t vint_k(const track_t *t, const voice_t *v, uint32_t s, uint32_t k)
+{
+    return !t->p[P_VINT] ? k : je_vint_env(t->p[P_VINT], (uint32_t)(t - trk), (uint32_t)(v - t->v), k, s ? 65535u : 1u << 24);
+}
 static int32_t env_tick(track_t *t, voice_t *v)
 {
     const int16_t *p = t->p;
@@ -869,17 +889,17 @@ static int32_t env_tick(track_t *t, voice_t *v)
 #endif
     switch (v->stage) {
     case 1:
-        v->env += (int32_t)T_ESYNC(t)[0];                  /* ATK's step (esync_coef: the table's, or ENV SYNC's) */
+        v->env += (int32_t)vint_k(t, v, 0, T_ESYNC(t)[0]);                  /* ATK's step (esync_coef: the table's, or ENV SYNC's) */
         if (v->env >= (1 << 24)) {
             v->env = 1 << 24;
             v->stage = 2;
         }
         break;
     case 2:
-        v->env += mulq16(sus - v->env, T_ESYNC(t)[1]);
+        v->env += mulq16(sus - v->env, vint_k(t, v, 1, T_ESYNC(t)[1]));
         break;
     case 3:
-        v->env -= mulq16(v->env, T_ESYNC(t)[2]);
+        v->env -= mulq16(v->env, vint_k(t, v, 2, T_ESYNC(t)[2]));
         if (v->env < (1 << 12)) {
             v->env = 0;
             v->stage = 0;
@@ -1083,6 +1103,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 #else
     track_lfo_tick(t);
 #endif
+    vint_clk[ti % NTRK]++;
     esync_coef(t);                                      /* this block's envelope steps for env_tick (ENV SYNC) */
     if (e->block)                                       /* the engine's per-part work (WHEEL: bars, rotor) */
         e->block(t);
@@ -1098,7 +1119,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         voice_t *v = &t->v[i];
         vdc_t *d = &vdc[ti % NTRK][i];
         vmod_t m;
-        int32_t env, pitch, fine, lfof, *vb, b0, b1;
+        int32_t env, pitch, fine, lfof, *vb, b0, b1, vq = 0, vc = 0;
         if (!v->active)
             continue;
         {
@@ -1189,9 +1210,14 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             lfof = ((lfof & 255) * 948) >> 14;
         }
 #endif
+        if (p[P_VINT] && e != &ENG_DRUM) {              /* VINTAGE: whole 1/16 semitones, the rest as fine */
+            vint_voice(t, v, &vq, &vc);
+            pitch += vq >> 8;
+            vq = (vq & 255) * 3792 >> 16;
+        }
         m.pitch16 = clamp(pitch, 0, 2047);
         m.inc = pitch_inc(m.pitch16);
-        fine = v->fine + tune_fine + bend_fine + lfof + ((gl_fr[ti % NTRK][i] * 237) >> 20);   /* (the glide's: 14.8 = 1/16 st) */
+        fine = vq + v->fine + tune_fine + bend_fine + lfof + ((gl_fr[ti % NTRK][i] * 237) >> 20);   /* (the glide's: 14.8 = 1/16 st) */
         m.fine = fine;
         if (fine)                                        /* residual below 1/16 semitone */
             m.inc += (uint32_t)((int32_t)(m.inc >> 12) * fine);
@@ -1217,6 +1243,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         if (t->engine == ENGI_JUNO)                     /* Jr-106: as the 106, in slider steps (q8): ENV up to 2 x P_ED_FLT */
             m.cutoff = juno_cut_mod(p, lfo, m.envq15);  /* steps, the LFO up to P_LD_FLT / 2 (saved before 0.6.4: / 4) */
 #endif
+        m.cutoff += vc;                                 /* VINTAGE */
         m.shape = (64 << 8) + ((wlfo * ld_shp) >> 7) + ((m.envq15 * p[P_ED_SHP]) >> 7);
 #if FELUCCA_JUNO
         if (t->engine == ENGI_JUNO && (p[P_ED_FX] & 2))   /* (its PWM does not wait for the LFO's DELAY) */
