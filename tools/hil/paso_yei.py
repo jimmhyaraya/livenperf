@@ -121,8 +121,12 @@ def poner(t):
     d = ajustes(t)
     i = len(d) - ROW1 + 1
     d[i] = 7 if d[i] != 7 else 5                           # (BEND of J-106, semitones)
-    pon_ajustes(t, d)
-    print("BEND of J-106:", d[i])
+    try:
+        pon_ajustes(t, d)
+        print("BEND of J-106:", d[i])
+    except SystemExit as e:
+        # (up to 0.8.7 an SMK-37 refuses its own settings: ed_bk_panel_valid has the FM-1's 14 buttons and 7 encoders)
+        print("BEND of J-106 not set, the rest is:", e)
     time.sleep(3)
 
 
