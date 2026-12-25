@@ -1,0 +1,475 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 Jimmhy Araya */
+/* J-PRO, shared (README.md here): the 1978 five-voice polysynth's sound. From LIVEnPERF 1.1's POLYMOD, tuned by the Yei
+ * Edition 0.6.4 against the original's service manual (revision 3); this is the Yei's file (yei/firmware/src/
+ * eng_polymod.c, with 654bc22a's fix), the names apart. Two oscillators, A synced to B when its wave says so, and its
+ * POLY MOD: the filter's envelope and oscillator B bend A's pitch, A's pulse width or the filter, at audio rate; then a
+ * 4-pole low-pass.
+ *   filter env  an ADSR of its own (pro_fenv), the attack an RC's curve; POLY MOD's envelope too, and FILTER ENV full is
+ *               9 octaves (the host's part of it in m->cutoff, the same again here)
+ *   volume      nothing under ~0.12 of the envelope, then straight (pro_amp): the original's last transistor; a release
+ *               is 40 dB down in 2.4 time constants, not 4.6
+ *   filter      four TPT stages, the loop solved with no delay: the resonance in tune (1 V an octave) and the same at
+ *               every cutoff; it sings from 8.25 of 10
+ *   POLY MOD    in octaves. Full: the envelope +4 octaves to A's pitch (+2.7 at half); B +-7.5 semitones, +-3.5 octaves
+ *               to the filter, +-55 points of width as a triangle, and from 0 up twice that as a saw or a pulse (those
+ *               are not centred on 0 in the original). The filter follows B every 2 samples
+ *   pulse       4 .. 96 % wide, and as high as the saw, peak to peak
+ *   SYNC        A restarts where B wrapped, inside the sample, the step band-limited
+ *
+ * The host defines, before the include, the places of the engine's values:
+ *   PRO_WAVA 0 SAW 1 PLS 2 SAWS 3 PLSS (S: synced to B)   PRO_WAVB 0 SAW 1 TRI 2 PLS 3 LOW (an LFO for POLY MOD, not heard)
+ *   PRO_TUNB 0 .. 36 semitones (LOW: its rate, 0.25 .. 80 Hz)   PRO_MIXB PRO_PMOD PRO_CUT PRO_RES 0 .. 127
+ *   PRO_ROUT PRO_R_*   PRO_PW -64 .. 63 (0: the square)   PRO_FATK PRO_FDEC PRO_FSUS PRO_FREL 0 .. 127
+ *   PRO_TRACK(p)  how the cutoff follows the key: 0 not, 1 a fifth an octave (what it always was), 2 an octave an octave
+ *   PRO_WAS(t, id)  optional: the value (PRO_MIXB, PRO_PMOD, PRO_RES) the last block was made with: one that moved goes
+ *               there sample by sample (LIVEnPERF; without it: at the block's edge)
+ *   PRO_LAW     with JE_OLD_LAW: 0 in a sound saved before 0.6.4 (pro_render_063, sample by sample as it was)
+ * The voices of a part are the host's too (engine_t.poly): the J Edition 5, as the original; LIVEnPERF 8 (sounds stored with
+ * chords of six notes and more). Nothing here counts them.
+ * It gives pro_note_on, pro_fenv (engine_t.fenv: Q15), pro_amp (engine_t.amp) and pro_render. */
+#ifndef PRO_WAS
+#define PRO_WAS(t, id) ((t)->p[id])
+#endif
+#define PRO_FE_ATK (1 << 25)           /* s[7]: the filter envelope, Q24, and its attack's flag */
+#define PRO_FE_VAL ((1 << 25) - 1)
+#define PRO_FE_TOP 21810381            /* the attack's target: 1.3 (Q24) */
+#define PRO_WMAX 15073                 /* the pulse's width: this far from the half (Q15 of a turn: 46 points) */
+enum { PRO_R_EA, PRO_R_BA, PRO_R_EPW, PRO_R_BPW, PRO_R_BFL, PRO_R_ALL };   /* E>A B>A E>PW B>PW B>FL ALL */
+
+static void pro_note_on(track_t *t, voice_t *v)
+{
+    if (!v->env && !v->env_out) {                     /* (Yei 0.2: the ladder's states too, as eng_ladder.c) */
+        v->ph[0] = v->ph[1] = 0;
+        v->s[0] = v->s[1] = v->s[2] = v->s[3] = v->s[4] = v->s[6] = 0;
+        v->s[5] = t->p[PRO_CUT] << 8;                    /* (eng_ladder.c je_cut_glide: from the knob) */
+        v->s[7] = 0;
+        v->ph[2] = 0;
+    }
+    v->s[7] |= PRO_FE_ATK;                             /* the filter envelope: its attack, from where it is */
+}
+
+#if JE_OLD_LAW
+/* the filter envelope is its own: by the new laws, and in a sound of before once one of its four was touched */
+static inline int pro_own(const int16_t *p)
+{
+    return p[PRO_LAW] || p[PRO_FATK] || p[PRO_FDEC] || p[PRO_FSUS] != 127 || p[PRO_FREL];
+}
+#endif
+/* a block of the filter envelope, before the voice's modulation is made; env: the volume's. Q15 */
+static int32_t pro_fenv(track_t *t, voice_t *v, int32_t env)
+{
+    const int16_t *p = t->p;
+    int32_t f = v->s[7] & PRO_FE_VAL, atk = v->s[7] & PRO_FE_ATK;
+#if JE_OLD_LAW
+    if (!pro_own(p))
+        return env;
+#endif
+    if (!v->gate) {
+        atk = 0;
+        f -= mulq16(f, ENV_EXP[p[PRO_FREL] & 127]);
+    } else if (atk) {
+        f = p[PRO_FATK] > 0 ? f + mulq16(PRO_FE_TOP - f, 1u + ((ENV_EXP[p[PRO_FATK] & 127] * 21u) >> 6)) : 1 << 24;
+        if (f >= 1 << 24)
+            f = 1 << 24, atk = 0;
+    } else {
+        f += mulq16(clamp(p[PRO_FSUS], 0, 127) * 132104 - f, ENV_EXP[p[PRO_FDEC] & 127]);   /* (127: 1.0) */
+    }
+    f = clamp(f, 0, 1 << 24);
+    v->s[7] = f | atk | (v->s[7] & ~(PRO_FE_ATK | PRO_FE_VAL));   /* (.. and POLY MOD > FILTER's share, pro_render) */
+    return f >= 1 << 24 ? 32767 : f >> 9;
+}
+
+/* the volume's law (engine_t.amp): 1.136 e - 0.136, its foot rounded between 0.04 and 0.2. A release there: over */
+static int32_t pro_amp(track_t *t, voice_t *v, int32_t e)
+{
+    int32_t d = e - 1311;
+#if JE_OLD_LAW
+    if (!t->p[PRO_LAW])
+        return e;
+#endif
+    if (e >= 6554)
+        return e - (((32767 - e) * 4456) >> 15);
+    e = d > 0 ? (((d * d) >> 13) * 29) >> 5 : 0;        /* 3.55 d^2 (Q15: 3.55 / 32768 = 29 / 2^18) */
+    if (!e && v->stage == 3 && !v->env_out)
+        v->env = 0;                                     /* (silent: the voice is free) */
+    return e;
+}
+
+/* the cutoff the key adds (q8; d: 1/16 semitones from C4) */
+static inline int32_t pro_track(const int16_t *p, int32_t d)
+{
+    uint32_t k = (uint32_t)PRO_TRACK(p);
+    return !k ? 0 : k == 2u ? (d * 4786) >> 8 : (64 * d) >> 4;   /* (14.02 steps an octave) */
+}
+
+/* mulq16 for a k under 2^16 (these): one 64-bit product, not two and their sum; the same result */
+static inline __attribute__((always_inline)) int32_t pro_mul(int32_t a, uint32_t k) { return (int32_t)(((int64_t)a * (int32_t)k) >> 16); }
+
+/* one TPT one-pole stage (LIVEnPERF 1.1's ladder) */
+static inline __attribute__((always_inline)) int32_t pro_tpt(int32_t x, int32_t *s, int32_t gk)
+{
+    int32_t v = pro_mul(x - *s, (uint32_t)gk), y = v + *s;
+    *s = y + v;
+    return y;
+}
+
+#if JE_OLD_LAW
+/* what was saved before 0.6.4 (0.6.3's code), and its ladder, LIVEnPERF 1.1's (Q12, the output fed back a sample late) */
+static inline int32_t pro_lad_gk(int32_t cut)
+{
+    int32_t ci, g;
+    cut = clamp(cut, 0, 127 << 8);
+    ci = cut >> 8;
+    g = SVF_G[ci];
+    if (ci < 127)
+        g += ((SVF_G[ci + 1] - g) * (cut & 255)) >> 8;
+    return (int32_t)(((uint32_t)g << 16) / (uint32_t)(4096 + g));
+}
+static inline int32_t pro_lad4(int32_t x, int32_t *st, int32_t gk, int32_t k)
+{
+    int32_t y = softclip(x - ((k * st[4]) >> 12));
+    y = pro_tpt(y, &st[0], gk);
+    y = pro_tpt(y, &st[1], gk);
+    y = pro_tpt(y, &st[2], gk);
+    y = pro_tpt(y, &st[3], gk);
+    st[4] = y;
+    return y;
+}
+static inline int32_t pro_shape063(const track_t *t, const vmod_t *m)
+{
+    return t->p[PRO_PW] ? clamp(m->shape + (t->p[PRO_PW] << 8), 1 << 8, 127 << 8) : m->shape;
+}
+static void pro_render_063(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+{
+    const int16_t *p = t->p;
+    uint32_t wa = (uint32_t)p[PRO_WAVA] & 3u, wb = (uint32_t)p[PRO_WAVB] & 3u, rt = (uint32_t)p[PRO_ROUT] % 6u, i;
+    uint32_t sync = wa >= 2u, pls = wa & 1u, low = wb == 3u, ia = m->inc, ib, pa = v->ph[0], pb = v->ph[1];
+    uint32_t pw = 0x80000000u + (uint32_t)((pro_shape063(t, m) - (64 << 8)) << 15);   /* (Yei: + PW) */
+    int32_t mixb = low ? 0 : p[PRO_MIXB] * 258, amt = p[PRO_PMOD] * 258, k = p[PRO_RES] * 15600 / 127, st[5], gk;
+    int32_t env = mulq15(m->envq15, amt), cut;
+    int sa = rt == PRO_R_EA || rt == PRO_R_ALL, sb = rt == PRO_R_BA || rt == PRO_R_ALL;   /* A's pitch from the env / B */
+    int wpe = rt == PRO_R_EPW, wpb = rt == PRO_R_BPW, fb = rt == PRO_R_BFL || rt == PRO_R_ALL;
+    int32_t dc = v->s[6], bl = sync || dc;            /* the synced A's DC (its cycles cut short: up to half the level, */
+    for (i = 0; i < 5u; i++)                          /* a thump at each note's end) out, ~14 Hz, Q9; no sync: as it was */
+        st[i] = v->s[i];
+    v->s[5] &= 32767;                                 /* (pro_render's own part of it) */
+    cut = je_cut_glide(&v->s[5], p[PRO_CUT]) + m->cutoff + pro_track(p, je_key16(t, v) - 60 * 16);
+    if (low)
+        ib = (uint32_t)(p[PRO_TUNB] * p[PRO_TUNB] / 4 + 1) * 24348u;                        /* 0.25 .. 80 Hz */
+    else {
+        ib = pitch_inc((uint32_t)clamp(m->pitch16 + p[PRO_TUNB] * 16, 0, 2047));
+        if (m->fine)
+            ib += (uint32_t)((int32_t)(ib >> 12) * m->fine);
+    }
+    if (wpe)
+        pw += (uint32_t)env << 15;                                                 /* (the env narrows the pulse) */
+    gk = pro_lad_gk(cut);
+    for (i = 0; i < n; i++) {
+        int32_t b = wb == 1u ? osc_tri(pb) : wb == 2u ? osc_pulse(pb, ib, 0x80000000u) : osc_saw(pb, ib), a, s, mq;
+        uint32_t pb0 = pb, inc = ia, w = pw;
+        if (low)
+            b = osc_tri(pb);
+        mq = mulq15(b, amt);
+        if (sa || sb) {                                                             /* A's pitch: up to an octave either way */
+            int32_t d = (sa ? env : 0) + (sb ? mq : 0);
+            inc = (uint32_t)clamp((int32_t)(((int64_t)ia * (32768 + clamp(d, -16384, 32767))) >> 15), 0, 0x7FFFFFFF);
+        }
+        if (wpb)
+            w += (uint32_t)(mq >> 1) << 16;
+        if (fb && !(i & 7u))
+            gk = pro_lad_gk(cut + (mq >> 3));                                           /* (B in the filter: up to ~16 steps) */
+        a = pls ? osc_pulse(pa, inc, w) : osc_saw(pa, inc);
+        pa += inc;
+        pb += ib;
+        if (sync && pb < pb0)                                                       /* B wrapped: A starts over */
+            pa = 0;
+        s = (a >> 1) + (mulq15(b, mixb) >> 1);
+        s = pro_lad4(s, st, gk, k);
+        if (bl) {
+            int32_t d = dc >> 9;
+            dc += sync ? s - d : -d;                    /* (sync just off: it lets go) */
+            s = clamp(s - d, -65000, 65000);
+        }
+        out[i] += mulq15(mulq15(s, amp_at(m, i)), VOICE_FS) << 1;
+    }
+    v->ph[0] = pa;
+    v->ph[1] = pb;
+    for (i = 0; i < 5u; i++)
+        v->s[i] = st[i];
+    v->s[6] = !sync && dc > -512 && dc < 512 ? 0 : dc;
+}
+
+#endif
+
+/* a stage's coefficient g / (1 + g), g = tan(pi fc / FS), Q16, of the cutoff steps 0 .. 127 (30 Hz .. 16 kHz, CUTOFF_HZ):
+ * straight from the frequency (SVF_G's Q12 is up to 3 % off at the bottom: half a semitone of a singing filter) */
+static const uint16_t PRO_G[129] = {
+    140, 147, 154, 162, 170, 179, 188, 197, 207, 218, 229, 240,
+    253, 265, 279, 293, 307, 323, 339, 356, 374, 393, 413, 434,
+    456, 479, 503, 528, 554, 582, 612, 642, 674, 708, 744, 781,
+    820, 861, 904, 949, 997, 1046, 1099, 1153, 1211, 1271, 1334, 1400,
+    1470, 1542, 1619, 1699, 1782, 1870, 1962, 2059, 2160, 2265, 2376, 2492,
+    2614, 2741, 2874, 3013, 3158, 3311, 3470, 3636, 3810, 3992, 4182, 4381,
+    4588, 4804, 5030, 5266, 5512, 5768, 6035, 6314, 6604, 6906, 7220, 7548,
+    7888, 8243, 8611, 8994, 9391, 9804, 10233, 10677, 11139, 11617, 12113, 12627,
+    13159, 13710, 14281, 14871, 15482, 16114, 16767, 17443, 18141, 18864, 19610, 20382,
+    21181, 22007, 22862, 23747, 24663, 25614, 26601, 27626, 28693, 29804, 30965, 32180,
+    33455, 34796, 36214, 37716, 39318, 41034, 42884, 44893, 44893,
+};
+/* the filter at cutoff c (q8), feedback k (Q13): its loop solved, u = a1 x - ks S, S what the stages give by themselves */
+typedef struct { uint32_t g; int32_t a1; uint32_t ks; } pro_coef_t;   /* a1 = 1 / (1 + k G^4), Q14; ks = k (1 - G) a1, Q13 */
+static inline void pro_coef(pro_coef_t *q, int32_t c, uint32_t k)
+{
+    uint32_t i, g, g2;
+    c = clamp(c, 0, 127 << 8);
+    i = (uint32_t)c >> 8;
+    q->g = g = PRO_G[i] + (((uint32_t)(PRO_G[i + 1u] - PRO_G[i]) * ((uint32_t)c & 255u)) >> 8);
+    g2 = (g * g) >> 16;
+    g2 = 0xFFFFFFFFu / (65536u + ((k * ((g2 * g2) >> 16)) >> 13));
+    g2 = g2 > 65535u ? 65535u : g2;
+    q->a1 = (int32_t)(g2 >> 2);
+    q->ks = (((k * (65536u - g)) >> 16) * g2) >> 16;
+}
+/* a sample of it: the stages st[0..3] Q15 << 7, the first one's input through tanh */
+static inline __attribute__((always_inline)) int32_t pro_filter(int32_t x, int32_t *st, const pro_coef_t *q)
+{
+    uint32_t g = q->g;
+    int32_t S = st[3] + pro_mul(st[2] + pro_mul(st[1] + pro_mul(st[0], g), g), g);
+    x = softclip(((x * q->a1) >> 14) - (pro_mul(S, q->ks) >> 4)) * 128;
+    x = pro_tpt(x, &st[0], (int32_t)g);
+    x = pro_tpt(x, &st[1], (int32_t)g);
+    x = pro_tpt(x, &st[2], (int32_t)g);
+    return pro_tpt(x, &st[3], (int32_t)g) >> 7;
+}
+/* inc up d octaves (Q15, -1 .. 1.99), at most 3/8 of a turn a sample: 2^f by a parabola, exact at whole octaves */
+static inline uint32_t pro_exp(uint32_t inc, int32_t d)
+{
+    int32_t f = d & 32767, r = pro_mul((int32_t)inc, (uint32_t)(32768 + ((f * (21512 + ((f * 11256) >> 15))) >> 15)));
+    d = (d >> 15) + 1;                                  /* (r: half of it) */
+    f = (int32_t)((3u << 29) >> d);
+    return (uint32_t)(r > f ? f : r) << d;
+}
+/* osc_saw for inc < half a turn: one test a sample instead of two away from the wrap (the same to the last bit) */
+static inline int32_t pro_saw(uint32_t ph, uint32_t inc)
+{
+    int32_t s = (int32_t)(ph >> 16) - 32768;
+    return ph + inc < inc + inc ? s - blep(ph, inc) : s;
+}
+/* oscillator A, band-limited, and plain (SYNC's step is measured on that): the saw at half scale, the pulse as high */
+static inline int32_t pro_osc(uint32_t pls, uint32_t ph, uint32_t inc, uint32_t w)
+{
+    return pls ? (pro_saw(ph, inc) - pro_saw(ph + w, inc)) >> 1 : pro_saw(ph, inc) >> 1;
+}
+static inline int32_t pro_plain(uint32_t pls, uint32_t ph, uint32_t w)
+{
+    int32_t s = (int32_t)(ph >> 16) - 32768;
+    return (pls ? s - ((int32_t)((ph + w) >> 16) - 32768) : s) >> 1;
+}
+
+/* s[4]: the mix's last sample and, below bit 8, PW, which goes from the last block's to this one's sample by sample. With
+ * JE_OLD_LAW the mix's alone, as 0.6.5's sounds have it: PW moves at the block's edge, and s[4] is pro_render_063's too */
+#if JE_OLD_LAW
+#define PRO_S4_MIX(s) (s)
+#define PRO_S4_PW(s, pw) (pw)
+#define PRO_S4(mix, pw) (mix)
+#else
+#define PRO_S4_MIX(s) ((s) >> 8)
+#define PRO_S4_PW(s, pw) (((s) & 255) - 128)
+#define PRO_S4(mix, pw) ((mix) * 256 + (pw) + 128)
+#endif
+/* voice state: s[0..3] the filter's stages (Q15 << 7), s[4] PW and, from bit 8, the mix's last sample (the mix runs one
+ * late: SYNC's step reaches back into it), s[5] CUT's glide and, from bit 15, the last block's cutoff, s[6] the output's DC, s[7] the
+ * filter envelope, ph[2] A's increment at the last block's end (POLY MOD's envelope on it) */
+static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+{
+    const int16_t *p = t->p;
+    uint32_t wa = (uint32_t)p[PRO_WAVA] & 3u, wb = (uint32_t)p[PRO_WAVB] & 3u, rt = (uint32_t)p[PRO_ROUT] % 6u, i;
+    uint32_t sync = wa >= 2u, pls = wa & 1u, low = wb == 3u, ia = m->inc, ib, pa = v->ph[0], pb = v->ph[1];
+    uint32_t k = (uint32_t)clamp(p[PRO_RES], 0, 127) * 312682u / 1000u, fp = rt == PRO_R_BFL || rt == PRO_R_ALL;   /* 4 at 104.8 */
+    int32_t amt = clamp(p[PRO_PMOD], 0, 127), mixb = low ? 0 : p[PRO_MIXB] * 258, sb = 0, wm = 0, fm = 0, dia = 0;
+    int32_t off = wb == 0u || wb == 2u ? 32768 : 0;     /* B's saw and pulse: from 0 up */
+    int32_t glide = v->s[5] & 32767, c0 = (int32_t)((uint32_t)v->s[5] >> 15) - 32513, c1, cc;
+    uint32_t kk;
+    int32_t st[4] = {v->s[0], v->s[1], v->s[2], v->s[3]}, prev = PRO_S4_MIX(v->s[4]), dc = v->s[6], bl;
+    int32_t pw = m->shape - (64 << 8) + p[PRO_PW] * 256, pw0;
+    int32_t am0 = clamp(PRO_WAS(t, PRO_PMOD), 0, 127), dmix = 0, dwm = 0, dfm = 0, dw = 0;   /* (a value turned: its ramp) */
+    uint32_t k0 = (uint32_t)clamp(PRO_WAS(t, PRO_RES), 0, 127) * 312682u / 1000u;
+    int32_t mix[CTL + 1], bb[CTL], amp0 = m->amp0, da = m->amp1 - amp0, ax = 0;   /* (ax: dsp.c amp_at's ramp) */
+    uint32_t w = 1u << 31, seg;
+    pro_coef_t q;
+
+    if (c0 == -32513)                                   /* (a fresh note: every value where it is) */
+        am0 = amt, k0 = k, pw0 = pw;
+    else {
+        pw0 = pw + (PRO_S4_PW(v->s[4], p[PRO_PW]) - p[PRO_PW]) * 256;
+        if (!low && PRO_WAS(t, PRO_MIXB) != p[PRO_MIXB])
+            dmix = mixb, mixb = PRO_WAS(t, PRO_MIXB) * 258, dmix = (dmix - mixb) / (int32_t)n;
+    }
+    if (low)
+        ib = (uint32_t)(p[PRO_TUNB] * p[PRO_TUNB] / 4 + 1) * 24348u;   /* 0.25 .. 80 Hz */
+    else {
+        ib = pitch_inc((uint32_t)clamp(m->pitch16 + p[PRO_TUNB] * 16, 0, 2047));
+        if (m->fine)
+            ib += (uint32_t)((int32_t)(ib >> 12) * m->fine);
+    }
+    /* the envelope on A's pitch: 1306 x - 538 x^2 sixteenths of a semitone (768 at the top) */
+    if ((rt == PRO_R_EA || rt == PRO_R_ALL) && amt) {
+        int32_t e = mulq15(m->envq15, amt * (4936 - 16 * amt) / 30), f = clamp((m->pitch16 << 4) + e, 0, 2047 << 4);   /* (1/256 st) */
+        ia = pitch_inc((uint32_t)f >> 4);
+        ia += (uint32_t)((int32_t)(ia >> 12) * (((f & 15) * 15) >> 4));
+        if (m->fine)
+            ia += (uint32_t)((int32_t)(ia >> 12) * m->fine);
+        if (v->ph[2]) {
+            dia = (int32_t)(ia - v->ph[2]) / (int32_t)n;
+            i = v->ph[2];
+        } else {
+            i = ia;
+        }
+        v->ph[2] = ia;
+        ia = i;
+    } else {
+        v->ph[2] = 0;
+    }
+    if (rt == PRO_R_BA || rt == PRO_R_ALL)
+        sb = amt * 161;                                 /* 0.624 octave (Q15) */
+    if (rt == PRO_R_EPW)
+        pw += mulq15(m->envq15, amt * 258), pw0 += mulq15(m->envq15, am0 * 258);   /* (the envelope narrows the pulse: */
+    if (rt == PRO_R_BPW && pls)                         /* a whole turn) */
+        wm = am0 * 142, dwm = (amt - am0) * 142 / (int32_t)n;   /* 0.55 of a turn */
+    i = (uint32_t)v->s[7] >> 26;                        /* (QA Y64-03) the filter's share, 0 .. 60: a pad brings it in and */
+    i = c0 == -32513 ? (fp ? 60u : 0u) : fp ? (i < 60u ? i + 4u : 60u) : i ? i - 4u : 0u;   /* out in 11 ms, no step */
+    v->s[7] = (int32_t)((uint32_t)(v->s[7] & (PRO_FE_ATK | PRO_FE_VAL)) | i << 26);
+    fm = amt * 99 * (int32_t)i / 60;                    /* 12573: 3.5 octaves (q8 steps) */
+    if (amt != am0 && i)
+        dfm = fm, fm = am0 * 99 * (int32_t)i / 60, dfm = (dfm - fm) / (int32_t)n;
+    bl = sync || fm || dfm ? 2 : dc != 0;               /* a synced A has DC, and so has a filter that B moves: out (~14 Hz) */
+    if (!wm && !dwm) {
+        pw = clamp(pw, -PRO_WMAX, PRO_WMAX), pw0 = clamp(pw0, -PRO_WMAX, PRO_WMAX);
+        w += (uint32_t)pw0 << 17;
+        dw = (pw - pw0) * (1 << 14) / (int32_t)n * 8;
+    } else {
+        dw = (pw - pw0) / (int32_t)n;
+    }
+
+    c1 = je_cut_glide(&glide, p[PRO_CUT]) + m->cutoff + ((m->envq15 * p[P_ED_FLT]) >> 7) +
+         pro_track(p, je_key16(t, v) - 60 * 16);
+    c1 = clamp(c1, -(127 << 8), 254 << 8);
+    if (c0 == -32513)                                   /* (a fresh note) */
+        c0 = c1;
+    v->s[5] = (int32_t)((uint32_t)glide | (uint32_t)(c1 + 32513) << 15);
+    cc = c1;
+    c0 = c1 - c0 > 48 || c0 - c1 > 48 ? c0 : c1;
+    if (k != k0)                                        /* (RES turned: with the cutoff's steps) */
+        cc = c0;
+    kk = k0;
+    pro_coef(&q, cc, kk);
+
+    /* a loop for each part of it, few values alive in each: B (its share of the mix in mix[], itself, from 0 up, in bb[]),
+     * A, the filter. mix[] runs a sample late */
+    mix[0] = prev;
+    if (!(mixb | dmix | sb | wm | dwm | fm | dfm)) {    /* (B not heard, bends nothing) */
+        for (i = 0; i < n; i++)
+            mix[i + 1u] = 0;
+    } else {
+        uint32_t ph = pb;
+        if (wb == 0u) {
+            for (i = 0; i < n; i++, ph += ib, mixb += dmix) {
+                int32_t b = pro_saw(ph, ib);
+                mix[i + 1u] = mulq15(b, mixb) >> 1;
+                bb[i] = b + off;
+            }
+        } else if (wb == 2u) {
+            for (i = 0; i < n; i++, ph += ib, mixb += dmix) {
+                int32_t b = (pro_saw(ph, ib) - pro_saw(ph + (1u << 31), ib)) >> 1;
+                mix[i + 1u] = mulq15(b, mixb);
+                bb[i] = b * 2 + off;
+            }
+        } else {
+            for (i = 0; i < n; i++, ph += ib, mixb += dmix) {
+                int32_t b = osc_tri(ph);
+                mix[i + 1u] = mulq15(b, mixb) >> 1;
+                bb[i] = b;
+            }
+        }
+    }
+    if (!(sync | (uint32_t)(sb | wm | dwm | dia))) {    /* A by itself */
+        if (pls) {
+            for (i = 0; i < n; i++, pa += ia)
+                w += (uint32_t)dw, mix[i + 1u] += (pro_saw(pa, ia) - pro_saw(pa + w, ia)) >> 1;
+        } else {
+            for (i = 0; i < n; i++, pa += ia)
+                mix[i + 1u] += pro_saw(pa, ia) >> 1;
+        }
+        pb += ib * n;
+    } else {
+        for (i = 0; i < n; i++) {
+            uint32_t inc = sb ? pro_exp(ia, mulq15(bb[i], sb)) : ia;
+            int32_t a;
+            ia += (uint32_t)dia;
+            if (wm | dwm) {
+                w = (1u << 31) + ((uint32_t)clamp(pw0 + mulq15(bb[i], wm), -PRO_WMAX, PRO_WMAX) << 17);
+                pw0 += dw, wm += dwm;
+            } else {
+                w += (uint32_t)dw;
+            }
+            if (sync && pb < ib) {                      /* B wrapped since the last sample: A starts over there */
+                uint32_t d = ib >> 15, tq = d ? pb / d : 0u, i2 = inc >> 15, pre, u;
+                int32_t h;
+                tq = tq > 32767u ? 32767u : tq;         /* how long ago, Q15 of a sample */
+                pre = pa - tq * i2;                     /* where A was then */
+                h = pro_plain(pls, 0, w) - pro_plain(pls, pre, w);   /* the step */
+                if (pa >= inc)                          /* (A about to wrap by itself: its own is in already) */
+                    mix[i] += ((h >> 2) * (int32_t)((tq * tq) >> 15)) >> 14;
+                pa = tq * i2;
+                u = 32767u - tq;
+                a = pro_plain(pls, pa, w) - (((h >> 2) * (int32_t)((u * u) >> 15)) >> 14);
+            } else {
+                a = pro_osc(pls, pa, inc, w);
+            }
+            pa += inc;
+            pb += ib;
+            mix[i + 1u] += a;
+        }
+    }
+    prev = mix[n];
+    seg = fm | dfm ? 2u : c0 != c1 || k0 != k ? 8u : n;
+    for (i = 0; i < n;) {
+        uint32_t end = i + seg;
+        if ((c0 != c1 || k0 != k) && !(i & 7u)) {       /* a cutoff that moves: four times a block */
+            cc = c0 + ((c1 - c0) * (int32_t)(i + 8u)) / (int32_t)n;
+            kk = k0 + (uint32_t)((int32_t)(k - k0) * (int32_t)(i + 8u) / (int32_t)n);
+            if (seg != 2u)
+                pro_coef(&q, cc, kk);
+        }
+        if (seg == 2u)
+            pro_coef(&q, cc + mulq15(bb[i], fm), kk), fm += dfm * 2;
+        for (; i < end; i++) {
+            int32_t x = pro_filter(mix[i], st, &q);
+            if (bl) {
+                int32_t d = dc >> 9;
+                dc += bl == 2 ? x - d : -d;             /* (just off: it lets go) */
+                x = clamp(x - d, -65000, 65000);
+            }
+            out[i] += mulq15(mulq15(x, amp0 + ((ax + ((ax >> 31) & (CTL - 1))) >> CTL_LOG2)), VOICE_FS) << 1;
+            ax += da;
+        }
+    }
+    v->ph[0] = pa;
+    v->ph[1] = pb;
+    for (i = 0; i < 4u; i++)
+        v->s[i] = st[i];
+    v->s[4] = PRO_S4(prev, p[PRO_PW]);
+    v->s[6] = bl < 2 && dc > -512 && dc < 512 ? 0 : dc;
+}
+
+static void pro_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+{
+#if JE_OLD_LAW
+    if (!t->p[PRO_LAW]) {
+        pro_render_063(t, v, out, n, m);
+        return;
+    }
+#endif
+    pro_render_new(t, v, out, n, m);
+}
