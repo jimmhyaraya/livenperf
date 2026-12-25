@@ -116,6 +116,33 @@ static int lnp_t_st_save(uint32_t obj, const void *p, uint32_t n)   /* every st_
     return rc;
 }
 #endif
+#if LNP_T_SET
+/* (2.4, DevOps on the Elite: 35 erases with the cap at 0) the settings' write: capped, marked and counted as the others */
+static int lnp_t_st_save3(uint32_t obj, const void *a, uint32_t na, const void *b, uint32_t nb, const void *c, uint32_t nc)
+{
+    int rc;
+    if (lnp_t_on && lnp_t_wr >= lnp_t_cap) {
+        lnp_t_full = 1;
+        return -9;
+    }
+    lnp_t_mark(5u, obj);
+    rc = (st_save3)(obj, a, na, b, nb, c, nc);
+    lnp_t_mark(6u, obj);
+    if (lnp_t_on)
+        lnp_t_wr++;
+    return rc;
+}
+/* what the settings have changed: bits 10..13 the settings, the MIDI part, the favourites, the tunings; bits 0..9 the first
+ * word of the settings that differs (persist_t) */
+static void lnp_t_set_why(const void *p, const void *was, uint32_t n, uint32_t why)
+{
+    const uint8_t *a = p, *b = was;
+    uint32_t i;
+    for (i = 0; i < n && a[i] == b[i]; i++)
+        ;
+    lnp_t_mark(10u, (i < n ? (i / 4u > 1023u ? 1023u : i / 4u) | 1u << 10 : 0u) | why);
+}
+#endif
 static void lnp_t_apply(void)                            /* what is held: the asked, and the pressed not yet seen down */
 {
     uint32_t b, m = 0;
@@ -133,6 +160,109 @@ static void lnp_t_apply(void)                            /* what is held: the as
     fm1_in.notes = lnp_t_key | lnp_t_kpend;              /* (the host's, the emulator's: no debounce) */
 #endif
 }
+/* LED (sub 13, 2.2): what the LEDs show, set over TEST for the LED test (tools/hil), nothing of the unit's state
+ * touched: ui_leds builds its picture as always, then lnp_t_leds puts the overrides over it (LNP_T_LEDS, its last
+ * step). An LED by its hardware id (the SMK-37: fm1_led's 0..18, smk_input.h SMK_LEDC; the FM-1: FM1_KEYMAP's ids
+ * 0..40, the buttons and the 27 keys) or by its B_* label, a pad's colour (the SMK-37); ALL: every override let go, or
+ * the panel dark under them. Let go by UNLOCK and lnp_t_lock (LOCK, the window's end, a real control). No knob rings,
+ * no fader lights: the SMK-37 Pro's 595 word drives the 19 button LEDs only, the pads their own chain (lcd.c) */
+#if BOARD_SMK37
+#define LNP_T_NLED SMK_NLED
+#define LNP_T_LMAX 3u                                    /* (fm1_led: 0 off, 1 lit, 2 glow, 3 mid) */
+static uint8_t lnp_t_lpad[SMK_NPAD][4];                  /* a pad's: set, r, g, b */
+#else
+#define LNP_T_NLED 41u                                   /* (ui_input.c led_pos) */
+#define LNP_T_LMAX 2u                                    /* (0 off, 1 lit, 2 glow: fm1_led_dim) */
+#endif
+#define LNP_T_LFREE 0xFFu
+static uint8_t lnp_t_lon, lnp_t_ldark;                   /* an override set since UNLOCK; the rest dark */
+static uint8_t lnp_t_lv[LNP_T_NLED];                     /* by hardware id: LNP_T_LFREE, or the value shown */
+static void lnp_t_lfree(void)
+{
+    uint32_t i;
+    lnp_t_lon = lnp_t_ldark = 0;
+    for (i = 0; i < LNP_T_NLED; i++)
+        lnp_t_lv[i] = LNP_T_LFREE;
+#if BOARD_SMK37
+    for (i = 0; i < SMK_NPAD; i++)
+        lnp_t_lpad[i][0] = 0;
+#endif
+}
+static void lnp_t_leds(void)                             /* ui_leds' last (LNP_T_LEDS): the overrides over its picture */
+{
+    uint32_t i, pl = panel.btn[B_PLAY];
+    if (!lnp_t_on || !lnp_t_lon)
+        return;
+#if BOARD_SMK37
+    for (i = 0; i < SMK_NLED; i++)
+        if (lnp_t_lv[i] != LNP_T_LFREE || lnp_t_ldark)
+            fm1_led[i] = lnp_t_lv[i] != LNP_T_LFREE ? lnp_t_lv[i] : 0u;
+    for (i = 0; i < SMK_NPAD; i++)                       /* (through PAD LIGHT, as every colour: 100 % as sent) */
+        if (lnp_t_lpad[i][0])
+            padled_set(i, lnp_t_lpad[i][1], lnp_t_lpad[i][2], lnp_t_lpad[i][3]);
+        else if (lnp_t_ldark)
+            padled_set(i, 0, 0, 0);
+#else
+    if (lnp_t_ldark)
+        for (i = 0; i < FM1_NCOL; i++)
+            fm1_led[i] = fm1_led_dim[i] = fm1_led_bg[i] = 0;
+    for (i = 0; i < LNP_T_NLED; i++) {
+        uint32_t q = led_pos[i], m, v = lnp_t_lv[i];
+        if (v == LNP_T_LFREE || q == 0xFFu)
+            continue;
+        m = 1u << (q & 7u), q >>= 3;
+        fm1_led[q] = (uint8_t)(v == 1u ? fm1_led[q] | m : fm1_led[q] & ~m);
+        fm1_led_dim[q] = (uint8_t)(v == 2u ? fm1_led_dim[q] | m : fm1_led_dim[q] & ~m);
+        fm1_led_bg[q] &= (uint8_t)~m;
+    }
+#endif
+    if (lnp_t_ldark || (pl < LNP_T_NLED && lnp_t_lv[pl] != LNP_T_LFREE))
+        lnp_pled_p = lnp_pled_dp = lnp_pled_bp = 0;      /* (PLAY's beat, the clock's side: not over it; lnp_on_leds
+                                                          * points it again next frame) */
+}
+static uint32_t lnp_t_led(const uint8_t *a, uint32_t na) /* sub 13's args after the sub: rc 0 or 1 */
+{
+    uint32_t g, i, v;
+    if (na < 3u)
+        return 1;
+    g = a[0], i = a[1], v = a[2];
+    if (g == 127u) {                                     /* ALL: index 0 let go (the picture again), 1 dark */
+        if (i > 1u)
+            return 1;
+        lnp_t_lfree();
+        lnp_t_ldark = lnp_t_lon = (uint8_t)i;
+        return 0;
+    }
+    if (g == 2u) {                                       /* BUTTON: by its B_* label, the LED of the button it is on */
+        if (i >= NB)
+            return 1;
+        g = 0, i = panel.btn[i];
+    }
+    if (g == 0u) {                                       /* LED: by hardware id; value 127 lets it go */
+        if (i >= LNP_T_NLED || (v > LNP_T_LMAX && v != 127u))
+            return 1;
+#if !BOARD_SMK37
+        if (led_pos[i] == 0xFFu)
+            return 1;
+#endif
+        lnp_t_lv[i] = v == 127u ? LNP_T_LFREE : (uint8_t)v;
+        lnp_t_lon = 1;
+        return 0;
+    }
+#if BOARD_SMK37
+    if (g == 1u) {                                       /* PAD: 0 dark, 1 r g b (7 bits each, sent x2), 127 let go */
+        if (i >= SMK_NPAD || (v > 1u && v != 127u) || (v == 1u && na < 6u))
+            return 1;
+        lnp_t_lpad[i][0] = v != 127u;
+        lnp_t_lpad[i][1] = (uint8_t)(v == 1u ? (a[3] & 127u) * 2u : 0u);
+        lnp_t_lpad[i][2] = (uint8_t)(v == 1u ? (a[4] & 127u) * 2u : 0u);
+        lnp_t_lpad[i][3] = (uint8_t)(v == 1u ? (a[5] & 127u) * 2u : 0u);
+        lnp_t_lon = 1;
+        return 0;
+    }
+#endif
+    return 1;
+}
 static void lnp_t_lock(void)
 {
     lnp_t_on = 0;
@@ -145,6 +275,7 @@ static void lnp_t_lock(void)
     fm1_in.notes = 0;
 #endif
     lnp_dh_on = 0;
+    lnp_t_lfree();                                       /* (the LEDs' overrides: the picture again next frame) */
 #if BOARD_SMK37 && LNP_HW
     smk_t_pads = 0;                                      /* (the pads TEST held: let go by the next scan) */
     if ((smk_t_fad[0] & smk_t_fad[1] & smk_t_fad[2] & smk_t_fad[3]) != 0xFFu)
@@ -272,6 +403,7 @@ static int lnp_t_cmd(const uint8_t *a, uint32_t na)      /* lnp_on_ed_cmd: cmd 9
             lnp_t_enc[i] = fm1_in.enc_last[i];
 #endif
         lnp_dh_reset(LNP_DH_HDR);
+        lnp_t_lfree();
         ui.force = 1;
         ed_b(0), ed_b(1), ed_b(LNP_T_WIN / 1000u), ed_b(LNP_DH_HDR);
         lnp_bk_u35(lnp_t_cap);
@@ -337,6 +469,11 @@ static int lnp_t_cmd(const uint8_t *a, uint32_t na)      /* lnp_on_ed_cmd: cmd 9
             lnp_fquiet = (fm1_ms + 60u) | 1u;
         break;
 #endif
+    case 13:                                             /* LED: group, index, value (PAD: r g b); nothing else changes */
+        rc = lnp_t_led(a + 1, na - 1u);
+        break;
+    case 14:                                             /* FLASH: the chip's status, read only */
+        break;
     case 10:                                             /* WATCH: the marks while the person plays */
         lnp_t_watch = 1;
         lnp_t_btn = lnp_t_bpend = lnp_t_key = lnp_t_kpend = 0;
@@ -370,6 +507,14 @@ static int lnp_t_cmd(const uint8_t *a, uint32_t na)      /* lnp_on_ed_cmd: cmd 9
         lnp_t_wdt = (fm1_ms + 100u) | 1u;
     } else if (sub == 9u) {
         lnp_bk_u35(lnp_t_wr);
+    } else if (sub == 14u) {                             /* (2.5: are the language's sectors protected? SR1 | SR2 << 8) */
+#if LNP_HW
+        lnp_bk_u35(FL_FAR(fl_status_ram)());
+        lnp_bk_u35(lnp_flash_id);
+#else
+        lnp_bk_u35(0xFFFFFFFFu);
+        lnp_bk_u35(0);
+#endif
     }
     return 1;
 }
