@@ -10,7 +10,7 @@
  *      (taken from isd_config.ini in the device's own flash head), so a
  *      package for another key is refused before anything is erased;
  *   3. writes ONLY the app area [0x4000, 0x93000), sector by sector, skipping
- *      sectors that are already equal (and, LDR_KEEP, blank ones over the language pack), and verifies each one; the first app
+ *      sectors that are already equal, and verifies each one; the first app
  *      sector is erased before any other changes and written last, after the
  *      CRC (a cut leaves a blank app start: the SPL then runs the loader); the
  *      flash head (SPL, isd_config) is never written;
@@ -44,12 +44,6 @@ _Static_assert(LDR_APP_HI <= LDR_REC_LO && LDR_REC_HI <= 0xC0000u && LDR_APP_LO 
 #define LDR_REC_LO 0x93000u                     /* update records live above the app ... */
 #define LDR_REC_HI 0xFC000u                     /* ... and below Felucca's globals */
 #endif
-
-/* (LIVEnPERF 2.5) the app area's last 32 KiB hold the language pack the editor wrote (fm1_flash_map.h FL_LNG): a sector
- * there that the package has blank (all 0xFF, as every 2.5 package has the eight) is left as it is, so an update keeps
- * the language. One with anything in it is written as ever: the stock firmware and ours before 2.5 have code or tables
- * there, and an update begun with a 2.5 may be finished with one of them (Auditor 2026-12-21, C1) */
-#define LDR_KEEP (LDR_APP_HI - 0x8000u)
 
 static int ldr_fread(uint32_t off, void *p, uint32_t n);
 static int ldr_erase(uint32_t off);
@@ -139,14 +133,6 @@ static int ldr_sector(uint32_t s, const uint8_t *sec, uint8_t *cur)
     return -11;                                          /* verify failed twice */
 }
 
-static int ldr_blank(const uint8_t *p)
-{
-    uint32_t i;
-    for (i = 0; i < 0x1000u && p[i] == 0xFFu; i++)
-        ;
-    return i == 0x1000u;
-}
-
 #ifdef OTA_RES2
 /* the SMK (2026-12-08): an app before 0.8 wrote the flash record only at OTA_RES (0xBFF00), which the SPL may not
  * read; before the app start is blanked, the record is copied to OTA_RES2 (0xBEF00, the stock 016 app's place) when
@@ -226,7 +212,7 @@ static int ldr_pass(void)
                 ;
             if (first && k == 0x1000u)
                 first = 2;                               /* (a cut before: blank already) */
-        } else if (!(s >= LDR_KEEP && ldr_blank(sec)) && !ota_memeq(sec, cur, 0x1000u)) {
+        } else if (!ota_memeq(sec, cur, 0x1000u)) {
             if (first != 2u && ldr_erase(LDR_APP_LO))
                 return -9;
             first = 2;
