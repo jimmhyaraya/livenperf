@@ -220,6 +220,8 @@ static void con_status(void)
     con_kv("c1v_lost", (int32_t)c1v_lost);
     con_kv("c1v_job_max_us", (int32_t)(c1v_job_max / 24u));
     con_kv("c1v_wait_max_us", (int32_t)(c1v_wait_max / 24u));
+    con_kv("c1fx", c1fx_on);                            /* "c1fx 0|1": the reverb and the delay there too (fx.c) */
+    con_kv("c1fx_lost", (int32_t)c1fx_lost);
 #endif
 #endif
     con_kv("voices_given_up", (int32_t)voice_kills);
@@ -456,13 +458,22 @@ static void con_exec(const char *p)
 #endif
 #if FELUCCA_CPU2 && YEI
     else if (con_word(&p, "c1v")) {                     /* c1v N: the voices the second core takes (-1 its share, 0 none) */
-        int neg = *p == '-';
+        int neg;
         int32_t v = 0;
+        while (*p == ' ')                               /* (con_word stops at the space: every N read as 0) */
+            p++;
+        neg = *p == '-';
         for (p += neg; *p >= '0' && *p <= '9'; p++)
             v = v * 10 + (*p - '0');
         c1v_set = (int8_t)(neg ? -1 : v > NVOICE ? NVOICE : v);
         c1v_job_max = c1v_wait_max = 0;
         con_kv("c1v_set", c1v_set);
+    } else if (con_word(&p, "c1fx")) {                  /* c1fx 0|1: the second core renders the reverb and the delay */
+        int ok;
+        uint32_t v = con_num(&p, &ok);
+        if (ok)
+            c1fx_on = v != 0u, c1v_job_max = c1v_wait_max = 0;
+        con_kv("c1fx", c1fx_on);
     }
 #endif
     else if (con_word(&p, "memr"))

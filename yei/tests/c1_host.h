@@ -17,7 +17,7 @@
 static pthread_mutex_t c1h_mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t c1h_cv = PTHREAD_COND_INITIALIZER;
 static void (*c1h_fn)(uint32_t);
-static uint32_t c1h_arg, c1h_job, c1h_done, c1h_up, c1h_blocks, c1h_taken;
+static uint32_t c1h_arg, c1h_job, c1h_done, c1h_mark, c1h_up, c1h_blocks, c1h_taken;
 static int c1h_off;                                 /* 1: no second core (the reference renders) */
 
 static void *c1h_main(void *x)
@@ -67,6 +67,22 @@ static int c1h_wait(void)
     return 0;
 }
 
+static void c1h_set_mark(void)                      /* (in the job) its first part is done */
+{
+    pthread_mutex_lock(&c1h_mu);
+    c1h_mark = c1h_job;
+    pthread_cond_broadcast(&c1h_cv);
+    pthread_mutex_unlock(&c1h_mu);
+}
+static int c1h_wait_mark(void)
+{
+    pthread_mutex_lock(&c1h_mu);
+    while (c1h_mark != c1h_job)
+        pthread_cond_wait(&c1h_cv, &c1h_mu);
+    pthread_mutex_unlock(&c1h_mu);
+    return 0;
+}
+
 static uint32_t mix_split(void);
 static uint32_t c1h_split(void)
 {
@@ -85,4 +101,6 @@ static uint32_t c1h_split(void)
 #define C1_ON() (!c1h_off)
 #define C1_RUN(fn, arg) c1h_run(fn, arg)
 #define C1_WAIT() c1h_wait()
+#define C1_MARK() c1h_set_mark()
+#define C1_WAIT_MARK() c1h_wait_mark()
 #define C1_SPLIT() c1h_split()
