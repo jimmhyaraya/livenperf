@@ -5,8 +5,8 @@ const { chromium } = require("playwright"), assert = require("node:assert/strict
 const BASE = process.env.BASE || "http://localhost:8766/editor/";
 (async () => {
   const { SONG5, SONG_LAY } = await import("../js/format.js"), b = await chromium.launch(), errs = [];
-  for (const [lang, ask, no, done] of [["en", /^Send anyway\?.*PHYS INIT for good.*Banks: \S.*\(J-8, J-FISA\)/s, /^Nothing was sent/, /Sent.*turned its unknown presets into PHYS INIT in: \S.*\(J-8, J-FISA\)/],
-    ["es", /^¿Enviar igual\?.*PHYS INIT para siempre.*Bancos: \S.*\(J-8, J-FISA\)/s, /^No se envió nada/, /Enviado.*dejó como PHYS INIT los presets que no conoce en: \S.*\(J-8, J-FISA\)/]]) {
+  for (const [lang, ask, no, done] of [["en", /^Save anyway\?.*PHYS INIT for good.*Banks: \S.*\(J-8, J-FISA\)/s, /^Nothing was saved/, /Saved.*turned its unknown presets into PHYS INIT in: \S.*\(J-8, J-FISA\)/],
+    ["es", /^¿Guardar igual\?.*PHYS INIT para siempre.*Bancos: \S.*\(J-8, J-FISA\)/s, /^No se guardó nada/, /Guardado.*dejó como PHYS INIT los presets que no conoce en: \S.*\(J-8, J-FISA\)/]]) {
     const p = await b.newPage({ viewport: { width: 1280, height: 900 } }), asked = []; let yes = false;
     p.on("pageerror", (e) => errs.push(e.message)); p.on("dialog", (d) => { asked.push(d.message()); return yes ? d.accept() : d.dismiss(); });
     await p.goto(BASE + "?demo&fw=2.5"); await p.waitForTimeout(1500);
@@ -22,7 +22,7 @@ const BASE = process.env.BASE || "http://localhost:8766/editor/";
     assert.equal(asked.length, 1); assert.match(asked[0], ask); assert.match(await msg(), no); assert.deepEqual(await eng(), [27, 29]); assert.ok(await p.isEnabled("#bSend"), "still to send");
     yes = true; await p.click("#bSend"); await p.waitForTimeout(2000);
     assert.equal(asked.length, 2); assert.match(await msg(), done); assert.deepEqual(await eng(), [10, 10]); assert.ok(!(await p.isEnabled("#bSend")), "nothing left to send");
-    await bpm.fill("122"); await bpm.press("Tab"); await p.click("#bSend"); await p.waitForTimeout(1500); assert.equal(asked.length, 2, "the next one does not ask"); assert.match(await msg(), /^(Sent|Enviado)/);
+    await bpm.fill("122"); await bpm.press("Tab"); await p.click("#bSend"); await p.waitForTimeout(1500); assert.equal(asked.length, 2, "the next one does not ask"); assert.match(await msg(), /^(Saved|Guardado)/);
     if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/gone26-${lang}.png` });
     console.log("ok -", lang, "|", asked[0].replace(/\n+/g, " / ")); await p.close();
   }

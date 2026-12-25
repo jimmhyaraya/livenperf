@@ -7,7 +7,7 @@ const OLD = {
   en: /\b(songs?|setlists?|sounds?|parts?|bank list|in the set|the set|to set|set & \w+)\b/i,
   es: /\b(canci[oó]n(es)?|setlists?|sonidos?|partes|lista de bancos|(el|del|al) set|set y \w+)(?![a-zñáéíóú])/i,
 };
-const FINE = [/takes? .*from this unit|parte (con|como)|con el que parte/i, /set de ejemplo|example set|set of|set de samples/i, /^SONG LEAD$/];
+const FINE = [/takes? .*from this unit|parte (con|como)|con el que parte/i, /set de ejemplo|example set|set of|set de samples/i, /^SONG LEAD$/, /^LIVEnPERF original\. This sound is licensed /];   // (the last: the note written in our own packs, not the page's words)
 (async () => {
   const b = await chromium.launch(); let bad = 0;
   const say = (ok, t) => { console.log((ok ? "ok    " : "FAIL  ") + t); if (!ok) bad++; };

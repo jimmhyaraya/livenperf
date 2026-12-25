@@ -4,7 +4,7 @@
 // Serve the build (OUT=/tmp/pub/editor sh web/editor/publish.sh) on :8766 or set BASE. Run: NODE_PATH=$(npm root -g) node web/editor/test/places2.cjs
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
-const BASE = process.env.BASE || "http://localhost:8766";
+const BASE = (process.env.BASE || "http://localhost:8766").replace(/\/editor\/?$/, "");
 let n = 0;
 const t = (c, m) => { assert.ok(c, m); n++; console.log("ok - " + m); };
 (async () => {
@@ -13,7 +13,7 @@ const t = (c, m) => { assert.ok(c, m); n++; console.log("ok - " + m); };
     const p = await b.newPage({ viewport: { width: w, height: 2200 } });
     p.on("pageerror", (e) => errs.push(e.message)); p.on("console", (m) => { if (m.type() === "error") errs.push("console: " + m.text()); });
     p.dialogs = []; p.on("dialog", (d) => { p.dialogs.push(d.message()); d.accept(); });
-    await p.goto(BASE + "/editor/?demo&fw=0.9" + q); await p.waitForTimeout(1500);
+    await p.goto(BASE + "/editor/?demo" + (/fw=/.test(q) ? "" : "&fw=0.9") + q); await p.waitForTimeout(1500);
     await p.click('button[data-tab="set"]'); await p.waitForTimeout(800);
     return p;
   };
@@ -70,7 +70,7 @@ const t = (c, m) => { assert.ok(c, m); n++; console.log("ok - " + m); };
   await rows().nth(0).locator("button.hear").click(); await p.waitForTimeout(500);
   // --- the drums: kit, level, pan, mute, groove
   const dr = p.locator("#drums5");
-  await dr.locator("select").first().selectOption({ index: 3 });
+  await dr.locator("select").first().selectOption({ index: 3 }); const kit = await dr.locator("select").first().inputValue();
   await dr.locator('input[type=number]').nth(0).fill("88"); await dr.locator('input[type=number]').nth(1).fill("12");
   await dr.locator('input[type=checkbox]').check();
   await dr.locator("select").nth(1).selectOption({ label: "FUNK" }); await p.waitForTimeout(200);
@@ -78,7 +78,7 @@ const t = (c, m) => { assert.ok(c, m); n++; console.log("ok - " + m); };
   await p.locator("#bRead").click(); await p.waitForTimeout(3500);
   await p.click('button[data-tab="set"]'); await p.waitForTimeout(800);
   const dr2 = p.locator("#drums5");
-  t(await dr2.locator("select").first().inputValue() === "3" && await dr2.locator("input[type=number]").nth(0).inputValue() === "88" && await dr2.locator("input[type=number]").nth(1).inputValue() === "12" && await dr2.locator("input[type=checkbox]").isChecked() && /FUNK/.test(await dr2.locator("select").nth(1).locator("option:checked").textContent()), "the drums' kit, level, pan, mute and groove survive the unit");
+  t(kit !== "0" && await dr2.locator("select").first().inputValue() === kit && await dr2.locator("input[type=number]").nth(0).inputValue() === "88" && await dr2.locator("input[type=number]").nth(1).inputValue() === "12" && await dr2.locator("input[type=checkbox]").isChecked() && /FUNK/.test(await dr2.locator("select").nth(1).locator("option:checked").textContent()), "the drums' kit, level, pan, mute and groove survive the unit");
   // --- another song keeps its own drums; duplicate takes them
   await p.locator("#lists ol li").nth(1).click(); await p.waitForTimeout(500);
   t(await p.locator("#drums5 select").first().inputValue() !== "3" || (await p.locator("#drums5 input[type=number]").first().inputValue()) !== "88", "song 2 has its own drums");
