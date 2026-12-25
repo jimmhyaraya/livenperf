@@ -9,7 +9,6 @@
  * Checks, all along: no flash erase or write while in SHOW; the song loaded is one of the set, the scene one of the
  * song's; every track parameter in range (params_check); the output bounded; MUTE let go at the end leaves sound;
  * after STOP every voice ends. Seeded: the same run every time. Built under ASan + UBSan by run_tests.sh. */
-#define LNP_PARTS_KEEP 1                      /* (1.1: the parts gone from the unit; their code tested) */
 #include "editor_host.c"
 
 static int fails;
@@ -189,7 +188,6 @@ int main(void)
     }
     lnp_mute = 0;
     lnp_hush = 0;
-    lnp_latch_off();                                      /* (1.4.2: LATCH holds what was played until it is let go) */
     transport_req = 2;
     blocks(44100u * 6u / CTL);                            /* six seconds after STOP */
     CHECK(!song.playing, "stopped");
