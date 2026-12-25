@@ -21,3 +21,24 @@ static int32_t cpu1_units = -1;
  * cores; the host double's is 0 (its figures mean nothing) */
 #define CPU1_TICKS_PER_US 24u
 static uint32_t cpu1_ticks(void);
+
+/* LIVEnPERF (a measuring build, LNP_PROF=1, never a release): what each function costs, in ticks (24 a us): its sum,
+ * its longest and its count since STATS_CLR, after STATS' own values (lnp_stats.c), three a counter in this order.
+ * Off: nothing of it is compiled. Two clock reads a counter: its figures share out the block, they are not 2.6.2's */
+#ifndef LNP_PROF
+#define LNP_PROF 0
+#endif
+enum { PF_EVENTS, PF_UNITS0, PF_WAIT, PF_BUSES, PF_DUST, PF_PUNCH, PF_TAIL, PF_BLOCK, PF_CLICK, PF_DRUMS,
+       PF_T5_IN, PF_T5_HALF, PF_UAC, PF_USB, PF_UART, PF_T5_OUT, PF_LEDS, PF_PADS, PF_DRAW, PF_INPUT, PF_N };
+#if LNP_PROF
+static struct { uint32_t sum, max, n; } lnp_pf[PF_N];
+#define PF_T(x) uint32_t x = cpu1_ticks()
+#define PF_ADD(id, t0) do { uint32_t pf_d = cpu1_ticks() - (t0); lnp_pf[id].sum += pf_d, lnp_pf[id].n++; \
+                            if (pf_d > lnp_pf[id].max) lnp_pf[id].max = pf_d; } while (0)
+#define PF_VAL(id, d) do { uint32_t pf_d = (d); lnp_pf[id].sum += pf_d, lnp_pf[id].n++; \
+                           if (pf_d > lnp_pf[id].max) lnp_pf[id].max = pf_d; } while (0)
+#else
+#define PF_T(x) do { } while (0)
+#define PF_ADD(id, t0) do { } while (0)
+#define PF_VAL(id, d) do { } while (0)
+#endif
