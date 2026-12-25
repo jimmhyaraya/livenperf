@@ -61,29 +61,15 @@ static const char *const N_NOTE[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", 
 static const char *const N_DASH[] = {"--"};
 static const char *const N_SYNC[] = {"INT", "USB", "TRS"};   /* G_SYNC: the tempo and PLAY / STOP from (seq.c mclk) */
 static const char *const N_GO[] = {"--", "GO"};
-static const char *const N_SLCR[] = {"OFF", "GATE", "REPT"};   /* SL_OFF .. SL_STUT (slicer.c; LIVEnPERF 2.1, QA M21-17:
-                                                                * 5 letters, F_ENUM's most; REPEAT showed REPEA) */
+static const char *const N_SLCR[] = {"OFF", "GATE", "REPEAT"};             /* SL_OFF .. SL_STUT (slicer.c) */
 static const char *const N_SLDIV[] = {"1/8", "1/16", "1/32", "8T", "16T", "32T"};   /* SL_DEN */
 static const char *const N_CHORD[] = {"OFF", "TRIAD", "7TH", "9TH", "SUS4", "POWER"};   /* seq.c CHORD_DEG */
 static const char *const N_ROLL[] = {"1/8", "1/16", "1/32", "32T", "1/64"};   /* seq.c ROLL_DEN */
-static const char *const N_ENGNAME[] = {"ANALOG", "-", "J-CZ1", LNP_CHIP ? "CHIP" : "-" /* (2.7: retired) */, "SAMPLE", "VOICE", "-", "J-B3", "-",   /* (LIVEnPERF 1.1:
-                                        * DIGITAL, TRIO, GRAIN retired; LOFI + TRIO = CHIP) */
-                                        "J-DX7", "PHYS", "NOISE", "J-MINI",   /* (LIVEnPERF 1.1) */
-                                        "J-PRO", "J-106", "ACID", "STRINGS", "TINE", "CLAV",
-                                        LNP_OPS4 ? "OPS4" : "-",   /* (LIVEnPERF after 1.2.3; 2.7: retired) */
+static const char *const N_ENGNAME[] = {"ANALOG", "DIGITAL", "PHASE", "LOFI", "SAMPLE", "VOICE", "TRIO", "WHEEL", "GRAIN",
+                                        "FM6", "PHYS", "NOISE",
 #if FELUCCA_SLICE
                                              "SLICE",
-#else
-                                             "-",
 #endif
-                                        LNP_WAVE ? "WAVE" : "-" /* (after 2.7: off the FM-1) */, "SUPERSAW",   /* (after 1.2.3) */
-                                        "LA", "REED", "J-C80",   /* (after 1.3) */
-#if LNP_CUERPO
-                                        "REZO",   /* (2.1 prototype) */
-#else
-                                        "-",
-#endif
-                                        "J-8", "J-OBX", "J-FISA",   /* (2.6; Jim 2026-12-23: the J Edition's names) */
 };
 
 #define PD(l, f, mn, mx, df) {l, f, mn, mx, df, 0, 0}
@@ -157,7 +143,7 @@ static const param_desc_t TP[P_COUNT] = {
     [P_LSYNC] = PE("SYNC", N_LSYNC, 0),           /* LFO 2: OFF = RATE, as before */
     [P_LTRIG] = PE("TRIG", N_LTRIG, 0),
     [P_LPOL] = PE("POL", N_LPOL, 0),
-    [P_AT] = PD("AT", F_INT, -8192, 8191, 2085),  /* LIVEnPERF 0.6 AFTERTOUCH, packed (core.h): SENS 5, CUT, +16 (1.0; +32 before) */
+    [P_AT] = PD("AT", F_INT, -8192, 8191, 4133),  /* LIVEnPERF 0.6 AFTERTOUCH, packed (core.h): SENS 5, CUT, +32 */
 };
 /* a preset's extra parameters (preset_t.x) into p, each clamped to its range */
 static void preset_extras(int16_t *p, const preset_t *pr)
@@ -253,18 +239,10 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
         return ins_desc(t->p[P_ITYPE], id - P_IA);
     if (t->p[P_ESYNC] && (id == P_ATK || id == P_DEC || id == P_REL))   /* ENV SYNC: note values */
         return &ESYNC_DESC[id == P_ATK ? 0 : id == P_DEC ? 1 : 2];
-    if (id < P_E0 && !is_drum(t) && ENGINES[t->eng_req % NENGINES]->cdesc) {   /* (2.6) as this engine means it */
-        const param_desc_t *d = ENGINES[t->eng_req % NENGINES]->cdesc(t, id);
-        if (d)
-            return d;
-    }
     if (id >= P_E0 && id <= P_E7) {                   /* the engine asked for (t->engine follows after a fade) */
         const engine_t *e = ENGINES[t->eng_req % NENGINES];
         const param_desc_t *d = e->desc ? e->desc(t, id - P_E0) : 0;   /* a mode-dependent label / names */
         return d ? d : &e->edit[id - P_E0];
-    }
-    if (id >= P_X0) {                                 /* (2.6) the engine's own values past EDIT's eight */
-        return eng_x(ENGINES[t->eng_req % NENGINES], id - P_X0);
     }
     return &TP[id];
 }
@@ -281,7 +259,7 @@ static int32_t names_turn(const param_desc_t *d, int32_t v, int32_t steps)
 }
 
 /* value string (<= 5 chars) and unit for a parameter value */
-UI_SMALL static void param_format(const param_desc_t *d, int32_t v, char *val, const char **unit)
+static void param_format(const param_desc_t *d, int32_t v, char *val, const char **unit)
 {
     *unit = "";
     switch (d->fmt) {
@@ -302,14 +280,7 @@ UI_SMALL static void param_format(const param_desc_t *d, int32_t v, char *val, c
             *unit = "%";
         }
         break;
-    case F_PW:                                        /* (2.6) */
-        v *= d->unit[0] - 50;
-        fmt_int(val, clamp(50 + (v * 2 + (v < 0 ? -d->max : d->max)) / (d->max * 2), 4, 96));
-        *unit = "%";
-        break;
     case F_BIPCT:
-        if (!d->min)                                  /* (2.6) 0..127, the middle 0 %: J-DX7's DEC SUS REL */
-            v -= 64;
         fmt_int(val, v * 100 / 64);
         if (v > 0) {
             char t[8];
@@ -382,8 +353,7 @@ UI_SMALL static void param_format(const param_desc_t *d, int32_t v, char *val, c
         *unit = "st";
         break;
     case F_ENUM:
-        str_cpy(val, d->names[v < d->min ? d->min : v > d->max ? d->max : v], 7);   /* (2.6: 6 letters, J-MINI's
-                                                  * SAW-12: it showed SAW-1) */
+        str_cpy(val, d->names[v < d->min ? d->min : v > d->max ? d->max : v], 6);
         if (d->unit)
             *unit = d->unit;
         break;
@@ -417,18 +387,11 @@ UI_SMALL static void param_format(const param_desc_t *d, int32_t v, char *val, c
 }
 
 /* ------------------------------------------------------------ pages --- */
-#ifndef LNP_LNGP                                         /* GLO > LANGUAGE and the editor's cmd 102: the FM-1, the SMK-37; */
-#if LNP_GH_ALL                                           /* a port (LNP_GH_ALL, lnp_rmt.c) draws its own screens */
-#define LNP_LNGP 0
-#else
-#define LNP_LNGP 1
-#endif
-#endif
 enum { FAM_HOME, FAM_ENV, FAM_LFO, FAM_FX, FAM_SCL, FAM_EDIT, FAM_GLO, FAM_SAVE, FAM_ARP, FAM_SEQ, FAM_TRK,
        FAM_COUNT };
 enum { SC_TRACK, SC_GLOBAL, SC_ENGINE, SC_STEP, SC_TRK, SC_SONG, SC_DRUM };
 enum { GR_NONE, GR_ADSR, GR_LFO, GR_STEPS, GR_ARP, GR_SCALE, GR_FX, GR_ROLL, GR_BROWSE, GR_SLOTS, GR_USER, GR_TRK,
-       GR_SLCR, GR_INS, GR_LSET, GR_LSONG, GR_LLIB, GR_LNAME, GR_LSND, GR_LSCN, GR_LSCN2, GR_LSCNF, GR_LSCN3, GR_LSCNL, GR_LSCNN, GR_LGRV, GR_LPAT, GR_LPED, GR_LMIDI, GR_LPLAY, GR_LRMT, GR_LMCH, GR_LTCH, GR_LSETUP, GR_LFAD, GR_LAT, GR_LMAP, GR_LINFO, GR_LPBK, GR_LSET2, GR_LVEL, GR_LLANG };   /* LIVEnPERF: SETLIST, SONG, SONGS, NAME (lnp_song.c) */
+       GR_SLCR, GR_INS, GR_LSET, GR_LSONG, GR_LLIB, GR_LNAME, GR_LSND, GR_LSCN, GR_LSCN2, GR_LSCNF, GR_LSCN3, GR_LSCNL, GR_LSCNN, GR_LGRV, GR_LPAT, GR_LPED, GR_LMIDI, GR_LPLAY, GR_LRMT, GR_LMCH, GR_LTCH, GR_LSETUP, GR_LFAD, GR_LAT, GR_LMAP, GR_LINFO, GR_LPBK, GR_LSET2 };   /* LIVEnPERF: SETLIST, SONG, SONGS, NAME (lnp_song.c) */
 
 typedef struct {
     const char *title;
@@ -436,24 +399,8 @@ typedef struct {
     uint8_t id[4];               /* param ids; 0xFF = empty slot */
 } page_t;
 
-/* LIVEnPERF 2.7: the words on the synths' panels (core.h JE_N_*), one list for them all */
-static const char *const JE_NAMES[] = {
-#define JE_NAME(t, s) s,
-#define JE_NAME_K(t, s)
-#include "../../shared/engines/je_panel_names.h"
-#undef JE_NAME
-#undef JE_NAME_K
-#if !LNP_PANEL_SHORT
-#define JE_NAME(t, s)
-#define JE_NAME_K(t, s) s,
-#include "../../shared/engines/je_panel_names.h"
-#undef JE_NAME
-#undef JE_NAME_K
-#endif
-};
 static const page_t PAGES[] = {
     {"ENV", FAM_ENV, SC_TRACK, GR_ADSR, {P_ATK, P_DEC, P_SUS, P_REL}},
-    {"ENV FLT", FAM_ENV, SC_TRACK, GR_NONE, {P_X8, P_X9, P_X10, P_X11}},   /* (2.6, UX) the filter's own envelope (page_shown) */
     {"ENV DEST", FAM_ENV, SC_TRACK, GR_NONE, {P_ED_FLT, P_ED_PIT, P_ED_SHP, P_ESYNC}},   /* (P_ED_FX: the level trim, no
                                                                        * page); 2.6: ESYNC, ENV's times as note values */
     {"LFO", FAM_LFO, SC_TRACK, GR_LFO, {P_LRATE, P_LWAVE, P_LPHASE, P_LFADE}},
@@ -468,20 +415,8 @@ static const page_t PAGES[] = {
     {"REV/CHO", FAM_FX, SC_GLOBAL, GR_NONE, {G_RSIZE, G_RDAMP, G_CRATE, G_CDEPTH}},
     {"SEL", FAM_SCL, SC_TRACK, GR_SCALE, {P_ROOT, P_SCALE, P_QUANT, P_CHORD}},
     {"SEL 2", FAM_SCL, SC_TRACK, GR_SCALE, {P_TRANS, P_STRUM, P_VLEAD, 0xFF}},   /* (2.4: the chords played) */
-/* LIVEnPERF 2.7: the rows of a synth's panel (core.h synpanel_t), each a page */
-#define PK_ROW(n) {"PANEL", FAM_EDIT, SC_TRACK, GR_NONE, {P_PK0 + 4u * (n), P_PK0 + 4u * (n) + 1u, P_PK0 + 4u * (n) + 2u, P_PK0 + 4u * (n) + 3u}}
-#if LNP_SEQ_UI
-#define PK_ON 0
-#else
-#define PK_ON 1
-    PK_ROW(0), PK_ROW(1), PK_ROW(2), PK_ROW(3), PK_ROW(4), PK_ROW(5), PK_ROW(6), PK_ROW(7),   /* (2.7) the synth's panel,
-                                                                          * a row of four a page (page_id, page_shown) */
-    PK_ROW(8), PK_ROW(9), PK_ROW(10), PK_ROW(11),                         /* (twelve rows: P_PKN) */
-#endif
     {"EDIT 1", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E0, P_E1, P_E2, P_E3}},
     {"EDIT 2", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E4, P_E5, P_E6, P_E7}},
-    {"EDIT 3", FAM_EDIT, SC_TRACK, GR_NONE, {P_X0, P_X1, P_X2, P_X3}},   /* (2.6) an engine's own values (page_shown) */
-    {"EDIT 4", FAM_EDIT, SC_TRACK, GR_NONE, {P_X4, P_X5, P_X6, P_X7}},
 #if LNP_SEQ_UI
     {"FILTER", FAM_EDIT, SC_TRACK, GR_NONE, {P_FTYPE, P_E4, P_E5, P_E7}},   /* ANALOG only (2.6, Felucca 1.5): TYPE CUT
                                                                           * RES KTR (page_shown) */
@@ -491,7 +426,6 @@ static const page_t PAGES[] = {
 #endif
     {"VOICE", FAM_EDIT, SC_TRACK, GR_NONE, {P_VOICE, P_GLIDE, P_GLMODE, P_PRIO}},
     {"VOICE 2", FAM_EDIT, SC_TRACK, GR_NONE, {P_ALLOC, P_DETUNE, P_PAN, P_MUTE}},
-    {"VINTAGE", FAM_EDIT, SC_TRACK, GR_NONE, {P_VINT, 0xFF, 0xFF, 0xFF}},   /* every engine's (page_shown, voice.c) */
 #if BOARD_SMK37
     {"PRESSURE", FAM_EDIT, SC_TRACK, GR_LAT, {0xFF, 0xFF, 0xFF, 0xFF}},   /* LIVEnPERF 0.6: AFTERTOUCH (lnp_smk.c) */
 #endif
@@ -512,7 +446,6 @@ static const page_t PAGES[] = {
          * TEXTURE gone; the CPU on SETUP; DR MAP on MIDI 3 */
     {"GLOBAL", FAM_GLO, SC_GLOBAL, GR_NONE, {G_CLOCK, G_TUNE, G_SYNC, G_CLKOUT}},
     {"PLAY", FAM_GLO, SC_GLOBAL, GR_LPLAY, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (v0.3: QUANT, COUNT IN; DUCK, MASTER's) */
-    {"VELO", FAM_GLO, SC_GLOBAL, GR_LVEL, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (LIVEnPERF 1.1, Jim) the keys' and MIDI's curve */
     {"MIDI", FAM_GLO, SC_GLOBAL, GR_LMCH, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (0.5, Jim: PLAY, CTRL, PEDAL, MULTI; IN, OTHER */
 #endif                                                                     /* set by them, lnp_rmt.c) */
 #if LNP_SEQ_UI
@@ -523,8 +456,8 @@ static const page_t PAGES[] = {
     {"MIDI 3", FAM_GLO, SC_GLOBAL, GR_LTCH, {0xFF, 0xFF, 0xFF, 0xFF}},   /* the tracks' channels (MULTI) */
     {"PEDALS", FAM_GLO, SC_GLOBAL, GR_LPED, {0xFF, 0xFF, 0xFF, 0xFF}},   /* the pedal's map (lnp_song.c) */
     {"REMOTE", FAM_GLO, SC_GLOBAL, GR_LRMT, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (0.5) the MIDI remote's map (lnp_rmt.c) */
-#if LNP_FADERS
-    {"FADERS", FAM_GLO, SC_GLOBAL, GR_LFAD, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (0.6) the SMK-37's faders (2.0: lnp_pads.c) */
+#if BOARD_SMK37
+    {"FADERS", FAM_GLO, SC_GLOBAL, GR_LFAD, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (0.6) the SMK-37's faders (lnp_smk.c) */
 #endif
 #endif
 #if !LNP_SEQ_UI
@@ -534,26 +467,11 @@ static const page_t PAGES[] = {
     {"BUTTONS", FAM_GLO, SC_GLOBAL, GR_LMAP, {0xFF, 0xFF, 0xFF, 0xFF}},   /* LIVEnPERF 0.6: the SMK-37's button map (lnp_pages.c) */
 #endif
     {"INFO", FAM_GLO, SC_GLOBAL, GR_LINFO, {0xFF, 0xFF, 0xFF, 0xFF}},   /* LIVEnPERF 0.6: the version, the model, the credits */
-#if LNP_LNGP
-    {"LANGUAGE", FAM_GLO, SC_GLOBAL, GR_LLANG, {0xFF, 0xFF, 0xFF, 0xFF}},   /* LIVEnPERF 2.5: English or the loaded one;
-                                                          * the last, the PRESETS knob to its end (lnp_lng.c) */
 #endif
-#endif
-    /* LIVEnPERF: the SAVE pages by level (lnp_ui.c lnp_level). 2.1 (Jim 2026-12-18, the presets first): 1 the lists
-     * PRESETS, BANKS, BANK LIST in this order; 2 the bank's pages PLACES, BANK, NAME, DRUMS, LAYER (MIX after them);
-     * GROOVES (SEQ). SAVE tapped goes a level down, HOME up, the PRESETS knob (SELECT's role) walks a level's pages.
-     * LIVEnPERF 2.2 (Jim, 2.1 on the unit): PRESETS is ALL PRESETS, PLACES is BANK PRESETS, BANK LIST is BANK ORDER;
-     * the lists are four, in the order of these four rows (the one table of it): BANK PRESETS 1/4, BANKS, ALL
-     * PRESETS, BANK ORDER 4/4; the bank's pages BANK 1/5 .. MIX 5/5 */
-#if !LNP_SEQ_UI
-    {"BANK PRESETS", FAM_SAVE, SC_GLOBAL, GR_LSND, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (SOUNDS) the bank's 16 places (LIVEnPERF 2.2: was PLACES) */
-    {"BANKS", FAM_SAVE, SC_GLOBAL, GR_LLIB, {0xFF, 0xFF, 0xFF, 0xFF}},     /* (SONGS) SLOT LOAD ERASE SAVE */
-    {"ALL PRESETS", FAM_SAVE, SC_GLOBAL, GR_BROWSE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* LIVEnPERF 1.4.1 BROWSE: every preset (2.2: was PRESETS) */
-    {"BANK ORDER", FAM_SAVE, SC_GLOBAL, GR_LSET, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (SETLIST, lnp_song.c) POS MOVE LOAD (2.2: was BANK LIST) */
-#else
+    /* LIVEnPERF: the SAVE pages by level (lnp_song.c lnp_level): setlist (and SLOOP's library), song, scene, sound;
+     * GROOVES (SEQ). SAVE tapped goes a level down, HOME up, SELECT walks the pages of one level */
     {"SETLIST", FAM_SAVE, SC_GLOBAL, GR_LSET, {0xFF, 0xFF, 0xFF, 0xFF}},   /* LIVEnPERF (lnp_song.c): POS SONG MOVE GO */
     {"SONGS", FAM_SAVE, SC_GLOBAL, GR_LLIB, {0xFF, 0xFF, 0xFF, 0xFF}},     /* SLOT LOAD ERASE SAVE */
-#endif
 #if LNP_SEQ_UI                                          /* (LIVEnPERF: PRESETS and USER beside SOUNDS, below) */
     {"PRESETS", FAM_SAVE, SC_GLOBAL, GR_BROWSE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* browser: PRESETS knob / KNOB 1 */
     {"USER", FAM_SAVE, SC_GLOBAL, GR_USER, {0xFF, 0xFF, 0xFF, 0xFF}},       /* user presets: SLOT LOAD ERASE SAVE */
@@ -564,11 +482,7 @@ static const page_t PAGES[] = {
 #if LNP_SEQ_UI                                          /* (LIVEnPERF: no TOOLS; INIT is a SOUNDS action) */
     {"TOOLS", FAM_SAVE, SC_GLOBAL, GR_NONE, {G_CLRSEQ, G_INITSND, 0xFF, G_NEWPRJ}},
 #endif
-#if LNP_SEQ_UI
     {"SONG", FAM_SAVE, SC_GLOBAL, GR_LSONG, {0xFF, 0xFF, 0xFF, 0xFF}},     /* BPM KEY SCALE SIG */
-#else
-    {"BANK", FAM_SAVE, SC_GLOBAL, GR_LSONG, {0xFF, 0xFF, 0xFF, 0xFF}},     /* (LIVEnPERF 2.1: was SONG) BPM KEY SCALE SIG */
-#endif
     {"NAME", FAM_SAVE, SC_GLOBAL, GR_LNAME, {0xFF, 0xFF, 0xFF, 0xFF}},     /* the loaded song's name: POS CHAR DEL SAVE */
     {"PARTS", FAM_SAVE, SC_GLOBAL, GR_LSCN, {0xFF, 0xFF, 0xFF, 0xFF}},    /* SCENE, the sound of tracks 1..3 */
     {"PART DRUMS", FAM_SAVE, SC_GLOBAL, GR_LSCN2, {0xFF, 0xFF, 0xFF, 0xFF}}, /* DRUMS on / off, FX, ERASE */
@@ -576,8 +490,10 @@ static const page_t PAGES[] = {
     {"PART ARP", FAM_SAVE, SC_GLOBAL, GR_LSCN3, {0xFF, 0xFF, 0xFF, 0xFF}}, /* tracks 1..3's arpeggiator */
     {"PART LINK", FAM_SAVE, SC_GLOBAL, GR_LSCNL, {0xFF, 0xFF, 0xFF, 0xFF}}, /* 6.4: tracks 1..3 played together by the keys */
     {"PART NAME", FAM_SAVE, SC_GLOBAL, GR_LSCNN, {0xFF, 0xFF, 0xFF, 0xFF}}, /* the scene's name and colour: POS CHAR COLOR */
-#if LNP_SEQ_UI                                          /* (LIVEnPERF 2.1: PLACES and PRESETS above) */
     {"SOUNDS", FAM_SAVE, SC_GLOBAL, GR_LSND, {0xFF, 0xFF, 0xFF, 0xFF}},    /* the song's 8 sounds: SOUND TO-TRK STORE CLEAR */
+#if !LNP_SEQ_UI                                         /* LIVEnPERF (UX Expert, Jim 2026-12-05): the library beside SOUNDS */
+    {"LIBRARY", FAM_SAVE, SC_GLOBAL, GR_BROWSE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* SLOOP's PRESETS; SAVE twice stores */
+    {"USER", FAM_SAVE, SC_GLOBAL, GR_USER, {0xFF, 0xFF, 0xFF, 0xFF}},
 #endif
     {"GROOVES", FAM_SAVE, SC_GLOBAL, GR_LGRV, {0xFF, 0xFF, 0xFF, 0xFF}},  /* 7.2: GROOVE LOAD SAVE CLEAR (DRUMS > GRID edits) */
     {"ARP", FAM_ARP, SC_TRACK, GR_NONE, {P_AMODE, P_ARATE, P_AOCT, P_AGATE}},   /* (2.7.2: its values large, as ARP 2:
@@ -608,74 +524,14 @@ static int page_for_drum(const page_t *pg)
                                                        * greyed "DRUM TRACK") */
 }
 /* a page the buttons and SELECT reach on the selected track: EDIT > FILTER (TYPE) on ANALOG only */
-static int lnp_page_hidden(const page_t *pg);       /* LIVEnPERF 2.3: GLO > PLAYER CH only with MULTI (lnp_ui.c) */
-/* (2.7) the value a page's place turns: its id, or for a row of the panel the selected track's engine's knob there
- * (0xFF: none) */
-/* LIVEnPERF 2.7 (Jim 2026-12-25; UX fm1-interruptores-con-giro): on a board without pads a synth's switch is a place of
- * its panel, one switch a place: turned right it is on, left off (lnp_ui.c lnp_panel_sw). A switch is a bit of a value
- * the sound already has, so a stored sound is what it was: bits = (value + off) & msk. A row here takes the place the
- * engine's list has there (or its empty one); the list itself, the J Edition's too, stays as it is.
- * J-106 (eng_dco.c: WAVE = P_E0 SAW, PLS, S+P, OFF; VCA = P_X1 ENV, GATE; CHORUS = P_E7 OFF, I, II, I+II), its last page:
- * RANGE as it was, then PLS, SAW, the VCA's ENV; CHORUS I and II */
-#ifndef LNP_PANEL_SW
-#define LNP_PANEL_SW LNP_PANEL_SHORT
-#endif
-typedef struct { uint8_t eng, place, id, bit, off, msk, sec; char name[4]; } lnp_sw_t;
-#if LNP_PANEL_SW
-static const lnp_sw_t LNP_SW[] = {
-    {ENGI_DCO, 17, P_E0, 1, 1, 3, JE_N_DCO, "PLS"}, {ENGI_DCO, 18, P_E0, 0, 1, 3, JE_N_DCO, "SAW"},
-    {ENGI_DCO, 19, P_X1, 0, 1, 1, JE_N_VCA, "ENV"},
-    {ENGI_DCO, 20, P_E7, 0, 0, 3, JE_N_CHORUS, "I"}, {ENGI_DCO, 21, P_E7, 1, 0, 3, JE_N_CHORUS, "II"},
-};
-#endif
-static const lnp_sw_t *lnp_sw_at(uint32_t eng, uint32_t place)   /* the switch at a place of the engine's panel, or 0 */
-{
-#if LNP_PANEL_SW
-    uint32_t i;
-    for (i = 0; i < sizeof LNP_SW / sizeof LNP_SW[0]; i++)
-        if (LNP_SW[i].eng == eng && LNP_SW[i].place == place)
-            return &LNP_SW[i];
-#endif
-    (void)eng, (void)place;
-    return 0;
-}
-static uint32_t page_id(const page_t *pg, uint32_t slot)
-{
-    uint32_t id = pg->id[slot];
-    if (pg->scope == SC_TRACK && id >= P_PK0 && id < P_PK0 + P_PKN) {
-        const engine_t *e = ENGINES[TSEL->eng_req % NENGINES];
-        id -= P_PK0;
-        if (is_drum(TSEL))
-            return 0xFFu;
-        if (e->panel) {
-            const lnp_sw_t *w = lnp_sw_at(TSEL->eng_req % NENGINES, id);
-            return w ? w->id : id < e->panel->n ? e->panel->k[id].id : 0xFFu;
-        }
-        return id < 8u && e->edit[id].label && e->edit[id].label[0] != '-' ? P_E0 + id : 0xFFu;   /* (its EDIT 1, EDIT 2) */
-    }
-    return id;
-}
 static int page_shown(const page_t *pg)
 {
-    if (pg->scope == SC_TRACK && pg->id[0] >= P_PK0 && pg->id[0] < P_PK0 + P_PKN)   /* (2.7: a row with a knob) */
-        return is_drum(TSEL) ? pg->id[0] < P_PK0 + 8u :   /* (the drums: two pages that say so, as EDIT 1 and EDIT 2 did) */
-               (page_id(pg, 0) & page_id(pg, 1) & page_id(pg, 2) & page_id(pg, 3)) != 0xFFu;
-    if (PK_ON && (pg->scope == SC_ENGINE || (!is_drum(TSEL) &&
-        (ENGINES[TSEL->eng_req % NENGINES]->panel && pg->scope == SC_TRACK && pg->id[0] >= P_X0 && pg->id[0] < P_X0 + 8u))))
-        return 0;                                        /* (2.7: the panel's rows are the EDIT pages) */
-    if (pg->scope == SC_TRACK && pg->id[0] >= P_X0 && pg->id[0] < P_NALL) {   /* (2.6: none of the page's four, no page) */
-        const engine_t *e = ENGINES[TSEL->eng_req % NENGINES];
-        uint32_t i, n = 0;
-        for (i = 0; i < 4u && pg->id[i] != 0xFFu; i++)
-            n |= eng_x(e, pg->id[0] - P_X0 + i)->label[0] != '-';
-        return !is_drum(TSEL) && n;
-    }
-    return (pg->id[0] != P_FTYPE || (!is_drum(TSEL) && TSEL->eng_req % NENGINES == 0u)) && !lnp_page_hidden(pg);
+    return pg->id[0] != P_FTYPE || (!is_drum(TSEL) && TSEL->eng_req % NENGINES == 0u);
 }
 
 static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **valp)
 {
-    uint32_t id = page_id(pg, slot);
+    uint32_t id = pg->id[slot];
     if (id == 0xFFu || (is_drum(TSEL) && (!page_for_drum(pg) || (pg->scope == SC_GLOBAL && id == G_INITSND)))) {
         *valp = 0;
         return 0;
@@ -688,20 +544,6 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         *valp = &song.g[id];
         return &GP[id];
     }
-    {   /* (2.6) ENV DEST's FLT of J-8 and J-OBX is EDIT 1's ENV; a value that follows another shows it */
-        const engine_t *e = ENGINES[TSEL->eng_req % NENGINES];
-        uint32_t v = id;
-        if (!is_drum(TSEL) && id == P_ED_FLT && e->fltv)
-            v = e->fltv;
-        else if (!is_drum(TSEL) && id >= P_X0 && id != P_VINT && e->xshow)
-            v = e->xshow(TSEL, id);
-        *valp = &TSEL->p[v];
-    }
+    *valp = &TSEL->p[id];
     return track_desc(TSEL, id);
-}
-/* (2.6) the player is about to turn value id of t (engine_t.touch): what to say, 0 nothing */
-static const char *param_touch(track_t *t, uint32_t id)
-{
-    const engine_t *e = ENGINES[t->eng_req % NENGINES];
-    return id >= P_X0 && id < P_VINT && e->touch && !is_drum(t) ? e->touch(t, id) : 0;
 }

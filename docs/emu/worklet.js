@@ -79,11 +79,6 @@ if (typeof registerProcessor === "function") {
           ex._initialize();
           ex.web_nor_erase();
           restoreSectors(new Uint8Array(ex.memory.buffer, ex.web_nor(), ex.web_nor_size()), m.sectors);
-          if (m.example) {                                            // (LIVEnPERF 1.1) PIANO in USR1 while USR1 is empty
-            const nor = new Uint8Array(ex.memory.buffer, ex.web_nor(), ex.web_nor_size()), off = ex.web_smp_off(0);
-            const b = new Uint8Array(m.example);
-            if (nor.subarray(off, off + 512).every((v) => v === 0xFF) && b.length <= 0x14000) nor.set(b, off);
-          }
           ex.web_master(m.master ?? 700);
           ex.web_boot();
           this.ex = ex;
@@ -113,13 +108,6 @@ if (typeof registerProcessor === "function") {
       new Uint8Array(ex.memory.buffer, ex.web_sysex_buf(), n).set(m.bytes.slice(0, n));
       const len = ex.web_sysex(n);
       const out = len ? Array.from(new Uint8Array(ex.memory.buffer, ex.web_sysex_out(), len)) : [];
-      // (QA Web, "Sent: 6" then nothing after a reopen) a BK_PUT commit writes the flash before it answers, as the unit
-      // does: the page keeps those sectors before the editor hears the answer (one port: they arrive in this order)
-      const writes = ex.web_flash_writes_count();
-      if (writes !== this.sentWrites) {
-        this.sentWrites = writes;
-        this.port.postMessage({ type: "frame", sectors: storeSectors(new Uint8Array(ex.memory.buffer, ex.web_nor(), ex.web_nor_size())) });
-      }
       this.port.postMessage({ type: "sysex-reply", id: m.id, bytes: out });
     }
 
