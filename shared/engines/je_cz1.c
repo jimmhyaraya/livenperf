@@ -56,6 +56,9 @@
  * In the part's engine memory: where each line's level and DCW, SUB, FOLD and the fade ended the last block (cz_vst_t),
  * so that a repeated note (line 2's fade starting over), a turned value or a voice taken back goes on from there. */
 #include "je_cz1_tables.h"
+#ifndef JE_HOT
+#define JE_HOT                                  /* the host's: where a voice's loop goes (fast memory) */
+#endif
 
 /* CZ_FULL 1 (the host's; 0: none of this): the instrument complete, in the sounds that ask for it (CZ_ISFULL(p)); the
  * others play as before, sample for sample. What it has over them, as the owner's manual tells it:
@@ -650,7 +653,7 @@ static void cz_line(cz_line_t *l, uint32_t *php, int32_t *out, uint32_t n)
 }
 
 /* a block of the lines, mixed, at the block's gain (a full line: +-4096 x gain); the phases move on */
-static void cz_lines(const cz_blk_t *b, voice_t *v, int32_t *buf, uint32_t n, uint32_t *rng)
+static JE_HOT void cz_lines(const cz_blk_t *b, voice_t *v, int32_t *buf, uint32_t n, uint32_t *rng)
 {
     cz_line_t a = b->l[0], c = b->l[1];
     int32_t s2[CTL], g = b->gain;
@@ -696,7 +699,7 @@ static inline uint32_t cz_win(uint32_t w1, uint32_t w2)                  /* the 
 {
     return w1 >= 5u ? w1 - 4u : w2 >= 5u ? w2 - 4u : 0u;
 }
-static void cz_cfg(cz_blk_t *b, int32_t sg, int legacy)
+static JE_HOT void cz_cfg(cz_blk_t *b, int32_t sg, int legacy)
 {
     uint32_t s = (uint32_t)sg - 1u, w1 = s & 7u, w2 = (s >> 3) & 15u, l2w = (s >> 10) & 15u;
     w2 = w2 ? w2 - 1u : w1;
@@ -778,7 +781,7 @@ static inline uint32_t cz_lim(uint32_t inc)
 }
 
 /* the two lines' levels (Q15 << 5) in a voice at level e, its note's age in blocks */
-static void cz_levels(const int16_t *p, int32_t e, int32_t age, int32_t *a)
+static JE_HOT void cz_levels(const int16_t *p, int32_t e, int32_t age, int32_t *a)
 {
     int32_t l1 = clamp(p[CZ_L1L], 0, 127), l2 = clamp(p[CZ_L2L], 0, 127);
     a[0] = ((e * (l1 + (l1 >> 6))) >> 7) << 5;
@@ -803,7 +806,7 @@ static void cz_path(voice_t *v, int32_t lv, int to_full)
 }
 #endif
 
-static void cz_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+static JE_HOT void cz_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     cz_part_t *zp = CZ_MEM(t);
     cz_vst_t *z = &zp->v[(uint32_t)(v - t->v) % NVOICE];
