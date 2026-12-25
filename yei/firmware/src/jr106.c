@@ -2668,7 +2668,7 @@ static void jr_center_dials(const yei_panel_t *pn)
         uint32_t row;
         for (row = ks->a / 4u; row <= ks->b / 4u && row < 2u; row++) {
             int32_t a = row == ks->a / 4u ? ks->a % 4 : 0, b = row == ks->b / 4u ? ks->b % 4 : 3;
-            int32_t x0 = a * 60 + (row == ks->a / 4u ? 3 : 0), x1 = b * 60 + (row == ks->b / 4u ? 57 : 60), y0 = 4 + (int32_t)row * 77;
+            int32_t x0 = a * 60 + 3, x1 = b * 60 + 57, y0 = 4 + (int32_t)row * 77;
             const char *sn = ks->name;
             if (sn[0] == 1) {                           /* (the page's own name first) */
                 str_cpy(v, jr_pgname(pn, jr_page), sizeof v);
@@ -2991,10 +2991,7 @@ static void jr_center_pads(const yei_panel_t *pn)
         for (e = pn->psec; e->name; e++)
             if ((e->a >= 16u) == (jr_pp2 != 0)) {
                 int32_t a = e->a & 15, y0 = (cm ? 22 : 24) + (a / 8) * pitch, x0 = (a % 8) * 30 + 3, x1 = ((e->b & 15) % 8) * 30 + 27;
-                if (e->name[0] == '\1')                 /* (wider than its line, a free pad after it: from the line's left) */
-                    cv_text(x0, y0 - (cm ? (int32_t)AF_S_CAP_Y : 3), &AF_S, e->name + 1, pn->pg[0].col);
-                else
-                    cv_text_in((x0 + x1) / 2 - 40, y0 - (cm ? (int32_t)AF_S_CAP_Y : 3), 80, &AF_S, e->name, pn->pg[0].col, JR_BLACK);
+                cv_text_in((x0 + x1) / 2 - 40, y0 - (cm ? (int32_t)AF_S_CAP_Y : 3), 80, &AF_S, e->name, pn->pg[0].col, JR_BLACK);
                 cv_rect(x0, y0 + 10, x1 - x0, 1, pn->pg[0].col);
             }
     }
@@ -3003,19 +3000,41 @@ static void jr_center_pads(const yei_panel_t *pn)
 /* (Yei 0.4, JJ) PARA's list: the three pages side by side, 8 rows each, a knob's label in its page's colour and its
  * value; the page the knobs edit brighter, its touched knob white. The line above: as the bars' */
 #define JR_LV_ROW 16                   /* (JJ, UX, 25-Dec: 12 before; the thin band and footer gave 27 rows) */
-#define JR_LV_DY ((int32_t)AF_M_CAP_Y + 10 - (int32_t)AF_S_CAP_Y - 8)   /* (AF_S on AF_M's base line) */
+#define JR_LV_W 80                     /* a column, what it leaves each side, the least between a name and its value */
+#define JR_LV_X 3
+#define JR_LV_GAP 5
+/* the name and the value the same size (JJ); a word with no room beside its name: its first letters, three at the least
+ * (DTY MON) */
+static int32_t jr_lv_over(const char *lab, const char *v) { return text_w(&AF_M, lab) + JR_LV_GAP + text_w(&AF_M, v) - (JR_LV_W - 2 * JR_LV_X); }
+static void jr_lv_fit(const char *lab, char *v)
+{
+    uint32_t l;
+    char c;
+    v[8] = 0;
+    l = str_len(v);
+    c = l ? v[l - 1u] : 0;
+    if (c == '0' && l > 4u && v[l - 2u] == '.') {       /* (+10.0: +10) */
+        if (jr_lv_over(lab, v) > 0)
+            v[l - 2u] = 0;
+        return;
+    }
+    if (c < 'A' || c > 'Z')
+        return;
+    jr_cut4(v, l > 4u && jr_lv_over(lab, v) > 0);
+    for (l = str_len(v); l > 3u && jr_lv_over(lab, v) > 0;)
+        v[--l] = 0;
+}
 static void jr_center_list(const yei_panel_t *pn)
 {
-    int32_t m, big;
     uint32_t pg, k, keep = jr_page, np = jr_npage(pn);
     char n[16], v[24];
     if (!jr_cstrip) {
         jr_center_knobs(pn);
         return;
     }
-    uint32_t p0 = keep > 3u ? keep - 3u : 0u;           /* (J-CZ1's five pages: the four up to the one the knobs edit) */
-    for (pg = p0; pg < np && pg < p0 + 4u; pg++) {
-        int32_t cw = np > 3u ? 60 : 80, x = (int32_t)(pg - p0) * cw;   /* (QA Y70-04: four pages, four columns) */
+    uint32_t p0 = keep > 2u ? keep - 2u : 0u;           /* (three pages at once: up to the one the knobs edit) */
+    for (pg = p0; pg < np && pg < p0 + 3u; pg++) {
+        int32_t x = (int32_t)(pg - p0) * JR_LV_W;
         uint16_t pc = pn->pg[pg].col;
         jr_page = (uint8_t)pg;
         for (k = 0; k < 8u; k++) {
@@ -3024,22 +3043,13 @@ static void jr_center_list(const yei_panel_t *pn)
             if (!kn)
                 continue;
             jr_kshow(k, n, v);
-            if (np > 3u)                                /* (a long name: its first 8 letters; 4 in four columns) */
-                jr_cut4(v, 1);
-            else
-                v[8] = 0;
-            /* the value a size up (AF_M) where its row has room, on the name's line; where not even AF_S has it
-             * (DTY MONO in four columns), both 1 px nearer the column's edges */
-            m = np > 3u ? 2 : 4;
-            big = text_w(&AF_S, kn->lab) + 3 + text_w(&AF_M, v) <= cw - 2 * m;
-            if (np > 3u && !big && text_w(&AF_S, kn->lab) + 2 + text_w(&AF_S, v) > cw - 2 * m)
-                m = 1;
-            cv_text(x + m, y + JR_LV_DY, &AF_S, kn->lab, hot ? JR_WHITE : cur ? pc : JR_GRAY);
-            cv_text_r(x + cw - m, y + (big ? 0 : JR_LV_DY), big ? &AF_M : &AF_S, v, hot || cur ? JR_WHITE : JR_GRAY, JR_BLACK);
+            jr_lv_fit(kn->lab, v);
+            cv_text(x + JR_LV_X, y, &AF_M, kn->lab, hot ? JR_WHITE : cur ? pc : JR_GRAY);
+            cv_text_r(x + JR_LV_W - JR_LV_X, y, &AF_M, v, hot || cur ? JR_WHITE : JR_GRAY, JR_BLACK);
         }
         for (k = 0; pn->pgname && pn->pgname(pg) && k < 8u; k++)   /* (UX: a page of one of several: which, in its first free row) */
             if (!jr_knob(k)) {
-                cv_text(x + 2, JR_BAR_Y + (int32_t)k * JR_LV_ROW + JR_LV_DY, &AF_S, pn->pgname(pg), pg == keep ? pc : JR_GRAY);
+                cv_text(x + JR_LV_X, JR_BAR_Y + (int32_t)k * JR_LV_ROW, &AF_M, pn->pgname(pg), pg == keep ? pc : JR_GRAY);
                 break;
             }
         if (x)

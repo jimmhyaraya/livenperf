@@ -1289,6 +1289,8 @@ was saved on the device's panel and still waits for silence is read back here as
 | 91 YEI_STORE | preset, name string ("": the name it has) | preset, rc: (0.7.6, format 2) what the selected track plays, saved as BT saves it, with its voice. preset is the one the track plays (its version), or a J-FAV slot 512..543 (save as: the track plays that slot from then on). rc 1: another preset, or a track that plays none |
 | 92 YEI_NOW | — | preset (2 bytes; 16383: a sound from elsewhere), changed (1: edited since it was loaded): (0.7.6, format 2) what the selected track plays |
 | 93 YEI_LOADSTAT | reset (0 read; 1 read, then count from zero); a two-core build takes a second byte: the voices the second core takes of a part, 0 none .. 8, 127 its own share; and a third: 1 the reverb and the delay there too, 0 not | 1, load % (0..127), then five numbers of 2 bytes (LSB first, 16383 the most): the longest audio buffer in µs, a buffer's time in µs (2902), late buffers, voices shed, voices given up: (0.7.6) the processor's load since the last reset, for measuring how many notes a sound holds (`tools/yei_load.py`). A two-core build (`FELUCCA_CPU2=1`) answers 10 bytes more: 1 the second core answers, why not (0; 1 it read a wrong job, 2 one was late, 3 not started again until power-off), then four numbers of 2 bytes: its longest block in µs, the first core's longest wait for it in µs, blocks shared (the low 14 bits), times its voices were given up since power-on. It changes nothing that sounds |
+| 94 YEI_VOICE_GET | preset (2 bytes), or 1024 + a user preset's slot | the same number (2 bytes), kind (0 none; 1 a J-DX7 voice; 2 a J-CZ1 sound's envelopes) and, when kind is not 0, its 128 bytes (7 bits each) |
+| 95 YEI_VOICE_PUT | the same number (2 bytes), 128 bytes | the same number (2 bytes), rc (1 also: no record there, or one of another synth): after the record's own `YEI_PUT` or `UP_PUT` |
 | 103 SOUND_VER | — | 1, n, then n × (engine name string, version 1..127): (0.7.6; the same command in LIVEnPERF; 0.7.7: an eleventh entry, `GLIDE`, the glide law every engine shares) each J- engine's sound version, which goes up by one with every change to how a stored sound plays (`shared/engines/je_sound_ver.h`). By name: the engine numbers differ between the firmwares |
 
 rc: 0 ok, 1 arguments (a preset ≥ 1024, a malformed record or frame, for `YEI_PUT` also a number with no preset or an
@@ -1316,7 +1318,9 @@ the next time it is opened (the EDITED tag follows at once).
 **J-DX7's voices.** A J-DX7 preset saved on the device while its track plays a voice that is not a factory one (sent with
 `FM6_PUT`, a bank's) keeps that voice in the store, and it counts for the 128. `YEI_GET` and `YEI_PUT` do not carry it: a
 `YEI_PUT` that changes only the name keeps it, any other leaves the version without one (SLOT OWN then plays the voice
-of the preset's factory patch).
+of the preset's factory patch). A J-CZ1 sound with the CZ-101's own envelopes keeps them the same way.
+`YEI_VOICE_GET` and `YEI_VOICE_PUT` (after 0.8.8; an older firmware does not answer) carry both: a backup asks for the
+voice of each version and user preset of J-DX7 and J-CZ1, and a restore sends it after the record.
 
 **The velocity settings** (MENU > VELO: CURVE, MIN, MAX, BEND of each synth) are not in these records and have no command
 of their own: they are bytes of the settings object (backup id 1), in rows 1 and 12 of its factory favourites

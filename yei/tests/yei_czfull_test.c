@@ -95,7 +95,7 @@ int main(void)
         for (i = 0; i < 10u; i++) {
             int r = 30 + (int)i * 7, l;
             for (l = 99; l >= 41; l -= 58) {            /* 127 and 69 of the 127 steps */
-                double want = pow(2, (127 - r * 119 / 99) / 8.0) * (l + 28) / 127.0, got;
+                double want = 2 * pow(2, (127 - r * 119 / 99) / 8.0) * (l + 28) / 127.0, got;
                 init();
                 step(CZE_DCA, 0, r, l);
                 put();

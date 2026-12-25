@@ -87,7 +87,7 @@ typedef struct {                        /* 7-bit bytes, so that it travels and i
 } cz_tone_t;
 _Static_assert(sizeof(cz_tone_t) == CZ_TONE_LEN, "a CZ tone's envelopes: 128 bytes");
 #define CZ_XTOP (127 << 16)             /* an envelope's value at full */
-#define CZ_SLOPE_K ((int32_t)(8323072.0 * CTL / 44.1 / 65536.0 * 1.0905077 * 8.0))   /* cz_slope: 127's step a block (1 ms) */
+#define CZ_SLOPE_K ((int32_t)(8323072.0 * CTL / 44.1 / 65536.0 * 1.0905077 * 8.0 * 0.5))   /* cz_slope: 127's step a block (2 ms for all of it: SYNTH. STRINGS 2's release, RATE 39, measured on a recording: 35 to 40 dB a second) */
 static cz_tone_t cz_tone[NTRK] CZ_POOL;      /* the tracks' */
 static inline uint32_t cz_line_of(const int16_t *p, uint32_t i)      /* the i-th line heard: 0 line 1, 1 line 2 */
 {
@@ -177,13 +177,41 @@ static inline int32_t cz_lin(const track_t *t, uint32_t id, uint32_t k)
 }
 
 #if CZ_FULL
+/* VIBRATO's RATE and DEPTH, 0..99, in the tone data: 1 a step up to 31, then 2, 4, 8, 16, 32 each 16 (99: 639) */
+static inline int32_t cz_vseg(int32_t x)
+{
+    int32_t s = x < 32 ? 0 : (x >> 4) - 1;
+    return x < 32 ? x : ((17 + (x & 15)) << s) - 1;
+}
+/* RATE's unit as a step a block: 0.0585 Hz. Measured on recordings of the instrument whose sheets are known (51: 4.7 Hz,
+ * 53: 5.0 Hz) */
+#define CZ_VRATE_K ((uint32_t)(0.0585 * 4294967296.0 * CTL / 44100.0))
+static inline uint32_t cz_vinc(int32_t r127) { return (uint32_t)cz_vseg((clamp(r127, 0, 127) * 198 + 127) / 254) * CZ_VRATE_K; }
+/* DEPTH: LFO > PITCH holds half of it (a signed 7-bit value; below 0 the falling wave), CF_VODD whether it is odd. Its
+ * unit 1/64 semitone (18: 28 cents to the peak, the 21 to 23 of the fundamental measured on two string sounds) */
+static inline int32_t cz_vdepth99(const int16_t *p)
+{
+    int32_t d = p[P_LD_PIT];
+    d = 2 * (d < 0 ? -d : d) - (d && p[CF_VODD] ? 1 : 0);
+    return d > 99 ? 99 : d;
+}
+static inline void cz_vdepth_set(int16_t *p, int32_t x, int neg)
+{
+    p[P_LD_PIT] = (int16_t)(neg ? -((x + 1) / 2) : (x + 1) / 2);
+    p[CF_VODD] = (int16_t)(x & 1);
+}
+static inline int32_t cz_vdepth(const int16_t *p)
+{
+    int32_t v = cz_vseg(cz_vdepth99(p));
+    return p[P_LD_PIT] < 0 ? -v : v;
+}
 /* a RATE of envelope k as the tone data holds it, 0..127 */
 static inline int32_t cz_rate(uint32_t k, int32_t r)
 {
     r = clamp(r, 0, 99);
     return k % 3u == CZE_DCO ? r * 127 / 99 : r * 119 / 99 + (k % 3u == CZE_DCW ? 8 : 0);
 }
-/* .. and as a step a block of CZ_XTOP's scale, kf octaves (Q16) faster: 1 ms for all of it at 127, twice as long each 8 */
+/* .. and as a step a block of CZ_XTOP's scale, kf octaves (Q16) faster: 2 ms for all of it at 127, twice as long each 8 */
 static int32_t cz_slope(int32_t r, int32_t kf)
 {
     int32_t e = (r << 13) + kf, m, i, st;

@@ -43,6 +43,16 @@ static void fl_plain_window_init(void) {}
 #include "../firmware/src/upreset.c"
 #include "../firmware/src/project.c"
 
+/* the web editor's commands for the store alone: what editor.c gives them */
+static uint8_t ed_out[664];
+static uint32_t ed_n;
+static void ed_begin(uint32_t cmd) { ed_out[4] = (uint8_t)cmd; ed_n = 5; }
+static void ed_b(uint32_t v) { ed_out[ed_n++] = (uint8_t)(v & 127u); }
+static void ed_v(int32_t v) { ed_b((uint32_t)(v + 8192)), ed_b((uint32_t)(v + 8192) >> 7); }
+static void ed_str(const char *s, uint32_t n) { while (*s && n--) ed_b((uint8_t)*s++); ed_b(0); }
+static int ed_flash_stop(void) { return 0; }
+#include "../firmware/src/editor_yei.c"
+
 #define CZ_NUM 577u                                    /* (yei_panel.h: J-CZ1 is group 9 of 64) */
 static int fails;
 #define CK(c, ...) do { int ok_ = (c); printf("yei czstore: "); printf(__VA_ARGS__); printf(" %s\n", ok_ ? "ok" : "FAIL"); fails += !ok_; } while (0)
@@ -123,6 +133,48 @@ int main(void)
     other();
     CK((k == 0 || k == YEI_LATER) && yei_store_load(CZ_NUM, &pr, nm) && !yei_store_apply(CZ_NUM) && back(&want),
        "the user's version of a factory sound brings them back (%d)", (int)k);
+    /* a backup of the web editor: the records, then their voices (editor_yei.c 94, 95) */
+    {
+        static const uint32_t N[2] = {CZ_NUM, 1024u + 3u};
+        uint8_t q[130], g[2];
+        host_preset(&trk[0], ENGI_PHASE, 1);
+        trk[0].p[CZ_HW] = 2;
+        cz_tone_set(0, (const uint8_t *)&want);
+        up_store(3, "FULL");
+        for (i = 0; i < 2u; i++) {
+            up_rec_t r;
+            int ok;
+            q[0] = g[0] = N[i] & 127u, q[1] = g[1] = (uint8_t)(N[i] >> 7);
+            ed_begin(ED_YEI_VOICE_GET), ed_yei_handle(ED_YEI_VOICE_GET, g, 2);
+            ok = ed_n == 5u + 3u + 128u && ed_out[7] == 2u && !memcmp(ed_out + 8, &want, 128);
+            memcpy(q + 2, ed_out + 8, 128);
+            if (i) {
+                r = *up_rec(3);
+                upf.used &= ~(1u << 3), up_put(3, &r);
+            } else {
+                ys_get_rec(CZ_NUM, &r);
+                yei_store_reset_all(), ys_put_rec(CZ_NUM, &r);
+            }
+            ed_begin(ED_YEI_VOICE_GET), ed_yei_handle(ED_YEI_VOICE_GET, g, 2);
+            ok &= ed_out[7] == 0u && ed_n == 8u;
+            ed_begin(ED_YEI_VOICE_PUT), ed_yei_handle(ED_YEI_VOICE_PUT, q, 130);
+            ok &= ed_n == 8u && ed_out[7] == 0u;
+            for (k = 0; k < 50u; k++)
+                yei_store_idle();
+            while (sv.bank || sv.upf)
+                sv_write();
+            other();
+            ok &= i ? !up_load(3) : !yei_store_apply(CZ_NUM);
+            CK(ok && back(&want), "a backup and a restore: the envelopes of %s", i ? "a user preset" : "a factory sound's version");
+        }
+        q[0] = 0, q[1] = 0;
+        ed_begin(ED_YEI_VOICE_PUT), ed_yei_handle(ED_YEI_VOICE_PUT, q, 130);
+        CK(ed_out[7] == 1u, "a voice for a sound that is not there: refused");
+        cz_tone_set(0, (const uint8_t *)&want);
+        host_preset(&trk[0], ENGI_PHASE, 1);
+        trk[0].p[CZ_HW] = 2;
+        cz_tone_set(0, (const uint8_t *)&want);
+    }
     /* the undo */
     undo.keep = 0;                                      /* (not one more of the loads above) */
     load_begin(&trk[0], UNDO_SOUND);

@@ -198,8 +198,8 @@ static void ymono_seq(int which, int held)
 }
 
 static const yei_opt_t ym_opt[] = {{"VOICE", {"POLY", "MON", "LEG"}}, {0}};
-static const yei_psec_t YM_PSEC[] = {{"MOD SRC", 0, 1}, {"PLAY", 2, 3}, {"OSC BANK", 4, 5}, {"MIXER", 6, 7}, {"MIXER", 8, 10},
-                                     {"MODIFIERS", 11, 13}, {"VOICE", 14, 14}, {0}};
+static const yei_psec_t YM_PSEC[] = {{"MOD SRC", 0, 1}, {"PLAY", 2, 3}, {"OSC", 4, 5}, {"MIXER", 6, 7}, {"MIXER", 8, 10},
+                                     {"MODIFIERS", 11, 13}, {0}};
 /* (UX) the knob pages in the order of the original panel, eight round knobs: sections and names */
 static const yei_psec_t YM_KS_0[] = {{"CONTROLLERS", 0, 2}, {"LFO", 3, 3}, {"WHEEL", 4, 4}, {0}};
 static const yei_psec_t YM_KS_1[] = {{"OSC-1", 0, 1}, {"OSC-2", 2, 3}, {"OSC-2", 4, 4}, {"OSC-3", 5, 7}, {0}};

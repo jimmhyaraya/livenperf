@@ -942,7 +942,7 @@ static int ed_writes(uint32_t cmd, uint32_t op)            /* (op: its first arg
     case ED_SMP_BEGIN: case ED_SMP_WRITE: case ED_SMP_END: case ED_SMP_ERASE:
     case ED_UP_PUT: case ED_UP_STORE: case ED_UP_ERASE:
     case ED_FM6B_BEGIN: case ED_FM6B_WRITE: case ED_FM6B_END:
-    case ED_YEI_ORDER_SET: case ED_YEI_PUT: case ED_YEI_RESET: case ED_YEI_RESET_ALL:
+    case ED_YEI_ORDER_SET: case ED_YEI_PUT: case ED_YEI_VOICE_PUT: case ED_YEI_RESET: case ED_YEI_RESET_ALL:
         return 1;
     default:
         return 0;

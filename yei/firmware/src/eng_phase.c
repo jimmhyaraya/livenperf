@@ -103,6 +103,7 @@ static const preset_t PHASE_PRESETS[] = {
 #define CF_OCT P_FM1_SUS
 #define CF_NOTE P_FM1_REL
 #define CF_FINE P_E4
+#define CF_VODD P_FM4_REL        /* 1: the VIBRATO's DEPTH is odd (cz_vdepth) */
 #define CF_KFW(l) ((l) ? P_FM3_DEC : P_FM2_REL)
 #define CF_KFA(l) ((l) ? P_FM3_REL : P_FM3_ATK)
 #include JE_SRC(je_cz1.c)
@@ -167,6 +168,21 @@ static uint8_t cz_level_for(int32_t l)                       /* the DCA's LEVEL 
 {
     l = l <= 0 ? 0 : ((l >> 4) * 127 + (CZ_LMAX >> 5)) / (CZ_LMAX >> 4) - 28;
     return (uint8_t)clamp(l, 0, 99);
+}
+/* the older sounds' vibrato on the instrument's scales: the nearest RATE, the nearest DEPTH that is not none */
+static void cz_conv_vib(int16_t *p)
+{
+    int32_t d = p[P_LD_PIT], a = (d < 0 ? -d : d) * 12, i, r = 0, x = 0;      /* (3/16 semitone a step, as 1/64 ones) */
+    uint32_t w = LFO_INC[p[P_LRATE] & 127];
+    for (i = 1; i < 100; i++) {
+        uint32_t v = (uint32_t)cz_vseg(i) * CZ_VRATE_K, u = (uint32_t)cz_vseg(i - 1) * CZ_VRATE_K;
+        if (v <= w || (u < w && v - w < w - u))
+            r = i;
+        if (a && (cz_vseg(i) <= a || cz_vseg(i) - a < a - cz_vseg(i - 1)))
+            x = i;
+    }
+    p[P_LRATE] = (int16_t)((r * 254 + 99) / 198);
+    cz_vdepth_set(p, x, d < 0);
 }
 static void cz_convert(int16_t *p, cz_tone_t *q)
 {
@@ -234,6 +250,7 @@ static void cz_convert(int16_t *p, cz_tone_t *q)
         p[CF_KFW(i)] = (int16_t)kfw, p[CF_KFA(i)] = (int16_t)kfa;
     p[CZ_SUB] = p[CZ_FOLD] = 0;
     p[CZ_DCW] = 0, p[CZ_ENV] = 0;
+    cz_conv_vib(p);
     p[CZ_HW] = 2;
 }
 #define YEI_SWG CZ_SWG           /* Q8 a block: a switched value's glide in an engine (eng_dual.c's BALANCE too) */

@@ -67,7 +67,6 @@ int main(int argc, char **argv)
         jr_pads = jr_pp2 = 0;
         bad += memcmp(before, t->p, sizeof before) != 0 || jr_dirty;
         page(0);
-        kturn(6, 3);
         kturn(1, 3);
         bad += CZ_ISFULL(t->p) != 0;
         yload(YEI_GZ * YEI_GSIZE + pr);

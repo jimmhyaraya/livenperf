@@ -7,6 +7,7 @@
 enum { ED_YEI_INFO = 82, ED_YEI_ORDER_GET, ED_YEI_ORDER_SET, ED_YEI_LIST, ED_YEI_GET, ED_YEI_PUT, ED_YEI_RESET,
        ED_YEI_RESET_ALL, ED_YEI_LOAD, ED_YEI_STORE, ED_YEI_NOW,   /* (0.7.6, format 2) 90 .. 92: only where jr106.c is built */
        ED_YEI_LOADSTAT,                                             /* (0.7.6) 93: the processor's load, for measuring */
+       ED_YEI_VOICE_GET, ED_YEI_VOICE_PUT,                          /* 94, 95: a stored sound's voice, its record's other half */
        ED_SOUND_VER = 103 };                                        /* (0.7.6) the engines' sound versions: LIVEnPERF's too */
 #include JE_SRC(je_sound_ver.h)
 
@@ -164,6 +165,54 @@ static int ed_yei_handle(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 1 = h
             for (i = 0; i < P_COUNT; i++)
                 up_set_value(&r, i, v[i]);
             rc = ed_flash_stop() ? 4u : ed_yei_rc(ys_put_rec(p, &r));
+        }
+        ed_yei_b14(p);
+        ed_b(rc);
+        return 1;
+    }
+    case ED_YEI_VOICE_GET: {                               /* preset, or 1024 + a user slot -> it, kind (0 none, 1 a J-DX7
+                                                            * voice, 2 a J-CZ1 sound's envelopes) [, its 128 bytes] */
+        up_rec_t r;
+        uint8_t c[UPF_PK], pk[FM6_PACKED];
+        uint32_t p, kind = 0;
+        if (na != 2u)
+            return 0;
+        p = ed_yei_u14(a);
+        if (p >= YEI_PRESET_MAX) {
+            if (p - YEI_PRESET_MAX < UP_SLOTS && !upf_get(p - YEI_PRESET_MAX, pk))
+                kind = upf_fm6(p - YEI_PRESET_MAX) ? 1u : 2u;
+        } else if (ys_get_rec(p, &r) && ys_get_pk(p, c)) {
+            kind = r.engine == ENGI_FM6 ? 1u : 2u;
+            upf_pk_get(c, pk);
+        }
+        ed_yei_b14(p);
+        ed_b(kind);
+        for (i = 0; kind && i < FM6_PACKED; i++)
+            ed_b(pk[i]);
+        return 1;
+    }
+    case ED_YEI_VOICE_PUT: {                               /* the same number, 128 bytes -> it, rc: after its record's PUT */
+        up_rec_t r;
+        uint8_t c[UPF_PK], pk[FM6_PACKED];
+        uint32_t p, rc = 1;
+        int x;
+        if (na != 2u + FM6_PACKED)
+            return 0;
+        p = ed_yei_u14(a);
+        if (p >= YEI_PRESET_MAX) {
+            if (p - YEI_PRESET_MAX < UP_SLOTS && upf_has(p - YEI_PRESET_MAX)) {
+                if (ed_flash_stop())
+                    rc = 4;
+                else {
+                    upf_set(p - YEI_PRESET_MAX, a + 2);
+                    x = upf_save();
+                    rc = x == 2 || x == 3 ? 2u : 0u;
+                }
+            }
+        } else if (ys_get_rec(p, &r) && (r.engine == ENGI_FM6 || upf_cz_rec(&r))) {
+            upf_clean(&r, a + 2, pk);
+            upf_pk_put(pk, c);
+            rc = ed_flash_stop() ? 4u : ed_yei_rc(ys_put(p, &r, c));
         }
         ed_yei_b14(p);
         ed_b(rc);

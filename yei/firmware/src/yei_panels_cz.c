@@ -73,6 +73,14 @@ static int32_t ycz_sel(const track_t *t)
     (void)ycz_tone(t);
     return ycz_old.sel;
 }
+static int32_t ycz_vib_val(const track_t *t, int rate)      /* VIBRATO's RATE or DEPTH, 0..99 */
+{
+    int16_t p[P_COUNT];
+    memcpy(p, t->p, sizeof p);
+    if (!CZ_ISFULL(p))
+        cz_conv_vib(p);
+    return rate ? (p[P_LRATE] * 198 + 127) / 254 : cz_vdepth99(p);
+}
 /* the track's sound a complete tone from here on (once; the notes sounding start their envelopes again) */
 static cz_tone_t *ycz_full(track_t *t)
 {
@@ -172,10 +180,8 @@ static int ycz_kshow(const track_t *t, uint32_t id, char *v)
             fmt_int(v, x + 1);
         return (x + 1) * 25 > 100 ? 100 : (x + 1) * 25;
     case YZ_VDELAY: return ycz_num(v, ycz_99(t->p[P_LFADE], 127), 99);
-    case YZ_VRATE: return ycz_num(v, ycz_99(t->p[P_LRATE], 127), 99);
-    case YZ_VDEPTH:
-        x = t->p[P_LD_PIT];
-        return ycz_num(v, ycz_99(x < 0 ? -x : x, 63), 99);
+    case YZ_VRATE: return ycz_num(v, ycz_vib_val(t, 1), 99);
+    case YZ_VDEPTH: return ycz_num(v, ycz_vib_val(t, 0), 99);
     case YZ_PTIME: return ycz_num(v, ycz_99(t->p[P_GLIDE], 127), 99);
     case YZ_KEYT:
         x = ycz_key(t) + 5;
@@ -189,7 +195,7 @@ static int ycz_kshow(const track_t *t, uint32_t id, char *v)
 static int32_t ycz_turn99(int32_t v, int32_t s, int32_t top)
 {
     int32_t x = clamp(ycz_99(v, top) + jr_kaccel(jr_hot, s, 99), 0, 99), r = (x * top * 2 + 99) / 198;
-    return r == v && s ? clamp(v + (s > 0 ? 1 : -1), 0, top) : r;   /* (DEPTH has fewer: always a step) */
+    return r == v && s ? clamp(v + (s > 0 ? 1 : -1), 0, top) : r;
 }
 static void ycz_kturn(track_t *t, uint32_t id, int32_t s)
 {
@@ -244,11 +250,19 @@ static void ycz_kturn(track_t *t, uint32_t id, int32_t s)
         break;
     }
     case YZ_VDELAY: yei_put(t, P_LFADE, ycz_turn99(t->p[P_LFADE], s, 127)); break;
-    case YZ_VRATE: yei_put(t, P_LRATE, ycz_turn99(t->p[P_LRATE], s, 127)); break;
+    case YZ_VRATE:
+        (void)ycz_full(t);
+        yei_put(t, P_LRATE, ycz_turn99(t->p[P_LRATE], s, 127));
+        break;
     case YZ_VDEPTH: {
-        int32_t n = t->p[P_LWAVE] == 2 && t->p[P_LD_PIT] < 0;
-        x = ycz_turn99(n ? -t->p[P_LD_PIT] : t->p[P_LD_PIT], s, 63);
-        yei_put(t, P_LD_PIT, n && !x ? -1 : n ? -x : x);        /* (the falling wave is the depth's sign: 1 is its least) */
+        int32_t n;
+        int16_t p[P_COUNT];
+        (void)ycz_full(t);
+        memcpy(p, t->p, sizeof p);
+        n = p[P_LWAVE] == 2 && p[P_LD_PIT] < 0;
+        cz_vdepth_set(p, clamp(cz_vdepth99(p) + jr_kaccel(jr_hot, s, 99), n, 99), n);   /* (the falling wave is the sign: 1 is its least) */
+        yei_put(t, P_LD_PIT, p[P_LD_PIT]);
+        yei_put(t, CF_VODD, p[CF_VODD]);
         break;
     }
     case YZ_PTIME: yei_put(t, P_GLIDE, ycz_turn99(t->p[P_GLIDE], s, 127)); break;
@@ -381,7 +395,7 @@ static const uint8_t YZ_OPEN[YZ_NONE] = {
     [YZ_EN0] = 0xF0, [YZ_EN1] = 0xF1, [YZ_EN2] = 0xF2, [YZ_EN3] = 0xF3, [YZ_EN4] = 0xF4, [YZ_EN5] = 0xF5};
 static uint8_t ycz_chosen = YZ_NONE;                            /* the last of them: lit */
 static ypn_keep_t ycz_vib;
-#define YZ_VIB_DEF 3                                            /* VIBRATO on with no depth kept */
+#define YZ_VIB_DEF (CZ_ISFULL(t->p) ? 9 : 1)                    /* VIBRATO on with no depth kept: 18, 19 cents */
 
 static void ycz_press(int p)
 {
@@ -452,7 +466,7 @@ static const char *const YCZ_DIAL[YEI_NPG][8] = {
     {"STEP", "RATE", "LEVEL", "SUST", "END", 0, 0, 0},
     {"+ / -", "OCT", "NOTE", "FINE", 0, 0, 0, 0},
     {"BPM", "VINTAGE", "TIME", "LEVEL", "TYPE", "TIME", "LEVEL", "LEVEL"}};
-static const yei_psec_t YCZ_SEC[] = {{"EFFECT", 0, 1}, {"LINE SELECT", 4, 7}, {"PORTA", 8, 9}, {"MONO", 10, 10}, {"\1MODULATION", 13, 14},
+static const yei_psec_t YCZ_SEC[] = {{"EFFECT", 0, 1}, {"LINE SELECT", 4, 7}, {"PORTA", 8, 9}, {"MOD", 13, 14},
     {"DCO 1", 17, 18}, {"DCW 1", 19, 20}, {"DCA 1", 21, 22}, {"DCO 2", 25, 26}, {"DCW 2", 27, 28}, {"DCA 2", 29, 30}, {0}};
 static const yei_pad_t YCZ_PAD2[15] = {
     {"VIBRATO", YZ_PA, "VIB"}, {"DCO 1 WAVE", YZ_PA, "WFrm"}, {"DCO 1 ENV", YZ_PA, "ENV"}, {"DCW 1 KEY", YZ_PA, "KeyF"},

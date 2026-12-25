@@ -81,6 +81,14 @@ static __attribute__((noinline)) uint32_t lfo_sync_inc(const track_t *t)   /* (n
 #if !FELUCCA_JUNO
 #define juno_native(t) 0
 #endif
+static uint32_t track_lfo_inc(const track_t *t)         /* RATE's step a block */
+{
+#if CZ_FULL
+    if (t->engine == ENGI_PHASE && CZ_ISFULL(t->p))     /* J-CZ1's own scale (je_cz1.c) */
+        return cz_vinc(t->p[P_LRATE]);
+#endif
+    return LFO_INC[t->p[P_LRATE] & 127];
+}
 #if FELUCCA_CPU2
 /* the LFO's block, in two: its phase on the part's own core, in track_render (at the RATE the matrix may have moved,
  * mod.c), and the rest after the parts (fx.c mix_block, part by part as before: lfo_rand's shared generator is drawn
@@ -98,7 +106,7 @@ static void track_lfo_adv(track_t *t)
         }
     }
 #endif
-    t->lfo_ph += t->p[P_LSYNC] ? lfo_sync_inc(t) : LFO_INC[t->p[P_LRATE] & 127];
+    t->lfo_ph += t->p[P_LSYNC] ? lfo_sync_inc(t) : track_lfo_inc(t);
     t->lfo_wrap = t->lfo_ph < old;
 }
 static void track_lfo_end(track_t *t)
@@ -139,7 +147,7 @@ static void track_lfo_tick(track_t *t)                  /* (one core: the whole 
         t->lfo_ph += JLOOP(t)->tick ? juno_lfo_inc(t) : 0u;
     else
 #endif
-    t->lfo_ph += t->p[P_LSYNC] ? lfo_sync_inc(t) : LFO_INC[t->p[P_LRATE] & 127];
+    t->lfo_ph += t->p[P_LSYNC] ? lfo_sync_inc(t) : track_lfo_inc(t);
     if (t->lfo_ph < old) {
         t->lfo_prev = (int16_t)mod_sh(t);               /* mod.c SLEW: it glides on from there */
         t->lfo_rnd = lfo_rand(t);
@@ -1361,6 +1369,14 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         if (t->engine == ENGI_TONE && p[TONE_LAW] && p[P_LD_PIT]) {   /* J-B3 (0.6.5): as its scanner, 8.8 cents a step (3: V3, */
             pitch -= (lfo * p[P_LD_PIT] * 3) >> 15;                   /* +-26), smooth (1/16 st, Q8) */
             lfof = (((lfo * p[P_LD_PIT]) >> 7) * 360) >> 8;
+            pitch += lfof >> 8;
+            lfof = ((lfof & 255) * 948) >> 14;
+        }
+#endif
+#if CZ_FULL
+        if (t->engine == ENGI_PHASE && CZ_ISFULL(p) && ld_pit) {      /* J-CZ1's own VIBRATO depth, as smooth (1/16 st, Q8) */
+            pitch -= (wlfo * ld_pit * 3) >> 15;
+            lfof = (wlfo * cz_vdepth(p)) >> 9;
             pitch += lfof >> 8;
             lfof = ((lfof & 255) * 948) >> 14;
         }

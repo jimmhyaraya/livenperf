@@ -139,25 +139,33 @@ static int upf_get(uint32_t k, uint8_t *pk)
     return 0;
 }
 
+/* 128 bytes for record r's sound -> c, every value into its range */
+static void upf_clean(const up_rec_t *r, const uint8_t *pk, uint8_t *c)
+{
+    uint8_t v[FP_SIZE + 1u];
+#if FELUCCA_JUNO
+    if (upf_cz_rec(r)) {
+        cz_tone_t q;
+        cz_tone_read(&q, pk);
+        memcpy(c, &q, sizeof q);
+        return;
+    }
+#else
+    (void)r;
+#endif
+    fm6_unpack(pk, v);
+    fm6_pack(v, c);
+}
+
 /* slot k's patch = pk (128 bytes; every value into its range), tagged with the record as it is now. RAM only */
 static void upf_set(uint32_t k, const uint8_t *pk)
 {
-    uint8_t v[FP_SIZE + 1u], c[FM6_PACKED];
+    uint8_t c[FM6_PACKED];
     if (k >= UP_SLOTS)
         return;
     if (!upf_valid(&upf))
         upf_empty();
-#if FELUCCA_JUNO
-    if (upf_cz_rec(up_rec(k))) {
-        cz_tone_t q;
-        cz_tone_read(&q, pk);
-        memcpy(c, &q, sizeof c);
-    } else
-#endif
-    {
-        fm6_unpack(pk, v);
-        fm6_pack(v, c);
-    }
+    upf_clean(up_rec(k), pk, c);
     upf_pk_put(c, upf.e[k].pk);
     upf.e[k].tag = upf_tag(up_rec(k));
     upf.used |= 1u << k;
