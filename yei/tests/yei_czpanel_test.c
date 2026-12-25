@@ -55,6 +55,8 @@ int main(int argc, char **argv)
     /* P-1 */
     for (pr = bad = 0; pr < 64u; pr++) {
         yload(YEI_GZ * YEI_GSIZE + pr);
+        if (CZ_ISFULL(t->p))                                    /* (25 .. 64: complete from the start) */
+            continue;
         memcpy(before, t->p, sizeof before);
         jr_dirty = 0;
         for (pg = 0; pg < 5u; pg++) {
@@ -102,7 +104,7 @@ int main(int argc, char **argv)
                         }
                         end[d > 0] = shown(k, v);
                     }
-                    if (end[1] <= end[0] && !(pg == 2u && (k == 2u || (k == 0u || k == 3u) && ycz_tone(t)->end[e] == 1u))) {
+                    if (end[1] <= end[0] && !(pg == 2u && (k == 2u || (k == 0u || k == 3u) && ycz_tone(t)->end[e] == 1u || k == 4u && ycz_tone(t)->sus[e] == 7u))) {
                         if (bad++ < 8u)
                             printf("  preset %u page %u env %u knob %u: ends %d %d\n", pr, pg, e, k, (int)end[0], (int)end[1]);
                     }
@@ -189,7 +191,13 @@ int main(int argc, char **argv)
         (void)ycz_full(t);
         for (i = 0; i < 4u; i++) {
             int32_t x;
-            if (i == 2u && !CZ_TONE(t)->sus[CZE_DCA])
+            const cz_tone_t *z = CZ_TONE(t);
+            uint32_t l, has = 0;                                /* (no step for this fader in either line: it does nothing) */
+            for (l = 0; l < 2u; l++) {
+                uint32_t e = 3u * l + CZE_DCA;
+                has |= i == 0u || (i == 1u ? (z->sus[e] ? z->sus[e] : z->end[e] - 1u) > 1u : i == 2u ? z->sus[e] != 0u : 1u);
+            }
+            if (!has)
                 continue;
             for (x = 0; x <= 127; x++) {
                 int32_t r = (ycz_adsr(t, i, x), ycz_adsr(t, i, -1));

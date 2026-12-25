@@ -1141,7 +1141,7 @@ static uint32_t strip_kind(void)
     uint32_t g;
     if (large_kind() != LK_TALL)
         return SK_NONE;
-    if (ui.home)
+    if (UI_HOME)
         return SK_SCOPE;
     g = cur_page()->graph;
     return g == GR_ADSR ? SK_ADSR : g == GR_LFO ? SK_LFO : g == GR_TRK ? SK_TRK : SK_TITLE;
@@ -1193,7 +1193,7 @@ static uint32_t graph_signature(void)
     const page_t *pg = cur_page();
     const track_t *t = TSEL;
     uint32_t h = 2166136261u, i;
-    if (ui.home)
+    if (UI_HOME)
         return h ^ (ui.frame / 2u);                  /* scope: redraw every other frame */
     h ^= (uint32_t)pg->graph * 131u + TSEL->eng_req + song.sel * 7777u + ui.page * 1291u;
     if (strip_kind() == SK_TITLE)                    /* MENU > LARGE: the page's title (its engine, its number) */
@@ -2241,15 +2241,15 @@ static void draw_graph(void)
     const track_t *t = TSEL;
     uint16_t c = ACC;
     uint32_t sig;
-    if (!ui.home && pg->graph == GR_TRK) {
+    if (!UI_HOME && pg->graph == GR_TRK) {
         draw_tracks();
         return;
     }
-    if (ui.home && home_tracks()) {                  /* MENU > HOME TRACKS (1.3) */
+    if (UI_HOME && home_tracks()) {                  /* MENU > HOME TRACKS (1.3) */
         draw_home_tracks();
         return;
     }
-    if (!ui.home && pg->scope == SC_ENGINE && ENGINES[t->eng_req % NENGINES] == &ENG_SAMPLE) sample_wave_tick(t);
+    if (!UI_HOME && pg->scope == SC_ENGINE && ENGINES[t->eng_req % NENGINES] == &ENG_SAMPLE) sample_wave_tick(t);
     sig = graph_signature();
     if (!ui.force && sig == ui.graph_sig)
         return;
@@ -2267,7 +2267,7 @@ static void draw_graph(void)
         else if (k == SK_LFO) graph_lfo(t, c);
         else graph_title();
         graph_ht = 100;
-    } else if (ui.home) {
+    } else if (UI_HOME) {
         cv_oy = 0;
         graph_scope(c);
     } else {

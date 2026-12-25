@@ -78,7 +78,7 @@ static void hexs(char *b, uint32_t v)
 /* pads as a step grid (1-8 top row): the DRUM grid, NAME, the layers' tiles (not SCL: notes) */
 static void smk_grid(void)
 {
-    uint32_t l = ui.layer ? ui.layer : ui.ly;
+    uint32_t l = UI_LAYER ? UI_LAYER : UI_LY;
     smk_pad_grid = (uint8_t)(grid_on() || (name_on() && !ui.menu) || (l && l != LAYER_SCL));
 }
 
@@ -486,7 +486,7 @@ static void fm1_main(void)
 #endif
         felucca_dbg.ui_frames++;
         felucca_dbg.page = ui.page;
-        felucca_dbg.home = ui.home;
+        felucca_dbg.home = UI_HOME;
         felucca_dbg.stage = 1;
         ui_input();
         settings_poll();                              /* queued saves: once it is quiet (quiet.c) */

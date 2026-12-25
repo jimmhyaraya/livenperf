@@ -332,12 +332,12 @@ static void draw_head(void)
     char sl[3];
     int slot = head_slot(sl);
     uint32_t sig = (uint32_t)song.playing * 3u + rec * 5u + (uint32_t)(song.octave + 8) * 11u + song.sel * 13131u +
-                   (ui.msg_t ? str_hash(7u, ui.msg) : ui.layer * 7919u + (uint32_t)layer_locked() * 3u) + (uint32_t)song.g[G_BPM] * 101u + (ui.bpm_t != 0) * 31u +
+                   (ui.msg_t ? str_hash(7u, ui.msg) : UI_LAYER * 7919u + (uint32_t)layer_locked() * 3u) + (uint32_t)song.g[G_BPM] * 101u + (ui.bpm_t != 0) * 31u +
                    (uint32_t)seq_counting() * 7u + (ui_prefs & PREF_BPM_LOCK) * 4099u +
                    (uint32_t)batt_shown() * 7777u + (chain.running ? (chain.row + 1u) * 104729u : 0u) +
                    (slot ? str_hash(11u, sl) : 0u) + (uint32_t)midi_lit(song.sel) * 15485863u;   /* (1.5.5) */
-    int msg = ui.msg_t || ui.layer;
-    int centre = !msg || ui.bpm_t || ui.layer == LAYER_GLO;   /* the BPM being changed: it stays, the message right */
+    int msg = ui.msg_t || UI_LAYER;
+    int centre = !msg || ui.bpm_t || UI_LAYER == LAYER_GLO;   /* the BPM being changed: it stays, the message right */
     int32_t rx = HEAD_REC_X;
     if (song.g[G_BPM] != ui.roll_bpm) {
         char a[8];
@@ -794,7 +794,7 @@ static void foot_hint(char *a, char *b)
  * record (ui_events.c); 0 = not such a page, 1 an empty slot (PLAY, QUANTIZE, + ADD), 2 used */
 static uint32_t foot_rename(void)
 {
-    uint32_t g = ui.home ? GR_NONE : cur_page()->graph;
+    uint32_t g = UI_HOME ? GR_NONE : cur_page()->graph;
     if (g == GR_EVENTS) {
         uint16_t rw[EV_ROWS];
         uint32_t k = ev_cur(rw, 0) >> 8;
@@ -828,7 +828,7 @@ static void draw_foot(void)
     const char *ename = e->name, *help;
     int32_t x;
     sound_name(t, pn);
-    if (ui.home)
+    if (UI_HOME)
         str_cpy(ti, "HOME", sizeof ti);
     else                                               /* page title + number in its family: "ENV DEST 2/2" */
         page_title(ti);
@@ -840,7 +840,7 @@ static void draw_foot(void)
     {   /* step markers: the playhead only when it is in the shown bank, the cursor only in SEQ */
         uint32_t ph = song.playing && t->seq_idx / 16u == ui.bank ? t->seq_idx : 0xFFu;
         sig = str_hash(0x9E3779B9u, s) + ph * 97u + (song.seq_mode ? ui.cursor : 0xFFu) * 3001u + steps_hash(t) +
-              (ui.home ? 0u : page_icon(pg)) * 7121u +
+              (UI_HOME ? 0u : page_icon(pg)) * 7121u +
               ui.bank * 7u + (uint32_t)t->p[P_SLEN] * 13u;
     }
     if (act_cols()) {                                  /* the hint, and whether OCT+ would act */
@@ -917,11 +917,11 @@ static void draw_foot(void)
     }
     {   /* row 2: engine icon + name, sound, page title at the right with its icon before it (MIXER, PHRASES, SONG,
          * AUTOMATION); icons: their ink on the names' capitals */
-        uint32_t pi = ui.home ? ICON_NONE : page_icon(pg), ei = FELUCCA_ICONS ? engine_icon(ename) : ICON_NONE;
+        uint32_t pi = UI_HOME ? ICON_NONE : page_icon(pg), ei = FELUCCA_ICONS ? engine_icon(ename) : ICON_NONE;
         int32_t r = 232, tx, ex, need = text_w(&AF_S, pn), ew = text_w(&AF_S, ename);
         ex = 8 + (FELUCCA_ICONS ? 12 + 5 : 0) + (ew < 80 ? ew : 80);   /* (where the engine's name ends) */
         tx = r - text_w(&AF_S, ti) - (pi != ICON_NONE ? 16 : 0);
-        if (!ui.home && pg->graph == GR_EVENTS && tx - 12 - (ex + 10) < need) {
+        if (!UI_HOME && pg->graph == GR_EVENTS && tx - 12 - (ex + 10) < need) {
             str_cpy(ti + 4, ti + 10, sizeof ti - 4);    /* #93: "AUTOMATION 6/6" -> "AUTO 6/6" where the sound's name */
             tx = r - text_w(&AF_S, ti) - (pi != ICON_NONE ? 16 : 0);   /* would be cut (MENU > LARGE) */
         }
@@ -963,7 +963,7 @@ static void draw_columns(void)
     char val[12];
     const char *unit;
     (void)motion_mask(song.sel, card_mot_mask);       /* (PLAY OFF: no scan) */
-    if (ui.home) {
+    if (UI_HOME) {
         for (c = 0; c < 4u; c++) {
             int16_t *vp;
             const param_desc_t *d = home_param(c, &vp);
@@ -1606,7 +1606,9 @@ static void style_apply(void)
 }
 
 #if (BOARD_SMK37 || defined(JR_HOST)) && FELUCCA_JUNO
+#if !YEI
 static int jr_track(void);                              /* (jr106.c) */
+#endif
 static void jr_draw(void);
 #endif
 static void ui_draw_page(uint32_t counting);
@@ -1653,7 +1655,7 @@ static void ui_draw_page(uint32_t counting)
         name_draw();
         return;
     }
-    if (ui.layer) {                                     /* a layer's map over the page (ui_layer.c) */
+    if (UI_LAYER) {                                     /* a layer's map over the page (ui_layer.c) */
         if (ui.force)
             draw_frame();
         draw_head();
@@ -1670,13 +1672,13 @@ static void ui_draw_page(uint32_t counting)
         ui.force = 0;
         return;
     }
-    if (!ui.home && !page_visible(ui.page)) {          /* an OP page of a track that is not DIGITAL (without
+    if (!UI_HOME && !page_visible(ui.page)) {          /* an OP page of a track that is not DIGITAL (without
                                                          * FELUCCA_FM4: any track): EDIT 1 */
         ui.page = (uint8_t)page_first(FAM_EDIT);
         page_entered();
     }
 #if (BOARD_SMK37 || defined(JR_HOST)) && FELUCCA_JUNO
-    if (ui.home && jr_track()) {                        /* Jr-106: the Juno screen on HOME (jr106.c) */
+    if (UI_HOME && jr_track()) {                        /* Jr-106: the Juno screen on HOME (jr106.c) */
         jr_draw();
         return;
     }
