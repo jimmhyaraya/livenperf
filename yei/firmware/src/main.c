@@ -359,7 +359,7 @@ static void fm1_main(void)
     autosave_boot(boot_clean);                /* (1.2) the last session's music, under the splash */
 #if (BOARD_SMK37 || YEI_FM1) && FELUCCA_JUNO
     yei_store_init();                         /* Yei Edition: the user's versions of the presets, the order (yei_store.c) */
-#if FELUCCA_FLASH
+#if FELUCCA_FLASH && BOARD_SMK37
     jr_old_cleared = st_owner_cleared;        /* (YEI-G-10: jr_boot says OLD DATA CLEARED, once) */
 #endif
     jr_last_on = (uint16_t)last_boot();       /* (0.6.1) the preset that was playing: yei_last.c */

@@ -57,6 +57,9 @@ void isr_alnk0(void) {}
 #include "../../firmware/src/audio.c"
 
 /* ------------------------------------------------------------ the panel --- */
+#if YEI_FM1
+#include "../../firmware/hal/fm1_yei.h"
+#endif
 #define FM1_NCOL 11u
 static const int8_t FM1_KEYMAP[6][FM1_NCOL] = {      /* as hal/fm1_input.h: key id at (column, row bit) */
     {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},

@@ -1768,9 +1768,12 @@ static void jr_buttons_m(uint32_t *pressed, uint32_t mask)
         if (jr_bt[i].done)
             continue;
         if (i == 0u) {                                  /* BT tapped: SAVE (in WRITE: cancel) */
-            if (YEI_FM1 && jr_write)
+#if YEI_FM1
+            if (jr_write)
                 jr_pad(8u + fm1y_slot % 8u);            /* (the FM-1: into the slot PRESETS chose; HOME cancels) */
-            else if (jr_write)
+            else
+#endif
+            if (jr_write)
                 jr_write_toggle();
             else
                 jr_save_here();
