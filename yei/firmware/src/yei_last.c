@@ -4,8 +4,8 @@
  * is chosen. The autosave (project.c) erases a sector, which stops the audio ~40 ms, so it waits for 10 s of silence: who
  * chose a sound, played and switched off lost it. Here a preset is 4 bytes written into a sector already erased (no
  * erase: the interrupts off for a page program, 2 ms as a rule, 3 ms at most), at the first silence
- * LAST_MS after it was chosen, so not on a sounding note. Who plays on without one gets it after LAST_PLAY_MS, right after a half
- * of the audio was rendered: the 2.9 ms to the next are the program's.
+ * LAST_MS after it was chosen, so not on a sounding note; who plays on without one gets it after LAST_PLAY_MS. Always right
+ * after a half of the audio was rendered: the 2.9 ms to the next are the program's.
  * A sector: magic and sequence number (8 B, the magic last), then 1022 records: the preset's number and its complement (a
  * record cut short by the power is skipped); the last good one of the newer sector is the preset. From LAST_NEXT records
  * on the other sector is erased and takes over, after 3 s of silence (snd_rest): one erase per ~770 presets. The two sectors are
@@ -147,10 +147,11 @@ static void last_poll(void)
     }
     if (last.seen[k] == last.saved[k] || !last.on || last.pos >= LAST_N)
         return;
-    if (!autosave_quiet()) {
+    if (!autosave_quiet() && fm1_ms - last.t[k] < LAST_PLAY_MS)
+        return;
+    {   /* in silence too: anywhere in the half, a program near its longest left the audio a block late now and then (a
+         * sound chosen and a chord right after it) */
         uint32_t h = audio_halves;
-        if (fm1_ms - last.t[k] < LAST_PLAY_MS)
-            return;
         for (i = 0; audio_halves == h && i < 200000u; i++)   /* (the ISR has just run; the bound: it stopped) */
             fm1_wdt_feed();
     }
