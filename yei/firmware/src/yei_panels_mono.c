@@ -53,7 +53,7 @@ static const int16_t *ym_v2(const track_t *t)
 {
     static int16_t c[P_COUNT];
     uint32_t i;
-    if (t->p[MINI_LAW] == 2)
+    if (t->p[MINI_LAW] >= 2)
         return t->p;
     for (i = 0; i < P_COUNT; i++)
         c[i] = t->p[i];
@@ -78,7 +78,7 @@ static int ymono_kshow(const track_t *t, uint32_t id, char *v)
 {
     const int16_t *q = ym_v2(t);
     int32_t x = id >= YM_KR1 && id <= YM_KMOD ? q[ym_place(id)] : 0;
-    if (q[MINI_LAW] != 2 && id >= YM_KR1 && id <= YM_KMOD) {   /* (a sound of before 0.6.4) */
+    if (q[MINI_LAW] < 2 && id >= YM_KR1 && id <= YM_KMOD) {   /* (a sound of before 0.6.4) */
         str_cpy(v, "--", 24);
         return 0;
     }

@@ -32,6 +32,15 @@
  *     MINI_SW  the mixer's switches and the modulation's: bit 0 OSC 1, 1 OSC 2, 2 OSC 3, 3 NOISE on; 4 the noise PINK (off:
  *              WHITE); 5 OSCILLATOR MODULATION, 6 FILTER MODULATION (the host's: it adds them to the pitch and to m->cutoff)
  *     MINI_SW2 bit 0 OSC. 3 CONTROL: it follows the keyboard (off: it stays at middle C's pitch, a modulator)
+ *   MINI_CAL(p)  (optional; one of the MINI_V2 sounds) true for a sound with the values the service manual's adjustment
+ *     section and parts give (the ones of before keep theirs):
+ *     - EMPH sings from 7.75 of 10 (5-12: between 7.5 and 8.0), not from 9.5; the rest of the turn goes on up (E: a line)
+ *     - the triangle and the saw together: 82.5 % and 17.5 % (10K and 47K), not halves
+ *     - the noise 6 dB under a triangle (5-8: 1 dB; 5-27: -5 dB)
+ *     - a mixer's volume: a 25K line loaded by 33K, 0.42 at 5
+ *     - the filter's contour falls with up to 10 s of time constant (10 uF, 1 M; 2.3 s before)
+ *     - the keyboard adds to the cutoff from its lowest key, an F (MIDI 29: 0 V), not around the middle C
+ *     - no more cutoff for a hard key
  * State: v->s[0..3] the stages, Q22 (Q15 in the old law); s[4] the last EMPH; s[5] CUT's glide; s[6] the contour, Q24, and
  * its flags; s[7] the last cutoff + 1, 0: none yet. */
 #ifndef MINI_ACCENT              /* the J Edition's: a line from velocity 100 to 127, up to 24 steps */
@@ -58,6 +67,16 @@ static const int16_t MINI_ROFF[6] = {-960, -384, -192, 0, 192, 384};   /* RANGE,
 #define MINI_RG(s) (MINI_ROFF[((uint32_t)(s) / 7u) % 6u])
 #define MINI_PW_WIDE (38 << 8)
 #define MINI_PW_NARROW (63 << 8)
+#ifndef MINI_CAL
+#define MINI_CAL(p) 0
+#endif
+/* a volume's 0..127 to Q15: the mixer's line, its slider loaded: a / (1 + 0.747 a (1 - a)) */
+static inline int32_t mini_vol(const int16_t *p, int32_t x)
+{
+    if (!MINI_CAL(p))
+        return x * 258;
+    return (x * 258 * 512) / (512 + (x * (127 - x) * 97 >> 12));
+}
 #define MINI_PINK_G 284           /* the pink noise's three filters back to the white's level, / 256 */
 #endif
 static const char *const N_LADDER_WAVE[] = {"SAW", "TRI", "SQR", "PLS"};
@@ -182,6 +201,17 @@ static void mini_note_on(track_t *t, voice_t *v)
     v->s[6] |= MINI_FE_ATK;                           /* the filter's contour: its attack, from where it is */
 }
 
+/* a step of its fall: MINI_CAL's is 4.42 times as slow, 10 s at the end of the turn */
+static inline int32_t mini_fall(const int16_t *p, int32_t d)
+{
+#ifdef MINI_V2
+    if (MINI_CAL(p))
+        return d / 128 * 29 + d % 128 * 29 / 128;
+#endif
+    (void)p;
+    return d;
+}
+
 /* the filter's contour, a block on: what it adds to the cutoff (q8). The old law's while nobody touched it:
  * the volume's, as voice.c has added it already */
 static int32_t mini_contour(track_t *t, voice_t *v, const vmod_t *m)
@@ -196,7 +226,7 @@ static int32_t mini_contour(track_t *t, voice_t *v, const vmod_t *m)
 #endif
     if (!v->gate) {
         fe &= ~MINI_FE_ATK;
-        fv -= mulq16(fv, ENV_EXP[p[MINI_FDEC] & 127]);
+        fv -= mini_fall(p, mulq16(fv, ENV_EXP[p[MINI_FDEC] & 127]));
     } else if (fe & MINI_FE_ATK) {
         fv += (int32_t)ENV_LIN[p[MINI_FATK] & 127];
         if (fv >= 1 << 24) {
@@ -204,7 +234,7 @@ static int32_t mini_contour(track_t *t, voice_t *v, const vmod_t *m)
             fe &= ~MINI_FE_ATK;
         }
     } else {
-        fv += mulq16(clamp(p[MINI_FSUS], 0, 127) * 132104 - fv, ENV_EXP[p[MINI_FDEC] & 127]);   /* (127: 1.0) */
+        fv += mini_fall(p, mulq16(clamp(p[MINI_FSUS], 0, 127) * 132104 - fv, ENV_EXP[p[MINI_FDEC] & 127]));   /* (127: 1.0) */
     }
     fv = clamp(fv, 0, 1 << 24);
     v->s[6] = fv | (fe & ~MINI_FE_VAL);
@@ -212,6 +242,10 @@ static int32_t mini_contour(track_t *t, voice_t *v, const vmod_t *m)
     fq = fq > 32767 ? 32767 : fq;
     was = ((m->envq15 * p[P_ED_FLT]) >> 7) + MINI_ACCENT(t, v, m->envq15);   /* voice.c's: the volume's, the accent by it */
     fv = MINI_NEW(p) ? (fq * p[P_ED_FLT] * 59) >> 12 : (fq * p[P_ED_FLT]) >> 7;   /* 63: 116 steps, 8.3 octaves */
+#ifdef MINI_V2
+    if (MINI_CAL(p))
+        return fv - was;                              /* (how hard the key is played: not on the original) */
+#endif
     return fv + MINI_ACCENT(t, v, fq) - was;
 }
 /* the keyboard's part of the cutoff (q8): MINI_TRK's thirds of an octave an octave (18.69 a 1/16 semitone). It follows
@@ -219,6 +253,10 @@ static int32_t mini_contour(track_t *t, voice_t *v, const vmod_t *m)
 static inline int32_t mini_track(const track_t *t, const voice_t *v)
 {
     int32_t k = MINI_TRK_V(t->p), d = je_key16(t, v) - 60 * 16;
+#ifdef MINI_V2
+    if (MINI_CAL(t->p))
+        d += 31 * 16;
+#endif
     return k || !JE_OLD_LAW ? (d * (clamp(k - 1, 0, 3) * 6381)) >> 10 : (64 * d) >> 4;
 }
 
@@ -257,13 +295,16 @@ static void mini_part(int32_t *b, uint32_t n, uint32_t w, uint32_t ph, uint32_t 
 #ifdef MINI_V2
 /* one of the original's six waves (MINI_S1 ..) at its level, l0 -> l1; three: oscillator 3, whose second wave is the saw
  * downwards; pw: the pulse PW moves, wave 6's */
-static void mini_part2(int32_t *b, uint32_t n, uint32_t w, uint32_t ph, uint32_t inc, uint32_t pw, int32_t l0, int32_t l1, int three)
+static void mini_part2(int32_t *b, uint32_t n, uint32_t w, uint32_t ph, uint32_t inc, uint32_t pw, int32_t l0, int32_t l1, int three, int cal)
 {
     switch (w) {
     case 0: mini_part(b, n, 1u, ph, inc, pw, l0, l1); break;
     case 1:
         if (three) {
             mini_part(b, n, 0u, ph, inc, pw, -l0, -l1);
+        } else if (cal) {
+            mini_part(b, n, 1u, ph + 0xC0000000u, inc, pw, l0 * 211 >> 8, l1 * 211 >> 8);
+            mini_part(b, n, 0u, ph, inc, pw, l0 * 45 >> 8, l1 * 45 >> 8);
         } else {
             mini_part(b, n, 1u, ph + 0xC0000000u, inc, pw, l0 >> 1, l1 >> 1);   /* (the two fundamentals together) */
             mini_part(b, n, 0u, ph, inc, pw, l0 >> 1, l1 >> 1);
@@ -323,6 +364,10 @@ static void mini_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
         i = 0;
     }
 #endif
+#ifdef MINI_V2
+    if (MINI_CAL(p))
+        k = p[MINI_EMPH] * 42281 / 127;                                      /* 0 .. 5.16: from 7.75 of 10 */
+#endif
     c1 = clamp(c1 + mini_contour(t, v, m), 0, 127 << 8);
     c0 = v->s[7] ? v->s[7] - 1 : c1;
     k0 = v->s[7] ? v->s[4] : k;
@@ -348,7 +393,9 @@ static void mini_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
 #ifdef MINI_V2
     if (MINI_V2(p)) {                                 /* the original's panel: each oscillator its wave, its range, its switch */
         int32_t sw = p[MINI_SW], o1 = MINI_RG(p[MINI_S1]), o2 = MINI_RG(p[MINI_S2]) + (p[MINI_F2] - 64) * 2;
-        int32_t o3 = MINI_RG(p[MINI_S3]) + (p[MINI_F3] - 64) * 2, l1 = p[MINI_L1] >= 127 ? 32768 : p[MINI_L1] * 258;
+        int32_t o3 = MINI_RG(p[MINI_S3]) + (p[MINI_F3] - 64) * 2, l1 = p[MINI_L1] >= 127 ? 32768 : mini_vol(p, p[MINI_L1]), cal = MINI_CAL(p);
+        if (cal)
+            l2 = mini_vol(p, p[MINI_OSC2]), l3 = mini_vol(p, p[MINI_OSC3]), l20 = mini_vol(p, MINI_WAS(t, MINI_OSC2)), l30 = mini_vol(p, MINI_WAS(t, MINI_OSC3));
         if (o1) {
             inc1 = pitch_inc((uint32_t)clamp(m->pitch16 + o1, 0, 2047));
             inc1 += (uint32_t)((int32_t)(inc1 >> 12) * m->fine);
@@ -364,13 +411,13 @@ static void mini_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
         if (!det && o2 == o1)
             inc2 = inc1;
         if (sw & 1)
-            mini_part2(mix, n, MINI_WV(p[MINI_S1]), ph0, inc1, pw, l1, l1, 0);
+            mini_part2(mix, n, MINI_WV(p[MINI_S1]), ph0, inc1, pw, l1, l1, 0, cal);
         if (sw & 2)
-            mini_part2(mix, n, MINI_WV(p[MINI_S2]), ph1, inc2, pw, l20, l2, 0);
+            mini_part2(mix, n, MINI_WV(p[MINI_S2]), ph1, inc2, pw, l20, l2, 0, cal);
         if (sw & 4)
-            mini_part2(mix, n, MINI_WV(p[MINI_S3]), ph2, inc3, pw, l30, l3, 1);
+            mini_part2(mix, n, MINI_WV(p[MINI_S3]), ph2, inc3, pw, l30, l3, 1, cal);
         if ((sw & 8) && p[MINI_NL])
-            mini_noise(mix, n, p[MINI_NL] * 258, sw & 16);
+            mini_noise(mix, n, mini_vol(p, p[MINI_NL]) >> cal, sw & 16);
     } else
 #endif
     {

@@ -1251,7 +1251,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 #endif
     /* (0.7) J-PRO with WHEEL-MOD (eng_polymod.c PRO_WM under 8): the wheel brings its LFO to the destinations chosen,
      * below, and not this vibrato */
-    if (t->mw && !VO_ROT_WHEEL(t->engine) && !(t->engine == ENGI_POLYMOD && p[P_FM4_LEVEL] < 8) && !(t->engine == ENGI_LADDER && p[P_FM2_ATK] == 2 && (p[P_FM4_DEC] & 96)) && ((1u << t->engine) & (1u << ENGI_LADDER | 1u << ENGI_POLYMOD | 1u << ENGI_WHEEL | 1u << ENGI_DUAL | 1u << ENGI_TONE |
+    if (t->mw && !VO_ROT_WHEEL(t->engine) && !(t->engine == ENGI_POLYMOD && p[P_FM4_LEVEL] < 8) && !(t->engine == ENGI_LADDER && p[P_FM2_ATK] >= 2 && (p[P_FM4_DEC] & 96)) && ((1u << t->engine) & (1u << ENGI_LADDER | 1u << ENGI_POLYMOD | 1u << ENGI_WHEEL | 1u << ENGI_DUAL | 1u << ENGI_TONE |
                                                         1u << ENGI_PHASE))) {
         static uint32_t vib_ph[NTRK];
         vib_ph[ti] += (uint32_t)(5.5 * 4294967296.0 / FS) * n;
@@ -1290,7 +1290,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
      * wheel plus MINI_MAMT, to the oscillators and the filter where their switches say. This block's second source (the
      * LFO, or noise: a new value a block) and the amount; the first is each voice's own, below */
     int32_t mini_b = 0, mini_d = 0;
-    if (t->engine == ENGI_LADDER && p[P_FM2_ATK] == 2 && (p[P_FM4_DEC] & 96)) {
+    if (t->engine == ENGI_LADDER && p[P_FM2_ATK] >= 2 && (p[P_FM4_DEC] & 96)) {
         static uint32_t mn = 70001u;
         mn = mn * 1664525u + 1013904223u;
         mini_b = p[P_FM4_SUS] & 4 ? lfo : (int32_t)(mn >> 16) - 32768;
@@ -1379,8 +1379,8 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
                         : w3 == 0u ? osc_tri(ph3) : w3 == 1u ? 32767 - (int32_t)(ph3 >> 16) : w3 == 2u ? (int32_t)(ph3 >> 16) - 32768
                         : ph3 < (w3 == 4u ? 0x49374BC6u : w3 == 5u ? 0x249BA5E3u : 0x80000000u) ? 32767 : -32767;
             mini_m = (a * (127 - p[P_FM4_REL]) + mini_b * p[P_FM4_REL]) / 127 * mini_d / 127;
-            if (p[P_FM4_DEC] & 32)                      /* OSCILLATOR MODULATION: an octave either way with the wheel up (an estimate: to be measured on the original) */
-                pitch += (mini_m * 192) >> 15;
+            if (p[P_FM4_DEC] & 32)                      /* OSCILLATOR MODULATION: an octave either way with the wheel up; MINI_CAL: 18 to 23 semitones from end to end (the manual, 5-37) */
+                pitch += (mini_m * (p[P_FM2_ATK] == 3 ? 164 : 192)) >> 15;
         }
 #endif
         lfof = 0;
@@ -1444,8 +1444,8 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             m.cutoff = ((wlfo * ld_flt) >> 7) + (int32_t)(((int64_t)m.envq15 * pro_fa_now) >> 15);
 #endif
 #if YEI
-        if (mini_m && (p[P_FM4_DEC] & 64))              /* FILTER MODULATION: 3 octaves either way (an estimate too) */
-            m.cutoff += (mini_m * 42) >> 7;
+        if (mini_m && (p[P_FM4_DEC] & 64))              /* FILTER MODULATION: 3 octaves either way; MINI_CAL: 2.65 (its parts) */
+            m.cutoff += (mini_m * (p[P_FM2_ATK] == 3 ? 37 : 42)) >> 7;
 #endif
 #if YEI
         /* the accent: a hard key opens the filter with the envelope, a line from velocity 100 to 127 (Felucca's step past

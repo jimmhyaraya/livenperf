@@ -29,7 +29,8 @@
 #define MINI_O3 P_FM2_REL
 /* (0.7, JJ) the original's panel, value by value: MINI_LAW 2 (je_mini.c MINI_V2). A sound of before keeps its law and its
  * sound; mini_up() takes it there, the same to the ear, when one of these is first moved */
-#define MINI_V2(p) ((p)[MINI_LAW] == 2)
+#define MINI_V2(p) ((p)[MINI_LAW] >= 2)
+#define MINI_CAL(p) ((p)[MINI_LAW] == 3)   /* (0.9.1) the original's own calibration */
 #define MINI_S1 P_FM1_REL
 #define MINI_S2 P_FM2_SUS
 #define MINI_S3 P_FM3_ATK
@@ -146,7 +147,7 @@ static int mini_up(int16_t *p)
     static const uint8_t R2[6] = {3, 3, 4, 2, 4, 5}, F2[6] = {64, 120, 64, 64, 120, 64};   /* LADDER_IV: 0 +7 +12 -12 +19 +24 */
     static const uint8_t R3[4] = {2, 3, 3, 4}, F3[4] = {64, 64, 120, 64};                   /* MINI_IV3: -12 0 +7 +12 */
     uint32_t i2 = ((uint32_t)p[MINI_WAV2] >> 2) % 6u, o3 = p[MINI_O3] > 0 ? (uint32_t)(p[MINI_O3] - 1) & 15u : (uint32_t)p[MINI_WAV2] & 3u;
-    if (p[MINI_LAW] == 2)
+    if (p[MINI_LAW] >= 2)
         return 1;
     if (p[MINI_LAW] != 1)
         return 0;
