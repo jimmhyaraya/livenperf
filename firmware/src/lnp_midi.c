@@ -437,7 +437,11 @@ UI_SMALL static void lnp_poll(void)
     if (lnp_set_dirty && !lnp_audio_busy() && !lnp_show && fm1_ms - lnp_set_t0 > 1500u && AUDIO_OUT_QUIET())   /* (1.4.2: silent,
                                                           * no click; 2.2, Auditor L-1: not under COUNT IN's clicks) */
         lnp_set_save();
-    if (lnp_grid_sel && (lnp_stage || ui.home || ui.menu || !on_drum_page())) {   /* the GRID left (not for KIT): */
+    if (lnp_grid_sel && (lnp_stage || ui.home || ui.menu ||
+                         (!on_drum_page() && !(lnp_pdr && is_drum(TSEL) && cur_page()->fam == FAM_FX)))) {   /* the GRID left
+                                                          * (not for KIT). 2.6.3, UX: not by FX pressed on the drums' pages:
+                                                          * FILTER, SLICER and INSERT opened from them are the drums', and the
+                                                          * knobs moved the preset's */
         if (is_drum(TSEL))
             track_select(lnp_grid_sel - 1u);            /* the track selected before it, back (Jim N3) */
         lnp_grid_sel = 0;

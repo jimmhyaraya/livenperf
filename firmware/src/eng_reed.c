@@ -65,6 +65,7 @@ static void reed_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     const int16_t *p = t->p;
     reed_vc_t *V = reed_of(t, v);
     uint32_t i, k, r = (uint32_t)p[P_E0] % 7u, nr = 0, ph[REED_RANKS], ik[REED_RANKS], pw, inc = m->inc;
+    int32_t x[CTL];                                 /* the ranks' sum (not cleared: libc.c's memset goes byte by byte) */
     int32_t d = p[P_E1] * 5, pr = v->s[2], tgt = 18000 + v->vel * 115, kb, air = p[P_E3] * 150, g, ic1 = v->s[0];
     int32_t ic2 = v->s[1], n1 = V->n1, n2 = V->n2, ns = V->ns, sh = p[P_E5], trem = 32767, bq;
     tsvf_t c;
@@ -93,13 +94,19 @@ static void reed_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     }
     g = mulq15(mulq15(REED_GAIN[nr], 16384 + (pr >> 1)), trem);
     tsvf_coef(&c, (p[P_E6] << 8) + m->cutoff + ((48 * (v->pitch16 - 60 * 16)) >> 4), p[P_E7]);
+    for (k = 0; k < nr; k++) {
+        uint32_t q = ph[k], iq = ik[k];
+        if (!k)                                     /* (every register has a rank) */
+            for (i = 0; i < n; i++, q += iq)
+                x[i] = osc_pulse(q, iq, pw);
+        else
+            for (i = 0; i < n; i++, q += iq)
+                x[i] += osc_pulse(q, iq, pw);
+        ph[k] = q;
+    }
     for (i = 0; i < n; i++) {
-        int32_t s = 0, z;
-        for (k = 0; k < nr; k++) {
-            s += osc_pulse(ph[k], ik[k], pw);
-            ph[k] += ik[k];
-        }
-        s = mulq15(s, g);
+        int32_t s, z;
+        s = mulq15(x[i], g);
         if (air) {                                  /* the air: a band of noise, with the pressure */
             z = (int32_t)noise32(&ns) >> 17;
             n1 += (z - n1) >> 1;

@@ -258,17 +258,14 @@ static const preset_t DCO_PRESETS[] = {
      XP(P_LRATE + 1, 30, P_LD_SHP + 1, 46, P_LWAVE + 1, 1)},
     {"NASAL BASS", {1, 108, 64, 0, 1, 44, 72, 0}, {0, 54, 40, 14}, 22, 0, FX(0, 0, 0, 0),
      XP(P_TRANS + 1, -12)},
-    {"PALE AIR", {1, 70, 0, 26, 3, 62, 98, 1}, {84, 90, 96, 102}, 6, 0, FX(0, 0, 0, 0),
-     XP(P_LRATE + 1, 26, P_LD_FLT + 1, 10, P_LWAVE + 1, 1)},
+    {"WIDE STRNG", {0, 0, 0, 0, 2, 66, 0, 1}, {5, 33, 120, 13}, 4, 0, FX(0, 0, 0, 0)},   /* (2.5's, not listed: ui.c) */
     {"HARD STAB", {2, 60, 120, 14, 2, 38, 66, 2}, {0, 40, 20, 26}, 40, 0, FX(0, 0, 0, 0)},
     {"REED KEYS", {1, 104, 0, 0, 2, 40, 96, 2}, {0, 66, 28, 24}, 20, 0, FX(0, 0, 0, 0)},
     {"INIT", {0, 0, 0, 0, 1, 70, 10, 1}, {0, 20, 127, 6}, 0, 0, FX(0, 0, 0, 0)},
-    {"SLOW DAWN", {2, 34, 34, 0, 1, 22, 48, 2}, {98, 112, 84, 98}, 30, 0, FX(0, 0, 0, 0),
-     XP(P_LRATE + 1, 20, P_LD_FLT + 1, 6, P_LWAVE + 1, 1)},
+    {"CHORUS PAD", {0, 0, 40, 0, 1, 60, 10, 3}, {40, 33, 115, 33}, 7, 0, FX(0, 0, 0, 0)},   /* (2.5's, not listed: ui.c) */
     {"LOW MIST", {2, 40, 127, 12, 1, 40, 36, 2}, {66, 96, 104, 100}, 4, 0, FX(0, 0, 0, 0),
      XP(P_LRATE + 1, 16, P_LD_FLT + 1, 12, P_LD_SHP + 1, 24, P_LWAVE + 1, 1)},
-    {"RAIN PLUCK", {1, 86, 0, 0, 2, 20, 92, 2}, {0, 42, 0, 52}, 38, 0, FX(0, 0, 0, 0),
-     XP(P_TRANS + 1, 12)},
+    {"HOUSE CHRD", {0, 0, 30, 0, 1, 80, 30, 2}, {0, 18, 50, 0}, 30, 0, FX(0, 0, 0, 0)},   /* (2.5's, not listed: ui.c) */
     {"SONG LEAD", {2, 94, 0, 0, 2, 46, 82, 0}, {10, 74, 90, 30}, 18, 0, FX(0, 0, 0, 0),
      XP(P_LRATE + 1, 76, P_LFADE + 1, 54, P_LD_PIT + 1, 11, P_LWAVE + 1, 1)},
     {"WOOD KEYS", {1, 92, 120, 0, 1, 22, 58, 1}, {0, 54, 0, 46}, 30, 0, FX(0, 0, 0, 0)},
@@ -280,9 +277,16 @@ static const preset_t DCO_PRESETS[] = {
     {"DRY PLUCK", {2, 96, 30, 0, 1, 26, 20, 0}, {0, 46, 0, 38}, 38, 0, FX(0, 0, 0, 0)},
     {"PIPE TONE", {1, 0, 127, 10, 2, 70, 0, 2}, {8, 0, 127, 16}, 0, 0, FX(0, 0, 0, 0),
      XP(P_TRANS + 1, 12)},
+    {"PALE AIR", {1, 70, 0, 26, 3, 62, 98, 1}, {84, 90, 96, 102}, 6, 0, FX(0, 0, 0, 0),
+     XP(P_LRATE + 1, 26, P_LD_FLT + 1, 10, P_LWAVE + 1, 1)},
+    {"SLOW DAWN", {2, 34, 34, 0, 1, 22, 48, 2}, {98, 112, 84, 98}, 30, 0, FX(0, 0, 0, 0),
+     XP(P_LRATE + 1, 20, P_LD_FLT + 1, 6, P_LWAVE + 1, 1)},
+    {"RAIN PLUCK", {1, 86, 0, 0, 2, 20, 92, 2}, {0, 42, 0, 52}, 38, 0, FX(0, 0, 0, 0),
+     XP(P_TRANS + 1, 12)},
 };
 static const int8_t DCO_XPRE[][2] = {               /* KYBD, VCA */
-    {76, 0}, {58, 0}, {100, 0}, {64, 0}, {104, 0}, {64, 0}, {64, 0}, {30, 0}, {100, 0}, {92, 0}, {90, 0}, {40, 0}, {60, 0}, {127, 0}, {70, 0}, {110, 0},
+    {76, 0}, {58, 0}, {64, 0}, {64, 0}, {104, 0}, {64, 0}, {64, 0}, {30, 0}, {64, 0}, {92, 0}, {90, 0}, {40, 0}, {60, 0}, {127, 0}, {70, 0}, {110, 0},
+    {100, 0}, {64, 0}, {100, 0},
 };
 _Static_assert(sizeof DCO_XPRE / sizeof DCO_XPRE[0] == sizeof DCO_PRESETS / sizeof DCO_PRESETS[0], "a row a preset");
 enum { DCO_NX = 2 };                 /* how many P_X it has */
@@ -300,6 +304,14 @@ static const param_desc_t *dco_cdesc(const track_t *t, uint32_t id)
     return id == P_ATK ? &D[0] : id == P_DEC ? &D[1] : id == P_REL ? &D[2] : id == P_LRATE ? &D[3] : id == P_LFADE ? &D[4] : 0;
 }
 
+/* (2.7) the panel, from the shared list: the values as this firmware keeps them; 0xFF: no value for it here yet */
+#define J6_CHORUS DCO_CHOR
+#define J6_RANGE P_TRANS          /* (the sound's transpose: 16', 8', 4' are -12, 0, 12) */
+#define J6_PWMLFO P_LD_SHP       /* (PWM by hand and by the LFO are two values here, both always on) */
+static const synpanel_t DCO_PANEL = {
+#define JE_PANEL_LIST "../../shared/engines/je_106_panel.h"
+#include "lnp_panel.h"
+};
 static const engine_t ENG_DCO = {
     "J-106", {"OSC", "FLT"},
     {
@@ -314,5 +326,5 @@ static const engine_t ENG_DCO = {
     },
     DCO_PRESETS, sizeof(DCO_PRESETS) / sizeof(DCO_PRESETS[0]), 1, dco_note_on, dco_render,
     0x4E1F, {P_E5, P_E6, P_E7, P_REL}, JUNO_POLY, dco_amp, 0, dco_block, 0, 0, dco_spread, dco_post,
-    .xedit = DCO_X, .xn = DCO_NX, .xpre = DCO_XPRE[0], .fenv = dco_fenv, .from25 = dco_from25, .xtitle = {"MORE", 0, 0}, .cdesc = dco_cdesc,
+    .xedit = DCO_X, .xn = DCO_NX, .xpre = DCO_XPRE[0], .fenv = dco_fenv, .from25 = dco_from25, .xtitle = {"MORE", 0, 0}, .cdesc = dco_cdesc, .panel = &DCO_PANEL,
 };

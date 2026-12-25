@@ -33,34 +33,38 @@ static void tine_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     int32_t tk = 4000 + p[P_E6] * 225;                          /* TONE: a one-pole, ~1 .. 16 kHz */
     int32_t dk = 32767 - 23800 / (20 + p[P_E3] * 46 / 10);      /* a block's decay of the partial */
     pe_rmp_t rb, rg, ro, r0, rt;                                /* LIVEnPERF 2.2: BELL, BARK, PICK, TONE moved */
+    int mv, bell;                                               /* LIVEnPERF (CPU): a ramp to run; the partial sounds */
     if (binc < inc)                                             /* (the partial past the top: off) */
         bl = 0;
     e1 = mulq15(e0, dk);
     if (v->s[4])                                                /* (2.4: struck again: up to full over this block) */
         e1 = 32767;
     de = e1 - e0;
-    if (pe_moved(t, P_E1) | pe_moved(t, P_E2) | pe_moved(t, P_E6) | pe_moved(t, P_E7) | v->s[4]) {   /* (a ramp from the last
-                                                         * block's: each stepped, up to 5 times the wave's slope) */
+    mv = pe_moved(t, P_E1) | pe_moved(t, P_E2) | pe_moved(t, P_E6) | pe_moved(t, P_E7) | (v->s[4] != 0);
+    bell = (bl | pe_was(t, P_E1)) && (e0 | e1);                 /* (rung out, or BELL at 0 and so the last block: x + 0) */
+    if (mv) {                                                   /* (a ramp from the last block's: each stepped, up to 5 times the wave's slope) */
         int32_t g0 = v->s[4] ? v->s[3] : 4096 + (pe_was(t, P_E2) * (int32_t)v->vel * 3 >> 1), of0 = wurl ? 0 : pe_was(t, P_E7) * 90;
         pe_rmp(&rb, binc < inc ? 0 : pe_was(t, P_E1) * 200, bl), pe_rmp(&rg, g0, g), pe_rmp(&ro, of0, off);
         pe_rmp(&r0, softclip((of0 * g0) >> 12), o0), pe_rmp(&rt, 4000 + pe_was(t, P_E6) * 225, tk);
-    } else
-        pe_rmp(&rb, bl, bl), pe_rmp(&rg, g, g), pe_rmp(&ro, off, off), pe_rmp(&r0, o0, o0), pe_rmp(&rt, tk, tk);
+    }
+    v->s[3] = g, v->s[4] = 0;                                   /* (2.4: the drive as this block ends) */
     for (i = 0; i < n; i++) {
-        int32_t e = e0 + ((de * (int32_t)i) >> CTL_LOG2);
-        int32_t x = (osc_sine(ph) >> 1) + mulq15(mulq15(osc_sine(pb), pe_rmp_next(&rb)), e), y;
+        int32_t x = osc_sine(ph) >> 1, y;
+        if (mv)
+            bl = pe_rmp_next(&rb), g = pe_rmp_next(&rg), off = pe_rmp_next(&ro), o0 = pe_rmp_next(&r0), tk = pe_rmp_next(&rt);
+        if (bell)
+            x += mulq15(mulq15(osc_sine(pb), bl), e0 + ((de * (int32_t)i) >> CTL_LOG2));
         ph += inc;
         pb += binc;
-        y = softclip(((x + pe_rmp_next(&ro)) * pe_rmp_next(&rg)) >> 12) - pe_rmp_next(&r0);
+        y = softclip(((x + off) * g) >> 12) - o0;
         hp += (y - hp) >> 9;                                    /* the pickup's DC out (~14 Hz) */
         y -= hp;
-        lp += mulq15(y - lp, pe_rmp_next(&rt));
+        lp += mulq15(y - lp, tk);
         out[i] += mulq15(mulq15(lp, amp_at(m, i)), VOICE_FS) << 1;
     }
     v->ph[0] = ph;
     v->ph[1] = pb;
     v->s[0] = e1;
-    v->s[3] = g, v->s[4] = 0;                                   /* (2.4: the drive as this block ends) */
     v->s[1] = hp;
     v->s[2] = lp;
 }

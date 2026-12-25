@@ -121,6 +121,11 @@ static const int8_t JU8_XPRE[][JU8_NX] = {
 };
 _Static_assert(NELEM(JU8_XPRE) == NELEM(JU8_PRESETS), "JU8_XPRE: a row a preset");
 
+/* (2.7) the panel, from the shared list (lnp_panel.h) */
+static const synpanel_t JU8_PANEL = {
+#define JE_PANEL_LIST "../../shared/engines/je_j8_panel.h"
+#include "lnp_panel.h"
+};
 static const engine_t ENG_JU8 = {
     .name = "J-8",
     .page_title = {"FILTER", "OSC"},
@@ -150,4 +155,5 @@ static const engine_t ENG_JU8 = {
     .xtitle = {"MOD", "MORE", 0},
     .cdesc = ju8_cdesc,
     .fltv = P_E2,
+    .panel = &JU8_PANEL,
 };

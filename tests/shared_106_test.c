@@ -327,10 +327,24 @@ int main(void)
         up_defs(ENGI_DCO, p);
         for (k = 0; k < 8u; k++)
             p[P_E0 + k] = ENG_DCO.presets[i].e[k];
-        p[P_X0] = (int16_t)(i * 8u), p[P_X1] = (int16_t)(i & 1u);
+        p[P_X0] = (int16_t)(i * 8u & 127u), p[P_X1] = (int16_t)(i & 1u);
         up_pack(&c, ENGI_DCO, "T", p, 0);
         up_cvalues(&c, q);
         CHK(!memcmp(p, q, sizeof p), "stored and loaded, preset %u", i);
+    }
+    /* 6 (Jim on the FM-1: a hiss under RAIN PLUCK as it died) the chorus keeps a signal under 64: a level of 40 comes out as
+     * it is on both sides, dry and wet, and of -40 its mirror; it came out 0 and -64 */
+    {
+        static juno_chorus_t ch;
+        int32_t in[CTL], l[CTL], r[CTL], o[2][2];
+        for (k = 0; k < 2u; k++) {
+            memset(&ch, 0, sizeof ch);
+            for (i = 0; i < CTL; i++) in[i] = k ? -40 : 40;
+            for (i = 0; i < 400u; i++) juno_chorus(&ch, 2u, 2u, in, l, r, CTL);
+            o[k][0] = l[CTL - 1], o[k][1] = r[CTL - 1];
+        }
+        CHK(o[0][0] > 70 && o[0][0] < 100 && abs(o[0][0] - o[0][1]) <= 2, "the chorus, a level of 40: %d and %d out", o[0][0], o[0][1]);
+        CHK(abs(o[0][0] + o[1][0]) <= 2 && abs(o[0][1] + o[1][1]) <= 2, "the chorus, a level of -40: %d and %d out", o[1][0], o[1][1]);
     }
     printf("shared 106: %s (%d FAIL)\n", fails ? "FAILED" : "all ok", fails);
     return fails != 0;

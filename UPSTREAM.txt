@@ -890,9 +890,44 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   proj_apply; eng_sample.c smp_user_scan; eng_slice.c slc_user_scan; felucca.c ota_show); engines.c defines it empty for
   the host tests. drum_beat.c LNP_NO_BEAT=1: a build without J-BEAT. tools/gen_tables.py, main.c (marked):
   JE_TAB_RAM (tab_ram.c), FM6_EXP2 in RAM.
-
-core.h, ui.c (2.6): a factory sound's mono field 2 = UNISON (PRESET_VOICE); J-OBX's UNI LEAD.
+- (2.6) core.h, ui.c: a factory sound's mono field 2 = UNISON (PRESET_VOICE); J-OBX's UNI LEAD.
 - (2.6) tests/run_tests.sh SHARD / SHARDS: a part of the tests (release.yml, release-check: the packages first, the suite in 4 jobs).
+- (2.6) fx.c mix_part_run: with TONE to the right the track's tail is 160 blocks and fades out over its last 128, the
+  filter's state cleared after it (the high-pass held a fixed value, cut to 0 at the end: a tick after every note).
+  tests/lnp_tone_test.c.
+- (2.6) fx.c mix_block: the sum of the parts and the effects held at 36 times full scale (no turn past 32 bits after it).
+- (2.6) voice.c voice_alloc: a voice fading out (stage 4) taken for another note asks for room in the budget too (8 at most).
+- (2.6) punch.c: LPF, HPF and PHONE take 12 times full scale at most; GATE, AUTO-PAN and FADE OUT multiply in 64 bits.
+- (2.6) fx.c mix_part_run: a muted track's tail with TONE to the right runs out unheard, its filter at zero after it.
+- (2.6, Jim on the FM-1) shared/engines/je_106_chorus.h: the dry and the wet mixed in 64 bits, rounded (they were cut to steps
+  of 64: a hiss under a dying note). The J Edition's has the same line (its 407da673).
+- (2.6, QA RUIDO-03) fx.c djf_lp, djf_run, djf_process (marked): the FILTER's low-pass keeps what its shifts cut off for the
+  next sample, in 32 bits (dsp.c tsvf_lp as it was, for the others): no value left after a note to the left, the floor back
+  under -90 dB. (The first one, with 64-bit states, took a note away on the FM-1 with the drums: DevOps, 386db657.)
+  djf_fine, tflt_run, djf_process (marked), djf_t.up: a quiet block is filtered 64 times finer, still in 32 bits (Jim on
+  the FM-1, 956abb94: a low whistle as a tail ended; QA's fix: in whole steps the states rang a step at the cutoff).
+- (CPU, after 2.6.1; the same sound bit by bit, tests/lnp_eff_test.c) fx.c fx_buses (marked): reverb, delay and chorus skipped
+  with nothing coming in and their tails at rest. shared/engines/je_mini.c: no feedback worked out at EMPH 0, MINI_MUL.
+  eng_tine.c, eng_noise.c, eng_formant.c: no ramps run at rest; eng_tine.c: a partial that rang out. eng_clav.c: one pickup.
+  eng_phys.c, phys_dsp.c: a block's coefficients kept (px_modalc_t, px_stringc_t). eng_supersaw.c, eng_reed.c: an
+  oscillator at a time over the block.
+
+- (2.7) a synth's panel on the pages: params.c PAGES' PANEL rows, page_id (page_shown, page_desc through it), ui.c
+  page_first (the first page shown), ui_input.c edit_param and ui_draw.c draw_foot by page_id / lnp_panel_count, core.h
+  synpanel_t, JE_N_* and engine_t.panel, params.c JE_NAMES and PK_HAS, eng_dco.c DCO_PANEL. The lists and their words:
+  shared/engines/je_<engine>_panel.h, je_panel_names.h; lnp_panel.h, lnp_ui.c.
+  icons.c ICON_MAP: the engines' EDIT labels only with LNP_SEQ_UI (no icon on the rows).
 
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.
+- (2.7 paso A) ui_input.c edit_param (marked): every F_INT with a list of names turns a name a detent (QA S27-04: PHYS's
+  CHRD, NOISE's LEN; LOFI's WAV# and DCY with them).
+- firmware/src/core.h, params.c, lnp_ui.c: the panel's rows 8 -> 12 (P_PKN 48), LIVEnPERF 2.7
+- firmware/src/params.c (page_id), lnp_ui.c: a panel's switch a place (LNP_SW, J-106 on the FM-1), LIVEnPERF 2.7
+- firmware/app.ld (.lnp_pad0), firmware/src/main.c (lnp_pad0), tools/build.py (pin_app), fx.c (lnp_mute_rest out of mix_part_run): the mixing code's place, LIVEnPERF 2.7
+2.7 (Jim 2026-12-25, UX ux/logica-de-control/definicion-de-controles-lnp): the wheels. lnp_ui.c lnp_edit_step: a preset's pages one sequence (EDIT ENV LFO FX ARP SEL) by K2 and K3, the drums' four and their FX; lnp_k4_turn: the fourth wheel the intensity of what is seen (LNP_K4_ROW from UX's table), nothing in GLO. lnp_stage.c: Show's shift (SAVE tapped: K3 the drums' volume, K4 the preset's), K2 the bank there, SAVE held and a knob turned cancels the save. lnp_smk.c: < > in Show the presets' wheel. No inherited file touched.
+- firmware/src/fx.c (LNP_FILL1 in mix_part_run), firmware/src/main.c (lnp_pada, lnp_padb), tools/build.py (pin_plan, pin_fill, PIN_FRONT): a measuring build's mix_part_run as long as the 2.6.2's, and (measure X.Y.7) the J-106's renders at their places, LIVEnPERF 2.7
+- tools/build.py pin_app (PIN_NEAR): the bytes around the nearest build tried, and that one taken up to 2 bytes from its place; the build given back is always the last one built (DevOps, 2.7).
+- firmware/src/voice.c track_render (PAD_GL_IN, PAD_GL_OUT, boards with pads only), eng_drawbar.c and shared/engines/je_organ.c (ORG_TABS: J-FISA's five tabs past REG 7; the Yei does not define it): the pads' ENGINE mode, LIVEnPERF 2.7 (Port).
+- tools/build.py main: LNP_PIN is 1 unless set (2.7, the Pro's and the Elite's measures of 2026-12-25); LNP_PIN=0 builds without the pin.
+- firmware/src/ui_draw.c (draw_foot): lnp_foot_groups, the footer's row of groups while editing, LIVEnPERF 2.7

@@ -205,7 +205,7 @@ int main(void)
     bad += check("FUN2 -> FUN6: every parameter mapped, SLICER OFF, CHORD OFF (4 tracks)", ok);
     bad += check("FUN2 -> FUN6: engine bytes kept (WHEEL 7, ANALOG 0, TRIO 6), drum 0",
                  q.t[0].engine == 7 && q.t[1].engine == 0 && q.t[2].engine == 6 && q.t[3].engine == 0 &&
-                 str_eq(ENGINES[7]->name, "J-B3") && str_eq(ENGINES[6]->name, "TRIO") && NENGINES > 8);
+                 str_eq(ENGINES[7]->name, "J-B3") && str_eq(ENGINES[6]->name, LNP_CHIP ? "TRIO" : "-") && NENGINES > 8);   /* (2.7: TRIO retired with CHIP; its byte kept) */
 
     /* a FUN4 image (SLOOP 2.0 .. 2.3, as stored) -> FUN5: the same, zero nudges, every lock free */
     memset(&v4, 0, sizeof v4);

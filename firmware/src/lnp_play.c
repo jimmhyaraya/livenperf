@@ -197,6 +197,10 @@ UI_SMALL static void lnp_sound_knob(int32_t d)
     lnp_sndl_t = now;
     lnp_sound_step(d);
 }
+UI_SMALL static void lnp_sound_look(void)                /* (2.7, QA CT-1) the list shown, nothing chosen */
+{
+    lnp_sndl_until = (fm1_ms + LNP_SNDL_MS) | 1u;
+}
 UI_SMALL static void lnp_ring_stop(void)         /* STOP ▶: every sound still ringing, not the chosen one, not the drums */
 {
     uint32_t t, any = 0;
@@ -245,6 +249,12 @@ UI_SMALL static void lnp_drums_open(uint32_t page)
     studio_open(SC_DRUM);
     drum_page = (uint8_t)(page == 1u ? 0u : page == 2u ? 1u : 2u);
     ui.force = 1;
+}
+UI_SMALL static void lnp_drums_take(void)                /* (2.7: FX pressed on GROOVE, lnp_ui.c lnp_on_open_family) */
+{
+    if (!is_drum(TSEL))
+        lnp_grid_sel = (uint8_t)(song.sel + 1u);
+    track_select(TRK_DRUM);
 }
 /* off the drums' pages to a sound's (EDIT, ENV, LFO there): the keys back on the chosen sound's player */
 UI_SMALL static void lnp_drums_back(void)

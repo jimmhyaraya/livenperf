@@ -599,10 +599,10 @@ static const lnp_ghl_t LNP_GH_PED[] = {{"PEDAL CH OFF", 14, 22, 1, 0xFF}, {0, 14
                                                           * GLO k/n", lnp_glo_ref) */
 static const lnp_ghl_t LNP_GH_RMT[] = {{"REMOTE OFF", 14, 22, 1, 0xFF},
                                        {0, 14, 40, 1, 0xFF}};   /* (2.3: "CTRL CHANNEL: GLO k/n") */
-static const lnp_ghl_t LNP_GH_INFO[] = {{"BY JIMMHY ARAYA", 14, 40, 4, 0xFF},   /* (the credits; then the testers) */
+static const lnp_ghl_t LNP_GH_INFO[] = {{"BY JIMMHY ARAYA", 14, 40, 4, 0xFF},   /* (the credits; then BETA, Jim 2.7) */
                                         {"THANKS TO FELUCCA, SLOOP", 14, 62, 2, 0xFF},
                                         {"AND SNOOP37", 14, 80, 2, 0xFF},
-                                        {0, 14, 98, 2, 0xFF}};
+                                        {"BETA: UPDATE MAY WIPE DATA", 14, 98, 4, 0xFF}};
 static const lnp_ghl_t LNP_GH_SETUP[] = {{"KNOB 4, SAVE: CALIB, FACTORY", 14, 4, 4 | LNP_GH_BW, 3},
 #if BOARD_SMK37
                                          {"CALIB ALL, OR WHEELS ONLY", 14, 26, 2, 3},   /* (2.4, Marketing) */
@@ -645,7 +645,7 @@ UI_SMALL static const char *lnp_glo_help(uint32_t g, uint32_t k, lnp_gh_t *m)
     case GR_LTCH: t = LNP_GH_TCH, n = LNP_GH_N(LNP_GH_TCH) - (lnp_tch_taken() > 3u); break;
     case GR_LPED: t = LNP_GH_PED, n = lnp_mch ? 0u : LNP_GH_N(LNP_GH_PED); break;   /* (its list when on) */
     case GR_LRMT: t = LNP_GH_RMT, n = lnp_cch ? 0u : LNP_GH_N(LNP_GH_RMT); break;
-    case GR_LINFO: t = LNP_GH_INFO, n = LNP_GH_N(LNP_GH_INFO) - !LNP_TESTERS[0]; break;
+    case GR_LINFO: t = LNP_GH_INFO, n = LNP_GH_N(LNP_GH_INFO); break;
     case GR_LSETUP: t = LNP_GH_SETUP, n = LNP_GH_N(LNP_GH_SETUP); break;
     case GR_LSET2: t = LNP_GH_SET2, n = LNP_GH_N(LNP_GH_SET2); break;
     default: return 0;
@@ -677,11 +677,6 @@ UI_SMALL static const char *lnp_glo_help(uint32_t g, uint32_t k, lnp_gh_t *m)
         str_cpy(b, LNP_TCH_L[x], sizeof b);
         str_cpy(b + 2, c == lnp_pch ? " = PLAY CH: NO OWN INPUT" : c == lnp_cch ? " = CTRL CH: NO OWN INPUT" :
                        " = PEDAL CH: NO OWN INPUT", sizeof b - 2u);
-        s = b;
-    }
-    if (g == GR_LINFO && k == 3u) {                      /* (the FM-1 draws "TESTERS:" DIM, the names GRAY) */
-        str_cpy(b, "TESTERS: ", sizeof b);
-        str_cpy(b + 9, LNP_TESTERS, sizeof b - 9u);
         s = b;
     }
     if (tone & LNP_GH_BW)

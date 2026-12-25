@@ -63,6 +63,27 @@ static void run(uint32_t e, uint32_t p, uint32_t cf)
         mix_block(o, CTL);
     }
 }
+/* (2.6, Auditor) every PUNCH and FILTER with the mix at its limit (fx.c mix_block: 1190000): a sine, a square, noise, a constant */
+static void hot(uint32_t f)
+{
+    static int32_t l[CTL], r[CTL];
+    uint32_t sh, fl, b, i, rnd = 1u;
+    for (sh = 0; sh < 4u; sh++)
+        for (fl = 0; fl < 3u; fl++)
+            for (b = 0; b < 400u; b++) {
+                punch.req = (int8_t)(b >= 8u && b < 380u ? (int)f : -1);
+                song.g[G_FILT] = (int16_t)(fl == 0u ? 0 : fl == 1u ? -50 : 50);
+                for (i = 0; i < CTL; i++) {
+                    uint32_t n = b * CTL + i;
+                    rnd = rnd * 1664525u + 1013904223u;
+                    l[i] = sh == 0u ? (sine_i(n * 9778000u) * 36) + 0 : sh == 1u ? (n / 200u & 1u ? 1190000 : -1190000)
+                         : sh == 2u ? (rnd >> 31 ? 1190000 : -1190000) : 1190000;
+                    r[i] = sh == 2u ? -l[i] : l[i];
+                }
+                punch_process(l, r, CTL);
+                djf_process(l, r, CTL);
+            }
+}
 int main(int argc, char **argv)
 {
     uint32_t sh = argc > 2 ? (uint32_t)atoi(argv[1]) : 0, ns = argc > 2 ? (uint32_t)atoi(argv[2]) : 1u, e, p, cf, n = 0, bad = 0;
@@ -83,6 +104,15 @@ int main(int argc, char **argv)
             if (st)
                 bad++, printf("FAIL %s %s\n", ENGINES[e]->name, ENGINES[e]->presets[p].name);
         }
+    for (p = sh; p < PUNCH_NFX; p += ns) {
+        int st;
+        fflush(stdout);
+        if (!fork())
+            hot(p), _exit(0);
+        wait(&st);
+        if (st)
+            bad++, printf("FAIL PUNCH %u at the mix's limit\n", p);
+    }
     printf("lnp_ovf24: %u presets x 26 settings, shard %u of %u: %u failed\n", (n - sh + ns - 1u) / ns, sh, ns, bad);
     return bad != 0;
 }

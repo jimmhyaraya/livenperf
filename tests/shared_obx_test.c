@@ -204,19 +204,26 @@ int main(int argc, char **argv)
         const page_t *pg = 0;
         const param_desc_t *d;
         track_t *s = TSEL;
-        uint32_t x = 0, np = 0;
+        uint32_t x = 0, np = 0, pk = 0;
         s->engine = s->eng_req = ENGI_OBX;
         for (i = 0; i < NELEM(PAGES); i++) {
             if (PAGES[i].scope == SC_TRACK && PAGES[i].id[0] == P_ED_FLT)
                 pg = &PAGES[i];
-            if (PAGES[i].scope == SC_TRACK && PAGES[i].id[0] >= P_X0 && PAGES[i].id[0] < P_NALL)
+            if (PAGES[i].scope == SC_TRACK && PAGES[i].id[0] >= P_X0 && PAGES[i].id[0] < P_VINT)   /* (QA T27-1: VINTAGE is every engine's) */
                 np++, x += page_shown(&PAGES[i]) != 0;
+            if (PAGES[i].id[0] >= P_PK0 && page_shown(&PAGES[i]))
+                pk++;
         }
         d = page_desc(pg, 0, &vp);
         check(pg && vp == &s->p[P_E2] && str_eq(d->label, "FLT"), "OBX: ENV DEST's FLT is EDIT 1's ENV");
         d = page_desc(pg, 2, &vp);
         check(d && d->label[0] == '-' && d->min == d->max, "OBX: ENV DEST's SHP: nothing");
-        check(np >= 3u && x == np, "OBX: EDIT 3, EDIT 4 and ENV FLT shown");
+        /* (2.7: the engine's own rows of knobs, the common panel: its EDIT pages give way to them) */
+        if (ENGINES[ENGI_OBX]->panel)
+            check(np >= 3u && x == 1u && pk * 4u >= ENGINES[ENGI_OBX]->panel->n,
+                  "OBX: its rows of knobs shown, all of them; of EDIT 3, EDIT 4 and ENV FLT, ENV FLT alone");
+        else
+            check(np >= 3u && x == np, "OBX: EDIT 3, EDIT 4 and ENV FLT shown");
     }
     {   /* a USER sound: stored, loaded, the same */
         up_crec_t c;

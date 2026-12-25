@@ -92,10 +92,10 @@ static const preset_t BLADE_PRESETS[] = {
     {"DARK SWEEP", {64, 0, 2, 16, 0, 30, 36, 80}, {40, 118, 110, 96}, 44, 0, FX(0, 30, 0, 0), XP(P_LD_FLT + 1, 10, P_LRATE + 1, 30)},
     {"BRASS RISE", {64, 0, 2, 9, 0, 40, 64, 30}, {50, 100, 116, 82}, 26, 0, FX(0, 24, 0, 0), XP(P_LD_PIT + 1, 1, P_LRATE + 1, 80)},
     {"DUAL STRNG", {64, 0, 0, 14, 0, 25, 66, 10}, {56, 90, 120, 76}, 6, 0, FX(0, 40, 0, 0), XP(P_LD_SHP + 1, 20)},
-    {"DUAL PIANO", {50, 4, 3, 8, 0, 60, 58, 14}, {0, 90, 30, 60}, 38, 0, FX(0, 30, 0, 0)},
+    {"SYNC HORNS", {50, 0, 0, 6, 20, 80, 91, 40}, {4, 90, 100, 40}, 9, 0, FX(0, 10, 0, 0)},   /* (2.5's, not listed: ui.c) */
     {"GLASS PAD", {72, 3, 1, 9, 0, 30, 76, 40}, {60, 96, 112, 90}, 16, 0, FX(0, 30, 0, 0)},
     {"TOUCH LEAD", {64, 0, 1, 6, 0, 60, 66, 36}, {4, 80, 116, 44}, 18, 1, FX(0, 10, 0, 0), XP(P_GLIDE + 1, 57)},
-    {"PWM ENS", {64, 1, 1, 8, 0, 25, 64, 14}, {50, 90, 120, 80}, 5, 0, FX(0, 36, 0, 0), XP(P_LD_SHP + 1, 40, P_LRATE + 1, 60)},
+    {"EPIC CHORD", {64, 0, 0, 16, 50, 50, 87, 10}, {10, 90, 110, 70}, 3, 0, FX(0, 30, 0, 0)},   /* (2.5's, not listed: ui.c) */
     {"INIT", {64, 0, 0, 7, 0, 0, 70, 10}, {0, 64, 127, 16}, 0, 0, FX(0, 0, 0, 0)},
     {"CHIME KEYS", {56, 5, 3, 31, 0, 50, 70, 26}, {0, 88, 20, 70}, 32, 0, FX(0, 20, 0, 0)},
     {"SINE LEAD", {48, 3, 4, 4, 0, 40, 54, 14}, {6, 80, 120, 40}, 8, 1, FX(0, 20, 0, 0), XP(P_LD_PIT + 1, 2, P_LRATE + 1, 84, P_GLIDE + 1, 54)},
@@ -104,6 +104,8 @@ static const preset_t BLADE_PRESETS[] = {
     {"RISE TIDE", {64, 2, 0, 10, 0, 30, 56, 76}, {90, 118, 124, 100}, 14, 0, FX(0, 30, 0, 0)},
     {"FILM BASS", {64, 0, 1, 8, 0, 50, 71, 36}, {0, 64, 90, 24}, 50, 1, FX(0, 0, 0, 0), XP(P_TRANS + 1, -12)},
     {"AIR CHOIR", {64, 5, 3, 6, 0, 20, 50, 70}, {70, 100, 118, 84}, 6, 0, FX(0, 40, 0, 0), XP(P_LD_PIT + 1, 1, P_LRATE + 1, 70)},
+    {"DUAL PIANO", {50, 4, 3, 8, 0, 60, 58, 14}, {0, 90, 30, 60}, 38, 0, FX(0, 30, 0, 0)},
+    {"PWM ENS", {64, 1, 1, 8, 0, 25, 64, 14}, {50, 90, 120, 80}, 5, 0, FX(0, 36, 0, 0), XP(P_LD_SHP + 1, 40, P_LRATE + 1, 60)},
 };
 enum { BLADE_NX = 14 };                 /* how many P_X it has */
 static const int8_t BLADE_X[NELEM(BLADE_PRESETS)][BLADE_NX] = {
@@ -112,10 +114,10 @@ static const int8_t BLADE_X[NELEM(BLADE_PRESETS)][BLADE_NX] = {
     {4, 0, 100, 0, 64, 0, 10, 0, 122, 118, -10, 104, 0, 90},       /* DARK SWEEP */
     {8, 0, 100, 0, 64, 0, 44, 0, 114, 100, -40, 84, 0, 90},        /* BRASS RISE */
     {30, 0, 100, 0, 64, 0, 64, 0, 96, 100, -14, 84, 0, 90},        /* DUAL STRNG */
-    {12, 0, 90, 0, 64, 0, 60, 0, 0, 78, 0, 66, 0, 90},             /* DUAL PIANO */
+    {0, 0, 127, 0, 64, 0, 64, 0, 5, 78, -31, 11, 0, 0},            /* SYNC HORNS */
     {40, 0, 90, 0, 64, 0, 84, 0, 90, 96, -10, 92, 0, 90},          /* GLASS PAD */
     {4, 0, 100, 0, 64, 0, 44, 0, 50, 84, -16, 60, 0, 90},          /* TOUCH LEAD */
-    {20, 0, 100, 0, 64, 0, 64, 0, 92, 96, -12, 84, 0, 90},         /* PWM ENS */
+    {0, 0, 127, 0, 64, 0, 64, 0, 13, 78, -17, 51, 0, 0},           /* EPIC CHORD */
     {0, 0, 127, 0, 64, 0, 64, 0, 0, 70, 0, 60, 0, 90},             /* INIT */
     {20, 0, 100, 0, 64, 0, 60, 0, 0, 80, 0, 74, 0, 90},            /* CHIME KEYS */
     {0, 0, 110, 0, 64, 0, 64, 0, 40, 80, 0, 60, 0, 90},            /* SINE LEAD */
@@ -124,6 +126,8 @@ static const int8_t BLADE_X[NELEM(BLADE_PRESETS)][BLADE_NX] = {
     {8, 0, 100, 0, 64, 0, 10, 0, 127, 112, -50, 104, 0, 90},       /* RISE TIDE */
     {0, 0, 100, 0, 64, 0, 34, 0, 0, 66, 0, 40, 0, 90},             /* FILM BASS */
     {44, 0, 60, 0, 64, 0, 40, 0, 100, 100, -6, 90, 0, 90},         /* AIR CHOIR */
+    {12, 0, 90, 0, 64, 0, 60, 0, 0, 78, 0, 66, 0, 90},             /* DUAL PIANO */
+    {20, 0, 100, 0, 64, 0, 64, 0, 92, 96, -12, 84, 0, 90},         /* PWM ENS */
 };
 static const param_desc_t BLADE_XD[BLADE_NX] = {
     {"HPF", F_CUTOFF, 0, 127, 0, 0, 0},
@@ -145,6 +149,11 @@ static const param_desc_t BLADE_XD[BLADE_NX] = {
 static const uint8_t BLADE_XAT[12] = {P_FTYPE, P_PAN, P_LEVEL, P_LEVEL, P_LEVEL, P_LEVEL, P_LEVEL, P_LEVEL, P_LEVEL,
                                       P_LEVEL, P_LEVEL, P_LEVEL};   /* (X14..: none, 0) */
 
+/* (2.7) the panel, from the shared list (lnp_panel.h) */
+static const synpanel_t BLADE_PANEL = {
+#define JE_PANEL_LIST "../../shared/engines/je_c80_panel.h"
+#include "lnp_panel.h"
+};
 static const engine_t ENG_BLADE = {
     .name = "J-C80",
     .page_title = {"LAYERS", "TOUCH"},
@@ -174,4 +183,5 @@ static const engine_t ENG_BLADE = {
     .from25 = blade_from25,
     .xtitle = {"COLOR", "RING MOD", 0},
     .xat = BLADE_XAT,
+    .panel = &BLADE_PANEL,
 };

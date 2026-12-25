@@ -405,14 +405,23 @@ int main(int argc, char **argv)
              if (G[i] == GR_LSND)
                  lnp_snd_sel = 0, frames(1);
              pl = lnp_snd_sel;
-             knob(EN_SELECT, 1); knob(EN_SELECT, -2);
-             CHECK(ui.page == pg && !lnp_stage && lnp_cur == c && lnp_snd_sel == pl && !lnp_unsaved(),
-                   "%s: the presets' knob does nothing (page %u, was %u)", PAGES[pg].title, ui.page, pg);
+             {   /* (2.7, Jim 2026-12-25, UX definicion-de-controles 4: the presets' knob turns the pages as SELECT does,
+                  * tests/lnp_wheels_test.c; still nothing edited) */
+                 uint32_t pa, pb;
+                 knob(EN_SELECT, 1); pa = ui.page; knob(EN_SELECT, -2); pb = ui.page;
+                 CHECK(!lnp_stage && lnp_cur == c && lnp_snd_sel == pl && !lnp_unsaved(),
+                       "%s: the presets' knob edits nothing", PAGES[pg].title);
+                 lnp_open_idx(pg); frames(2);
+                 knob(EN_PRESET, 1);
+                 CHECK(ui.page == pa, "%s: the presets' knob +1 as SELECT's (page %u, SELECT's %u)", PAGES[pg].title, pa, ui.page);
+                 knob(EN_PRESET, -2);
+                 CHECK(ui.page == pb, "%s: the presets' knob -2 as SELECT's (page %u, SELECT's %u)", PAGES[pg].title, pb, ui.page);
+             }
          }
          open_family(FAM_EDIT); frames(2);
          n = ui.page;
          knob(EN_SELECT, 1);
-         CHECK(ui.page == n && !lnp_stage, "EDIT: the presets' knob does nothing"));
+         CHECK(ui.page != n && cur_fam() == FAM_EDIT && !lnp_stage, "EDIT: the presets' knob: the next page (%u, was %u)", ui.page, n));
 
     /* 9. HOME from a preset's or the drums' pages: back where their button opened them */
     FORK(lnp_open_graph(GR_LSND); frames(2); press(B_EDIT);
@@ -1098,15 +1107,15 @@ int main(int argc, char **argv)
                                                           * walks GLO's pages, tests/lnp_glo23_test.c; the row kept) */
          lnp_open_graph(GR_LPED); frames(2);
          r = lnp_pact; knob(EN_ALGO, 3);
-         CHECK(g_now() != GR_LPED && cur_fam() == FAM_GLO && lnp_pact == r,
-               "N21-13: PEDAL MAP, ALGORITHM: another GLO page, the row kept (%u, was %u)", lnp_pact, r);
+         CHECK(g_now() == GR_LPED && cur_fam() == FAM_GLO && lnp_pact == r,   /* (2.7: ALGORITHM nothing in GLO) */
+               "N21-13: PEDAL MAP, ALGORITHM: the same page, the row kept (%u, was %u)", lnp_pact, r);
          lnp_open_graph(GR_LPED); frames(2);
          knob(EN_K1, 1);
          CHECK(lnp_pact == r + 1u, "N21-13: PEDAL MAP, KNOB 1: the next row (%u)", lnp_pact);
          lnp_open_graph(GR_LRMT); frames(2);
          r = lnp_rsel; knob(EN_ALGO, 3);
-         CHECK(g_now() != GR_LRMT && cur_fam() == FAM_GLO && lnp_rsel == r,
-               "N21-13: REMOTE MAP, ALGORITHM: another GLO page, the row kept (%u, was %u)", lnp_rsel, r);
+         CHECK(g_now() == GR_LRMT && cur_fam() == FAM_GLO && lnp_rsel == r,
+               "N21-13: REMOTE MAP, ALGORITHM: the same page, the row kept (%u, was %u)", lnp_rsel, r);
          lnp_open_graph(GR_LRMT); frames(2);
          knob(EN_K1, 1);
          CHECK(lnp_rsel == r + 1u, "N21-13: REMOTE MAP, KNOB 1: the next row (%u)", lnp_rsel));
@@ -1365,6 +1374,7 @@ int main(int argc, char **argv)
          CHECK(lnp_cur == w && !NSV_ASKED() && !lnp_snd_edited(0), "20 again: the same side: at once (%u, %s)", lnp_cur,
                MSG_NOW()));
 
+#if LNP_CHIP                     /* (2.7: CHIP retired: with -DLNP_CHIP=1) */
     /* 24. (2.1, QA fuzz, UBSan) CHIP picks LOFI or TRIO by its sid every block: a voice TRIO started (its s[5] the
      *     cutoff's drift, below 0 possible) rendered by LOFI after a sid turned down: the arp's step read in the table
      *     (eng_lofi.c lofi_render, was ARPS[ar][-1]); as the counter's same step above 0 */
@@ -1388,6 +1398,7 @@ int main(int argc, char **argv)
          CHECK(!memcmp(o1, o2, sizeof o1) && v1.ph[0] == v2.ph[0], "21: LOFI on TRIO's voice: the arp's third step "
                "(the same sound as its counter above 0)"));
 
+#endif
     /* 25. (2.1, QA fuzz, the coordinator) a row only tried on PRESETS is not "NOT SAVED": the pedal's BANK+ and a PC
      *     there change the bank at once (the preset tried given back first, as HOME does); a preset edited before
      *     PRESETS still asks, its edit kept, and again goes: the new bank clean, the edit not given back to it */

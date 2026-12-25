@@ -93,9 +93,17 @@ int main(void)
 
     /* 1. the three left wheels walk the pages, no wrap; GLO tapped round */
     {
-        static const uint32_t W[3] = {EN_SELECT, EN_PRESET, EN_ALGO};
-        static const char *const WN[3] = {"PRESETS (EN_SELECT)", "SELECT (EN_PRESET)", "ALGORITHM"};
-        for (k = 0; k < 3u; k++)
+        /* (2.7, Jim 2026-12-25, UX definicion-de-controles 3: the fourth wheel is the intensity of what the screen shows;
+         * GLO has none, so it does nothing there: the pages by the two left wheels and GLO) */
+        static const uint32_t W[2] = {EN_SELECT, EN_PRESET};
+        static const char *const WN[2] = {"PRESETS (EN_SELECT)", "SELECT (EN_PRESET)"};
+        FORK(uint32_t nn, p0;
+             press(B_GLO);
+             knob(EN_PRESET, 1);
+             p0 = pos_now(&nn);
+             knob(EN_ALGO, 1); knob(EN_ALGO, 3); knob(EN_ALGO, -2);
+             CHECK(gnow() == GR_LPLAY && pos_now(&nn) == p0, "ALGORITHM in GLO: the same page (%x, %u)", gnow(), pos_now(&nn)));
+        for (k = 0; k < 2u; k++)
             FORK(uint32_t p0, p1, nn;
                  press(B_GLO);
                  CHECK(gnow() == GR_NONE && pos_now(&nn) == 1u, "GLO: page 1 (%x)", gnow());

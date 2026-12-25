@@ -125,7 +125,7 @@ static void t_layouts(const char *dir)
     printf("lnp_alg_test: 1. 32 algorithms laid out (the cell and the large view)\n");
 }
 
-/* 2. the page: FM6's EDIT 1 draws it; ALG = PAT shows the patch's */
+/* 2. the page: FM6's first row draws it while ALG is turned (2.7; before: EDIT 1, always); ALG = PAT shows the patch's */
 static uint32_t cell_ink(void)                           /* the ALG cell's lit pixels, the graph's top-left quarter */
 {
     uint32_t x, y, n = 0;
@@ -136,9 +136,10 @@ static uint32_t cell_ink(void)                           /* the ALG cell's lit p
 }
 static void t_page(const char *dir)
 {
-    uint32_t e1 = page_titled("EDIT 1"), e2 = page_titled("EDIT 2"), pat, a, pi, n0;
-    if (e1 == 0xFFu || e2 == 0xFFu) {
-        FAIL("no EDIT 1 / EDIT 2 page");
+    uint32_t e1 = page_titled("PANEL"), e2 = e1 + 1u, pat, a, pi, n0;   /* (2.7: the panel's first two rows; ALG is the
+                                                         * first row's KNOB 1, drawn large while its value is lit) */
+    if (e1 == 0xFFu) {
+        FAIL("no PANEL page");
         return;
     }
     song.sel = 0;
@@ -146,8 +147,11 @@ static void t_page(const char *dir)
         host_preset(&trk[0], ENGI_FM6, pi);
         trk[0].p[P_E0] = 0;                              /* ALG = PAT */
         go(e1);
-        if (!lnp_alg_on())
-            FAIL("preset %u: EDIT 1 of FM6 not seen as the ALG page", pi);
+        ui.hot_col = 0, ui.hot_t = 40;                   /* (KNOB 1 just turned) */
+        ui_frame();
+        ui_frame();
+        if (!lnp_alg_on() || !lnp_panel_pic())
+            FAIL("preset %u: the first row of FM6 not seen as the ALG page", pi);
         a = lnp_alg_now(&pat);
         if (!pat || a != (fm6_patch[0][FP_ALG] & 31u))
             FAIL("preset %u: ALG = PAT drew %u, the patch's is %u", pi, a + 1u, (fm6_patch[0][FP_ALG] & 31u) + 1u);
@@ -157,6 +161,7 @@ static void t_page(const char *dir)
         if (!pi)
             ppm_screen(dir, "page-fm6-pat");
         trk[0].p[P_E0] = 32;                             /* ALG 32: six carriers, one row */
+        ui.hot_col = 0, ui.hot_t = 40;
         ui.force = 1;
         ui_frame();
         a = lnp_alg_now(&pat);

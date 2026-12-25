@@ -726,8 +726,8 @@ static const uint16_t LNP_DIG35[6] = {0x749Au, 0x73E7u, 0x79E7u, 0x49EDu, 0x79CF
 UI_SMALL static int lnp_alg_on(void)                     /* FM6's page 1 (ALG FB MLVL MRAT) on a synth sound */
 {
     const page_t *pg = cur_page();
-    return !LNP_SEQ_UI && !ui.home && !is_drum(TSEL) && TSEL->eng_req % NENGINES == ENGI_FM6 && pg->scope == SC_ENGINE &&
-           pg->id[0] == P_E0 && (uint32_t)(TSEL - trk) < NPART;
+    return !LNP_SEQ_UI && !ui.home && !is_drum(TSEL) && TSEL->eng_req % NENGINES == ENGI_FM6 && pg->scope == SC_TRACK &&
+           page_id(pg, 0) == P_E0 && (uint32_t)(TSEL - trk) < NPART;   /* (2.7: the panel's row with it, KNOB 1) */
 }
 UI_SMALL static uint32_t lnp_alg_now(uint32_t *pat)       /* the algorithm drawn, 0..31; *pat: ALG = PAT */
 {
@@ -738,7 +738,8 @@ UI_SMALL static uint32_t lnp_alg_now(uint32_t *pat)       /* the algorithm drawn
 UI_SMALL static int lnp_ops_on(void)                     /* (2.6) J-DX7's EDIT 3 (OP, ON/OFF): the six under them */
 {
     return !LNP_SEQ_UI && !ui.home && !is_drum(TSEL) && TSEL->eng_req % NENGINES == ENGI_FM6 && cur_page()->scope == SC_TRACK &&
-           cur_page()->id[0] == DX7_X_OP;
+           (page_id(cur_page(), 2) == DX7_X_OP || cur_page()->id[0] == DX7_X_OP) &&   /* (2.7: the panel's row with it) */
+           (lnp_panel_row(cur_page()) < 0 || ui.hot_col >= 2u);
 }
 #ifdef LNP_ALG_TEST
 static uint8_t lnp_alg_t_cx[6], lnp_alg_t_dep[6], lnp_alg_t_tg[6];   /* (tests/lnp_alg_test.c: the last layout) */
@@ -1966,7 +1967,8 @@ UI_SMALL static void lnp_urn_save(void)
     r = *up_crec(k);
     memset(r.name, 0, sizeof r.name);
     memcpy(r.name, lnp_urn_nm, n);
-    r.kind = lnp_urn_k;                                  /* (1.4: and its kind) */
+    r.kind = (uint8_t)(lnp_urn_k | (r.kind & UP_KIND_X));   /* (1.4: and its kind; 2.6.1, QA S27-08: the record's mark
+                                                          * stays: without it a J- engine's own values read as 2.5's) */
     lnp_urn = 0, lnp_act = 0;
     ui_message(up_putc(k, &r) ? "SAVE FAILED" : "NAME SAVED");
 }
@@ -2061,7 +2063,7 @@ UI_SMALL static int lnp_bok(uint32_t v)                  /* row v shown (TYPE, E
     } else if (v < LNP_BF) {
         if (t == 1u || !up_used(v - LNP_BO))
             return 0;
-        kd = up_crec(v - LNP_BO)->kind;
+        kd = up_kind(v - LNP_BO);                        /* (2.6.1: without the record's mark) */
         if (t >= 3u && kd != (t == 11u ? 0u : t - 2u))
             return 0;
     } else if (v >= LNP_BN || v - LNP_BF >= bank_n || (t && (t < 3u || t > 10u || BANK[bank_list[v - LNP_BF]].kind != t - 3u))) {
@@ -2551,7 +2553,7 @@ UI_SMALL static void lnp_brw_knob(uint32_t k, int32_t s)  /* (lnp_ui.c lnp_on_kn
         uint32_t i = 0, u, none = 1;
         int32_t n = s < 0 ? -s : s, j;
         for (u = 0; u < UP_SLOTS && none; u++)           /* (2.1, QA F21-04: ---- is a USER preset with no type; */
-            none = !up_used(u) || up_crec(u)->kind != 0u;   /* with none, not a stop of its own: 0/0 there said nothing) */
+            none = !up_used(u) || up_kind(u) != 0u;   /* with none, not a stop of its own: 0/0 there said nothing) */
         while (i < 11u && ORD[i] != lnp_btype)
             i++;
         for (; n > 0; n--) {
@@ -2648,7 +2650,7 @@ static void lnp_graph_browse(void)                       /* the rows: the kind (
         }
         if (s & 0x8000u) {
             up_name(s & 0x7FFFu, nm);
-            str_cpy(tag, lnp_u_kind(up_crec(s & 0x7FFFu)->kind), sizeof tag);
+            str_cpy(tag, lnp_u_kind(up_kind(s & 0x7FFFu)), sizeof tag);
         } else {
             b = bank_list[s % NBANK];
             str_cpy(nm, ENGINES[BANK[b].e]->presets[bank_pi[b]].name, 13);
@@ -2778,8 +2780,8 @@ UI_SMALL static void lnp_act_cols(uint32_t from)        /* KNOB 4: ACTION; the k
     draw_column(3, lnp_bname(B_SAVE), LNP_SEQ_UI ? "" : t->g == GR_LPED && lnp_plearn ? "PRESS" : lnp_act_name(t), "",
                 VAL(3u), -1, ICON_AUTO);         /* (2.1, UX: the button that does it, as printed: the SMK's PARA) */
 }
-/* GLO > INFO (Jim 2026-12-08): the version, the model, who made it, what it stands on; a line kept for the testers */
-#define LNP_TESTERS ""                                   /* (the testers' names, when there are: one line, 28 letters) */
+/* GLO > INFO (Jim 2026-12-08): the version, the model, who made it, what it stands on; (2.7, Jim
+ * 2026-12-25) BETA: until the release he announces, an update may not keep what older ones saved */
 UI_SMALL static void lnp_graph_info(void)
 {
 #if BOARD_SMK37
@@ -2799,13 +2801,11 @@ UI_SMALL static void lnp_graph_info(void)
     lnp_bl_draw();                                       /* (0.9.1: the battery log, in place of the credits) */
     return;
 #endif
-    for (i = 0; i < 3u; i++) {                           /* (2.0: the credits in lnp_glo_help, a port's INFO too) */
+    for (i = 0; i < 4u; i++) {                           /* (2.0: the credits in lnp_glo_help, a port's INFO too) */
         lnp_gh_t h;
         const char *c = lnp_glo_help(GR_LINFO, i, &h);
         cv_text(h.x, h.y, &FONT_S, c, pal[h.tone]);
     }
-    if (LNP_TESTERS[0])                                  /* (lnp_glo_help's 4th: "TESTERS: ..." in one) */
-        cv_text(cv_text(14, 98, &FONT_S, "TESTERS:", C_DIM) + 8, 98, &FONT_S, LNP_TESTERS, C_GRAY);
 }
 #if BOARD_SMK37
 #include "lnp_smkw.c"                                   /* (0.9) the SMK-37's button names in the hints */
@@ -3829,12 +3829,12 @@ UI_SMALL static int lnp_sarm_is(uint32_t id)            /* armed, and still wher
 {
     return ui.arm == id && lnp_sarm_at == lnp_sarm_ctx();
 }
-UI_SMALL static int lnp_preset_save(void)
+UI_SMALL static int lnp_preset_save_do(int st)          /* st: STAGE, with ENGINE's pads' moves (below) */
 {
     uint32_t t = song.sel, n, k, o, ko = UP_SLOTS;
     char b[28], l[5];
     int mine, rc, lsnd = lnp_cur != LNP_NONE && !lnp_stage && !ui.home && !ui.menu && cur_page()->graph == GR_LSND;
-    if (lnp_cur == LNP_NONE || (!lsnd && !lnp_on_preset_page()) || !lnp_snd_edited(t))
+    if (lnp_cur == LNP_NONE || (!lsnd && !st && !lnp_on_preset_page()) || !lnp_snd_edited(t))
         return 0;
     if (lsnd && (t >= NPART || lnp_pv_osel || (lnp_pv.on && lnp_pv.trk == t) || lnp_tsnd[t % 3u] != lnp_snd_sel))
         return 0;                                        /* (2.3.1, the coordinator: BANK PRESETS, the row marked the
@@ -3904,6 +3904,21 @@ UI_SMALL static int lnp_preset_save(void)
     }
     lnp_say2(b, "BANK SAVED");
     return 1;
+}
+UI_SMALL static int lnp_preset_save(void)
+{
+#if LNP_PADS                                             /* (2.7, UX: what ENGINE's pads moved is heard: stored with the */
+    uint32_t t = song.sel;                               /* preset, on STAGE too; asked or failed: still the pads') */
+    int r;
+    lnp_eg_save(1);
+    r = lnp_preset_save_do(lnp_stage && !lnp_show && lnp_eg_on() && t < NPART);
+    if (r && !lnp_snd_edited(t))
+        lnp_eg_keep();
+    lnp_eg_save(0);
+    return r;
+#else
+    return lnp_preset_save_do(0);
+#endif
 }
 /* (2.3.1, UX guardado-2.3.1 C2) how many banks but skip play USER groove s (their stored parts' drums on it) */
 UI_SMALL static uint32_t lnp_ugr_in(uint32_t s, uint32_t skip)

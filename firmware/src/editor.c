@@ -208,7 +208,7 @@ UI_SMALL static uint32_t ed_eng(const track_t *t) { return is_drum(t) ? NENGINES
  * track was selected (v3: RELOAD and STEP_CHANGED carry the selected track). Pushes
  * go out only into a half-empty SysEx ring, so they never wait. */
 #define ED_PUSH_MAX 4u                                   /* frames per pass */
-#define ED_NV (P_COUNT + G_COUNT + NPX)                  /* (LIVEnPERF 2.6: then the engine's own values, scope 0 ids P_X0..) */
+#define ED_NV (P_COUNT + G_COUNT + NPX + 1u)                  /* (LIVEnPERF 2.6: then the engine's own values, scope 0 ids P_X0..) */
 #define ED_IX(scope, id) ((scope) ? P_COUNT + (id) : (id) < P_COUNT ? (id) : G_COUNT + (id))
 /* v4: the parameters of the tracks that are not selected which TRACK_CHANGED follows (the mixer) */
 static const uint8_t ED_TIDS[3] = {P_LEVEL, P_PAN, P_MUTE};
@@ -735,7 +735,7 @@ UI_SMALL static int ed_backup(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 
 }
 #endif
 
-#if LNP_TEST && !BOARD_SMK37   /* (LIVEnPERF 1.0.1, Jim 2026-12-10: the FM-1's -test fits again: no FM6 patches' or SYN */
+#if LNP_TEST   /* (2.7: the SMK's -test too) */ /* (LIVEnPERF 1.0.1, Jim 2026-12-10: the FM-1's -test fits again: no FM6 patches' or SYN */
 #define LNP_ED_KITS 0          /* kits' commands; tools/hil uses neither, backups keep both; the release has them) */
 #else
 #define LNP_ED_KITS 1
@@ -1024,7 +1024,7 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
             ed_b(0u);                                      /* (LIVEnPERF 1.0: no pattern kept) */
             ed_b(0u);
         }
-        for (i = P_X0; i < P_NALL; i++)                     /* (LIVEnPERF 2.6) the engine's own values, NPX x v14 */
+        for (i = P_X0; i < P_NALL; i++)                     /* (LIVEnPERF 2.6) the engine's own values, NPX x v14, then VINTAGE's */
             ed_v(u ? v[i] : 0);
         break;
     }
@@ -1036,14 +1036,17 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
         rc = (uint32_t)up_parse(a, na, &r, &slot);
         if (!rc) {
             int16_t v[P_NALL];
-            const uint8_t *xa = a + na - 2u * NPX;         /* (2.6) ... and back, after the pattern: a file of before
+            const uint8_t *xa;                             /* (2.6) ... and back, after the pattern: a file of before
                                                             * has none (its sound made this engine's, up_xvals) */
-            uint32_t n0 = 0;
+            uint32_t n0 = 0, xn;
             for (; a[2u + n0]; n0++)
                 ;
-            for (i = 0; i < NPX; i++)
+            xn = (na - (3u + n0 + 2u * P_COUNT + 32u)) / 2u;   /* (NPX, or with VINTAGE; up_parse: not short) */
+            xa = a + 3u + n0 + 2u * P_COUNT + 32u;
+            v[P_VINT] = 0;
+            for (i = 0; i < xn && i < NPX + 1u; i++)
                 v[P_X0 + i] = (int16_t)((int32_t)((xa[2u * i] & 127u) | (xa[2u * i + 1u] & 127u) << 7) - 8192);
-            up_valuesx(&r, na == 3u + n0 + 2u * P_COUNT + 32u + 2u * NPX ? &v[P_X0] : 0, v);   /* each inside its range */
+            up_valuesx(&r, xn == NPX || xn == NPX + 1u ? &v[P_X0] : 0, v);   /* each inside its range */
             for (i = 0; i < P_COUNT; i++)
                 r.p[i] = v[i];
             rc = ed_flash_busy() ? 3u : up_putx(slot, &r, &v[P_X0], UP_KIND_KEEP) ? 2u : 0u;

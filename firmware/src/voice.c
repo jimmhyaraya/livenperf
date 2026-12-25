@@ -286,7 +286,11 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
         for (i = 0; i < np; i++)                         /* oldest held, not the bass */
             if (i != low && (best == np || t->v[i].age < t->v[best].age))
                 best = i;
-    return &t->v[best == np ? 0 : best];
+    best = best == np ? 0 : best;
+    if (t->v[best].stage == 4u && voices_busy() >= NVOICE)
+        voice_room(t, 0);                                /* (LIVEnPERF 2.6, SV26-04: as the same note's above; chords on 2 or 3
+                                                         * parts at once went to 24 voices) */
+    return &t->v[best];
 }
 
 /* glide, in 1/4096 semitone a control tick (pitch_cur . pitch_frac): RATE = GLIDE is the time an octave
@@ -368,11 +372,13 @@ static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int
         if (e == &ENG_ANALOG) {
             v->s[0] = s0;
             v->s[1] = s1;
+#if LNP_CHIP
         } else if (e == &ENG_CHIP) {                    /* (LIVEnPERF 1.1: LOFI, TRIO; DIGITAL retired) */
             v->s[0] = s0;                               /* LOFI: the held sample; TRIO: the filter */
             if (chip_sid(t))
                 v->s[1] = s1;
             v->s[4] = s4;                               /* LOFI: the low-pass; TRIO: the sample waiting for its steps */
+#endif
         } else if (e == &ENG_NOISE) {
             v->s[0] = s0;                               /* the filter and the colour poles (2.5) */
             v->s[1] = s1;
@@ -393,10 +399,12 @@ static void unison_spread(track_t *t, voice_t *v, uint32_t r)
      * phase (ANALOG's osc 2, TRIO's 2 and 3, DIGITAL's and FM6's operators, the subs, SAMPLE's start...) */
     if (e == &ENG_ANALOG)
         analog_spread(t, v, r);
+#if LNP_CHIP
     else if (e == &ENG_LOFI)
         lofi_spread(t, v, r);
     else if (e == &ENG_TRIO)
         trio_spread(t, v, r);
+#endif
     else if (e == &ENG_NOISE)
         noise_spread(t, v, r);
     else if (e == &ENG_FM6)
@@ -857,11 +865,33 @@ static uint32_t lnp_vel_played(const track_t *t, const voice_t *v)
     return pv > 127u ? 127u : pv;
 }
 #endif
+/* VINTAGE (P_VINT, shared/engines/je_vint.h): each voice's own tuning, cutoff and envelope speed. By what the engine makes a
+ * note with: a generator a key (TINE CLAV REED PHYS REZO), a note's name (STRINGS, J-FISA), J-B3's wheels; SAMPLE, SLICE
+ * and CHIP take their pitch in 1/16 semitones; the rest a voice */
+static uint32_t vint_clk[NTRK];                         /* each part's blocks (its drift) */
+#define VINT_IN(e, set) (((set) >> (e)) & 1u)
+static uint32_t vint_how(uint32_t e)
+{
+    return VINT_IN(e, 1u << ENGI_TINE | 1u << ENGI_CLAV | 1u << ENGI_REED | 1u << ENGI_PHYS | 1u << ENGI_CUERPO) ? JE_VINT_KEYS :
+           VINT_IN(e, 1u << ENGI_STRINGS | 1u << ENGI_FISA) ? JE_VINT_NOTES : e == ENGI_DRAWBAR ? JE_VINT_KEYS | JE_VINT_GEARS :
+           VINT_IN(e, 1u << ENGI_SAMPLE | 1u << ENGI_SLICE | 1u << ENGI_CHIP | 1u << ENGI_NOISE) ? JE_VINT_STEP : 0u;
+}
+static __attribute__((noinline)) void vint_voice(const track_t *t, const voice_t *v, int32_t *q, int32_t *cut)
+{
+    uint32_t k = (uint32_t)(t - trk) % NTRK;
+    je_vint(t->p[P_VINT], vint_how(t->engine), k, (uint32_t)(v - t->v), v->note, v->age, vint_clk[k], q, cut);
+}
 /* one control tick (CTL samples) of the amplitude envelope; returns Q15 */
 static int32_t env_tick(track_t *t, voice_t *v)
 {
     const uint32_t *ek = esync_k[(uint32_t)(t - trk) % NTRK];   /* the part's steps (esync_coef) */
+    uint32_t vk[3];
     int32_t sus = sus_g[(uint32_t)(t - trk) % NTRK] << 9;   /* Q24 */
+    if (t->p[P_VINT] && v->stage - 1u < 3u) {           /* (VINTAGE: this voice's own) */
+        uint32_t s = v->stage - 1u;
+        vk[s] = je_vint_env(t->p[P_VINT], (uint32_t)(t - trk), (uint32_t)(v - t->v), ek[s], s ? 65535u : 1u << 24);
+        ek = vk;
+    }
     switch (v->stage) {
     case 1:
         v->env += (int32_t)ek[0];                       /* ATK's step (esync_coef: the table's, or ENV SYNC's) */
@@ -899,6 +929,57 @@ static int32_t env_tick(track_t *t, voice_t *v)
     return v->env >> 9;
 }
 
+#if LNP_PADS
+/* LIVEnPERF 2.7 (QA PE-1): the ENGINE pads (lnp_eg.c) turn a value the whole way at a tap; under sounding voices the
+ * engine gets there over PAD_GL blocks (23 ms), no step in the wave. t->p has the new value at once, for every other
+ * reader: the render alone sees the way (pad_gl_in .. pad_gl_out, the part's own core; pads move one part at a time).
+ * The list is changed with the IRQs off. A value with names goes by PE_DIP, as from a knob */
+#define PAD_GL 32
+#define PAD_GLN 24u
+static struct {
+    uint8_t t, n, eng;
+    struct { uint8_t id, k; int16_t was, now; } m[PAD_GLN];   /* k: blocks left; was: where it came from */
+} pad_gl;
+static int32_t pad_gl_at(int32_t v, uint32_t i) { return v + (pad_gl.m[i].was - v) * pad_gl.m[i].k / PAD_GL; }
+UI_SMALL static void pad_glide(const track_t *t, uint32_t id)   /* t->p[id] is about to change (IRQs off) */
+{
+    uint32_t i;
+    if (pad_gl.t != (uint8_t)(t - trk) || pad_gl.eng != t->engine)
+        pad_gl.t = (uint8_t)(t - trk), pad_gl.eng = t->engine, pad_gl.n = 0;
+    for (i = 0; i < pad_gl.n && pad_gl.m[i].id != id; i++)
+        ;
+    if (i == PAD_GLN)
+        return;
+    pad_gl.m[i].was = (int16_t)(i < pad_gl.n ? pad_gl_at(t->p[id], i) : t->p[id]);
+    pad_gl.m[i].id = (uint8_t)id, pad_gl.m[i].k = PAD_GL;
+    pad_gl.n += i == pad_gl.n;
+}
+static __attribute__((noinline)) void pad_gl_in(track_t *t)
+{
+    uint32_t i;
+    if (t->xf_on || t->engine != pad_gl.eng)             /* (another sound: its own fade) */
+        pad_gl.n = 0;
+    for (i = 0; i < pad_gl.n; i++) {
+        pad_gl.m[i].now = t->p[pad_gl.m[i].id];
+        t->p[pad_gl.m[i].id] = (int16_t)pad_gl_at(pad_gl.m[i].now, i);
+    }
+}
+static __attribute__((noinline)) void pad_gl_out(track_t *t)
+{
+    uint32_t i;
+    for (i = 0; i < pad_gl.n; i++)
+        t->p[pad_gl.m[i].id] = pad_gl.m[i].now;
+    for (i = pad_gl.n; i-- > 0;)
+        if (!--pad_gl.m[i].k)
+            pad_gl.m[i] = pad_gl.m[--pad_gl.n];
+}
+#define PAD_GL_IN(t) do { if (pad_gl.n && pad_gl.t == (uint8_t)((t) - trk)) pad_gl_in(t); } while (0)
+#define PAD_GL_OUT(t) do { if (pad_gl.n && pad_gl.t == (uint8_t)((t) - trk)) pad_gl_out(t); } while (0)
+#else
+#define PAD_GL_IN(t) do { } while (0)
+#define PAD_GL_OUT(t) do { } while (0)
+#endif
+
 /* render one block of a part into out (cleared here); returns the voices rendered */
 static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 {
@@ -922,6 +1003,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     int16_t *pm = pm_last[(uint32_t)(t - trk) % NTRK], pc_new[2];
     uint8_t *dip = &pe_dip[(uint32_t)(t - trk) % NTRK];
     uint32_t held = 0, pmv = 0;
+    PAD_GL_IN(t);                                       /* (LIVEnPERF 2.7) a pad's value on its way */
     for (i = 0; i < n; i++)
         out[i] = 0;
     if (!pe_on[(uint32_t)(t - trk) % NTRK]) {   /* (LIVEnPERF 2.2: the part's first block: as it is) */
@@ -962,6 +1044,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         pmv |= (uint32_t)(t->p[PM_IDS[i]] != pm[i]);
     track_lfo_tick(t);
     esync_coef(t);                                      /* this block's envelope steps for env_tick (ENV SYNC) */
+    vint_clk[(uint32_t)(t - trk) % NTRK]++;
     t->bend_s = (int16_t)(t->bend_s + ((t->bend - t->bend_s) >> 2) + (t->bend > t->bend_s) - (t->bend < t->bend_s));
     bendq = ((int32_t)t->bend_s * clamp(song.g[G_BEND], 1, 12)) >> 1;   /* MIDI pitch bend (2.6): 1/4096 semitone,
                                                                          * gliding (a quarter of the way a block) */
@@ -991,7 +1074,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     for (i = 0; i < NVOICE; i++) {
         voice_t *v = &t->v[i];
         vmod_t m;
-        int32_t env, pitch;
+        int32_t env, pitch, vq = 0, vc = 0;
         if ((v->pend & VP_ON) && !v->active && !fade) {   /* (2.8.3) faded out: the sample's note, from silence */
             uint32_t pf = v->pend;
             v->pend = 0;
@@ -1056,6 +1139,8 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             v->penv = (int16_t)(v->penv - ((v->penv * 590 + 32767) >> 15));
         if (!env && !m.amp0 && v->stage == 2 && !eng_sampled(e))
             continue;                                   /* held at a silent sustain (SUS 0): nothing to render */
+        if (p[P_VINT] && !is_drum(t))
+            vint_voice(t, v, &vq, &vc);
         {   /* the pitch in 1/4096 semitone: glide, LFO, the pitch envelope; the fraction goes into the increment */
             int32_t q = (v->pitch_cur << 8) + v->pitch_frac + (lnp_b3_law(t) ? (lfo * p[P_LD_PIT] * 45) >> 12 : (lfo * p[P_LD_PIT] * 3) >> 7) +   /* (2.6: J-B3) */
                         ((v->penv * p[P_ED_PIT] * 3) >> 7) + bendq;
@@ -1079,6 +1164,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             }
             q += at_q;
 #endif
+            q += vq;                                    /* VINTAGE */
             pitch = (q >> 8) + tune;
             m.pitch16 = clamp(pitch, 0, 2047);
             m.inc = pitch_inc(m.pitch16);
@@ -1101,6 +1187,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 #if LNP_AT
         m.cutoff += at_c;                               /* LIVEnPERF: AFTERTOUCH */
 #endif
+        m.cutoff += vc;                                 /* VINTAGE */
         m.shape = (64 << 8) + ((lfo * p[P_LD_SHP]) >> 7) + ((m.envq15 * p[P_ED_SHP]) >> 7);
 #if LNP_AT
         m.shape += at_s;                                /* LIVEnPERF: AFTERTOUCH */
@@ -1139,5 +1226,6 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         t->xf -= t->xf != 0;                            /* (LIVEnPERF 2.4: 0 while xf_hold) */
     else if (*dip)
         --*dip;
+    PAD_GL_OUT(t);
     return nr;
 }

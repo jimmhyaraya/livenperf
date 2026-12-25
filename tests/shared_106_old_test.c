@@ -68,7 +68,10 @@
 #define JUNO_VCA106 jo_JUNO_VCA106
 #define JUNO_VCA60 jo_JUNO_VCA60
 #define jch_feed jo_jch_feed
-#define jch_pre jo_jch_pre
+#define jch_line jo_jch_line
+#define jch_tap jo_jch_tap
+#define jch_out jo_jch_out
+#define jch_taps jo_jch_taps
 #define jenv_atk jo_jenv_atk
 #define jenv_dr jo_jenv_dr
 #define jlfo_pass jo_jlfo_pass
@@ -78,6 +81,15 @@
 #define juno_cut_mod jo_juno_cut_mod
 #define juno_div24 jo_juno_div24
 #define juno_drain jo_juno_drain
+#define juno_sub_edge jo_juno_sub_edge
+#define juno_edge jo_juno_edge
+#define juno_ba jo_juno_ba
+#define juno_vcf_t jo_juno_vcf_t
+#define juno_vcf jo_juno_vcf
+#define juno_vcf_lo jo_juno_vcf_lo
+#define juno_vcf_hi jo_juno_vcf_hi
+#define juno_hpf jo_juno_hpf
+#define juno_run jo_juno_run
 #define juno_env jo_juno_env
 #define juno_env_step jo_juno_env_step
 #define juno_gq jo_juno_gq
@@ -206,7 +218,7 @@ static const uint32_t REF[NCASE + 2u] = {
     0x367CCF60u, 0x7CF5EB4Eu, 0xE938B954u, 0x7E5D315Cu, 0xD84B8E81u, 0xFE116869u, 0x956ADDD5u, 0x368596A5u,
     0x5385637Eu, 0xAEAB1821u, 0xC544DFF9u, 0x8A049389u, 0x73C80C68u, 0xCCC2F879u, 0xDD3E858Fu, 0x9F9BD15Cu,
     0xA1CB3CD9u, 0x4E5A7675u, 0x43D2B475u, 0xBD651571u, 0x17CA9904u, 0xA7F57A18u, 0xDE1BCD9Fu, 0xD7D8157Fu,
-    0xCE55019Bu, 0x4C4E8954u,
+    0x8387F09Fu, 0x47B1BB96u,
 };
 #endif
 int main(void)

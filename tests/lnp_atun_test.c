@@ -503,7 +503,7 @@ int main(void)
     /* NEW (TYPE USER's first row): an engine filter, NEW of it at once, its EDIT; HOME: the NEW row, SAVE puts it in the
      * first free slot (once); under ALL its screen (KNOB 1 the engine, HOME back) */
     {
-        uint32_t e = 3u, ff = first_free(), ff2, e0, e1, i;
+        uint32_t e = LNP_CHIP ? 3u : 2u, ff = first_free(), ff2, e0, e1, i;   /* (CHIP; 2.7, retired: J-CZ1) */
         hold_edit(1100);
         encs[panel.enc[EN_K2]] += 1;                     /* ALL USER (2.1: FAV last) */
         frames(3);

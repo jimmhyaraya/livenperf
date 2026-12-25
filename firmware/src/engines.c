@@ -56,16 +56,23 @@ static uint32_t uni_turns(uint32_t r, int32_t p16, int32_t d16)
 }
 
 /* (LIVEnPERF 1.1) CHIP (eng_chip.c) plays TRIO in its own EDIT order: TRIO reads its values through chip_trio_p */
+#if LNP_CHIP
 static const int16_t *chip_trio_p(const track_t *t);
 #define TRIO_P(t) chip_trio_p(t)
+#endif
 #include "eng_analog.c"
 #include "eng_phase.c"
+#if LNP_CHIP
 #include "eng_lofi.c"
+#endif
 #include "eng_sample.c"
 #include "eng_formant.c"
+#if LNP_CHIP
 #include "eng_trio.c"
 #include "eng_chip.c"           /* LIVEnPERF 1.1: LOFI + TRIO */
+#endif
 #include "../../shared/engines/je_common.h"   /* (2.6) the engines shared with the J Edition */
+#include "../../shared/engines/je_vint.h"     /* VINTAGE (P_VINT; voice.c) */
 static inline uint32_t cents_inc(int32_t pitch16, int32_t ct, int32_t fine)   /* (Felucca-Engines dsp.c, MIT) */
 {
     int32_t d16 = ct * 16 / 100, rem = ct * 16 - d16 * 100;          /* rem: 1/1600 semitone */
@@ -85,8 +92,12 @@ static inline uint32_t cents_inc(int32_t pitch16, int32_t ct, int32_t fine)   /*
 #include "eng_strings.c"
 #include "eng_tine.c"
 #include "eng_clav.c"
+#if LNP_OPS4
 #include "eng_ops4.c"           /* (LIVEnPERF after 1.2.3) OPS4: SLOOP's DIGITAL, its own number and sounds */
+#endif
+#if LNP_WAVE                    /* (after 2.7: not on the FM-1, core.h) */
 #include "eng_wave.c"           /* (after 1.2.3) WAVE: wavetables and vector, our own tables */
+#endif
 #include "eng_supersaw.c"       /* (after 1.2.3) SUPERSAW: seven saws a voice */
 #include "eng_la.c"             /* (after 1.3, lot B) LA: an attack over a sustain */
 #include "eng_reed.c"           /* (after 1.3) REED: accordion, bandoneon, harmonica */
@@ -185,6 +196,16 @@ static const engine_t ENG_RETIRED = {
      {"-", F_INT, 0, 0, 0, 0, 0}, {"-", F_INT, 0, 0, 0, 0, 0}, {"-", F_INT, 0, 0, 0, 0, 0}, {"-", F_INT, 0, 0, 0, 0, 0}},
     RETIRED_PRESET, 1, -1, retired_note_on, retired_render, 0x8410, {P_LEVEL, P_LEVEL, P_LEVEL, P_LEVEL},
 };   /* (one empty preset: a part on it until lnp_retired never divides by 0 presets) */
+#if !LNP_OPS4                     /* (2.7: OPS4 retired; its place stays) */
+#define ENG_OPS4 ENG_RETIRED
+#endif
+#if !LNP_WAVE                     /* (after 2.7: WAVE off the FM-1; its place stays) */
+#define ENG_WAVE ENG_RETIRED
+#endif
+#if !LNP_CHIP                     /* (2.7: CHIP and its TRIO retired; their places stay) */
+#define ENG_CHIP ENG_RETIRED
+#define ENG_TRIO ENG_RETIRED
+#endif
 static const engine_t *const ENGINES[NENGINES] = {&ENG_ANALOG, &ENG_RETIRED, &ENG_PHASE, &ENG_CHIP, &ENG_SAMPLE,
                                                     &ENG_FORMANT, &ENG_TRIO, &ENG_DRAWBAR,   /* 7: ENGI_DRAWBAR (eng_drawbar.c) */
                                                     &ENG_RETIRED,
@@ -231,16 +252,40 @@ _Static_assert(ENGI_DIGITAL == 1u && ENGI_CHIP == 3u && ENGI_SAMPLE == 4u && ENG
 static uint32_t eng_live(uint32_t e)
 {
     e %= NENGINES;
+    if (!LNP_CHIP && (e == ENGI_CHIP || e == ENGI_TRIO))   /* (2.7: CHIP's go to ANALOG, the nearest) */
+        return 0u;
+    if (!LNP_OPS4 && e == ENGI_OPS4)                     /* (2.7: OPS4's to J-DX7) */
+        return ENGI_FM6;
+    if (!LNP_WAVE && e == ENGI_WAVE)                     /* (after 2.7, the FM-1: WAVE's to J-CZ1, the other digital one) */
+        return 2u;
     return e == ENGI_DIGITAL ? ENGI_FM6 : e == ENGI_TRIO ? ENGI_CHIP : e == ENGI_GRAIN ? ENGI_SAMPLE :
            ENG_LACK(e) ? ENGI_PHYS : e;   /* (REZO's number, never published) */
 }
 
+/* a USER sound of a retired engine: the preset of eng_live's it becomes: its first; (2.7) CHIP's: ANALOG's INIT, a
+ * plain saw (its first is a kick's bass) */
+#if LNP_CHIP
+#define LNP_LIVE_P(e) 0u
+#else
+#define LNP_LIVE_P(e) ((e) == ENGI_CHIP || (e) == ENGI_TRIO ? (uint32_t)(sizeof ANALOG_PRESETS / sizeof ANALOG_PRESETS[0]) - 1u : \
+                       !LNP_WAVE && (e) == ENGI_WAVE ? 10u /* J-CZ1's INIT (tests/lnp_nochip_test.c) */ : 0u)
+#endif
 /* (2.6, UX, Jim 2026-12-23) the engines in the order the player meets them: ENGINE of ALL PRESETS, NEW PRESET, VELO, and
  * each kind's rows: the classic synths, the keys, the digital ones, the rest. The numbers stay (stored) */
 static const uint8_t ENG_ORDER[] = {
     ENGI_LADDER, ENGI_POLYMOD, ENGI_OBX, ENGI_JU8, ENGI_DCO, ENGI_BLADE, ENGI_DRAWBAR, ENGI_FISA, ENGI_FM6, 2u /* PHASE */,
-    0u /* ANALOG */, ENGI_SUPERSAW, ENGI_ACID, ENGI_STRINGS, ENGI_TINE, ENGI_CLAV, ENGI_REED, ENGI_OPS4, ENGI_WAVE, ENGI_LA,
-    ENGI_CHIP, ENGI_PHYS, 5u /* VOICE */, ENGI_SAMPLE, ENGI_SLICE, ENGI_NOISE, ENGI_CUERPO};
+    0u /* ANALOG */, ENGI_SUPERSAW, ENGI_ACID, ENGI_STRINGS, ENGI_TINE, ENGI_CLAV, ENGI_REED,
+#if LNP_OPS4
+    ENGI_OPS4,
+#endif
+#if LNP_WAVE
+    ENGI_WAVE,
+#endif
+    ENGI_LA,
+#if LNP_CHIP
+    ENGI_CHIP,
+#endif
+    ENGI_PHYS, 5u /* VOICE */, ENGI_SAMPLE, ENGI_SLICE, ENGI_NOISE, ENGI_CUERPO};
 #define NORDER ((uint32_t)(sizeof ENG_ORDER / sizeof ENG_ORDER[0]))
 static uint32_t eng_ord(uint32_t e)                 /* its place there (a retired one: past the end) */
 {
@@ -265,7 +310,8 @@ static uint32_t eng_ord_next(int32_t i, int32_t d)
 static const param_desc_t *eng_x(const engine_t *e, uint32_t i)
 {
     static const param_desc_t NONE = {"-", F_INT, 0, 0, 0, 0, 0};
-    return i < e->xn && e->xedit[i].label ? &e->xedit[i] : &NONE;
+    static const param_desc_t VINT = {"VINTAGE", F_INT, 0, JE_VINT_MAX, 0, 0, 0};
+    return i == P_VINT - P_X0 ? &VINT : i < e->xn && e->xedit[i].label ? &e->xedit[i] : &NONE;   /* (P_VINT: any engine's) */
 }
 /* (2.6) preset pi of engine e: its own values P_X0.. -> v[P_X0..] (0 for an engine with none) */
 static void preset_x(int16_t *v, uint32_t e, uint32_t pi)
@@ -274,6 +320,7 @@ static void preset_x(int16_t *v, uint32_t e, uint32_t pi)
     uint32_t i;
     for (i = 0; i < NPX; i++)
         v[P_X0 + i] = (int16_t)(en->xpre && pi < en->npresets && i < en->xn ? en->xpre[pi * en->xn + i] : eng_x(en, i)->def);
+    v[P_VINT] = 0;                                      /* (no factory sound has it) */
 }
 static int16_t preset_trim(uint32_t e, uint32_t pi)
 {

@@ -21,6 +21,17 @@
  *   MINI_WAS(t, id)   (optional) the value's in the last block: OSC2 and OSC3 go from it to this block's in 4 steps
  *   MINI_LAW   (JE_OLD_LAW only) 0: the law of before 0.6.4, ladder_render; its O3, TRK 0 are "as before", FATK FDEC FSUS
  *              0 0 127 the volume's ADSR
+ *   MINI_V2(p)  (optional) true for a sound with the panel of the original, value by value (0.7, JJ). Then, and only then:
+ *     MINI_S1 MINI_S2 MINI_S3  an oscillator's WAVEFORM + 7 x its RANGE. WAVEFORM: 0 triangle, 1 the triangle and the saw
+ *              together (oscillator 3: the saw downwards), 2 saw, 3 square, 4 the wide pulse (28.6 %), 5 the narrow one
+ *              (14.3 %), 6 the pulse PW and the track's SHP move (what a sound of before had). RANGE: 0 LO, 1 32', 2 16',
+ *              3 8', 4 4', 5 2' (MINI_ROFF). They take the place of WAV1, WAV2 and O3, which are not read
+ *     MINI_F2 MINI_F3  oscillator 2's and 3's FREQUENCY, 1/8 semitone from 64 (+-7 semitones at 8 and 120)
+ *     MINI_L1  oscillator 1's VOLUME, 0..127 (127: as high as it ever was)
+ *     MINI_NL  the NOISE's VOLUME, 0..127
+ *     MINI_SW  the mixer's switches and the modulation's: bit 0 OSC 1, 1 OSC 2, 2 OSC 3, 3 NOISE on; 4 the noise PINK (off:
+ *              WHITE); 5 OSCILLATOR MODULATION, 6 FILTER MODULATION (the host's: it adds them to the pitch and to m->cutoff)
+ *     MINI_SW2 bit 0 OSC. 3 CONTROL: it follows the keyboard (off: it stays at middle C's pitch, a modulator)
  * State: v->s[0..3] the stages, Q22 (Q15 in the old law); s[4] the last EMPH; s[5] CUT's glide; s[6] the contour, Q24, and
  * its flags; s[7] the last cutoff + 1, 0: none yet. */
 #ifndef MINI_ACCENT              /* the J Edition's: a line from velocity 100 to 127, up to 24 steps */
@@ -41,6 +52,14 @@
 #define MINI_NEW(p) 1
 #endif
 static const int8_t MINI_IV3[4] = {-12, 0, 7, 12};
+#ifdef MINI_V2
+static const int16_t MINI_ROFF[6] = {-960, -384, -192, 0, 192, 384};   /* RANGE, 1/16 semitone from 8' (LO: 5 octaves under) */
+#define MINI_WV(s) ((uint32_t)(s) % 7u)
+#define MINI_RG(s) (MINI_ROFF[((uint32_t)(s) / 7u) % 6u])
+#define MINI_PW_WIDE (38 << 8)
+#define MINI_PW_NARROW (63 << 8)
+#define MINI_PINK_G 284           /* the pink noise's three filters back to the white's level, / 256 */
+#endif
 static const char *const N_LADDER_WAVE[] = {"SAW", "TRI", "SQR", "PLS"};
 static const char *const N_LADDER_WAV2[] = {"SAW", "TRI", "SQR", "PLS", "SAW+7", "TRI+7", "SQR+7", "PLS+7",
                                             "SAW+12", "TRI+12", "SQR+12", "PLS+12", "SAW-12", "TRI-12", "SQR-12", "PLS-12",
@@ -148,6 +167,15 @@ static void mini_note_on(track_t *t, voice_t *v)
                 v->ph[0] += W0[(uint32_t)t->p[MINI_WAV1] & 3u];
                 v->ph[1] += W0[w2];
                 v->ph[2] += W0[MINI_O3_V(t->p) > 0 ? (uint32_t)(MINI_O3_V(t->p) - 1) & 3u : w2];
+#ifdef MINI_V2
+                if (MINI_V2(t->p)) {                  /* (the same, by the original's waves: the three back, then theirs) */
+                    const uint32_t V0[7] = {0xC0000000u, 0, 0, 0, 0u - (uint32_t)(MINI_PW_WIDE * 47544),
+                                            0u - (uint32_t)(MINI_PW_NARROW * 47544), W0[3]};
+                    v->ph[0] += V0[MINI_WV(t->p[MINI_S1])] - W0[(uint32_t)t->p[MINI_WAV1] & 3u];
+                    v->ph[1] += V0[MINI_WV(t->p[MINI_S2])] - W0[w2];
+                    v->ph[2] += V0[MINI_WV(t->p[MINI_S3])] - W0[MINI_O3_V(t->p) > 0 ? (uint32_t)(MINI_O3_V(t->p) - 1) & 3u : w2];
+                }
+#endif
             }
         }
     }
@@ -226,6 +254,60 @@ static void mini_part(int32_t *b, uint32_t n, uint32_t w, uint32_t ph, uint32_t 
             mini_wave(b, n, w, ph, inc, pw, lv);
     }
 }
+#ifdef MINI_V2
+/* one of the original's six waves (MINI_S1 ..) at its level, l0 -> l1; three: oscillator 3, whose second wave is the saw
+ * downwards; pw: the pulse PW moves, wave 6's */
+static void mini_part2(int32_t *b, uint32_t n, uint32_t w, uint32_t ph, uint32_t inc, uint32_t pw, int32_t l0, int32_t l1, int three)
+{
+    switch (w) {
+    case 0: mini_part(b, n, 1u, ph, inc, pw, l0, l1); break;
+    case 1:
+        if (three) {
+            mini_part(b, n, 0u, ph, inc, pw, -l0, -l1);
+        } else {
+            mini_part(b, n, 1u, ph + 0xC0000000u, inc, pw, l0 >> 1, l1 >> 1);   /* (the two fundamentals together) */
+            mini_part(b, n, 0u, ph, inc, pw, l0 >> 1, l1 >> 1);
+        }
+        break;
+    case 2: mini_part(b, n, 0u, ph, inc, pw, l0, l1); break;
+    case 3: mini_part(b, n, 2u, ph, inc, pw, l0, l1); break;
+    case 4: mini_part(b, n, 3u, ph, inc, 0x80000000u + (uint32_t)(MINI_PW_WIDE * 95088), l0, l1); break;
+    case 5: mini_part(b, n, 3u, ph, inc, 0x80000000u + (uint32_t)(MINI_PW_NARROW * 95088), l0, l1); break;
+    default: mini_part(b, n, 3u, ph, inc, pw, l0, l1); break;
+    }
+}
+/* the mixer's noise onto b, as high as an oscillator at lv 32768: white, or pink (three one-pole filters summed, near -3 dB an
+ * octave, 2 to 3.5, from 40 Hz up; as loud as the white). One generator for all the voices */
+static void mini_noise(int32_t *b, uint32_t n, int32_t lv, int pink)
+{
+    static uint32_t r = 22222u;
+    static int32_t k0, k1, k2;
+    uint32_t i;
+    for (i = 0; i < n; i++) {
+        int32_t w;
+        r = r * 1664525u + 1013904223u;
+        w = ((int32_t)(r >> 16) - 32768) >> 1;
+        if (pink) {
+            k0 += mulq16(w * 6 - k0, 154u);
+            k1 += mulq16(w * 3 - k1, 2425u);
+            k2 += mulq16(w - k2, 28180u);
+            w = (k0 + k1 + k2) * MINI_PINK_G >> 8;
+        }
+        b[i] += mulq15(w, lv);
+    }
+}
+#endif
+/* mini_render's four stages for a sample x of theirs, then the volume; out */
+#define MINI_MUL(a, k) ((int32_t)(((int64_t)(a) * (int32_t)(k)) >> 16))   /* (CPU) mulq16 as one product */
+#define MINI_POLE(st) (vv = MINI_MUL(x - st, g), x = vv + st, st = x + vv)
+#define MINI_STAGES() do { \
+        MINI_POLE(s1); \
+        MINI_POLE(s2); \
+        MINI_POLE(s3); \
+        MINI_POLE(s4); \
+        out[i] += mulq15(mulq15(x >> 7, amp0 + ((ax + ((ax >> 31) & (CTL - 1))) >> CTL_LOG2)), VOICE_FS) << 1; \
+        ax += da; \
+    } while (0)
 /* a voice's block. The filter: four one-pole stages (TPT), signals Q22, EMPH's feedback solved with no delay
  * (u = (x - k S) / (1 + k G^4), S the output the states alone give), then the input pair's saturation, tanh. The cutoff
  * moves in steps of 8 samples while it moves (a contour of 8 octaves in 10 ms). The block's values, worked out together
@@ -274,14 +356,44 @@ static void mini_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
         inc2 = inc1;
     for (i = 0; i < n; i++)
         mix[i] = 0;
-    mini_wave(mix, n, w1, ph0, inc1, pw, 32768);
-    mini_part(mix, n, w2, ph1, inc2, pw, l20, l2);
-    mini_part(mix, n, w3, ph2, inc3, pw, l30, l3);
+#ifdef MINI_V2
+    if (MINI_V2(p)) {                                 /* the original's panel: each oscillator its wave, its range, its switch */
+        int32_t sw = p[MINI_SW], o1 = MINI_RG(p[MINI_S1]), o2 = MINI_RG(p[MINI_S2]) + (p[MINI_F2] - 64) * 2;
+        int32_t o3 = MINI_RG(p[MINI_S3]) + (p[MINI_F3] - 64) * 2, l1 = p[MINI_L1] >= 127 ? 32768 : p[MINI_L1] * 258;
+        if (o1) {
+            inc1 = pitch_inc((uint32_t)clamp(m->pitch16 + o1, 0, 2047));
+            inc1 += (uint32_t)((int32_t)(inc1 >> 12) * m->fine);
+        }
+        inc2 = pitch_inc((uint32_t)clamp(m->pitch16 + d16 + o2, 0, 2047));
+        inc2 += (uint32_t)((int32_t)(inc2 >> 12) * (rem * 2367 / 16000));
+        inc3 = cents_inc((p[MINI_SW2] & 1 ? m->pitch16 : 60 * 16) + o3, -(det >> 1), 0);
+        if (m->fine) {
+            inc2 += (uint32_t)((int32_t)(inc2 >> 12) * m->fine);
+            if (p[MINI_SW2] & 1)
+                inc3 += (uint32_t)((int32_t)(inc3 >> 12) * m->fine);
+        }
+        if (!det && o2 == o1)
+            inc2 = inc1;
+        if (sw & 1)
+            mini_part2(mix, n, MINI_WV(p[MINI_S1]), ph0, inc1, pw, l1, l1, 0);
+        if (sw & 2)
+            mini_part2(mix, n, MINI_WV(p[MINI_S2]), ph1, inc2, pw, l20, l2, 0);
+        if (sw & 4)
+            mini_part2(mix, n, MINI_WV(p[MINI_S3]), ph2, inc3, pw, l30, l3, 1);
+        if ((sw & 8) && p[MINI_NL])
+            mini_noise(mix, n, p[MINI_NL] * 258, sw & 16);
+    } else
+#endif
+    {
+        mini_wave(mix, n, w1, ph0, inc1, pw, 32768);
+        mini_part(mix, n, w2, ph1, inc2, pw, l20, l2);
+        mini_part(mix, n, w3, ph2, inc3, pw, l30, l3);
+    }
     s1 = v->s[0], s2 = v->s[1], s3 = v->s[2], s4 = v->s[3];
     i = 0;
     for (sb = 0; sb < nsb; sb++) {
         int32_t c = c0 + (c1 - c0) * (int32_t)(sb + 1u) / (int32_t)nsb, ci = c >> 8;
-        uint32_t end = n * (sb + 1u) / nsb, g = MINI_G[ci], g2, a1;
+        uint32_t end = n * (sb + 1u) / nsb, g = MINI_G[ci = clamp(ci, 0, 127)], g2, a1;   /* (the Auditor, 2.7 A4: a voice that began in another engine read 42 bytes before the table for a block) */
         int32_t kq = k0 + (k - k0) * (int32_t)(sb + 1u) / (int32_t)nsb;
         if (ci < 127)
             g += ((MINI_G[ci + 1] - g) * (uint32_t)(c & 255)) >> 8;
@@ -289,25 +401,18 @@ static void mini_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
         a1 = 0xFFFFFFFFu / (65536u + (((uint32_t)kq * ((g2 * g2) >> 16)) >> 13));
         if (a1 > 65535u)
             a1 = 65535u;
+        if (!kq)                                                       /* LIVEnPERF (CPU): EMPH at 0, no feedback: S not worked out */
+            for (; i < end; i++) {
+                int32_t x = softclip((mix[i] * drv) >> 12), vv;
+                x = softclip(MINI_MUL(x * 8, a1) >> 3) * 128;
+                MINI_STAGES();
+            }
         for (; i < end; i++) {
             int32_t s = softclip((mix[i] * drv) >> 12), x, vv;               /* the mixer, driven */
-            x = s4 + mulq16(s3 + mulq16(s2 + mulq16(s1, g), g), g);
-            x -= mulq16(x, g);                                               /* S */
-            x = softclip(mulq16(s * 8 - (mulq16(x, (uint32_t)kq) >> 1), a1) >> 3) * 128;
-            vv = mulq16(x - s1, g);
-            x = vv + s1;
-            s1 = x + vv;
-            vv = mulq16(x - s2, g);
-            x = vv + s2;
-            s2 = x + vv;
-            vv = mulq16(x - s3, g);
-            x = vv + s3;
-            s3 = x + vv;
-            vv = mulq16(x - s4, g);
-            x = vv + s4;
-            s4 = x + vv;
-            out[i] += mulq15(mulq15(x >> 7, amp0 + ((ax + ((ax >> 31) & (CTL - 1))) >> CTL_LOG2)), VOICE_FS) << 1;
-            ax += da;
+            x = s4 + MINI_MUL(s3 + MINI_MUL(s2 + MINI_MUL(s1, g), g), g);
+            x -= MINI_MUL(x, g);                                               /* S */
+            x = softclip(MINI_MUL(s * 8 - (MINI_MUL(x, (uint32_t)kq) >> 1), a1) >> 3) * 128;
+            MINI_STAGES();
         }
     }
     v->ph[0] = ph0 + inc1 * n;
