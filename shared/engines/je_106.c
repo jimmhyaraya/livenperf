@@ -245,7 +245,13 @@ static inline int64_t juno_div24(uint32_t n, uint32_t d)
                                  (y) = vv_ + (st); (st) = (y) + vv_; } while (0)
 
 /* osc_saw, its band-limited edge asked for only there (one comparison, not two) */
-#define JSAW(ph, inc) ((ph) + (inc) > 2u * (inc) ? (int32_t)((ph) >> 16) - 32768 : osc_saw(ph, inc))
+#define JSAW(ph, inc) ((ph) + (inc) > 2u * (inc) ? (int32_t)((ph) >> 16) - 32768 : juno_edge(ph, inc))
+/* (out of line: a few samples a cycle, and their divisions would push the loops out of the registers and the cache) */
+static __attribute__((noinline)) int32_t juno_edge(uint32_t ph, uint32_t inc) { return osc_saw(ph, inc); }
+static __attribute__((noinline)) int32_t juno_sub_edge(uint32_t ph, uint32_t inc)
+{
+    return (juno_edge(ph, inc) - juno_edge(ph + 0x80000000u, inc)) >> 1;
+}
 
 /* the filter's levels: the KR-106's units (an oscillator's saw peaks at 0.6) in Q18 (the states' resolution: at a
  * low cutoff a one-pole's rounding noise grows as 1 / sqrt(g); Q15 left the passband ~50 dB over it) */
@@ -296,6 +302,7 @@ static void juno_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     /* the noise source's own low-pass, 4.8 kHz (330K, 100 pF: service manual, p. 13) */
     int32_t *nfp = &((juno_part_t *)JUNO_MEM(t))->nf[(uint32_t)(v - t->v) % NVOICE], nf = *nfp, nk = fx2 ? 16286 : 32768;
     int on_saw = wave == 0u || wave == 2u, on_pls = wave == 1u || wave == 2u;
+    int32_t x[CTL];
 
     /* the block's coefficients, as the KR-106's UpdateCoeffs: g = tan(pi fc / FS) x the peak-pull compensation */
     cut = clamp(cut, -20480, (127 << 8) - 1);
@@ -336,61 +343,74 @@ static void juno_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
         nl = (int32_t)(687080u / (262u + (uint32_t)(e > 0x3FFFFFFF ? 0x3FFFFFFF : e)));   /* 0.01 x 262 / (262 + e) */
     }
 
-    for (i = 0; i < n; i++) {
-        int32_t x = 0, S, d, o, u, y0, y1, y2, y3, y;
-        uint32_t dth;
-        if (on_saw || on_pls) {
+    /* the sample loops: one job each over the block (x[]), so that each keeps what it uses in registers, and a job with nothing to do
+     * is not run: the DCO, SUB, NOISE, the filter, the HPF, the VCA */
+    if (on_pls) {
+        int32_t sm = on_saw ? -1 : 0;
+        for (i = 0; i < n; i++, ph0 += inc) {              /* (osc_pulse, its first saw this one) */
             int32_t a = JSAW(ph0, inc);
-            if (on_saw)
-                x = a;
-            if (on_pls)                                    /* (osc_pulse, its first saw this one) */
-                x += (((a - JSAW(ph0 + pw, inc)) >> 1) * 53084) >> 15;   /* +3.4 dB over the saw, as the 106 */
+            x[i] = (a & sm) + ((((a - JSAW(ph0 + pw, inc)) >> 1) * 53084) >> 15);   /* +3.4 dB over the saw, as the 106 */
         }
-        if (sub)
-            x += ((ph1 + inc2) & 0x7FFFFFFFu) > inc ? (ph1 >> 31 ? 2 * sub : -2 * sub)   /* (away from its edges: flat) */
-                                                    : (osc_pulse(ph1, inc2, 0x80000000u) * sub) >> 13;
-        {
-            uint32_t r = noise32(&nst);
-            dth = r;
-            if (nz) {
-                nf += (((int32_t)(r >> 17) - 16384 - nf) * nk) >> 15;
-                x += (nf * nz) >> 13;
-            }
+    } else if (on_saw) {
+        for (i = 0; i < n; i++, ph0 += inc)
+            x[i] = JSAW(ph0, inc);
+    } else {
+        for (i = 0; i < n; i++)
+            x[i] = 0;
+        ph0 += inc * n;
+    }
+    if (sub) {
+        for (i = 0; i < n; i++, ph1 += inc2)
+            x[i] += ((ph1 + inc2) & 0x7FFFFFFFu) > inc ? (ph1 >> 31 ? 2 * sub : -2 * sub)   /* (away from its edges: flat) */
+                                                       : (juno_sub_edge(ph1, inc2) * sub) >> 13;
+    } else
+        ph1 += inc2 * n;
+    if (nz) {
+        int32_t r = nst;                                   /* (the filter's dither below: the same draws) */
+        for (i = 0; i < n; i++) {
+            nf += (((int32_t)(noise32(&r) >> 17) - 16384 - nf) * nk) >> 15;
+            x[i] += (nf * nz) >> 13;
         }
-        ph0 += inc;
-        ph1 += inc2;
-        x = (x * JKR_IN) >> 10;   /* the KR's units, Q18 (|x| < 270000: fits) */
-        x += (((int32_t)(dth >> 16) - 32768) * nl) >> 15;   /* the filter's noise (nl) */
+    }
+    for (i = 0; i < n; i++) {
+        int32_t S, d, o, u, y0, y1, y2, y3, xi = (x[i] * JKR_IN) >> 10;   /* the KR's units, Q18 (|x| < 270000: fits) */
+        uint32_t dth = noise32(&nst);
+        xi += (((int32_t)(dth >> 16) - 32768) * nl) >> 15;   /* the filter's noise (nl) */
         /* the cascade's output with no input (the zero-delay predictor), with the last stage's (1 - g1) */
         S = s1 + JHI(s0, g1h);
         S = s2 + JHI(S, g1h);
         S = s3 + JHI(S, g1h);
         S = JHI(S, gmh);
         /* the BA662: the input (at +IN) and the filter's output (at -IN) share the differential pair, its tanh */
-        d = clamp((((x >> 3) * JKR_RATIO) >> 12) - S, -960000, 960000);
-        o = (softclip(((d >> 3) * kfb) >> 12) * ikfb) >> 9;   /* (the tanh in Q15, its output back in Q18) */
+        xi >>= 3;
+        d = clamp(((xi * JKR_RATIO) >> 12) - S, -960000, 960000);
+        o = (softclip(((d >> 3) * kfb) >> 12) * ikfb) >> 12;   /* (the tanh in Q15, its output back in Q18, >> 3) */
         /* the filter's input node: the direct path plus the resonance's OTA current, solved with no delay */
-        u = (((x >> 3) * JKR_DIRECT) >> 12) + ((k * (o >> 3)) >> 9);
+        u = ((xi * JKR_DIRECT) >> 12) + ((k * o) >> 9);
         u = JHI(u, invh);
         JSTAGE(u, s0, y0, dth << 8);
         JSTAGE(y0, s1, y1, dth << 6);
         JSTAGE(y1, s2, y2, dth << 4);
         JSTAGE(y2, s3, y3, dth);
-        y = ((y3 >> 3) * (JKR_OUT >> 2)) >> 10;        /* Q18 to our units (>> 3, >> 2 first: fits) */
-        if (ha) {                                      /* the 106's HPF */
+        x[i] = ((y3 >> 3) * (JKR_OUT >> 2)) >> 10;     /* Q18 to our units (>> 3, >> 2 first: fits) */
+    }
+    if (ha)                                            /* the 106's HPF */
+        for (i = 0; i < n; i++) {
             /* (the step's remainder kept: a rounded one-pole this slow stopped moving under |y - hl| < 119, a dead
              * zone: grit on quiet notes, an offset after them). YEI-A-10: the products in unsigned, wrapping as the
              * int32 ones did (same output), defined */
-            int32_t e = (int32_t)((uint32_t)(y - hl) * (uint32_t)ha + (uint32_t)he);
+            int32_t y = x[i], e = (int32_t)((uint32_t)(y - hl) * (uint32_t)ha + (uint32_t)he);
             hl += e >> 15;
             he = e & 32767;
             hq += hd;                                  /* (n = 32) */
             if (hq > 0 && fx2)                         /* 0: the summer's direct path too, + 1.4 dB (service manual) */
                 y += (int32_t)(((int64_t)y * (hq * 3)) >> 20);
-            y += (int32_t)((uint32_t)hl * (uint32_t)(hq >> 5)) >> 10;   /* 0: + 1.88 x the bass (+9 dB); 2, 3: - it */
+            x[i] = y + ((int32_t)((uint32_t)hl * (uint32_t)(hq >> 5)) >> 10);   /* 0: + 1.88 x the bass (+9 dB); 2, 3: - it */
         }
-        y = clamp(y, -65535, 65535);
-        out[i] += voice_amp(y, m, i) * 2;          /* (YEI-A-10: not a shift of a negative) */
+    {   /* the VCA: amp_at's ramp by its step, not a multiply a sample (the bias: its rounding toward amp0) */
+        int32_t da = m->amp1 - m->amp0, am = m->amp0 * CTL + (da < 0 ? CTL - 1 : 0);
+        for (i = 0; i < n; i++, am += da)
+            out[i] += mulq15(mulq15(clamp(x[i], -65535, 65535), am >> CTL_LOG2), VOICE_FS) * 2;
     }
     v->ph[0] = ph0;
     v->ph[1] = ph1;
