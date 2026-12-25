@@ -1,0 +1,12 @@
+# QA 2.0 DATOS: fallas conocidas (run_datos.sh no falla por ellas). Un ID por línea, al inicio; el resto es comentario.
+# Medidas el 17-dic-2026 sobre claude/v20-sounds 44b6ac3 (2.0) y sobre v1.4.4 (base). Ver README-datos.txt.
+# -- 2.0 (firmware de esta rama)
+# (ninguna) 17-dic-2026 sobre 6bcb7b6: V5_SAVE_NODRUMS_DEFAULT (QF-45), V5_DR_NONE_LEFTOVER (QF-46),
+#   CK_FLASH_ENGINE_GONE_PLAYS (QF-47) y CK_FLASH_BAD_SAVED_RESTORES (QF-48) ya dan OK (d957585, 74784b0): quitadas, obligatorias.
+# -- solo la base 1.4.4 (today_144: así era 1.4.x; en 2.0 con canciones v5 ya no ocurre)
+DR_HISTORY_STAGE        1.4.4: canción SIN batería: el carril DR queda con kit, nivel, pan, REV, DLY de la canción anterior
+DR_HISTORY_STAGE_PLAY   1.4.4: (lo mismo con CUE al STOP)
+DR_HISTORY_SHOW         1.4.4: (lo mismo en SHOW con lnp_go)
+DR_HISTORY_SHOW_PC      1.4.4: (lo mismo en SHOW con Program Change)
+DR_NONE_LEFTOVER        1.4.4: = V5_DR_NONE_LEFTOVER
+DR_MUTE_SAVED           1.4.4: batería silenciada y SAVE: vuelve sonando (en 2.0 arreglado: V5_DR_MUTE_SAVED OK, dp[P_MUTE])
