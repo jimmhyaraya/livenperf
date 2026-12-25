@@ -89,6 +89,12 @@ static void smk_grid(void)
  * jumps. */
 static void smk_faders(void)
 {
+#if YEI
+    static uint32_t fad_ms;
+    if (fad_ms && fm1_ms - fad_ms > fad_gap)
+        fad_gap = fm1_ms - fad_ms;
+    fad_ms = fm1_ms;
+#endif
     static uint8_t last[4] = {0xFF, 0xFF, 0xFF, 0xFF};
     uint32_t i;
     if (smk_fbank_new) {                                  /* a new bank: wait for each fader to move */
@@ -113,6 +119,13 @@ static void smk_faders(void)
         }
         if (v == last[i])
             continue;
+#if YEI
+        {
+            uint32_t j = v > last[i] ? v - last[i] : last[i] - v;
+            if (j > fad_jump)
+                fad_jump = j;
+        }
+#endif
         last[i] = (uint8_t)v;
 #if FELUCCA_JUNO
         if (smk_fbank == 0)                               /* Yei: the ENV bank, the selected track's ADSR */
@@ -124,7 +137,10 @@ static void smk_faders(void)
              smk_fbank == 3 ? &trk[i].p[P_DLY] : &trk[i].p[P_LEVEL];
         *pv = (int16_t)(smk_fbank == 1 ? (int32_t)v - 64 : (int32_t)v);   /* (PAN -64..63) */
 #endif
+#if !YEI                                                  /* (JJ: the faders felt late. The Yei's screen compares what it shows: a
+                                                           * forced one was all of it, 240 x 240, at every step of a fader) */
         ui.force = 1;
+#endif
     }
 }
 
@@ -495,6 +511,9 @@ static void fm1_main(void)
             ui_input();
 #if BOARD_SMK37
             smk_wheels();                       /* (bends follow the wheel, not the screen) */
+#if YEI
+            smk_faders();                       /* (.. and the faders: the sound does not wait for the next frame) */
+#endif
             smk_grid();
 #endif
 #if FELUCCA_OTA

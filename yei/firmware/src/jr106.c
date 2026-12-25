@@ -2606,6 +2606,20 @@ static void jr_dial_draw(int32_t cx, int32_t cy, int32_t r, int32_t v, uint16_t 
 /* the knob page as eight round knobs, four over four (154 rows): a section's name at 4 and its line at 14, the circle's
  * centre at 41 (radius 22) with the value inside, the knob's name at 62; the lower row 77 below. The knob moved last:
  * its disc in the synth's colour, the value black. A section that goes on in the lower row: its name again there */
+/* (UX) a knob whose number with its unit would not go in the circle in the others' letters shows it with none, at every
+ * value: semitones ("-12st"), the filter's KEYBOARD ("20 %") and the arpeggio's PROB (50, 100) */
+static void jr_nounit(uint32_t par, char *v)
+{
+    uint32_t e = str_len(v);
+    if (e < 2u || !((v[0] >= '0' && v[0] <= '9') || v[0] == '-' || v[0] == '+'))
+        return;
+    if (par == P_APROB || (v[e - 2u] == 's' && v[e - 1u] == 't') || (v[e - 2u] == ' ' && v[e - 1u] == '%'))
+        while (e > 1u && !(v[e - 1u] >= '0' && v[e - 1u] <= '9'))
+            v[--e] = 0;
+}
+#if !JR_HOST
+static void smk_faders(void);           /* (main.c) */
+#endif
 static uint8_t jr_dmask = 0xFF;        /* the knobs jr_center_dials draws: all, or one cell alone (jr_draw_center) */
 static int32_t jr_dx;                  /* and that cell's left edge (the canvas is the cell) */
 static void jr_center_dials(const yei_panel_t *pn)
@@ -2637,6 +2651,7 @@ static void jr_center_dials(const yei_panel_t *pn)
         if (!nm || !jr_knob(k) || !(jr_dmask >> k & 1u))
             continue;
         nv = jr_kshow(k, n, v);
+        jr_nounit(jr_knob(k)->param, v);
         word = !((v[0] >= '0' && v[0] <= '9') || v[0] == '-' || v[0] == '+');
         if (word)
             jr_cut4(v, text_w(&AF_S, v) > 30);          /* (a long word: its first four letters) */
@@ -3132,6 +3147,11 @@ static void jr_draw_center(const yei_panel_t *pn)
             jr_center_knobs(pn);
         cv_oy = 0;
         cv_blit(0, (uint32_t)(JR_HEAD_H + JR_BAND_HC + y0));
+#if !JR_HOST
+        if (v == 2u)
+            smk_faders();                               /* (the envelope view while a fader moves: its sound is not late by the
+                                                         * strips; what moved meanwhile is drawn in the next frame) */
+#endif
     }
 }
 

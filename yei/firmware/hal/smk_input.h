@@ -143,9 +143,12 @@ static volatile struct {
     uint16_t wheel[2], pedal, batt;   /* raw 0..1023 (mux C addresses 4, 5, 6, 7) */
     uint16_t fad_raw[4];         /* (debug: the last raw fader readings) */
     uint16_t fad_hist[4][2];     /* the two readings before: a median of 3 drops a lone spike */
+    uint16_t fad_lo[4], fad_hi[4]; /* (measuring: the readings' range since editor_yei.c's reset: at rest, their noise) */
     uint32_t adc_ok, adc_miss;   /* (debug: conversions read / not finished within a tick) */
     uint32_t frames;
 } fm1_in;
+static uint32_t fad_gap, fad_jump;   /* (measuring, main.c smk_faders: the longest between two looks at the faders in ms, the
+                                      * most steps one moved between them; editor_yei.c reads them) */
 
 /* key events beyond the FM-1's 27 (keybed keys 0..4 and 32..36): key << 8 | velocity (0 = release) */
 #define SMK_EXTQ 32u
@@ -575,10 +578,18 @@ static void smk__analog(uint32_t slot, uint32_t raw)
         uint32_t f = SMK_FADMUX[a], h0 = fm1_in.fad_hist[f][0], h1 = fm1_in.fad_hist[f][1], m, v;
         int32_t acc = fm1_in.fad_acc[f];
         fm1_in.fad_raw[f] = (uint16_t)raw;
+        if (raw < fm1_in.fad_lo[f])
+            fm1_in.fad_lo[f] = (uint16_t)raw;
+        if (raw > fm1_in.fad_hi[f])
+            fm1_in.fad_hi[f] = (uint16_t)raw;
         fm1_in.fad_hist[f][1] = (uint16_t)h0;
         fm1_in.fad_hist[f][0] = (uint16_t)raw;
         m = raw > h0 ? (h0 > h1 ? h0 : raw > h1 ? h1 : raw) : (raw > h1 ? raw : h0 > h1 ? h1 : h0);   /* median */
-        acc += ((int32_t)m * 16 - acc) / 4;                  /* x16 IIR (signed: it falls as well as rises) */
+        {   /* x16 IIR (signed: it falls as well as rises), 2.4 ms a reading. Far from it, over 4 steps of 128 (a hand's push:
+             * the median has dropped a lone spike), twice as fast: end to end in 22 ms, it was 41 */
+            int32_t d = (int32_t)m * 16 - acc;
+            acc += d > 512 || d < -512 ? d / 2 : d / 4;
+        }
         fm1_in.fad_acc[f] = (uint16_t)acc;
         v = (uint32_t)acc / 16u / 8u;
         if (v > 127u)

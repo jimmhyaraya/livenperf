@@ -288,6 +288,23 @@ static int ed_yei_handle(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 1 = h
             na = 1;
         }
 #endif
+#if BOARD_SMK37 && YEI
+        if (na == 1u && a[0] == 2u) {                      /* the faders: 2 bytes each, the four's lowest and highest reading
+                                                            * (0..1023) and value (0..127), the longest between two looks
+                                                            * at them in ms, the most steps at once; then from zero */
+            ed_b(1);
+            for (k = 0; k < 4u; k++) {
+                ed_yei_b14(fm1_in.fad_lo[k]);
+                ed_yei_b14(fm1_in.fad_hi[k]);
+                ed_yei_b14(fm1_in.fader[k]);
+                fm1_in.fad_lo[k] = fm1_in.fad_hi[k] = fm1_in.fad_raw[k];
+            }
+            ed_yei_b14(fad_gap > 16383u ? 16383u : fad_gap);
+            ed_yei_b14(fad_jump);
+            fad_gap = fad_jump = 0;
+            return 1;
+        }
+#endif
         if (na != 1u || a[0] > 1u)
             return 0;
         v[0] = felucca_dbg.max_us, v[1] = HALF_FRAMES * 1000000u / FS, v[2] = felucca_dbg.late, v[3] = shed_count;

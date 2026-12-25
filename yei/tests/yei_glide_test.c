@@ -337,6 +337,8 @@ static void t_filter(void)
         T->p[F[i].cut] = 60;
         if (F[i].trk)
             T->p[F[i].trk] = 127;
+        if (F[i].e == ENGI_LADDER)
+            T->p[MINI_SW] = 1;                          /* (.. one oscillator: none either) */
         if (F[i].e == ENGI_OBX)
             T->p[P_E3] = T->p[OBX_DRIFT] = 0;           /* (no beating) */
         on(84), run(3000);

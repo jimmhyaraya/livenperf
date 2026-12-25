@@ -208,7 +208,7 @@ int main(void)
                 }
             }
             for (p = 0; p < 15u; p++)                        /* UNISON on and off: the voice mode as before (a MONO sound's too) */
-                if (!strcmp(pn->pad[p].name, "UNISON")) {
+                if (pn->pad[p].name && !strcmp(pn->pad[p].name, "UNISON")) {
                     load(l, k);
                     i = (uint32_t)t->p[P_VOICE];
                     if (i == V_UNISON)

@@ -20,8 +20,8 @@ jobs:
       build: |
         python3 -m pip install -q fonttools Pillow
         cd yei
-        # two measuring builds, the same sound: 0.9.1 the heaviest voices in RAM, 0.9.2 in the flash
-        for v in "0.9.1 1" "0.9.2 0"; do
+        # a measuring build: J-B3's and J-MINI's new engines and the tape echo; no voice's code in RAM
+        for v in "0.9.3 0"; do
           set -- $v
           FELUCCA_SLICE=0 FELUCCA_CPU2=1 FELUCCA_JUNO=1 YEI_HOT=$2 BOARD=smk37 MODEL=elite sh ./build.sh --release $1
           mv build/felucca-smk37-elite-$1.fwsc build/yei-smk37-elite-$1-test.fwsc

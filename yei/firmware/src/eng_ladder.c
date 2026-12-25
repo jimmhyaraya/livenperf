@@ -7,8 +7,9 @@
  *   DTN   oscillator 2 above 1, cents         OSC2 OSC3  their levels
  *   CUT EMPH DRV  the ladder's cutoff, its resonance, the mixer's drive
  *   P_ED_FX  PW, the pulse's width: 0 the square, 38 28.6 %, 63 14.3 %
- *   MINI_LAW 0: a sound saved before 0.6.4, which plays as it did (ladder_render); 1: by the service manual (the factory
- *            sounds and what is saved from them)
+ *   MINI_LAW 0: a sound saved before 0.6.4, which plays as it did (ladder_render); 1: by the service manual
+ *            (the factory sounds of 0.6.4 .. 0.9.0 and what was saved from them); 2: on the original's panel; 3: with its
+ *            calibration too (0.9.1: every factory sound)
  *   MINI_FATK FDEC FSUS  the filter's own contour (0 0 127: the volume's ADSR, on a sound without the mark)
  *   MINI_TRK the filter's keyboard tracking: 0 as before 0.6.4 (21 %), 1 none, 2 1/3, 3 2/3, 4 full
  *   MINI_O3  oscillator 3: 0 as before 0.6.4 (2's wave, an octave down), else 1 + its wave + 4 x its interval (MINI_IV3) */
@@ -96,7 +97,7 @@ static const ladder_x_t LADDER_X[NELEM(LADDER_PRESETS)] = {
     {0, 84, 60, 3, O3(0, 0), 38, LADDER_LV(-21), 0, 47, 0, 0, 60, 0},    /* Mini Lead */
     {56, 90, 80, 2, O3(0, 0), 38, LADDER_LV(-21), 0, 0, 0, 0, 60, 0},    /* Fat Brass */
     {0, 84, 40, 2, O3(0, 0), 38, LADDER_LV(-21), 0, 0, 0, 0, 60, 0},    /* Init */
-    {0, 90, 30, 2, O3(0, 0), 38, LADDER_LV(-23), -24, 16, 0, 0, 60, 0},    /* Pedal Bass */
+    {0, 90, 30, 2, O3(0, 0), 38, LADDER_LV(-24), -24, 16, 0, 0, 60, 0},    /* Pedal Bass */
     {0, 74, 20, 2, O3(2, 0), 38, LADDER_LV(-21), -24, 32, 0, 0, 60, 0},    /* Rubber Bass */
     {0, 68, 20, 2, O3(0, 0), 38, LADDER_LV(-21), -24, 0, 0, 0, 60, 0},    /* Bounce Bass */
     {0, 88, 60, 3, O3(0, 1), 38, LADDER_LV(-21), 0, 52, 0, 0, 60, 0},    /* Prog Lead */
@@ -104,9 +105,9 @@ static const ladder_x_t LADDER_X[NELEM(LADDER_PRESETS)] = {
     {30, 90, 60, 3, O3(1, 0), 38, LADDER_LV(-21), 0, 36, 0, 0, 60, 0},    /* Soft Lead */
     {108, 114, 30, 2, O3(0, 0), 38, LADDER_LV(-21), 0, 0, 0, 0, 60, 0},    /* Sweep Pad */
     {0, 80, 20, 2, O3(0, 0), 38, LADDER_LV(-20), 0, 0, 0, 0, 60, 0},    /* Fat Stab */
-    {0, 72, 15, 2, O3(2, 0), 38, LADDER_LV(-20), -24, 0, 0, 0, 60, 0},    /* Funk Bass */
+    {0, 72, 15, 2, O3(2, 0), 38, LADDER_LV(-19), -24, 0, 0, 0, 60, 0},    /* Funk Bass */
     {0, 70, 20, 2, O3(1, 0), 38, LADDER_LV(-21), -12, 0, 0, 0, 60, 0},    /* Sub Bass */
-    {0, 68, 10, 2, O3(0, 0), 38, LADDER_LV(-17), -12, 40, 0, 0, 60, 0},    /* Acid Ladder */
+    {0, 68, 10, 2, O3(0, 0), 38, LADDER_LV(-16), -12, 40, 0, 0, 60, 0},    /* Acid Ladder */
     {0, 84, 60, 3, O3(2, 0), 38, LADDER_LV(-24), 0, 60, 1, 0, 88, 0},    /* Lucky Lead */
     {0, 84, 50, 3, O3(0, 0), 38, LADDER_LV(-21), 0, 42, 0, 0, 60, 0},    /* Fifth Lead */
     {0, 84, 50, 3, O3(0, 0), 38, LADDER_LV(-21), 0, 42, 0, 0, 60, 0},    /* Octave Lead */
@@ -114,11 +115,12 @@ static const ladder_x_t LADDER_X[NELEM(LADDER_PRESETS)] = {
     {72, 96, 70, 2, O3(0, 0), 38, LADDER_LV(-21), 0, 0, 0, 0, 60, 0},    /* Soft Brass */
     {38, 82, 20, 2, O3(0, 0), 38, LADDER_LV(-21), 0, 0, 0, 0, 60, 0},    /* Brass Stab */
     {98, 110, 40, 2, O3(1, 0), 38, LADDER_LV(-21), 0, 0, 0, 6, 50, 0},    /* Hollow Pad */
-    {0, 84, 0, 3, O3(2, 0), 38, LADDER_LV(-19), 0, 0, 0, 0, 60, 0},    /* Tine Bell */
+    {0, 84, 0, 3, O3(2, 0), 38, LADDER_LV(-17), 0, 0, 0, 0, 60, 0},    /* Tine Bell */
     {0, 62, 0, 2, O3(2, 0), 38, LADDER_LV(2), -12, 0, 0, 0, 60, 40},    /* Zap Bass */
 };
 #undef LADDER_LV
 #undef O3
+static int mini_up(int16_t *p);
 static void ladder_preset_x(int16_t *p, uint32_t pi)
 {
     const ladder_x_t *x = &LADDER_X[pi];
@@ -137,6 +139,8 @@ static void ladder_preset_x(int16_t *p, uint32_t pi)
     p[P_LRATE] = x->lrate;
     p[P_ED_PIT] = x->edpit;
     p[P_PRIO] = pi == 3u;           /* INIT, a sound to start from: the original's one note, the lowest key (POLY's pad off) */
+    mini_up(p);                     /* (0.9.1, JJ) every factory sound on the original's panel .. */
+    p[MINI_LAW] = 3;                /* .. and calibration */
 }
 
 /* a sound of before (MINI_LAW 0 or 1) to the original's panel, MINI_LAW 2, the same sound: its waves, its intervals as

@@ -27,7 +27,7 @@ SECTIONS
     .c1_text : { _c1_start = .; KEEP(*(.c1_text*)) . = ALIGN(4); _c1_end = .; } > RAMTEXT AT > XIP
     _c1_load = LOADADDR(.c1_text);
     /* the heaviest voices' loops (fm1_hot.h JE_HOT): both cores render voices, and the 16 KiB cache they share does not
-     * hold two of these and the mix. Calls into the flash are allowed here */
+     * hold two of these and the mix. A call from here does not reach the flash (JE_FAR: by address) */
     .hot_text : { _hot_start = .; KEEP(*(.hot_text*)) . = ALIGN(4); _hot_end = .; } > RAMTEXT AT > XIP
     _hot_load = LOADADDR(.hot_text);
     /* the second core's stacks (hal/fm1_cpu1.S .bss.c1stack; two-core builds only), outside the guard's RAM code window

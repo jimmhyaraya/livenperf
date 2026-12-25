@@ -323,7 +323,7 @@ static void t_old(void)
         for (i = 0; i < P_COUNT; i++)
             bad += T->p[i] < (i < P_E0 ? TP[i].min : ENG_LADDER.edit[i - P_E0].min) ||
                    T->p[i] > (i < P_E0 ? TP[i].max : ENG_LADDER.edit[i - P_E0].max);
-        bad += T->p[MINI_LAW] != 1 || T->p[MINI_TRK] < 1 || T->p[MINI_TRK] > 4 || T->p[MINI_O3] < 1 || T->p[MINI_O3] > 16;
+        bad += T->p[MINI_LAW] != 3 || T->p[MINI_TRK] < 1 || T->p[MINI_TRK] > 4 || T->p[MINI_O3] < 1 || T->p[MINI_O3] > 16;
     }
     CHK(!bad, "%u factory presets: marked, every value in its range", (unsigned)NELEM(LADDER_PRESETS));
     fresh(0);                                           /* a sound without the mark: F-SUSTAIN moved: the contour its own */
@@ -344,7 +344,7 @@ static void t_old(void)
         for (i = 0; i < 300u * CTL; i++)
             was = fabs(y[i]) > was ? fabs(y[i]) : was;
         for (i = 0; i < 40u; i++) {
-            T->p[MINI_LAW] ^= 1;
+            T->p[MINI_LAW] = (int16_t)(i & 3u);
             run(0, 7);
             for (uint32_t j = 0; j < 7u * CTL; j++)
                 big += fabs(y[j]) > 2.5 * was + 2000;
