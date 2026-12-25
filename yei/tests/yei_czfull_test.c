@@ -8,6 +8,7 @@
  *   F-4  LINE SELECT 1 / 2 / 1+2' / 1+1'; DETUNE up and down moves the second line only; the first line's pitch stays
  *   F-5  key follow of each line's DCW and DCA by itself
  *   F-6  random tones: nothing out of the headroom, every voice ends, no value outside its range
+ *   F-7  the 24 factory sounds as complete tones (cz_convert): a held chord's level near the one before
  * (projects, user presets, the undo: tests/yei_czstore_test.c)
  *   cc -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o build/host/yei_czfull_test tests/yei_czfull_test.c -lm */
 #define JR_HOST 1
@@ -253,6 +254,30 @@ int main(void)
                 bad += Q.sus[k] >= Q.end[k];
         }
         CK(!left && !bad && peak < 3 * 98304 * 2, "F-6 400 random tones, three notes: every voice ends, the peak %d", peak);
+    }
+    /* F-7 */
+    {
+        double worst = 0;
+        uint32_t at = 0;
+        for (i = 0; i < NELEM(PHASE_PRESETS); i++) {
+            double l[2];
+            for (k = 0; k < 2u; k++) {
+                init();
+                host_preset(T0, ENGI_PHASE, i);
+                yei_preset_x(T0->p, ENGI_PHASE, i);
+                T0->p[P_LD_PIT] = 0, T0->p[P_VOICE] = V_POLY;
+                if (k) {
+                    cz_convert(T0->p, &Q);
+                    put();
+                }
+                trk_note_on(T0, 48, 100), trk_note_on(T0, 60, 100), trk_note_on(T0, 67, 100);
+                run(300);
+                l[k] = run(3000);
+            }
+            if (fabs(20 * log10(l[1] / l[0])) > fabs(worst))
+                worst = 20 * log10(l[1] / l[0]), at = i;
+        }
+        CK(fabs(worst) < 2, "F-7 the factory sounds as complete tones: the level at most %+.1f dB off (%s)", worst, PHASE_PRESETS[at].name);
     }
     printf("yei czfull: %s (%d FAIL)\n", fails ? "FAILED" : "all ok", fails);
     return fails != 0;

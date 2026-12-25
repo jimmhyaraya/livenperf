@@ -171,7 +171,7 @@ static uint8_t cz_level_for(int32_t l)                       /* the DCA's LEVEL 
 static void cz_convert(int16_t *p, cz_tone_t *q)
 {
     int32_t w1 = clamp(p[CZ_W1], 0, 7), w2 = clamp(p[CZ_W2], 0, 8), l2w = clamp(p[CZ_L2W], 0, 8), dtn = clamp(p[CZ_DTN], 0, 127);
-    int32_t l2p = clamp(p[CZ_L2P], 0, 47), two = (cz_sig(p) - 1) >> 9 & 1, fine = dtn * 3 / 5, own = p[CZ_DLINK] < 64;
+    int32_t l2p = clamp(p[CZ_L2P], 0, 47), two = (cz_sig(p) - 1) >> 9 & 1, fine = (dtn * 3 + 2) / 5, own = p[CZ_DLINK] < 64;
     int32_t kfw = clamp(p[CZ_KFW], 0, 9), kfa = clamp(p[CZ_KFA], 0, 9), base = clamp(p[CZ_DCW], 0, 127) * 127, top, held, i;
     int32_t at = cz_step((int32_t)((ENV_LIN[p[P_ATK] & 127] * 13u) >> 8), 256);
     int32_t dt = cz_step((int32_t)((ENV_EXP[p[P_DEC] & 127] * 23637u) >> 14), 256);
