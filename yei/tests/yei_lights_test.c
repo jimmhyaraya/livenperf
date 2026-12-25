@@ -27,7 +27,7 @@ static const char *const KIND[] = {
     "T4TTTbTRRRRRRRRA",   /* J-FISA */
     "b43SSSSSSTT32T4A",   /* J-C80 */
     "T4TRRRRRRRRbTT2A",   /* J-CZ1 */
-    "T4TTbTTRRRRRRRTA",   /* J-B3 */
+    "TT-TTTT--------A",   /* J-B3 (0.9.1: the console's tablets) */
     "T4TDDDDDDDDDDDDA",   /* J-BEAT */
     "T4d4433324d4c3cA",   /* J-8 */
     "34TTTTTTT32TT4TA",   /* J-DX7 */
@@ -35,7 +35,7 @@ static const char *const KIND[] = {
 };
 _Static_assert(NELEM(KIND) == JR_LUSER, "a row per synth");
 /* pad 1's function (its first word is what it says) */
-static const char *const PAD1[JR_LUSER] = {"HPF", "DRIVE", "POLY MOD", "TREMOLO", "RING MOD", "CHORUS", "TREMOLO", "SNAP",
+static const char *const PAD1[JR_LUSER] = {"HPF", "DRIVE", "POLY MOD", "TREMOLO", "RING MOD", "CHORUS", "VOLUME", "SNAP",
                                            "CHORUS", "MOD TIME", "GLIDE"};
 static const uint8_t STEP[5][4] = {{100}, {100}, {10, 100}, {10, 39, 100}, {10, 26, 55, 100}};   /* % of the light */
 

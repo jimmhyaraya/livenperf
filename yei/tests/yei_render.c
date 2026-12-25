@@ -402,7 +402,7 @@ static void ypad3(void)
             int d3;
             yload(YG11[g] * 64u + pi);
             pn = jr_pn();
-            if (pn == &YEI_PCZ)                         /* (J-CZ1 complete: its pads are the original's; tests/yei_czpanel_test.c) */
+            if (pn == &YEI_PCZ || pn == &YEI_PB3)       /* (their pads are the original's; tests/yei_czpanel_test.c, yei_b3panel_test.c) */
                 break;
             memcpy(p0, t->p, sizeof p0);
             v0 = velo_get(0);
@@ -1298,11 +1298,11 @@ int main(int argc, char **argv)
                 nf += !jr_pn()->pad[q].name;
                 ok = ok && (!jr_pn()->pad[q].name || jr_pn()->pad[q].col == jr_pn()->pad[0].col);
             }
-            ok = ok && (jr_pn()->pad[2].name || jr_pn() == &YEI_PCZ) && !jr_pn()->pad[15].name && jr_pn()->pad[0].name &&
+            ok = ok && (jr_pn()->pad[2].name || jr_pn() == &YEI_PCZ || jr_pn() == &YEI_PB3) && !jr_pn()->pad[15].name && jr_pn()->pad[0].name &&
                  strcmp(jr_pn()->pad[0].name, "KNOBS") && nf == (YG11[g] == YEI_GA ? 2u : YG11[g] == YEI_GP ? 5u :
-                        jr_pn() == &YEI_PB3 || jr_pn() == &YEI_PCOMBO ? 2u : jr_pn() == &YEI_PCZ ? 3u : 1u);   /* (0.7.9, JJ: no ROT pad, the wheel) */
+                        jr_pn() == &YEI_PB3 ? 10u : jr_pn() == &YEI_PCOMBO ? 2u : jr_pn() == &YEI_PCZ ? 3u : 1u);   /* (0.7.9, JJ: no ROT pad, the wheel) */
         }
-        ycheck(ok, "Yei 0.7: pad 16 free in the 11 tables, 1 and 3 the synth's, one colour; free pads: J-106's 14, J-PRO's 4, 5, 14, 15, J-B3's 5, J-FISA's 6, J-CZ1's 3, 4");
+        ycheck(ok, "Yei 0.7: pad 16 free in the 11 tables, 1 and 3 the synth's, one colour; free pads: J-106's 14, J-PRO's 4, 5, 14, 15, J-B3's 3, 8 .. 15, J-FISA's 6, J-CZ1's 3, 4");
         ysetup();
         TSEL->p[P_AMODE] = 0;
         yui_button(B_ARP, 100);
@@ -1441,7 +1441,7 @@ int main(int argc, char **argv)
             }
         }
         ysetup();
-        ycheck(ok && n == 7u, "P-03: RANGE pad lit 10 / 26 / 55 / 100 % on the seven synths that have it");
+        ycheck(ok && n == 6u, "P-03: RANGE pad lit 10 / 26 / 55 / 100 % on the six synths that have it");
     }
 
     /* YEI-P-04: the faders pick the value up again after the same preset is loaded again (A12 Brass Swell: A11's

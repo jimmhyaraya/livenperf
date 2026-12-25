@@ -32,6 +32,37 @@ static const preset_t TONE_PRESETS[] = {
     {"Church", {15, 0, 0, 0, 0, 0, 0, 0}, {12, 64, 127, 90}, 0, 0, FX(0, 0, 0, 90)},
     {"Init", {4, 0, 0, 0, 0, 40, 0, 1}, {0, 64, 127, 40}, 0, 0, FX(0, 0, 0, 0)},
 };
+/* a sound of before to the console's own controls (TONE_LAW 2), when one of them is first moved: its registration bar by
+ * bar, its percussion, its vibrato as the scanner's nearest. It sounds as the new organ does from there on; what it does
+ * not move (its DRIVE, its click, its octave, a tremolo, a chorus) stays */
+static void b3_up(int16_t *p)
+{
+    static const uint8_t PC[7] = {0, 1 | 4, 1 | 4 | 8, 1 | 2 | 4, 1 | 2 | 4 | 8, 1, 1 | 8};
+    int16_t b[DRW_NP];
+    uint32_t k, d = (uint32_t)clamp(p[P_LD_PIT], 0, 3);
+    if (p[TONE_LAW] == 2)
+        return;
+    for (k = 0; k < DRW_NP; k++)
+        b[k] = (int16_t)drw_level(p, k);
+    for (k = 0; k < DRW_NP; k++)
+        p[B3_BAR(k)] = b[k];
+    p[B3_PERC] = PC[(uint32_t)p[P_E4] % 7u];
+    p[B3_VON] = d != 0;
+    p[B3_VSEL] = (int16_t)(d ? (d - 1u) * 2u : 5u);     /* V1 V2 V3; none: C3, off */
+    p[P_LD_PIT] = 0;
+    /* its LEVEL, so that it stays about as loud: there the bars shared one sum, here each adds its own (0.5 dB a step; a chord
+     * with three bars 3.6 dB softer, tests/yei_b3real_test.c) */
+    for (d = 0, k = 0; k < DRW_NP; k++)
+        d += (uint32_t)(DRW_LV[b[k]] >> 5) * (uint32_t)(DRW_LV[b[k]] >> 5) >> 8;
+    if ((p[B3_PERC] & 3) == 1)
+        d /= 2u;
+    for (k = 0; k < 24u && d < 27648u; k++)             /* 3 bars, and the 3.6 dB: 6.75 of them */
+        d += d / 8u;
+    for (; k == 0 && d > 30976u && p[P_LEVEL] > 1; d -= d / 9u)
+        p[P_LEVEL]--;
+    p[P_LEVEL] = (int16_t)clamp(p[P_LEVEL] + (int32_t)k, 0, 127);
+    p[TONE_LAW] = 2;
+}
 static void tone_note_on(track_t *t, voice_t *v) { ORG_B3(t) ? b3_note_on(t, v) : organ_note_on(t, v); }
 static void tone_block(track_t *t) { ORG_B3(t) ? b3_block(t) : organ_block(t); }
 static void tone_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)

@@ -48,7 +48,7 @@ static void *organ_mem_of(const track_t *t) { return &organ_mem[(uint32_t)(t - t
 ENG_MEM_FITS("J-B3", sizeof(b3_part_t));
 #endif
 
-/* bar k's level 0..8 as REG, SUB, BODY and TOP set it (ui_graph.c) */
+/* bar k's level 0..8 as REG, SUB, BODY and TOP set it (ui_graph.c; J-B3's panel, a sound of before TONE_LAW 2) */
 static int32_t drw_level(const int16_t *p, uint32_t k)
 {
     uint32_t d = DRW_REG[(uint32_t)p[P_E0] % DRW_NREG][k >> 1];

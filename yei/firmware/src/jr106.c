@@ -1550,7 +1550,8 @@ static int32_t jr_adsr(track_t *t, uint32_t i)         /* the patch's A D S R as
  * stands within 2 of it), each fader on its own; until then it moves only its own line on the envelope view */
 static void jr_fader(uint32_t i, uint32_t v)
 {
-    static const char *const N[4] = {"ATTACK", "DECAY", "SUSTAIN", "RELEASE"};
+    static const char *const EN[4] = {"ATTACK", "DECAY", "SUSTAIN", "RELEASE"};
+    const char *const *N = jr_pn() && jr_pn()->fbank ? jr_pn()->fname : EN;
     track_t *t = TSEL;
     uint32_t p = (uint32_t)jr_adsr(t, i), w = jr_fpos[i];
     jr_catch_check(t);
@@ -1612,6 +1613,8 @@ static void jr_fbank_say(void)                  /* FADER BANK (ui_input.c): what
 {
     if (smk_fbank)
         ui_say("FX: VOL REV DLY ", jr_drums() ? "DRV" : "CHO");
+    else if (jr_pn() && jr_pn()->fbank)
+        ui_say("FADER BANK ", jr_pn()->fbank);
     else
         ui_say("FADER BANK ", "ENV  A D S R");
 }
@@ -2401,12 +2404,14 @@ static void jr_draw_name(const yei_panel_t *pn)
  * them the preset's number in its list, small, EDITED above it (the user's version of the preset playing) or what the
  * preset comes from (J-106: 106 / 60; USER: USER; PATCH / WRITE: the list browsed, the number its page's range); (0.6)
  * LIM, the output limiter's dB, right of KNOBS (jr_lim_text) */
-#define JR_FB_L (231 - text_w(&AF_P, "ENV"))   /* ENV's left */
+static const char *jr_fbn(void) { return jr_pn() && jr_pn()->fbank ? jr_pn()->fbank : "ENV"; }   /* (J-B3: BARS) */
+#define JR_FB_F (jr_pn() && jr_pn()->fbank ? &AF_J : &AF_P)   /* (.. its letter: BARS is wider) */
+#define JR_FB_L (231 - text_w(JR_FB_F, jr_fbn()))   /* ENV's left */
 static uint16_t jr_fb_col(const yei_panel_t *pn) { return ux_mix(pn->pg[0].col, JR_WHITE, 15); }   /* the synth's tone, as a page's name */
 static void jr_draw_fbank(const yei_panel_t *pn)       /* (JJ, 25-Dec) as the knobs' page at the left: its letter and colour, no pill */
 {
     cv_text_r(231, 2, &AF_S, "FADERS", ux_mix(pn->band2, JR_WHITE, 65), pn->band2);
-    cv_text_r(231, 41 - (int32_t)AF_P.asc, &AF_P, smk_fbank ? "FX" : "ENV", jr_fb_col(pn), pn->band2);
+    cv_text_r(231, 41 - (int32_t)JR_FB_F->asc, JR_FB_F, smk_fbank ? "FX" : jr_fbn(), jr_fb_col(pn), pn->band2);
 }
 /* (0.6) LIM: how much the output limiter (fx.c master_out) turns the sound down now, in dB with one decimal: green 0
  * (nothing), yellow from 0.1, red over 3. Its true lowest gain: every sample's peak since the last look (lim_top) and
@@ -2416,7 +2421,7 @@ static void jr_draw_fbank(const yei_panel_t *pn)       /* (JJ, 25-Dec) as the kn
 #define JR_LIM_HOLD 1000u
 #define JR_LIM_X 56                    /* in the footer's first row, between KNOBS and the preset's EDITED / 106 */
 #define JR_LIM_W 64
-#define JR_LIMC_X 84                   /* (0.7) .. on the PADS page's thin footer: after the page's name */
+#define JR_LIMC_X (jr_pn() && jr_pn()->fbank ? 72 : 84)                   /* (0.7) .. on the PADS page's thin footer: after the page's name */
 #define JR_LIMC_Y (11 - (int32_t)AF_S_CAP_Y)
 #define JR_LIMC_W 52                   /* ("LIM 26.9" whole: 18 + 2 + 31 (QA Y79-4: clear of PADS 1), up to FADERS at 136 with the ENV pill) */
 static struct { uint32_t t, hold; uint16_t db, pk, drawn; } jr_lm;   /* the number shown (tenths of a dB), the peak since t */
@@ -2487,7 +2492,7 @@ static void jr_draw_bank(const yei_panel_t *pn)
     uint32_t idx = lay ? jr_list_at(l, jr_ppage * 8u) : cur;   /* (PATCH / WRITE: the page's first) */
     int32_t cx;
     const char *sub = "";
-    const char *pgn = jr_write ? "WRITE" : jr_patch ? "PATCH" : jr_view_t && jr_view == 2 ? "ENV" : jr_pads ? (pn->pad2 ? jr_pp2 ? "PADS 2" : "PADS 1" : "PADS") :
+    const char *pgn = jr_write ? "WRITE" : jr_patch ? "PATCH" : jr_view_t && jr_view == 2 ? jr_fbn() : jr_pads ? (pn->pad2 ? jr_pp2 ? "PADS 2" : "PADS 1" : "PADS") :
                       jr_arpg ? pg->name : jr_pgname(pn, jr_page);
     uint16_t pc = jr_write ? JR_LED_ON : jr_patch ? JR_PURPLE :
                   ux_mix(pg->col, JR_WHITE, 15);
@@ -2513,7 +2518,7 @@ static void jr_draw_bank(const yei_panel_t *pn)
     last = h;
     if (jr_cmp()) {                                     /* (0.7) the PADS page's thin footer, one line: PADS 1, LIM,
                                                          * FADERS and their bank in a small pill (the number: in the band) */
-        const char *fs = smk_fbank ? "FX" : "ENV";
+        const char *fs = smk_fbank ? "FX" : jr_fbn();
         int32_t fw = text_w(&AF_J, fs) + 1;
         cv_begin(240, JR_FOOT_HC, pn->band2);
         cv_text(9, CAP_IN(J, JR_FOOT_HC), &AF_J, pgn, pc);
@@ -2798,6 +2803,17 @@ static void jr_center_env(void)
     if (!jr_cstrip) {
         cv_text(10, 3, &AF_M, jr_name, JR_WHITE);
         cv_text_r(230, 3, &AF_M, jr_val, JR_AMBER, JR_BLACK);
+        return;
+    }
+    if (jr_pn()->fbank) {                               /* drawbars: each as far out as it is, down, 0 .. 8 */
+        for (k = 0; k < 4; k++) {
+            int32_t cx = 34 + k * 58, h = JR_BAR_B - 8, a = 2 + pv[k] * (h - 14) / 127, b = 2 + fv[k] * (h - 14) / 127, c = (jr_caught >> k) & 1u;
+            cv_rect(cx - 3, 2, 6, h, JR_TRACK);
+            if (!c)
+                cv_rrect(cx - 13, b, 26, 12, 3, JR_GRAY, JR_BLACK);
+            cv_rrect(cx - 13, a, 26, 12, 3, c ? JR_AMBER : JR_WHITE, JR_BLACK);
+            cv_text_in(cx - 28, JR_BAR_B + 1, 56, &AF_S, jr_pn()->fname[k], c ? JR_WHITE : JR_GRAY, JR_BLACK);
+        }
         return;
     }
     cv_rect(8, JR_BAR_B - 2, 224, 1, JR_TRACK);
