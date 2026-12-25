@@ -549,6 +549,29 @@ int main(void)
                  CHECK(!lnp_stage && ui.page == pg, "V23-05: GLO > SEQ x%u > HOME: GLO (stage %d, %x, %s)", nseq, lnp_stage,
                        g_now(), PAGES[ui.page].title));
     }
+    {   /* (2.6.3, UX) FX from GRID, KIT and DRUM: the drums' effects, not the sound's; HOME back on that page,
+         * STAGE and the sound on the keys again; from a sound's page, the sound's as ever */
+        uint32_t nseq;
+        for (nseq = 2; nseq <= 4u; nseq++)
+            FORK(uint32_t k, g, dp, was; int16_t sp[P_NALL], dp0[P_NALL]; stage(); was = song.sel;
+                 for (k = 0; k < nseq; k++)
+                     press(B_SEQ);
+                 g = g_now(); dp = drum_page;
+                 memcpy(sp, trk[was].p, sizeof sp); memcpy(dp0, TDRUM->p, sizeof dp0);
+                 press(B_FX); frames(30);
+                 CHECK(cur_page()->fam == FAM_FX && is_drum(TSEL) && page_for_drum(cur_page()), "FX from the drums' page %u: theirs (%s, track %u)", nseq, cur_page()->title, song.sel);
+                 knob(EN_K1, 9); frames(4);
+                 CHECK(!memcmp(sp, trk[was].p, sizeof sp), "drums' page %u, FX: the sound untouched", nseq);
+                 CHECK(TDRUM->p[P_TFLT] != dp0[P_TFLT], "drums' page %u, FX: the drums' FILTER turned", nseq);
+                 press(B_HOME); frames(4);
+                 CHECK(g_now() == g && (g == GR_LGRV || drum_page == dp), "FX, HOME: back on the drums' page %u (%x)", nseq, g_now());
+                 press(B_HOME); frames(4);
+                 CHECK(lnp_stage && song.sel == was, "and HOME: STAGE, the keys on the sound (%u, %u)", song.sel, was));
+        FORK(uint32_t was; stage(); was = song.sel; press(B_SEQ); press(B_SEQ); press(B_FX); press(B_ENV); frames(4);
+             CHECK(song.sel == was && cur_page()->fam == FAM_ENV, "GRID > FX > ENV: the sound's (%u)", song.sel));
+        FORK(uint32_t was; stage(); was = song.sel; press(B_EDIT); press(B_FX); frames(4);
+             CHECK(song.sel == was && cur_page()->fam == FAM_FX && cur_page()->id[0] == P_DIST, "EDIT > FX: the sound's"));
+    }
     /* (2.3, QA VIBE V23-04, UX) a preset's page opened from the drums: HOME back on the drums, then where they go */
     FORK(stage(); press(B_SEQ); press(B_SEQ); press(B_SEQ);
          CHECK(on_drum_page() && drum_page == 1u, "V23-04: STAGE > SEQ x3: KIT");
