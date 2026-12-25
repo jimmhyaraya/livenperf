@@ -17,6 +17,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import lnp_proto as P  # noqa: E402
 from cpu_motores import BLOQUE_US, CC_EFECTO, CC_PUNCH, NFX, v14  # noqa: E402
 from medicion_26 import OCHO, TRACK_PARAM, Medidor, nucleo1  # noqa: E402
 from targets import FS, PORT_RE, EmuTarget, FM1Target, TargetError  # noqa: E402
@@ -24,7 +25,17 @@ from targets import FS, PORT_RE, EmuTarget, FM1Target, TargetError  # noqa: E402
 AMODE, ARATE, GLO = 17, 18, 98                             # (core.h P_AMODE P_ARATE; lnp_bk.c LNP_BK_GLO: CLICK first)
 ACORDE = [48, 55, 60, 64]
 EFECTOS = {"LOOP 8": 1, "STUTTER": 4, "GATE": 13, "KILL MID": 17, "REWIND": 19, "AUTO-PAN": 22, "FADE OUT": 26}
+TICKS = 24e6 * 32 / 44100                                  # (cpu1_ticks: 24 a us)
 CC_LIBRE = 85                                              # (no function in the factory map)
+
+
+def prof(s):
+    """a measuring build's counters: each function's share of the time and its longest, in % of a 32-sample block"""
+    p = s.get("prof")
+    if not p or not p["block"][2]:
+        return {}
+    todo = p["block"][2] * TICKS                           # (the time the blocks counted last)
+    return {k + c: round(100 * v / d, 2) for k, (sum_, top, _) in p.items() for c, v, d in (("", sum_, todo), ("_max", top, TICKS))}
 
 
 class Cargas:
@@ -86,7 +97,7 @@ class Cargas:
                            "pico": round(100 * s.get("audio_max_us", 0) / BLOQUE_US, 1),
                            "c1": round(sum(nucleo1(v)["c1_busy"] for v in x) / n, 2),
                            "voces": round(sum(v.get("voices", 0) for v in x) / n, 1), "loop": s.get("loop_max_ms", 0),
-                           "late": s.get("late", 0), "shed": s.get("shed", 0), "midi": midi})
+                           "late": s.get("late", 0), "shed": s.get("shed", 0), "midi": midi, **prof(s)})
 
     def ventana(self, que, caso, on, notas, medio=None, ms=3000):
         """notes down, 600 ms for the attack, the counters cleared, the window"""
@@ -130,6 +141,11 @@ class Cargas:
                   que, caso, med(a, "carga"), med(b, "carga"), med(b, "carga") - med(a, "carga"), ruido, max(f["pico"] for f in a),
                   max(f["pico"] for f in b), med(a, "c1"), med(b, "c1"), med(a, "voces"), med(b, "voces"), max(f["loop"] for f in a),
                   max(f["loop"] for f in b), *(sum(f[k] for f in w) for k in ("late", "shed") for w in (a, b))), flush=True)
+        for k in P.PROF if "block" in a[0] else ():
+            x, y = med(a, k), med(b, k)
+            if que == "nothing" or abs(y - x) >= 0.1:
+                print("      %-8s %6.2f -> %6.2f %% (%+.2f)  longest %6.1f -> %6.1f" % (
+                    k, x, y, y - x, max(f[k + "_max"] for f in a), max(f[k + "_max"] for f in b)), flush=True)
 
     def click(self, on):
         d = bytearray(self.glo)
