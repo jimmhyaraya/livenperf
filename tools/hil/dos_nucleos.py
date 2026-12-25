@@ -125,13 +125,16 @@ def corta(q, yei):
     return filas
 
 
+def pon(q, v):
+    """voces para el segundo nucleo: 0 a 8, o 127 la regla del firmware. Rige hasta apagar; no se guarda"""
+    q.t.sysex(P.frame(P.STATS_CLR, bytes([v])), P.STATS_CLR)
+    s = q.t.stats()                                       # (vs_set: cpu1_voices + 1, y 0 es la regla del firmware)
+    if s.get("vs_set") != (0 if v == 127 else v + 1):
+        raise TargetError("esta version no reparte voces (vs_set %s)" % s.get("vs_set"))
+
+
 def reparte_voces(q, veces, cuantas):
     """cada acorde con todas las cantidades seguidas, y el orden rota: la deriva de la sesion les toca igual a todas"""
-    def pon(v):
-        q.t.sysex(P.frame(P.STATS_CLR, bytes([v])), P.STATS_CLR)
-        s = q.t.stats()                                   # (vs_set: cpu1_voices + 1, y 0 es la regla del firmware)
-        if s.get("vs_set") != (0 if v == 127 else v + 1):
-            raise TargetError("esta version no reparte voces (vs_set %s)" % s.get("vs_set"))
     filas, k = [], 0
     q.play(True)
     try:
@@ -141,12 +144,12 @@ def reparte_voces(q, veces, cuantas):
                     for j in range(len(cuantas)):
                         v = cuantas[(j + k) % len(cuantas)]
                         q.carga(x)
-                        pon(v)
+                        pon(q, v)
                         q.t.wait(700)
                         filas.append({"voces2": "auto" if v == 127 else v, **fila(q, son, OCHO[:n], True)})
                     k += 1
     finally:
-        pon(127)                                          # (no se guarda; queda como la version lo trae)
+        pon(q, 127)                                       # (no se guarda; queda como la version lo trae)
         q.play(False)
     for v in cuantas:
         w = [f for f in filas if f["voces2"] == ("auto" if v == 127 else v)]
@@ -249,6 +252,7 @@ def main():
     g = a.add_mutually_exclusive_group(required=True)
     g.add_argument("--corta", action="store_true")
     g.add_argument("--voces", metavar="0,auto,3")
+    g.add_argument("--pon", metavar="N|auto", help="solo deja esa cantidad puesta, para medir con otro guion; no suena")
     g.add_argument("--larga", type=float, metavar="MINUTOS")
     g.add_argument("--graba", metavar="WAV")
     o = a.parse_args()
@@ -257,6 +261,10 @@ def main():
     t = EmuTarget(o.emulador) if o.emulador else FM1Target(o.port)
     ms = [x if o.yei else int(x) for x in o.motores.split(",") if x]
     q = (YeiEd if o.yei else LnP)(t, o.canal, ms, o.por_motor)
+    if o.pon:
+        pon(q, 127 if o.pon == "auto" else int(o.pon))
+        print("puesto:", o.pon, q.lee())
+        return t.close()
     print("%d sonidos; al partir: %s" % (len(q.sonidos), q.lee()), flush=True)
     filas = []
     try:
