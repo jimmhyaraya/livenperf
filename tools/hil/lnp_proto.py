@@ -15,7 +15,8 @@ STATS_NAMES = ["uptime_ms", "cpu_q8", "audio_max_us", "late", "halves", "shed", 
                "usb_retries", "usb_stalls", "usb_max_gap", "midi_rx", "midi_tx", "flash_max_ms",
                "flash_writes", "show", "song", "part", "playing", "flash_id", "voices",
                "loop_max_ms", "loop_slow", "loop_slow_at", "sx_drops", "erases", "erase_max_us",
-               "sx_in", "sx_lost", "sx_out"]   # (1.4.3)
+               "sx_in", "sx_lost", "sx_out",   # (1.4.3)
+               "c1_job_max_us", "c1_wait_max_us", "vs_set", "vs_blocks", "vs_voices"]   # (2.6.2: voices over the two cores)
 
 # panel.c B_* (the MIDI remote's buttons CC 102 + k, TEST BUTTONS bit k) and EN_* (TEST ENC role)
 BUTTONS = ["FX", "SEL", "ENV", "LFO", "EDIT", "GLO", "HOME", "SAVE", "ARP", "SEQ", "PLAY", "REC", "OCT-", "OCT+"]
@@ -102,11 +103,25 @@ def parse_info(f):
             "board": (body[-1] if nb else 0), "rel": rel, "test_build": "-test" in txt}
 
 
+# a measuring build's counters (LNP_PROF, cpu1.h PF_*): sum, longest and count of each, in ticks, after the values
+PROF = ["events", "units0", "wait", "buses", "dust", "punch", "tail", "block", "click", "drums", "t5_in", "t5_half",
+        "uac", "usb", "uart", "t5_out", "leds", "pads", "draw", "input"]
+PROF_USB = PROF + ["tap"]                          # (claude/v262-usb-medida: one more, and the USB audio's switches last)
+PROF_AT = 46                                       # (claude/v262-contadores: STATS' own values there)
+
+
 def parse_stats(f):
     body = f[5:-1]
     ver, n = body[0], body[1]
     vals = [r35(body, 2 + 5 * i) for i in range(n)]
     d = {"ver": ver}
+    if n == PROF_AT + 3 * len(PROF):
+        d["prof"] = {k: tuple(vals[PROF_AT + 3 * i:PROF_AT + 3 * i + 3]) for i, k in enumerate(PROF)}
+        vals = vals[:PROF_AT]
+    elif n == PROF_AT + 3 * len(PROF_USB) + 1:
+        d["prof"] = {k: tuple(vals[PROF_AT + 3 * i:PROF_AT + 3 * i + 3]) for i, k in enumerate(PROF_USB)}
+        d["usb_sw"] = vals[-1]
+        vals = vals[:PROF_AT]
     for i, v in enumerate(vals):
         d[STATS_NAMES[i] if i < len(STATS_NAMES) else "v%d" % i] = v
     d["cpu_pct"] = d.get("cpu_q8", 0) * 100.0 / 256.0

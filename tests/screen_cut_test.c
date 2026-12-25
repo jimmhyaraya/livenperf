@@ -82,7 +82,7 @@ int main(int argc, char **argv)
                 if (p % 4u == 0u) {                      /* (one in four: the pages too) */
                     uint32_t k;
                     for (k = 0; k < 8u; k++) {
-                        encs[panel.enc[EN_PRESET]] += 1;
+                        encs[panel.enc[EN_SELECT]] += 1;
                         frames(1);
                     }
                     go_home();
