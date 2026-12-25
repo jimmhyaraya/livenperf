@@ -184,7 +184,7 @@ static void song_setup(void)
     memset(sl, 0, sizeof sl);
     song.g[G_BPM] = 120;
     host_preset(t1, 0, 4);
-    host_preset(t2, 1, 5);
+    host_preset(t2, ENGI_TINE, 1);   /* (LIVEnPERF 1.1: TINE SUITCASE, was DIGITAL AFRO KEYS) */
     host_preset(t3, 3, 0);
     for (i = 0; i < 16u; i++) {
         uint8_t n = ACID[i];
