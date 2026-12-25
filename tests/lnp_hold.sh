@@ -3,7 +3,8 @@
 # LIVEnPERF 2.6.3 (QA S261-1): a note played while an automatic write runs, the transport stopped. audio.c's gate and
 # block and felucca.c's audio_duck_out, taken as they are written, under a model of the rest: the DMA's two halves (it
 # loops them while the interrupts are off), a sector's erase (45 ms, interrupts off), 16 pages programmed (0.9 ms each,
-# off), two records one after the other, as a bank with its USER. The note's samples count themselves, so what comes out
+# off), two records one after the other, as a bank with its USER; and all that can be due after one rest (QA F263-2:
+# the autosave, the settings with a song, the setlist, a bank's name: five records), each asking audio_out_quiet. The note's samples count themselves, so what comes out
 # says it: whole and in order from its first sample, or cut. With the sequencer running nothing is held.
 set -e
 cd "$(dirname "$0")/.."
@@ -44,8 +45,9 @@ C
     sed -n '/^#define AUDIO_QUIET_Q15/,/^#define AUDIO_QUIET_HALVES/p; /^static uint32_t audio_pk;/,/^static volatile uint32_t audio_loud_half/p' firmware/src/audio.c
     echo 'static volatile uint8_t audio_duck, audio_ducked;'
     echo 'static volatile uint8_t audio_hold;'
+    sed -n '/^static uint32_t audio_unheld;/p; /^#define AUDIO_QUIET_WAIT/p; /^#define AUDIO_REST/p; /^static uint32_t audio_qw0/p; /^static uint32_t audio_voice_ms/p; /^static int audio_out_quiet/,/^}/p' firmware/src/audio.c
     sed -n '/^static void audio_gate(/,/^}/p; /^static void audio_block(/,/^}/p' firmware/src/audio.c
-    sed -n '/^static uint32_t audio_duck_ms;/,/^#define AUDIO_DUCK_TICK/p' firmware/src/felucca.c
+    sed -n '/^static uint32_t audio_duck_ms;/,/^static void audio_silence/{/^static void audio_silence/!p;}' firmware/src/felucca.c
     cat <<'C'
 /* the machine: time in samples (44.1 kHz) */
 static int32_t abuf[4u * HALF_FRAMES], out[400000];
@@ -93,21 +95,36 @@ static void record(void)                         /* felucca.c fl_erase4k_quiet, 
         audio_duck_ms = fm1_ms;
     }
 }
-static int fails;
+static int fails, all;                           /* all: the five records, not the two */
 /* a note `at` samples after the write begins: 0 whole, else what is wrong; *late: samples from the note to its sound */
 static int run(uint32_t at, uint32_t playing, uint32_t *late)
 {
     uint32_t t0, i, first, end;
     now = 0, on = 1, pend = 0, dma = 0, v_on = v_n = 0, voices = 0;
     audio_halves = audio_pk = audio_pk_last = audio_loud_half = 0, audio_duck = audio_ducked = audio_hold = 0;
+    audio_unheld = audio_qw0 = audio_qw_last = audio_voice_ms = 0;
     memset(abuf, 0, sizeof abuf);
     song.playing = playing;
     note_at = 0;
-    adv(9000);
+    adv(all ? 140000 : 9000);                   /* (3 s of rest) */
     t0 = now, note_at = t0 + at + 1u;
-    record(), record();
+    if (!all)
+        record(), record();
     for (i = 0; i < 12u; i++) {
+        static uint8_t due;                      /* what is not written yet, a bit each */
+        if (!i)
+            due = all ? 15u : 0u;
+        if (voices && v_n)
+            audio_voice_ms = fm1_ms;             /* (audio_voice_look) */
+        if ((due & 1u) && audio_out_quiet())
+            due &= ~1u, record();
+        if ((due & 2u) && audio_out_quiet())
+            due &= ~2u, record(), record();
         AUDIO_DUCK_TICK();                       /* lnp_poll, each turn */
+        if ((due & 4u) && audio_out_quiet())
+            due &= ~4u, record();
+        if ((due & 8u) && audio_out_quiet())
+            due &= ~8u, record();
         adv(700);
     }
     end = now;
@@ -125,8 +142,10 @@ int main(void)
 {
     uint32_t at, bad = 0, n = 0, late, most = 0, len, w;
     run(0, 0, &late);
-    len = 2u * (1985u + 16u * 60u);
-    for (at = 0; at < len + 2000u; at += 13u, n++) {
+  for (all = 0; all < 2; all++) {
+    bad = n = most = 0;
+    len = 2u * (1985u + 16u * 60u);             /* (the longest together) */
+    for (at = 0; at < (all ? 5u * len / 2u : len) + 2000u; at += 13u, n++) {
         int r = run(at, 0, &late);
         bad += r != 0;
         if (r && bad < 4u)
@@ -134,11 +153,14 @@ int main(void)
         if (!r && late > most)
             most = late;
     }
-    printf("hold: %u notes over two records' write (%u ms): %u cut, the latest %u ms after its key %s\n", n, len * 10u / 441u, bad,
+    printf("hold: %u notes over %s (%u ms the longest): %u cut, the latest %u ms after its key %s\n", n, all ? "all that can be due" : "two records' write",
+           len * 10u / 441u, bad,
            most * 10u / 441u, bad ? "FAIL" : "ok");
     fails += bad != 0;
     w = most * 10u / 441u > len * 10u / 441u + 40u;
     printf("hold: none later than the write and a turn of the main loop %s\n", w ? "FAIL" : "ok"), fails += w;
+  }
+  all = 0;
     run(100, 1, &late);
     printf("hold: the sequencer running: nothing held %s\n", audio_hold ? "FAIL" : "ok"), fails += audio_hold != 0;
     return fails != 0;

@@ -38,6 +38,7 @@ static volatile uint8_t audio_duck, audio_ducked;   /* main: 1 = fade out and ho
  * rendered until it ends, main: 1 .. 0. A note played meanwhile waits for it, whole: it was heard for a moment, cut by
  * the next erase or by the program's interrupts-off windows, a click */
 static volatile uint8_t audio_hold;
+static uint32_t audio_unheld;                   /* audio_halves when it was let go (AUDIO_DUCK_TICK) */
 /* an automatic write waits for that silence, but never for ever (Auditor B1: TEXTURE ALWAYS, or a drone left on, is
  * never that quiet, and the setlist, SONG/NAME, the settings and the autosave would never be written): one kept waiting
  * AUDIO_QUIET_WAIT goes anyway, faded out and back by audio_duck (the sound pauses ~50 ms, no click). A wait not asked
@@ -58,6 +59,8 @@ static void audio_voice_look(void)              /* main.c, each turn: (2.4, QA) 
 static int audio_out_quiet(void)
 {
     uint32_t now = fm1_ms;
+    if (audio_hold || audio_halves - audio_unheld < 3u)   /* (2.6.3, QA F263-2: another write due in the same turn: the */
+        return 0;                               /* note that waited is heard first, then that one waits its rest) */
     if (audio_halves - audio_loud_half >= AUDIO_QUIET_HALVES) {
         audio_qw0 = 0;
         return now - audio_voice_ms >= AUDIO_REST;

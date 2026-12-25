@@ -964,8 +964,10 @@ UI_SMALL static int lnp_sound_put(track_t *t, uint32_t np, const lnp_snd_t *d, i
             const param_desc_t *pd = i == P_E0 ? &DRUM_KIT_DESC : i < P_E0 ? &TP[i] : 0;
             uint32_t k = i == P_E0 ? np - 8u : i;
             v[i] = pd && np >= 8u && np <= UP_PMAX && k < np && (i == P_E0 || i < np - 8u) &&
-                           (!param_kept(i) || i == P_LEVEL || i == P_PAN) ? (int16_t)clamp(LNP_SP(d, k), pd->min, pd->max)
-                                                                          : t->p[i];   /* (the level too, as the synths') */
+                           (!param_kept(i) || i == P_LEVEL || i == P_PAN || i == P_TFLT)
+                       ? (int16_t)clamp(LNP_SP(d, k), pd->min, pd->max)
+                       : t->p[i];   /* (the level too, as the synths'; 2.6.3, QA F263-1: the drums' FILTER, stored, never
+                                     * read: it went to the next bank and its own did not come back) */
         }
         fm1_irq_off();
         for (i = 0; i < P_COUNT; i++)

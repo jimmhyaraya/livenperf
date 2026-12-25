@@ -183,7 +183,8 @@ static void audio_duck_out(void)
     while (audio_ducked < 3u && fm1_ticks() - t0 < 30000u * FM1_TICKS_PER_US)   /* the ramp half played (two halves */
         fm1_wdt_feed();                         /* later; an ISR not running: 30 ms at most) */
 }
-#define AUDIO_DUCK_TICK() do { audio_hold = 0; if (audio_duck && fm1_ms - audio_duck_ms > 40u) audio_duck = 0; } while (0)
+#define AUDIO_DUCK_TICK() do { if (audio_hold) audio_unheld = audio_halves, audio_hold = 0; \
+                               if (audio_duck && fm1_ms - audio_duck_ms > 40u) audio_duck = 0; } while (0)
 static void audio_silence(void)                 /* IRQs off: the DMA would loop stale audio (buzz) */
 {
     uint32_t i;

@@ -918,4 +918,4 @@ same function, apply it by hand, add a test that fails without it, and add a lin
   PHYS's CHRD, NOISE's LEN; LOFI's WAV# and DCY with them; S262-2: not J-8's TUN2 in Hz).
 - (2.6.3) fx.c mix_part_run, the muted branch (marked): the DRIVE's and the TONE's states cleared (QA SV26-08).
 - (2.6.3) audio.c audio_block: nothing rendered while audio_hold (marked); felucca.c audio_duck_out sets it, a write
-  begun in silence with the transport stopped (QA S261-1). ui.c pc_poll: AUDIO_TOUCHED (marked).
+  begun in silence with the transport stopped (QA S261-1), one at a time (F263-2). ui.c pc_poll: AUDIO_TOUCHED (marked).
