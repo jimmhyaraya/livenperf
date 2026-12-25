@@ -124,16 +124,6 @@ static const int16_t DS_METAL[6] = {0, 109, 163, 259, 268, 377};
  * x3 the time, 5.4 % a step) and the holds scaled alike (Q8) */
 static const int8_t DK_IDX[8] = {-26, -17, -10, -4, 0, 6, 13, 21};
 static const uint16_t DK_SCALE[8] = {64, 102, 154, 205, 256, 358, 512, 768};
-/* level: quarter dB from 128; 24 quarters = 6 dB = x2 (0.02 dB off per 6 dB) -> Q10 (LIVEnPERF 2.5: a function, a user
- * kit's LEVEL added: drums.c) */
-static int32_t ds_lg(int32_t level)
-{
-    static const uint16_t QDB[24] = {1024, 1054, 1085, 1116, 1149, 1182, 1217, 1252, 1289, 1326, 1365, 1405,
-                                     1446, 1488, 1532, 1576, 1622, 1669, 1718, 1768, 1820, 1873, 1928, 1984};
-    int32_t e = clamp(level, 0, 255) - 128 + 192, q = e / 24 - 8;   /* (+192: positive for the divide) */
-    uint32_t g = QDB[e % 24];
-    return (int32_t)(q >= 0 ? g << q : g >> -q);
-}
 /* tune16: the sound's TUNE in 1/16 semitones; dsel: its DECAY + 4 (0 .. 7) */
 static void ds_on(dsv_t *s, const dsnd_t *snd, uint32_t crush, uint32_t note, uint32_t vel, int32_t tune16, uint32_t dsel)
 {
@@ -145,7 +135,13 @@ static void ds_on(dsv_t *s, const dsnd_t *snd, uint32_t crush, uint32_t note, ui
     s->d = d;
     s->crush = (uint8_t)crush;
     s->gain = (int32_t)vel * 258;
-    s->lg = ds_lg((int32_t)d->level);
+    {   /* level: quarter dB from 128; 24 quarters = 6 dB = x2 (0.02 dB off per 6 dB) */
+        static const uint16_t QDB[24] = {1024, 1054, 1085, 1116, 1149, 1182, 1217, 1252, 1289, 1326, 1365, 1405,
+                                         1446, 1488, 1532, 1576, 1622, 1669, 1718, 1768, 1820, 1873, 1928, 1984};
+        int32_t e = (int32_t)d->level - 128 + 192, q = e / 24 - 8;   /* (+192: positive for the divide) */
+        uint32_t g = QDB[e % 24];
+        s->lg = (int32_t)(q >= 0 ? g << q : g >> -q);
+    }
     s->base16 = ((int32_t)d->pitch + semi) * 16 + d->fine + tune16;
     s->pe = d->bend || d->fenv ? 32767 : 0;
     s->kpe = ds_k32(d->btime);
@@ -401,18 +397,6 @@ static void dsu_fix_kit(dsu_kit_t *u)
     u->rsv[0] = u->rsv[1] = 0;
     for (i = 0; i < DS_LANES; i++)
         dsu_fix_sound(&u->s[i]);
-}
-/* LIVEnPERF 2.5: SYN k edited (its sounds, its crush or its name, not the factory's copy it starts as) */
-static const dsu_kit_t *dsu_kit(uint32_t k);
-static int lnp_syn_mod(uint32_t k)
-{
-    const dsu_kit_t *u = dsu_kit(k);
-    const dkit_t *f = &DS_KITS[DSU_DEF[k % DSU_N]];
-    uint32_t i;
-    for (i = 0; i < 8u && f->name[i]; i++)
-        if (u->name[i] != f->name[i])
-            return 1;
-    return (i < 8u && u->name[i]) || u->crush != f->crush || memcmp(u->s, f->s, sizeof u->s) != 0;
 }
 static int dsu_valid(const dsu_bank_t *b) { return b->magic == DSU_MAGIC && b->ver == 1u && b->n == DSU_N; }
 static const dsu_kit_t *dsu_kit(uint32_t k)       /* (RAM never set up: the defaults, e.g. without flash) */

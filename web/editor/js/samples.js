@@ -46,7 +46,6 @@ export function parseWav(buf) {
       let tag = v.getUint16(i + 8, true);
       const ch = v.getUint16(i + 10, true), sr = v.getUint32(i + 12, true), bits = v.getUint16(i + 22, true);
       if (tag === 0xFFFE) tag = v.getUint16(i + 32, true);
-      badFormat(ch, sr, bits);
       fmt = { tag, ch, sr, bits };
     } else if (cid === "data") {
       data = [i + 8, Math.min(d.length, i + 8 + n)];
@@ -76,15 +75,8 @@ export function parseWav(buf) {
   return { sr, x, loop };
 }
 
-// (Auditor 3 M4) a rate of 0, 1 or 4e9 in a damaged file hung the tab (a loop without end, or hours of averaging)
-function badFormat(ch, sr, bits) {
-  if (!Number.isFinite(sr) || sr < 1000 || sr > 384000) throw new Error("this audio file's sample rate is not valid");
-  if (ch < 1 || ch > 32) throw new Error("this audio file's channel count is not valid");
-  if (![8, 16, 24, 32, 64].includes(bits)) throw new Error("this audio file's bit depth is not supported");
-}
 /* gen_samples.resample: moving average over the ratio, then linear interpolation */
 export function resample(x, sr, to) {
-  if (!(sr >= 1000 && sr <= 384000) || !(to >= 1000)) throw new Error("this audio file's sample rate is not valid");
   if (sr === to) return Array.from(x);
   if (sr > to) {
     const k = Math.max(1, pyRound(sr / to));
@@ -201,8 +193,6 @@ export function parseAiff(buf) {
       const e = v.getUint16(i + 16) & 0x7FFF, m = v.getUint32(i + 18) * 2 ** 32 + v.getUint32(i + 22);   // (80-bit extended)
       const sr = Math.round(m * 2 ** (e - 16383 - 63));
       const comp = id(8) === "AIFC" && n >= 22 ? id(i + 26) : "NONE";
-      badFormat(ch, sr, bits);
-      if (frames > 2 ** 28) throw new Error("this audio file is too long");
       comm = { ch, frames, bits, sr, le: comp === "sowt" };
       if (!(comp === "NONE" || comp === "sowt")) throw new Error("compressed AIFF-C is not supported");
     } else if (cid === "SSND") ssnd = i + 16 + v.getUint32(i + 8, false);
@@ -241,7 +231,7 @@ export async function decodeAudio(buf) {
 export const SLOT_SAMPLES = 2 * (SMP.SLOT_SIZE - SMP.DATA_OFF);
 // (LIVEnPERF 0.9, eng_sample.c SMP_USER_LEN) a slot's bytes: the FM-1's USR3 (k 2) is 4 KiB shorter (its last sector
 // holds the pattern bank's copy B); the SMK-37 (board 1) unchanged. The editor keeps to it on every FM-1 firmware
-export const slotLen = (k, board = 0) => ((board !== 1 && k === 2) || (board === 1 && k === 1) ? SMP.SLOT_SIZE - 0x1000 : SMP.SLOT_SIZE);   // (76 KiB: FM-1 USR3, 1.4 SMK USR2 0xEB000-0xFDFFF)
+export const slotLen = (k, board = 0) => (board !== 1 && k === 2 ? SMP.SLOT_SIZE - 0x1000 : SMP.SLOT_SIZE);
 export const slotSamples = (k = 0, board = 0) => 2 * (slotLen(k, board) - SMP.DATA_OFF);
 export const slotSeconds = (k = 0, board = 0) => slotSamples(k, board) / SMP.RATE;
 // x (mono float at SMP.RATE) -> the slot image proto.smpWrite sends: header (480 B), 32 B 0xFF, the data at 512.

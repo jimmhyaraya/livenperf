@@ -19,7 +19,7 @@
   web/make_site.py build/felucca-X.Y.fwsc X.Y OUT_DIR [--beta]
   (--beta: web/beta_banner.html at the top of the installer: the beta channel, docs/beta)
 
-The package identity (FM-1_9xx; LIVEnPERF 1.1: FM-1_567xyz) is read from the package; the device reports it
+The package identity (FM-1_9xx) is read from the package; the device reports it
 after the install.
 """
 import base64
@@ -108,8 +108,8 @@ def main(pkg, version, out):
     pkg, out = Path(pkg), Path(out)
     raw = pkg.read_bytes()
     product = product_of(raw)
-    if not re.fullmatch(r"FM-1_(9\d\d|567\d\d\d)", product):     # (LIVEnPERF 1.1: its own FM-1_567XYZ)
-        raise SystemExit(f"{pkg}: identity {product!r} is neither Felucca's (FM-1_9xx) nor LIVEnPERF's (FM-1_567xyz)")
+    if not re.fullmatch(r"FM-1_9\d\d", product):
+        raise SystemExit(f"{pkg}: identity {product!r} is not a Felucca package (FM-1_9xx)")
     if b"FELUCCA-LOADER-1" not in raw:              # marker of firmware/loader
         raise SystemExit(f"{pkg}: no Felucca update loader in it")
     html = (HERE / "index_pkg.html").read_text(encoding="utf-8")
@@ -138,8 +138,8 @@ def main(pkg, version, out):
         notes = HERE / "beta_banner.html"
         banner = notes.read_text(encoding="utf-8") if notes.exists() else "<p><b>BETA</b></p>"
     html = html.replace("<!--BANNER-->", banner)
-    for old in [*fw.glob("felucca-*.fwsc"), *fw.glob("livenperf-fm1-*.fwsc"), *fw.glob("sloop-*.fwsc")]:   # one package:
-        old.unlink()                               # the current one (2.1: the FM-1's livenperf-fm1-X.Y.fwsc too)
+    for old in list(fw.glob("felucca-*.fwsc")) + list(fw.glob("sloop-*.fwsc")):   # one package: the current one
+        old.unlink()
     shutil.copy(pkg, fw / name)
     ed_html = (HERE / "editor.html").read_text(encoding="utf-8")
     dl = f'download="sloop-editor-{re.sub(r"[^A-Za-z0-9.-]", "-", version)}.html"'
