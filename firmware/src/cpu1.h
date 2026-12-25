@@ -43,10 +43,10 @@ enum { PF_EVENTS, PF_UNITS0, PF_WAIT, PF_BUSES, PF_DUST, PF_PUNCH, PF_TAIL, PF_B
 static uint8_t lnp_pf_sw;
 static struct { uint32_t sum, max, n; } lnp_pf[PF_N];
 #define PF_T(x) uint32_t x = cpu1_ticks()
-#define PF_ADD(id, t0) do { uint32_t pf_d = cpu1_ticks() - (t0); lnp_pf[id].sum += pf_d, lnp_pf[id].n++; \
-                            if (pf_d > lnp_pf[id].max) lnp_pf[id].max = pf_d; } while (0)
-#define PF_VAL(id, d) do { uint32_t pf_d = (d); lnp_pf[id].sum += pf_d, lnp_pf[id].n++; \
-                           if (pf_d > lnp_pf[id].max) lnp_pf[id].max = pf_d; } while (0)
+#define PF_ADD(id, t0) do { uint32_t pf_dt_ = cpu1_ticks() - (t0); lnp_pf[id].sum += pf_dt_, lnp_pf[id].n++; \
+                            if (pf_dt_ > lnp_pf[id].max) lnp_pf[id].max = pf_dt_; } while (0)
+#define PF_VAL(id, d) do { uint32_t pf_dt_ = (d); lnp_pf[id].sum += pf_dt_, lnp_pf[id].n++; \
+                           if (pf_dt_ > lnp_pf[id].max) lnp_pf[id].max = pf_dt_; } while (0)
 #else
 #define lnp_pf_sw 0u
 #define PF_T(x) do { } while (0)

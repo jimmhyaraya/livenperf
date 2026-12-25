@@ -57,6 +57,15 @@ int main(void)
           "PF_TAP: sum, longest, count in its place");
     ed(LNP_ED_STATS_CLR, 0, 0);
     CHECK(!val(LNP_ST_N + 3u * PF_TAP) && !lnp_pf[PF_TAP].n, "STATS_CLR: the counters at 0");
+    {   /* (DevOps 2026-12-25: DRUMS always 0) fx.c calls its start pf_d: the macros' own variable is another */
+        uint32_t pf_d = cpu1_ticks() - 7u;
+        PF_ADD(PF_TAP, pf_d);
+        pf_d = 9u;
+        PF_VAL(PF_TAP, pf_d);
+        CHECK(lnp_pf[PF_TAP].sum == 16u && lnp_pf[PF_TAP].max == 9u && lnp_pf[PF_TAP].n == 2u,
+              "a start called pf_d: 7 and 9 (%u, %u, %u)", (unsigned)lnp_pf[PF_TAP].sum, (unsigned)lnp_pf[PF_TAP].max,
+              (unsigned)lnp_pf[PF_TAP].n);
+    }
     CHECK(fl_erases + fl_progs == w, "nothing written");
     printf(fails ? "lnp_prof: FAILED (%d)\n" : "lnp_prof: ok\n", fails);
     return fails != 0;
