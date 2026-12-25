@@ -44,8 +44,11 @@ UI_SMALL static void lnp_smk_words(char *b, uint32_t cap)
         }
         if (w > i && (b[w] == ':' || lnp_pre(b + w, " 3S", 3) || lnp_pre(b + w, " TWICE", 6) ||
                       lnp_pre(b + w, " =", 2) || lnp_pre(b + w, " HELD", 5) ||   /* (1.0: the tips, the GUIDE) */
-                      lnp_pre(b + w, " AGAIN", 6) || (i >= 5u && lnp_pre(b + i - 5u, "HOLD ", 5)) ||
-                      (i >= 6u && lnp_pre(b + i - 6u, "PRESS ", 6))))
+                      lnp_pre(b + w, " AGAIN", 6) || lnp_pre(b + w, ", HOLD", 6) || (i >= 5u && lnp_pre(b + i - 5u, "HOLD ", 5)) ||
+                      (i >= 6u && lnp_pre(b + i - 6u, "PRESS ", 6)) ||
+                      b[w] == '=' || lnp_pre(b + w, " ADDS", 5) || lnp_pre(b + w, " REST", 5) ||   /* (2.5, UX S3: SAVE=NEW */
+                      lnp_pre(b + w, " TIE", 4) || (i && (b[i - 1u] == '(' || b[i - 1u] == ':')) ||   /* BANK, NEW (SAVE), OCT- */
+                      (i >= 2u && !b[w] && w == i + 4u && lnp_pre(b + i - 2u, "> SAVE", 6))))   /* REST, BANKS > SAVE) */
             for (k = 0; k < NB; k++)
                 if (str_len(B_NAME[k]) == w - i && lnp_pre(b + i, B_NAME[k], w - i) && panel.btn[k] < FM1_NBTN)
                     break;
