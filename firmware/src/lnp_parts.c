@@ -488,6 +488,12 @@ UI_SMALL static int lnp_snd_arp_pat(uint32_t t)
            (s && t < NPART && lnp_tsnd[t] < LNP_SNDS && s->snd[lnp_tsnd[t]].kind == LNP_SND_PART &&
             LNP_SP(&s->snd[lnp_tsnd[t]], P_AMODE) == AM_PAT);
 }
+#if LNP_PADS
+static int32_t lnp_eg_base(uint32_t t, uint32_t id, int32_t x);   /* (lnp_eg.c) */
+static int lnp_eg_on(void);
+static void lnp_eg_keep(void);
+static void lnp_eg_save(int on);
+#endif
 UI_SMALL static int lnp_snd_edited(uint32_t t)
 {
     const track_t *tr = &trk[t % NTRK];
@@ -506,6 +512,9 @@ UI_SMALL static int lnp_snd_edited(uint32_t t)
         for (j = 0; t < 3u && j < 3u; j++)
             if (((lnp_ovr >> (t + 3u * j)) & 1u) && LNP_OVR_P[j] == i)
                 x = lnp_keep[t][j];
+#if LNP_PADS
+        x = lnp_eg_base(t, i, x);                        /* (2.7: ENGINE's pads: playing, not an edit) */
+#endif
         if (x != v[i])
             return 1;
     }
