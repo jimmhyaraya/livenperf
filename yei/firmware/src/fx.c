@@ -41,6 +41,23 @@ static inline int32_t RV_TZ(int32_t a, int32_t b, uint32_t sh)
 #endif
 #define RV_CLAMP(v) clamp((v), -RV_LIM - 1, RV_LIM)
 #if YEI
+/* (0.8.0) an effect at rest: nothing came in and nothing but zeros was written for its longest line: every sample and
+ * state it holds is 0, so its output is, and it is not computed until something comes in (only its LFOs and its time
+ * go on). Bit for bit as computed: tests/yei_rest_test.c (FX_NOREST 1: always computed) */
+#ifndef FX_NOREST
+#define FX_NOREST 0
+#endif
+static int fx_rests(uint32_t rest, uint32_t need, const int32_t *in, uint32_t n)
+{
+    int32_t x = 0;
+    if (FX_NOREST || rest < need)
+        return 0;
+    while (n--)
+        x |= in[n];
+    return !x;
+}
+#endif
+#if YEI
 #define PL_N 16002u                     /* PLATE's tank, int16 samples (PL_LEN's sum + the two swaying allpasses' room) */
 #endif
 static union {                          /* ROOM's combs; HALL's lines; PLATE's tank (int16) */
@@ -706,6 +723,7 @@ static struct {
     uint16_t w[PL_NLN], iw[4];
     int32_t lp[2];
     uint32_t ph, ph2;                   /* the two sways' phases (each its own: 1 Hz, 0.7 Hz) */
+    uint32_t rest;                      /* blocks in a row with nothing in and only zeros written (fx_rests) */
 } pl __attribute__((section(".pool")));
 static void pl_reset(void)
 {
@@ -715,6 +733,7 @@ static void pl_reset(void)
     for (i = 0; i < 4u; i++)
         pl.iw[i] = 0;
     pl.lp[0] = pl.lp[1] = 0;
+    pl.rest = 0;
 }
 /* a gain's product (Q15): rounded to the nearest while the sample is loud (the tail decays as it should), towards
  * zero once it is quiet (it ends in exact silence: no limit cycle), as HALL's */
@@ -730,7 +749,9 @@ static inline int16_t PL_S16(int32_t v) { int32_t a = v < 0 ? -v : v; if (a > pl
 #endif
 /* line k's sample d back (1 .. its length) */
 #define PL_TAP(k, d) (B[k][pl.w[k] >= (d) ? pl.w[k] - (d) : pl.w[k] + PL_LEN[k] - (d)])
-#define PL_PUT(k, v) (B[k][pl.w[k]] = PL_S16(v), pl.w[k] = pl.w[k] + 1u >= PL_LEN[k] ? 0u : pl.w[k] + 1u)
+#define PL_PUT(k, v) (nz |= (v), B[k][pl.w[k]] = PL_S16(v), pl.w[k] = pl.w[k] + 1u >= PL_LEN[k] ? 0u : pl.w[k] + 1u)
+#define PL_REST (3299u / HL_NC + 2u)    /* blocks: its longest line written over */
+_Static_assert(499 + 8 <= 3299 && 3121 <= 3299, "PLATE's longest line");
 static __attribute__((noinline)) void rev_plate(const int32_t *rev_in, int32_t *out, uint32_t n)
 {
     int16_t *B[PL_NLN], *a;
@@ -738,12 +759,17 @@ static __attribute__((noinline)) void rev_plate(const int32_t *rev_in, int32_t *
     int32_t sz = RV_SIZE, kd = 32767 - RV_DAMP * 150;   /* DAMP: none at 0 .. ~1.5 kHz at 127 */
     int32_t g = 12124 + sz * 130;                       /* SIZE: the decay gain, 0.37 .. 0.87 (the paper's goes to 0.96:
                                                          * 26 s at 127; this way ~8 s, as HALL's longest) */
-    int32_t xp = hl.x, hp = hl.hp, he = hl.he, mp = hl.m, sp = hl.s, sw[2];
-    (void)n;
-    for (k = 0, a = rev_cu.pl; k < PL_NLN; a += PL_LEN[k++])
-        B[k] = a;
+    int32_t xp = hl.x, hp = hl.hp, he = hl.he, mp = hl.m, sp = hl.s, sw[2], nz = 0;
     pl.ph += (uint32_t)(1.0 * CTL / FS * 4294967296.0); /* the sway: 1 Hz and 0.7 Hz triangles, Q8 samples */
     pl.ph2 += (uint32_t)(0.7 * CTL / FS * 4294967296.0);
+    hl.side = 1;
+    if (fx_rests(pl.rest, PL_REST, rev_in, n)) {
+        for (i = 0; i < n; i++)
+            rev_side[i] = 0;
+        return;
+    }
+    for (k = 0, a = rev_cu.pl; k < PL_NLN; a += PL_LEN[k++])
+        B[k] = a;
     for (k = 0; k < 2u; k++) {
         uint32_t p = k ? pl.ph2 + 0x40000000u : pl.ph;
         int32_t t = (int32_t)(p >> 15) & 0x1FFFF;       /* 0 .. 131071 */
@@ -752,6 +778,7 @@ static __attribute__((noinline)) void rev_plate(const int32_t *rev_in, int32_t *
     }
     for (i = 0; i < HL_NC; i++) {
         int32_t x = (xp + 2 * rev_in[2u * i] + rev_in[2u * i + 1u]) >> 2, v, y, ea, eb, l, r, mm, ss;
+        nz |= rev_in[2u * i] | rev_in[2u * i + 1u];
         xp = rev_in[2u * i + 1u];
         x = mulq15(clamp(x, -262143, 262143), 2580 * PL_G / 2) * 2;   /* (ROOM's level, PL_G times; the product in 32 bits) */
         v = x - hp + he;                                /* the low cut, its step's remainder kept */
@@ -763,6 +790,7 @@ static __attribute__((noinline)) void rev_plate(const int32_t *rev_in, int32_t *
             y = a[pl.iw[k]];
             v = x - PL_TZ(y, gi);
             a[pl.iw[k]] = PL_S16(v);
+            nz |= v;
             pl.iw[k] = pl.iw[k] + 1u >= PL_IN[k] ? 0u : pl.iw[k] + 1u;
             x = y + PL_TZ(PL_S16(v), gi);       /* (QA Y79-1: v as the line took it; 32 bits) */
         }
@@ -801,7 +829,8 @@ static __attribute__((noinline)) void rev_plate(const int32_t *rev_in, int32_t *
     }
     hl.x = xp, hl.hp = hp, hl.he = he;
     hl.m = mp, hl.s = sp;
-    hl.side = 1;
+    /* (a low-pass left at +-1 stays there, and gives 0 whatever SIZE and DAMP are: every gain's below 1) */
+    pl.rest = nz | hp | mp | sp || (uint32_t)(pl.lp[0] + 1) > 2u || (uint32_t)(pl.lp[1] + 1) > 2u ? 0u : pl.rest + 1u;
 }
 #endif
 
@@ -972,6 +1001,7 @@ static struct {
     uint32_t ph;                                        /* ANALOG's wobble */
     uint32_t old;                                       /* DLY_LEN less the samples written since the type started: a
                                                          * read further back is the line before it (0: none) */
+    uint32_t rest;                                      /* blocks in a row with only zeros in and written (fx_rests) */
     int32_t a, in;                                      /* what is off the output (a change), off the input (Q16) */
     uint8_t type;
 } jd;
@@ -1006,14 +1036,27 @@ static inline int32_t jd_read(const int16_t *l, uint32_t mask, uint32_t w, int32
     b = jd_load(l[(w - d - 1u) & mask]);
     return a + (((b - a) * f) >> 8);
 }
+/* (0.8.0, QA YR-01) the tail's last steps, up to 24 either way, to 0: a low-pass goes all the way to its input and the
+ * feedback rounds towards zero. Both rounded down, and the line stayed at -1 or -2 for good: never at rest */
+#define JD_SMALL(a) ((uint32_t)((a) + 24) <= 48u)
+static inline int32_t jd_lp(int32_t lp, int32_t a, int32_t k)
+{
+    int32_t s = mulq16(a - lp, (uint32_t)k);
+    return lp + (YEI && !s && a > lp && JD_SMALL(a) ? 1 : s);
+}
+static inline int32_t jd_fb(int32_t v, int32_t fb)
+{
+    return YEI && v < 0 && JD_SMALL(v) ? -mulq16(-v, (uint32_t)fb) : mulq16(v, (uint32_t)fb);
+}
 static __attribute__((noinline)) void jr_delay(const int32_t *dly_in, int32_t *wet, uint32_t n)
 {
     uint32_t i, nt = (uint32_t)clamp(FXG(JDTYPE, 0), 0, 3), ty, two, mask, w = fx.dly_w, old, chg;
-    int32_t target, fb, kl, lp0, lp1, sig = 0;
+    int32_t target, fb, kl, lp0, lp1, sig = 0, nz = 0;
     if (nt != jd.type && jd.a >= 65536) {               /* another type, the old one faded out: from silence */
         jd.lp[0] = jd.lp[1] = jd.t = jd.a = 0;
         jd.old = DLY_LEN;
         jd.in = 65536;
+        jd.rest = 0;
         jd.type = (uint8_t)nt;
     }
     ty = jd.type;
@@ -1026,6 +1069,18 @@ static __attribute__((noinline)) void jr_delay(const int32_t *dly_in, int32_t *w
     if (!jd.t)
         jd.t = target;
     jdly_on = (uint8_t)two;
+#if YEI
+    if (!(chg | (uint32_t)jd.a | (uint32_t)jd.in) && fx_rests(jd.rest, DLY_LEN / CTL + 1u, dly_in, n)) {
+        for (i = 0; two && i < n; i++)
+            jdly_side[i] = 0;
+        jd.t += clamp(target - jd.t, -64 * (int32_t)n, 64 * (int32_t)n);   /* (n samples' glide) */
+        if (ty == 3u)
+            jd.ph += 58434u * n;
+        fx.dly_w = w + n;
+        jd.old -= jd.old < n ? jd.old : n;
+        return;
+    }
+#endif
     old = jd.old, lp0 = jd.lp[0], lp1 = jd.lp[1];
     for (i = 0; i < n; i++, w++) {                      /* (mulq16 by 2 k: mulq15's product, loud lines fit it) */
         int32_t x = dly_in[i] * 2, a, b, t, y, z = 0;
@@ -1041,20 +1096,21 @@ static __attribute__((noinline)) void jr_delay(const int32_t *dly_in, int32_t *w
         }
         t = clamp(t, 16 << 8, (int32_t)(mask - 2u) << 8);
         a = jd_read(dly_buf, mask, w, t, old);          /* the line's end (the left's) */
-        lp0 += mulq16(a - lp0, (uint32_t)kl);
+        lp0 = jd_lp(lp0, a, kl);
         if (two) {
             b = jd_read(dly_buf + 32768, mask, w, ty == 2u ? (t * 3) >> 2 : t, old);   /* the right's; STEREO: at 3/4 */
-            lp1 += mulq16(b - lp1, (uint32_t)kl);
+            lp1 = jd_lp(lp1, b, kl);
             y = mulq15(a + b, 6963);                    /* the mid: (l + r) / 2 x 0.85 / 2 */
             z = mulq15(a - b, 6963);                    /* the side */
             /* PING-PONG: the input into the left; each into the other */
-            dly_buf[32768u + (w & mask)] = jd_store((ty == 1u ? 0 : x) + mulq16(ty == 1u ? lp0 : lp1, (uint32_t)fb));
+            dly_buf[32768u + (w & mask)] = jd_store((ty == 1u ? 0 : x) + jd_fb(ty == 1u ? lp0 : lp1, fb));
         } else
             y = mulq15(ty == 3u ? lp0 : a, 13926);      /* x 0.85 (the line holds x 2) */
-        b = mulq16(ty == 1u ? lp1 : lp0, (uint32_t)fb);
+        b = jd_fb(ty == 1u ? lp1 : lp0, fb);
         if (ty == 3u)
             b = softclip(b);                            /* the BBD's loop: it saturates softly */
         dly_buf[w & mask] = jd_store(x + b);
+        nz |= x | b | lp0 | (two ? lp1 : 0);
         old -= old != 0u;
         if (chg | (uint32_t)jd.a) {                     /* a change of type: the old one fading (or coming back up) */
             sig |= x | y | z;
@@ -1068,6 +1124,7 @@ static __attribute__((noinline)) void jr_delay(const int32_t *dly_in, int32_t *w
     }
     fx.dly_w = w;
     jd.old = old, jd.lp[0] = lp0, jd.lp[1] = lp1;
+    jd.rest = nz ? 0u : jd.rest + 1u;
     if (chg && !sig)
         jd.a = 65536;                                   /* (nothing sounds: no need to wait) */
 }
@@ -1157,6 +1214,7 @@ static __attribute__((noinline)) void c1fx_stopped(void)
     jd.lp[0] = jd.lp[1] = jd.t = jd.a = 0;              /* the delay: what its line holds reads as silence */
     jd.old = DLY_LEN;
     jd.in = 65536;
+    jd.rest = 0;
     jd.type = (uint8_t)clamp(song.g[G_JDTYPE], 0, 3);
     for (i = 0; i < 2u; i++)
         c1fx.f[i] = c1fx.last[i], c1fx.df[i] = c1fx.dl[i];

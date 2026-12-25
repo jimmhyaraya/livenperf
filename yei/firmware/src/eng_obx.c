@@ -37,6 +37,7 @@ static int32_t *obx_side(const track_t *t);          /* voice.c: SPREAD's left b
 #if YEI && FELUCCA_CPU2                                 /* (two cores: the left buffer of the core that renders the voice) */
 static int32_t *obx_side_o(const track_t *t, const int32_t *out);
 #define OBX_LEFT(t) obx_side_o(t, out)
+#define OBX_SPLIT(t) c1v_on                             /* (eng_polymod.c) */
 #else
 #define OBX_LEFT(t) obx_side(t)
 #endif
