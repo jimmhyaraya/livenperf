@@ -201,8 +201,10 @@ def build_loader():
 
 # ---- app
 
-def build_app():
+def build_app(pad=0):
     flags = [*CFLAGS, *BOARD_DEFS[BOARD], "-Ifirmware/hal", "-Ifirmware/src", "-Ibuild/gen"]
+    if pad:                         # LIVEnPERF 2.7: main.c lnp_pad0 (pin_app)
+        flags.append(f"-DLNP_PAD0={pad}")
     for flag in ("FELUCCA_FLASH", "FELUCCA_OTA", "FELUCCA_OTA_DRYRUN", "FELUCCA_CDC", "FELUCCA_UART",
                  "FELUCCA_ICONS", "FELUCCA_SLICE", "FELUCCA_CPU1", "FELUCCA_LOGO_TEXT", "LNP_TEST", "LNP_NO_BEAT",
                  "LNP_CUERPO"):   # (2.1 prototype: the -test packages of a hand-run build, release.yml)
@@ -262,6 +264,50 @@ def build_app():
     img += b"\xff" * (-len(img) % 4)
     (OUT / "felucca.bin").write_bytes(img)
     return bytes(img), syms, dis, rt
+
+
+# LIVEnPERF 2.7: LNP_PIN=1 puts mix_block where the measured build of tools/lnp_pin.txt has it, whole cache ways
+# apart (lnp_place.py WAY), with bytes that run nothing after crt0 (main.c lnp_pad0, app.ld .lnp_pad0). The mixing,
+# the drums and the audio interrupt lie together around it and move with it; what grew between them still shows in
+# lnp_place.py. A build that does not fit with them is built without, and says so.
+PIN_WAY = 4096
+
+
+def pin_pad(syms, ref):
+    """the bytes to add before the code so that mix_block lies a whole number of ways from ref"""
+    m = re.search(r"^([0-9a-f]+) .*\smix_block$", syms, re.M)
+    if not m:
+        raise SystemExit("pin: mix_block is not in the image")
+    return (ref - int(m.group(1), 16)) % PIN_WAY
+
+
+def pin_ref(key, path=None):
+    for ln in (path or SRC / "tools" / "lnp_pin.txt").read_text().splitlines():
+        f = ln.split("#")[0].split()
+        if len(f) == 2 and f[0] == key:
+            return int(f[1], 16)
+    return None
+
+
+def pin_app(built):
+    key = BOARD + ("-test" if os.environ.get("LNP_TEST") == "1" else "")
+    ref = pin_ref(key)
+    if ref is None:
+        print(f"pin: no measured place for {key} (tools/lnp_pin.txt): built as it is")
+        return built
+    pad = 0
+    for _ in range(4):
+        more = pin_pad(built[1], ref)
+        if not more:
+            print(f"pin: mix_block a whole number of ways from {ref:#x}, {pad} bytes added")
+            return built
+        pad = (pad + more) % PIN_WAY
+        try:
+            built = build_app(pad)
+        except SystemExit:
+            print(f"pin: {pad} bytes do not fit: built without them")
+            return build_app()
+    raise SystemExit("pin: mix_block did not come to its place in four builds")
 
 
 def check(img, syms, dis, rt):
@@ -432,6 +478,8 @@ def main():
         print("build: the flash is full: building again with the boot logo as text (FELUCCA_LOGO_TEXT=1, 4.6 KB less)")
         os.environ["FELUCCA_LOGO_TEXT"] = "1"
         img, syms, dis, rt = build_app()
+    if os.environ.get("LNP_PIN") == "1":
+        img, syms, dis, rt = pin_app((img, syms, dis, rt))
     errors, notes = check(img, syms, dis, rt)
     hal_err = mmio_check()
     errors += hal_err
