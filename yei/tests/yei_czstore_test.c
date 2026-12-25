@@ -167,6 +167,13 @@ int main(void)
             ok &= i ? !up_load(3) : !yei_store_apply(CZ_NUM);
             CK(ok && back(&want), "a backup and a restore: the envelopes of %s", i ? "a user preset" : "a factory sound's version");
         }
+        q[2 + 126] = 'X';
+        ed_begin(ED_YEI_VOICE_PUT), ed_yei_handle(ED_YEI_VOICE_PUT, q, 130);
+        k = ed_out[7];
+        q[0] = CZ_NUM & 127u, q[1] = CZ_NUM >> 7;
+        ed_begin(ED_YEI_VOICE_PUT), ed_yei_handle(ED_YEI_VOICE_PUT, q, 130);
+        CK(k == 1u && ed_out[7] == 1u, "128 bytes that are no envelopes: refused, for both kinds");
+        q[2 + 126] = 'C';
         q[0] = 0, q[1] = 0;
         ed_begin(ED_YEI_VOICE_PUT), ed_yei_handle(ED_YEI_VOICE_PUT, q, 130);
         CK(ed_out[7] == 1u, "a voice for a sound that is not there: refused");

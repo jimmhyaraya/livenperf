@@ -104,6 +104,9 @@ static const preset_t PHASE_PRESETS[] = {
 #define CF_NOTE P_FM1_REL
 #define CF_FINE P_E4
 #define CF_VODD P_FM4_REL        /* 1: the VIBRATO's DEPTH is odd (cz_vdepth) */
+#define CF_MIX P_E6              /* TONE MIX: 1 + the second sound's number in the group, 0 none; its LEVEL 1..9, off: 16 */
+#define CF_MIXL P_E7             /* more (the LEVEL it comes back with), 0 never set */
+#define CF_MIXV P_FM3_LEVEL      /* the LEVEL (P_LEVEL) this sound had when its second one was chosen: the balance's */
 #define CF_KFW(l) ((l) ? P_FM3_DEC : P_FM2_REL)
 #define CF_KFA(l) ((l) ? P_FM3_REL : P_FM3_ATK)
 #include JE_SRC(je_cz1.c)
@@ -248,7 +251,7 @@ static void cz_convert(int16_t *p, cz_tone_t *q)
     p[CF_FINE] = (int16_t)fine;
     for (i = 0; i < 2; i++)
         p[CF_KFW(i)] = (int16_t)kfw, p[CF_KFA(i)] = (int16_t)kfa;
-    p[CZ_SUB] = p[CZ_FOLD] = 0;
+    p[CZ_SUB] = p[CZ_FOLD] = 0;                            /* (CF_MIX, CF_MIXL: no second sound) */
     p[CZ_DCW] = 0, p[CZ_ENV] = 0;
     cz_conv_vib(p);
     p[CZ_HW] = 2;

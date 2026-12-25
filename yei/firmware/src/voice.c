@@ -179,6 +179,14 @@ static uint32_t trk_nvoice(const track_t *t)
 /* .. in POLY. The Yei with its second core answering: J-PRO eight (the original five) and J-106 eight (six). One core, or
  * the second one given up while playing: as many as one core holds, the original's, so notes are taken over
  * and no block is late. UNISON keeps the original's number: its sound is made of it */
+#if CZ_FULL
+static int cz_mix_on(const track_t *t)                  /* TONE MIX sounds in track t: its second sound is ready (yei_mix_poll) */
+{
+    const cz_part_t *z = CZ_MEM(t);
+    return t->engine == ENGI_PHASE && cz_mix_lv(t->p) && t->p[P_VOICE] != V_UNISON && z->cur &&
+           z->mix[(z->cur - 1u) & 1u].ref == t->p[CF_MIX];
+}
+#endif
 #if YEI && FELUCCA_CPU2
 #ifndef C1_ON
 #define C1_ON() 0
@@ -193,10 +201,14 @@ static uint32_t trk_nvoice(const track_t *t)
 static uint32_t trk_npoly(const track_t *t)
 {
     uint32_t n = trk_nvoice(t);
+    if (cz_mix_on(t))                                   /* J-CZ1's TONE MIX: a note is two voices */
+        return NVOICE / 2u;
     if (YEI_POLY2())
         return YEI_TWO(t->engine) ? NVOICE : n;
     return YEI_ONE6(t) && n > 6u ? 6u : n;
 }
+#elif CZ_FULL
+static uint32_t trk_npoly(const track_t *t) { return cz_mix_on(t) ? NVOICE / 2u : trk_nvoice(t); }
 #else
 #define trk_npoly(t) trk_nvoice(t)
 #endif
@@ -493,6 +505,30 @@ static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int
 #endif
 }
 
+#if CZ_FULL
+/* TONE MIX: voice v's note on its other voice too, with the second sound (retrig 0: the pitch alone). No room for it in
+ * the budget of voices: the track's sound alone */
+static void cz_mix_play(track_t *t, voice_t *v, uint32_t vel, int32_t from, int retrig)
+{
+    voice_t *w = &t->v[((uint32_t)(v - t->v) + NVOICE / 2u) % NVOICE];
+    if (!cz_mix_on(t))
+        return;
+    if (!retrig && w->active && w->gate) {
+        w->note = v->note, w->pitch16 = v->pitch16, w->mvel = v->mvel, w->mrnd = v->mrnd;
+        glide_set(t, w, from);
+        return;
+    }
+    if ((!w->active || w->stage == 4u) && !voice_room(t, 1))
+        return;
+    w->fine = v->fine;
+    CZ_MEM(t)->next = CZ_MEM(t)->cur;
+    voice_start(t, w, v->note, vel, from);
+    CZ_MEM(t)->next = 0;
+    w->side = v->side;
+    t->m_vi = (uint8_t)(v - t->v);
+}
+#endif
+
 /* MONO / LEGATO / UNISON: one note on one voice (eight for UNISON, or the
  * engine's voice cap, spread by DETUNE over the same width) */
 static void mono_play(track_t *t, uint32_t note, uint32_t vel, int retrig, int glide)
@@ -507,7 +543,8 @@ static void mono_play(track_t *t, uint32_t note, uint32_t vel, int retrig, int g
         if (nv > 1u && nv < NVOICE)
             k = k * (NVOICE - 1) / (int32_t)(nv - 1u);      /* fewer voices: the outer ones as wide */
         v->fine = nv > 1u ? k * t->p[P_DETUNE] * 56 / 889 : 0;   /* up to ~±40 cents */
-        if (retrig || !v->active || !v->gate) {
+        int st = retrig || !v->active || !v->gate;
+        if (st) {
             int was = v->active && v->stage && v->env_out;   /* (sounding: its phase goes on, a new one clicks) */
             if ((!v->active || v->stage == 4u) && !voice_room(t, i > 0))
                 continue;                                   /* no room for this extra UNISON voice */
@@ -531,6 +568,9 @@ static void mono_play(track_t *t, uint32_t note, uint32_t vel, int retrig, int g
                 v->vel = (uint8_t)vel;
             glide_set(t, v, from);
         }
+#if CZ_FULL
+        cz_mix_play(t, v, vel, from, st);
+#endif
     }
     t->mono_note = (uint8_t)note;
 }
@@ -625,7 +665,11 @@ static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
         t->nmono = 0;                                   /* no stale mono stack after a mode change */
         t->mono_note = 0;
         v->fine = 0;
-        voice_start(t, v, note, vel, ENGINES[t->engine]->oneshot ? -1 : glide_from(t, note));
+        int32_t from = ENGINES[t->engine]->oneshot ? -1 : glide_from(t, note);
+        voice_start(t, v, note, vel, from);
+#if CZ_FULL
+        cz_mix_play(t, v, vel, from, 1);
+#endif
         return;
     }
     {
@@ -1109,14 +1153,16 @@ int32_t yei_pro_l16[NVOICE];                            /* (eng_polymod.c PRO_LF
 /* a noise the part's voices draw one after the other (je_mini.c mini_noise, je_cz1.c cz_lines: LINE's NOISE, now or in
  * a voice's last block, which the change is crossfaded from): on one core, in order. J-PRO's and J-OBX's places in theirs
  * are taken before the split (pro_prep, obx_prep) */
-static int c1v_noise(const track_t *t, uint32_t q)
+static int c1v_noise(track_t *t, uint32_t q)
 {
     if (t->engine == ENGI_PHASE) {
-        if ((((uint32_t)cz_sig(t->p) - 1u) >> 7 & 3u) == 2u)
+        if (cz_noisy(CZ_ISFULL(t->p) ? cz_fsig(t->p) : cz_sig(t->p)))
             return 1;
-        while (q--)
-            if (c1v_q[q].v->s[7] && (((uint32_t)c1v_q[q].v->s[7] - 1u) >> 7 & 3u) == 2u)
+        while (q--) {
+            const cz_mix_t *x = cz_mx(t, &CZ_MEM(t)->v[(uint32_t)(c1v_q[q].v - t->v) % NVOICE]);
+            if (cz_noisy(c1v_q[q].v->s[7]) || (x && cz_noisy(cz_fsig(x->p))))
                 return 1;
+        }
     }
     return (t->engine == ENGI_LADDER && MINI_V2(t->p) && t->p[MINI_SW] & 8 && t->p[MINI_NL] > 0);
 }

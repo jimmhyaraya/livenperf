@@ -18,6 +18,12 @@ static uint32_t ed_yei_rc(int rc)              /* YEI_E* -> the reply's rc: 0 ok
     return rc >= 0 ? 0u : rc == YEI_EARG ? 1u : rc == YEI_EFULL ? 3u : rc == YEI_EBUSY ? 4u : 2u;
 }
 
+/* a voice from outside for record r: a complete J-CZ1 sound's must be one (its mark at the end) */
+static int ed_yei_vok(const up_rec_t *r, const uint8_t *b)
+{
+    return !r || !upf_cz_rec(r) || (b[CZ_TONE_LEN - 2u] == 'C' && b[CZ_TONE_LEN - 1u] == 'Z');
+}
+
 static int ed_yei_handle(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 1 = handled (reply in ed_out) */
 {
     uint32_t i;
@@ -200,7 +206,7 @@ static int ed_yei_handle(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 1 = h
             return 0;
         p = ed_yei_u14(a);
         if (p >= YEI_PRESET_MAX) {
-            if (p - YEI_PRESET_MAX < UP_SLOTS && upf_has(p - YEI_PRESET_MAX)) {
+            if (p - YEI_PRESET_MAX < UP_SLOTS && upf_has(p - YEI_PRESET_MAX) && ed_yei_vok(up_rec(p - YEI_PRESET_MAX), a + 2)) {
                 if (ed_flash_stop())
                     rc = 4;
                 else {
@@ -209,7 +215,7 @@ static int ed_yei_handle(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 1 = h
                     rc = x == 2 || x == 3 ? 2u : 0u;
                 }
             }
-        } else if (ys_get_rec(p, &r) && (r.engine == ENGI_FM6 || upf_cz_rec(&r))) {
+        } else if (ys_get_rec(p, &r) && (r.engine == ENGI_FM6 || upf_cz_rec(&r)) && ed_yei_vok(&r, a + 2)) {
             upf_clean(&r, a + 2, pk);
             upf_pk_put(pk, c);
             rc = ed_flash_stop() ? 4u : ed_yei_rc(ys_put(p, &r, c));

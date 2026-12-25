@@ -37,6 +37,26 @@ static void noise(track_t *t, uint32_t on)
     if (t->engine == ENGI_PHASE)
         t->p[CZ_LINE] = on ? 2 : 0, t->p[CZ_L2L] = 127;
 }
+/* J-CZ1's complete sounds (FULL=1), and with TONE MIX (FULL=2): the second sound of any of the 24, as yei_store.c yei_mix_poll
+ * leaves it; NOISE: in the second one alone */
+static void cz_mixed(track_t *t, uint32_t pi, uint32_t how)
+{
+    cz_mix_t *m = &CZ_MEM(t)->mix[0];
+    uint32_t n = (pi + 5u) % ENGINES[ENGI_PHASE]->npresets;
+    cz_convert(t->p, CZ_TONE(t));
+    if (how < 2u)
+        return;
+    host_preset(&trk[1], ENGI_PHASE, n);
+    yei_preset_x(trk[1].p, ENGI_PHASE, n);
+    memcpy(m->p, trk[1].p, sizeof m->p);
+    host_preset(&trk[1], ENGI_JUNO, 0);
+    cz_convert(m->p, &m->q);
+    m->ref = 3, m->oct = (int16_t)(pi % 3u) - 1, m->g = 30000;
+    if (getenv("NOISE"))
+        m->p[CZ_LINE] = 2, m->p[CF_SEL] = 2;
+    CZ_MEM(t)->cur = 1;
+    t->p[CF_MIX] = 3, t->p[CF_MIXL] = 8;
+}
 static uint64_t render(uint32_t idx, int dual, uint32_t *taken)
 {
     static const uint8_t CH[6] = {0, 4, 7, 12, 16, 19};
@@ -50,6 +70,8 @@ static uint64_t render(uint32_t idx, int dual, uint32_t *taken)
 #endif
     host_preset(t, e, pi);
     yei_preset_x(t->p, e, pi);                      /* the rest of the factory sound, as ui.c apply_preset_rec */
+    if (getenv("FULL") && e == ENGI_PHASE)
+        cz_mixed(t, pi, (uint32_t)atoi(getenv("FULL")));
     if (pi & 1u)
         t->p[P_SPRD] = 100;
     if (pi % 3u == 2u)
@@ -58,7 +80,7 @@ static uint64_t render(uint32_t idx, int dual, uint32_t *taken)
         mix_block(o, CTL);
     for (b = 0; b < 520u; b++) {                    /* 1.5 s */
         int base = 48;
-        if (getenv("NOISE") && (b == 0u || b == 90u || b == 180u || b == 400u))
+        if (getenv("NOISE") && !getenv("FULL") && (b == 0u || b == 90u || b == 180u || b == 400u))
             noise(t, b != 90u);
         if (b == 0u || b == 120u)                   /* the chord, and again while it sounds */
             for (i = 0; i < 6u; i++)

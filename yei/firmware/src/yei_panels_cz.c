@@ -30,7 +30,7 @@
 
 /* its own knobs. The first eight and OCT NOTE FINE NEG: the tone's values, YZ_P their parameters */
 enum { YZ_W1A = YEI_K_OWN0, YZ_W1B, YZ_KW1, YZ_KA1, YZ_W2A, YZ_W2B, YZ_KW2, YZ_KA2, YZ_NEG, YZ_OCT, YZ_NOTE, YZ_FINE, YZ_NTV,
-       YZ_STEP = YZ_NTV, YZ_RATE, YZ_LEVEL, YZ_SUS, YZ_END, YZ_VWAVE, YZ_VDELAY, YZ_VRATE, YZ_VDEPTH, YZ_PTIME, YZ_KEYT,
+       YZ_STEP = YZ_NTV, YZ_RATE, YZ_LEVEL, YZ_SUS, YZ_END, YZ_VWAVE, YZ_VDELAY, YZ_VRATE, YZ_VDEPTH, YZ_PTIME, YZ_KEYT, YZ_TMIX, YZ_TMLV,
        YZ_BEND = YEI_K_BEND };
 #define YZ_NV (YZ_NTV - YZ_W1A)
 static const uint8_t YZ_P[YZ_NV] = {CF_W1A, CF_W1B, CF_KFW(0), CF_KFA(0), CF_W2A, CF_W2B, CF_KFW(1), CF_KFA(1),
@@ -128,6 +128,11 @@ static int32_t ycz_vw(const track_t *t)
     return w <= 1 ? 0 : w == 2 ? (t->p[P_LD_PIT] < 0 ? 2 : 1) : w == 3 ? 3 : 4;
 }
 static int32_t ycz_99(int32_t v, int32_t top) { return (clamp(v, 0, top) * 198 + top) / (2 * top); }   /* 0..top as 0..99 */
+static int32_t ycz_tmlv(const track_t *t)                       /* TONE MIX's LEVEL, 1..9, on or off */
+{
+    int32_t v = CZ_ISFULL(t->p) ? t->p[CF_MIXL] & 15 : 0;
+    return v >= 1 && v <= 9 ? v : 5;
+}
 static int32_t ycz_key(const track_t *t)                        /* KEY TRANS, -5 (G) .. 0 (C) .. 6 (F#), of P_TRANS */
 {
     int32_t v = t->p[P_TRANS] + 53;                             /* (the rest its octave, OCT- / OCT+'s kind) */
@@ -187,9 +192,30 @@ static int ycz_kshow(const track_t *t, uint32_t id, char *v)
         x = ycz_key(t) + 5;
         str_cpy(v, K[x % 12], 24);
         return x * 100 / 11;
+    case YZ_TMIX:
+        x = CZ_ISFULL(t->p) ? t->p[CF_MIX] : 0;
+        if (x)
+            return ycz_num(v, x, (int32_t)yg_count(YEI_GZ));
+        str_cpy(v, "OFF", 24);
+        return 0;
+    case YZ_TMLV: return ycz_num(v, ycz_tmlv(t), 9);
     case YZ_BEND: return ycz_num(v, (int32_t)bend_get(YZ_SYN), 12);
     default: return -1;
     }
+}
+/* TONE MIX: tone n of the group (0 none) under the track's sound at its LEVEL, on */
+static void ycz_tmix(track_t *t, int32_t n, int32_t lv, int on)
+{
+    char b[16];
+    (void)ycz_full(t);
+    if (n != t->p[CF_MIX])
+        yei_put(t, CF_MIXV, t->p[P_LEVEL]);
+    yei_put(t, CF_MIX, n);
+    yei_put(t, CF_MIXL, on ? lv : lv + 16);
+    if (n && jr_name_of(YEI_GZ * YEI_GSIZE + (uint32_t)n - 1u, b))
+        ui_say(on ? "TONE MIX " : "OFF ", b);
+    else
+        ui_message("TONE MIX OFF");
 }
 /* x of 0..99 s detents on, as the value 0..top it stands for (top 127: every one of the 100 has its own) */
 static int32_t ycz_turn99(int32_t v, int32_t s, int32_t top)
@@ -266,6 +292,15 @@ static void ycz_kturn(track_t *t, uint32_t id, int32_t s)
         break;
     }
     case YZ_PTIME: yei_put(t, P_GLIDE, ycz_turn99(t->p[P_GLIDE], s, 127)); break;
+    case YZ_TMIX:
+        x = clamp((CZ_ISFULL(t->p) ? t->p[CF_MIX] : 0) + d, 0, (int32_t)yg_count(YEI_GZ));
+        ycz_tmix(t, x, ycz_tmlv(t), x > 0);
+        break;
+    case YZ_TMLV:
+        (void)ycz_full(t);
+        x = clamp(ycz_tmlv(t) + d, 1, 9);
+        yei_put(t, CF_MIXL, t->p[CF_MIXL] > 0 && t->p[CF_MIXL] < 10 ? x : x + 16);
+        break;
     case YZ_KEYT:
         x = ycz_key(t);
         x = t->p[P_TRANS] - x + clamp(x + d, -5, 6);
@@ -380,16 +415,16 @@ static uint32_t ycz_curve(int32_t dx, int draw)
 #endif
 
 /* ---- the pads ---- */
-enum { YZ_BNDR, YZ_VIBON, YZ_L1, YZ_L2, YZ_L12, YZ_L11, YZ_TIME, YZ_PON, YZ_SOLO, YZ_KEY, YZ_RING, YZ_NOISE,
+enum { YZ_BNDR, YZ_VIBON, YZ_L1, YZ_L2, YZ_L12, YZ_L11, YZ_TIME, YZ_PON, YZ_SOLO, YZ_TMON, YZ_KEY, YZ_RING, YZ_NOISE,
        YZ_VIB, YZ_WF1, YZ_EN0, YZ_KF1, YZ_EN1, YZ_KA, YZ_EN2, YZ_DET, YZ_WF2, YZ_EN3, YZ_KF2, YZ_EN4, YZ_KB, YZ_EN5, YZ_NONE };
 #define YZ_ORDER_1 YZ_BNDR, YZ_VIBON, YZ_NONE, YZ_NONE, YZ_L1, YZ_L2, YZ_L12, YZ_L11, \
-                   YZ_TIME, YZ_PON, YZ_SOLO, YZ_NONE, YZ_KEY, YZ_RING, YZ_NOISE
+                   YZ_TIME, YZ_PON, YZ_SOLO, YZ_TMON, YZ_KEY, YZ_RING, YZ_NOISE
 #define YZ_ORDER_2 YZ_VIB, YZ_WF1, YZ_EN0, YZ_KF1, YZ_EN1, YZ_KA, YZ_EN2, YZ_DET, \
                    YZ_NONE, YZ_WF2, YZ_EN3, YZ_KF2, YZ_EN4, YZ_KB, YZ_EN5
 static const uint8_t YZ_AT[31] = {YZ_ORDER_1, YZ_NONE, YZ_ORDER_2};
 /* what a choosing pad opens: page * 8 + knob, 0xF0 + e: envelope e */
 static const uint8_t YZ_OPEN[YZ_NONE] = {
-    [YZ_BNDR] = YZ_PG_FX1 * 8 + 0, [YZ_TIME] = YZ_PG_FX1 * 8 + 1, [YZ_KEY] = YZ_PG_FX1 * 8 + 2, [YZ_VIB] = YZ_PG_FX1 * 8 + 4,
+    [YZ_BNDR] = YZ_PG_FX1 * 8 + 0, [YZ_TIME] = YZ_PG_FX1 * 8 + 1, [YZ_KEY] = YZ_PG_FX1 * 8 + 2, [YZ_VIB] = YZ_PG_FX1 * 8 + 3,
     [YZ_WF1] = YZ_PG_LINES * 8 + 0, [YZ_KF1] = YZ_PG_LINES * 8 + 2, [YZ_KA] = YZ_PG_LINES * 8 + 3,
     [YZ_WF2] = YZ_PG_LINES * 8 + 4, [YZ_KF2] = YZ_PG_LINES * 8 + 6, [YZ_KB] = YZ_PG_LINES * 8 + 7, [YZ_DET] = YZ_PG_DET * 8,
     [YZ_EN0] = 0xF0, [YZ_EN1] = 0xF1, [YZ_EN2] = 0xF2, [YZ_EN3] = 0xF3, [YZ_EN4] = 0xF4, [YZ_EN5] = 0xF5};
@@ -406,6 +441,10 @@ static void ycz_press(int p)
     case YZ_NONE: return;
     case YZ_VIBON: ypn_switch(t, P_LD_PIT, &ycz_vib, YZ_VIB_DEF, "VIBRATO "); return;
     case YZ_PON: ypn_switch(t, P_GLIDE, &ypn_glide_k, YPN_GLIDE_DEF, "PORTAMENTO "); return;
+    case YZ_TMON:
+        m = cz_mix_lv(t->p) != 0;
+        ycz_tmix(t, CZ_ISFULL(t->p) && t->p[CF_MIX] ? t->p[CF_MIX] : 1, ycz_tmlv(t), !m);
+        return;
     case YZ_SOLO:
         m = ypn_mono_on(t);
         yei_put(t, P_VOICE, m ? V_POLY : V_LEGATO);
@@ -449,22 +488,23 @@ static int ycz_lit(int p)
     case YZ_VIBON: return t->p[P_LD_PIT] != 0;
     case YZ_PON: return t->p[P_GLIDE] != 0;
     case YZ_SOLO: return ypn_mono_on(t);
+    case YZ_TMON: return cz_mix_lv(t->p) != 0;
     case YZ_L1: case YZ_L2: case YZ_L12: case YZ_L11: return ycz_sel(t) == (int32_t)(f - YZ_L1);
     case YZ_RING: case YZ_NOISE: return ycz_sel(t) >= 2 && t->p[CZ_LINE] == (f == YZ_RING ? 1 : 2);
     default: return f == ycz_chosen;
     }
 }
 
-static const yei_psec_t YCZ_KS_0[] = {{"BEND", 0, 0}, {"PORTA", 1, 1}, {"KEY", 2, 2}, {"VIBRATO", 4, 7}, {0}};
+static const yei_psec_t YCZ_KS_0[] = {{"BEND", 0, 0}, {"PORTA", 1, 1}, {"KEY", 2, 2}, {"VIBRATO", 3, 6}, {0}};
 static const yei_psec_t YCZ_KS_1[] = {{"DCO 1 WAVE FORM", 0, 1}, {"KEY FOLLOW", 2, 3}, {"DCO 2 WAVE FORM", 4, 5}, {"KEY FOLLOW", 6, 7}, {0}};
 static const yei_psec_t YCZ_KS_2[] = {{"\1 ENV STEP", 0, 2}, {"POINT", 3, 3}, {"POINT", 4, 4}, {0}};
-static const yei_psec_t YCZ_KS_3[] = {{"DETUNE", 0, 3}, {0}};
+static const yei_psec_t YCZ_KS_3[] = {{"DETUNE", 0, 3}, {"TONE MIX", 4, 5}, {0}};
 static const yei_psec_t YCZ_KS_FX[] = {{"TEMPO", 0, 0}, {"SOUND", 1, 1}, {"REVERB", 2, 3}, {"DELAY", 4, 6}, {"OUTPUT", 7, 7}, {0}};
 static const char *const YCZ_DIAL[YEI_NPG][8] = {
-    {"RANGE", "TIME", "TRANS", 0, "WAVE", "DELAY", "RATE", "DEPTH"},
+    {"RANGE", "TIME", "TRANS", "WAVE", "DELAY", "RATE", "DEPTH", 0},
     {"FIRST", "SECOND", "DCW 1", "DCA 1", "FIRST", "SECOND", "DCW 2", "DCA 2"},
     {"STEP", "RATE", "LEVEL", "SUST", "END", 0, 0, 0},
-    {"+ / -", "OCT", "NOTE", "FINE", 0, 0, 0, 0},
+    {"+ / -", "OCT", "NOTE", "FINE", "TONE", "LEVEL", 0, 0},
     {"BPM", "VINTAGE", "TIME", "LEVEL", "TYPE", "TIME", "LEVEL", "LEVEL"}};
 static const yei_psec_t YCZ_SEC[] = {{"EFFECT", 0, 1}, {"LINE SELECT", 4, 7}, {"PORTA", 8, 9}, {"MOD", 13, 14},
     {"DCO 1", 17, 18}, {"DCW 1", 19, 20}, {"DCA 1", 21, 22}, {"DCO 2", 25, 26}, {"DCW 2", 27, 28}, {"DCA 2", 29, 30}, {0}};
@@ -483,21 +523,22 @@ const yei_panel_t YEI_PCZ = {
     .seg = 0x6DF7u,   /* #6cbebe: the preset number, the bars' colour */
     .pg = {
         {"EFFECT", YZ_COL0, {{"BND", "BEND RANGE", YZ_BEND, 0, 0}, {"PTM", "PORTA TIME", YZ_PTIME, 0, 0},
-            {"KEY", "KEY TRANS", YZ_KEYT, 0, 0}, YZ_EMPTY, {"VWV", "VIB WAVE", YZ_VWAVE, 0, 0},
-            {"VDL", "VIB DELAY", YZ_VDELAY, 0, 0}, {"VRT", "VIB RATE", YZ_VRATE, 0, 0}, {"VDP", "VIB DEPTH", YZ_VDEPTH, 0, 0}}},
+            {"KEY", "KEY TRANS", YZ_KEYT, 0, 0}, {"VWV", "VIB WAVE", YZ_VWAVE, 0, 0},
+            {"VDL", "VIB DELAY", YZ_VDELAY, 0, 0}, {"VRT", "VIB RATE", YZ_VRATE, 0, 0}, {"VDP", "VIB DEPTH", YZ_VDEPTH, 0, 0}, YZ_EMPTY}},
         {"LINES", YZ_COL0, {{"W1A", "DCO 1 FIRST", YZ_W1A, 0, 0}, {"W1B", "DCO 1 SECOND", YZ_W1B, 0, 0},
             {"KW1", "DCW 1 KEY", YZ_KW1, 0, 0}, {"KA1", "DCA 1 KEY", YZ_KA1, 0, 0}, {"W2A", "DCO 2 FIRST", YZ_W2A, 0, 0},
             {"W2B", "DCO 2 SECOND", YZ_W2B, 0, 0}, {"KW2", "DCW 2 KEY", YZ_KW2, 0, 0}, {"KA2", "DCA 2 KEY", YZ_KA2, 0, 0}}},
         {"ENV", YZ_COL0, {{"STP", "ENV STEP", YZ_STEP, 0, 0}, {"RTE", "RATE", YZ_RATE, 0, 0}, {"LVL", "LEVEL", YZ_LEVEL, 0, 0},
             {"SUS", "SUSTAIN", YZ_SUS, 0, 0}, {"END", "END", YZ_END, 0, 0}, YZ_EMPTY, YZ_EMPTY, YZ_EMPTY}},
         {"DET", YZ_COL0, {{"+/-", "DETUNE + / -", YZ_NEG, 0, 0}, {"OCT", "DETUNE OCT", YZ_OCT, 0, 0},
-            {"NOT", "DETUNE NOTE", YZ_NOTE, 0, 0}, {"FIN", "DETUNE FINE", YZ_FINE, 0, 0}, YZ_EMPTY, YZ_EMPTY, YZ_EMPTY, YZ_EMPTY}},
+            {"NOT", "DETUNE NOTE", YZ_NOTE, 0, 0}, {"FIN", "DETUNE FINE", YZ_FINE, 0, 0},
+            {"TMX", "TONE MIX", YZ_TMIX, 0, 0}, {"TML", "TONE MIX LEVEL", YZ_TMLV, 0, 0}, YZ_EMPTY, YZ_EMPTY}},
         YEI_FX_PAGE_INS(YZ_COLFX),
     },
     .pad = {
         {"BEND RANGE", YZ_PA, "BndR"}, {"VIBRATO ON", YZ_PA, "VibOn"}, YEI_PAD_FREE, YEI_PAD_FREE, {"LINE 1", YZ_PA, "1"},
         {"LINE 2", YZ_PA, "2"}, {"LINE 1+2'", YZ_PA, "1+2'"}, {"LINE 1+1'", YZ_PA, "1+1'"}, {"PORTA TIME", YZ_PA, "TIME"},
-        {"PORTA ON", YZ_PA, "ON"}, {"SOLO", YZ_PA, "SOLO"}, YEI_PAD_FREE, {"KEY TRANS", YZ_PA, "KeyT"}, {"RING", YZ_PA, "RING"},
+        {"PORTA ON", YZ_PA, "ON"}, {"SOLO", YZ_PA, "SOLO"}, {"TONE MIX", YZ_PA, "TMix"}, {"KEY TRANS", YZ_PA, "KeyT"}, {"RING", YZ_PA, "RING"},
         {"NOISE", YZ_PA, "NOISE"}, YEI_PAD_FREE,
     },
     .pad2 = YCZ_PAD2,

@@ -1652,6 +1652,9 @@ static void ui_input(void)
     }
 #endif
     fm6_poll();                                         /* FM6: PTCH turned -> its patch */
+#if FELUCCA_JUNO
+    yei_mix_poll();                                     /* J-CZ1: TONE MIX's second sound */
+#endif
 #if !FELUCCA_FM4
     for (k = 0; k < NTRK; k++)                          /* a DIGITAL sound any other way (the paths convert it */
         if (trk[k].eng_req == ENGI_DIGITAL)             /* already): FM6 (fm4_convert.c) */

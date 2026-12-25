@@ -69,6 +69,7 @@ static inline uint16_t yei_nat_pos(uint32_t p)
 
 void yei_store_init(void);                                       /* at boot, after storage init (idempotent; upreset.c
                                                                   * up_boot calls it) */
+void yei_mix_poll(void);                                         /* every pass: J-CZ1's TONE MIX, its second sound read */
 int yei_store_idle(void);                                        /* YEI-G-05: main loop, while nothing sounds and
                                                                   * the transport is stopped: a free sector erased
                                                                   * ahead of the saves (one a call); 1 = erased */

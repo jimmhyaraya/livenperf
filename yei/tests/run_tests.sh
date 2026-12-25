@@ -508,6 +508,10 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "Yei Edition 0.6.4: J-PRO against the original's service manual: the filter's tuning and self-oscillation, KEY TRACK, POLY MOD in octaves, the pulse's width and height, the volume's law, SYNC between the harmonics, the filter envelope" "$OUT/yei_pro_test"
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_pro_lofreq_test" tests/yei_pro_lofreq_test.c -lm
     run "Yei Edition: J-PRO, oscillator B in LO FREQ: the wave lit modulates, B's KEYBOARD, B in the mixer" "$OUT/yei_pro_lofreq_test"
+    for x in czfull czstore czpanel czmix page; do
+        $CC -O1 -w -pthread -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_${x}_test" tests/yei_${x}_test.c -lm
+        run "Yei Edition: J-CZ1 complete, the page that stays: $x" "$OUT/yei_${x}_test"
+    done
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_cz_test" tests/yei_cz_test.c -lm
     run "Yei Edition 0.6: J-CZ1's engine (je_cz1.c): the eight waves against the chip's arithmetic, the pitch's limit on DCW, the DCA in dB, the DCW envelope (own / the faders'), a 0.6 sound's defaults, line 2 / RING / NOISE / the pitch envelope, no clicks, no DC" "$OUT/yei_cz_test"
     $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recover=all -w -Ibuild/gen -Ifirmware/src -Itests \

@@ -912,10 +912,15 @@ int main(int argc, char **argv)
         ycheck(jr_pads && jr_page == 2u, "Yei 0.3.1: another synth from the PADS page: the PADS page stays");
         jr_pads = 0;
         jr_page = 1;
-        ysynth();
-        ysynth();
         jr_draw();
-        ycheck(!jr_pads && jr_page == 0u, "Yei 0.3.1: another synth from knob page 2: the next synth's page 1");
+        {
+            uint32_t kd = jr_kind_of(jr_pn(), 1);
+            ysynth();
+            ysynth();
+            jr_draw();
+            ycheck(!jr_pads && (jr_kind_of(jr_pn(), jr_page) == kd || jr_page == jr_pn()->page0),
+                   "Yei 0.9: another synth from knob page 2: its page of the same kind (tests/yei_page_test.c)");
+        }
     }
     /* TAP (pad 16 since 0.6, pad 3 before): the tempo of the taps on every synth, from the third */
     {
@@ -1295,9 +1300,9 @@ int main(int argc, char **argv)
             }
             ok = ok && (jr_pn()->pad[2].name || jr_pn() == &YEI_PCZ) && !jr_pn()->pad[15].name && jr_pn()->pad[0].name &&
                  strcmp(jr_pn()->pad[0].name, "KNOBS") && nf == (YG11[g] == YEI_GA ? 2u : YG11[g] == YEI_GP ? 5u :
-                        jr_pn() == &YEI_PB3 || jr_pn() == &YEI_PCOMBO ? 2u : jr_pn() == &YEI_PCZ ? 4u : 1u);   /* (0.7.9, JJ: no ROT pad, the wheel) */
+                        jr_pn() == &YEI_PB3 || jr_pn() == &YEI_PCOMBO ? 2u : jr_pn() == &YEI_PCZ ? 3u : 1u);   /* (0.7.9, JJ: no ROT pad, the wheel) */
         }
-        ycheck(ok, "Yei 0.7: pad 16 free in the 11 tables, 1 and 3 the synth's, one colour; free pads: J-106's 14, J-PRO's 4, 5, 14, 15, J-B3's 5, J-FISA's 6, J-CZ1's 3, 4, 12");
+        ycheck(ok, "Yei 0.7: pad 16 free in the 11 tables, 1 and 3 the synth's, one colour; free pads: J-106's 14, J-PRO's 4, 5, 14, 15, J-B3's 5, J-FISA's 6, J-CZ1's 3, 4");
         ysetup();
         TSEL->p[P_AMODE] = 0;
         yui_button(B_ARP, 100);
@@ -1933,6 +1938,7 @@ int main(int argc, char **argv)
         {
             char n[16], v[24];
             const yei_knob_t *k;
+            jr_page = 1;
             for (i = 0; i < 8u; i++)
                 if ((k = jr_knob(i)) && k->param == P_LD_FLT)
                     break;

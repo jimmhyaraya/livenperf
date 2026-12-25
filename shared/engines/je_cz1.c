@@ -107,10 +107,25 @@ typedef struct {
 #if CZ_FULL
     int32_t ev[CZ_NENV];         /* the envelopes' values (0 .. CZ_XTOP) and the steps they are in (8: past END) */
     uint8_t es[CZ_NENV];
+    uint8_t mx;                  /* the sound it plays: 0 the track's, 1 2 one of mix (TONE MIX) */
 #endif
 } cz_vst_t;
+#if CZ_FULL
+/* TONE MIX: a second sound over the track's, on voices of its own (the host starts them, cz_part_t.next). Kept here, whole
+ * and by itself: the track holds only which one and its level */
+typedef struct {
+    int16_t p[P_COUNT];
+    cz_tone_t q;                 /* (a complete tone, always) */
+    int16_t ref, oct;            /* CF_MIX's value it was made for; its octaves over the track's sound */
+    int32_t g;                   /* its level against the track's sound, LEVEL at 9 (Q15) */
+} cz_mix_t;
+#endif
 typedef struct {
     cz_vst_t v[NVOICE];
+#if CZ_FULL
+    cz_mix_t mix[2];             /* the one for the notes to come (cur: 1 2, 0 none) and the one before it, still sounding */
+    uint8_t cur, next;           /* next: the coming note-on's sound (cz_vst_t.mx), 0 again after it */
+#endif
     uint32_t rng;                /* the noise modulation's draws (the part's own: two cores may render two parts) */
 } cz_part_t;
 
@@ -262,6 +277,9 @@ static void cz_env(const cz_tone_t *q, cz_vst_t *z, uint32_t k, int held, int32_
     z->es[k] = (uint8_t)s;
 }
 static inline int32_t cz_xexp(int32_t x) { return cz_exp((((x >> 7) * 13417) >> 10)); }   /* the DCA's value: Q15 */
+static inline const cz_mix_t *cz_mx(track_t *t, const cz_vst_t *z) { return z->mx ? &CZ_MEM(t)->mix[(z->mx - 1u) & 1u] : 0; }
+/* TONE MIX on in values p: its LEVEL 1..9, else 0 */
+static inline int32_t cz_mix_lv(const int16_t *p) { return CZ_ISFULL(p) && p[CF_MIX] > 0 && p[CF_MIXL] > 0 && p[CF_MIXL] < 10 ? p[CF_MIXL] : 0; }
 static inline uint32_t cz_nlines(const int16_t *p) { return clamp(p[CF_SEL], 0, 3) > 1 ? 2u : 1u; }
 static inline int cz_full_on(track_t *t)
 {
@@ -271,9 +289,11 @@ static inline int cz_full_on(track_t *t)
 /* the amp hook of a complete tone: the lines' own DCA set their levels (cz_render), the voice's is full while one sounds */
 static int32_t cz_full_amp(track_t *t, voice_t *v, int32_t adsr)
 {
-    const cz_tone_t *q = CZ_TONE(t);
     cz_vst_t *z = &CZ_MEM(t)->v[(uint32_t)(v - t->v) % NVOICE];
-    uint32_t i, n = cz_nlines(t->p), l0 = cz_line_of(t->p, 0);
+    const cz_mix_t *x = cz_mx(t, z);
+    const cz_tone_t *q = x ? &x->q : CZ_TONE(t);
+    const int16_t *p = x ? x->p : t->p;
+    uint32_t i, n = cz_nlines(p), l0 = cz_line_of(p, 0);
     int held = v->stage != 3u, on = 0;
     if (!v->active)
         return 0;
@@ -282,12 +302,12 @@ static int32_t cz_full_amp(track_t *t, voice_t *v, int32_t adsr)
     if ((v->s[3] & CZ_AGE) < CZ_AGE)
         v->s[3]++;
     for (i = 0; i < n; i++) {
-        uint32_t l = 3u * cz_line_of(t->p, i);
+        uint32_t l = 3u * cz_line_of(p, i);
         if (i && l == 3u * l0)                           /* (1+1': line 1's, once) */
             continue;
         cz_env(q, z, l + CZE_DCO, held, 0);
         cz_env(q, z, l + CZE_DCW, held, 0);
-        cz_env(q, z, l + CZE_DCA, held, cz_kfa_oct(t->p[CF_KFA(l / 3u)], v->note));
+        cz_env(q, z, l + CZE_DCA, held, cz_kfa_oct(p[CF_KFA(l / 3u)], (uint32_t)clamp(v->note + (x ? x->oct * 12 : 0), 0, 127)));
         on |= z->ev[l + CZE_DCA] > 0 || (z->es[l + CZE_DCA] < clamp(q->end[l + CZE_DCA], 1, 8) &&
                                          !(held && z->es[l + CZE_DCA] + 1 == q->sus[l + CZE_DCA]));
     }
@@ -424,6 +444,8 @@ static void cz_note_on(track_t *t, voice_t *v)
             if (!again)
                 z->ev[k] = 0;
         }
+        z->mx = CZ_MEM(t)->next;
+        CZ_MEM(t)->next = 0;
     }
 #endif
     v->s[3] = (v->s[3] & CZ_F_LEG) | CZ_F_ATK | CZ_F_WATK;   /* go on; both attacks and the note's age start over (the pitch */
@@ -709,6 +731,10 @@ static int32_t cz_fsig(const int16_t *p)
     }
     return 1 + (s | (two ? clamp(p[CZ_LINE], 0, 2) << 14 | 1 << 16 : 0));
 }
+static inline int cz_noisy(int32_t sg)                   /* a voice's waves (s[7]): NOISE among them */
+{
+    return sg && (((sg - 1) & CZ_SGF ? (sg - 1) >> 14 : (sg - 1) >> 7) & 3) == 2;
+}
 static void cz_fcfg(cz_blk_t *b, int32_t sg)
 {
     uint32_t s = (uint32_t)sg - 1u, i;
@@ -781,7 +807,14 @@ static void cz_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
 {
     cz_part_t *zp = CZ_MEM(t);
     cz_vst_t *z = &zp->v[(uint32_t)(v - t->v) % NVOICE];
+#if CZ_FULL
+    const cz_mix_t *mx = cz_mx(t, z);
+    const int16_t *p = mx ? mx->p : t->p;
+    const int32_t mp = m->pitch16 + (mx ? mx->oct * 192 : 0);
+#else
     const int16_t *p = t->p;
+    const int32_t mp = m->pitch16;
+#endif
     cz_blk_t b;
     int32_t buf[CTL];
     int32_t sg = cz_sig(p), old = v->s[7], fold = clamp(p[CZ_FOLD], 0, 127) << 8, sub = clamp(p[CZ_SUB], 0, 127) << 8;
@@ -831,9 +864,9 @@ static void cz_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
         fr = (uint32_t)age >= (1u << 24) / st + 1u ? 0 : (1 << 24) - (int32_t)((uint32_t)age * st);
         pe = fr > 0 ? (a * (fr >> 10)) >> 14 : 0;            /* (a <= 17152: fits) */
     }
-    p16 = m->pitch16 + (pe >> 4);
+    p16 = mp + (pe >> 4);
     inc = m->inc;
-    if (pe) {
+    if (pe || mp != m->pitch16) {
         fine += ((pe & 15) * 15) >> 4;
         inc = pitch_inc((uint32_t)clamp(p16, 0, 2047));
         if (fine)
@@ -855,7 +888,7 @@ static void cz_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
     if (full) {                                              /* the second line heard: its own envelope, DETUNE */
         int32_t d = (clamp(p[CF_OCT], 0, 3) * 12 + clamp(p[CF_NOTE], 0, 11)) * 256 + clamp(p[CF_FINE], 0, 60) * 256 / 60, q, f2;
         d = cz_epitch(z->ev[3u * lb + CZE_DCO]) + (p[CF_NEG] ? -d : d);
-        q = m->pitch16 + (d >> 4);
+        q = mp + (d >> 4);
         f2 = m->fine + (((d & 15) * 15) >> 4);
         inc2 = pitch_inc((uint32_t)clamp(q, 0, 2047));
         inc2 += (uint32_t)((int32_t)(inc2 >> 12) * f2);
@@ -889,7 +922,7 @@ static void cz_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
         for (i = 0; i < 2u; i++) {                           /* matrix's added */
             uint32_t l = i ? lb : la;
             depth = clamp((z->ev[3u * l + CZE_DCW] >> 8) + m->cutoff + (m->shape - (64 << 8)), 0, 127 << 8);
-            depth -= (depth * ((CZ_KFW_AMT[clamp(p[CF_KFW(l)], 0, 9)] * clamp(m->pitch16 - 36 * 16, 0, 1024)) >> 10)) >> 8;
+            depth -= (depth * ((CZ_KFW_AMT[clamp(p[CF_KFW(l)], 0, 9)] * clamp(mp - 36 * 16, 0, 1024)) >> 10)) >> 8;
             d1[i] = depth << 11;
         }
 #endif
@@ -911,9 +944,11 @@ static void cz_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
         z->lv = m->amp1;
     cz_levels(p, legacy ? 32767 : z->lv, age, a1);
 #if CZ_FULL
-    if (full)
+    if (full) {
+        int32_t g = mx ? mulq15(z->lv, mx->g * cz_mix_lv(t->p) / 9) : z->lv;   /* (0: just taken off) */
         for (i = 0; i < 2u; i++)
-            a1[i] = mulq15(z->lv, cz_xexp(z->ev[3u * (i ? lb : la) + CZE_DCA])) << 5;
+            a1[i] = mulq15(g, cz_xexp(z->ev[3u * (i ? lb : la) + CZE_DCA])) << 5;
+    }
 #endif
     for (i = 0; i < 2u; i++) {
         b.l[i].dq = z->d[i];

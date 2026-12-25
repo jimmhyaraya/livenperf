@@ -1378,3 +1378,70 @@ int yei_store_apply(uint16_t preset)
     ui.force = 1;
     return 0;
 }
+
+/* J-CZ1's TONE MIX: the second sound of each part that asks for one (CF_MIX: 1 + its number in the group), the user's
+ * version of it when there is one, as a complete tone in the engine's memory (je_cz1.c cz_mix_t). The notes to come take
+ * it; what sounds keeps the one it has */
+#if FELUCCA_JUNO && defined(YEI_GSIZE)
+static void ymx_fill(track_t *t, uint32_t n)
+{
+    cz_mix_t m;
+    cz_part_t *z = CZ_MEM(t);
+    up_rec_t r;
+    uint8_t c[UPF_PK], pk[FM6_PACKED];
+    const preset_t *f = &ENG_PHASE.presets[(n - 1u) % ENG_PHASE.npresets];
+    uint32_t i, k;
+    int32_t a, b, tr;
+    for (i = 0; i < P_COUNT; i++)
+        m.p[i] = TP[i].def;
+    if (ys_get_rec((uint16_t)(YEI_GZ * YEI_GSIZE + n - 1u), &r) && r.engine == ENGI_PHASE) {
+        up_values(&r, m.p);
+        k = CZ_ISFULL(m.p) && ys_get_pk(YEI_GZ * YEI_GSIZE + n - 1u, c);
+        if (k)
+            upf_pk_get(c, pk);
+        if (CZ_ISFULL(m.p) && (!k || cz_tone_read(&m.q, pk)))
+            cz_tone_init(&m.q);
+    } else {
+        for (i = 0; i < 8u; i++)
+            m.p[P_E0 + i] = f->e[i];
+        for (i = 0; i < 4u; i++)
+            m.p[P_ATK + i] = f->env[i];
+        cz_preset_x(m.p, (n - 1u) % ENG_PHASE.npresets);
+    }
+    if (!CZ_ISFULL(m.p))
+        cz_convert(m.p, &m.q);
+    a = LEVEL_Q12[m.p[P_LEVEL] & 127], b = LEVEL_Q12[(t->p[CF_MIXV] > 0 ? t->p[CF_MIXV] : t->p[P_LEVEL]) & 127];
+    m.g = b && a < b ? (a << 15) / b : 32767;
+    tr = (m.p[P_TRANS] + 53) / 12 - (t->p[P_TRANS] + 53) / 12;   /* (the octaves; KEY TRANS is the track's) */
+    m.oct = (int16_t)tr;
+    m.ref = (int16_t)n;
+    k = fm1__lock();
+    if (t->engine == ENGI_PHASE && eng_mem_owner[(uint32_t)(t - trk) % NPART] == ENGI_PHASE + 1u) {
+        i = z->cur == 1u;                                   /* (the other place) */
+        z->mix[i] = m;
+        z->cur = (uint8_t)(i + 1u);
+    }
+    fm1__unlock(k);
+}
+void yei_mix_poll(void)
+{
+    static uint32_t was[NPART];
+    uint32_t i;
+    for (i = 0; i < NPART; i++) {
+        track_t *t = &trk[i];
+        uint32_t key;
+        if (t->engine != ENGI_PHASE || t->eng_req != ENGI_PHASE || !cz_mix_lv(t->p))
+            continue;
+        key = (uint32_t)t->p[CF_MIX] | (uint32_t)(t->p[CF_MIXV] & 127) << 8 | (uint32_t)((t->p[P_TRANS] + 53) / 12) << 16 |
+              (uint32_t)yei_store_gen << 24;
+        if (CZ_MEM(t)->cur && was[i] == key)
+            continue;
+        was[i] = key;
+        ymx_fill(t, (uint32_t)clamp(t->p[CF_MIX], 1, YEI_GSIZE));
+        if (CZ_MEM(t)->cur)
+            CZ_MEM(t)->mix[CZ_MEM(t)->cur - 1u].ref = t->p[CF_MIX];
+    }
+}
+#else
+void yei_mix_poll(void) {}
+#endif
