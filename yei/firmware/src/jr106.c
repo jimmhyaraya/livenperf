@@ -560,6 +560,30 @@ static void jr_glide(track_t *t, uint32_t id, int32_t v)
     jr_dirty = 1;
     jr_dirty_of = (uint16_t)jr_cur(t);
 }
+/* a sound of an engine of before (engines.c yei_today) that no load brought, an editor's values one by one: once they have
+ * been still for 250 ms (its mark may come before the rest). Every pass of jr_poll */
+static void jr_today(void)
+{
+    static uint32_t at, sig;
+    track_t *t = TSEL;
+    uint32_t e = eng_idx(t->eng_req), s;
+    if (!(e == ENGI_TONE && t->p[TONE_LAW] != 2) && !(e == ENGI_LADDER && t->p[MINI_LAW] != 3)) {
+        sig = 0;
+        return;
+    }
+    s = track_sig(t) | 1u;
+    if (s != sig) {
+        sig = s, at = fm1_ms;
+        return;
+    }
+    if (fm1_ms - at < 250u)
+        return;
+    fm1_irq_off();
+    (void)yei_today(t->p, e);
+    fm1_irq_on();
+    sync_reload = 1;
+    ui.force = 1;
+}
 static void jr_glide_run(void)                          /* every pass of jr_poll */
 {
     track_t *t = TSEL;
@@ -1664,8 +1688,8 @@ static void jr_ffx(uint32_t i, uint32_t v)
     for (k = 0; k < 8u; k++)                                       /* the page shown has its knob: lit */
         if ((kn = jr_knob(k)) && kn->param == id)
             jr_hot = (uint8_t)k;
-    jr_view_t = 0;
-    ui.force = 1;
+    jr_view_t = 0;                                                 /* (what changed is drawn, as smk_faders: not the screen
+                                                                    * whole, which held the next step 77 ms; QA YF-1) */
 }
 
 /* the buttons with no sequencer (Yei): BT (SAVE; held 2 s WRITE), SEQ REC (held 2 s BACK TO FACTORY), SEQ and SEQ
@@ -2086,6 +2110,7 @@ static int jr_poll(uint32_t *kb, uint32_t *home, uint32_t *pressed, int32_t *lr)
         ui.force = 1;
     }
     jr_glide_run();                                     /* (the knobs' values on their way) */
+    jr_today();
     ypn_poll();                                         /* (0.5: the switches: glide, let go when edited) */
     jr_rot_wheel();
 #if JR_REV_ONE

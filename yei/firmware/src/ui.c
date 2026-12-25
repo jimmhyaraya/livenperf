@@ -1030,6 +1030,10 @@ static void load_begin(track_t *t, uint32_t what)
 
 static void load_end(track_t *t)
 {
+#if FELUCCA_JUNO
+    if (yei_today(t->p, eng_idx(t->eng_req)))            /* (a sound of an engine of before: engines.c) */
+        sync_reload = 1;
+#endif
     snd_free(t);
     if (--undo_depth)
         return;

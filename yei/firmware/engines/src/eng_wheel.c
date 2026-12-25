@@ -23,7 +23,7 @@ static uint32_t trk_vmode(const track_t *t);            /* voice.c */
 #define ORG_UNISON(t) (trk_vmode(t) == V_UNISON)
 #define ORGAN_ROT_PAN 1                                 /* fx.c mix_part */
 #define TONE_LAW P_FM2_ATK       /* J-B3's mark. 0: a sound saved before 0.6.5, as it was; 1: the original's one generator */
-#define ORG_LAW(t) ((t)->engine == ENGI_TONE && (t)->p[TONE_LAW])
+#define ORG_LAW(t) 0              /* (J-B3 plays by je_b3.c alone, 0.9.4) */
 #else
 #define ORG_UNISON(t) 0
 #define ORG_LAW(t) 0
@@ -38,7 +38,7 @@ static void *organ_mem_of(const track_t *t) { return &organ_mem[(uint32_t)(t - t
 #define wheel_rot_pan organ_rot_pan
 #if FELUCCA_JUNO
 /* J-B3 wired as the original (TONE_LAW 2, je_b3.c): its nine bars and its tablets in values the organ has no other use for */
-#define ORG_B3(t) ((t)->engine == ENGI_TONE && (t)->p[TONE_LAW] == 2)
+#define ORG_B3(t) ((t)->engine == ENGI_TONE)
 #define B3_BAR(k) ((k) < 5u ? P_FM1_ATK + (k) : P_FM2_DEC + (k) - 5u)
 #define B3_VSEL P_FM3_ATK
 #define B3_VON P_FM3_DEC

@@ -26,15 +26,13 @@
  * The host defines ORG_B3(t) (this sound plays as here), B3_MEM(t) the part's b3_part_t (zeroed when another engine had
  * it), and the ids B3_BAR(k) (k 0..8: 0..8), B3_VSEL (0..5: V1 C1 V2 C2 V3 C3), B3_VON, B3_PERC (bits: 1 on, 2 soft,
  * 4 fast, 8 third, 16 VOLUME SOFT); ORG_CLICK, ORG_DRIVE (0..127), ORG_ROT (0 brake, 1 slow, 2 fast). It calls b3_block before the
- * voices, b3_amp on their sum, b3_cab where the sound turns stereo; and b3_old after a block of the same instrument that did
- * not play as here, l and r its last samples. When another sound comes in after the old one's fade, the host clears b3_part_t. */
+ * voices, b3_amp on their sum, b3_cab where the sound turns stereo. When another sound comes in after the old one's fade, the host clears b3_part_t. */
 #define B3_LN 128u                                      /* the lines' samples (2.9 ms) */
 #define B3_BAR_G 13763                                  /* a bar at 8, Q15: nine, 3.8 (a voice's sum has room for 4) */
 #define B3_VRATE 21409700u                              /* 6.87 Hz a block */
 #define B3_VMAX 7850                                    /* the line, samples Q8: 0.695 ms, 1.5 % at 6.87 Hz */
 #define B3_VLO 55u                                      /* the velocity of the slowest key (the host's curve for an organ) */
 #define B3_HORN 5924                                    /* the horn's circle, samples Q8: 0.18 m, 0.525 ms */
-#define B3_XN 6u                                        /* 4.4 ms */
 typedef struct {
     int32_t ln[B3_LN];                                  /* the scanner's line */
     int32_t hn[B3_LN], dn[B3_LN];                       /* the horn's air, and the drum's: as far as the horn's middle */
@@ -45,9 +43,6 @@ typedef struct {
     int32_t dr;                                         /* .. DRIVE, Q8 */
     int32_t sg;                                         /* .. VOLUME SOFT's gain, Q15 */
     int32_t pg;                                         /* .. the percussion's */
-    int32_t v0[2];                                      /* .. how fast that moved, a sample */
-    int32_t x0[2];                                      /* what the part put out last, left and right, before it played as here, and .. */
-    uint8_t xn;                                         /* .. the blocks it still takes to fall to 0, this one rising: no step */
     uint8_t up;                                         /* the above are of the block before */
     struct {
         uint32_t pinc;                                  /* the percussion's tone */
@@ -312,22 +307,7 @@ static void b3_amp(track_t *t, int32_t *b, uint32_t n)
         }
     }
     B->dr = r1;
-    if (!B->up)
-        B->xn = B->x0[0] | B->x0[1] ? B3_XN : 0;
-    if (B->xn)                                          /* (.. and what comes now, from 0 into the cabinet's air) */
-        for (h = (int32_t)(B3_XN - B->xn) * (int32_t)CTL, i = 0; i < n; i++)
-            b[i] = (b[i] >> 4) * (h + (int32_t)i) / (int32_t)(B3_XN * CTL) * 16;
     B->up = 1;
-}
-
-/* this part played another way: nothing of here is left in it, and the first block of here starts from l and r */
-static void b3_old(track_t *t, int32_t l, int32_t r, int32_t dl, int32_t dr)
-{
-    b3_part_t *B = B3_MEM(t);
-    if (B->up)
-        memset(B, 0, sizeof *B);
-    B->x0[0] = clamp(l, -262144, 262143), B->x0[1] = clamp(r, -262144, 262143);
-    B->v0[0] = clamp(dl, -32768, 32767), B->v0[1] = clamp(dr, -32768, 32767);
 }
 
 /* .. and its cabinet: x in, l and r out */
@@ -365,18 +345,6 @@ static void b3_cab(track_t *t, const int32_t *x, int32_t *l, int32_t *r, uint32_
         b = (hl1 >> 1) + (((b - (hl1 >> 1)) >> 4) * (g[1] >> 3) >> 8);
         l[i] = a + ((lo >> 4) * (q[0] >> 3) >> 8);
         r[i] = b + ((lo >> 4) * (q[1] >> 3) >> 8);
-    }
-    if (B->xn) {
-        for (s = 0; s < 2u; s++) {
-            int32_t q0 = B->x0[s] * B->xn, q1 = B->x0[s] / (int32_t)CTL, *o = s ? r : l;
-            for (i = 0; i < n; i++)
-                q0 -= q1, o[i] += q0 / (int32_t)B3_XN;
-            if (B->xn == B3_XN)                         /* (it goes on the way it went, and bends within a block: no corner) */
-                for (i = 0; i < n; i++)
-                    o[i] += B->v0[s] * (int32_t)((i + 1u) * (CTL - 1u - i) * (CTL - 1u - i)) >> (2u * CTL_LOG2);
-        }
-        if (!--B->xn)
-            B->x0[0] = B->x0[1] = 0;
     }
     B->lp[0] = lp0, B->lp[1] = lp1, B->lp[2] = h0;
     B->hl[0] = hl0, B->hl[1] = hl1;

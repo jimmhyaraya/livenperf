@@ -10,8 +10,7 @@
  *   FADERS   ENV's bank is BARS: the first four drawbars, up is louder (an organ has no envelope)
  *   WHEEL    the rotary's lever (jr106.c jr_rot_wheel)
  *   Gone, and still in the sounds that have them: the registrations as pads, SUB BODY TOP, CLICK, TREMOLO, RANGE, BASS,
- *   CHORUS, GLIDE, SPREAD, the LFO. A sound of before (TONE_LAW 0 and 1) shows what it has in these controls and plays as it
- *   did; the first of them moved takes it to the console's (eng_tone.c b3_up) */
+ *   CHORUS, GLIDE, SPREAD, the LFO */
 #include "yei_panels_common.h"
 
 /* one hue per synth (P2 LIVEnPERF, as the others): amber, the same tone on every page */
@@ -22,18 +21,6 @@
 #define YB_KBAR (YEI_K_OWN + 0u)   /* .. + 8: the drawbars */
 #define YB_KVC (YEI_K_OWN + 9u)    /* VIBRATO AND CHORUS */
 
-/* the values of the console's controls as they are, or as b3_up would make them (a sound of before: a copy) */
-static const int16_t *yb3_p(const track_t *t)
-{
-    static int16_t c[P_COUNT];
-    uint32_t i;
-    if (t->p[TONE_LAW] == 2)
-        return t->p;
-    for (i = 0; i < P_COUNT; i++)
-        c[i] = t->p[i];
-    b3_up(c);
-    return c;
-}
 static uint32_t yb3_kparam(uint32_t id)
 {
     return id >= YB_KBAR && id < YB_KBAR + 9u ? B3_BAR(id - YB_KBAR) : id == YB_KVC ? B3_VSEL : P_COUNT;
@@ -46,7 +33,7 @@ static int yb3_kshow(const track_t *t, uint32_t id, char *v)
         id = YB_KBAR + (id - P_ATK);
     if (yb3_kparam(id) >= P_COUNT)
         return -1;
-    x = yb3_p(t)[yb3_kparam(id)];
+    x = t->p[yb3_kparam(id)];
     if (id == YB_KVC) {
         x = clamp(x, 0, 5);
         str_cpy(v, VN[x], 24);
@@ -62,24 +49,19 @@ static void yb3_kturn(track_t *t, uint32_t id, int32_t s)
     int32_t x;
     if (pl >= P_COUNT)
         return;
-    x = yb3_p(t)[pl];
+    x = t->p[pl];
     s = clamp(x + (s > 0 ? 1 : -1), 0, id == YB_KVC ? 5 : 8);   /* (a position a click) */
-    if (s == x)                                         /* (at its end: a sound of before stays as it is) */
-        return;
-    b3_up(t->p);
     yei_put(t, pl, s);
 }
 /* the faders (yei_panel.h adsr): 0 .. 127 over the bar's nine positions */
 static int32_t yb3_bar(track_t *t, uint32_t i, int32_t v)
 {
     uint32_t pl = B3_BAR(i & 3u);
-    int32_t x = yb3_p(t)[pl];
+    int32_t x = t->p[pl];
     if (v >= 0) {
         v = (v * 8 + 63) / 127;
-        if (v != x) {
-            b3_up(t->p);
+        if (v != x)
             yei_put(t, pl, v);
-        }
         x = v;
     }
     return (clamp(x, 0, 8) * 127 + 4) / 8;
@@ -91,7 +73,7 @@ static const struct { uint8_t bit; const char *say, *on, *off; } YB_SW[7] = {
     {2, "PERC VOLUME ", "SOFT", "NORMAL"}, {4, "PERC DECAY ", "FAST", "SLOW"}, {8, "PERC HARMONIC ", "THIRD", "SECOND"}};
 static int yb3_lit(int p)
 {
-    const int16_t *q = yb3_p(TSEL);
+    const int16_t *q = TSEL->p;
     if (p < 0 || p > 6 || p == 2)
         return 0;
     return p == 1 ? q[B3_VON] > 0 : (q[B3_PERC] & YB_SW[p].bit) != 0;
@@ -101,7 +83,6 @@ static void yb3_press(int p)
     track_t *t = TSEL;
     if (p < 0 || p > 6 || p == 2)
         return;
-    b3_up(t->p);
     if (p == 1)
         yei_put(t, B3_VON, t->p[B3_VON] <= 0);
     else

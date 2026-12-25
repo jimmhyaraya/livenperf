@@ -1,16 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya */
 /* Yei Edition 0.6.4: J-MINI (LADDER, eng_ladder.c) against its original's service manual, by measuring, with the same
- * sources as the firmware (through hostsim.c). The sounds marked MINI_LAW:
- *   1. the resonance: EMPH 127 sings on CUT's frequency from CUT 20 to 120, and starts to at the same EMPH everywhere;
- *      the low end EMPH takes: 1 / (1 + k), nothing of it given back;
+ * sources as the firmware (through hostsim.c). The engine as it plays every sound (0.9.4):
+ *   1. the low end EMPH takes: 1 / (1 + k), nothing of it given back (where it sings: yei_minical_test.c);
  *   2. the waves as high as each other (the original's 3.5 V); PW: 50, 28.6, 14.3 %;
  *   3. CONTOUR: 8.3 octaves at 63, its own ADS beside the volume's, F-DECAY after the key; TRACK 0, 1/3, 2/3, 1;
  *      the whistle plays its keys in tune; oscillator 3's interval and wave;
  *   4. the oscillators run free: no two notes alike, none much softer;
- *   5. a sound from before 0.6.4: its contour the volume's until F-ATTACK, F-DECAY or F-SUSTAIN is moved; a voice that
- *      goes from the one law to the other while it sounds stays bounded; every factory preset is marked;
- *   6. CPU: a voice against the same sound without the mark (CPU=0: skipped).
+ *   5. every factory preset is marked, its values in range.
  *   cc -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o build/host/yei_mini_test tests/yei_mini_test.c -lm */
 #define JR_HOST 1
 #define main hostsim_main
@@ -48,8 +45,16 @@ static void fresh(int law)
     T->p[MINI_TRK] = law ? 1 : 0;
     T->mw = 0;
 }
+/* (0.9.4: one engine) what the tests say in the values of before, brought to today's panel, as a saved sound is */
+static void today(void)
+{
+    if (T->p[MINI_LAW] == 1)
+        mini_up(T->p), T->p[MINI_LAW] = 1;
+}
+#define trk_note_on(t, n, v) (today(), (trk_note_on)(t, n, v))
 static void run(uint32_t b0, uint32_t n)
 {
+    today();
     int32_t o[CTL];
     uint32_t b, i;
     for (b = b0; b < b0 + n; b++) {
@@ -75,6 +80,7 @@ static double sing(int cut, int emph, double *amp)
     fresh(1);
     T->p[P_E0] = 1, T->p[P_E5] = (int16_t)cut, T->p[P_E6] = (int16_t)emph;
     v->gate = 1, v->vel = 100, v->pitch16 = v->pitch_cur = 960;
+    today();
     mini_note_on(T, v);
     memset(&m, 0, sizeof m);
     m.shape = 64 << 8, m.amp0 = m.amp1 = 32767, m.pitch16 = 960;
@@ -82,7 +88,7 @@ static double sing(int cut, int emph, double *amp)
     for (b = 0; b < NB; b++) {
         memset(o, 0, sizeof o);
         still(v);
-        ladder_render(T, v, o, CTL, &m);
+        mini_render(T, v, o, CTL, &m);
         for (i = 0; i < CTL; i++, tot++) {
             if (b >= NB * 2u / 3u) {
                 if (fabs(o[i]) > pk)
@@ -122,33 +128,15 @@ static double db(double r) { return 20 * log10(r + 1e-12); }
 
 static void t_filter(void)
 {
-    int c, e, lo = 200, hi = 0;
-    double worst = 0, amp, a0 = 1e9, a1 = 0, g0, g;
-    for (c = 20; c <= 120; c += 10) {
-        double f = sing(c, 127, &amp), ct = 1200 * log2(f / cut_hz(c));
-        int on = 0;
-        for (e = 114; e <= 127 && !on; e++) {
-            double a;
-            sing(c, e, &a);
-            if (a > 150)
-                on = e;
-        }
-        printf("yei mini:   CUT %3d %7.1f Hz: sings at %7.1f (%+.1f ct) level %.0f, from EMPH %d\n", c, cut_hz(c), f, ct, amp, on);
-        if (fabs(ct) > fabs(worst))
-            worst = ct;
-        a0 = amp < a0 ? amp : a0, a1 = amp > a1 ? amp : a1;
-        lo = on < lo ? on : lo, hi = on > hi ? on : hi;
-    }
-    CHK(fabs(worst) < 8, "EMPH 127 sings on CUT from 53 Hz to 11 kHz: at most %+.1f cents off (before: -72 .. -748)", worst);
-    CHK(lo >= 119 && hi <= 123, "it starts at EMPH %d .. %d at every CUT (before: 90 .. never)", lo, hi);
-    CHK(a1 / a0 < 1.5, "as loud at every CUT: within %.1f dB", db(a1 / a0));
+    int e;
+    double g0, g;
     fresh(1);
     T->p[P_E0] = 1, T->p[P_E5] = 80;                    /* a triangle at 65 Hz under a filter at 1.6 kHz */
     trk_note_on(T, 36, 30);
     run(0, 1400);
     g0 = power(22050, 22050, 65.406);
     for (e = 64; e <= 127; e += 63) {
-        double k = e * 34406 / 127 / 8192.0;
+        double k = e * 42281 / 127 / 8192.0;
         T->p[P_E6] = (int16_t)e;
         run(0, 1400);
         g = db(power(22050, 22050, 65.406) / g0);
@@ -193,7 +181,7 @@ static void t_contour(void)
     double c0, c1, c2, l1, f, amp;
     int k, n;
     fresh(1);
-    T->p[P_E5] = 5, T->p[P_ED_FLT] = 63, T->p[MINI_FDEC] = 90, T->p[MINI_FSUS] = 0;
+    T->p[P_E5] = 5, T->p[P_ED_FLT] = 63, T->p[MINI_FDEC] = 64, T->p[MINI_FSUS] = 0;
     trk_note_on(T, 48, 100);
     run(0, 3);
     c1 = cut_now();
@@ -207,16 +195,16 @@ static void t_contour(void)
     run(0, 200);
     c1 = cut_now();
     trk_note_off(T, 48);
-    run(0, 90);                                         /* F-DECAY 80: 72 ms its time constant, 65 ms on */
+    run(0, 398);                                        /* F-DECAY 80: 318 ms its time constant (the calibration's), 289 on */
     c2 = cut_now();
-    CHK(c1 - c2 > 116 * .5 && c1 - c2 < 116 * .7, "the key let go: the filter falls by F-DECAY (%.0f -> %.0f after 65 ms), the volume by RELEASE", c1, c2);
+    CHK(c1 - c2 > 116 * .5 && c1 - c2 < 116 * .7, "the key let go: the filter falls by F-DECAY (%.0f -> %.0f after 289 ms), the volume by RELEASE", c1, c2);
     for (k = 1; k <= 4; k++) {
         fresh(1);
         T->p[P_E5] = 40, T->p[MINI_TRK] = (int16_t)k;
         trk_note_on(T, 84, 80);                       /* (under the accent) */
         run(0, 4);
         c1 = cut_now() - 40;
-        CHK(fabs(c1 / 28.04 - (k - 1) / 3.0) < .01, "TRACK %d: %.2f octaves an octave", k, c1 / 28.04);
+        CHK(fabs(c1 / 64.26 - (k - 1) / 3.0) < .01, "TRACK %d: %.2f octaves an octave, from the lowest F", k, c1 / 64.26);   /* (55 keys) */
     }
     for (n = 36; n <= 72; n += 12) {                    /* the whistle alone, on its keys */
         voice_t *v = &T->v[0];
@@ -240,8 +228,8 @@ static void t_contour(void)
             }
         }
         f = (z - 1u) * (double)FS / (last - first);
-        /* (CUT 44 is 16 cents over C4: CUT's own step) */
-        CHK(fabs(1200 * log2(f / hz) - 16) < 8, "TRACK FULL, EMPH 127, key %d: whistles at %.1f Hz (%+.0f cents, CUT 44's own +16)", n, f, 1200 * log2(f / hz));
+        /* (31 keys over the lowest F, where the keyboard adds nothing; CUT 44 is 16 cents over C4: CUT's own step) */
+        CHK(fabs(1200 * log2(f / hz) - 3116) < 8, "TRACK FULL, EMPH 127, key %d: whistles at %.1f Hz (%+.0f cents, 31 keys and CUT 44's own +16)", n, f, 1200 * log2(f / hz));
     }
     (void)l1, (void)amp;
 }
@@ -316,8 +304,7 @@ static void load(uint32_t pi)
 }
 static void t_old(void)
 {
-    uint32_t pi, i, bad = 0, big = 0;
-    double c;
+    uint32_t pi, i, bad = 0;
     for (pi = 0; pi < NELEM(LADDER_PRESETS); pi++) {
         load(pi);
         for (i = 0; i < P_COUNT; i++)
@@ -326,52 +313,6 @@ static void t_old(void)
         bad += T->p[MINI_LAW] != 3 || T->p[MINI_TRK] < 1 || T->p[MINI_TRK] > 4 || T->p[MINI_O3] < 1 || T->p[MINI_O3] > 16;
     }
     CHK(!bad, "%u factory presets: marked, every value in its range", (unsigned)NELEM(LADDER_PRESETS));
-    fresh(0);                                           /* a sound without the mark: F-SUSTAIN moved: the contour its own */
-    T->p[P_E5] = 40, T->p[P_ED_FLT] = 60;
-    trk_note_on(T, 60, 100);
-    run(0, 600);
-    c = power(9600, 8192, 261.63 * 8);
-    T->p[MINI_FSUS] = 0, T->p[MINI_FDEC] = 60;
-    run(0, 600);
-    c /= power(9600, 8192, 261.63 * 8);
-    CHK(c > 10, "a sound saved before: F-SUSTAIN 0 closes its filter alone (%.0f dB at 2 kHz)", db(c));
-    for (pi = 0; pi < NELEM(LADDER_PRESETS); pi++) {    /* the mark on and off under a sounding note */
-        double was;
-        load(pi);
-        trk_note_on(T, 48, 127);
-        run(0, 300);
-        was = 0;
-        for (i = 0; i < 300u * CTL; i++)
-            was = fabs(y[i]) > was ? fabs(y[i]) : was;
-        for (i = 0; i < 40u; i++) {
-            T->p[MINI_LAW] = (int16_t)(i & 3u);
-            run(0, 7);
-            for (uint32_t j = 0; j < 7u * CTL; j++)
-                big += fabs(y[j]) > 2.5 * was + 2000;
-        }
-    }
-    CHK(!big, "a voice that changes law while it sounds stays bounded");
-}
-static double ns_of(int law, int emph, double best)
-{
-    struct timespec a, b;
-    int32_t o[CTL];
-    uint32_t i, k;
-    for (k = 0; k < 2u; k++) {
-        double t;
-        fresh(law);
-        T->p[P_E3] = T->p[P_E4] = 100, T->p[P_E5] = 60, T->p[P_E6] = (int16_t)emph, T->p[P_E7] = 30, T->p[P_E2] = 7;
-        T->p[P_ED_FLT] = 30, T->p[P_DEC] = 110, T->p[P_SUS] = 60, T->p[MINI_FDEC] = law ? 110 : 0, T->p[MINI_FSUS] = law ? 20 : 127;
-        for (i = 0; i < 8u; i++)
-            trk_note_on(T, 40 + 5 * i, 100);
-        clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &a);
-        for (i = 0; i < 600u; i++)
-            track_render(T, o, CTL);
-        clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &b);
-        t = ((b.tv_sec - a.tv_sec) * 1e9 + (b.tv_nsec - a.tv_nsec)) / (600.0 * CTL * 8);
-        best = t < best ? t : best;
-    }
-    return best;
 }
 int main(void)
 {
@@ -382,12 +323,6 @@ int main(void)
     t_osc3();
     t_free();
     t_old();
-    if (!getenv("CPU") || atoi(getenv("CPU"))) {
-        double o = 1e9, n = 1e9;
-        for (int k = 0; k < 40; k++)                    /* (in turns: the machine's other work falls on both) */
-            o = ns_of(0, 50, o), n = ns_of(1, 50, n);
-        CHK(n < 1.7 * o, "CPU: %.1f ns a sample and voice, %.2f x the same sound before 0.6.4 (%.1f)", n, n / o, o);
-    }
     printf("yei mini: %s (%d FAIL)\n", fails ? "FAILED" : "all ok", fails);
     return fails != 0;
 }

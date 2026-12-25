@@ -1951,14 +1951,6 @@ static __attribute__((noinline)) void part_fade(int32_t *b, uint32_t n, uint32_t
 #define SPR_WN 32u                                      /* blocks: ~23 ms */
 static uint8_t spr_w[NTRK], rot_w[NTRK], spr_v[NTRK];
 #endif
-#if YEI
-/* a block of J-B3's sound of before (TONE_LAW 0, 1): where its left and right end (je_b3.c b3_old) */
-static inline void tone_old(track_t *t, int32_t l, int32_t r, int32_t dl, int32_t dr)
-{
-    if (t->engine == ENGI_TONE && !ORG_B3(t))
-        b3_old(t, l, r, dl, dr);
-}
-#endif
 static __attribute__((noinline)) void mix_spread(track_t *t, int32_t *b, uint32_t n, uint32_t g0, uint32_t g1 SM_DECL)
 {
     int32_t *d = SPREAD_BUF(t);
@@ -1985,12 +1977,6 @@ static __attribute__((noinline)) void mix_spread(track_t *t, int32_t *b, uint32_
     if (g1 < 65536u)
         part_fade(b, n, g0, g1);
     int32_t g[TR_N] = {lvl, glm, grm, c, dl, r, gld, grd}, gd[TR_N];
-#if YEI
-    if (t->engine == ENGI_TONE) {   /* (its sides at the middle's gain: the cabinet's, which comes from there) */
-        int32_t kl = glm ? (gld << 8) / glm : 0, kr = grm ? (grd << 8) / grm : 0, e = b[n - 1u] - b[n - 2u], q = d[n - 1u] >> 4, w = q - (d[n - 2u] >> 4);
-        tone_old(t, b[n - 1u] + (q * kl >> 4), b[n - 1u] + (q * kr >> 4), e + (w * kl >> 4), e + (w * kr >> 4));
-    }
-#endif
     if (tr_begin((uint32_t)(t - trk), g, gd, n)) {      /* a gain moving: the ramped loop (tr_begin) */
         mix_spread_ramp(t, b, d, n, g, gd SM_ARG(sm));
         return;
@@ -2264,7 +2250,7 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
     } else
 #endif
 #if YEI
-    if (!T_SPREAD(t) && (t->engine == ENGI_WHEEL || t->engine == ENGI_TONE) && (ORG_B3(t) || wheel_rot_pan(t, &rp0, &rp1))) {
+    if (!T_SPREAD(t) && (ORG_B3(t) || (t->engine == ENGI_WHEEL && wheel_rot_pan(t, &rp0, &rp1)))) {
         /* Yei 0.5 (JJ): J-FISA / J-B3's rotary, stereo: the mono render turned between left and right sample by sample
          * (wheel_rot_pan), then mixed as the J-106's stereo chorus (the sends from the mid) */
         int32_t lvl = LEVEL_Q12[t->p[P_LEVEL] & 127], pan = t->p[P_PAN], k, pm, dp;
@@ -2288,7 +2274,6 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
                 bl[i] = b[i] + s;
                 br[i] = b[i] - s;
             }
-            tone_old(t, bl[n - 1u], br[n - 1u], bl[n - 1u] - bl[n - 2u], br[n - 1u] - br[n - 2u]);
         }
         if (!tr_begin((uint32_t)(t - trk), g, gd, n))
             for (i = 0; i < TR_N; i++) {
@@ -2299,9 +2284,6 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
     } else
 #endif
     if (!T_SPREAD(t)) {
-#if YEI
-        tone_old(t, b[n - 1u], b[n - 1u], b[n - 1u] - b[n - 2u], b[n - 1u] - b[n - 2u]);
-#endif
                                                        /* (the mix's values read after the calls: none is held over
                                                          * them, no spill in the loop: the ISR's cost as before 1.5) */
         int32_t lvl = LEVEL_Q12[t->p[P_LEVEL] & 127], pan = t->p[P_PAN];

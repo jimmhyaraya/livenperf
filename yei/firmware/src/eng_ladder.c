@@ -7,9 +7,8 @@
  *   DTN   oscillator 2 above 1, cents         OSC2 OSC3  their levels
  *   CUT EMPH DRV  the ladder's cutoff, its resonance, the mixer's drive
  *   P_ED_FX  PW, the pulse's width: 0 the square, 38 28.6 %, 63 14.3 %
- *   MINI_LAW 0: a sound saved before 0.6.4, which plays as it did (ladder_render); 1: by the service manual
- *            (the factory sounds of 0.6.4 .. 0.9.0 and what was saved from them); 2: on the original's panel; 3: with its
- *            calibration too (0.9.1: every factory sound)
+ *   MINI_LAW which panel and laws the sound was saved with: 0 before 0.6.4, 1 before 0.7, 2 before 0.9.1; 3 today's. One
+ *            engine plays them all (0.9.4): mini_up() brings a sound of before to 3 as it is loaded (engines.c yei_today)
  *   MINI_FATK FDEC FSUS  the filter's own contour (0 0 127: the volume's ADSR, on a sound without the mark)
  *   MINI_TRK the filter's keyboard tracking: 0 as before 0.6.4 (21 %), 1 none, 2 1/3, 3 2/3, 4 full
  *   MINI_O3  oscillator 3: 0 as before 0.6.4 (2's wave, an octave down), else 1 + its wave + 4 x its interval (MINI_IV3) */
@@ -28,10 +27,9 @@
 #define MINI_LAW P_FM2_ATK
 #define MINI_TRK P_FM2_DEC
 #define MINI_O3 P_FM2_REL
-/* (0.7, JJ) the original's panel, value by value: MINI_LAW 2 (je_mini.c MINI_V2). A sound of before keeps its law and its
- * sound; mini_up() takes it there, the same to the ear, when one of these is first moved */
-#define MINI_V2(p) ((p)[MINI_LAW] >= 2)
-#define MINI_CAL(p) ((p)[MINI_LAW] == 3)   /* (0.9.1) the original's own calibration */
+/* (0.7, JJ) the original's panel, value by value (je_mini.c MINI_V2) */
+#define MINI_V2(p) 1
+#define MINI_CAL(p) 1                    /* (0.9.1) the original's own calibration */
 #define MINI_S1 P_FM1_REL
 #define MINI_S2 P_FM2_SUS
 #define MINI_S3 P_FM3_ATK
@@ -44,7 +42,12 @@
                                         * contour (off: oscillator 3), bit 2 its second the LFO (off: the noise) */
 #define MINI_MMIX P_FM4_REL            /* MODULATION MIX: 0 the first source .. 127 the second (voice.c) */
 #define MINI_MAMT P_FM4_LEVEL          /* the modulation's amount, added to the wheel's (voice.c) */
+#undef JE_OLD_LAW                       /* (one engine, 0.9.4: no sound of before's) */
+#define JE_OLD_LAW 0
+#define JE_WANT_LADDER                  /* (J-PRO's and J-C80's sounds of before use its parts) */
 #include JE_SRC(je_mini.c)
+#undef JE_OLD_LAW
+#define JE_OLD_LAW 1
 
 static const preset_t LADDER_PRESETS[] = {
     /* name, {WAVE, WAV2, DTN, OSC2, OSC3, CUT, EMPH, DRV}, {A D S R}, CONTOUR, mono; the rest: LADDER_X. The basses and
@@ -120,7 +123,39 @@ static const ladder_x_t LADDER_X[NELEM(LADDER_PRESETS)] = {
 };
 #undef LADDER_LV
 #undef O3
-static int mini_up(int16_t *p);
+/* (0.9.4, JJ: one engine, saved sounds too) a sound of before (MINI_LAW 0, 1, 2) to the original's panel and calibration,
+ * MINI_LAW 3: its waves, its intervals as RANGE and FREQUENCY, everything in the mixer on at its level, no noise, no
+ * modulation (the wheel stays a vibrato while both of its switches are off). One of before 0.6.4 (0) had no contour of its
+ * own, the volume's, and a CONTOUR of 4.5 octaves, not 8.3; its other values are as they were */
+static void mini_up(int16_t *p)
+{
+    static const uint8_t W[4] = {2, 0, 3, 6};                                 /* SAW TRI SQR PLS */
+    static const uint8_t R2[6] = {3, 3, 4, 2, 4, 5}, F2[6] = {64, 120, 64, 64, 120, 64};   /* LADDER_IV: 0 +7 +12 -12 +19 +24 */
+    static const uint8_t R3[4] = {2, 3, 3, 4}, F3[4] = {64, 64, 120, 64};                   /* MINI_IV3: -12 0 +7 +12 */
+    uint32_t i2 = ((uint32_t)p[MINI_WAV2] >> 2) % 6u, o3 = p[MINI_O3] > 0 ? (uint32_t)(p[MINI_O3] - 1) & 15u : (uint32_t)p[MINI_WAV2] & 3u;
+    int32_t was = p[MINI_LAW];
+    p[MINI_LAW] = 3;
+    if (was >= 2)
+        return;
+    if (!was) {
+        if (!p[MINI_FATK] && !p[MINI_FDEC] && p[MINI_FSUS] == 127)
+            p[MINI_FATK] = p[P_ATK], p[MINI_FDEC] = p[P_DEC], p[MINI_FSUS] = p[P_SUS];
+        p[P_ED_FLT] = (int16_t)(p[P_ED_FLT] * 35 / 64);
+        if (!p[MINI_TRK])
+            p[MINI_TRK] = 2;
+    }
+    p[MINI_S1] = W[p[MINI_WAV1] & 3] + 7 * 3;
+    p[MINI_S2] = W[p[MINI_WAV2] & 3] + 7 * R2[i2];
+    p[MINI_F2] = F2[i2];
+    p[MINI_S3] = W[o3 & 3u] + 7 * R3[o3 >> 2];
+    p[MINI_F3] = F3[o3 >> 2];
+    p[MINI_L1] = 127;
+    p[MINI_NL] = 0;
+    p[MINI_SW] = 7;
+    p[MINI_SW2] = 1 | 4;
+    p[MINI_MMIX] = 127;
+    p[MINI_MAMT] = 0;
+}
 static void ladder_preset_x(int16_t *p, uint32_t pi)
 {
     const ladder_x_t *x = &LADDER_X[pi];
@@ -139,36 +174,7 @@ static void ladder_preset_x(int16_t *p, uint32_t pi)
     p[P_LRATE] = x->lrate;
     p[P_ED_PIT] = x->edpit;
     p[P_PRIO] = pi == 3u;           /* INIT, a sound to start from: the original's one note, the lowest key (POLY's pad off) */
-    mini_up(p);                     /* (0.9.1, JJ) every factory sound on the original's panel .. */
-    p[MINI_LAW] = 3;                /* .. and calibration */
-}
-
-/* a sound of before (MINI_LAW 0 or 1) to the original's panel, MINI_LAW 2, the same sound: its waves, its intervals as
- * RANGE and FREQUENCY, everything in the mixer on at its level, no noise, no modulation (the wheel stays a vibrato while
- * both of its switches are off). MINI_LAW 0's own filter law has no such copy: it is left as it is */
-static int mini_up(int16_t *p)
-{
-    static const uint8_t W[4] = {2, 0, 3, 6};                                 /* SAW TRI SQR PLS */
-    static const uint8_t R2[6] = {3, 3, 4, 2, 4, 5}, F2[6] = {64, 120, 64, 64, 120, 64};   /* LADDER_IV: 0 +7 +12 -12 +19 +24 */
-    static const uint8_t R3[4] = {2, 3, 3, 4}, F3[4] = {64, 64, 120, 64};                   /* MINI_IV3: -12 0 +7 +12 */
-    uint32_t i2 = ((uint32_t)p[MINI_WAV2] >> 2) % 6u, o3 = p[MINI_O3] > 0 ? (uint32_t)(p[MINI_O3] - 1) & 15u : (uint32_t)p[MINI_WAV2] & 3u;
-    if (p[MINI_LAW] >= 2)
-        return 1;
-    if (p[MINI_LAW] != 1)
-        return 0;
-    p[MINI_S1] = W[p[MINI_WAV1] & 3] + 7 * 3;
-    p[MINI_S2] = W[p[MINI_WAV2] & 3] + 7 * R2[i2];
-    p[MINI_F2] = F2[i2];
-    p[MINI_S3] = W[o3 & 3u] + 7 * R3[o3 >> 2];
-    p[MINI_F3] = F3[o3 >> 2];
-    p[MINI_L1] = 127;
-    p[MINI_NL] = 0;
-    p[MINI_SW] = 7;
-    p[MINI_SW2] = 1 | 4;
-    p[MINI_MMIX] = 127;
-    p[MINI_MAMT] = 0;
-    p[MINI_LAW] = 2;
-    return 1;
+    mini_up(p);                     /* (0.9.1, JJ) every factory sound on the original's panel and calibration */
 }
 
 /* (ladder_spread: engines.c yei_uni_spread, Yei Edition: voice.c has moved ph[0] already) */
@@ -190,5 +196,5 @@ static const engine_t ENG_LADDER = {
     .npresets = NELEM(LADDER_PRESETS),
     .knob = {P_E5, P_E6, P_ATK, P_REL},
     .note_on = mini_note_on,
-    .render = ladder_render,       /* (keep 0: mini_note_on keeps the states of a sounding voice itself) */
+    .render = mini_render,       /* (keep 0: mini_note_on keeps the states of a sounding voice itself) */
 };

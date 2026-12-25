@@ -63,12 +63,6 @@ static void b3_up(int16_t *p)
     p[P_LEVEL] = (int16_t)clamp(p[P_LEVEL] + (int32_t)k, 0, 127);
     p[TONE_LAW] = 2;
 }
-static void tone_note_on(track_t *t, voice_t *v) { ORG_B3(t) ? b3_note_on(t, v) : organ_note_on(t, v); }
-static void tone_block(track_t *t) { ORG_B3(t) ? b3_block(t) : organ_block(t); }
-static void tone_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
-{
-    ORG_B3(t) ? b3_render(t, v, out, n, m) : organ_render(t, v, out, n, m);
-}
 static const engine_t ENG_TONE = {
     .name = "TONE",
     .page_title = {"BARS", "TONE"},
@@ -84,18 +78,21 @@ static const engine_t ENG_TONE = {
     },
     .presets = TONE_PRESETS,
     .npresets = NELEM(TONE_PRESETS),
-    .note_on = tone_note_on,
-    .render = tone_render,
+    .note_on = b3_note_on,
+    .render = b3_render,
     .knob = {P_E0, P_E4, P_E6, P_E7},
-    .block = tone_block,
+    .block = b3_block,
     .mem = sizeof(b3_part_t),
 };
 /* the rest of preset pi (engines.c yei_preset_x). 0.6.5: the original's laws (eng_wheel.c TONE_LAW); the LFO at the
  * vibrato scanner's speed (6.87 Hz: 7.0), for VIB ON and TREMOLO */
 static void tone_preset_x(int16_t *p, uint32_t pi)
 {
+    int16_t lv = p[P_LEVEL];
     p[TONE_LAW] = 1;
     p[P_LRATE] = 94;
     if (pi == 15u)                                      /* Organ Bass: the pedals, an octave under the keys (8' 4' there: */
         p[P_TRANS] = -12;                               /* what 16' 8' were), its lowest octave the complex tones */
+    b3_up(p);                                           /* (0.9.4, JJ) every factory sound on the organ as wired .. */
+    p[P_LEVEL] = lv;                                    /* .. as loud as it was: engines.c TONE_LV is this organ's */
 }

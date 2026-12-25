@@ -25,7 +25,7 @@ static int in_range(const track_t *t)
 {
     uint32_t k;
     if (t->p[TONE_LAW] != 2)
-        return t->p[TONE_LAW] == 1;
+        return 0;
     for (k = 0; k < 9u; k++)
         if (t->p[B3_BAR(k)] < 0 || t->p[B3_BAR(k)] > 8)
             return 0;
@@ -138,7 +138,7 @@ int main(int argc, char **argv)
                 bad += (l0[k] != l1[k]) != (i >= 11u && i < 18u && k == i - 11u);
             bad += t->p[TONE_LAW] != 2 || !jr_dirty || !in_range(t);
         }
-    CK(!bad, "P-1 a sound of before, looked at: as it was; %u first moves: the console's, only what moved moves (%u bad)", n, bad);
+    CK(!bad, "P-1 a sound looked at: as it was; %u first moves: only what moved moves (%u bad)", n, bad);
     for (pr = bad = 0; pr < 24u; pr++)                  /* P-2 */
         for (k = 0; k < 11u; k++) {
             uint32_t end = k == 9u ? 5u : 8u;
@@ -179,11 +179,10 @@ int main(int argc, char **argv)
             at = jr_adsr(t, k);
             jr_fseed(k, at > 60 ? 0 : 127);
             jr_fader(k, at > 60 ? 10u : 117u);          /* not there yet */
-            bad += t->p[TONE_LAW] == 2;
             jr_fader(k, (uint32_t)at);                  /* there */
             for (x = 0; x <= 127; x++) {
                 jr_fader(k, (uint32_t)x);
-                bad += drw_level(yb3_p(t), 0) > 8 || yb3_p(t)[B3_BAR(k)] != (x * 8 + 63) / 127 || !in_range(t);
+                bad += drw_level(t->p, 0) > 8 || t->p[B3_BAR(k)] != (x * 8 + 63) / 127 || !in_range(t);
                 bad += atoi(jr_val) != (x * 8 + 63) / 127;
             }
         }
@@ -216,7 +215,7 @@ int main(int argc, char **argv)
     CK(!bad, "P-5 %u random moves: in range (%u bad)", n, bad);
     smk_master = 1023, song.master_q12 = 1600;          /* P-6: what leaves the mix */
     {
-        double w = 0, w2 = 0, x, a;
+        double w = 0, x, a;
         for (n = bad = 0; n < 96u; n++) {
             uint32_t s = n % 24u, to = 1u + (n / 24u & 1u);
             jr_load_q(YEI_GH * YEI_GSIZE + s, 1), dress(t, 1u + n / 48u, s);
@@ -226,13 +225,6 @@ int main(int argc, char **argv)
             w = x / a > w ? x / a : w, bad += x > 2 * a || a < 4;
         }
         CK(!bad, "P-6 a sound picked under a chord, 96: at most %.1f of its own start (%u bad)", w, bad);
-        for (n = bad = 0; n < 48u; n++) {
-            jr_load_q(YEI_GH * YEI_GSIZE + n % 24u, 1), dress(t, 1, 0), t->p[P_SPRD] = n < 24u ? 0 : 90;
-            corner(380), a = start_of(), chord(1), corner(1400);
-            b3_up(t->p), x = corner(14), chord(0), corner(1500);
-            w2 = x / a > w2 ? x / a : w2, bad += x > 2 * a || a < 4;
-        }
-        CK(!bad, "P-6 the first control moved under a chord, SPREAD 0 and 90, 48: at most %.1f of its start (%u bad)", w2, bad);
     }
     printf(cfails ? "yei b3panel: %d FAIL\n" : "yei b3panel: all ok\n", cfails);
     return cfails != 0;

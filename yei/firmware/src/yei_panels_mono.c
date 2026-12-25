@@ -28,8 +28,8 @@
 #define YM_PA 0x00FF64u          /* the synth's pads */
 
 /* (0.7, JJ) the original's panel (UX: ux/yei-controles/cruce-con-los-originales/): the knobs in its order, four pages
- * and FX; a pad a switch. A sound of before 0.7 goes to the engine's MINI_LAW 2 (eng_ladder.c mini_up, the same sound)
- * when one of the new controls is first moved; a sound of before 0.6.4 (MINI_LAW 0) has no such copy: they stay still */
+ * and FX; a pad a switch. (A sound of before is brought to it as it is loaded:
+ * engines.c yei_today) */
 #define YM_KR1 (YEI_K_OWN + 0u)    /* OSC-1 RANGE */
 #define YM_KW1 (YEI_K_OWN + 1u)    /* OSC-1 WAVEFORM */
 #define YM_KR2 (YEI_K_OWN + 2u)
@@ -48,18 +48,6 @@ static const char *const YM_RN[6] = {"LO", "32'", "16'", "8'", "4'", "2'"};
 static const char *const YM_WN[7] = {"TRI", "SHARK", "SAW", "SQR", "WIDE", "NARR", "PULSE"};
 static const char *const YM_W3N[7] = {"TRI", "R.SAW", "SAW", "SQR", "WIDE", "NARR", "PULSE"};
 
-/* the values of the original's panel as they are, or as mini_up would make them (a sound not yet there: a copy) */
-static const int16_t *ym_v2(const track_t *t)
-{
-    static int16_t c[P_COUNT];
-    uint32_t i;
-    if (t->p[MINI_LAW] >= 2)
-        return t->p;
-    for (i = 0; i < P_COUNT; i++)
-        c[i] = t->p[i];
-    mini_up(c);
-    return c;
-}
 static uint32_t ym_place(uint32_t id)
 {
     static const uint8_t PL[12] = {MINI_S1, MINI_S1, MINI_S2, MINI_F2, MINI_S2, MINI_S3, MINI_F3, MINI_S3,
@@ -76,12 +64,7 @@ static int ym_tenths(char *v, int32_t x)
 }
 static int ymono_kshow(const track_t *t, uint32_t id, char *v)
 {
-    const int16_t *q = ym_v2(t);
-    int32_t x = id >= YM_KR1 && id <= YM_KMOD ? q[ym_place(id)] : 0;
-    if (q[MINI_LAW] < 2 && id >= YM_KR1 && id <= YM_KMOD) {   /* (a sound of before 0.6.4) */
-        str_cpy(v, "--", 24);
-        return 0;
-    }
+    int32_t x = id >= YM_KR1 && id <= YM_KMOD ? t->p[ym_place(id)] : 0;
     switch (id) {
     case YM_KKB: {
         static const char *const N[4] = {"OFF", "1/3", "2/3", "FULL"};
@@ -116,7 +99,7 @@ static void ymono_kturn(track_t *t, uint32_t id, int32_t s)
         yei_put(t, MINI_TRK, clamp((int32_t)ym_trk(t) + (s > 0 ? 1 : -1), 0, 3) + 1);
         return;
     }
-    if (pl >= P_COUNT || !mini_up(t->p))
+    if (pl >= P_COUNT)
         return;
     x = t->p[pl];
     switch (id) {
@@ -154,8 +137,6 @@ static void ymono_press(int p)
         return;
     if (YM_SW[p].sw2 < 2u) {
         uint32_t pl = YM_SW[p].sw2 ? MINI_SW2 : MINI_SW;
-        if (!mini_up(t->p))
-            return;
         yei_put(t, pl, t->p[pl] ^ YM_SW[p].bit);
         ui_say(YM_SW[p].say, t->p[pl] & YM_SW[p].bit ? "ON" : "OFF");
     } else if (p == 2) {
@@ -187,7 +168,7 @@ static int ymono_lit(int p)
     if (p < 0 || p > 14)
         return 0;
     if (YM_SW[p].sw2 < 2u)
-        return (ym_v2(t)[YM_SW[p].sw2 ? MINI_SW2 : MINI_SW] & YM_SW[p].bit) != 0;
+        return (t->p[YM_SW[p].sw2 ? MINI_SW2 : MINI_SW] & YM_SW[p].bit) != 0;
     if (p == 2)
         return t->p[P_GLIDE] != 0;
     if (p == 3)

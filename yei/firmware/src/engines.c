@@ -167,9 +167,21 @@ static const engine_t *const ENGINES[NENGINES] = {
  * after ui.c apply_preset_to has set the preset and every other sound value to its default; the values are in range
  * (tests/yei_engines_test.c checks them against TP) */
 /* (0.4) J-CZ1's and J-B3's levels (P_LEVEL; 0.6: tools/yei_levels.py writes them, as every synth's) */
-static const uint8_t TONE_LV[NELEM(TONE_PRESETS)] = {76, 76, 72, 81, 74, 71, 72, 87, 72, 72, 74, 76, 76, 75, 74, 80, 70, 74, 73, 72, 75, 73, 76, 72};
+static const uint8_t TONE_LV[NELEM(TONE_PRESETS)] = {74, 85, 81, 104, 75, 78, 82, 108, 85, 87, 82, 86, 87, 87, 81, 93, 78, 87, 87, 80, 75, 93, 72, 82};
 /* (0.5) J-BEAT's kits (0.6: the same tool; 3 LU under the others, so 4 hits at once stay clean) */
 static const uint8_t DRUM_LV[NELEM(DRUM_PRESETS)] = {73, 73, 80, 71, 81, 71, 78, 76, 73, 75, 79, 77, 74, 72, 80, 73, 73, 73, 71, 77, 77, 76, 75, 76};
+/* (0.9.4, JJ) J-B3 and J-MINI have one engine: a sound saved with one of before is brought to it as it is loaded (ui.c
+ * load_end, project.c) and wherever else its mark shows up (jr106.c jr_today: an editor's values, one by one). 1: it was */
+static int yei_today(int16_t *p, uint32_t e)
+{
+    if (e == ENGI_TONE && p[TONE_LAW] != 2)
+        b3_up(p);
+    else if (e == ENGI_LADDER && p[MINI_LAW] != 3)
+        mini_up(p);
+    else
+        return 0;
+    return 1;
+}
 static void yei_preset_x(int16_t *p, uint32_t e, uint32_t pi)
 {
     if (e == ENGI_OBX) {
