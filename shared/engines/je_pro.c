@@ -455,7 +455,7 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     int32_t am0 = clamp(PRO_WAS(t, PRO_PMOD), 0, 127), dmix = 0, dwm = 0, dfm = 0, dw = 0;   /* (a value turned: its ramp) */
     uint32_t k0 = (uint32_t)clamp(PRO_WAS(t, PRO_RES), 0, 127) * 312682u / 1000u;
     int32_t mix[CTL + 1], bb[CTL], amp0 = m->amp0, da = m->amp1 - amp0, ax = 0;   /* (ax: dsp.c amp_at's ramp) */
-    uint32_t w = 1u << 31, seg;
+    uint32_t w = 1u << 31, seg, bz;
     pro_coef_t q;
 #ifdef PRO_MORE
 #define PRO_PWBV(p) ((p)[PRO_PWB] ? (p)[PRO_PWB] - 64 : 0)   /* 1 .. 127 around 64; 0, what every store had: the middle */
@@ -591,23 +591,31 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
 #ifdef PRO_MORE
     mixb0 = mixb, dmix0 = dmix;
 #endif
+    bz = !(mixb | dmix);
     if (!(mixb | dmix | sb | wm | dwm | fm | dfm)) {    /* (B not heard, bends nothing) */
         for (i = 0; i < n; i++)
             mix[i + 1u] = 0;
     } else {
         uint32_t ph = pb;
         if (we == 0u) {
-            for (i = 0; i < n; i++, ph += ib, mixb += dmix) {
-                int32_t b = pro_saw(ph, ib);
-                mix[i + 1u] = mulq15(b, mixb) >> 1;
-                bb[i] = b + off;
-            }
+            if (bz)                                         /* (not heard, it only bends: its share is none) */
+                for (i = 0; i < n; i++, ph += ib)
+                    mix[i + 1u] = 0, bb[i] = pro_saw(ph, ib) + off;
+            else
+                for (i = 0; i < n; i++, ph += ib, mixb += dmix) {
+                    int32_t b = pro_saw(ph, ib);
+                    mix[i + 1u] = mulq15(b, mixb) >> 1;
+                    bb[i] = b + off;
+                }
         } else if (we == 2u) {
             for (i = 0; i < n; i++, ph += ib, mixb += dmix) {
                 int32_t b = (pro_saw(ph, ib) - pro_saw(ph + wbw, ib)) >> 1;
                 mix[i + 1u] = mulq15(b, mixb);
                 bb[i] = b * 2 + off;
             }
+        } else if (bz) {
+            for (i = 0; i < n; i++, ph += ib)
+                mix[i + 1u] = 0, bb[i] = osc_tri(ph);
         } else {
             for (i = 0; i < n; i++, ph += ib, mixb += dmix) {
                 int32_t b = osc_tri(ph);
@@ -641,8 +649,9 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
 #ifdef PRO_MORE
     if (acut) {                                         /* A by itself in mix[], B's share kept aside */
         m0 = mix[0];
-        for (i = 0; i < n; i++)
-            bs[i] = mix[i + 1u], mix[i + 1u] = 0;
+        if (!bz)
+            for (i = 0; i < n; i++)
+                bs[i] = mix[i + 1u], mix[i + 1u] = 0;
     }
     pa0 = pa, w0 = w;
 #endif
@@ -666,6 +675,13 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
         }
 #endif
         pb += ib * n;
+    } else if (!(sync | (uint32_t)(sb | dia)) && !both && pls) {   /* B on the pulse's width alone: PRO_BEND with nothing else in it */
+        for (i = 0; i < n; i++, pa += ia) {
+            w = (1u << 31) + ((uint32_t)clamp(pw0 + mulq15(bb[i], wm), -PRO_WLIM(p), PRO_WLIM(p)) << 17);
+            pw0 += dw, wm += dwm;
+            mix[i + 1u] += (pro_saw(pa, ia) - pro_saw(pa + w, ia)) >> 1;
+        }
+        pb += ib * n;
     } else {
         if (!both && !xb && ib >= 0x18000u) {            /* (QA S27-18: a B this slow, LO FREQ's 2, takes blep past 32 bits
                                                          * at its wrap and B past its range: the bound stays) */
@@ -678,8 +694,12 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     if (acut) {                                         /* A's level, then B back */
         int32_t ga = (127 - acut) * 258;
         mix[0] = m0 + mulq15(mix[0] - m0, ga);
-        for (i = 0; i < n; i++)
-            mix[i + 1u] = bs[i] + mulq15(mix[i + 1u], ga);
+        if (bz)
+            for (i = 0; i < n; i++)
+                mix[i + 1u] = mulq15(mix[i + 1u], ga);
+        else
+            for (i = 0; i < n; i++)
+                mix[i + 1u] = bs[i] + mulq15(mix[i + 1u], ga);
     }
     if (nl) {                                           /* white noise, as high as the saw at full */
         uint32_t rng;
