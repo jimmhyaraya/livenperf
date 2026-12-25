@@ -242,6 +242,9 @@ export async function readInfo(rq) {
   const info = parse[CMD.INFO](await rq(req.info(), { timeout: 800, retries: 2 }));
   if (info.lnp < LNP_PROTO_MIN || info.lnp > LNP_PROTO) throw new DeviceError(info.lnp > LNP_PROTO ? "editorOld" : "firmwareOld", `lnp_proto ${info.lnp}`);
   getStep = info.board === 2 ? 192 : 256;
+  // VINTAGE (soundfile.js OWN.VINT): this unit has it when a track's values are 97, not 96
+  info.vint = false;
+  if (info.nengines >= 30) try { info.vint = (await rq([29, [0]], { timeout: 800, retries: 1 })).length >= 3 + 2 * 97; } catch (e) { console.warn("TRACK_DUMP", e); }
   return info;
 }
 export async function bkList(rq) {
