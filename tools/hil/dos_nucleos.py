@@ -15,7 +15,8 @@
   dos_nucleos.py --emulador livenperf.wasm ...        prueba el guion (el emulador no mide carga: sale 0)
 
 SUENA y cambia el sonido vivo; no escribe presets ni bancos. Primero salen los bloques tardios, que se pueden oir.
-FALLA: un bloque tardio, un reinicio, o el segundo nucleo que se rinde (c1_gave_up, c1_timeouts)."""
+FALLA: un bloque tardio, un reinicio, o el segundo nucleo que se rinde (c1_gave_up, c1_timeouts).
+c1_pila_libre: bytes de la pila del segundo nucleo nunca usados desde el encendido (LnP); bajo 256, avisar."""
 import argparse
 import csv
 import os
@@ -60,7 +61,7 @@ class LnP:
                 "c1_pico": round(100 * s.get("c1_job_max_us", 0) / CTL_US, 1),
                 "c1_espera_max": round(100 * s.get("c1_wait_max_us", 0) / CTL_US, 1),
                 "vs_voces": round(s.get("vs_voices", 0) / max(s.get("vs_blocks", 0), 1), 1), "late": s.get("late", 0), "shed": s.get("shed", 0), "given_up": s.get("given_up", 0),
-                **{k: s.get(k, 0) for k in SALUD}}
+                "c1_pila_libre": s.get("stack_c1", 0), **{k: s.get(k, 0) for k in SALUD}}
 
     def cierra(self):
         self.m.filas = []
@@ -291,7 +292,7 @@ def resumen(filas):
                 max(f["pico"] for f in w), sum(f["shed"] for f in w)))
     if "clics" in filas[0]:
         print("clics %d  huecos %d  recorte %d" % tuple(sum(f[k] for f in filas) for k in ("clics", "huecos", "recorte")))
-    print("salud al final: " + "  ".join("%s %s" % (k, filas[-1].get(k, "?")) for k in SALUD))
+    print("salud al final: " + "  ".join("%s %s" % (k, filas[-1].get(k, "?")) for k in (*SALUD, "c1_pila_libre")))
 
 
 def main():
