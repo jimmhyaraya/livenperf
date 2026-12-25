@@ -1,14 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya (LIVEnPERF) */
 /* Yei Edition, two cores: a part's voices rendered on both (voice.c c1v_job). Every factory sound of every synth plays
-
  * a phrase (a chord of six, struck again while it sounds, released, another), some with SPREAD, with the mod wheel up
  * in the second half; rendered with no second core and again with a thread as the second core (tests/c1_host.h)
  * taking every share of the voices in turn. The two must be bit for bit the same. Built without FELUCCA_CPU2 (ONE=1)
  * it prints the one-core firmware's hashes, to compare with (tests/yei_c1v.sh). Under -fsanitize=thread anything two
  * voices of a part share while they render is a race.
  *   cc -O1 -w -pthread -Ibuild/gen -Ifirmware/src -Itests -o build/host/yei_c1v_test tests/yei_c1v_test.c -lm
- *   (FELUCCA_JUNO=1)   env ENG=name: one engine; LIST=1: print every hash */
+ *   (FELUCCA_JUNO=1)   env ENG=name: one engine; LIST=1: print every hash; NOISE=1: the synth's noise forced on, off
+ *   and on again while it sounds */
 #ifndef ONE
 #include "c1_host.h"
 #undef C1_SPLIT
@@ -24,6 +24,18 @@ static uint32_t c1v_turn;
 #include "hostsim.c"
 #undef main
 
+/* the noises a part's voices share */
+static void noise(track_t *t, uint32_t on)
+{
+    if (t->engine == ENGI_POLYMOD)
+        t->p[PRO_NOISE] = on ? 90 : 0;
+    if (t->engine == ENGI_OBX)
+        t->p[OBX_NOISE] = on ? 90 : 0;
+    if (t->engine == ENGI_LADDER)
+        t->p[MINI_SW] = (int16_t)(on ? t->p[MINI_SW] | 8 : t->p[MINI_SW] & ~8), t->p[MINI_NL] = 90;
+    if (t->engine == ENGI_PHASE)
+        t->p[CZ_LINE] = on ? 2 : 0, t->p[CZ_L2L] = 127;
+}
 static uint64_t render(uint32_t idx, int dual, uint32_t *taken)
 {
     static const uint8_t CH[6] = {0, 4, 7, 12, 16, 19};
@@ -43,6 +55,8 @@ static uint64_t render(uint32_t idx, int dual, uint32_t *taken)
         mix_block(o, CTL);
     for (b = 0; b < 520u; b++) {                    /* 1.5 s */
         int base = 48;
+        if (getenv("NOISE") && (b == 0u || b == 90u || b == 180u || b == 400u))
+            noise(t, b != 90u);
         if (b == 0u || b == 120u)                   /* the chord, and again while it sounds */
             for (i = 0; i < 6u; i++)
                 trk_note_on(t, (uint32_t)(base + CH[i]), 70u + 10u * i);
