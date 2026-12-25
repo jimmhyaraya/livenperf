@@ -152,6 +152,89 @@ static void cz_tone_set(uint32_t tr, const uint8_t *b)       /* track tr's; b 0:
     cz_tone[tr % NTRK] = q;                                  /* (every byte valid at any moment: the audio ISR may see half) */
 }
 #define CZ_HAS_TONE(e, p) ((e) == ENGI_PHASE && CZ_ISFULL(p))  /* a sound of engine e, values p, has its envelopes beside it */
+
+/* ---- a sound of the engine before it (values p) as a complete tone: p's new values, its envelopes in *q ----
+ * Its two ADSRs and line 2's fade become steps with the nearest RATEs and LEVELs; what the instrument has not (SUB, FOLD,
+ * the faders' link) goes. Near, not the same: a LEVEL is 0.6 dB, a RATE 10 %, DCW above its top is cut */
+static uint8_t cz_rate_for(uint32_t k, int32_t st)           /* the RATE of envelope k nearest to a step st a block */
+{
+    int32_t r = 0;
+    while (r < 99 && (cz_slope(cz_rate(k, r), 0) >> 1) + (cz_slope(cz_rate(k, r + 1), 0) >> 1) < st)
+        r++;
+    return (uint8_t)r;
+}
+static uint8_t cz_level_for(int32_t l)                       /* the DCA's LEVEL nearest to l (65536 an octave, CZ_LMAX full) */
+{
+    l = l <= 0 ? 0 : ((l >> 4) * 127 + (CZ_LMAX >> 5)) / (CZ_LMAX >> 4) - 28;
+    return (uint8_t)clamp(l, 0, 99);
+}
+static void cz_convert(int16_t *p, cz_tone_t *q)
+{
+    int32_t w1 = clamp(p[CZ_W1], 0, 7), w2 = clamp(p[CZ_W2], 0, 8), l2w = clamp(p[CZ_L2W], 0, 8), dtn = clamp(p[CZ_DTN], 0, 127);
+    int32_t l2p = clamp(p[CZ_L2P], 0, 47), two = (cz_sig(p) - 1) >> 9 & 1, fine = dtn * 3 / 5, own = p[CZ_DLINK] < 64;
+    int32_t kfw = clamp(p[CZ_KFW], 0, 9), kfa = clamp(p[CZ_KFA], 0, 9), base = clamp(p[CZ_DCW], 0, 127) * 127, top, held, i;
+    int32_t at = cz_step((int32_t)((ENV_LIN[p[P_ATK] & 127] * 13u) >> 8), 256);
+    int32_t dt = cz_step((int32_t)((ENV_EXP[p[P_DEC] & 127] * 23637u) >> 14), 256);
+    int32_t rt = cz_step((int32_t)((ENV_EXP[p[P_REL] & 127] * 23637u) >> 14), 256);
+    int32_t wa = (int32_t)ENV_LIN[(own ? p[CZ_DA] : p[P_ATK]) & 127], wd = (int32_t)ENV_LIN[(own ? p[CZ_DD] : p[P_DEC]) & 127];
+    int32_t wr = (int32_t)ENV_LIN[(own ? p[CZ_DR] : p[P_REL]) & 127], ws = clamp(own ? p[CZ_DS] : p[P_SUS], 0, 127), env = clamp(p[CZ_ENV], 0, 127);
+    int32_t sus = (int32_t)CZ_LOG[clamp(p[P_SUS], 0, 127)] << 4, pa = clamp(p[CZ_PA], 0, 127), pt = (int32_t)ENV_LIN[p[CZ_PT] & 127];
+    int32_t lv[2], sh[2], fade = 0;
+    if (p[CZ_L2T] < 127)
+        fade = (int32_t)(((uint32_t)ENV_EXP[p[CZ_L2T] & 127] * 23637u) >> 14) + 1;
+    lv[0] = (int32_t)CZ_LOG[clamp(p[CZ_L1L], 0, 127)] << 4, lv[1] = (int32_t)CZ_LOG[clamp(p[CZ_L2L], 0, 127)] << 4;
+    sh[0] = clamp(p[CZ_L1D], 0, 127), sh[1] = clamp(p[CZ_L2D], 0, 127);
+    cz_tone_init(q);
+#define CZ_ST(k, s, r, l) (q->rate[k][s] = (r), q->level[k][s] = (uint8_t)(l))
+#define CZ_AX(st) ((int32_t)(((int64_t)(st) * CZ_XTOP) / CZ_LMAX))                       /* the DCA's step on CZ_XTOP's scale */
+    top = base + env * 127;
+    held = base + env * ws;
+    top = top > 16129 ? 16129 : top;
+    held = held > 16129 ? 16129 : held;
+    for (i = 0; i < 2; i++) {
+        uint32_t a = 3u * (uint32_t)i + CZE_DCA, w = a - 1u, o = a - 2u;
+        int32_t off = lv[i] - CZ_LMAX, s2 = sus > 0 ? sus + off : 0;
+        CZ_ST(a, 0, cz_rate_for(a, CZ_AX(at)), cz_level_for(lv[i]));
+        if (i && fade) {                                     /* the fade runs under it from the start */
+            int32_t t = (CZ_LMAX - sus) / dt;                /* DEC's time in blocks */
+            s2 = s2 - (t < 4000 ? t * fade : CZ_LMAX);
+            CZ_ST(a, 1, cz_rate_for(a, CZ_AX(dt + fade)), cz_level_for(s2));
+            CZ_ST(a, 2, cz_rate_for(a, CZ_AX(fade)), 0);
+            CZ_ST(a, 3, cz_rate_for(a, CZ_AX(rt + fade)), 0);
+            q->sus[a] = 3, q->end[a] = 4;
+        } else {
+            CZ_ST(a, 1, cz_rate_for(a, CZ_AX(dt)), cz_level_for(s2));
+            CZ_ST(a, 2, cz_rate_for(a, CZ_AX(rt)), 0);
+            q->sus[a] = 2, q->end[a] = 3;
+        }
+#define CZ_WL(v) (((v) * sh[i] / 127 * 99 + 8064) / 16129)                               /* (127 x 127) -> 0..99 */
+#define CZ_WS(st) ((int32_t)(((int64_t)((st) > (1 << 24) / 5 ? (1 << 24) / 5 : (st)) * env * sh[i] * 127) >> 22))
+        CZ_ST(w, 0, 99, CZ_WL(base));
+        CZ_ST(w, 1, cz_rate_for(w, CZ_WS(wa)), CZ_WL(top));
+        CZ_ST(w, 2, cz_rate_for(w, CZ_WS(wd)), CZ_WL(held));
+        CZ_ST(w, 3, cz_rate_for(w, CZ_WS(wr)), CZ_WL(base));
+        CZ_ST(w, 4, 0, 0);
+        q->sus[w] = 3, q->end[w] = 5;
+        if (pa) {                                            /* the pitch falling to the note */
+            int32_t u = pa <= 64 ? pa : pa - 64 + 4;         /* (1/16 semitones up to 4, then semitones) */
+            CZ_ST(o, 0, 99, u > 63 ? 99 : pa <= 64 ? u : 60 + u > 99 ? 99 : 60 + u);
+            CZ_ST(o, 1, cz_rate_for(o, (int32_t)(((int64_t)pt * q->level[o][0] << 16) >> 24)), 0);
+            q->end[o] = 2;
+        }
+    }
+    p[CF_SEL] = (int16_t)(two ? 2 : 0);
+    p[CF_W1A] = (int16_t)w1, p[CF_W1B] = (int16_t)w2;
+    p[CF_W2A] = (int16_t)(l2w ? l2w : w1 + 1), p[CF_W2B] = (int16_t)(l2w ? 0 : w2);
+    p[CF_NEG] = 0, p[CF_OCT] = (int16_t)(l2p / 12), p[CF_NOTE] = (int16_t)(l2p % 12);
+    if (fine > 60)
+        fine = 60;
+    p[CF_FINE] = (int16_t)fine;
+    for (i = 0; i < 2; i++)
+        p[CF_KFW(i)] = (int16_t)kfw, p[CF_KFA(i)] = (int16_t)kfa;
+    p[CZ_SUB] = p[CZ_FOLD] = 0;
+    p[CZ_DCW] = 0, p[CZ_ENV] = 0;
+    p[CZ_HW] = 2;
+}
 #define YEI_SWG CZ_SWG           /* Q8 a block: a switched value's glide in an engine (eng_dual.c's BALANCE too) */
 
 /* the track's values above as the knobs, the editor and a load see them on a J-CZ1 track (params.c track_desc,
