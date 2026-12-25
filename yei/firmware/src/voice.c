@@ -1030,6 +1030,8 @@ static track_t *c1v_t;
 static uint32_t c1v_n, c1v_blocks, c1v_lost;             /* blocks shared; times its voices were given up */
 static uint32_t c1v_job_max, c1v_wait_max;              /* the second core's longest block, this core's longest wait (ticks) */
 static uint8_t c1v_placed;
+static int32_t c1v_step[2];                             /* where the voices lent this block point to (vdc_t.next), as vdc_r:
+                                                         * the step they leave if they are lost */
 int32_t yei_pro_l16[NVOICE];                            /* (eng_polymod.c PRO_LFO16: each voice's, not one for all) */
 
 static void c1v_do(uint32_t core, uint32_t a, uint32_t b, int32_t *out, int32_t *left)
@@ -1328,6 +1330,17 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             k1 = C1V_SHARE(nr);
             k1 = k1 >= nr ? nr - 1u : k1;
             arg = (nr - k1) | nr << 8;
+            c1v_step[0] = c1v_step[1] = 0;              /* (before the job: it writes d->next) */
+            for (i = nr - k1; i < nr; i++) {
+                const c1v_rec_t *q = &c1v_q[i];
+                if (q->m.amp0) {                        /* (it sounded in the block before) */
+                    c1v_step[q->left] += q->d->next;
+#if FELUCCA_JUNO
+                    if (placed)
+                        c1v_step[1] += mulq15(q->d->next >> 2, OBX_PL[q->i]) * 4;
+#endif
+                }
+            }
             if (!k1 || !C1_RUN(c1v_job, arg))
                 k1 = 0;
         }
@@ -1338,12 +1351,20 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             if (C1_WAIT()) {                            /* it stopped answering (held from now on): what it rendered of its
                                                          * voices is not played, and they are not rendered again (their
                                                          * phases and envelopes have moved): they are given up, so the
-                                                         * part is within one core's budget from this block on */
+                                                         * part is within one core's budget from this block on. The
+                                                         * step they leave goes out in ~4 ms, as a restarted voice's
+                                                         * (voice_smooth); what the engine keeps in them may be half
+                                                         * written: cleared, as for another engine's */
                 uint32_t k;
                 for (i = 0; i < n; i++)
                     c1v_buf[0][i] = c1v_buf[1][i] = 0;
-                c1v_r[1][0] = c1v_r[1][1] = 0;
+                c1v_r[1][0] = c1v_step[0], c1v_r[1][1] = c1v_step[1];
                 for (k = nr - k1; k < nr; k++) {
+                    memset(c1v_q[k].v->s, 0, sizeof c1v_q[k].v->s);
+#if FELUCCA_JUNO
+                    if (t->engine == ENGI_JU8)          /* (J-8's are in its own memory: as never sounded) */
+                        memset(&JU8_PART(t)->v[c1v_q[k].i], 0, sizeof JU8_PART(t)->v[0]);
+#endif
                     c1v_q[k].v->active = c1v_q[k].v->gate = 0;
                     c1v_q[k].v->stage = 0;
                     c1v_q[k].v->env = c1v_q[k].v->env_out = 0;
