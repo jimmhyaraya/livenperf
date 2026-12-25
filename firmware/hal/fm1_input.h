@@ -273,6 +273,8 @@ static void fm1__frame(void)
 {
     uint32_t e;                                    /* (the keys: fm1__keys, as each column is read) */
     for (e = 0; e < FM1_NENC; e++) {               /* quadrature decoder + detents */
+        if (fm1__pu.cur)
+            fm1__pulse();
         const uint8_t *m = FM1_ENC[e];
         uint32_t cur = ((fm1_in.raw[m[0]] >> m[1]) & 1u) << 1 | ((fm1_in.raw[m[2]] >> m[3]) & 1u);
         uint32_t idx;
@@ -355,13 +357,13 @@ static void fm1_input_tick(void)
             fm1__pulse();
     }
     fm1__keys(p);                                  /* its keys now: no wait for the frame's end */
+    if (p == 9u)                                   /* (LIVEnPERF: the knobs' columns, 0..9, all read: in this tick's */
+        fm1__frame();                              /* pulse, a one bit shift; it came after column 10's, a whole word) */
     while (fm1__pu.cur)                            /* (a pulse longer than the work) */
         fm1__pulse();
     fm1__sr_latch();                               /* column n, the lines dark */
     fm1__led_lines(fm1_led[n]);
     fm1__tick_col = (uint8_t)n;
-    if (n == 0u)
-        fm1__frame();
 }
 
 /* main-loop critical section against fm1_input_tick (main loop only: it
