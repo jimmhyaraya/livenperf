@@ -42,10 +42,12 @@ static void *core1(void *x)
 }
 static volatile uint32_t did, stuck = 1;
 static void job(uint32_t a) { did = a; }
+static void job_mark(uint32_t a) { did = a; fm1_cpu1_mark(); }
 static void job_lost(uint32_t a) { (void)a; while (stuck) ; }
 
 /* one run from a reset to the next, in a process of its own (core 1's thread cannot be stopped): bar in and out by a
- * shared page, as .noinit; how: 0 plays, 1 a wrong job, 2 a lost one. -> start's result, gave_up, times out of hold */
+ * shared page, as .noinit; how: 0 plays, 1 a wrong job, 2 a lost one, 3 and 4 the same waiting for the mark
+ * (the voices' part of a job with the effects), 5 a job whose mark comes. -> start's result, gave_up, times out of hold */
 typedef struct { uint32_t bar[2]; int start, why, outs, on, ran, wait, stack; } run_t;
 static run_t *S;
 static void boot(int how)
@@ -66,15 +68,20 @@ static void boot(int how)
     S->ran = fm1_cpu1_run(job, 77u);
     S->wait = S->ran ? fm1_cpu1_wait() : 9;
     S->ran = S->ran && did == 77u;
-    if (how == 1 && fm1_c1_on) {
+    if ((how == 1 || how == 3) && fm1_c1_on) {
         fm1_c1_mb.fn = job;                         /* a check word that does not fit the job */
         fm1_c1_mb.arg = 5u;
         fm1_c1_mb.check = 1u;
         fm1_c1_mb.job++;
-        S->wait = fm1_cpu1_wait();
+        S->wait = how == 3 ? fm1_cpu1_wait_mark() : fm1_cpu1_wait();
     }
-    if (how == 2 && fm1_cpu1_run(job_lost, 0))
-        S->wait = fm1_cpu1_wait();
+    if ((how == 2 || how == 4) && fm1_cpu1_run(job_lost, 0))
+        S->wait = how == 4 ? fm1_cpu1_wait_mark() : fm1_cpu1_wait();
+    if (how == 5 && fm1_cpu1_run(job_mark, 78u)) {
+        S->wait = fm1_cpu1_wait_mark();
+        S->ran = did == 78u;                        /* (before the job's end is waited for) */
+        S->wait |= fm1_cpu1_wait();
+    }
     S->why = fm1_c1_gave_up;
     S->on = fm1_c1_on;
     S->outs = outs;
@@ -114,6 +121,18 @@ int main(void)
     S->bar[1] = 0x31415u;
     boot(0);
     CK(S->start == 0 && S->on, "a bar whose word is not 1 is no bar");
+    S->bar[0] = S->bar[1] = 0;
+    boot(5);
+    CK(S->start == 0 && S->on && S->ran && S->wait == 0 && !S->why && !S->bar[1], "a job in two parts: its mark, then its end; nothing barred");
+    boot(4);
+    CK(S->wait == -1 && !S->on && S->why == 2, "a mark that does not come: given up (2), held");
+    boot(0);
+    CK(S->start == -1 && S->why == 3 && S->outs == 0, "a reset: not started (3)");
+    S->bar[0] = S->bar[1] = 0;
+    boot(3);
+    CK(S->start == 0 && S->wait == -1 && !S->on && S->why == 1, "power-off and on; a job read wrong, the mark waited for: given up (1)");
+    boot(0);
+    CK(S->start == -1 && S->why == 3 && S->outs == 0, "a reset: not started (3)");
     printf("yei c1bar: %s\n", fails ? "FAILED" : "all ok");
     return fails != 0;
 }

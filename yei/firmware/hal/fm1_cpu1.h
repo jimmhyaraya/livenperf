@@ -217,6 +217,7 @@ static inline int fm1_cpu1_wait_mark(void)
         FM1_C1_SYNC();
         if (fm1_c1_mb.bad) {
             fm1_cpu1_hold();
+            fm1_cpu1_bar();
             fm1_c1_gave_up = 1;
             return -1;
         }
@@ -224,6 +225,7 @@ static inline int fm1_cpu1_wait_mark(void)
             return 0;
         if (FM1_C1_T4 - t0 > 24000u * 4u) {
             fm1_cpu1_hold();
+            fm1_cpu1_bar();
             fm1_c1_gave_up = 2;
             return -1;
         }
