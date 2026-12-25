@@ -17,7 +17,7 @@ import statistics
 import sys
 import time
 
-PORT_RE = re.compile(r"Felucca|FM-1|SMK", re.I)
+PORT_RE = re.compile(r"LIVEnPERF|Felucca|FM-1|SMK", re.I)
 
 
 def main(argv=None):

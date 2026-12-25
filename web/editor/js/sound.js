@@ -8,11 +8,12 @@
 // STATS 96 (LIVEnPERF, read only: index 31 SHOW, 34 playing).
 import { Reader, v14enc, v14dec, u35dec, DeviceError } from "./proto.js";
 
-const C = { PRESET: 8, DESC: 5, NAMES: 10, TRACK: 27, TRACK_DUMP: 29, TRACK_PARAM: 31, STATS: 96 };
+const C = { PRESET: 8, DESC: 5, NAMES: 10, TRACK: 27, TRACK_DUMP: 29, TRACK_PARAM: 31, FM6_PUT: 69, STATS: 96, TRACK_PUT: 101 };
 export const DRUM_TRACK = 3;
+const NO_PUT = new WeakSet();                              // (the units that did not answer TRACK_PUT: before 1.4)
 // what a track keeps when a sound loads (ui.c param_kept): the key, the pattern, the chord, the track filter, STRUM,
-// VLEAD, MUTE. LEVEL and PAN are kept by a preset but a song's sound brings its own (lnp_parts.c lnp_sound_to)
-const KEPT = new Set([25, 26, 27, 28, 29, 30, 31, 32, 40, 49, 50, 51, 52]);
+// VLEAD, MUTE (not TRANS, 28: the sound's, a preset sets it; Jim 2026-12-13: a lead an octave off once saved). LEVEL and PAN are kept by a preset but a song's sound brings its own (lnp_parts.c lnp_sound_to)
+const KEPT = new Set([25, 26, 27, 29, 30, 31, 32, 40, 49, 50, 51, 52]);
 const MIX = [0, 39];
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 // the panel's pages, by parameter id (P_* of core.h; 0.6: P_AT 63, P_E0 64, P_COUNT 72; before: P_E0 63, P_COUNT 71)
@@ -21,7 +22,7 @@ export function groupsFor(kind, pe0 = 64, at = false) {
   const fx = [...range(33, 36), ...range(53, 57)];
   if (kind === 2) return [["gKit", [pe0]], ["gMix", MIX], ["gFx", fx]];
   return [["gEngine", range(pe0, pe0 + 7)], ["gEnv", range(1, 8)], ["gLfo", [...range(9, 16), ...range(59, 62)]],
-    ["gArp", range(17, 24)], ["gVoice", [37, 38, 41, 42, 43, 44, 58]], ["gSlicer", range(45, 48)], ["gFx", fx], ["gMix", MIX],
+    ["gArp", range(17, 24)], ["gVoice", [28, 37, 38, 41, 42, 43, 44, 58]], ["gSlicer", range(45, 48)], ["gFx", fx], ["gMix", MIX],
     ...(at && pe0 > 63 ? [["gAt", [63]]] : [])];
 }
 // the ids a sound carries to the FM-1 (and back)
@@ -83,15 +84,49 @@ export class SoundEditor {
   // to put it back on close. -> the sound as the FM-1 took it ({engine, preset, p})
   // fresh: a new sound: it becomes d.engine's preset d.preset (a drum sound: d's kit, level and pan)
   async open(d, t, fresh = false) {
+    await this.borrow(t, d.kind);
+    return fresh && this.kind === 1 ? this.preset(d, d.engine, d.preset) : this.load(d);
+  }
+  // take track t (remember it as it is, select it): close() gives it back. Used by open and to audition a DX7 voice
+  async borrow(t, kind = 1) {
     const st = await this.state();
     if (st && st.show) throw new DeviceError("soundShow", "SHOW");
     const q = await this.ask(C.TRACK, []);
     this.sel0 = q[0];
     this.t = t;
-    this.kind = d.kind;
+    this.kind = kind;
     this.before = await this.dump(t);
     await this.select(t);
-    return fresh && this.kind === 1 ? this.preset(d, d.engine, d.preset) : this.load(d);
+    // (Jim 2026-12-13) a track the song's part leaves silent is MUTE (lnp_parts.c): heard here, it plays; close() puts it back
+    if (kind === 1 && this.before.p[40]) await this.param(40, 0);
+  }
+  // a DX7 / FM6 voice (128-byte packed record) on the borrowed track: FM6 (factory F1) first, then the voice (FM6_PUT
+  // to the track: it plays at once, until the track loads another sound)
+  async audition(packed, fm6Engine, first) {
+    if (first) await this.ask(C.PRESET, [fm6Engine, 0], 1500);
+    const a = await this.ask(C.FM6_PUT, [0, this.t, ...packed], 1500);
+    if (a[2]) throw new DeviceError("write", `FM6_PUT rc ${a[2]}`);
+  }
+  // (0.18) a catalog sound heard quickly: only the values that differ from what the track has now (base: its values
+  // after the preset, or the last sound heard), not one request per parameter
+  async hear(d, base, fresh) {
+    if (await this.put(d)) return 0;                           // (1.4: the whole sound in one message)
+    if (fresh || !base) { await this.ask(C.PRESET, [d.engine, d.preset], 1500); base = (await this.dump(this.t)).p; }
+    let n = 0;
+    for (const id of soundIds(1, d.np || this.info.pcount, this.info.pe0)) if (d.p[id] !== base[id]) { await this.param(id, d.p[id]); n++; }
+    return n;
+  }
+  // (1.4, Core: TRACK_PUT, cmd 101) the borrowed track takes engine, preset and all P_COUNT values at once, in RAM; rc 1: a
+  // drum track, an engine there is not, a short frame. A unit before 1.4 does not answer: then never asked again
+  async put(d) {
+    if (NO_PUT.has(this.rq) || this.t == null || this.kind !== 1) return false;
+    const np = this.info.pcount, p = d.p.length >= np ? d.p : [...d.p, ...new Array(np - d.p.length).fill(0)];
+    try {
+      const a = await this.rq([C.TRACK_PUT, [this.t, d.engine, d.preset, ...p.slice(0, np).flatMap((v) => v14enc(v))]], { timeout: 600, retries: 0 });
+      const rc = a.length >= 2 ? a[1] : a[0];
+      if (rc) return false;
+      return true;
+    } catch { NO_PUT.add(this.rq); return false; }
   }
   async load(d) {
     const np = d.np || this.info.pcount;
@@ -122,6 +157,7 @@ export class SoundEditor {
       if (b.engine < this.info.nengines) await this.ask(C.PRESET, [b.engine, b.preset], 1500);
       this.t = t;
       for (const id of soundIds(b.engine < this.info.nengines ? 1 : 2, b.p.length, this.info.pe0)) await this.param(id, b.p[id]);
+      if (b.p[40] != null) await this.param(40, b.p[40]);    // (MUTE: a silent part's track stays silent; a TRACK_PUT may have set it)
       this.t = null;
       if (this.sel0 !== t) await this.select(this.sel0);
     } finally { this.t = null; }
