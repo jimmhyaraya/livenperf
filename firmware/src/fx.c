@@ -928,9 +928,9 @@ static uint8_t tone_left[NTRK];                         /* the fade's blocks lef
  * inline: mix_part_run stays the size the 2.6.2's is (what a block costs goes with where its code lies) */
 /* LIVEnPERF 2.7 (tools/build.py LNP_PIN): LNP_PAD1 instructions that do nothing, in the branch of a muted part: with them
  * mix_part_run is as long as the measured build's, and all of it lies where it did (without, its first lines lay 8 bytes
- * further on the SMK-37). csync as the HAL uses it (fm1_input.h); the firmware's builds only, a measuring one */
+ * further on the SMK-37). csync, the HAL's (fm1_cpu1.h); the firmware's builds only, a measuring one */
 #if defined(LNP_PAD1) && LNP_PAD1 > 0
-#define LNP_FILL_I(k) if (LNP_PAD1 > (k)) __asm__ volatile("csync" ::: "memory")
+#define LNP_FILL_I(k) if (LNP_PAD1 > (k)) fm1_c1_sync()
 #define LNP_FILL1() do { LNP_FILL_I(0); LNP_FILL_I(1); LNP_FILL_I(2); LNP_FILL_I(3); LNP_FILL_I(4); LNP_FILL_I(5); \
                          LNP_FILL_I(6); LNP_FILL_I(7); LNP_FILL_I(8); LNP_FILL_I(9); LNP_FILL_I(10); LNP_FILL_I(11); \
                          LNP_FILL_I(12); LNP_FILL_I(13); LNP_FILL_I(14); LNP_FILL_I(15); } while (0)
