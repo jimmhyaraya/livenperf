@@ -26,6 +26,9 @@ SECTIONS
     _rt_load = LOADADDR(.ram_text);
     .c1_text : { _c1_start = .; KEEP(*(.c1_text*)) . = ALIGN(4); _c1_end = .; } > RAMTEXT AT > XIP
     _c1_load = LOADADDR(.c1_text);
+    /* the second core's stacks (hal/fm1_cpu1.S .bss.c1stack; two-core builds only), outside the guard's RAM code window
+     * (_c1_end), as LIVEnPERF has them: marked when it starts, not zeroed at boot. Before .bss, or that takes them */
+    .c1_stack (NOLOAD) : { . = ALIGN(8); *(.bss.c1stack) } > RAMTEXT
     .data : { . = ALIGN(4); _data_start = .; *(.data*) *(.sdata*) . = ALIGN(4); _data_end = .; } > RAM AT > XIP
     _data_load = LOADADDR(.data);
     .bss (NOLOAD) : { _bss_start = .; *(.bss*) *(.sbss*) *(COMMON) . = ALIGN(4); _bss_end = .; } > RAM
