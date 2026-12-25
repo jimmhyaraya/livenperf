@@ -42,6 +42,8 @@
 #define YM_KNL (YEI_K_OWN + 9u)    /* .. NOISE VOLUME */
 #define YM_KMIX (YEI_K_OWN + 10u)  /* MODULATION MIX */
 #define YM_KMOD (YEI_K_OWN + 11u)  /* the modulation's amount (the wheel adds to it) */
+#define YM_KKB (YEI_K_OWN + 12u)   /* KEYBOARD CONTROL 1 and 2 as one knob: 0, 1/3, 2/3, FULL */
+static uint32_t ym_trk(const track_t *t);
 static const char *const YM_RN[6] = {"LO", "32'", "16'", "8'", "4'", "2'"};
 static const char *const YM_WN[7] = {"TRI", "SHARK", "SAW", "SQR", "WIDE", "NARR", "PULSE"};
 static const char *const YM_W3N[7] = {"TRI", "R.SAW", "SAW", "SQR", "WIDE", "NARR", "PULSE"};
@@ -81,6 +83,11 @@ static int ymono_kshow(const track_t *t, uint32_t id, char *v)
         return 0;
     }
     switch (id) {
+    case YM_KKB: {
+        static const char *const N[4] = {"OFF", "1/3", "2/3", "FULL"};
+        str_cpy(v, N[ym_trk(t) & 3u], 24);
+        return (int)(ym_trk(t) & 3u) * 100 / 3;
+    }
     case YM_KR1: case YM_KR2: case YM_KR3:
         str_cpy(v, YM_RN[(x / 7) % 6], 24);
         return (x / 7) % 6 * 20;
@@ -105,6 +112,10 @@ static void ymono_kturn(track_t *t, uint32_t id, int32_t s)
 {
     uint32_t pl = ym_place(id);
     int32_t x;
+    if (id == YM_KKB) {
+        yei_put(t, MINI_TRK, clamp((int32_t)ym_trk(t) + (s > 0 ? 1 : -1), 0, 3) + 1);
+        return;
+    }
     if (pl >= P_COUNT || !mini_up(t->p))
         return;
     x = t->p[pl];
@@ -204,13 +215,13 @@ static const yei_psec_t YM_PSEC[] = {{"MOD SRC", 0, 1}, {"PLAY", 2, 3}, {"OSC", 
 static const yei_psec_t YM_KS_0[] = {{"CONTROLLERS", 0, 2}, {"LFO", 3, 3}, {"WHEEL", 4, 4}, {0}};
 static const yei_psec_t YM_KS_1[] = {{"OSC-1", 0, 1}, {"OSC-2", 2, 3}, {"OSC-2", 4, 4}, {"OSC-3", 5, 7}, {0}};
 static const yei_psec_t YM_KS_2[] = {{"MIXER", 0, 3}, {"EXTRA", 4, 5}, {0}};
-static const yei_psec_t YM_KS_3[] = {{"FILTER", 0, 2}, {"FILTER CONTOUR", 4, 6}, {0}};
+static const yei_psec_t YM_KS_3[] = {{"FILTER", 0, 3}, {"FILTER CONTOUR", 4, 6}, {0}};
 static const yei_psec_t YM_KS_FX[] = {{"TEMPO", 0, 0}, {"SOUND", 1, 1}, {"REVERB", 2, 3}, {"DELAY", 4, 6}, {"OUTPUT", 7, 7}, {0}};
 static const char *const YM_DIAL[YEI_NPG][8] = {
     {"TUNE", "GLIDE", "MOD MIX", "RATE", "MOD"},
     {"RANGE", "WAVE", "RANGE", "FREQ", "WAVE", "RANGE", "FREQ", "WAVE"},
     {"OSC 1", "OSC 2", "OSC 3", "NOISE", "DRIVE", "WIDTH"},
-    {"CUTOFF", "EMPH", "AMOUNT", 0, "ATTACK", "DECAY", "SUST"},
+    {"CUTOFF", "EMPH", "AMOUNT", "KEYB", "ATTACK", "DECAY", "SUST"},
     {"BPM", "VINTAGE", "TIME", "LEVEL", "TYPE", "TIME", "LEVEL", "LEVEL"}};
 #define YM_NO {"", 0, YEI_K_NONE, 0, 0}
 const yei_panel_t YEI_PMONO = {
@@ -234,7 +245,7 @@ const yei_panel_t YEI_PMONO = {
             {"O3", "OSC 3 VOLUME", P_E4, 0, 0}, {"NOI", "NOISE VOLUME", YM_KNL, 0, 0},
             {"DRV", "MIXER DRIVE", P_E7, 0, 0}, {"PW", "PULSE WIDTH", P_ED_FX, 0, 0}, YM_NO, YM_NO}},
         {"FILTER", YM_COL1, {{"CUT", "CUTOFF", P_E5, 0, 0}, {"EMP", "EMPHASIS", P_E6, 0, 0},
-            {"ENV", "CONTOUR", P_ED_FLT, 2, 0}, YM_NO, {"F-A", "F-ATTACK", MINI_FATK, 0, 0},
+            {"ENV", "CONTOUR", P_ED_FLT, 2, 0}, {"KBD", "KEYB CONTROL", YM_KKB, 1, 0}, {"F-A", "F-ATTACK", MINI_FATK, 0, 0},
             {"F-D", "F-DECAY", MINI_FDEC, 0, 0}, {"F-S", "F-SUSTAIN", MINI_FSUS, 0, 0}, YM_NO}},
         YEI_FX_PAGE_INS(YM_COLFX),
     },
