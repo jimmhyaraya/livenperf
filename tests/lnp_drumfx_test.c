@@ -40,17 +40,18 @@ static void boot(void)
 }
 int main(void)
 {
-    static const char *const W[3] = {"GRID", "KIT", "DRUM"};
+    static const char *const W[4] = {"GRID", "KIT", "DRUM", "GRID, its bank"};
     uint32_t w, n, k;
     boot();
-    for (w = 0; w < 3; w++)
+    for (w = 0; w < 4; w++)
         for (n = 1; n <= 3; n++) {                       /* FILTER, SLICER, INSERT */
             pid_t pid;
             int st = 0;
             fflush(stdout);
             if (!(pid = fork())) {
                 uint32_t sel0 = song.sel, moved = 0;
-                for (k = 0; k < w + 2u; k++)
+                track_t org = trk[TRK_DRUM];             /* (both banks as new) */
+                for (k = 0; k < w % 3u + 2u; k++)
                     press(B_SEQ);
                 frames(400);
                 CHECK(on_drum_page(), "%s: not a drums' page", W[w]);
@@ -68,6 +69,27 @@ int main(void)
                     moved += (uint32_t)diff(&d, &trk[TRK_DRUM]);
                 }
                 CHECK(moved, "%s, '%s': no knob moved the drums", W[w], cur_page()->title);
+                if (w == 3u) {                           /* (QA F263-1) kept with the bank: another bank its own, back this one's */
+                    track_t d = trk[TRK_DRUM];
+                    int16_t o[4];
+                    uint8_t ids[4];
+                    uint32_t c0 = lnp_cur, i = panel.btn[B_SAVE], id;
+                    for (k = 0; k < 4u; k++)
+                        ids[k] = cur_page()->id[k], o[k] = org.p[ids[k] == 0xFFu ? 0u : ids[k]];
+                    fm1_in.buttons |= 1u << i, edges_btn |= 1u << i, frames(90), fm1_in.buttons &= ~(1u << i), frames(3);
+                    lnp_load_now(c0 == 1u ? 2u : 1u), frames(20);
+                    for (k = 0; k < 4u; k++)
+                        if ((id = ids[k]) != 0xFFu)
+                            CHECK(trk[TRK_DRUM].p[id] == o[k], "FX x%u: param %u in the other bank: %d, not %d", n, id,
+                                  trk[TRK_DRUM].p[id], o[k]);
+                    lnp_load_now(c0), frames(20);
+                    for (k = 0; k < 4u; k++)
+                        if ((id = ids[k]) != 0xFFu)
+                            CHECK(trk[TRK_DRUM].p[id] == d.p[id], "FX x%u: param %u back in its bank: %d, not %d", n, id,
+                                  trk[TRK_DRUM].p[id], d.p[id]);
+                    fflush(stdout);
+                    _exit(fails ? 1 : 0);
+                }
                 if (n == 1u) {
                     press(B_HOME);
                     frames(5);
