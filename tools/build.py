@@ -330,7 +330,13 @@ def pin_app(built, j106=False):
     names = (["dco_render", "dco_post"] if j106 else []) + ["mix_block"]
     refs = [(n, pin_ref(key if n == "mix_block" else f"{key}:{n}")) for n in names]
     want = pin_ref(f"{key}:mix_part_run_size")
+    # (the coordinator 2026-12-25) a version's package is never built without the pin by oversight: it stops. A
+    # measuring build (LNP_ID_Z), a -test package and a build that is not a release only say it
+    strict = LNP_REL is not None and not os.environ.get("LNP_ID_Z") and os.environ.get("LNP_TEST") != "1"
     if any(r is None for _, r in refs):
+        if strict:
+            raise SystemExit(f"pin: no measured place for {key} (tools/lnp_pin.txt): a release is not built without "
+                             "it (LNP_PIN=0 to build one so)")
         print(f"pin: no measured place for {key} (tools/lnp_pin.txt): built as it is")
         return built
     plain = built
@@ -356,6 +362,9 @@ def pin_app(built, j106=False):
             pads, fill = new, nf
             built = make()
     except SystemExit:
+        if strict:
+            raise SystemExit(f"pin: {pads} bytes and {fill} instructions do not build or do not fit: a release is not "
+                             "built without them (LNP_PIN=0 to build one so)")
         print(f"pin: {pads} bytes and {fill} instructions do not build or do not fit: built without them")
         return plain
     raise SystemExit("pin: the code did not come to its place in seven builds")

@@ -60,5 +60,46 @@ check(build.pin_fill(0x17A8, 0x179E, 0, 0x17A8) == 0, "longer than the measured 
 check(build.pin_fill(0x17E2, 0x17E5, 0, 0x17E2) == 0, "an odd number of bytes: none")
 check(build.pin_fill(0x1700, 0x17EA, 0, 0x1700) == 0, "more than sixteen: none")
 check(build.pin_ref("smk37:mix_part_run_size") == 0x17EA, "mix_part_run's measured size")
+# (the coordinator 2026-12-25) the bytes do not fit: a release stops; a measuring build, a -test package and a build
+# that is no release go on without them, and say so
+import os  # noqa: E402
+
+
+def no_fit(*a):
+    raise SystemExit("overflow")
+
+
+def pinned(rel, env):
+    keep_build, keep_rel, keep_board = build.build_app, build.LNP_REL, build.BOARD
+    for k in ("LNP_ID_Z", "LNP_TEST"):
+        os.environ.pop(k, None)
+    os.environ.update(env)
+    build.build_app, build.LNP_REL, build.BOARD = no_fit, rel, "smk37"
+    plain = (b"", table(ref + 142), "", "")
+    try:
+        return build.pin_app(plain) is plain
+    except SystemExit:
+        return None
+    finally:
+        build.build_app, build.LNP_REL, build.BOARD = keep_build, keep_rel, keep_board
+        for k in env:
+            os.environ.pop(k, None)
+
+
+check(pinned(27, {}) is None, "a release whose pin does not fit: it must stop")
+check(pinned(None, {}) is True, "not a release: built without the pin")
+check(pinned(27, {"LNP_ID_Z": "8"}) is True, "a measuring build: built without the pin")
+check(pinned(27, {"LNP_TEST": "1"}) is True, "a -test package: built without the pin")
+build.BOARD, keep = "nobody", build.BOARD
+build.LNP_REL = 27
+try:
+    build.pin_app((b"", table(ref), "", ""))
+    check(False, "a release of a board with no measured place: it must stop")
+except SystemExit:
+    pass
+build.LNP_REL = None
+check(build.pin_app((b"", table(ref), "", ""))[1] == table(ref), "no release, no place: as it is")
+build.BOARD = keep
+
 print("lnp_pin:", "FAILED" if fails else "ok")
 sys.exit(1 if fails else 0)
