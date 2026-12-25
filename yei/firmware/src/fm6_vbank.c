@@ -24,7 +24,7 @@
 #if BOARD_SMK37
 #define FVB_HOME ST_SMK_VBANK                  /* SMK-37 Pro: 0xB0000 in FL_DATA (storage.c) */
 #else
-#define FVB_HOME 0xE7000u
+#define FVB_HOME (YEI_FM1 ? 0xBE000u : 0xE7000u)   /* (YEI_FM1: storage.c st_sector) */
 #endif
 #define FVB_INFO 224u                          /* the bank's header; the voices from FVB_VOICES */
 #define FVB_VOICES 256u

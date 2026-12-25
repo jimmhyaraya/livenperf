@@ -176,7 +176,7 @@ static void lcd_init(void) {}
 #include "../../firmware/src/ui_layer.c"
 
 /* ------------------------------------------------------------ the flash --- */
-static uint32_t web_flash_writes;
+static uint32_t web_flash_writes, web_flash_lo = ~0u, web_flash_hi;   /* .. and where */
 static uint8_t flash_ok;
 static int st_read(uint32_t off, void *dst, uint32_t n)
 {
@@ -190,6 +190,10 @@ static int st_erase(uint32_t off)
     if (off >= sizeof nor || 4096u > sizeof nor - off)
         return -8;
     memset(nor + (off & ~4095u), 0xFF, 4096);
+    if (off < web_flash_lo)
+        web_flash_lo = off;
+    if (off > web_flash_hi)
+        web_flash_hi = off;
     web_flash_writes++;
     return 0;
 }
@@ -201,13 +205,21 @@ static int st_prog(uint32_t off, const void *src, uint32_t n)       /* NOR: a wr
         return -8;
     for (i = 0; i < n; i++)
         nor[off + i] &= s[i];
+    if (n && off < web_flash_lo)
+        web_flash_lo = off;
+    if (n && off + n - 1u > web_flash_hi)
+        web_flash_hi = off + n - 1u;
     web_flash_writes++;
     return 0;
 }
 static uint32_t irq_save(void) { return 0; }
 static void irq_restore(uint32_t f) { (void)f; }
 static uint32_t fl_jedec_ram(void) { return 0x856014u; }             /* the FM-1's part (project.c) */
+#if YEI_FM1
+#include "../../firmware/hal/fm1_flash_map.h"                        /* (the Yei's store: FL_YEI_LO) */
+#else
 #define FL_JEDEC_OK(id) ((id) == 0x856014u)                          /* as hal/fm1_flash_map.h (FM-1) */
+#endif
 #define FM1_OCT_BOTH 3u                                              /* OCT- + OCT+, as hal/fm1_input.h (FM-1) */
 static void fl_plain_window_init(void) {}
 #define FL_FAR(fn) (fn)

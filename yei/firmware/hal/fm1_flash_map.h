@@ -117,6 +117,10 @@ _Static_assert(FL_YEI_LO >= FL_DATA_LO && FL_YEI_HI <= FL_DATA_HI, "FM-1: the Ye
 #define FL_STORE_OK(off, n) (FL_IN(off, n, FL_DATA_LO, FL_DATA_HI) || FL_IN(off, n, FL_GLOB_LO, FL_GLOB_HI) ||                              FL_IN(off, n, FL_AUTO_LO, FL_VBANK_HI))
 /* Where the RAM driver may erase / program. The app build allows only its own
  * data regions; the update loader (firmware/loader) defines its own window. */
+#if YEI_FM1                                         /* the Yei's store alone (storage.c st_sector), never LIVEnPERF's objects */
+#undef FL_STORE_OK
+#define FL_STORE_OK(off, n) FL_IN(off, n, 0x000B4000u, FL_YEI_HI)
+#endif
 #ifndef FL_RANGE_OK
 #define FL_RANGE_OK(off, n) (FL_STORE_OK(off, n) || FL_IN(off, n, FL_OTA_LO, FL_OTA_HI))
 #endif

@@ -13,8 +13,8 @@
  *   st_read(off, dst, n)   st_erase(off)   st_prog(off, src, n)
  */
 #if YEI_FM1
-#define ST_MAGIC 0x31494559u                   /* "YEI1": the FM-1's store has no owner tag, and LIVEnPERF keeps its objects in the
-                                                * same sectors: neither reads the other's (an empty store) */
+#define ST_MAGIC 0x31494559u                   /* "YEI1": the FM-1's store has no owner tag, and LIVEnPERF may have kept a user
+                                                * sample in these sectors: never read as an object of ours */
 #else
 #define ST_MAGIC 0x554C4546u                   /* "FELU" */
 #endif
@@ -182,6 +182,19 @@ static void st_owner_check(void)
 static void st_owner_check(void) {}
 static uint32_t st_sector(uint32_t obj, uint32_t copy)  /* flash offset of copy A (0) / B (1) */
 {
+#if YEI_FM1                                             /* every object in the user sample slots USR2 and USR3 (0xB4000..0xDBFFF, no
+                                                         * SAMPLE engine here), below the preset store (FL_YEI_LO): LIVEnPERF's
+                                                         * settings, sounds, songs and setlist stay as they are, to go back to */
+    if (obj == OBJ_SETTINGS)
+        return 0xC2000u + copy * ST_SECTOR;
+    if (obj == OBJ_FM6BANK || obj == OBJ_UPFM6)
+        return 0xBC000u + copy * ST_SECTOR;
+    if (obj == OBJ_AUTOSAVE)
+        return 0xC0000u + copy * ST_SECTOR;
+    if (obj >= OBJ_UPRESET0)
+        return 0xC4000u + (obj - OBJ_UPRESET0) * 2u * ST_SECTOR + copy * ST_SECTOR;
+    return 0xB4000u + (obj - OBJ_PROJECT0) * 2u * ST_SECTOR + copy * ST_SECTOR;
+#endif
     if (obj == OBJ_SETTINGS)
         return 0xFC000u + copy * ST_SECTOR;
     if (obj == OBJ_FM6BANK || obj == OBJ_UPFM6)          /* (the same pair: see the flash map) */

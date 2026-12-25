@@ -225,12 +225,40 @@ static void controls(void)
     printf("fm1: %u pads of J-106 changed by MIDI\n", seen);
     ok(seen >= 6u, "channel 16, notes 36 .. 51: the pads");
     ok(peak(700) < 4000000u, "no note sounds from them");
+    run(20000);                                         /* (the saves that wait for quiet) */
+    printf("fm1: %u flash writes, 0x%05X .. 0x%05X\n", web_flash_writes, web_flash_lo, web_flash_hi);
+    ok(web_flash_writes && web_flash_lo >= 0xB4000u && web_flash_hi < 0xD2000u, "every write inside 0xB4000 .. 0xD1FFF");
+    {   /* off and on: a process of its own, with this flash */
+        FILE *f = tmpfile();
+        char a[32], b[32];
+        pid_t pid;
+        int st = 1;
+        fwrite(nor, sizeof nor, 1, f);
+        fflush(f);
+        snprintf(a, sizeof a, "%d", fileno(f));
+        snprintf(b, sizeof b, "%u", jr_cur(TSEL));
+        fflush(stdout);
+        if (!(pid = fork())) {
+            execl("/proc/self/exe", "yei_fm1", "--again", a, b, (char *)0);
+            _exit(2);
+        }
+        waitpid(pid, &st, 0);
+        bad |= st != 0;
+    }
 }
 
 int main(int argc, char **argv)
 {
     uint32_t s, k, n = 0, sw = 0;
     int16_t p0[P_COUNT];
+    if (argc == 4 && !strcmp(argv[1], "--again")) {
+        bad |= pread(atoi(argv[2]), nor, sizeof nor, 0) != (ssize_t)sizeof nor;
+        web_boot();
+        run(1500);
+        ok(up_used(2) && jr_active(), "off and on: J-FAV 3 still there");
+        ok(jr_cur(TSEL) == (uint32_t)atoi(argv[3]), "off and on: the preset that was playing");
+        return bad;
+    }
     outdir = argc > 1 ? argv[1] : 0;
     web_nor_erase();
     web_boot();

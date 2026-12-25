@@ -63,8 +63,8 @@ static uint32_t pow2_q16(int32_t d16)
 _Static_assert(SMP_USER_BASE + SMP_USER_FLASH_SLOTS * SMP_USER_SIZE <= 0xEA000u, "SMK: user slots past FL_SMP");
 #else
 #define SMP_USER_BASE 0xA0000u
-#if YEI_FM1                                         /* USR3's place (0xC8000) is the Yei's preset store */
-#define SMP_USER_FLASH_SLOTS 2u
+#if YEI_FM1                                         /* USR2's and USR3's place is the Yei's store (storage.c st_sector) */
+#define SMP_USER_FLASH_SLOTS 1u
 #define SMP_USER_HAS(k) ((uint32_t)(k) < SMP_USER_FLASH_SLOTS)
 #else
 #define SMP_USER_HAS(k) 1
