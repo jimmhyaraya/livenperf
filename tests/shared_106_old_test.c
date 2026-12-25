@@ -80,6 +80,9 @@
 #define juno_drain jo_juno_drain
 #define juno_sub_edge jo_juno_sub_edge
 #define juno_edge jo_juno_edge
+#define juno_ba jo_juno_ba
+#define juno_vcf_t jo_juno_vcf_t
+#define juno_vcf jo_juno_vcf
 #define juno_env jo_juno_env
 #define juno_env_step jo_juno_env_step
 #define juno_gq jo_juno_gq
