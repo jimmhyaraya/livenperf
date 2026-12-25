@@ -550,7 +550,7 @@ UI_SMALL static void proj_capture(project_t *p)        /* what is playing now, a
 /* a project's tracks (and its globals, all: a load; or only the drum level / reverb / delay: a song
  * section) into the working one, every value back inside its range. The audio ISR must not run
  * meanwhile (the song sections: called from it; a load: IRQ off) */
-static void proj_apply(const project_t *p, int all)
+UI_SMALL static void proj_apply(const project_t *p, int all)
 {
     uint32_t i, k;
     for (i = 0; i < PROJ_NG; i++)
@@ -565,19 +565,26 @@ static void proj_apply(const project_t *p, int all)
     for (k = 0; k < NTRK; k++) {
         track_t *t = &trk[k];
         const proj_trk_t *s = &p->t[k];
-        uint32_t e = k < NPART ? s->engine % NENGINES : 0u;
+        uint32_t e = k < NPART ? s->engine % NENGINES : 0u, pi = s->preset == 0xFFu ? 0u : s->preset;
+        int32_t reg = 0;
+        if (k < NPART && org_reg_live(e, pt_get(s, P_E0))) {   /* (2.6: J-FISA's, up_eng) */
+            reg = 16;
+            if (!org_fac_live(&e, &pi))
+                e = ENGI_FISA, pi = 0;
+        }
         t->eng_req = (uint8_t)e;
         t->user = 0;                                    /* (no user preset slot is saved) */
         t->lk_n = 0;                                    /* (the locks in force: the values come from the project) */
         for (i = 0; i < P_COUNT; i++) {                 /* every value back inside its range */
             const param_desc_t *d = k == TRK_DRUM && i == P_E0 ? &DRUM_KIT_DESC :   /* the drum kit */
                                     i >= P_E0 && i <= P_E7 ? &ENGINES[e]->edit[i - P_E0] : &TP[i];
-            t->p[i] = (int16_t)clamp(pt_get(s, i), d->min, d->max);
+            t->p[i] = (int16_t)clamp(pt_get(s, i) - (i == P_E0 ? reg : 0), d->min, d->max);
         }
         if (!(p->rsv[0] & 0x40u) && !t->p[P_AMODE])
             t->p[P_AHOLD] = 0;                          /* (2.7) saved before 2.7: HOLD with the arp OFF did nothing then; it
                                                          * is KBD HOLD now, so it starts OFF (no note held by surprise) */
-        t->preset = (uint8_t)(ENGINES[e]->npresets ? (s->preset == 0xFFu ? 0u : s->preset) % ENGINES[e]->npresets : 0u);
+        t->preset = (uint8_t)(ENGINES[e]->npresets ? pi % ENGINES[e]->npresets : 0u);
+        preset_x(t->p, e, t->preset);                   /* (2.6: the engine's own values, not kept here: its preset's) */
         memcpy(t->step, s->step, sizeof t->step);
         memset(t->fill, 0, sizeof t->fill);
         for (i = 0; i < NSTEP; i++) {                   /* the nudges and conditions (3 means normal: 0) */
@@ -759,6 +766,12 @@ UI_SMALL static void project_load(uint32_t slot)
 static project_t autosave_buf __attribute__((section(".pool")));
 static uint32_t autosave_hash, autosave_ms, autosave_checked;
 
+#ifndef AUDIO_OUT_QUIET                                 /* LIVEnPERF 1.4.2: the output silent ~300 ms (audio.c); the */
+#define AUDIO_OUT_QUIET() 1                             /* host tests and the emulator: always */
+#endif
+#ifndef AUDIO_DUCK_TICK
+#define AUDIO_DUCK_TICK() ((void)0)
+#endif
 UI_SMALL static int audio_quiet(void)
 {
     uint32_t p, i;
@@ -775,17 +788,26 @@ UI_SMALL static int audio_quiet(void)
 UI_SMALL static void autosave_tick(void)                /* main loop */
 {
 #if FELUCCA_FLASH
-    uint32_t h, now = fm1_ms;
-    if (!flash_ok || song.playing || transport_req || rec_wait || FT_ON || ui.menu ||
-        now - ui_input_ms < AUTOSAVE_IDLE || now - autosave_ms < AUTOSAVE_GAP || now - autosave_checked < 1000u)
-        return;
-    autosave_checked = now;
+    uint32_t h, now = fm1_ms, gl;
+    if (!lnp_glo_sv)                                    /* LIVEnPERF 2.3.1: GLO's CLICK, TUNE, DUCK changed: written */
+        lnp_glo_sv = LNP_GLO_SIG();                     /* ~2 s after the last touch, not after AUTOSAVE_GAP (lnp_seq.h) */
+    gl = LNP_GLO_SIG() != lnp_glo_sv;
+    if (!flash_ok || song.playing || transport_req || rec_wait || FT_ON || ui.menu || ci_on || lnp_w1 ||   /* LIVEnPERF 1.2.3: the */
+        now - ui_input_ms < (gl ? LNP_GLO_IDLE : lnp_bg ? LNP_BG_IDLE : AUTOSAVE_IDLE) || (!gl && now - autosave_ms < AUTOSAVE_GAP) ||
+        now - autosave_checked < 1000u)                 /* background clock on, only 30 s untouched (Jim on the Elite: */
+        return;                                         /* the write stopped the buttons' lights a moment; it never */
+    autosave_checked = now;                             /* ends alone, so an edit still gets written) */
     proj_capture(&autosave_buf);
     h = autosave_buf.sum;
-    if (h == autosave_hash || !audio_quiet())
+    if (h == autosave_hash)
+        lnp_glo_sv = LNP_GLO_SIG();                     /* (LIVEnPERF 2.3.1: as stored) */
+    if (h == autosave_hash || !audio_quiet() || !AUDIO_OUT_QUIET())   /* (LIVEnPERF 1.4.2: the tails too: no click) */
         return;
     if (st_save(OBJ_AUTOSAVE, &autosave_buf, sizeof autosave_buf) == 0)
-        autosave_hash = h;
+        autosave_hash = h, lnp_glo_sv = LNP_GLO_SIG();  /* (LIVEnPERF 2.3.1) */
+    else
+        lnp_glo_sv = LNP_GLO_SIG();                     /* (LIVEnPERF 2.3.2, Auditor L3: a write that failed tried again
+                                                         * at the autosave's own pace, not each second) */
     autosave_ms = fm1_ms;
 #endif
 }
@@ -827,11 +849,94 @@ typedef struct {
 #endif
     uint32_t lights;                               /* SLOOP 2.3: the backlight (panel.c lights_word); appended,
                                                     * so 2.2 still reads its part (st_load cuts at its size) */
+#if BOARD_SMK37
+    smk_wcal_t wcal;                               /* LIVEnPERF 1.0: HARDWARE CALIBRATION's wheels (smk_wheel.h), appended
+                                                    * as lights was: an older copy reads without them (self-calibrating) */
+#endif
 } persist_t;
-_Static_assert(sizeof(side_rec_t) == 80u && sizeof(side_rec_t) <= ST_SIDE_MAX, "the side record: theme, favourites");
+#define PERSIST_SIZE_V23 (__builtin_offsetof(persist_t, lights) + 4u)   /* (LIVEnPERF: without the wheels) */
+/* LIVEnPERF 2.3 (Jim 2026-12-19; Auditor B1): the drums' TUNE / DECAY of 16 kits (lnp_dtw.c), the settings object's
+ * last part, after the SYN kits and the MIDI part (written whole then): persist_t keeps 2.2's size, so 2.2's object
+ * reads as before. A row: its kit + 1 (0 free), most recent first; a byte a drum, TUNE (4 bits) | DECAY (3) << 4 */
+#define LNP_DTW_BLK1 (4u + 16u + 256u)              /* (2.3's "DTW1", a row a kit: its length still read, not the table) */
+/* LIVEnPERF 2.4 (Jim 2026-12-21): the tunings a bank's, LNP_DTW_N rows named by the banks (lnp_dtw.c), "DTW2": the
+ * magic, the rows' kits, each row's 16 values at 7 bits (14 B). (Auditor B1: 2.3.x reads a settings object only at its
+ * exact lengths: this longer one, taken back to 2.3.x, loses the SYN kits and the MIDI part; Jim 2026-12-21: every
+ * bank tunable, said in the notes) */
+#define LNP_DTW_N 32u
+#define LNP_DTW_MAGIC 0x32575444u                  /* "DTW2" */
+#define LNP_DTW_PK 14u
+#define LNP_DTW_BLK (4u + LNP_DTW_N + LNP_DTW_N * LNP_DTW_PK)
+static uint8_t lnp_dtw_kit[LNP_DTW_N], lnp_dtw_v[LNP_DTW_N][16], lnp_dtw_load;   /* (load: a stored table taken) */
+static uint8_t lnp_dtw_skit[LNP_DTW_N], lnp_dtw_sv[LNP_DTW_N][16];   /* (as written last: settings_save's "unchanged") */
+static uint8_t lnp_dtw_row;                        /* the loaded bank's row + 1 (0 none), as a save writes it */
+static uint8_t lnp_dtw_new;                        /* a bank loaded: its row's values to the drums (lnp_dtw_poll) */
+static void lnp_lang_boot(void);
+static void lnp_dtw_tidy(void);                    /* (lnp_dtw.c: the rows no bank names freed, before a write) */
+static uint8_t lnp_dtw_sigk(uint32_t r, uint32_t kp)   /* row r's signature (1..255) as kit kp - 1's */
+{
+    uint32_t l, h = 0x5Au + kp * 31u;
+    for (l = 0; l < 16u; l++)
+        h = h * 33u + lnp_dtw_v[r % LNP_DTW_N][l];
+    h ^= h >> 16, h ^= h >> 8;
+    return (uint8_t)((h & 0xFFu) ? h : 1u);
+}
+static uint8_t lnp_dtw_sig(uint32_t r) { return lnp_dtw_sigk(r, lnp_dtw_kit[r % LNP_DTW_N]); }   /* kept with the bank
+                                                    * naming the row */
+/* (2.5) a bank's name of a row, n (its row + 1) and sg, its own kit kp - 1: the row, as named by 2.4 (the row's kit) or
+ * by the bank's (its kit deleted, the power cut before the rows: lnp_load_now mends it) */
+static int lnp_dtw_is(uint32_t n, uint32_t sg, uint32_t kp)
+{
+    return n >= 1u && n <= LNP_DTW_N && lnp_dtw_kit[n - 1u] &&
+           (sg == lnp_dtw_sig(n - 1u) || sg == lnp_dtw_sigk(n - 1u, kp));
+}
+static void lnp_dtw_pk(uint8_t *o, uint32_t r, int put)   /* row r <-> 14 B, 7 bits a drum */
+{
+    uint32_t l, b;
+    if (put)
+        memset(o, 0, LNP_DTW_PK);
+    for (l = 0; l < 16u; l++)
+        for (b = 0; b < 7u; b++) {
+            uint32_t at = l * 7u + b;
+            if (put)
+                o[at >> 3] |= (uint8_t)(((lnp_dtw_v[r][l] >> b) & 1u) << (at & 7u));
+            else if (!b)
+                lnp_dtw_v[r][l] = (uint8_t)((o[at >> 3] >> (at & 7u)) & 1u);
+            else
+                lnp_dtw_v[r][l] |= (uint8_t)(((o[at >> 3] >> (at & 7u)) & 1u) << b);
+        }
+}
+/* LIVEnPERF 2.5: the user's 16 drum kits (lnp_ukt.h, by drums.c), the part after them */
+static uint32_t lnp_ukt_crc;                       /* the kits as written last (settings_save's "unchanged") */
+static uint32_t lnp_ukt_sum(void) { return st_crc32(lnp_ukt, sizeof lnp_ukt); }
+UI_SMALL static const uint8_t *lnp_dtw_put(uint8_t *o)   /* -> the tunings' part, LNP_DTW_BLK (and the backup's 99) */
+{
+    uint32_t m = LNP_DTW_MAGIC, k;
+    memcpy(o, &m, 4u);
+    memcpy(o + 4u, lnp_dtw_kit, sizeof lnp_dtw_kit);
+    for (k = 0; k < LNP_DTW_N; k++)
+        lnp_dtw_pk(o + 4u + LNP_DTW_N + k * LNP_DTW_PK, k, 1);
+    return o;
+}
+UI_SMALL static int lnp_dtw_take(const uint8_t *b)   /* <- the part; 0: not one (nothing taken) */
+{
+    uint32_t m, k;
+    memcpy(&m, b, 4u);
+    if (m != LNP_DTW_MAGIC)
+        return 0;
+    memcpy(lnp_dtw_kit, b + 4u, sizeof lnp_dtw_kit);
+    for (k = 0; k < LNP_DTW_N; k++)
+        lnp_dtw_pk((uint8_t *)b + 4u + LNP_DTW_N + k * LNP_DTW_PK, k, 0);
+    return 1;
+}
+_Static_assert(sizeof(side_rec_t) == 88u + VEL2_LEN && sizeof(side_rec_t) <= ST_SIDE_MAX, "the side record: theme, favourites, (LIVEnPERF 1.1) VELO, NAMES, (1.2) VELO per engine");
 static side_rec_t side_out;
 #define PERSIST_SIZE_V22 __builtin_offsetof(persist_t, lights)   /* the settings as 2.2 wrote them (no lights) */
+#if BOARD_SMK37
+_Static_assert(sizeof(persist_t) == PERSIST_SIZE_V22 + 4u + sizeof(smk_wcal_t), "lights, then (LIVEnPERF) the wheels");
+#else
 _Static_assert(sizeof(persist_t) == PERSIST_SIZE_V22 + 4u, "lights: the last word, no padding before it");
+#endif
 #if FELUCCA_ARRANGER
 _Static_assert(__builtin_offsetof(persist_t, arrangement) == 48u && sizeof(arr_config_t) == 36u,
                "the web editor's Song page edits bytes 48..83 of the settings (web/editor.html ARR)");
@@ -859,8 +964,9 @@ UI_SMALL static void persist_boot(void)                    /* before settings_in
     irq_restore(f);
     if (!flash_ok)
         return;
-    fl_plain_window_init();                        /* flash above 0x93000 (SMK 0x9D000) reads as plaintext through XIP
+    fl_plain_window_init();                        /* flash from FL_PLAIN_LO on reads as plaintext through XIP
                                                     * (user sample sets are played from there) */
+    lnp_lang_boot();                               /* LIVEnPERF 2.5: the language pack, checked once (lnp_lng.c) */
     st_owner_check();                              /* SMK-37: never parse another firmware's store (storage.c) */
     st_stock_boot();                               /* SMK-37: the stock mapping's marker over our data: released */
     {
@@ -872,7 +978,13 @@ UI_SMALL static void persist_boot(void)                    /* before settings_in
         int n = st_load(OBJ_SETTINGS, &p, sizeof p);
         if (n == (int)PERSIST_SIZE_V22 && p.magic == PERSIST_MAGIC)
             p.lights = 0;                          /* from 2.2: backlight off */
-        if (((n == (int)sizeof p || n == (int)PERSIST_SIZE_V22) && p.magic == PERSIST_MAGIC)
+#if BOARD_SMK37
+        if (n < (int)sizeof p)
+            memset(&p.wcal, 0, sizeof p.wcal);     /* (LIVEnPERF 1.0: no wheels taught yet) */
+        else if (p.magic == PERSIST_MAGIC && p.wcal.magic == SMK_WCAL_MAGIC)
+            wcal = p.wcal, wcal_gen++;
+#endif
+        if (((n == (int)sizeof p || n == (int)PERSIST_SIZE_V22 || n == (int)PERSIST_SIZE_V23) && p.magic == PERSIST_MAGIC)
 #if FELUCCA_ARRANGER
             || (n == (int)(16u + sizeof(panel_t)) && p.magic == 0x50455232u)
 #endif
@@ -925,8 +1037,9 @@ UI_SMALL static void persist_boot(void)                    /* before settings_in
             }
     }
     dsu_boot();                                    /* SLOOP 2.5: the SYN kits (after the settings) */
+    fm6_bank_boot();                               /* the FM6 patch bank (fm6_bank.c); (2.6) before the user presets: one
+                                                    * of before 2.6 reads its voice's ALG and FB (eng_fm6.c fm6_relink) */
     up_boot();                                     /* user presets */
-    fm6_bank_boot();                               /* the FM6 patch bank (fm6_bank.c) */
 #endif
 }
 
@@ -943,6 +1056,8 @@ UI_SMALL static int project_used(uint32_t slot) { return proj_ok(&proj_slot[slot
  * builds wrote 32 (the map) or 36 bytes (and the channels) */
 #define MIDI_PART (2u * ML_N + 8u)
 _Static_assert(sizeof(persist_t) + sizeof(dsu_bank_t) + MIDI_PART <= ST_PAYLOAD_MAX, "the settings object fits its sector");
+_Static_assert(sizeof(persist_t) + sizeof(dsu_bank_t) + MIDI_PART + LNP_DTW_BLK <= ST_PAYLOAD_MAX, "(LIVEnPERF 2.3) and the kits' table");
+_Static_assert(sizeof(persist_t) + sizeof(dsu_bank_t) + MIDI_PART + LNP_DTW_BLK + LNP_UKT_BLK <= ST_PAYLOAD_MAX, "(LIVEnPERF 2.5) and the user's kits");
 static uint8_t midi_saved[MIDI_PART];
 static uint8_t drch_seed;                           /* a settings object as 2.5 wrote it: the drum channel was the
                                                      * project's then (autosave_resume takes it from a 2.5 autosave) */               /* the part as flash has it (settings_save: written when it differs) */
@@ -1012,9 +1127,12 @@ UI_SMALL static void midi_part_read(const uint8_t *b, uint32_t n)
     }
     fm1_irq_on();
 }
+/* (LIVEnPERF 2.3: the MIDI part whole, then the kits' table; 2.5: then the user's kits; the backup's 99 built here too) */
+static uint8_t lnp_set_tail[MIDI_PART + LNP_DTW_BLK + LNP_UKT_BLK];
 UI_SMALL static int settings_write(const persist_t *p)
 {
-    uint8_t mp[MIDI_PART];
+    uint8_t mp[MIDI_PART], *tail = lnp_set_tail;
+    uint32_t tn, k, any = 0, uk = lnp_ukt_any();
     int rc;
     if (!dsu_valid(&dsu))
         dsu_defaults();
@@ -1024,12 +1142,26 @@ UI_SMALL static int settings_write(const persist_t *p)
     side_fill(&side_out);
     st_side = &side_out;
     st_side_len = sizeof side_out;
-    rc = st_save3(OBJ_SETTINGS, p, sizeof *p, &dsu, sizeof dsu, mp, midi_part_default(mp) ? 0u : sizeof mp);
+    lnp_dtw_tidy();                                /* (2.4, Auditor M3: a row no bank names not written) */
+    for (k = 0; k < LNP_DTW_N; k++)
+        any |= lnp_dtw_kit[k];
+    memcpy(tail, mp, sizeof mp);
+    tn = midi_part_default(mp) ? 0u : sizeof mp;
+    if (any || uk) {                               /* (LIVEnPERF 2.3: a kit tuned; none: the object as 2.2 wrote it) */
+        lnp_dtw_put(tail + MIDI_PART);
+        tn = MIDI_PART + LNP_DTW_BLK;
+        if (uk)                                    /* (LIVEnPERF 2.5: none, the object as 2.4 writes it) */
+            memcpy(tail + tn, lnp_ukt_part(), LNP_UKT_BLK), tn += LNP_UKT_BLK;
+    }
+    rc = st_save3(OBJ_SETTINGS, p, sizeof *p, &dsu, sizeof dsu, tail, tn);
     st_side = 0;
     if (rc)
         return -1;
+    memcpy(lnp_dtw_skit, lnp_dtw_kit, sizeof lnp_dtw_kit), memcpy(lnp_dtw_sv, lnp_dtw_v, sizeof lnp_dtw_v);   /* (LIVEnPERF 2.3) */
+    lnp_ukt_crc = lnp_ukt_sum();                   /* (LIVEnPERF 2.5) */
     dsu_dirty = 0;
     fav_dirty = 0;
+    vol_take(side_out.vel2 + VEL2_VOL, 0);         /* (LIVEnPERF 2.5) */
     memcpy(midi_saved, mp, sizeof midi_saved);
     return 0;
 }
@@ -1038,18 +1170,31 @@ static void dsu_boot(void)                          /* the SYN kits (and the MID
     st_hdr_t h;
     uint32_t len = sizeof(persist_t) + sizeof(dsu_bank_t), k;
     dsu_defaults();
+    lnp_ukt_take(0);                                /* (LIVEnPERF 2.5: none) */
     for (k = 0; k < ML_N; k++)
         ml_tab[k] = 0;
     if (st_current(OBJ_SETTINGS, &h) >= 0 &&
-        (h.len == len || h.len == len + 2u * ML_N || h.len == len + 2u * ML_N + 4u || h.len == len + MIDI_PART) &&
+        (h.len == len || h.len == len + 2u * ML_N || h.len == len + 2u * ML_N + 4u || h.len == len + MIDI_PART ||
+         h.len == len + MIDI_PART + LNP_DTW_BLK1 || h.len >= len + MIDI_PART + LNP_DTW_BLK) &&   /* (LIVEnPERF 2.3, 2.4:
+                                                       * the tunings after the MIDI part; 2.5: a later version's longer
+                                                       * object: what this one knows, the rest left) */
         dsu_valid((const dsu_bank_t *)(st_buf + sizeof(persist_t)))) {
+        uint32_t m;
         memcpy(&dsu, st_buf + sizeof(persist_t), sizeof dsu);
         for (k = 0; k < DSU_N; k++)
             dsu_fix_kit(&dsu.k[k]);
         if (h.len > len)
-            midi_part_read(st_buf + len, h.len - len);
+            midi_part_read(st_buf + len, h.len > len + MIDI_PART ? MIDI_PART : h.len - len);
+        if (h.len >= len + MIDI_PART + LNP_DTW_BLK && (memcpy(&m, st_buf + len + MIDI_PART, 4u), m == LNP_DTW_MAGIC)) {
+            (void)lnp_dtw_take(st_buf + len + MIDI_PART);   /* (LIVEnPERF: checked in lnp_dtw_poll) */
+            memcpy(lnp_dtw_skit, lnp_dtw_kit, sizeof lnp_dtw_kit), memcpy(lnp_dtw_sv, lnp_dtw_v, sizeof lnp_dtw_v);
+            lnp_dtw_load = 1;
+        }
+        if (h.len >= len + MIDI_PART + LNP_DTW_BLK + LNP_UKT_BLK)
+            lnp_ukt_take(st_buf + len + MIDI_PART + LNP_DTW_BLK);   /* (LIVEnPERF 2.5) */
         drch_seed = h.len == len;
     }
+    lnp_ukt_crc = lnp_ukt_sum();                    /* (LIVEnPERF 2.5) */
     midi_part_fill(midi_saved);
     dsu_dirty = 0;
 }
@@ -1067,6 +1212,9 @@ UI_SMALL static void persist_fill(persist_t *p)              /* the settings as 
 #if FELUCCA_ARRANGER
     p->arrangement = arrangement;
 #endif
+#if BOARD_SMK37
+    p->wcal = wcal;                                /* (LIVEnPERF 1.0) */
+#endif
 }
 
 UI_SMALL static void settings_save(void)
@@ -1079,8 +1227,15 @@ UI_SMALL static void settings_save(void)
     {
         uint8_t mp[MIDI_PART];
         midi_part_fill(mp);
-        if (!memcmp(&p, &persist_saved, sizeof p) && !memcmp(mp, midi_saved, sizeof mp) && !fav_dirty)
+        if (!memcmp(&p, &persist_saved, sizeof p) && !memcmp(mp, midi_saved, sizeof mp) && !fav_dirty &&
+            !memcmp(lnp_dtw_kit, lnp_dtw_skit, sizeof lnp_dtw_kit) && !memcmp(lnp_dtw_v, lnp_dtw_sv, sizeof lnp_dtw_v) &&   /* (LIVEnPERF 2.3) */
+            lnp_ukt_crc == lnp_ukt_sum())          /* (LIVEnPERF 2.5) */
             return;                                /* unchanged: no erase cycle */
+#if LNP_TEST && LNP_T_SET                          /* (LIVEnPERF 2.4, DevOps: which, in the -test's MARKS) */
+        lnp_t_set_why(&p, &persist_saved, sizeof p, (memcmp(mp, midi_saved, sizeof mp) ? 1u << 11 : 0u) |
+                      (fav_dirty ? 1u << 12 : 0u) | (memcmp(lnp_dtw_kit, lnp_dtw_skit, sizeof lnp_dtw_kit) ||
+                                                     memcmp(lnp_dtw_v, lnp_dtw_sv, sizeof lnp_dtw_v) ? 1u << 13 : 0u));
+#endif
     }
     if (settings_write(&p) == 0)
         persist_saved = p;
@@ -1092,32 +1247,16 @@ _Static_assert(sizeof(project_t) <= ST_PAYLOAD_MAX, "project does not fit one fl
 
 /* ---- backup restore (editor.c BK_PUT): each object checked as a load checks it, then written through the
  * same A/B commit as a save. rc: 0 ok, 2 not a valid object, 3 stop the song first, 4 flash */
-UI_SMALL static int panel_valid(const panel_t *q)           /* a permutation of the buttons and of the knobs */
-{
-    uint32_t i, b = 0, e = 0;
-    if (q->magic != PANEL_MAGIC)
-        return 0;
-    for (i = 0; i < NB; i++) {
-        if (q->btn[i] >= 14u || (b >> q->btn[i]) & 1u)
-            return 0;
-        b |= 1u << q->btn[i];
-    }
-    for (i = 0; i < NE; i++) {
-        if (q->enc[i] >= 7u || (e >> q->enc[i]) & 1u || (q->dir[i] != 1 && q->dir[i] != -1))
-            return 0;
-        e |= 1u << q->enc[i];
-    }
-    return 1;
-}
-
 UI_SMALL static uint32_t settings_restore(const void *raw, uint32_t n)
 {
     persist_t p;
-    if (n != sizeof p && n != PERSIST_SIZE_V22)
+    if (n != sizeof p && n != PERSIST_SIZE_V22 && n != PERSIST_SIZE_V23 && n != PERSIST_SIZE_V23 + 16u)   /* (LIVEnPERF 1.0:
+                                                    * an FM-1's onto an SMK-37 and back, the wheels or not) */
         return 2;
     memset(&p, 0, sizeof p);
-    memcpy(&p, raw, n);
-    if (p.magic != PERSIST_MAGIC || p.palette >= NPALETTES || p.lowcut > 1u || p.zoom > 1u || (panel_up(&p.panel), !panel_valid(&p.panel)))   /* (LIVEnPERF 1.0) */
+    memcpy(&p, raw, n < sizeof p ? n : sizeof p);
+    if (p.magic != PERSIST_MAGIC || p.palette >= NPALETTES || p.lowcut > 1u || p.zoom > 1u)   /* (LIVEnPERF 2.5, Auditor L4: its
+                                                    * panel, not used below, no reason to refuse the rest) */
         return 2;
 #if FELUCCA_ARRANGER
     if (!arr_valid(&p.arrangement, 15u))
@@ -1125,6 +1264,11 @@ UI_SMALL static uint32_t settings_restore(const void *raw, uint32_t n)
     if ((song.playing || transport_req) && memcmp(&p.arrangement, &arrangement, sizeof arrangement))
         return 3;                                    /* SLOOP 2.5: a new song order only when stopped (as on the SONG screen) */
 #endif
+#if BOARD_SMK37
+    p.wcal = wcal;                                 /* (LIVEnPERF 1.0: the wheels are this unit's, not the backup's) */
+#endif
+    p.panel = panel;                               /* (LIVEnPERF 2.3, Web Developer: the panel's calibration too, this
+                                                    * unit's: a backup's settings never move another unit's buttons) */
     if (!flash_ok || settings_write(&p))
         return 4;
     persist_saved = p;
@@ -1204,16 +1348,8 @@ UI_SMALL static void section_load(uint32_t s)                    /* stopped: the
 }
 UI_SMALL static void sections_write(void)                        /* the dirty sections and song into flash */
 {
-    uint32_t i;
-#if FELUCCA_FLASH
-    if (flash_ok)
-        for (i = 0; i < 4u; i++)
-            if (((sec_dirty >> i) & 1u) && st_save(OBJ_PROJECT0 + i, &proj_slot[i], sizeof proj_slot[i]) == 0)
-                sec_dirty &= (uint8_t)~(1u << i);       /* (a failed write stays dirty: tried again later) */
-    if (!flash_ok)
-#endif
-        sec_dirty = 0;
-    (void)i;
+    sec_dirty = 0;                                      /* (LIVEnPERF 1.0: SLOOP's projects' sectors hold the user
+                                                         * presets now: no section written, storage.c st_save) */
     if (song_dirty || fav_dirty) {                      /* (2.7: the favourites too) */
         song_dirty = 0;
         settings_save();
@@ -1271,12 +1407,14 @@ UI_SMALL static void sections_flush(void)                        /* main loop */
             settings_later = 1;
         }
     }
+    if (vol_poll())                                     /* (LIVEnPERF 2.5: the volume turned, another bank) */
+        fav_dirty = 1, settings_later = 1;              /* (in the side record, as the favourites) */
     if (settings_later) {                               /* the menu closed while playing */
         settings_later = 0;
         song_dirty = 1;                                 /* (settings_save when quiet, with the song) */
     }
-    if ((!sec_dirty && !song_dirty) || song.playing || transport_req || !audio_quiet() || fm1_ms - ui_input_ms < 1500u ||
-        fm1_ms - tried < 5000u)
+    if ((!sec_dirty && !song_dirty) || song.playing || transport_req || !audio_quiet() || !AUDIO_OUT_QUIET() || fm1_ms - ui_input_ms < 1500u ||
+        fm1_ms - tried < 5000u || ci_on || lnp_w1)      /* LIVEnPERF 2.3 (QA R23-M1): nor during the COUNT IN, as autosave */
         return;
     tried = fm1_ms;                                     /* (a failed write: again in 5 s, not every frame) */
     sections_write();

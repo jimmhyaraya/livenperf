@@ -235,6 +235,18 @@ typedef struct {
     uint8_t trig;
 } px_modal_t;
 
+/* LIVEnPERF (CPU): a block's inputs k[] against the last one's (kept in was[]): 1 = all the same, and so what was worked
+ * out from them (k[0], the note, is never 0: was[0] = 0 forgets them) */
+#define PX_KEY 7u
+static int px_same(int32_t *was, const int32_t *k)
+{
+    uint32_t i;
+    int32_t d = 0;
+    for (i = 0; i < PX_KEY; i++)
+        d |= was[i] ^ k[i], was[i] = k[i];
+    return !d;
+}
+
 typedef struct { int32_t g, rpg, gh, a; } px_mode_t;    /* px_svf_t + the mode's gain (Q28) */
 typedef struct {                                         /* per block */
     px_mode_t m[PX_NMODE];
@@ -413,9 +425,42 @@ static __attribute__((noinline)) void px_memb_block(px_modal_blk_t *B, px_modal_
     }
 }
 
+/* LIVEnPERF (CPU): MODAL's or MEMB's block (md 0, 1; s: STRUCTURE / HARM, x: BOW / BEND) worked out again only when an
+ * input moved or a strike comes: held, its divisions gave the same coefficients every block. What the block does besides
+ * (the bend's fall, the states' bounds) as there */
+typedef struct {
+    px_modal_t m;
+    px_modal_blk_t B;
+    int32_t key[PX_KEY];
+} px_modalc_t;
+static __attribute__((noinline)) void px_modal_keep(px_modalc_t *C, uint32_t md, uint32_t f0, int32_t s, int32_t brightness,
+                                                    int32_t damping, int32_t accent, int32_t pos, int32_t x)
+{
+    px_modal_t *M = &C->m;
+    int32_t k[PX_KEY] = {(int32_t)f0, s, brightness, damping, accent, pos, md && !M->trig ? px_m(x, M->benv, 16) : x};
+    uint32_t i;
+    if (!px_same(C->key, k) || M->trig) {
+        if (md)
+            px_memb_block(&C->B, M, f0, s, brightness, damping, accent, pos, x);
+        else
+            px_modal_block(&C->B, M, f0, s, brightness, damping, accent, pos, x);
+        return;
+    }
+    C->B.strike = 0;
+    if (md && M->benv) {
+        M->benv = px_m(M->benv, 64220, 16);
+        if (M->benv < 64)
+            M->benv = 0;
+    }
+    for (i = 0; i < C->B.n; i++) {
+        M->s[i][0] = px_clamp(M->s[i][0], -(1 << 28), 1 << 28);
+        M->s[i][1] = px_clamp(M->s[i][1], -(1 << 28), 1 << 28);
+    }
+}
+
 /* n (<= 32) samples: out[i] = the resonator (Q20), aux[i] = the exciter (Q20). The exciter first (skipped
  * once a strike has rung out), then the modes */
-static void px_modal_run(const px_modal_blk_t *B, px_modal_t *M, int32_t *out, int32_t *aux, uint32_t n)
+static void px_modal_run(px_modal_blk_t *B, px_modal_t *M, int32_t *out, int32_t *aux, uint32_t n, const int32_t *da)
 {
     uint32_t i, k, nm = B->n;
     int32_t x[32];
@@ -466,6 +511,9 @@ static void px_modal_run(const px_modal_blk_t *B, px_modal_t *M, int32_t *out, i
             acc += (int64_t)c->a * v;
         }
         out[i] = (int32_t)(acc >> 30);                   /* Q28 * Q22 -> Q20 */
+        if (da)                                          /* (LIVEnPERF 2.2: the gains ramped, eng_phys.c) */
+            for (k = 0; k < nm; k++)
+                B->m[k].a += da[k];
     }
 }
 
@@ -636,6 +684,11 @@ static void px_string_excite(const px_string_blk_t *B, px_string_t *S, int32_t *
 {
     uint32_t i, bk = S->bk, bend = S->bn + S->bd;
     px_csvf_st_t ex = S->ex;
+    if (!B->dust_thr && bk >= bend && !ex.low && !ex.band) {   /* LIVEnPERF (CPU): the pluck is over and rung out */
+        for (i = 0; i < n; i++)
+            aux[i] = 0;
+        return;
+    }
     for (i = 0; i < n; i++) {
         int32_t in = 0, x = 0;
         if (B->dust_thr) {
