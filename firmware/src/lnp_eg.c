@@ -20,6 +20,7 @@ enum {                                                   /* a pad's kind, the 3 
     EG_PRC,                                              /* the organs' percussion: arg 0 SOFT, 1 FAST, 2 3RD */
     EG_NEG,                                              /* lit under 0; tapped: the other way (J-106's ENV) */
     EG_LIN,                                              /* J-CZ1's lines: arg 0 LINE 1, 1 LINE 2, 2 1+2', 3 1+1' */
+    EG_TAB,                                              /* J-FISA's tab arg (eng_drawbar.c ORG_TABS); the last one stays */
 };
 #define EG_NO 0xFFu                                      /* no pad */
 #define SW(i, on) {P_##i, EG_SW, (on)}
@@ -28,6 +29,7 @@ enum {                                                   /* a pad's kind, the 3 
 #define BIT(i, n, f) {P_##i, EG_BIT, (uint8_t)((n) | (f))}
 #define NONE {EG_NO, 0, 0}
 #define LIN(n) {P_X2, EG_LIN, (n)}
+#define TAB(n) {P_E0, EG_TAB, (n)}
 #define EG_P1 16u                                        /* (the value + 1: 1 the first wave, 2 the second, 3 both) */
 #define EG_KEEP 32u
 #define EG_INV 64u
@@ -63,8 +65,8 @@ static const lnp_egt_t EG_T[] = {
     {ENGI_DRAWBAR, N9 | N10 | N11 | N13 | N15, P_NO, P_NO, P_NO, 0,   /* J-B3 (CHOR: not yet) */
      {SW(E4, 1), {P_E4, EG_PRC, 0}, {P_E4, EG_PRC, 1}, {P_E4, EG_PRC, 2}, NONE, SW(E6, 50), SW(E7, 1), RO(E7, 2, 1)}},
 #if LNP_FISA
-    {ENGI_FISA, N9 | N10 | N11 | N13 | N15, P_NO, P_NO, P_NO, 0,      /* J-FISA (its five tabs: not yet) */
-     {NONE, NONE, NONE, NONE, NONE, SW(E4, 1), SW(E7, 1), RO(E7, 2, 1)}},
+    {ENGI_FISA, N9 | N10 | N11 | N13 | N15, P_NO, P_NO, P_NO, 0,      /* J-FISA */
+     {TAB(0), TAB(1), TAB(2), TAB(3), TAB(4), SW(E4, 1), SW(E7, 1), RO(E7, 2, 1)}},
 #endif
     {ENGI_FM6, N9 | N10, P_NO, P_NO, P_NO, 0,            /* J-DX7 */
      {BIT(X12, 0, EG_INV), BIT(X12, 1, EG_INV), BIT(X12, 2, EG_INV), BIT(X12, 3, EG_INV), BIT(X12, 4, EG_INV),
@@ -115,6 +117,7 @@ static const lnp_egt_t EG_T[] = {
 #undef BIT
 #undef NONE
 #undef LIN
+#undef TAB
 #undef P_NO
 enum { EG_FILT = 8, EG_FENV, EG_VENV, EG_LFO, EG_GLIDE, EG_MONO, EG_UNI, EG_RESET };   /* the slots of pads 9-16 */
 #define EG_LOG 24u                                       /* the most a sound's pads can move: 8 of the engine's, the common
@@ -190,7 +193,7 @@ UI_SMALL static void lnp_eg_set(track_t *t, uint32_t id, int32_t v)
 {
     const param_desc_t *d = track_desc(t, id);
     uint32_t i;
-    if (d && d->max > d->min)
+    if (d && d->max > d->min && !(id == P_E0 && t->eng_req == ENGI_FISA))   /* (its tabs: past REG's knob) */
         v = clamp(v, d->min, d->max);
     if (t->p[id] == v)
         return;
@@ -245,6 +248,9 @@ UI_SMALL static uint32_t lnp_eg_vals(const lnp_egt_t *g, uint32_t p, lnp_ego_t *
     }
     return n;
 }
+/* J-FISA's tabs as they are: a registration's nearest ones (FLUTE, 8 4 2, STRING, REED, FULL, BASS, MIX, SOFT) */
+static const uint8_t EG_TABS[8] = {1, 17, 8, 2, 31, 1, 5, 17};
+#define EG_TABM(v) ((v) > 7 ? ((uint32_t)(v) - 7u) & 31u : EG_TABS[(v) & 7])
 /* J-CZ1's lines as they sound now (eng_phase.c: line 2 plays when it has something of its own), 0..3 as EG_LIN's */
 UI_SMALL static uint32_t lnp_eg_line(const track_t *t)
 {
@@ -313,6 +319,7 @@ UI_SMALL static int lnp_eg_lit(const track_t *t, const lnp_egt_t *g, uint32_t p)
             return -1;
         return a == 2 ? !(v & 1) : a ? v < 5 : v == 3 || v == 4;
     case EG_NEG: return v < 0;
+    case EG_TAB: return (int)((EG_TABM(v) >> a) & 1u);
     case EG_LIN: return lnp_eg_line(t) == (uint32_t)a;
     default: return v != 0;
     }
@@ -364,6 +371,7 @@ UI_SMALL static void lnp_eg_leds(void)
 UI_SMALL static void lnp_eg_tap(uint32_t p)
 {
     static const char C[8][11] = {"FILTER", "FILTER ENV", "VOL ENV", "LFO", "GLIDE", "MONO", "UNISON", "RESET"};
+    static const char T[5][10] = {"FLUTE 8", "OBOE 8", "TRUMPET 8", "STRING 8", "FLUTE 4"};
     static const char L[4][10] = {"LINE 1", "LINE 2", "LINE 1+2'", "LINE 1+1'"};
     track_t *t = lnp_eg_trk();
     const lnp_egt_t *g = lnp_eg_of(t);
@@ -435,6 +443,11 @@ UI_SMALL static void lnp_eg_tap(uint32_t p)
             v = (int32_t)(1u + (a == 2 ? i ^ 1u : (i & 1u) | (n == (a ? 2u : 1u) ? 0u : a ? 2u : 1u) << 1));
             break;
         case EG_NEG: v = k ? (w > 0 ? w : -w) : w < 0 ? w : w ? -w : -30; break;
+        case EG_TAB:
+            i = EG_TABM(v) ^ 1u << a;
+            if (i)                                       /* (the sound's own again: as it has it) */
+                v = i == EG_TABM(w) ? w : (int32_t)i + 7;
+            break;
         case EG_LIN:
             lnp_eg_line_set(t, (uint32_t)a);
             v = t->p[id];
@@ -451,15 +464,15 @@ UI_SMALL static void lnp_eg_tap(uint32_t p)
         str_cpy(b + str_len(b), k ? " OFF" : " ON", 5);
     } else {
         d = track_desc(t, id = g->p[p].id);
-        str_cpy(b, g->p[p].k == EG_LIN ? L[g->p[p].a & 3u] : id == P_LD_PIT ? "OSC MOD" : id == P_LD_FLT ? "FLT MOD" :
+        str_cpy(b, g->p[p].k == EG_TAB ? T[g->p[p].a % 5u] : g->p[p].k == EG_LIN ? L[g->p[p].a & 3u] : id == P_LD_PIT ? "OSC MOD" : id == P_LD_FLT ? "FLT MOD" :
                    id == P_LD_SHP ? "PWM LFO" : id == P_ED_FLT ? "ENV INV" : id == P_X12 ? "OP" : d ? d->label : "", 10);
         if (id == P_X12)
             fmt_int(b + str_len(b), (int32_t)p + 1);
         str_cpy(b + str_len(b), " ", 2);
-        if (d && d->names)
+        if (d && d->names && g->p[p].k != EG_TAB)
             param_format(d, t->p[id], val, &u);
         else
-            str_cpy(val, g->p[p].k == EG_LIN ? "" : k ? "OFF" : "ON", 4);
+            str_cpy(val, g->p[p].k == EG_LIN ? "" : g->p[p].k == EG_TAB ? (lnp_eg_lit(t, g, p) ? "ON" : "OFF") : k ? "OFF" : "ON", 4);
         str_cpy(b + str_len(b), val, 8);
     }
     ui_message(b);

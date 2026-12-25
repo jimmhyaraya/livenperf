@@ -15,7 +15,10 @@
 #if LNP_FISA
 #define ORG_IS(e) ((e) == ENGI_DRAWBAR || (e) == ENGI_FISA)
 #define ORG_ENG(t) ((t)->engine == ENGI_FISA ? ENGI_FISA : ENGI_DRAWBAR)
-#define ORG_REG(t) ((uint32_t)(t)->p[P_E0] + ((t)->engine == ENGI_FISA ? 16u : 0u))
+#define ORG_REG(t) ((t)->engine != ENGI_FISA ? (uint32_t)(t)->p[P_E0] : ORG_TABS(t) ? 16u : (uint32_t)(t)->p[P_E0] + 16u)
+/* (2.7, the pads' ENGINE mode) J-FISA's REG past its eight registrations: 7 + the tabs that are on, 1..31 */
+#define ORG_TABS(t) ((t)->engine == ENGI_FISA && (t)->p[P_E0] > 7 ? ((uint32_t)(t)->p[P_E0] - 7u) & 31u : 0u)
+#define ORG_NREG_FISA 39u
 #define ORG_NREG_B3 16u
 #else
 #define ORG_IS(e) ((e) == ENGI_DRAWBAR)
@@ -51,7 +54,7 @@ static void org_fac_keep(uint8_t *e, uint8_t *p)
         *e = ENGI_DRAWBAR, *p = (uint8_t)(*p + ORG_FAC0);
 }
 /* a sound's values with a combo registration on engine 7 -> J-FISA's (1), and back */
-static int org_reg_live(uint32_t e, int32_t reg) { return LNP_FISA && e == ENGI_DRAWBAR && reg >= 16 && reg < 24; }
+static int org_reg_live(uint32_t e, int32_t reg) { return LNP_FISA && e == ENGI_DRAWBAR && reg >= 16 && reg < 16 + 39; }
 
 /* {REG, SUB, BODY, TOP, PERC, CLICK, DRIVE, ROTR}, {A D S R}, fenv, mono; REG of a combo: ORG_C(0..7) */
 #define ORG_COMBO7 \
@@ -139,11 +142,23 @@ static const synpanel_t FISA_PANEL = {
 #define JE_PANEL_LIST "../../shared/engines/je_fisa_panel.h"
 #include "lnp_panel.h"
 };
+#define TB4 "TABS", "TABS", "TABS", "TABS"
+static const char *const N_FISA_REG[ORG_NREG_FISA] = {
+    "FLUTE", "8 4 2", "STRING", "REED", "FULL", "BASS", "MIX", "SOFT",
+    TB4, TB4, TB4, TB4, TB4, TB4, TB4, "TABS", "TABS", "TABS",
+};
+#undef TB4
+/* REG's knob: the eight registrations, and the tabs only while they are what plays */
+static const param_desc_t *fisa_desc(const track_t *t, uint32_t i)
+{
+    static const param_desc_t REG = {"REG", F_ENUM, 0, 7, 1, N_FISA_REG, 0};
+    return i == 0u && t->p[P_E0] <= 7 ? &REG : 0;
+}
 static const engine_t ENG_FISA = {
-    "J-FISA", {"TABS", "TONE"}, ORG_EDIT(&N_DRW_REG[16], 8u, 1),
+    "J-FISA", {"TABS", "TONE"}, ORG_EDIT(N_FISA_REG, ORG_NREG_FISA, 1),
     FISA_PRESETS, sizeof(FISA_PRESETS) / sizeof(FISA_PRESETS[0]), -1, organ_note_on, organ_render,
     0xF980, {P_E0, P_E4, P_E6, P_E7}, 0, 0, 0, organ_block, .cdesc = organ_cdesc,
-    .panel = &FISA_PANEL,
+    .panel = &FISA_PANEL, .desc = fisa_desc,
 };
 #endif
 _Static_assert(sizeof(DRAWBAR_PRESETS) / sizeof(DRAWBAR_PRESETS[0]) == ORG_FAC0 + ORG_NFAC + 5u, "J-B3's presets: 9..15 J-FISA's");

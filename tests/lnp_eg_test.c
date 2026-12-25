@@ -72,7 +72,7 @@ int main(void)
                     CHECK(!d || t->p[i] == a[i] || (t->p[i] >= d->min && t->p[i] <= d->max), "%s %s pad %u: p[%u] %d out",
                           ENGINES[e]->name, nm, p + 1u, i, t->p[i]);
                 }
-                CHECK(sel ? k2 == 1 : p < 8u && g->p[p].k == EG_BIT && (g->p[p].a & EG_KEEP) ? 1 : k2 == !k,
+                CHECK(sel ? k2 == 1 : p < 8u && ((g->p[p].k == EG_BIT && (g->p[p].a & EG_KEEP)) || g->p[p].k == EG_TAB) ? 1 : k2 == !k,
                       "%s %s pad %u: %d then %d (value %d)", ENGINES[e]->name, nm, p + 1u, k, k2,
                       p < 8u ? t->p[g->p[p].id] : 0);
                 frames(1);
@@ -185,6 +185,30 @@ int main(void)
     i = t->user;
     lnp_save_held(), frames(2);
     CHECK(t->user == i && strstr(ui.msg, "BANK SAVED"), "SAVE held, nothing moved: the bank (%s)", ui.msg);
+    /* J-FISA's tabs kept: stored, the bank loaded again, a USER preset applied: the same ones */
+    {
+        uint32_t u;
+        home(), frames(2);
+        t = &trk[song.sel % NTRK];
+        set_engine_of(t, ENGI_FISA), apply_preset_to(t, 3), frames(3);
+        lnp_eg_tap(2), lnp_eg_tap(4), frames(1);
+        CHECK(t->p[P_E0] == 7 + 22 && lnp_eg_lit(t, lnp_eg_of(t), 1) == 1 && lnp_eg_lit(t, lnp_eg_of(t), 0) == 0,
+              "J-FISA: REED and TRUMPET 8, FLUTE 4 (%d)", t->p[P_E0]);
+        snap(t);
+        lnp_save_held(), frames(2);
+        if (ui.arm)
+            lnp_save_held(), frames(2);
+        t = &trk[song.sel % NTRK], u = user_of(t);
+        CHECK(u < UP_SLOTS && !diff(t), "J-FISA's tabs stored (user %u, %u differ)", u, diff(t));
+        lnp_load_now(lnp_cur), frames(4);
+        t = &trk[song.sel % NTRK];
+        CHECK(t->eng_req == ENGI_FISA && t->p[P_E0] == 7 + 22, "the bank again: engine %u, REG %d", t->eng_req, t->p[P_E0]);
+        CHECK(track_desc(t, P_E0)->max == 38, "REG's knob reaches them");
+        t->p[P_E0] = 3;
+        CHECK(track_desc(t, P_E0)->max == 7, "and not from a registration");
+        up_load_to(t, u), frames(2);
+        CHECK(t->p[P_E0] == 7 + 22, "the USER preset: REG %d", t->p[P_E0]);
+    }
     /* 6. the pads by the screen */
     {
         uint8_t c[16][3];
