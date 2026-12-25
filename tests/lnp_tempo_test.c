@@ -98,19 +98,30 @@ int main(void)
              CHECK(song.g[G_BPM] == b && song.sel == TRK_DRUM && on_drum_page(), "drums %u, ALGORITHM -3: tempo %d, sel %u",
                    pg, song.g[G_BPM], song.sel);
          });
-    /* 6b. (2.0.1) off STAGE ALGORITHM is KNOB 1: on SONG's page (KNOB 1 = BPM) it moves what KNOB 1 moves */
-    FORK(go(page_of(GR_LSONG)); { int16_t b = song.g[G_BPM]; knob(EN_ALGO, 2); frames(2);
-         CHECK(song.g[G_BPM] == b + 2 && lnp_unsaved(), "SONG, ALGORITHM +2 = KNOB 1 (BPM, an edit): %d, was %d",
-               song.g[G_BPM], b); });
+    /* 6b. (2.0.1) off STAGE ALGORITHM was KNOB 1: on SONG's page (KNOB 1 = BPM) it moved what KNOB 1 moves. (2.7, Jim
+     *     2026-12-25, UX k4-intensidad-por-pantalla: the fourth wheel is the intensity of what is seen; the bank's page
+     *     has none: nothing, the tempo by its own knob) */
+    FORK(go(page_of(GR_LSONG)); { int16_t b = song.g[G_BPM]; knob(EN_ALGO, 2); frames(2); knob(EN_ALGO, 2); frames(2);
+         CHECK(song.g[G_BPM] == b && !lnp_unsaved(), "SONG, ALGORITHM +2 twice: nothing (2.7): %d, was %d",
+               song.g[G_BPM], b);
+         knob(EN_K1, 2); frames(2);
+         CHECK(song.g[G_BPM] == b + 2 && lnp_unsaved(), "SONG, KNOB 1 +2: the BPM, an edit: %d, was %d", song.g[G_BPM], b); });
     /* 6c. (2.0.1, coordinator on QA AMP-01) where KNOB 1 picks the song's sound (SOUNDS, LAYER, MIX): ALGORITHM nothing */
     FORK(static const uint32_t G[3] = {GR_LSND, GR_LSCNL, 0}; uint32_t g, p0;
          for (g = 0; g < 3u; g++) {
              lnp_play_place(lnp_place_of(0)); frames(2);
              if (G[g]) go(page_of(G[g])); else go(page_of(GR_LSONG)), ui.home = 1;
              frames(2); p0 = lnp_place;
+             int32_t pan, l0 = (int32_t)lnp_mix_val(p0, &pan);
              knob(EN_ALGO, 1); frames(2); knob(EN_ALGO, -3); frames(2);
-             CHECK(lnp_place == p0 && !lnp_unsaved(), "%s: ALGORITHM keeps the sound (%u, was %u)",
+             CHECK(lnp_place == p0, "%s: ALGORITHM keeps the sound (%u, was %u)",
                    g == 0 ? "SOUNDS" : g == 1 ? "LAYER" : "MIX", lnp_place, p0);
+             /* (2.7, UX: there the fourth wheel is the chosen preset's volume; was nothing. MIX is reached here by
+              * hand, ui.home on the bank's page, where the wheel moves nothing: its volume is not checked here) */
+             if (g < 2u)
+                 CHECK((int32_t)lnp_mix_val(p0, &pan) < l0 && (int32_t)lnp_mix_val(p0, &pan) >= l0 - 3 && lnp_unsaved(),
+                   "%s: ALGORITHM -3: the chosen preset's volume %d, was %d", g == 0 ? "SOUNDS" : g == 1 ? "LAYER" : "MIX",
+                   (int)lnp_mix_val(p0, &pan), (int)l0);
              ui.home = 0;
          });
     /* 7. (QA BF-F-01) STAGE > SEQ: GROOVE on the song's groove, not the last one looked at */
