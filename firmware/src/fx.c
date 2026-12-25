@@ -1286,11 +1286,34 @@ static void cpu1_units_job(uint32_t arg)                /* core 1's job: the uni
     cpu1_job_ticks += cpu1_ticks() - t0;
 }
 
+/* (LIVEnPERF, QA DN-01: below.) After the rest of the code in the device's image (app.ld takes .text*, in the object's
+ * order), so the mix, the drums and the interrupts keep the places 2.6.1 measured well with */
+#if defined(__linux__) || defined(__APPLE__) || defined(__wasm__)
+#define LNP_FAR __attribute__((noinline))
+#else
+#define LNP_FAR __attribute__((noinline, section(".text.lnpfar")))
+#endif
+LNP_FAR static int pend_any(void)
+{
+    uint32_t k, i;
+    for (k = 0; k < NPART; k++)
+        for (i = 0; i < NVOICE; i++)
+            if ((trk[k].v[i].pend & VP_ON) && !trk[k].v[i].active)
+                return 1;
+    return 0;
+}
 /* the units core 1 renders this block: the last part and the drums (cpu1_units when set: the menu, the tests),
  * less the parts that must stay here (above) */
 static uint32_t units_split(void)
 {
     uint32_t mask = cpu1_units < 0 ? (1u << (NPART - 1u)) | U_DRUMS : (uint32_t)cpu1_units & U_ALL, k, nform = 0;
+    if (!mask)
+        return 0;
+    /* LIVEnPERF (QA DN-01): a note waiting for its part's fade (voice.c track_render, VP_ON) starts inside the render and
+     * may take a voice of ANOTHER part (voice_room) while the other core renders it. On the block one starts, every part
+     * here (a block of one core's work, once a note of a sample that cut another) */
+    if (pend_any())
+        mask &= U_DRUMS;
     if (!mask)
         return 0;
     for (k = 0; k < NPART; k++)
