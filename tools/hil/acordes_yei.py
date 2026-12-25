@@ -4,7 +4,7 @@
 """Yei Edition, any version from 0.6.7: ten 8-note chords in a row (0.8 s, 0.2 s of silence, velocity 110, every second
 one 2 semitones up) on each sound named, with its own effects and with the reverb and delay sends at 64, --veces times.
 
-  acordes_yei.py --serie /dev/cu.X --sonidos "Strings 5,Choir Pad,Saw Arp,Sweep Harm" -o FILE.csv
+  acordes_yei.py --serie /dev/cu.X --sonidos "Strings 5,Choir Pad,Saw Arp=54,Sweep Harm=51" -o FILE.csv
 
 Counters from the console's "status" (nothing else is sent to it). It SOUNDS and changes the live sound; it stores
 nothing. A sound this version does not have is said and left out. pico: the longest block since power-on, in % of the
@@ -36,7 +36,8 @@ def main():
     filas = []
     try:
         for s in o.sonidos.split(","):
-            pr = tabla.get(s.strip().lower())
+            s, _, k = s.strip().partition("=")             # (NAME=NUMBER: NAMES may be cut short in a long list)
+            pr = tabla.get(s.lower(), int(k) if k and int(k) < len(ns) else None)
             if pr is None:
                 print("%-12s not in this version" % s)
                 continue
