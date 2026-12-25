@@ -42,15 +42,21 @@ static __attribute__((noinline)) void jch_feed(juno_chorus_t *c, const int32_t *
     c->w = w;
 }
 
-/* the filters in front of the line (Q14; both poles pairs at 44.1 kHz) */
-static inline int32_t jch_pre(int32_t *z, int32_t x)
+/* the block into the line, through the filters in front of it (Q14; both poles pairs at 44.1 kHz) */
+static void jch_line(juno_chorus_t *c, const int32_t *in, uint32_t n)
 {
-    int32_t a = (int32_t)(((int64_t)2164 * (x + 2 * z[0] + z[1]) + (int64_t)8752 * z[2] - (int64_t)1025 * z[3] + 8192) >> 14);
-    int32_t y = (int32_t)(((int64_t)4271 * (a + 2 * z[2] + z[3]) + (int64_t)6058 * z[4] - (int64_t)6757 * z[5] + 8192) >> 14);
-    z[1] = z[0], z[0] = x;
-    z[3] = z[2], z[2] = a;
-    z[5] = z[4], z[4] = y;
-    return y;
+    int32_t z0 = c->lp[0], z1 = c->lp[1], z2 = c->lp[2], z3 = c->lp[3], z4 = c->lp[4], z5 = c->lp[5];
+    uint32_t i, w = c->w;
+    for (i = 0; i < n; i++) {
+        int32_t x = in[i];
+        int32_t a = (int32_t)(((int64_t)2164 * (x + 2 * z0 + z1) + (int64_t)8752 * z2 - (int64_t)1025 * z3 + 8192) >> 14);
+        int32_t y = (int32_t)(((int64_t)4271 * (a + 2 * z2 + z3) + (int64_t)6058 * z4 - (int64_t)6757 * z5 + 8192) >> 14);
+        z1 = z0, z0 = x;
+        z3 = z2, z2 = a;
+        z5 = z4, z4 = y;
+        c->buf[w++ & (JCH_LEN - 1u)] = y >> 1;
+    }
+    c->lp[0] = z0, c->lp[1] = z1, c->lp[2] = z2, c->lp[3] = z3, c->lp[4] = z4, c->lp[5] = z5;
 }
 
 /* mode: 0 off, 1 I, 2 II, 3 I+II. Nothing steps when it changes with notes sounding (the pads): OFF <-> ON the wet comes
@@ -76,39 +82,54 @@ static void juno_chorus(juno_chorus_t *c, uint32_t mode, uint32_t hw, const int3
         for (i = 0; i < 6u; i++)
             c->lp[i] = hw ? in[0] : c->buf[(c->w - 146u) & (JCH_LEN - 1u)] << 1;
     }
-    for (i = 0; i < n; i++) {
-        int32_t x = in[i], tap, lfo, kd, kw;
-        c->buf[c->w & (JCH_LEN - 1u)] = (hw ? jch_pre(c->lp, x) : x) >> 1;
-        c->ph += INC[m];
-        c->tri += (tri - c->tri) >> JCH_GLIDE;
-        c->sin += (sin - c->sin) >> JCH_GLIDE;
-        c->on = c->on < end ? (c->on + JCH_FADE < end ? c->on + JCH_FADE : end)
-                            : (c->on - JCH_FADE > end ? c->on - JCH_FADE : end);
-        lfo = (osc_tri(c->ph) * (c->tri >> 8) + (c->sin >> 8 ? osc_sine(c->ph) * (c->sin >> 8) : 0)) >> 15;   /* Q8 samples */
-        kd = hw ? 16384 : 16384 - ((16384 - JCH_DRY) * c->on >> 14);
-        kw = (hw ? JCH_WET_HW : JCH_WET) * c->on >> 14;
-        for (tap = 0; tap < 2; tap++) {
-            int32_t d = center + (tap ? -lfo : lfo);
-            uint32_t di = (uint32_t)d >> 8;
-            int32_t f = d & 255;
-            int32_t a = c->buf[(c->w - di) & (JCH_LEN - 1u)];
-            int32_t b = c->buf[(c->w - di - 1u) & (JCH_LEN - 1u)];
-            int32_t wet = (a + (((b - a) * f) >> 8)) << 1;
-            if (!hw) {
-                int32_t *z = c->lp + 2 * tap;
-                z[0] += ((wet - z[0]) >> 5) * 24445 >> 10;   /* ~9.6 kHz (>> 5 first: six loud voices fit) */
-                z[1] += ((z[0] - z[1]) >> 5) * 24445 >> 10;
-                wet = z[1];
+    /* the whole block into the line first: the taps read from 51 to 242 samples back, so none reads what a later sample wrote */
+    if (hw)
+        jch_line(c, in, n);
+    else {
+        jch_feed(c, in, n);
+        c->w -= n;
+    }
+    {
+        int32_t on = c->on, ct = c->tri, cs = c->sin;
+        uint32_t w = c->w, ph = c->ph;
+        /* the depths and the wet's share, moving or at rest (it stays so for the block) */
+        int32_t mv = (on ^ end) | ((tri - ct) >> JCH_GLIDE) | ((sin - cs) >> JCH_GLIDE);
+        int32_t kd = 0, kw = 0;
+        for (i = 0; i < n; i++, w++) {
+            int32_t x = in[i], lfo, tap;
+            ph += INC[m];
+            if (mv || !i) {
+                ct += (tri - ct) >> JCH_GLIDE;
+                cs += (sin - cs) >> JCH_GLIDE;
+                on = on < end ? (on + JCH_FADE < end ? on + JCH_FADE : end) : (on - JCH_FADE > end ? on - JCH_FADE : end);
+                kd = 16384 - ((16384 - JCH_DRY) * on >> 14);
+                kw = (hw ? JCH_WET_HW : JCH_WET) * on >> 14;
             }
-            /* (LIVEnPERF 2.6, Jim on the FM-1: in 64 bits, rounded. >> 6 first left both in steps of 64: a hiss, -53 dB under
-             * full scale at any level, bare as a note died) */
-            wet = (int32_t)(((int64_t)x * kd + (int64_t)wet * kw + 8192) >> 14);
-            if (tap)
-                r[i] = wet;
-            else
-                l[i] = wet;
+            lfo = (osc_tri(ph) * (ct >> 8) + (cs >> 8 ? osc_sine(ph) * (cs >> 8) : 0)) >> 15;   /* Q8 samples */
+            for (tap = 0; tap < 2; tap++) {
+                int32_t d = center + (tap ? -lfo : lfo);
+                uint32_t di = w - ((uint32_t)d >> 8);
+                int32_t f = d & 255;
+                int32_t a = c->buf[di & (JCH_LEN - 1u)];
+                int32_t b = c->buf[(di - 1u) & (JCH_LEN - 1u)];
+                int32_t wet = (a + (((b - a) * f) >> 8)) << 1;
+                /* (LIVEnPERF 2.6, Jim on the FM-1: in 64 bits, rounded. >> 6 first left both in steps of 64: a hiss, -53 dB under
+                 * full scale at any level, bare as a note died) */
+                if (hw)                                /* (the dry whole: the wet alone in 64 bits) */
+                    wet = x + (int32_t)(((int64_t)wet * kw + 8192) >> 14);
+                else {
+                    int32_t *z = c->lp + 2 * tap;
+                    z[0] += ((wet - z[0]) >> 5) * 24445 >> 10;   /* ~9.6 kHz (>> 5 first: six loud voices fit) */
+                    z[1] += ((z[0] - z[1]) >> 5) * 24445 >> 10;
+                    wet = (int32_t)(((int64_t)x * kd + (int64_t)z[1] * kw + 8192) >> 14);
+                }
+                if (tap)
+                    r[i] = wet;
+                else
+                    l[i] = wet;
+            }
         }
-        c->w++;
+        c->on = on, c->tri = ct, c->sin = cs, c->w = w, c->ph = ph;
     }
     c->pm = c->on || mode ? m : 0u;
 }
