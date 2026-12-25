@@ -8,7 +8,7 @@
  *   F-4  LINE SELECT 1 / 2 / 1+2' / 1+1'; DETUNE up and down moves the second line only; the first line's pitch stays
  *   F-5  key follow of each line's DCW and DCA by itself
  *   F-6  random tones: nothing out of the headroom, every voice ends, no value outside its range
- *   F-7  the 24 factory sounds as complete tones (cz_convert): a held chord's level near the one before
+ *   F-7  the 24 factory sounds of the engine before as complete tones (cz_convert): a held chord's level near the one before
  * (projects, user presets, the undo: tests/yei_czstore_test.c)
  *   cc -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o build/host/yei_czfull_test tests/yei_czfull_test.c -lm */
 #define JR_HOST 1
@@ -259,7 +259,7 @@ int main(void)
     {
         double worst = 0;
         uint32_t at = 0;
-        for (i = 0; i < NELEM(PHASE_PRESETS); i++) {
+        for (i = 0; i < NELEM(CZ_X); i++) {
             double l[2];
             for (k = 0; k < 2u; k++) {
                 init();

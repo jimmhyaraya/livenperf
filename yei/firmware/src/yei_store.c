@@ -1429,7 +1429,7 @@ static int ymx_fill(track_t *t, uint32_t n)             /* 0: no place yet */
             m.p[P_E0 + i] = f->e[i];
         for (i = 0; i < 4u; i++)
             m.p[P_ATK + i] = f->env[i];
-        cz_preset_x(m.p, (n - 1u) % ENG_PHASE.npresets);
+        cz_preset_x(m.p, (n - 1u) % ENG_PHASE.npresets, &m.q);
     }
     if (!CZ_ISFULL(m.p))
         cz_convert(m.p, &m.q);

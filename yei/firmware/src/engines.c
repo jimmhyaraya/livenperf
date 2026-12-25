@@ -199,8 +199,13 @@ static void yei_preset_x(int16_t *p, uint32_t e, uint32_t pi)
             p[P_LEVEL] = DRUM_LV[pi];
         return;
     }
-    if (e == ENGI_PHASE) {                             /* (0.6) J-CZ1: its level and the rest of the sound (eng_phase.c CZ_X) */
-        cz_preset_x(p, pi);
+    if (e == ENGI_PHASE) {                             /* (0.6) J-CZ1: its level and the rest of the sound (eng_phase.c CZ_X); */
+        cz_tone_t q;                                   /* a complete one's envelopes: the track's, whose values p are */
+        uint32_t k;
+        cz_preset_x(p, pi, &q);
+        for (k = 0; CZ_ISFULL(p) && k < NTRK; k++)
+            if (p == trk[k].p)
+                cz_tone[k] = q;
         return;
     }
     if (e == ENGI_TONE) {

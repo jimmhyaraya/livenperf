@@ -22,7 +22,7 @@ already inside the rule keeps its LEVEL: running it twice changes nothing.
 
 Where each LEVEL lives: J-106 firmware/src/juno_levels.h (steps added to the original patch's own in juno_patches.h,
 which stays as generated); J-MINI J-PRO J-C80 J-FISA their *_X tables; J-B3 J-BEAT engines.c TONE_LV DRUM_LV; J-CZ1
-eng_phase.c CZ_X; J-OBX eng_obx.c OBX_X; J-8 tools/gen_j8_presets.py LEVELS and ju8_presets.h; J-DX7
+eng_phase.c CZ_X and tools/gen_cz_book.py LEVELS; J-OBX eng_obx.c OBX_X; J-8 tools/gen_j8_presets.py LEVELS and ju8_presets.h; J-DX7
 tools/yei_dx7_sounds.py (gen_yei_dx7.py makes the header)."""
 import argparse
 import math
@@ -173,7 +173,9 @@ def apply(rows):
     sub_rows(ROOT / "firmware/engines/src/eng_wheel.c", "WHEEL_X[]", r"YLVL\((\d+)\)", lv(7, WHEEL_P0))
     sub_list(SRC / "engines.c", "TONE_LV[NELEM(TONE_PRESETS)] = {", lv(17))
     sub_list(SRC / "engines.c", "DRUM_LV[NELEM(DRUM_PRESETS)] = {", lv(10))
-    sub_rows(SRC / "eng_phase.c", "CZ_X[", r"^    \{(\d+),", lv(2))
+    sub_rows(SRC / "eng_phase.c", "CZ_X[", r"^    \{(\d+),", lv(2)[:24])
+    sub_list(ROOT / "tools/gen_cz_book.py", "\nLEVELS = [", lv(2)[24:], "]")
+    subprocess.check_call([sys.executable, "tools/gen_cz_book.py"], cwd=ROOT)
     sub_rows(SRC / "eng_obx.c", "OBX_X[NELEM", r"^    \{(?:[^,}]+, ){15}(\d+),", lv(19))
     sub_rows(SRC / "ju8_presets.h", "JU8_X[64]", r"^    \{\{[^}]*\}, (?:-?\d+, ){16}(\d+),", lv(20))
     sub_list(ROOT / "tools/gen_j8_presets.py", "\nLEVELS = [", lv(20), "]")

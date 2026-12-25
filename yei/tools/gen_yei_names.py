@@ -59,6 +59,8 @@ def main():
     combo = table("engines/src/eng_wheel.c", "WHEEL_PRESETS")
     j80 = table("src/eng_dual.c", "DUAL_PRESETS")
     cz = table("src/eng_phase.c", "PHASE_PRESETS")     # (the Yei table: the first in the file)
+    # (.. and the instrument's own tones, a macro in that table: yei_cz_book.h)
+    cz += re.findall(r'^    \{"([^"]*)",', open(os.path.join(SRC, "src/yei_cz_book.h"), encoding="utf-8").read(), re.M)
     b3 = table("src/eng_tone.c", "TONE_PRESETS")
     beat = table("src/eng_drum.c", "DRUM_PRESETS")    # (the Yei table: the first in the file)
     obx = table("src/eng_obx.c", "OBX_PRESETS")

@@ -817,13 +817,17 @@ static void t_last(void)
                 continue;
             n++;
             run(100);
-            chord(1);                            /* played at once, the keys never up, switched off 10.4 s after */
-            run(10300);
+            chord(1);                            /* played at once for 12 s, then a silence, switched off */
+            run(12000);
+            chord(0);
+            for (uint32_t q = fm1_ms; !snd_quiet() && fm1_ms - q < 30000u;)
+                pass();
+            run(500);
             reboot();
             if (at() != p)
                 bad_g++, printf("  preset %u: came back as %u\n", (unsigned)p, (unsigned)at());
         }
-    CK(n > 20u && !bad_g, "a preset chosen, a chord at once, the power off 10.4 s later, keys down: %u presets of every synth, %u not back", n, bad_g);
+    CK(n > 20u && !bad_g, "a preset chosen, a chord at once for 12 s, the power off after it: %u presets of every synth, %u not back", n, bad_g);
 
     power_on();                                  /* a J-FAV one, and one the user has saved over */
     up_rec_from(&rr, TSEL);
@@ -858,9 +862,13 @@ static void t_last(void)
     x = n_prog;
     t = frames();
     TSEL->preset++;                              /* (the number alone: the sound stays) */
-    run(10500);
+    run(20000);                                  /* (0.9.5: the 10 s after which it was written all the same are gone) */
     r = rough(t, frames());
-    CK(n_prog == x + 4u && n_erase == e && smooth(r, own), "written over a held chord: 4 bytes, no erase; the largest step %d (own %d)", r, own);
+    ok = n_prog == x && n_erase == e && smooth(r, own);
+    chord(0);
+    for (t = fm1_ms; n_prog == x && fm1_ms - t < 30000u;)
+        pass();
+    CK(ok && n_prog == x + 4u && n_erase == e, "a chord held 20 s: nothing written under it, the largest step %d (own %d); 4 bytes at the first silence", r, own);
 
     power_on();                                  /* many: the sectors take turns, the last always back */
     e = n_erase;
@@ -999,12 +1007,15 @@ static void t_last(void)
     smk_master = 500;                            /* (this test's sound does not follow it: the write alone) */
     t = frames();
     run(9000);
-    ok = n_prog == x;
     run(3000);
     r = rough(t, frames());
-    ok &= own > 0 && n_prog == x + 4u && n_erase == e && smooth(r, own);
+    ok = own > 0 && n_prog == x && n_erase == e && smooth(r, own);
+    chord(0);
+    for (t = fm1_ms; n_prog == x && fm1_ms - t < 30000u;)
+        pass();
+    ok &= n_prog == x + 4u && n_erase == e;
     reboot();
-    CK(ok && smk_master == 500 && at() == 0u, "VOLUME moved over a held chord: 4 bytes 10 s later, no erase, the largest step %d (own %d); it and the preset back", r, own);
+    CK(ok && smk_master == 500 && at() == 0u, "VOLUME moved over a held chord: 4 bytes at the first silence, no erase, the largest step %d (own %d); it and the preset back", r, own);
     power_on();                                  /* the sound playing, the knob going on: nothing written while it moves */
     run(4000);
     x = n_prog;

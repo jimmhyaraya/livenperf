@@ -23,7 +23,9 @@ static const char *const N_PD_WAVE2[] = {"-", "SAW", "SQR", "PLS", "DSIN", "SPLS
  * PD Brass and PD Strings are fitted to recordings of the instrument's factory brass and strings (one saw on both
  * lines 12 cents apart; the brass's DCW starts open and closes in ~1 s, the strings' stays open; the vibrato, the
  * strings' only, has no delay).
- * (tools/gen_yei_names.py reads the names from this table: the first PHASE_PRESETS of the file) */
+ * (tools/gen_yei_names.py reads the names from this table: the first PHASE_PRESETS of the file). After them, forty tones of
+ * the instrument's own, complete ones (CZ_HW 2): yei_cz_book.h, their values set by cz_preset_x */
+#include "yei_cz_book.h"
 static const preset_t PHASE_PRESETS[] = {
     /* name, {WAVE, WAVE2, DCW, ENV, DTN, LINE, SUB, FOLD}, {A D S R}, fenv, mono, FX(DIST, CHORUS, DELAY, REVERB) */
     {"PD Brass", {0, 0, 49, 78, 12, 0, 0, 0}, {38, 96, 118, 72}, 0, 0, FX(0, 0, 0, 0)},
@@ -50,6 +52,7 @@ static const preset_t PHASE_PRESETS[] = {
     {"Metal", {6, 5, 90, 30, 0, 1, 0, 0}, {0, 98, 0, 84}, 0, 0, FX(0, 0, 0, 0)},
     {"Pluck", {5, 0, 10, 117, 3, 0, 0, 0}, {0, 88, 0, 60}, 0, 0, FX(0, 0, 0, 0)},
     {"Init", {0, 0, 60, 64, 0, 0, 0, 0}, {0, 64, 127, 30}, 0, 0, FX(0, 0, 0, 0)},
+    CZ_BOOK_PRESETS
 };
 #include "je.h"
 /* where the engine's values are: E0..E7 as Felucca's PHASE (LINE gained NOISE); the rest in the track's OP ENV / OP LEVEL
@@ -287,7 +290,7 @@ typedef struct {
     uint8_t pt, pa;              /* the pitch envelope: time, height */
     uint8_t vib, rate, dly;      /* LFO > PITCH, the LFO's rate and delay (0 0 0: the track's defaults) */
 } cz_px_t;
-static const cz_px_t CZ_X[NELEM(PHASE_PRESETS)] = {
+static const cz_px_t CZ_X[NELEM(PHASE_PRESETS) - NELEM(CZ_BOOK_AT)] = {
     /* lv, RANGE, {own, DCW A D S R}, line 1's DCW, line 2 {wave, interval, level, DCW, fade}, key follow {DCW, DCA},
      * pitch {time, height}, vibrato {depth, rate, delay} */
     {62, 0, 1, 60, 100, 28, 80, 127, 0, 0, 127, 127, 127, 1, 0, 0, 0, 0, 0, 0},         /* PD Brass */
@@ -315,11 +318,49 @@ static const cz_px_t CZ_X[NELEM(PHASE_PRESETS)] = {
     {75, 0, 1, 0, 64, 0, 60, 127, 1, 0, 90, 60, 127, 3, 5, 0, 0, 0, 0, 0},              /* Pluck */
     {59, 0, 0, 0, 0, 127, 0, 127, 0, 0, 127, 127, 127, 0, 0, 0, 0, 0, 0, 0},            /* Init */
 };
-static void cz_preset_x(int16_t *p, uint32_t pi)
+/* the instrument's own tone n (tools/gen_cz_book.py): its values, its envelopes in *q */
+static void cz_book_load(int16_t *p, cz_tone_t *q, uint32_t n)
+{
+    static const uint8_t W[4] = {1, 2, 2, 3};                /* VIBRATO's waves: 3 is 2 upside down */
+    const uint8_t *b = CZ_BOOK + CZ_BOOK_AT[n];
+    uint32_t l, k, i, h = b[0];
+    cz_tone_init(q);
+    p[CZ_HW] = 2;
+    p[P_LEVEL] = CZ_BOOK_LV[n];
+    p[CF_SEL] = (int16_t)(h & 3u), p[CZ_LINE] = (int16_t)(h >> 2 & 3u), p[CF_NEG] = h & 16u ? 127 : 0;
+    p[P_TRANS] = (int16_t)(12 * ((int32_t)(h >> 5 & 3u) - 1));
+    p[CF_OCT] = b[1] >> 4, p[CF_NOTE] = b[1] & 15u, p[CF_FINE] = b[2];
+    p[P_LWAVE] = W[(b[3] - 1u) & 3u];
+    p[P_LFADE] = (int16_t)((b[4] * 254 + 99) / 198), p[P_LRATE] = (int16_t)((b[5] * 254 + 99) / 198);
+    cz_vdepth_set(p, b[6], b[3] == 3u);
+    p[CF_W2A] = 1, p[CF_W2B] = 0;
+    for (b += 7, l = 0; l < 1u + (h >> 7); l++, b += 2) {
+        if (l)
+            p[CF_W2A] = b[0] >> 4, p[CF_W2B] = b[0] & 15u;
+        else
+            p[CF_W1A] = (int16_t)((b[0] >> 4) - 1), p[CF_W1B] = b[0] & 15u;
+        p[CF_KFW(l)] = b[1] >> 4, p[CF_KFA(l)] = b[1] & 15u;
+        for (k = 3u * l; k < 3u * l + 3u; k++) {
+            uint32_t m = b[2] & 15u;
+            q->end[k] = (uint8_t)m, q->sus[k] = b[2] >> 4;
+            for (i = 0; i < 8u; i++) {
+                q->rate[k][i] = i < m ? b[3u + 2u * i] : 0;
+                q->level[k][i] = i < m ? b[4u + 2u * i] : 0;
+            }
+            b += 1u + 2u * m;
+        }
+    }
+}
+/* q: where a complete one's envelopes go */
+static void cz_preset_x(int16_t *p, uint32_t pi, cz_tone_t *q)
 {
     const cz_px_t *x;
-    if (pi >= NELEM(CZ_X))
+    if (pi >= NELEM(PHASE_PRESETS))
         return;
+    if (pi >= NELEM(CZ_X)) {
+        cz_book_load(p, q, pi - NELEM(CZ_X));
+        return;
+    }
     x = &CZ_X[pi];
     p[P_LEVEL] = x->lv;
     p[P_TRANS] = x->tr;

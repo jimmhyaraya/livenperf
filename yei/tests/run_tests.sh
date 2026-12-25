@@ -589,6 +589,9 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "Yei Edition: the synth's name never leaves the status bar; every notice whole beside it" "$OUT/yei_name_test"
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_padlabel_test" tests/yei_padlabel_test.c -lm
     run "Yei Edition: the labels inside the PADS page's pads: whole, one size, legible, every option of every synth" "$OUT/yei_padlabel_test"
+    $CC -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_czbook_test" tests/yei_czbook_test.c -lm
+    run "Yei Edition: J-CZ1's forty tones of the instrument's own as factory sounds: whole, in range, loaded, kept, mixed, ended" "$OUT/yei_czbook_test"
+    run "Yei Edition: yei_cz_book.h is what tools/gen_cz_book.py gives" python3 tools/gen_cz_book.py --check
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_c80_test" tests/yei_c80_test.c -lm
     run "Yei Edition: J-C80 (DUAL, engine 16) by the service manual: the sine past the filters, Q 0.5 .. 5, the filters' envelope, velocity and touch, the ring modulator" "$OUT/yei_c80_test"
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_obxpanel_test" tests/yei_obxpanel_test.c -lm

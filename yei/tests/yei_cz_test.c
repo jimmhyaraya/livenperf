@@ -291,7 +291,7 @@ int main(void)
             for (id = 0; id < 8u; id++)
                 bad += T0->p[P_E0 + id] < ENG_PHASE.edit[id].min || T0->p[P_E0 + id] > ENG_PHASE.edit[id].max;
         }
-        CK(!bad && ENG_PHASE.npresets == 24u, "CZ-5 the 24 factory sounds: every value inside J-CZ1's ranges");
+        CK(!bad && ENG_PHASE.npresets == 64u, "CZ-5 the 64 factory sounds: every value inside J-CZ1's ranges");
     }
     {   /* CZ-6: the sound's own largest step, then the change's */
         static const struct { const char *what; uint8_t id; int16_t from, to; } C[5] = {
@@ -395,7 +395,7 @@ int main(void)
         }
         for (k = 0; k < (int)NELEM(CZ_X); k++) {
             int16_t q[P_COUNT] = {0};
-            cz_preset_x(q, (uint32_t)k);
+            cz_preset_x(q, (uint32_t)k, 0);
             all &= q[CZ_HW] == 1;
         }
         CK(fabs(w1) < 0.05 && fabs(e10 + 2.2) < 0.3 && fabs(e15 + 4.6) < 0.8 && w10 < 1.0 && all && !TP[CZ_HW].def,

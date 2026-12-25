@@ -3,7 +3,7 @@
 /* LIVEnPERF Yei Edition: J-CZ1's complete panel (yei_panels_cz.c) on the host.
  *   P-1  looking at an older sound (every page, every screen) changes nothing of it; the first knob or pad of the tone's
  *        makes it complete as cz_convert has it, once, and marks it edited; the vibrato's and the portamento's do not
- *   P-2  every knob end to end, up and down, on the 24 factory sounds: in range at each step, both ends reached, the text
+ *   P-2  every knob end to end, up and down, on the 64 factory sounds: in range at each step, both ends reached, the text
  *        shown its value; crossings: SUSTAIN and END at any step, FIRST and SECOND never both from 6 .. 8
  *   P-3  the pads: those that choose open their page with their knob and one alone is lit; LINE SELECT one of four; RING and
  *        NOISE one or none, and not with one line
@@ -53,7 +53,7 @@ int main(int argc, char **argv)
     ysetup();
     t = TSEL;
     /* P-1 */
-    for (pr = bad = 0; pr < 24u; pr++) {
+    for (pr = bad = 0; pr < 64u; pr++) {
         yload(YEI_GZ * YEI_GSIZE + pr);
         memcpy(before, t->p, sizeof before);
         jr_dirty = 0;
@@ -78,7 +78,7 @@ int main(int argc, char **argv)
     }
     CK(!bad, "P-1 an older sound: looked at, as it was; its first turn, cz_convert's (%u bad)", bad);
     /* P-2 */
-    for (pr = bad = n = 0; pr < 24u; pr++) {
+    for (pr = bad = n = 0; pr < 64u; pr++) {
         yload(YEI_GZ * YEI_GSIZE + pr);
         for (pg = 0; pg < 4u; pg++)
             for (uint32_t e = 0; e < (pg == 2u ? 6u : 1u); e++)
@@ -108,7 +108,7 @@ int main(int argc, char **argv)
                     }
                 }
     }
-    CK(!bad, "P-2 every knob end to end on the 24 sounds: %u turns (%u bad)", n, bad);
+    CK(!bad, "P-2 every knob end to end on the 64 sounds: %u turns (%u bad)", n, bad);
     yload(YEI_GZ * YEI_GSIZE);
     for (bad = 0, k = 0; k < 6u; k++) {                         /* every step's RATE and LEVEL by the knobs, SUSTAIN by END */
         cz_tone_t *z;
@@ -184,7 +184,7 @@ int main(int argc, char **argv)
     }
     CK(!bad, "P-3 LINE SELECT one of four; RING, NOISE one, none, not with one line; the switches");
     /* P-4 */
-    for (pr = bad = n = 0; pr < 24u; pr++) {
+    for (pr = bad = n = 0; pr < 64u; pr++) {
         yload(YEI_GZ * YEI_GSIZE + pr);
         (void)ycz_full(t);
         for (i = 0; i < 4u; i++) {

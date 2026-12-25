@@ -468,6 +468,16 @@ static void info_rows(void)                            /* (in screen rows: cv_oy
     }
 }
 
+#if YEI
+static void info_beta(void)                            /* what an update may do to what is saved: under the rows */
+{
+    cv_text(MR_LX, 144, &AF_M, "BETA", T_THEME);
+    cv_text(MR_LX, 168, &AF_S, "Updates may not keep saved", T_TEXT);
+    cv_text(MR_LX, 186, &AF_S, "sounds or projects. Make a", T_TEXT);
+    cv_text(MR_LX, 204, &AF_S, "backup in the editor first.", T_TEXT);
+}
+#endif
+
 /* the rows' two bands meet at `split`: in the gap above a row (or below the last), each band at most 124 rows */
 static uint32_t menu_split(uint32_t n)
 {
@@ -512,13 +522,17 @@ static void draw_menu(void)
     }
     ui.menu_sig = sig;
     menu_head();
-    if (ui.menu == 3) {                                /* INFO: its rows in the first band, the second clear */
+    if (ui.menu == 3) {                                /* INFO: its rows in the first band, the second clear (Yei: the beta's notice) */
         for (pass = 0; pass < 2u; pass++) {
             uint32_t top_y = pass ? 132u : (uint32_t)H_HEAD;
             cv_begin(240, pass ? 240u - 132u : 132u - H_HEAD, T_BG);
             cv_oy = -(int32_t)top_y;
             if (!pass)
                 info_rows();
+#if YEI
+            else                                       /* (Jim: until the release that says otherwise) */
+                info_beta();
+#endif
             cv_oy = 0;
             cv_blit(0, top_y);
         }

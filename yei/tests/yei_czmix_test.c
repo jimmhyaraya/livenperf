@@ -7,7 +7,7 @@
  *   X-3  its LEVEL: 9 the second sound's own, down evenly; the second's octaves
  *   X-4  another second sound while notes sound: those end, the next ones have it; no block out of bounds
  *   X-5  the user's version of the second sound; saved with the first, loaded back
- *   X-6  MONO, LEGATO, every pair of the 24 with random notes: both voices released, silence at the end
+ *   X-6  MONO, LEGATO, 576 pairs of the 64 with random notes: both voices released, silence at the end
  *   cc -O1 -w -pthread -DFELUCCA_JUNO=1 -Ibuild/gen -Ifirmware/src -Itests -o build/host/yei_czmix_test tests/yei_czmix_test.c -lm */
 #define YEI_RENDER_LIB 1
 #include "yei_render.c"
@@ -72,17 +72,17 @@ int main(void)
     double w = 0;
     ysetup();
     t = TSEL;
-    for (i = bad = 0; i < 24u; i++) {
+    for (i = bad = 0; i < 64u; i++) {
         put(i);
         take(A, C8, 8);
         k = most;
         put(i);
-        ycz_tmix(t, 1 + (int32_t)((i + 5u) % 24u), 7, 0);
+        ycz_tmix(t, 1 + (int32_t)((i + 5u) % 64u), 7, 0);
         yei_mix_poll();
         take(B, C8, 8);
         bad += memcmp(A, B, sizeof A) != 0 || most != k || cz_mix_on(t);
     }
-    CK(!bad, "X-1 off: the 24 sounds bit for bit as without it (%u bad)", bad);
+    CK(!bad, "X-1 off: the 64 sounds bit for bit as without it (%u bad)", bad);
     for (i = bad = 0; i < 6u; i++) {
         double e = 0, s = 0;
         put(PB[i]);
@@ -144,7 +144,7 @@ int main(void)
             if (i % 50u == 37u && i > 200u)
                 trk_note_off(t, 40u + ((i - 200u) / 50u * 7u) % 40u);
             if (!(i % 131u))
-                ycz_tmix(t, 1 + (int32_t)rn(24), 1 + (int32_t)rn(9), rn(5) != 0), yei_mix_poll();
+                ycz_tmix(t, 1 + (int32_t)rn(64), 1 + (int32_t)rn(9), rn(5) != 0), yei_mix_poll();
             blk(t, o);
             for (k = 0; k < CTL; k++)
                 w = fabs(o[k]) > w ? fabs(o[k]) : w;
@@ -178,11 +178,11 @@ int main(void)
            "X-5 saved with the first sound: back, bit for bit");
         yei_store_reset((uint16_t)(YEI_GZ * YEI_GSIZE + 2u));
     }
-    for (i = bad = 0; i < 24u * 24u; i++) {
+    for (i = bad = 0; i < 576u; i++) {
         uint8_t on[16] = {0};
-        put(i / 24u);
+        put(i / 9u);
         t->p[P_VOICE] = i % 3u == 1u ? V_MONO : i % 3u == 2u ? V_LEGATO : t->p[P_VOICE];
-        ycz_tmix(t, 1 + (int32_t)(i % 24u), 1 + (int32_t)(i % 9u), 1), yei_mix_poll();
+        ycz_tmix(t, 1 + (int32_t)(i * 37u % 64u), 1 + (int32_t)(i % 9u), 1), yei_mix_poll();
         quiet(t);
         for (j = 0; j < 40u; j++) {
             k = rn(16);
@@ -208,10 +208,10 @@ int main(void)
         uint32_t late = 0, seen = 0;
         uint8_t mine[NVOICE];
         int16_t ref[NVOICE];
-        for (i = bad = 0; i < 24u; i++) {
+        for (i = bad = 0; i < 64u; i++) {
             cz_part_t *z = CZ_MEM(t);
             put(i);
-            ycz_tmix(t, 1 + (int32_t)((i + 7u) % 24u), 9, 1), yei_mix_poll();
+            ycz_tmix(t, 1 + (int32_t)((i + 7u) % 64u), 9, 1), yei_mix_poll();
             quiet(t);
             for (j = 0; j < 24u; j++) {
                 if (!(j % 5u))                              /* notes held through one turn or several, let go now and then */
@@ -219,7 +219,7 @@ int main(void)
                 if (j % 10u == 8u)
                     trk_note_off(t, 45u + (j / 10u) * 4u);
                 blk(t, 0);
-                ycz_tmix(t, 1 + (int32_t)((i + 8u + j) % 24u), 9, 1);
+                ycz_tmix(t, 1 + (int32_t)((i + 8u + j) % 64u), 9, 1);
                 for (uint32_t b = 0; b < 40u; b++) {
                     for (k = 0; k < NVOICE; k++)
                         mine[k] = t->v[k].active ? z->v[k].mx : 0, ref[k] = mine[k] ? z->mix[mine[k] - 1u].ref : 0;

@@ -760,6 +760,18 @@ static int32_t xf_gain(const track_t *t)                /* the fade's gain at th
     return !t->xf_on ? 256 : t->xf ? G[(t->xf - 1u) % XF_BLOCKS] : 0;
 }
 typedef uint32_t __attribute__((may_alias)) snd_w_t;    /* (two parameters at a time: the ISR) */
+#if YEI
+/* .. and a complete J-CZ1 sound's envelopes, which are beside them (eng_phase.c cz_tone) */
+static cz_tone_t snd_cz[NTRK] __attribute__((aligned(4), section(".pool")));
+static void snd_cz_swap(const track_t *t, uint32_t k)
+{
+    if (t->engine == ENGI_PHASE && (CZ_ISFULL(t->p) || CZ_ISFULL(snd_old[k]))) {
+        cz_tone_t q = cz_tone[k];
+        cz_tone[k] = snd_cz[k];
+        snd_cz[k] = q;
+    }
+}
+#endif
 #define SND_W (P_COUNT / 2u)
 /* around mix_part (fx.c part_block): the old sound's parameters in t->p while it still plays */
 static void snd_swap(track_t *t)
@@ -767,6 +779,9 @@ static void snd_swap(track_t *t)
     uint32_t i, k = (uint32_t)(t - trk) % NTRK;
     snd_w_t *a = (snd_w_t *)(void *)t->p, *b = (snd_w_t *)(void *)snd_old[k];
     int16_t x = t->p[P_COUNT - 1u];
+#if YEI
+    snd_cz_swap(t, k);
+#endif
     for (i = 0; i < SND_W; i++) {
         uint32_t v = a[i];
         a[i] = b[i];
@@ -788,6 +803,10 @@ static void snd_keep(track_t *t)                        /* nothing pending: what
     for (i = 0; i < SND_W; i++)
         b[i] = a[i];
     snd_old[k][P_COUNT - 1u] = t->p[P_COUNT - 1u];
+#if YEI
+    if (t->engine == ENGI_PHASE && CZ_ISFULL(t->p))
+        snd_cz[k] = cz_tone[k];
+#endif
 }
 static void trk_fade_out(track_t *t)
 {
