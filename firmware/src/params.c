@@ -65,20 +65,10 @@ static const char *const N_SLCR[] = {"OFF", "GATE", "REPEAT"};             /* SL
 static const char *const N_SLDIV[] = {"1/8", "1/16", "1/32", "8T", "16T", "32T"};   /* SL_DEN */
 static const char *const N_CHORD[] = {"OFF", "TRIAD", "7TH", "9TH", "SUS4", "POWER"};   /* seq.c CHORD_DEG */
 static const char *const N_ROLL[] = {"1/8", "1/16", "1/32", "32T", "1/64"};   /* seq.c ROLL_DEN */
-static const char *const N_ENGNAME[] = {"ANALOG", "-", "PHASE", "CHIP", "SAMPLE", "VOICE", "-", "WHEEL", "-",   /* (LIVEnPERF 1.1:
-                                        * DIGITAL, TRIO, GRAIN retired; LOFI + TRIO = CHIP) */
-                                        "FM6", "PHYS", "NOISE", "LADDER",   /* (LIVEnPERF 1.1) */
-                                        "POLYMOD", "DCO", "ACID", "STRINGS", "TINE", "CLAV",
-                                        "OPS4",   /* (LIVEnPERF after 1.2.3) */
+static const char *const N_ENGNAME[] = {"ANALOG", "DIGITAL", "PHASE", "LOFI", "SAMPLE", "VOICE", "TRIO", "WHEEL", "GRAIN",
+                                        "FM6", "PHYS", "NOISE",
 #if FELUCCA_SLICE
                                              "SLICE",
-#else
-                                             "-",
-#endif
-                                        "WAVE", "SUPERSAW",   /* (after 1.2.3) */
-                                        "LA", "REED", "BLADE",   /* (after 1.3) */
-#if LNP_CUERPO
-                                        "REZO",   /* (2.1 prototype) */
 #endif
 };
 
@@ -153,7 +143,7 @@ static const param_desc_t TP[P_COUNT] = {
     [P_LSYNC] = PE("SYNC", N_LSYNC, 0),           /* LFO 2: OFF = RATE, as before */
     [P_LTRIG] = PE("TRIG", N_LTRIG, 0),
     [P_LPOL] = PE("POL", N_LPOL, 0),
-    [P_AT] = PD("AT", F_INT, -8192, 8191, 2085),  /* LIVEnPERF 0.6 AFTERTOUCH, packed (core.h): SENS 5, CUT, +16 (1.0; +32 before) */
+    [P_AT] = PD("AT", F_INT, -8192, 8191, 4133),  /* LIVEnPERF 0.6 AFTERTOUCH, packed (core.h): SENS 5, CUT, +32 */
 };
 /* a preset's extra parameters (preset_t.x) into p, each clamped to its range */
 static void preset_extras(int16_t *p, const preset_t *pr)
@@ -401,7 +391,7 @@ enum { FAM_HOME, FAM_ENV, FAM_LFO, FAM_FX, FAM_SCL, FAM_EDIT, FAM_GLO, FAM_SAVE,
        FAM_COUNT };
 enum { SC_TRACK, SC_GLOBAL, SC_ENGINE, SC_STEP, SC_TRK, SC_SONG, SC_DRUM };
 enum { GR_NONE, GR_ADSR, GR_LFO, GR_STEPS, GR_ARP, GR_SCALE, GR_FX, GR_ROLL, GR_BROWSE, GR_SLOTS, GR_USER, GR_TRK,
-       GR_SLCR, GR_INS, GR_LSET, GR_LSONG, GR_LLIB, GR_LNAME, GR_LSND, GR_LSCN, GR_LSCN2, GR_LSCNF, GR_LSCN3, GR_LSCNL, GR_LSCNN, GR_LGRV, GR_LPAT, GR_LPED, GR_LMIDI, GR_LPLAY, GR_LRMT, GR_LMCH, GR_LTCH, GR_LSETUP, GR_LFAD, GR_LAT, GR_LMAP, GR_LINFO, GR_LPBK, GR_LSET2, GR_LVEL };   /* LIVEnPERF: SETLIST, SONG, SONGS, NAME (lnp_song.c) */
+       GR_SLCR, GR_INS, GR_LSET, GR_LSONG, GR_LLIB, GR_LNAME, GR_LSND, GR_LSCN, GR_LSCN2, GR_LSCNF, GR_LSCN3, GR_LSCNL, GR_LSCNN, GR_LGRV, GR_LPAT, GR_LPED, GR_LMIDI, GR_LPLAY, GR_LRMT, GR_LMCH, GR_LTCH, GR_LSETUP, GR_LFAD, GR_LAT, GR_LMAP, GR_LINFO, GR_LPBK, GR_LSET2 };   /* LIVEnPERF: SETLIST, SONG, SONGS, NAME (lnp_song.c) */
 
 typedef struct {
     const char *title;
@@ -456,7 +446,6 @@ static const page_t PAGES[] = {
          * TEXTURE gone; the CPU on SETUP; DR MAP on MIDI 3 */
     {"GLOBAL", FAM_GLO, SC_GLOBAL, GR_NONE, {G_CLOCK, G_TUNE, G_SYNC, G_CLKOUT}},
     {"PLAY", FAM_GLO, SC_GLOBAL, GR_LPLAY, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (v0.3: QUANT, COUNT IN; DUCK, MASTER's) */
-    {"VELO", FAM_GLO, SC_GLOBAL, GR_LVEL, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (LIVEnPERF 1.1, Jim) the keys' and MIDI's curve */
     {"MIDI", FAM_GLO, SC_GLOBAL, GR_LMCH, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (0.5, Jim: PLAY, CTRL, PEDAL, MULTI; IN, OTHER */
 #endif                                                                     /* set by them, lnp_rmt.c) */
 #if LNP_SEQ_UI
@@ -467,8 +456,8 @@ static const page_t PAGES[] = {
     {"MIDI 3", FAM_GLO, SC_GLOBAL, GR_LTCH, {0xFF, 0xFF, 0xFF, 0xFF}},   /* the tracks' channels (MULTI) */
     {"PEDALS", FAM_GLO, SC_GLOBAL, GR_LPED, {0xFF, 0xFF, 0xFF, 0xFF}},   /* the pedal's map (lnp_song.c) */
     {"REMOTE", FAM_GLO, SC_GLOBAL, GR_LRMT, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (0.5) the MIDI remote's map (lnp_rmt.c) */
-#if LNP_FADERS
-    {"FADERS", FAM_GLO, SC_GLOBAL, GR_LFAD, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (0.6) the SMK-37's faders (2.0: lnp_pads.c) */
+#if BOARD_SMK37
+    {"FADERS", FAM_GLO, SC_GLOBAL, GR_LFAD, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (0.6) the SMK-37's faders (lnp_smk.c) */
 #endif
 #endif
 #if !LNP_SEQ_UI
@@ -502,9 +491,9 @@ static const page_t PAGES[] = {
     {"PART LINK", FAM_SAVE, SC_GLOBAL, GR_LSCNL, {0xFF, 0xFF, 0xFF, 0xFF}}, /* 6.4: tracks 1..3 played together by the keys */
     {"PART NAME", FAM_SAVE, SC_GLOBAL, GR_LSCNN, {0xFF, 0xFF, 0xFF, 0xFF}}, /* the scene's name and colour: POS CHAR COLOR */
     {"SOUNDS", FAM_SAVE, SC_GLOBAL, GR_LSND, {0xFF, 0xFF, 0xFF, 0xFF}},    /* the song's 8 sounds: SOUND TO-TRK STORE CLEAR */
-#if !LNP_SEQ_UI                                         /* LIVEnPERF (UX Expert, Jim 2026-12-05): the library beside SOUNDS;
-                                                         * 1.4.1 (Jim 2026-12-13): BROWSE, SLOOP's PRESETS and USER as one */
-    {"BROWSE", FAM_SAVE, SC_GLOBAL, GR_BROWSE, {0xFF, 0xFF, 0xFF, 0xFF}},
+#if !LNP_SEQ_UI                                         /* LIVEnPERF (UX Expert, Jim 2026-12-05): the library beside SOUNDS */
+    {"LIBRARY", FAM_SAVE, SC_GLOBAL, GR_BROWSE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* SLOOP's PRESETS; SAVE twice stores */
+    {"USER", FAM_SAVE, SC_GLOBAL, GR_USER, {0xFF, 0xFF, 0xFF, 0xFF}},
 #endif
     {"GROOVES", FAM_SAVE, SC_GLOBAL, GR_LGRV, {0xFF, 0xFF, 0xFF, 0xFF}},  /* 7.2: GROOVE LOAD SAVE CLEAR (DRUMS > GRID edits) */
     {"ARP", FAM_ARP, SC_TRACK, GR_NONE, {P_AMODE, P_ARATE, P_AOCT, P_AGATE}},   /* (2.7.2: its values large, as ARP 2:

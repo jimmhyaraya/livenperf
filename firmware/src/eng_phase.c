@@ -159,7 +159,6 @@ static inline __attribute__((always_inline)) void phase_loop(track_t *t, voice_t
     int32_t tg0 = v->s[0], tg1 = v->s[1];                    /* WAVE / WAVE2 toggles */
     int32_t fx1 = fg ? v->s[4] : 0, fhp = fg ? v->s[5] : 0;  /* FOLD's DC blocker: the last fold, its output */
     pd_t b1, b2;
-    int32_t js[2][2];
     depth = clamp(depth + (m->shape - (64 << 8)), 0, 127 << 8);
     dcw = (uint32_t)depth * 65535u / (127u << 8);
     dcw = (dcw * 56000u) >> 16;                              /* the classic range of the bend */
@@ -167,30 +166,16 @@ static inline __attribute__((always_inline)) void phase_loop(track_t *t, voice_t
     inc2 += (uint32_t)((int32_t)(inc2 >> 12) * (rem * 2367 / 16000));
     pd_setup(&b1, w1, dcw);
     pd_setup(&b2, w2 ? w2 - 1u : w1, dcw);                   /* WAVE2 (every other cycle) */
-    /* (LIVEnPERF 1.1, Jim 2026-12-11: antialiasing) a cycle's end and the next one's start differ (RESO SAW's window,
-     * WAVE2 another wave): the step at the wrap, polyBLEP-smoothed (dsp.c blep). js[a][b]: b's start - a's end, /2 */
-    js[0][0] = (pd_wave(&b1, 0) - pd_wave(&b1, 65535u)) >> 1;
-    js[0][1] = (pd_wave(&b2, 0) - pd_wave(&b1, 65535u)) >> 1;
-    js[1][0] = (pd_wave(&b1, 0) - pd_wave(&b2, 65535u)) >> 1;
-    js[1][1] = (pd_wave(&b2, 0) - pd_wave(&b2, 65535u)) >> 1;
     for (i = 0; i < n; i++) {
         uint32_t old = ph0;
         int32_t s;
         s = pd_wave(tg0 ? &b2 : &b1, ph0 >> 16);
-        if (ph0 < inc)                                       /* just after the wrap: from the other wave to this */
-            s += (blep(ph0, inc) * js[tg0 ^ 1][tg0]) >> 15;
-        else if (ph0 > ~inc)                                 /* just before it: from this one to the other */
-            s += (blep(ph0, inc) * js[tg0][tg0 ^ 1]) >> 15;
         ph0 += inc;
         if (ph0 < old)
             tg0 ^= 1;
         if (line2) {
             uint32_t old2 = ph1;
             int32_t s2 = pd_wave(tg1 ? &b2 : &b1, ph1 >> 16);
-            if (ph1 < inc2)
-                s2 += (blep(ph1, inc2) * js[tg1 ^ 1][tg1]) >> 15;
-            else if (ph1 > ~inc2)
-                s2 += (blep(ph1, inc2) * js[tg1][tg1 ^ 1]) >> 15;
             ph1 += inc2;
             if (ph1 < old2)
                 tg1 ^= 1;
@@ -288,19 +273,18 @@ static void phase_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
 
 static const preset_t PHASE_PRESETS[] = {
     /* name, {WAVE, WAVE2, DCW, ENV, DTN, LINE, SUB, FOLD}, {A D S R}, fenv, mono */
-    {"PD BASS", {5, 0, 36, 70, 0, 0, 72, 0}, {0, 64, 64, 22}, 0, 1, FX(5, 0, 0, 4), XP(P_GLIDE + 1, 36, P_TRANS + 1, -24)},
+    {"CZ BASS", {5, 0, 36, 70, 0, 0, 72, 0}, {0, 64, 64, 22}, 0, 1, FX(5, 0, 0, 4), XP(P_GLIDE + 1, 36, P_TRANS + 1, -24)},
     {"SOFT KEYS", {3, 0, 40, 70, 0, 0, 0, 0}, {0, 80, 20, 50}, 0, 0, FX(0, 35, 14, 28)},
-    {"PD STRING", {0, 4, 50, 40, 12, 0, 0, 0}, {50, 90, 105, 75}, 0, 0, FX(0, 50, 20, 55)},
+    {"CZ STRING", {0, 4, 50, 40, 12, 0, 0, 0}, {50, 90, 105, 75}, 0, 0, FX(0, 50, 20, 55)},
     {"RESO PLUCK", {5, 0, 60, 60, 0, 0, 0, 0}, {0, 70, 30, 60}, 0, 0, FX(0, 0, 30, 30)},
-    {"PD BRASS", {0, 0, 30, 90, 0, 0, 0, 0}, {8, 70, 90, 40}, 0, 0, FX(0, 20, 14, 26)},
+    {"CZ BRASS", {0, 0, 30, 90, 0, 0, 0, 0}, {8, 70, 90, 40}, 0, 0, FX(0, 20, 14, 26)},
     /* SLOOP 2.5 */
-    {"PD LEAD", {0, 0, 70, 60, 6, 0, 0, 0}, {2, 70, 110, 30}, 0, 1, FX(0, 10, 25, 25), XP(P_GLIDE + 1, 30)},
-    {"PD PAD", {1, 4, 45, 30, 14, 0, 0, 0}, {70, 90, 115, 85}, 0, 0, FX(0, 50, 20, 60)},
-    {"PD RESO", {6, 0, 80, 90, 0, 0, 0, 0}, {0, 70, 60, 40}, 0, 0, FX(0, 10, 25, 30)},
+    {"CZ LEAD", {0, 0, 70, 60, 6, 0, 0, 0}, {2, 70, 110, 30}, 0, 1, FX(0, 10, 25, 25), XP(P_GLIDE + 1, 30)},
+    {"CZ PAD", {1, 4, 45, 30, 14, 0, 0, 0}, {70, 90, 115, 85}, 0, 0, FX(0, 50, 20, 60)},
+    {"CZ RESO", {6, 0, 80, 90, 0, 0, 0, 0}, {0, 70, 60, 40}, 0, 0, FX(0, 10, 25, 30)},
     /* LIVEnPERF 0.6: FOLD */
     {"FOLD BASS", {3, 0, 30, 40, 0, 0, 40, 50}, {0, 70, 80, 25}, 0, 1, FX(0, 0, 0, 4), XP(P_TRANS + 1, -12)},
     {"FOLD LEAD", {0, 0, 50, 60, 6, 0, 0, 80}, {2, 70, 110, 30}, 0, 1, FX(0, 10, 25, 25), XP(P_GLIDE + 1, 30)},
-    {"INIT", {0, 0, 60, 64, 0, 0, 0, 0}, {0, 64, 127, 16}, 0, 0, FX(0, 0, 0, 0)},   /* (LIVEnPERF 1.1, Jim: INIT, the engine as it starts) */
 };
 
 /* (after Clipper 1.2) UNISON (voice.c unison_spread): line 1, line 2 (DTN cents up) and the sub (an octave

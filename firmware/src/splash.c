@@ -1,5 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* LIVEnPERF boot splash (fork of SLOOP, based on Felucca): the picture (1.4.2), the author, the lineage, the version. */
+/* LIVEnPERF boot splash (fork of SLOOP, based on Felucca).
+ * Step 0 of the fork: the only change from SLOOP is this boot screen. The wordmark is drawn
+ * as text (no bitmap), "LIVE" in white, "n" in grey, "PERF" in the four track colours, scaled
+ * up 3/2 in place; under it "MADE FOR LIVE ARTISTS", the version,
+ * the lineage and the author. */
 #ifndef UI_SMALL                 /* compiled for size: not the audio path (gfx.c UI_SMALL); the host tests: nothing */
 #define UI_SMALL
 #endif
@@ -14,48 +18,54 @@
 #define LNP_TEST_TAG ""
 #endif
 
-/* LIVEnPERF 1.4.2 (Jim 2026-12-15, approved): the boot screen a picture, a stage with the M2 mic in the middle, a guitar
- * and its amp left, a keyboard right, and the wordmark under it (lnp_splash.h, tools/gen_lnp_splash.py: 64 colours, runs
- * per row, ~15.8 KB); the lines under it as text, so the version is the build's. The picture goes through the canvas in
- * strips (CV_MAX rows of 240 at most) */
-#include "lnp_splash.h"
-UI_SMALL static const uint8_t *lnp_spl_rows(const uint8_t *p, uint32_t rows)   /* into the canvas begun; p after them */
+/* FONT_L is FONT_S doubled (2 x 2 screen pixels per font pixel), so a 3/2 scale gives 3 x 3 blocks: sharp,
+ * 216 px wide for the 9 letters. Drawn small at the top left, then scaled in place from the end (each
+ * source pixel lies before its destination, so nothing is overwritten before it is read). */
+UI_SMALL static void lnp_logo_draw(uint32_t y)
 {
-    uint32_t i = 0, end, x, n, b;
-    uint16_t c;
-    for (end = rows * LNP_SPL_W; i < end;) {
-        for (x = 0; x < LNP_SPL_W; x += n) {
-            b = *p++;
-            n = b & 3u;
-            if (!n)
-                n = *p++;
-            if (n > LNP_SPL_W - x)
-                n = LNP_SPL_W - x;                      /* (never: a row ends with its runs) */
-            c = swap16(LNP_SPL_PAL[(b >> 2) % (sizeof LNP_SPL_PAL / sizeof LNP_SPL_PAL[0])]);
-            for (b = 0; b < n; b++)
-                cv_px[i++] = c;
-        }
+    static const char L[9] = {'L', 'I', 'V', 'E', 'n', 'P', 'E', 'R', 'F'};
+    uint32_t i, w = text_w(&FONT_L, LNP_NAME), h = FONT_L.h, W = w * 3u / 2u, H = h * 3u / 2u, off, r, x;
+    int32_t px = 0;
+    char c[2] = {0, 0};
+    if (W > 240u) {                                     /* (never with 9 letters: keep it as it is) */
+        W = w;
+        H = h;
     }
-    return p;
+    off = (240u - W) / 2u;
+    cv_begin(240, H, C_BLACK);
+    for (i = 0; i < 9u; i++) {                          /* LIVE white, n grey, P E R F the four track colours */
+        uint16_t col = C_WHITE;
+        if (i == 4u)
+            col = RGB(140, 140, 150);
+        else if (i > 4u)
+            col = TE_COL_DEF[i - 5u];
+        c[0] = L[i];
+        px = cv_text(px, 0, &FONT_L, c, col);
+    }
+    for (r = H; r-- > 0;)
+        for (x = W; x-- > 0;)
+            cv_px[r * 240u + off + x] = cv_px[(r * h / H) * 240u + x * w / W];
+    for (r = 0; r < H; r++)                             /* (the small one's left-over columns) */
+        for (x = 0; x < off; x++)
+            cv_px[r * 240u + x] = swap16(C_BLACK);
+    cv_blit(0, y);
 }
 
 UI_SMALL static const char *lnp_version(void) { return "v" LNP_VERSION LNP_TEST_TAG; }   /* (GLO > INFO) */
-/* the boot screen: the picture (the stage, the wordmark), who made it, where it comes from, the version */
+/* the boot screen: the wordmark, the tagline, the version, where it comes from, the author */
 UI_SMALL static void sloop_splash(void)
 {
-    static const char *const T[3] = {"by jimmhy araya", "based on sloop / felucca", "v" LNP_VERSION LNP_TEST_TAG};
-    static const uint8_t Y[3] = {6, 20, 37};
-    const uint16_t C[3] = {RGB(197, 198, 205), RGB(176, 112, 32), RGB(176, 112, 32)};
-    const uint8_t *p = LNP_SPL;
-    uint32_t i, y, n;
-    for (y = 0; y < LNP_SPL_H; y += n) {
-        n = LNP_SPL_H - y < CV_MAX / LNP_SPL_W ? LNP_SPL_H - y : CV_MAX / LNP_SPL_W;
-        cv_begin(LNP_SPL_W, n, C_BLACK);
-        p = lnp_spl_rows(p, n);
-        cv_blit(0, y);
+    static const char *const T[5] = {"MADE FOR", "LIVE ARTISTS", "v" LNP_VERSION LNP_TEST_TAG, "based on sloop / felucca",
+                                     "by jimmhy araya"};
+    static const uint8_t Y[5] = {0, 30, 66, 84, 102};
+    const uint16_t C[5] = {C_WHITE, C_WHITE, RGB(196, 196, 204), RGB(96, 96, 104), RGB(196, 196, 204)};
+    uint32_t i;
+    lcd_fill(0, 0, 240, 240, C_BLACK);
+    lnp_logo_draw(36);
+    cv_begin(240, 120, C_BLACK);
+    for (i = 0; i < 5u; i++) {
+        const felucca_font_t *f = i < 2u ? &FONT_L : &FONT_S;
+        cv_text(120 - text_w(f, T[i]) / 2, Y[i], f, T[i], C[i]);
     }
-    cv_begin(240, 240u - LNP_SPL_H, C_BLACK);
-    for (i = 0; i < 3u; i++)
-        cv_text(120 - text_w(&FONT_S, T[i]) / 2, Y[i], &FONT_S, T[i], C[i]);
-    cv_blit(0, LNP_SPL_H);
+    cv_blit(0, 96);
 }

@@ -588,7 +588,7 @@ UI_SMALL static void layer_knobs(uint32_t layer)
             break;
         }
     }
-    if (layer == LY_FX && (s = panel_enc(EN_SELECT)) != 0 && LNP_SEQ_UI) {   /* (LIVEnPERF 1.2.3: read, dropped) */   /* (2.7.2) SELECT: the punch-in FX fade (GLO > ... ), not the
+    if (layer == LY_FX && (s = panel_enc(EN_SELECT)) != 0) {   /* (2.7.2) SELECT: the punch-in FX fade (GLO > ... ), not the
                                                                * tempo while FX is held; shown top right (layer_screen_draw) */
         song.g[G_FXFADE] = (int16_t)clamp(song.g[G_FXFADE] + s, 0, 15);
         ui.layer_used = 1;

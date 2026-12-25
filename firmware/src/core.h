@@ -15,66 +15,18 @@ enum { V_POLY, V_MONO, V_LEGATO, V_UNISON };   /* P_VOICE */
 #define NSTEP 64
 #define HALF_FRAMES 256          /* I2S half buffer: 5.8 ms at 44.1 kHz */
 #ifndef FELUCCA_SLICE
-#define FELUCCA_SLICE 1          /* the SLICE engine (eng_slice.c) (LIVEnPERF after 1.2.3, Jim 2026-12-13: built; was 0) */
+#define FELUCCA_SLICE 0          /* the SLICE engine (eng_slice.c): kept in the tree, not built by default */
 #endif
 /* SLOOP 2.4: FM6 (eng_fm6.c) is engine 9 in every build; SLICE, when built, comes last (10). Projects and user
  * presets store the engine index as a byte, and no shipped SLOOP was built with SLICE, so its number is stored
  * nowhere: FM6 may take 9 and SLICE moves up (engines.c ENGINES[], params.c N_ENGNAME follow this order) */
-#ifndef LNP_CUERPO               /* (2.1 prototype, Core 4) the CUERPO engine (eng_cuerpo.c), 26: off in every build until it ships */
-#define LNP_CUERPO 0
-#endif
-#define NENGINES (26u + (LNP_CUERPO ? 1u : 0u))   /* (LIVEnPERF 1.1: + LADDER 12, POLYMOD .. CLAV 13 .. 18; after 1.2.3: OPS4 19,
-                                  * SLICE 20 (stored from now: a build without it keeps its place, empty), WAVE 21,
-                                  * SUPERSAW 22; after 1.3: LA 23, REED 24, BLADE 25) */
+#define NENGINES (12 + FELUCCA_SLICE)
 #define ENGI_GRAIN 8u            /* GRAIN, PHYS, NOISE (SLOOP 2.5, appended after FM6: the stores keep the numbers) */
-#define ENGI_DIGITAL 1u          /* (LIVEnPERF 1.1, Jim 2026-12-11) retired: DIGITAL, TRIO (into CHIP) and GRAIN; */
-#define ENGI_CHIP 3u             /* CHIP takes LOFI's number (a LOFI sound is a CHIP sound) */
-#define ENGI_TRIO 6u
-#define ENGI_SAMPLE 4u
-#define ENG_HIDDEN(e) ((e) == ENGI_DIGITAL || (e) == ENGI_TRIO || (e) == ENGI_GRAIN || \
-                       (!FELUCCA_SLICE && (e) == ENGI_SLICE))   /* never offered (engines.c) */
 #define ENGI_PHYS 10u
 #define ENGI_NOISE 11u
-#define ENGI_LADDER 12u          /* (LIVEnPERF 1.1) the classic engines, appended */
-#define ENGI_POLYMOD 13u
-#define ENGI_DCO 14u
-#define ENGI_ACID 15u
-#define ENGI_STRINGS 16u
-#define ENGI_TINE 17u
-#define ENGI_CLAV 18u
-#define ENGI_OPS4 19u            /* (LIVEnPERF after 1.2.3) 4-operator FM, appended (DIGITAL's 1 stays retired) */
-#define ENGI_SLICE 20u           /* (LIVEnPERF 1.1: 19; after 1.2.3: 20, built and stored from now) */
-#define ENGI_WAVE 21u            /* (after 1.2.3, Jim 2026-12-13: lot A) */
-#define ENGI_SUPERSAW 22u
-#define ENGI_LA 23u              /* (after 1.3, Jim 2026-12-13: lot B) */
-#define ENGI_REED 24u
-#define ENGI_BLADE 25u
-#define ENGI_CUERPO 26u          /* (2.1 prototype, LNP_CUERPO) */
+#define ENGI_SLICE 12u           /* with FELUCCA_SLICE: after NOISE */
 #define ENGI_FM6 9u              /* the FM6 engine's index (eng_fm6.c, the stores: append-only) */
-#ifndef LNP_AT                   /* (2.0-A, capabilities not boards) the sound's AFTERTOUCH (P_AT) in voice.c: the SMK-37's pads,
-                                  * or (not on the SMK) a MIDI keyboard's channel or poly pressure; the FM-1: 0, as before */
-#if defined(BOARD_SMK37) && BOARD_SMK37
-#define LNP_AT 1
-#else
-#define LNP_AT 0
-#endif
-#endif
-#if defined(BOARD_SMK37) && BOARD_SMK37   /* user presets (upreset.c; LIVEnPERF 1.0, Jim 2026-12-09: 32 before): */
-#define UP_NBANK 17u             /* storage objects (OBJ_UB0..; 1.4: + the 2 song banks the compact songs left;
-                                  * LIVEnPERF 1.4.1: + 5 more, the songs as references) */
-#define UP_NBANK3 12u            /* (LIVEnPERF 1.4.1: 1.4's banks; 1.0 .. 1.3's: UP_NBANK2) */
-#define UP_NBANK2 10u
-#else
-#define UP_NBANK 13u
-#define UP_NBANK3 8u
-#define UP_NBANK2 6u
-#endif
-#define UP_PER_BANK 42u          /* (LIVEnPERF 1.4: 24 before, 144 / 240; now 336 / 504) */
-#define UP_SLOTS (UP_NBANK * UP_PER_BANK)
-#define UP_SLOTS_ANY (17u * UP_PER_BANK)   /* (LIVEnPERF 2.0) the most of any board (the SMK's): a song or a favourite
-                                          * brought from it keeps its USER reference; one past this unit's is a USER
-                                          * sound gone (lnp_bk.c; tests/lnp_xplat_test.c) */
-_Static_assert(UP_SLOTS <= UP_SLOTS_ANY, "UP_SLOTS_ANY: the most USER slots of any board");
+#define UP_SLOTS 32u             /* user presets (upreset.c) */
 #define NELEM(a) (sizeof(a) / sizeof((a)[0]))
 
 /* ------------------------------------------------------- parameters --- */
@@ -234,10 +186,6 @@ typedef struct {
      * per control tick, before the render), not at the end of the ADSR's release */
     uint8_t ownenv;
     int (*done)(struct track *t, voice_t *v);
-    /* (LIVEnPERF 1.1, the classic engines; optional) UNISON's start-phase spread of all its oscillators (voice.c
-     * unison_spread), and the part's block after its voices (the DCO's chorus, the STRINGS' ensemble: eng_bbd.c) */
-    void (*spread)(struct track *t, voice_t *v, uint32_t r);
-    void (*post)(struct track *t, int32_t *out, uint32_t n);
 } engine_t;
 
 /* ------------------------------------------------------------ track --- */
@@ -291,7 +239,7 @@ typedef struct track {
     int16_t p[P_COUNT];
     uint8_t engine, preset;      /* engine: what the audio ISR renders */
     uint8_t eng_req;             /* engine the UI asked for (the ISR switches at a block start) */
-    uint16_t user;               /* user preset slot + 1 the sound came from (UI), 0 = none (LIVEnPERF 1.4: 16 bits) */
+    uint8_t user;                /* user preset slot + 1 the sound came from (UI), 0 = none */
     voice_t v[NVOICE];
     /* LFO */
     uint32_t lfo_ph;
@@ -460,9 +408,7 @@ static int trk_silent(const track_t *t)
     uint32_t i = (uint32_t)(t - trk);
     return t->p[P_MUTE] || (song.solo && !((song.solo >> i) & 1u));
 }
-#ifndef RING_PUBLISH                                    /* (LIVEnPERF 2.0: a port on a multicore CPU brings its barrier) */
 #define RING_PUBLISH() __asm__ volatile("" ::: "memory")   /* slot store before the index update */
-#endif
 static volatile uint32_t fm1_ms;  /* milliseconds since boot (TIMER4-based, TIMER5 ISR in main.c) */
 /* Two early failed boots -> USB recovery; recovery reset -> mask-ROM UBOOT. */
 #include "bootguard.h"

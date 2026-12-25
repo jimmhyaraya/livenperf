@@ -2,28 +2,27 @@
 // LIVEnPERF Companion: the screens of package 4 PREPARE (SET, BACKUP, MORE). The phone complements, never conditions:
 // it reads the FM-1 on every connection, keeps the person's changes on the phone until SEND, backs the FM-1 up
 // automatically, and sends nothing on its own. In SHOW the firmware refuses every write (rc 6).
-import { STR } from "./i18n.js?v=45b0bbb3";
-import { Connection } from "./conn.js?v=45b0bbb3";
-import { webMidiBackend } from "./midi/webmidi.js?v=45b0bbb3";
-import { nativeBackend } from "./midi/native.js?v=45b0bbb3";
-import * as RC from "./rec.js?v=45b0bbb3";
-import * as PT from "./pitch.js?v=45b0bbb3";
-import * as HL from "./help.js?v=45b0bbb3";
-import { readScreen } from "./state.js?v=45b0bbb3";
-import { emuBackend } from "./midi/emu.js?v=45b0bbb3";
-import { demoBackend } from "./midi/demo.js?v=45b0bbb3";
-import { idbKv, memoryKv, keepStorage } from "./kv.js?v=45b0bbb3";
-import { History, KEEP } from "./history.js?v=45b0bbb3";
-import { saveWork, loadWork, readMerged, takeDevice, WORK_IDS } from "./work.js?v=45b0bbb3";
-import { LiveState } from "./state.js?v=45b0bbb3";
-import * as NT from "./notes.js?v=45b0bbb3";
-import * as PF from "./perform.js?v=45b0bbb3";
-import { Names } from "./names.js?v=45b0bbb3";
+import { STR } from "./i18n.js?v=ffc061ba";
+import { Connection } from "./conn.js?v=ffc061ba";
+import { webMidiBackend } from "./midi/webmidi.js?v=ffc061ba";
+import { nativeBackend } from "./midi/native.js?v=ffc061ba";
+import * as RC from "./rec.js?v=ffc061ba";
+import * as PT from "./pitch.js?v=ffc061ba";
+import * as HL from "./help.js?v=ffc061ba";
+import { readScreen } from "./state.js?v=ffc061ba";
+import { emuBackend } from "./midi/emu.js?v=ffc061ba";
+import { demoBackend } from "./midi/demo.js?v=ffc061ba";
+import { idbKv, memoryKv, keepStorage } from "./kv.js?v=ffc061ba";
+import { History, KEEP } from "./history.js?v=ffc061ba";
+import { saveWork, loadWork, readMerged, takeDevice, WORK_IDS } from "./work.js?v=ffc061ba";
+import { LiveState } from "./state.js?v=ffc061ba";
+import * as NT from "./notes.js?v=ffc061ba";
+import * as PF from "./perform.js?v=ffc061ba";
 import { Store } from "#core/store.js";
 import { restore } from "#core/backup.js";
 import { LNP, NOTE, SCALE, SIG, cleanName } from "#core/format.js";
 
-export const APP_VERSION = "0.6.0";
+export const APP_VERSION = "0.5.0";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-app-lang") || "en";      // (Jim: English by default, Spanish only when chosen)
 const T = (k, v) => { let s = STR[lang][k] ?? STR.en[k] ?? k; if (v) for (const [a, b] of Object.entries(v)) s = s.split(`{${a}}`).join(b); return s; };
@@ -47,7 +46,6 @@ const st = new Store();
 let notes = {};                     // slot -> {name, text} (phone only; js/notes.js: they follow the song, not the slot)
 const saveNotes = () => kv.put("notes", notes).catch(console.error);
 function noteOf(k) { const r = NT.noteFor(notes, st.songs, k); if (r.state === "moved") saveNotes(); return r; }
-const names = new Names();
 let lastSnap = null, backingUp = null, busy = null, conflicts = [];
 let live = null, lastPart = null, wake = null;
 const mode = () => localStorage.getItem("lnp-app-mode");          // "usb" | "emu" | "demo" | null
@@ -73,7 +71,7 @@ function bannerErr(e) {
 }
 function progress(f) { const p = $("prog"); p.hidden = f == null; if (f != null) p.firstChild.style.width = Math.round(f * 100) + "%"; }
 const ago = (t) => { const s = (Date.now() - t) / 1000; return s < 60 ? T("justNow") : s < 3600 ? T("minAgo", { n: Math.floor(s / 60) }) : s < 86400 ? T("hAgo", { n: Math.floor(s / 3600) }) : T("dAgo", { n: Math.floor(s / 86400) }); };
-const objName = (id) => (id === LNP.OBJ_SETLIST ? T("setObj") : T("bank", { a: (id - LNP.OBJ_SONG0) * st.lay.perBank + 1, b: Math.min(LNP.SONGS, (id - LNP.OBJ_SONG0 + 1) * st.lay.perBank) }));
+const objName = (id) => (id === LNP.OBJ_SETLIST ? T("setObj") : T("bank", { a: (id - LNP.OBJ_SONG0) * 3 + 1, b: (id - LNP.OBJ_SONG0) * 3 + 3 }));
 const keyLabel = (s) => NOTE[s.root] + (s.scale === 2 ? "m" : s.scale === 1 ? "" : " " + SCALE[s.scale]);
 
 // ---------------------------------------------------------------- header ---
@@ -87,7 +85,7 @@ function header() {
   $("bpm").textContent = L ? L.bpm + " BPM" : "";
   if (L) {
     p.textContent = L.show ? "SHOW" : "REH"; p.className = "pill " + (L.show ? "show" : "ready");
-    $("where").textContent = (L.setPos != null ? `${L.setPos + 1}/${L.setN} ` : "") + (partsShown(L) ? partName(L.song, L.part) : songName(L.song));
+    $("where").textContent = (L.setPos != null ? `${L.setPos + 1}/${L.setN} ` : "") + partName(L.song, L.part);
   }
   for (const b of $("tabs").children) { b.textContent = T("tab" + b.dataset.tab[0].toUpperCase() + b.dataset.tab.slice(1)); b.classList.toggle("on", b.dataset.tab === tab); }
 }
@@ -97,12 +95,7 @@ function pickBackend(m) {
   const nat = nativeBackend();
   if (m === "usb") return nat.available() ? nat : webMidiBackend();
   if (m === "emu") return emuBackend();
-  return demoBackend(demoUnit(location.search));
-}
-// the demo's unit (QA, ?unit=): fm1 (default, 9 x 3 songs), 141 (1.4.x: 2 x 14, v4), 20 (2.0: v5, lnp 2, sounds; ?v2 too)
-export function demoUnit(q) {
-  const u = (/[?&]unit=(\w+)/.exec(q) || [])[1] || (/[?&]v2\b/.test(q) ? "20" : "fm1");
-  return u === "20" ? { v2: true, mock: { s3: 5, u2: true } } : u === "141" ? { mock: { s3: 4, u2: true } } : {};
+  return demoBackend();
 }
 function connect(m, fromClick) {
   if (conn) { conn.stop(); conn = null; }
@@ -110,7 +103,7 @@ function connect(m, fromClick) {
   if (m === "usb" && !backend.available()) { banner("noMidiHere", null, "warn"); backend = null; header(); render(); return; }
   if (m === "emu" && fromClick) { try { backend.launch(); } catch (e) { bannerErr(e); } }
   localStorage.setItem("lnp-app-mode", m);
-  names.forget(); conn = new Connection(backend);
+  conn = new Connection(backend);
   conn.on("state", (s) => {
     header();
     if (backend && backend.kind === "emu" && s !== "ready") banner("emuHint", null, "warn", () => [h("button", { class: "small", onclick: openEmu }, T("openEmu"))]);
@@ -187,10 +180,6 @@ async function autoBackup(c = conn, manual = false) {
     // (it stops if the music starts or SHOW comes on: the next quiet moment takes it again)
     const r = await hist.take(c.rq, c.info, c.name, (f) => { backingUp = f; renderSub(); }, async () => !(await c.stillQuiet()));
     lastSnap = r.snap; backedConn = c;
-    if (c.info && c.info.lnp >= 2 || st.songs.some((x) => x && x.v5)) {   // (2.0: the sounds' names, while it is quiet)
-      names.setUsers(await hist.objects(r.snap).catch(() => null));
-      if (await names.fetch(c.rq, c.info, st.songs, () => c.stillQuiet())) render();
-    }
     // (QA: songs made on the FM-1 after the app read it: the backup sees them; the app's copy follows, merged)
     const moved = r.snap.objects.filter((o) => WORK_IDS.includes(o.id) && (o.crc >>> 0) !== ((st.devCrc.get(o.id) ?? 0) >>> 0));
     if (moved.length && st.source === "device" && !busy) { backingUp = null; await readNow(c); return; }
@@ -202,7 +191,7 @@ async function autoBackup(c = conn, manual = false) {
 function changed() { saveWork(kv, st).catch(console.error); render(); }
 const setSlots = () => st.setobj.set.slot.filter((k) => st.songs[k] && st.songs[k].used);
 function songChanged(k) {
-  const { id, i, size: S } = st.songAt(k), base = st.base.get(id), cur = st.objectBytes(id);
+  const id = LNP.OBJ_SONG0 + Math.floor(k / 3), base = st.base.get(id), cur = st.objectBytes(id), i = k % 3, S = LNP.SONG_SIZE;
   if (!base) return !!st.source;
   for (let j = i * S; j < (i + 1) * S; j++) if (cur[j] !== base[j]) return true;
   return false;
@@ -296,15 +285,6 @@ function songSheet(k) {
 
 // ----------------------------------------------------------------- STAGE ---
 // Read only: what the FM-1 confirms (STATE.txt), the song data and lyrics from the app's copy. Nothing here sends.
-// parts: gone from the units since 1.1 (only part 1 is used; 2.0 never reads 2..8): shown only on a 1.x song with more than one
-function partsShown(L) {
-  if (!L || L.sound !== undefined || L.song == null || !st.setobj.scn[L.song]) return false;
-  return L.part > 0 || st.setobj.scn[L.song].filter((p) => p.used).length > 1;
-}
-function songName(slot) {
-  const s = slot != null && st.songs[slot];
-  return (s && s.used && s.name.trim()) || (slot != null ? "SONG " + (slot + 1) : "");
-}
 function partName(slot, k) {
   const sc = slot != null && st.setobj.scn[slot] && st.setobj.scn[slot][k];
   return (sc && sc.name.trim()) || "PART " + (k + 1);
@@ -344,38 +324,20 @@ function viewStage() {
     h("div", { class: "acts" },
       h("button", { class: "small", onclick: () => (L.playing ? backend.sim.stop() : backend.sim.play()) }, L.playing ? "STOP" : "PLAY"),
       h("button", { class: "small", onclick: () => backend.sim.nextSong() }, "SONG +"),
-      h("button", { class: "small", onclick: () => backend.sim.toggleShow() }, L.show ? "REH" : "SHOW"),
-      L.sound !== undefined ? [h("button", { class: "small", onclick: () => backend.sim.soundStep(1) }, "SOUND +"),
-        h("button", { class: "small", onclick: () => backend.sim.drums() }, "DRUMS")] : null)) : null;
+      h("button", { class: "small", onclick: () => backend.sim.toggleShow() }, L.show ? "REH" : "SHOW"))) : null;
   const view = [
     dots,
     h("h1", { class: "big" }, sg ? sg.name || "S" + String(L.song + 1).padStart(2, "0") : "—"),
-    h("p", { class: "sub" }, sg ? [partsShown(L) ? `${partName(L.song, L.part)} ${L.part + 1} / ${nParts}` : null, keyLabel(sg), SIG[sg.sig] || ""].filter(Boolean).join(" · ") : ""),
+    h("p", { class: "sub" }, sg ? [`${partName(L.song, L.part)} ${L.part + 1} / ${nParts}`, keyLabel(sg), SIG[sg.sig] || ""].join(" · ") : ""),
     h("div", { class: "card lyrics" }, secs.length ? secs.map((x) => h("div", { class: "sec" + (x.part === L.part ? " on" : ""), "data-part": x.part ?? "" },
       x.title ? h("div", { class: "st" }, x.title) : null, x.lines.map((l) => h("div", { class: isChordLine(l) ? "ch" : "ly" }, l || "\u00a0"))))
       : h("p", { class: "muted" }, L.song == null ? T("noSongOn") : nr.state === "orphan" || nr.state === "ambiguous" ? T("lyrHeld") : T("noLyrics"))),
-    L.sound !== undefined ? soundCard(L, sg) : null,
-    L.next != null && partsShown(L) ? h("div", { class: "card nx" }, h("span", { class: "m" }, T("nextPart")), h("b", {}, partName(L.song, L.next) + (L.barsLeft != null ? " · " + T(L.barsLeft === 1 ? "inBar1" : "inBars", { n: L.barsLeft }) : ""))) : null,
+    L.next != null ? h("div", { class: "card nx" }, h("span", { class: "m" }, T("nextPart")), h("b", {}, partName(L.song, L.next) + (L.barsLeft != null ? " · " + T(L.barsLeft === 1 ? "inBar1" : "inBars", { n: L.barsLeft }) : ""))) : null,
     ns ? h("div", { class: "card nx" }, h("span", { class: "m" }, T("nextSong")), h("b", {}, `${L.setPos != null && L.cue == null ? L.setPos + 2 + "/" + L.setN + "  " : ""}${ns.name}`), h("span", { class: "b" }, ns.bpm)) : null,
     demo,
   ];
   if (L.part !== lastPart) { lastPart = L.part; setTimeout(() => { const e = document.querySelector(".sec.on"); if (e) e.scrollIntoView({ behavior: "smooth", block: "center" }); }, 30); }
   return view;
-}
-// 2.0: the chosen sound (its place, of how many), the ones still sounding (▶), its layer (+), the drums' mute
-function placeName(sg, p) {
-  if (sg && sg.v5) return names.place(sg, p);                // (2.0: references, named by the USER banks or the unit)
-  const d = sg && sg.snd && sg.snd[p];
-  return (d && d.kind && d.name && d.name.trim()) || "";
-}
-function soundCard(L, sg) {
-  const tag = (p) => String(p + 1).padStart(2, "0") + (placeName(sg, p) ? " " + placeName(sg, p) : "");
-  return h("div", { class: "card nx snd" },
-    h("span", { class: "m" }, T("sound")),
-    h("b", {}, L.sound == null ? "—" : tag(L.sound) + (L.layer != null ? " + " + tag(L.layer) : "")),
-    h("span", { class: "b" }, L.sound == null ? "" : T("ofN", { n: L.nSounds })),
-    L.ringing.length ? h("div", { class: "ring" }, L.ringing.map((p) => "▶ " + tag(p)).join("   ")) : null,
-    h("div", { class: "drums" + (L.drumsMuted ? " muted" : "") }, L.drumsMuted ? T("drumsMuted") : T("drumsOn")));
 }
 async function keepAwake(on) {
   const N = globalThis.Capacitor && globalThis.Capacitor.Plugins && globalThis.Capacitor.Plugins.LnpMidi;
@@ -453,8 +415,7 @@ function viewPerform() {
   };
   const tap = (k, label, lit) => h("button", { class: "tap " + (lit ? "lit" : ""), disabled: !PF.usable(M[k]),
     onclick: () => { pfPedal(M[k], 127); pfPedal(M[k], 0); } }, label);
-  const v2 = !!(L && L.sound !== undefined);                  // (2.0: sounds, no tracks; the drums apart)
-  const missing = ["filter", "space", "dust", "punch", "drop", "latch", ...(v2 ? ["sndm", "sndp", "stop"] : [])].filter((k) => !PF.usable(M[k]));
+  const missing = ["filter", "space", "dust", "punch", "drop", "latch"].filter((k) => !PF.usable(M[k]));
   setTimeout(place, 0);
   return [
     h("div", { class: "pfhd" }, h("h1", {}, "PERFORM"), h("label", { class: "snap" }, h("input", { type: "checkbox", checked: pf.snap, onchange: (e) => { pf.snap = e.target.checked; } }), " SNAP BACK")),
@@ -462,10 +423,8 @@ function viewPerform() {
     h("label", { class: "f" }, h("span", {}, "DUST"), dust),
     h("div", { class: "pfb" }, hold("punch", "PUNCH", L && L.punch), hold("drop", "DROP", L && L.drop)),
     h("p", { class: "hint" }, L ? "PUNCH: " + (PF.PUNCH_NAME[L.punchFx] || "?") : ""),
-    h("div", { class: "pfb" }, tap("latch", "LATCH", L && L.latch), v2 ? null : tap("mute", "MUTE", L && L.mute), tap("end", "END", false)),
-    v2 ? h("div", { class: "pfb" }, tap("sndm", "SOUND −", false), tap("sndp", "SOUND +", false)) : null,
-    v2 ? h("div", { class: "pfb" }, tap("stop", "STOP ▶", L.ringing.length > 0), tap("mute", "DRUMS", L.drumsMuted)) : null,
-    missing.length ? h("p", { class: "hint" }, T("pfMissing", { list: missing.map((k) => ({ sndm: "SOUND −", sndp: "SOUND +", stop: "STOP ▶" })[k] || k.toUpperCase()).join(", ") })) : null,
+    h("div", { class: "pfb" }, tap("latch", "LATCH", L && L.latch), tap("mute", "MUTE", L && L.mute), tap("end", "END", false)),
+    missing.length ? h("p", { class: "hint" }, T("pfMissing", { list: missing.map((k) => k.toUpperCase()).join(", ") })) : null,
     h("p", { class: "hint" }, T("pfNote")),
   ];
 }
@@ -514,7 +473,7 @@ async function doRestore(s, sounds) {
 function viewMore() {
   const can = webMidiBackend().available() || nativeBackend().available();
   return [
-    h("h1", {}, T("title")), h("p", { class: "sub" }, T("version", { v: APP_VERSION + " · build 45b0bbb3" })),
+    h("h1", {}, T("title")), h("p", { class: "sub" }, T("version", { v: APP_VERSION + " · build ffc061ba" })),
     h("div", { class: "conn" },
       conn ? [backend && backend.kind === "emu" && !conn.ready ? h("button", { class: "primary", onclick: openEmu }, T("openEmu")) : null,
         h("button", { onclick: disconnect }, T("disconnect"))] : [
@@ -566,7 +525,8 @@ const recOk = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserM
 function recLabel(L) {
   if (!L) return "";
   if (!L.playing) return "STOP";
-  return songName(L.song) + (partsShown(L) ? " · " + partName(L.song, L.part) : "");
+  const s = L.song != null && st.songs[L.song];
+  return ((s && s.used && s.name.trim()) || (L.song != null ? "SONG " + (L.song + 1) : "")) + " · " + partName(L.song, L.part);
 }
 async function recDevices() {
   try { rc.devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "audioinput"); } catch { rc.devs = []; }
@@ -781,7 +741,7 @@ const NATIVE = !!nativeBackend().available();
 const WEB_BASE = "https://jimmhyaraya.github.io/livenperf/";
 const manualUrl = () => (NATIVE ? WEB_BASE : "../") + (lang === "es" ? "manual/es/" : "manual/");
 async function helpData() {
-  if (!hp.data) { try { hp.data = await (await fetch("help.json?v=45b0bbb3")).json(); } catch { hp.data = { en: [], es: [] }; } }
+  if (!hp.data) { try { hp.data = await (await fetch("help.json?v=ffc061ba")).json(); } catch { hp.data = { en: [], es: [] }; } }
   return hp.data;
 }
 function helpWhere() {
@@ -878,7 +838,6 @@ async function main() {
   if (await loadWork(kv, st) && st.dirty) banner("restored", null, "ok");
   notes = NT.upgrade((await kv.get("notes")) || {}, st.songs);     // (after the working copy: old notes take its names)
   lastSnap = await hist.last();
-  if (lastSnap) names.setUsers(await hist.objects(lastSnap).catch(() => null));
   for (const b of $("tabs").children) b.onclick = () => {
     pfReleaseAll(); tab = b.dataset.tab; ordering = false; lastPart = null; keepAwake(tab === "stage" || !!(rc.rec && rc.rec.on));
     if (tab !== "rec") { tunerStop(); recClose(); }            // (the microphone is let go when REC is left, except while recording)

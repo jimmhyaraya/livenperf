@@ -1,18 +1,16 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* LIVEnPERF's objects in the editor's backup (firmware/src/lnp_bk.c), through usb.c's SysEx as the web editor sends:
  *   - INFO ends with LIVEnPERF's bytes (its contract 1, LNP_VER, the setlist object's 3, 0.6: the board 0)
- *   - BK_LIST names 40 (the setlist object) and 41..47 (the song banks; 1.4: 4 songs a bank), their CRCs those of what is stored, and
+ *   - BK_LIST names 40 (the setlist object) and 41..49 (the song banks), their CRCs those of what is stored, and
  *     saves what waits first (stopped, out of Show only)
  *   - BK_GET reads them as stored; BK_PUT of what was read is taken back (rc 0)
  *   - a bank and a setlist changed and sent: stored, read again, the song loaded again from them
- *   - what is not valid is refused (rc 2) and nothing changes; while playing rc 3; a begin for 70: rc 5; 51 the pattern bank (0.9);
- *     52.. USER's banks (1.0)
+ *   - what is not valid is refused (rc 2) and nothing changes; while playing rc 3; a begin for 52: rc 5; 51 the pattern bank (0.9)
  *   - the unit's own use of the staging buffer: the unsaved check leaves an object being sent alone, a save cuts the
  *     transfer off (rc 5); in Show nothing is written (rc 6, at the begin), the samples neither (Auditor B0, B1, B2)
  *   - a song made in the editor with empty sounds: its tracks keep the sounds they have, what is changed on them
  *     is marked unsaved and saved into those sounds (QA D2)
  *   - STATS (lnp_stats.c) reads the counters, STATS_CLR puts the counts of trouble back to 0; nothing written */
-#define LNP_PARTS_KEEP 1                      /* (1.1: the parts gone from the unit; their code tested) */
 #include "editor_host.c"
 
 static int fails;
@@ -107,7 +105,7 @@ static void a_save(void)                                 /* a part changed on th
     }
 }
 static lnp_setobj_t so, so2;
-static lnp_csong_t bank[LNP_PER_BANK], bank2[LNP_PER_BANK];
+static lnp_song_t bank[LNP_PER_BANK], bank2[LNP_PER_BANK];
 
 int main(void)
 {
@@ -117,10 +115,10 @@ int main(void)
     frames(5);
     song.playing = 0;
 
-    /* songs 1, 2 and 5 stored (banks 1 and 2: 1.4, 4 a bank), the set: 2, 1, 5; song 1 with a second part */
+    /* songs 1, 2 and 4 stored (banks 1 and 2), the set: 2, 1, 4; song 1 with a second part */
     song.g[G_BPM] = 100;
-    CHECK(lnp_put(0, 1) == 0 && lnp_put(1, 1) == 0 && lnp_put(4, 1) == 0, "songs stored");
-    lnp_set.n = 3, lnp_set.slot[0] = 1, lnp_set.slot[1] = 0, lnp_set.slot[2] = 4;
+    CHECK(lnp_put(0, 1) == 0 && lnp_put(1, 1) == 0 && lnp_put(3, 1) == 0, "songs stored");
+    lnp_set.n = 3, lnp_set.slot[0] = 1, lnp_set.slot[1] = 0, lnp_set.slot[2] = 3;
     lnp_load_now(0);
     lnp_scn[1] = lnp_scn[0];
     memcpy(lnp_scn[1].name, "VERSE", 5);
@@ -139,13 +137,12 @@ int main(void)
     CHECK(bk_list() > 0 && list_has[40] && fl_erases + fl_progs == w && lnp_set_dirty, "LIST in Show: nothing written");
     lnp_show = 0;
     /* LIST: the set saved first, then 40..49 as stored */
-    CHECK(bk_list() == 21 + (int)UP_NBANK && lnp_set_dirty == 0, "LIST: SLOOP 14 (no MIDI LEARN, no theme) + 40, 41, 42, 50, 51 + the USER banks (1.0) + NAMES (1.4.1) + VELO (2.0), the set saved first");
+    CHECK(bk_list() == 26 && lnp_set_dirty == 0, "LIST: SLOOP 14 (no MIDI LEARN, no theme) + 12, the set saved first");
     CHECK(list_has[40] && list_len[40] == sizeof(lnp_setobj_t) && list_crc[40] == st_crc32(lnp_setobj_xip, sizeof so),
           "LIST: 40 the setlist object, its CRC");
     CHECK(list_has[41] && list_len[41] == sizeof bank && list_crc[41] == st_crc32(lnp_bank_xip[0], sizeof bank) &&
-              list_has[42] && list_len[42] == sizeof bank && !lnp_used(20) && !list_has[43] && !list_has[47] &&
-              sizeof bank == 14u * 274u && sizeof bank == LNP_BANK_LEN,
-          "LIST: 41, 42 (42 without songs: both written at power-on), no 43.. (1.4.1: 2 banks of 14 songs of 274 B)");
+              list_has[42] && list_len[42] == sizeof bank && list_has[43] && list_len[43] == 0 && list_has[49],
+          "LIST: 41, 42 stored, 43 empty, up to 49");
     {   /* the snapshot of 0 (the working project, in the staging RAM) outlives the unit's unsaved check, every 300 ms
          * with a song loaded: it captures the song elsewhere (App Developer, BK_GET 0 after LIST) */
         static uint8_t p0[sizeof(project_t)];
@@ -157,7 +154,7 @@ int main(void)
         fm1_ms += 3000;                                  /* the editor quiet 3 s: the check takes the buffer, */
         ui_400ms();
         CHECK(bk_get(0, p0, 256) == 0 && rx_last[6] == 5u, "GET 0, 3 s after: rc 5 (LIST again), not other bytes");
-        CHECK(bk_list() == 21 + (int)UP_NBANK && bk_get(0, p0, list_len[0]) == list_len[0] && st_crc32(p0, list_len[0]) == list_crc[0],
+        CHECK(bk_list() == 26 && bk_get(0, p0, list_len[0]) == list_len[0] && st_crc32(p0, list_len[0]) == list_crc[0],
               "LIST again: GET 0 is what it listed");
     }
 
@@ -184,18 +181,18 @@ int main(void)
               "bank 1 sent: song 1 OPENER at 140 BPM, loaded again; song 2 gone (%s, %d)", nm, song.g[G_BPM]);
         CHECK(!lnp_unsaved(), "bank 1 sent: the song loaded has nothing unsaved");
     }
-    CHECK(lnp_set.n == 2 && lnp_set.slot[0] == 0 && lnp_set.slot[1] == 4, "song 2 gone: out of the set");
+    CHECK(lnp_set.n == 2 && lnp_set.slot[0] == 0 && lnp_set.slot[1] == 3, "song 2 gone: out of the set");
     frames(2);
     so2 = so;
-    so2.set.n = 2, so2.set.slot[0] = 4, so2.set.slot[1] = 0;
+    so2.set.n = 2, so2.set.slot[0] = 3, so2.set.slot[1] = 0;
     memcpy(so2.scn[0][1].name, "CHORUS", 6);
     so2.ext[1] = 2;                                      /* QUANT 2 BARS */
     so2.rmt[55] = 7;                                     /* the PEDAL channel 5 (0.5: rmt[55] = PEDAL + 1, ch 5 = 6) */
     lnp_set_touch();                                     /* (a part change not saved yet: what is sent wins) */
     CHECK(bk_put(40, (const uint8_t *)&so2, sizeof so2) == 0, "PUT 40 changed: rc 0");
-    CHECK(lnp_set.n == 2 && lnp_set.slot[0] == 4 && lnp_set.slot[1] == 0 && lnp_quant == 2u && lnp_mch == 5u &&
+    CHECK(lnp_set.n == 2 && lnp_set.slot[0] == 3 && lnp_set.slot[1] == 0 && lnp_quant == 2u && lnp_mch == 5u &&
               !lnp_set_dirty && lnp_cur == 0 && lnp_scn_count() == 2u && memcmp(lnp_scn[1].name, "CHORUS", 6) == 0,
-          "setlist sent: the set 5, 1, QUANT 2 BARS, SHOW CH 5, song 1's part CHORUS");
+          "setlist sent: the set 4, 1, QUANT 2 BARS, SHOW CH 5, song 1's part CHORUS");
     frames(100);                                         /* (nothing writes it over later) */
     CHECK(memcmp(lnp_setobj_xip, &so2, sizeof so2) == 0, "setlist sent: stored as sent");
 
@@ -218,28 +215,15 @@ int main(void)
     CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: used 0x55, rc 2");
     memcpy(bank, bank2, sizeof bank); bank[0].np = 200;
     CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: np 200, rc 2");
-    memcpy(bank, bank2, sizeof bank); bank[0].plc[0].kind = 3;
+    memcpy(bank, bank2, sizeof bank); bank[0].snd[0].kind = 3;
     CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: a sound of kind 3, rc 2");
-    memcpy(bank, bank2, sizeof bank); bank[0].plc[0].kind |= 0x10u;
-    CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: a place's kind with a spare bit, rc 2");
-    memcpy(bank, bank2, sizeof bank); bank[0].plc[LNP_SND].kind = LNP_SND_DRUM;
-    CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: drums in place 8, rc 2");
-    /* (an engine there is not: taken as PHYS since 2.0, below: REZO) */
-    memcpy(bank, bank2, sizeof bank); bank[0].plc[0].kind = LNP_SND_PART, bank[0].plc[0].engine = 0;
-    bank[0].plc[0].ulo = (uint8_t)(UP_SLOTS_ANY + 1u), bank[0].plc[0].uhi = (uint8_t)((UP_SLOTS_ANY + 1u) >> 8);
-    CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: a USER slot past any board's last, rc 2");
-    /* (2.0) one past this unit's, in another board's (the SMK's 714 on the FM-1): taken, played as a USER sound
-     * gone (tests/lnp_xplat_test.c) */
-    memcpy(bank, bank2, sizeof bank); bank[0].plc[0].level = 128;
-    CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: level 128, rc 2");
-    memcpy(bank, bank2, sizeof bank); bank[0].plc[0].pan = 64;
-    CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: pan 64, rc 2");
-    memcpy(bank, bank2, sizeof bank); bank[0].drum = 3, bank[0].plc[3].kind = LNP_SND_PART;
-    CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: the drums' record on a synth place, rc 2");
     memcpy(bank, bank2, sizeof bank); bank[0].name[2] = 7;
     CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: a name with a control byte, rc 2");
-    memcpy(bank, bank2, sizeof bank); bank[0].pref[0] = LNP_NPAT + 1u;
-    CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: a pattern past the bank's, rc 2");
+    memcpy(bank, bank2, sizeof bank); bank[0].plen[0] = 2; bank[0].pat[0][1] = 0xC0u;
+    CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: a PAT rest of 0 steps, rc 2");
+    memcpy(bank, bank2, sizeof bank); bank[0].plen[0] = 3; bank[0].pat[0][0] = 0xBFu; bank[0].pat[0][1] = 0xFFu;
+    bank[0].pat[0][2] = 0xBFu;
+    CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: a PAT of 189 steps (over 128), rc 2");
     CHECK(fl_erases + fl_progs == w && memcmp(lnp_setobj_xip, &so2, sizeof so2) == 0 &&
               memcmp(lnp_bank_xip[0], bank2, sizeof bank2) == 0,
           "refused: nothing written");
@@ -264,11 +248,11 @@ int main(void)
               "setlist as before: the factory's faders");
         w = fl_erases + fl_progs;
     }
-    memcpy(bank, bank2, sizeof bank);                    /* (1.4.1: the arpeggiator on PAT, a song's own) */
-    bank[0].plc[0].kind = LNP_SND_PART, bank[0].arp[0][0] = LNP_AM_PAT, bank[0].arp[0][7] = 2;
+    memcpy(bank, bank2, sizeof bank); bank[0].plen[0] = 3;   /* (as REC makes them: a note, a tie, a rest; Web Developer) */
+    bank[0].pat[0][0] = 60u, bank[0].pat[0][1] = 0x82u, bank[0].pat[0][2] = 0xC3u;
     w = bk_put(41, (const uint8_t *)bank, sizeof bank);
-    CHECK(w == 0 && lnp_bank_xip[0][0].arp[0][7] == 2 && LNP_SP(&lnp_song(0)->snd[0], P_AORDER) == 2 &&
-              LNP_SP(&lnp_song(0)->snd[0], P_AMODE) == LNP_AM_PAT, "bank: MODE PAT's arpeggiator, taken");
+    CHECK(w == 0 && lnp_bank_xip[0][0].pat[0][1] == 0x82u,
+          "bank: a PAT with a tie and a rest, taken");
     CHECK(bk_put(41, (const uint8_t *)bank2, sizeof bank2) == 0, "bank: back as it was");
     w = fl_erases + fl_progs;
     /* a value out of range is taken, clamped when loaded */
@@ -276,31 +260,21 @@ int main(void)
     CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 0 && song.g[G_BPM] == GP[G_BPM].max,
           "bank: BPM 9999 taken, loaded at the most (%d)", song.g[G_BPM]);
     CHECK(!lnp_unsaved(), "bank: BPM 9999 sent and loaded: nothing unsaved (QA D1)");
-    up_hi = 0;                                           /* (1.4.1, Auditor M1: the songs' conversion not done) */
-    CHECK(bk_put(41, (const uint8_t *)bank2, sizeof bank2) == 4, "songs not converted: bank 1 rc 4");
-    {
-        static up_bank_t eb;
-        eb.magic = UP_BANK3_MAGIC;
-        CHECK(bk_put(LNP_BK_UB0 + UP_NBANK3, (const uint8_t *)&eb, sizeof eb) == 4 &&
-                  bk_put(LNP_BK_UB0 + UP_NBANK3 - 1u, (const uint8_t *)&eb, sizeof eb) == 0,
-              "songs not converted: USER bank %u rc 4, %u taken", (unsigned)UP_NBANK3 + 1u, (unsigned)UP_NBANK3);
-    }
-    up_hi = 1;
     /* playing: rc 3 */
     song.playing = 1;
     CHECK(bk_put(41, (const uint8_t *)bank2, sizeof bank2) == 3, "playing: rc 3");
     song.playing = 0;
-    /* an id that is not ours, a begin for 70: refused (52.. are USER's banks since 1.0) */
+    /* an id that is not ours, a begin for 52: refused */
     {
         uint8_t a[12];
-        a[0] = 0; a[1] = 70; w35(a + 2, 16); w35(a + 7, 0);
+        a[0] = 0; a[1] = 52; w35(a + 2, 16); w35(a + 7, 0);
         ed(ED_BK_PUT, a, 12);
-        CHECK(rx_n >= 9 && rx_last[7] == 5u, "PUT begin 70: rc 5 (no such object)");
+        CHECK(rx_n >= 9 && rx_last[7] == 5u, "PUT begin 52: rc 5 (no such object)");
     }
     crc = st_crc32(lnp_bank_xip[0], sizeof bank);
-    CHECK(bk_list() == 21 + (int)UP_NBANK && list_crc[41] == crc && list_crc[40] == st_crc32(lnp_setobj_xip, sizeof so), "LIST again");
-    for (i = 0; i < LNP_BANKS - 1u; i++)
-        CHECK(list_len[42 + i] == sizeof bank, "LIST: bank %u", (unsigned)(i + 2));
+    CHECK(bk_list() == 26 && list_crc[41] == crc && list_crc[40] == st_crc32(lnp_setobj_xip, sizeof so), "LIST again");
+    for (i = 0; i < 8u; i++)
+        CHECK(list_len[42 + i] == (i == 0u ? sizeof bank : 0u), "LIST: bank %u", (unsigned)(i + 2));
 
     /* (Auditor B2) the staging buffer is the unit's too: the header's unsaved check between the blocks leaves the
      * object alone; a save on the unit cuts the transfer off (rc 5: sent again), never a CRC gone wrong */
@@ -376,41 +350,6 @@ int main(void)
         lnp_show = 0;
     }
     CHECK(fl_erases + fl_progs == w, "B0, B1: nothing written");
-    {   /* (2.0, Port M7) a sample's CRC counted as its writes come: in order, out of order (counted at END), a bad one */
-        static uint8_t d[600], a[700], hdr[sizeof(smp_user_hdr_t)];
-        smp_user_hdr_t *h = (smp_user_hdr_t *)hdr;
-        static const uint32_t ord[3][3] = {{0, 1, 2}, {1, 0, 2}, {0, 1, 2}};
-        uint32_t r, j, i, n, k = 0, rcs[3];
-        for (i = 0; i < sizeof d; i++)
-            d[i] = (uint8_t)(i * 37u + 11u);
-        memset(hdr, 0, sizeof hdr);
-        h->magic = SMP_USER_MAGIC, h->version = 1, h->nz = 1, h->data_len = sizeof d;
-        memcpy(h->name, "CRC", 3);
-        h->zone[0].n = 2u * sizeof d, h->zone[0].le = 2u * sizeof d - 1u, h->zone[0].rate = 1u << 16;
-        h->zone[0].root16 = 960, h->zone[0].hi = 127;
-        for (r = 0; r < 3u; r++) {
-            a[0] = (uint8_t)k;
-            ed(ED_SMP_ERASE, a, 1);
-            ed(ED_SMP_BEGIN, a, 1);
-            for (j = 0; j < 3u; j++) {
-                uint32_t c = ord[r][j], o = SMP_USER_DATA + c * 256u, l = sizeof d - c * 256u > 256u ? 256u : sizeof d - c * 256u;
-                n = 0;
-                a[n++] = (uint8_t)k, a[n++] = o & 127u, a[n++] = (o >> 7) & 127u, a[n++] = (o >> 14) & 127u;
-                n += pack7(a + n, d + c * 256u, l);
-                ed(ED_SMP_WRITE, a, n);
-            }
-            h->crc = st_crc32(d, sizeof d) ^ (r == 2u ? 1u : 0u);
-            n = 0;
-            a[n++] = (uint8_t)k;
-            n += pack7(a + n, hdr, sizeof hdr);
-            ed(ED_SMP_END, a, n);
-            rcs[r] = rx_n >= 8 ? rx_last[6] : 99u;
-        }
-        CHECK(rcs[0] == 0u && rcs[1] == 0u && rcs[2] == 3u,
-              "M7: SMP_END rc 0 in order, 0 out of order, 3 with a bad CRC (%u %u %u)", rcs[0], rcs[1], rcs[2]);
-        a[0] = (uint8_t)k;
-        ed(ED_SMP_ERASE, a, 1);
-    }
 
     /* (QA D2) a song made in the editor: its sounds empty, its part on sounds 1 and 2 (as the web editor sends a new
      * song). Loaded, its tracks keep the sounds they had and are those sounds: nothing unsaved; a change marked, and
@@ -422,8 +361,8 @@ int main(void)
         memset(bank[2].name, 0, sizeof bank[2].name);
         memcpy(bank[2].name, "NEW", 3);
         for (i = 0; i < LNP_SND; i++)
-            if ((bank[2].plc[i].kind & LNP_PL_KIND) == LNP_SND_PART)
-                memset(&bank[2].plc[i], 0, sizeof bank[2].plc[i]);
+            if (bank[2].snd[i].kind == LNP_SND_PART)
+                memset(&bank[2].snd[i], 0, sizeof bank[2].snd[i]);
         memcpy(&so, lnp_setobj_xip, sizeof so);
         so.scn[2][0] = so.scn[0][0];
         so.scn[2][0].snd[0] = 0, so.scn[2][0].snd[1] = 1, so.scn[2][0].snd[2] = LNP_NONE;
@@ -447,9 +386,9 @@ int main(void)
         trk[0].p[P_LEVEL] = (int16_t)(lv > 60 ? 40 : 90);
         ui_400ms();
         CHECK(lnp_unsaved(), "D2: T1's level changed: unsaved");
-        CHECK(lnp_put(2, 1) == 0 && lnp_bank_xip[0][2].plc[0].kind == LNP_SND_PART &&
-                  lnp_bank_xip[0][2].plc[0].level == trk[0].p[P_LEVEL] && lnp_bank_xip[0][2].plc[1].kind == LNP_SND_PART &&
-                  lnp_bank_xip[0][2].plc[2].kind == LNP_SND_EMPTY,
+        CHECK(lnp_put(2, 1) == 0 && lnp_bank_xip[0][2].snd[0].kind == LNP_SND_PART &&
+                  lnp_bank_xip[0][2].snd[0].p[P_LEVEL] == trk[0].p[P_LEVEL] && lnp_bank_xip[0][2].snd[1].kind == LNP_SND_PART &&
+                  lnp_bank_xip[0][2].snd[2].kind == LNP_SND_EMPTY,
               "D2: saved: sounds 1 and 2 are T1's and T2's, 3 still empty");
         ui_400ms();
         CHECK(!lnp_unsaved(), "D2: saved: nothing unsaved");
@@ -480,68 +419,6 @@ int main(void)
                   v[LNP_ST_FLASH_MAX_MS] == 0u && voice_kills == 0u && lnp_show == 1u,
               "STATS_CLR: the counts of trouble at 0, nothing else changed");
         CHECK(fl_erases + fl_progs == w, "STATS: nothing written");
-        {   /* (1.4.3) the main loop's turns: two in the same ms, then one of 1.5 s (DevOps on the Elite: -1 counted) */
-            uint32_t s0 = lnp_loop_slow;
-            lnp_loop_max = 0;
-            lnp_poll(), lnp_poll();
-            CHECK(lnp_loop_max < 100u && lnp_loop_slow == s0, "STATS: two turns in the same ms, no gap (%u, %u)",
-                  (unsigned)lnp_loop_max, (unsigned)(lnp_loop_slow - s0));
-            fm1_ms += 1500u;
-            lnp_poll();
-            CHECK(lnp_loop_max == 1500u && lnp_loop_slow == s0 + 1u && lnp_loop_slow_at == fm1_ms,
-                  "STATS: a turn of 1.5 s, counted once (%u)", (unsigned)lnp_loop_max);
-        }
-        {   /* (1.4.3) three requests before the main loop takes the first: two wait in order, the third lost and
-             * counted (DevOps: INFO unanswered now and then on the SMK) */
-            static const uint8_t F[] = {0xF0, ED_HDR0, ED_HDR1, ED_HDR2, LNP_ED_STATS, 0xF7, 0};
-            uint32_t in0 = lnp_sx_in, lost0 = lnp_sx_lost, out0 = lnp_sx_out, k, j;
-            for (k = 0; k < 3u; k++)
-                for (j = 0; j < 6u; j += 3u)
-                    midi_in_event(4u | (j ? 3u : 0u) | (uint32_t)F[j] << 8 | (uint32_t)F[j + 1] << 16 |
-                                  (uint32_t)F[j + 2] << 24);
-            ed_service();
-            rx_take();
-            ed_service();
-            rx_take();
-            CHECK(lnp_sx_in == in0 + 2u && lnp_sx_lost == lost0 + 1u && lnp_sx_out == out0 + 2u && sx_fw == sx_fr,
-                  "STATS: three requests at once, two answered, the third lost and counted (in %u lost %u out %u)",
-                  (unsigned)(lnp_sx_in - in0), (unsigned)(lnp_sx_lost - lost0), (unsigned)(lnp_sx_out - out0));
-            /* (1.4.3) the main loop calls ota_service only when ed_service says it left a frame that is not the
-             * editor's: a request completing after ed_service looked is its own next turn's, never ota_take's (which
-             * decoded it as not M-UPGRADE's and dropped it: ~1 in 2,000 unanswered at 20/s on the Elite) */
-            CHECK(ed_service() == 0, "ed_service: nothing waiting -> 0 (ota_service not called)");
-            for (j = 0; j < 6u; j += 3u)
-                midi_in_event(4u | (j ? 3u : 0u) | (uint32_t)F[j] << 8 | (uint32_t)F[j + 1] << 16 |
-                              (uint32_t)F[j + 2] << 24);
-            out0 = lnp_sx_out;
-            k = (uint32_t)ed_service();
-            rx_take();
-            CHECK(k == 0 && lnp_sx_out == out0 + 1u && sx_fw == sx_fr, "ed_service: its own request -> answered, 0");
-            midi_in_event(4u | 0xF0u << 8 | 0x01u << 16 | 0x02u << 24);       /* a frame that is someone else's */
-            midi_in_event(5u | 0xF7u << 8);
-            k = (uint32_t)ed_service();
-            CHECK(k == 1 && sx_fw != sx_fr, "ed_service: another's frame -> left for ota_service, 1");
-            ota_frame_done();
-        }
-        {   /* (1.4.5, DevOps on the Pro: REAPER echoing the port) our own reply coming back is not answered: no ping-pong */
-            static const uint8_t PING[] = {ED_HDR0, ED_HDR1, ED_HDR2, ED_PING};
-            static const uint8_t BAD[] = {ED_HDR0, ED_HDR1, ED_HDR2, ED_BK_GET, 0, 1, 1, 1, 1, 1, 1, 0, 0};
-            uint8_t e[64];
-            uint32_t m, q;
-            for (q = 0; q < 2u; q++) {
-                ed_inject(q ? BAD : PING, q ? sizeof BAD : sizeof PING);
-                CHECK(rx_n > 6u && rx_last[4] == (q ? ED_BK_GET : ED_PING), "echo %u: the request answered (%u B)", q,
-                      (unsigned)rx_n);
-                m = rx_n - 2u;
-                memcpy(e, rx_last + 1, m);
-                ed_inject(e, m);
-                CHECK(rx_n == 0u, "echo %u: the reply coming back: not answered (%u B)", q, (unsigned)rx_n);
-                fm1_ms += 300u;
-                ed_inject(e, m);
-                CHECK(rx_n > 0u, "echo %u: the same frame 300 ms later: a request again, answered", q);
-                fm1_ms += 300u;
-            }
-        }
         {   /* a flash part fm1_flash_id.h does not know (DevOps P2): said at power-on and on a save of the set */
             uint8_t ok0 = flash_ok, sh = lnp_show;
             flash_ok = 0, lnp_show = 0;
@@ -581,191 +458,7 @@ int main(void)
         lnp_show = 0;
         CHECK(bk_put(50, (const uint8_t *)f0, sizeof f0) == 0u && !memcmp(fav, f0, sizeof f0), "PUT 50: back as they were");
     }
-    {                                                    /* (1.4.1) 96: GLO > SETUP NAMES (lnp_names.h, 4 B) */
-        uint8_t n1[4] = {LNX_MK, 1, 0, 0}, got[4], bad[4] = {0x31, 0, 0, 0};
-        uint8_t b0 = lnp_banks;
-        CHECK(bk_list() && list_has[96] && list_len[96] == 4u && !list_has[49], "LIST: 96, NAMES, 4 B (49: none)");
-        CHECK(bk_put(96, n1, 4) == 0u && lnp_banks == 1u && !fav_dirty, "PUT 96: BANKS, taken and written");
-        {
-            side_rec_t r;
-            CHECK(st_side_load(OBJ_SETTINGS, &r, sizeof r) == 0 && r.lnx[0] == LNX_MK && r.lnx[1] == 1u,
-                  "NAMES in the settings' side record (power-on)");
-        }
-        CHECK(bk_list() && bk_get(96, got, 4) == 4u && !memcmp(got, n1, 4), "GET 96: the same");
-        CHECK(bk_put(96, bad, 4) == 2u && lnp_banks == 1u, "PUT 96, not NAMES (an old song bank's bytes): rc 2");
-        CHECK(bk_put(96, n1, 3) == 2u, "PUT 96, 3 B: rc 2");
-        n1[1] = 2;
-        CHECK(bk_put(96, n1, 4) == 2u && lnp_banks == 1u, "PUT 96, NAMES 2: rc 2");
-        n1[1] = b0;
-        CHECK(bk_put(96, n1, 4) == 0u && lnp_banks == b0, "PUT 96: back as it was");
-    }
-    {                                                    /* (2.0) 97: GLO > VELO (lnp_vel.h vel_put2, 3 x VEL_NE + 3 B) */
-        static uint8_t v0[VEL2_LEN], v1[VEL2_LEN], got[VEL2_LEN];
-        uint32_t L = 3u * VEL_NE + 3u, e, n_old;
-        CHECK(bk_list() && list_has[97] && list_len[97] == L, "LIST: 97, VELO, %u B", (unsigned)L);
-        CHECK(bk_get(97, v0, L) == L && v0[0] == VEL2_MK && v0[1] == VEL_NE, "GET 97: this unit's curves");
-        memcpy(v1, v0, L);
-        v1[2u + 3u * 4u] = VC_SOFT, v1[3u + 3u * 4u] = 20u, v1[4u + 3u * 4u] = 110u;   /* engine 4 */
-        v1[2u + 3u * VEL_DRUMS] = VC_FIXED, v1[3u + 3u * VEL_DRUMS] = 90u;              /* the drums */
-        v1[L - 1u] = vel_sum(v1, L - 1u);
-        CHECK(bk_put(97, v1, L) == 0u && !fav_dirty && vel_c[4] == VC_SOFT && vel_lo[4] == 20u && vel_hi[4] == 110u &&
-                  vel_c[VEL_DRUMS] == VC_FIXED && vel_map_e(VEL_DRUMS, 5u) == 90u && vel_map_e(4u, 127u) == 110u,
-              "PUT 97: taken at once (the next note plays it) and written");
-        {
-            side_rec_t r;                                /* (as at power-on) */
-            CHECK(st_side_load(OBJ_SETTINGS, &r, sizeof r) == 0 && !memcmp(r.vel2, v1, L),
-                  "VELO in the settings' side record (power-on)");
-        }
-        CHECK(bk_list() && bk_get(97, got, L) == L && !memcmp(got, v1, L), "GET 97: the same");
-        memcpy(got, v1, L), got[L - 1u] ^= 1u;
-        CHECK(bk_put(97, got, L) == 2u && vel_c[4] == VC_SOFT, "PUT 97, a wrong sum: rc 2, nothing taken");
-        memcpy(got, v1, L), got[2u + 3u * 4u] = VC_N, got[L - 1u] = vel_sum(got, L - 1u);
-        CHECK(bk_put(97, got, L) == 2u && vel_c[4] == VC_SOFT, "PUT 97, a CURVE that is not: rc 2");
-        memcpy(got, v1, L), got[3u + 3u * 4u] = 0u, got[L - 1u] = vel_sum(got, L - 1u);
-        CHECK(bk_put(97, got, L) == 2u && vel_lo[4] == 20u, "PUT 97, MIN 0: rc 2");
-        CHECK(bk_put(97, v1, L - 3u) == 2u, "PUT 97, its count and its length not agreeing: rc 2");
-        n_old = VEL_NE - 2u;                             /* another unit's firmware with 2 engines less: its engines, */
-        got[0] = VEL2_MK, got[1] = (uint8_t)n_old;      /* its last curve the drums' */
-        for (e = 0; e < n_old; e++)
-            got[2u + 3u * e] = VC_HARD, got[3u + 3u * e] = 30u, got[4u + 3u * e] = 100u;
-        got[3u + 3u * (n_old - 1u)] = 7u;
-        got[2u + 3u * n_old] = vel_sum(got, 2u + 3u * n_old);
-        CHECK(bk_put(97, got, 3u * n_old + 3u) == 0u && vel_c[0] == VC_HARD && vel_lo[VEL_DRUMS] == 7u &&
-                  vel_c[NENGINES - 1u] == v1[2u + 3u * (NENGINES - 1u)],
-              "PUT 97 with fewer engines: theirs and the drums taken, the rest kept");
-        lnp_show = 1;
-        CHECK(bk_put(97, v0, L) == 6u, "PUT 97 in SHOW: rc 6");
-        lnp_show = 0;
-        e = bk_put(97, v0, L);
-        CHECK(e == 0u && bk_list() && bk_get(97, got, L) == L && !memcmp(got, v0, L), "PUT 97: back as they were (rc %u)",
-              (unsigned)e);
-    }
-    {                                                    /* (1.0) 52..: USER's banks (1.4: "UPB3", 42 records of 90 B) */
-        static up_bank_t ub, got;
-        uint32_t id = LNP_BK_UB0 + 1u;                   /* bank 1: U43..U84 */
-        CHECK(up_store(50, "BANK TEST") == 0 && up_used(50), "USER: U51 stored");
-        CHECK(bk_list() && list_has[id] && list_len[id] == sizeof ub && list_has[LNP_BK_UB0 + UP_NBANK - 1u] &&
-                  !list_has[LNP_BK_UB0 + UP_NBANK] && list_len[LNP_BK_UB0] == 0u,
-              "LIST: the USER banks, 1 stored (%u), 0 empty", (unsigned)list_len[id]);
-        CHECK(bk_get(id, (uint8_t *)&ub, sizeof ub) == sizeof ub && ub.r[8].used && !memcmp(ub.r[8].name, "BANK TEST", 9),
-              "GET: U51 is record 8 of bank 1");
-        memcpy(&got, &ub, sizeof got);
-        memcpy(got.r[9].name, "\x01" "BAD", 4), got.r[9].used = ub.r[8].used, got.r[9].ver = ub.r[8].ver;
-        CHECK(bk_put(id, (const uint8_t *)&got, sizeof got) == 2u && up_used(50) && !up_used(51), "PUT: a bad name, rc 2");
-        CHECK(bk_put(id, (const uint8_t *)&ub, sizeof ub - 1u) == 2u, "PUT: short, rc 2");
-        memset(&got, 0, sizeof got);
-        CHECK(bk_put(id, (const uint8_t *)&got, sizeof got) == 2u && up_used(50), "PUT: no UPB3 magic (1.0's layout), rc 2");
-        got.magic = UP_BANK3_MAGIC;
-        got.r[0] = ub.r[8];
-        TSEL->user = 51u;
-        CHECK(bk_put(id, (const uint8_t *)&got, sizeof got) == 0u && up_used(42) && !up_used(50) && TSEL->user == 0u,
-              "PUT: U43 taken, U51 gone (the track's tag too)");
-        CHECK(bk_put(id, (const uint8_t *)&ub, sizeof ub) == 0u && up_used(50) && !up_used(42), "PUT: back as read");
-    }
-    {   /* (1.1, Web Developer W-5) the editor keeps an edited song sound as a USER sound: the song's bank sent with the
-         * sound's user = slot + 1; the loaded song plays it, and a save keeps it */
-        static lnp_csong_t sb[LNP_PER_BANK];
-        uint32_t k = lnp_cur, b, n, t;
-        CHECK(k < LNP_SONGS, "W-5: a song loaded (%u)", k);
-        b = k / LNP_PER_BANK;
-        t = 0;
-        n = lnp_tsnd[t];
-        bk_list();
-        CHECK(n < LNP_SND && bk_get(LNP_BK_SET + 1u + b, (uint8_t *)sb, sizeof sb) == sizeof sb, "W-5: its bank read");
-        sb[k % LNP_PER_BANK].plc[n].ulo = 51u, sb[k % LNP_PER_BANK].plc[n].uhi = 0;   /* (U51, stored above) */
-        CHECK(bk_put(LNP_BK_SET + 1u + b, (const uint8_t *)sb, sizeof sb) == 0u, "W-5: PUT the bank");
-        CHECK(lnp_cur == k && trk[t].user == 51u && lnp_song(k)->snd[n].user == 51u,
-              "W-5: the song plays U51 (track user %u, stored %u)", trk[t].user, lnp_song(k)->snd[n].user);
-        CHECK(lnp_put(k, 1) != 2 && lnp_song(k)->snd[n].user == 51u, "W-5: saved again: still U51 (%u)",
-              lnp_song(k)->snd[n].user);
-        lnp_load_now(k);
-        CHECK(trk[t].user == 51u, "W-5: loaded again: U51 (%u)", trk[t].user);
-        {   /* the other order: the song first (its USER sound not there yet), then the USER bank */
-            static up_bank_t ub1, none;
-            uint32_t id = LNP_BK_UB0 + 1u;
-            bk_list();
-            CHECK(bk_get(id, (uint8_t *)&ub1, sizeof ub1) == sizeof ub1, "W-5: USER bank 1 read");
-            memset(&none, 0, sizeof none);
-            none.magic = UP_BANK3_MAGIC;
-            CHECK(bk_put(id, (const uint8_t *)&none, sizeof none) == 0u && !up_used(50) && trk[t].user == 0u,
-                  "W-5: U51 gone, the track plays its engine's INIT (1.4.1)");
-            CHECK(bk_put(id, (const uint8_t *)&ub1, sizeof ub1) == 0u && up_used(50) && trk[t].user == 51u,
-                  "W-5: U51 sent after the song: the song plays it (%u)", trk[t].user);
-        }
-    }
 
-    {   /* (2.0, coordinator 2026-12-16) a backup from a unit with REZO (26; LNP_CUERPO 0 here): its sounds PHYS, said */
-        static up_bank_t ub, got;
-        static lnp_csong_t sb[LNP_PER_BANK], sv[LNP_PER_BANK];
-        uint32_t id = LNP_BK_UB0 + 1u, k, i, sid = 0, si = 0, found = 0;
-        bk_list();
-        CHECK(bk_get(id, (uint8_t *)&ub, sizeof ub) == sizeof ub && ub.r[8].used, "REZO: USER bank 1 read (U51)");
-        memcpy(&got, &ub, sizeof got);
-        got.r[8].engine = ENGI_CUERPO;
-        ui.msg[0] = 0;
-        CHECK(bk_put(id, (const uint8_t *)&got, sizeof got) == 0u && up_used(50) && up_crec(50)->engine == ENGI_PHYS &&
-                  !memcmp(up_crec(50)->name, "BANK TEST", 9),
-              "REZO: a USER sound of REZO taken as PHYS, its name kept (engine %u)", up_crec(50)->engine);
-        CHECK(!strcmp(ui.msg, "REZO -> PHYS: 1"), "REZO: said (%s)", ui.msg);
-        CHECK(bk_put(id, (const uint8_t *)&ub, sizeof ub) == 0u && up_crec(50)->engine == ub.r[8].engine, "REZO: USER put back");
-        for (k = 0; k < LNP_BANKS && !found; k++) {
-            bk_list();
-            if (bk_get(LNP_BK_SET + 1u + k, (uint8_t *)sb, sizeof sb) != sizeof sb)
-                continue;
-            for (i = 0; i < LNP_PER_BANK * LNP_SNDS && !found; i++) {
-                const lnp_plc_t *q = &sb[i / LNP_SNDS].plc[i % LNP_SNDS];
-                if (sb[i / LNP_SNDS].used == LNP_USED && (q->kind & LNP_PL_KIND) == LNP_SND_PART && !q->ulo && !q->uhi)
-                    found = 1, sid = k, si = i;
-            }
-        }
-        CHECK(found, "REZO: a song with a factory sound");
-        memcpy(sv, sb, sizeof sv);
-        sb[si / LNP_SNDS].plc[si % LNP_SNDS].engine = ENGI_CUERPO, sb[si / LNP_SNDS].plc[si % LNP_SNDS].preset = 3;
-        sb[si / LNP_SNDS].plc[(si + 1u) % LNP_SNDS].kind = LNP_SND_PART;   /* (two: counted) */
-        sb[si / LNP_SNDS].plc[(si + 1u) % LNP_SNDS].engine = 40, sb[si / LNP_SNDS].plc[(si + 1u) % LNP_SNDS].ulo = 0;
-        sb[si / LNP_SNDS].plc[(si + 1u) % LNP_SNDS].uhi = 0;
-        ui.msg[0] = 0;
-        CHECK(bk_put(LNP_BK_SET + 1u + sid, (const uint8_t *)sb, sizeof sb) == 0u, "REZO: a song bank with REZO taken (rc 0)");
-        bk_list();
-        CHECK(bk_get(LNP_BK_SET + 1u + sid, (uint8_t *)sb, sizeof sb) == sizeof sb &&
-                  sb[si / LNP_SNDS].plc[si % LNP_SNDS].engine == ENGI_PHYS &&
-                  sb[si / LNP_SNDS].plc[si % LNP_SNDS].preset == eng_init_pi(ENGI_PHYS) &&
-                  sb[si / LNP_SNDS].plc[(si + 1u) % LNP_SNDS].engine == ENGI_PHYS,
-              "REZO: its sound stored as PHYS's INIT, an engine 40 too");
-        CHECK(!strcmp(ui.msg, "NEW ENGINE -> PHYS: 2") || !strcmp(ui.msg, "REZO -> PHYS: 2"), "REZO: said, 2 (%s)", ui.msg);
-        CHECK(bk_put(LNP_BK_SET + 1u + sid, (const uint8_t *)sv, sizeof sv) == 0u, "REZO: the song bank put back");
-    }
-
-    {   /* (1.4, Web Developer) TRACK_PUT 101: track 0's sound (TRACK_DUMP) onto track 1 in one message; the drum track, a
-         * short frame, an engine there is not: rc 1; SHOW as TRACK_PARAM (RAM only) */
-        static uint8_t a1[3 + 2 * P_COUNT];
-        uint32_t i, ok = 1;
-        a1[0] = 0;
-        ed(ED_TRACK_DUMP, a1, 1);
-        CHECK(rx_last[4] == ED_TRACK_DUMP && rx_last[5] == 0, "TRACK_PUT: track 0 dumped");
-        memcpy(a1, rx_last + 5, 3 + 2 * P_COUNT);
-        a1[0] = 1;
-        trk[1].user = 7;
-        lnp_show = 1;
-        ed(101, a1, sizeof a1);
-        lnp_show = 0;
-        for (i = 0; i < P_COUNT; i++)
-            ok &= trk[1].p[i] == trk[0].p[i];
-        CHECK(rx_last[4] == 101 && rx_last[5] == 1 && rx_last[6] == 0 && ok && trk[1].eng_req == trk[0].eng_req &&
-                  trk[1].preset == trk[0].preset && trk[1].user == 0u, "TRACK_PUT: track 1 plays track 0's sound, in SHOW too");
-        a1[2] = 127;                                    /* (Auditor 1.4 M1) a preset the engine has not: 0 */
-        ed(101, a1, sizeof a1);
-        CHECK(rx_last[6] == 0 && ENGINES[a1[1]]->npresets < 127u && trk[1].preset == 0u, "TRACK_PUT: preset 127 -> 0 (%u)",
-              (unsigned)trk[1].preset);
-        ed(101, a1, sizeof a1 - 1u);
-        CHECK(rx_last[5] == 1 && rx_last[6] == 1, "TRACK_PUT: a short frame, rc 1");
-        a1[0] = TRK_DRUM;
-        ed(101, a1, sizeof a1);
-        CHECK(rx_last[5] == TRK_DRUM && rx_last[6] == 1, "TRACK_PUT: the drum track, rc 1");
-        a1[0] = 1, a1[1] = NENGINES;
-        ed(101, a1, sizeof a1);
-        CHECK(rx_last[6] == 1, "TRACK_PUT: an engine there is not, rc 1");
-    }
     {   /* STATE (lnp_state.c, web/app/STATE.txt v1): GET, WATCH and its pushes (a field changed, 33 ms apart), the
          * watch's end (10 s without a request), UNWATCH; a sub it does not know: rc 1 */
         uint8_t a1[1];

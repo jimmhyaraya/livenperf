@@ -31,23 +31,22 @@ function wav() {
   const syx = await p.evaluate(async () => { const { FM6 } = await import("./js/fm6.js"); return Array.from(FM6.bankSysex([FM6.factory(0), FM6.factory(2), FM6.factory(5)])); });
   fs.writeFileSync("/tmp/lnp-bank.syx", Buffer.from(syx));
   await p.locator("section.card", { hasText: "FM6 bank" }).locator("input[type=file]").setInputFiles("/tmp/lnp-bank.syx");
-  await p.waitForTimeout(1000);
-  await p.locator("#fx button", { hasText: "Replace the bank with these" }).click();
   await p.waitForTimeout(1500);
-  assert.match(await msg(), /32 FM6 voice|27 FM6 voice|USER sound\(s\) made that play them/, "bank written: " + await msg());
+  assert.match(await msg(), /32 FM6 patch|27 FM6 patch/, "bank written: " + await msg());
   assert.match(await p.locator("section.card", { hasText: "FM6 bank" }).textContent(), /TINE EP/);
   // a song's sound on SAMPLE playing USR2: Export takes the sample along
   await p.click('button[data-tab="set"]'); await p.waitForTimeout(500);
   await p.locator('#sounds button:has-text("Edit")').first().click(); await p.waitForTimeout(1500);
-  await p.locator(".sed select[aria-label=\"Engine\"]").selectOption({ label: "SAMPLE" }); await p.waitForTimeout(1500);
+  await p.locator(".sed label:has(> span:text-is(\"Engine\")) select").selectOption({ label: "SAMPLE" }); await p.waitForTimeout(1500);
   await p.locator(".sed label:has(> span:text-is(\"SET\")) select").selectOption({ label: "USR2" }); await p.waitForTimeout(800);
-  const [dl] = await Promise.all([p.waitForEvent("download"), (async () => { await p.locator(".sed .backbtn").click(); await p.waitForTimeout(1500); await p.locator('#sounds tbody tr button:has-text("Export")').first().click(); })()]);
+  const [dl] = await Promise.all([p.waitForEvent("download"), p.locator('#sounds tr.sel button:has-text("Export")').click()]);
   await dl.saveAs("/tmp/lnp-with-sample.lnpsound");
   const f = JSON.parse(fs.readFileSync("/tmp/lnp-with-sample.lnpsound", "utf8"));
   assert.equal(f.sounds[0].engine, "SAMPLE"); assert.equal(f.sounds[0].attach.length, 1); assert.equal(f.sounds[0].attach[0].from, "USR2");
   assert.match(await msg(), /With them: USR2/);
   // Done; erase USR2, then import the file into the song: the sample goes to USR3 (the prompt), the sound names USR3
-  answers.push("3");   // (the editor was closed with its own back button above: it is a view of its own now)
+  await p.locator('.sed button:has-text("Done")').click(); await p.waitForTimeout(800);
+  answers.push("3");
   await p.locator('#sounds input[type=file]').setInputFiles("/tmp/lnp-with-sample.lnpsound"); await p.waitForTimeout(2500);
   assert.match(await msg(), /placed in USR3/, await msg());
   // the new sound plays USR3 now (relinked): open it

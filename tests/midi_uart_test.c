@@ -51,8 +51,6 @@ static int test_usb_sysex(void)
     static uint8_t msg[700], got[700];
     uint32_t n, i;
     int bad = 0, enc_ok = 1, rt_ok = 1, cin_ok;
-    const uint8_t *fp;
-    uint32_t fn;
     usb.config = 1;
     for (n = 2; n <= 40u; n++) {                       /* every length mod 3, through the ring */
         msg[0] = 0xF0;
@@ -62,47 +60,34 @@ static int test_usb_sysex(void)
         if (ota_wire_send(msg, n) || drain(got, &cin_ok) != n || memcmp(got, msg, n) || !cin_ok || sx_busy)
             enc_ok = 0;
         feed(got, n);
-        if (n > 2u && (!ota_frame_get(&fp, &fn) || fn != n - 2u || memcmp(fp, msg + 1, n - 2u)))
+        if (n > 2u && (!sx_ready || sx_frame_len != n - 2u || memcmp(sx_frame, msg + 1, n - 2u)))
             rt_ok = 0;
-        if (n > 2u)
-            ota_frame_done();
+        ota_frame_done();
     }
     bad += check("usb: ota_wire_send packets (CIN 4.. then 5/6/7)", enc_ok);
     bad += check("usb: received frame == the bytes between F0 and F7", rt_ok);
 
     feed((const uint8_t *)"\xF0\x01\x02\xF7", 4);
     feed((const uint8_t *)"\xF0\x03\x04\x05\xF7", 5);
-    feed((const uint8_t *)"\xF0\x06\xF7", 3);
-    {   /* (LIVEnPERF 1.4.3) two frames wait, in order; a third while both wait is dropped */
-        int q = ota_frame_get(&fp, &fn) && fn == 2u && fp[0] == 1 && fp[1] == 2;
-        ota_frame_done();
-        q = q && ota_frame_get(&fp, &fn) && fn == 3u && fp[0] == 3 && fp[2] == 5;
-        ota_frame_done();
-        bad += check("usb: two frames queue in order, a third while both wait is dropped",
-                     q && !ota_frame_get(&fp, &fn));
-        feed((const uint8_t *)"\xF0\x07\xF7", 3);       /* a slot freed: the next one is taken */
-        q = ota_frame_get(&fp, &fn) && fn == 1u && fp[0] == 7;
-        feed((const uint8_t *)"\xF0\x08\xF7", 3);       /* ... and one more while that one is read */
-        ota_frame_done();
-        q = q && ota_frame_get(&fp, &fn) && fn == 1u && fp[0] == 8;
-        ota_frame_done();
-        bad += check("usb: a frame arriving while one is read is kept", q && !ota_frame_get(&fp, &fn));
-    }
+    bad += check("usb: a frame while one is pending is dropped",
+                 sx_ready && sx_frame_len == 2u && sx_frame[0] == 1 && sx_frame[1] == 2);
+    ota_frame_done();
     feed((const uint8_t *)"\xF0\x11\x12", 3);           /* cut off by the next F0 */
     feed((const uint8_t *)"\xF0\x21\xF7", 3);
     bad += check("usb: a truncated frame is replaced by the next one",
-                 ota_frame_get(&fp, &fn) && fn == 1u && fp[0] == 0x21 && (ota_frame_done(), !ota_frame_get(&fp, &fn)));
+                 sx_ready && sx_frame_len == 1u && sx_frame[0] == 0x21);
+    ota_frame_done();
     msg[0] = 0xF0;
     memset(msg + 1, 0x55, sizeof msg - 2u);
     msg[sizeof msg - 1u] = 0xF7;
     feed(msg, sizeof msg);
-    bad += check("usb: an oversized frame (698 B) is not taken", !ota_frame_get(&fp, &fn));
+    bad += check("usb: an oversized frame (698 B) is not taken", !sx_ready);
     feed((const uint8_t *)"\xF0\x22\x24\x35\x7D\xF7", 6);
-    bad += check("usb: soft key -> uboot_req, not a frame", usb.uboot_req && !ota_frame_get(&fp, &fn));
+    bad += check("usb: soft key -> uboot_req, not a frame", usb.uboot_req && !sx_ready);
     feed((const uint8_t *)"\xF0\x22\x24\x35\x7F\xF7", 6);
-    bad += check("usb: upgrade key -> ota_req, not a frame", usb.ota_req && !ota_frame_get(&fp, &fn));
+    bad += check("usb: upgrade key -> ota_req, not a frame", usb.ota_req && !sx_ready);
     feed((const uint8_t *)"\x22\x24\xF7", 3);           /* no F0: ignored */
-    bad += check("usb: bytes outside F0..F7 are ignored", !ota_frame_get(&fp, &fn));
+    bad += check("usb: bytes outside F0..F7 are ignored", !sx_ready);
 
     so_w = so_r + SXQ;                                  /* ring full ... */
     usb.config = 0;                                     /* ... and the host gone */

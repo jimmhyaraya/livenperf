@@ -4,8 +4,6 @@ Made by tools/gen_hiphop_pack.py: retuned, cut and processed ("dusty" chain) fro
   E.PIANO   Wurlitzer EP200 samples by Greg Sullivan (http://www.sullivang.net/),
             mapped by kinwie: https://github.com/sfzinstruments/GregSullivan.E-Pianos
             Licence: Creative Commons Attribution 3.0 (CC BY 3.0). Credit: Greg Sullivan.
-            Licence text: https://creativecommons.org/licenses/by/3.0/
-            Changes: retuned, cut and processed ("dusty" chain) by tools/gen_hiphop_pack.py.
   BASS      VSCO-2 Community Edition (Versilian Studios), Solo Contrabass pizzicato. CC0 1.0.
   HORNS     VSCO-2 Community Edition, Trumpet and Tenor Trombone staccato. CC0 1.0.
   STRINGS   VSCO-2 Community Edition, Violin and Viola sections spiccato. CC0 1.0.
