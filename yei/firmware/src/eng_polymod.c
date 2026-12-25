@@ -49,16 +49,7 @@
                                                 * every store's 127; the pads set it, yei_panels_five.c) */
 #include JE_SRC(je_pro_laws.h)             /* (the original's laws: one code with LIVEnPERF) */
 #define PRO_WFULL(p) ((p)[PM_LAW] == 3 && (p)[PRO_CUTP] != 127)   /* (the original's programs, from this build on) */
-/* (0.7.2) the same programs: B on the filter 1.8 octaves each way at its most, not 3.5 (measured on the rev. 2: Sawtooth
- * Arpeggiator's slow saw takes the filter from a note's 8th harmonic to its first and the note never goes silent;
- * Random Arpeggiator's pulse jumps it 1.9 octaves) */
-/* (0.7.3) .. With B at audio rate it is the other way, 5.7 octaves: Filter Modulation and Echo-Repeat against the rev. 2,
- * in third octaves, are 19 and 14 dB (rms) off with 1.8 octaves, 14 and 5 with 3.5, 3 and 4 with 5.7 (their highs come
- * from it). (0.7.5) In LO FREQ a low amount does less than in proportion: Flutes, POLY-MOD OSC B at 2.1 and B at 25 Hz,
- * leaves nothing beside a held E6 on the rev. 2 (sidebands under -70 dB; ours left -24 dB, a flutter; now -41). This factor
- * the square of the amount, over je_pro.c's own in proportion: the whole at 10, a twentieth at 2.1; between them not
- * measured, an estimate. (0.7.3's "a third at 2" came
- * from a 3.6 Hz sway that is not B's: B runs 25 Hz there) */
+/* the same programs: B on the filter (shared/engines/je_pro_laws.h) */
 #define PRO_BFILT(p) (!PRO_WFULL(p) ? 99 : ((p)[P_E1] & 3) == 3 ? je_pro_bfilt_lo((p)[PRO_PMB]) : JE_PRO_BFILT_AUDIO)
 /* (.. and B on A's pulse width: a triangle narrows it and never closes it; a saw closes it for most of its ramp, see
  * JE_PRO_BPW_SAW in shared/engines/je_pro_laws.h. 0.7.2 read "never silent" on a chord whose voices take turns) */
@@ -205,30 +196,30 @@ static const preset_t POLYMOD_PRESETS[] = {
 #define POLYMOD_LV(trim) P_LEVEL + 1, 104 + (trim)
 /* (Yei Edition) the rest of each preset, as LADDER_X (eng_ladder.c) */
 static const yei_px_t POLYMOD_X[NELEM(POLYMOD_PRESETS)] = {
-    {{POLYMOD_GL(30), POLYMOD_LV(-11)}},   /* SYNC SWEEP */
-    {{POLYMOD_LV(-22)}},   /* POLY BRASS */
-    {{POLYMOD_LV(-16)}},   /* BELL MOD */
-    {{POLYMOD_LV(-17)}},   /* WARM POLY */
-    {{POLYMOD_LV(-24)}},   /* INIT */
-    {{POLYMOD_LV(-25)}},   /* POLY PAD */
-    {{POLYMOD_LV(-26)}},   /* PWM STRING */
-    {{POLYMOD_LV(-20)}},   /* BELL PAD */
-    {{POLYMOD_LV(-18)}},   /* SYNC BRASS */
-    {{P_TRANS + 1, -24, POLYMOD_LV(-7)}},   /* GROWL BASS */
-    {{POLYMOD_LV(-15)}},   /* METAL KEYS */
-    {{POLYMOD_GL(38), POLYMOD_LV(-11)}},   /* SWEEP LEAD */
-    {{POLYMOD_LV(-22)}},   /* OCT BRASS */
-    {{POLYMOD_GL(35), POLYMOD_LV(-11)}},   /* SCREAM SYN */
-    {{POLYMOD_GL(30), POLYMOD_LV(-13)}},   /* 80S SYNC */
-    {{P_LD_PIT + 1, 1, P_LRATE + 1, 84, POLYMOD_LV(-27)}},   /* STRINGS 5 */
-    {{POLYMOD_LV(-18)}},   /* GLASS BELL */
-    {{P_ED_FX + 1, 40, POLYMOD_LV(-22)}},   /* CLAV 5 */
-    {{POLYMOD_LV(-17)}},   /* CHOIR PAD */
-    {{POLYMOD_LV(-15)}},   /* FIFTH STAB */
-    {{POLYMOD_LV(-20)}},   /* PLUCK 5 */
-    {{P_TRANS + 1, -24, POLYMOD_LV(-3)}},   /* WOW BASS */
-    {{P_TRANS + 1, -24, P_ED_FX + 1, 20, POLYMOD_LV(-10)}},   /* PULSE BASS */
-    {{POLYMOD_LV(-17)}},   /* WAH CHORD */
+    {{POLYMOD_GL(30), POLYMOD_LV(-12)}},   /* SYNC SWEEP */
+    {{POLYMOD_LV(-24)}},   /* POLY BRASS */
+    {{POLYMOD_LV(-18)}},   /* BELL MOD */
+    {{POLYMOD_LV(-18)}},   /* WARM POLY */
+    {{POLYMOD_LV(-25)}},   /* INIT */
+    {{POLYMOD_LV(-26)}},   /* POLY PAD */
+    {{POLYMOD_LV(-28)}},   /* PWM STRING */
+    {{POLYMOD_LV(-21)}},   /* BELL PAD */
+    {{POLYMOD_LV(-19)}},   /* SYNC BRASS */
+    {{P_TRANS + 1, -24, POLYMOD_LV(-9)}},   /* GROWL BASS */
+    {{POLYMOD_LV(-17)}},   /* METAL KEYS */
+    {{POLYMOD_GL(38), POLYMOD_LV(-12)}},   /* SWEEP LEAD */
+    {{POLYMOD_LV(-24)}},   /* OCT BRASS */
+    {{POLYMOD_GL(35), POLYMOD_LV(-12)}},   /* SCREAM SYN */
+    {{POLYMOD_GL(30), POLYMOD_LV(-15)}},   /* 80S SYNC */
+    {{P_LD_PIT + 1, 1, P_LRATE + 1, 84, POLYMOD_LV(-29)}},   /* STRINGS 5 */
+    {{POLYMOD_LV(-20)}},   /* GLASS BELL */
+    {{P_ED_FX + 1, 40, POLYMOD_LV(-27)}},   /* CLAV 5 */
+    {{POLYMOD_LV(-18)}},   /* CHOIR PAD */
+    {{POLYMOD_LV(-19)}},   /* FIFTH STAB */
+    {{POLYMOD_LV(-23)}},   /* PLUCK 5 */
+    {{P_TRANS + 1, -24, POLYMOD_LV(-5)}},   /* WOW BASS */
+    {{P_TRANS + 1, -24, P_ED_FX + 1, 20, POLYMOD_LV(-14)}},   /* PULSE BASS */
+    {{POLYMOD_LV(-18)}},   /* WAH CHORD */
 };
 /* (0.6.4) .. and its filter envelope, POLY MOD's (PM_FATK DEC SUS REL), and KEY TRACK (PM_TRK) */
 static const uint8_t POLYMOD_FE[NELEM(POLYMOD_PRESETS)][5] = {

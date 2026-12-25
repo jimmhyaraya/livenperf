@@ -199,6 +199,48 @@ static void pulse(void)
     CHK(fabs(fabs(e - 50) - 46) < 1, "POLY MOD 10, the envelope to the width: %.1f %%", e);
     CHK(fabs(20 * log10(pp / ps)) < 0.8, "the pulse's height against the saw's: %+.2f dB (0)", 20 * log10(pp / ps));
 }
+/* the signal clean, only the feedback bent (the Rev 3's chip): a sine through the filter, its level and what is not it */
+static double sine(int32_t amp, int32_t res, double *thd)
+{
+    int32_t st[5] = {0}, i, N = 44100, cut = 60 << 8;
+    pro_coef_t q;
+    double re = 0, im = 0, p = 0, a;
+    pro_coef(&q, cut, (uint32_t)res * 312682u / 1000u);
+    for (i = 0; i < 2 * N; i++) {
+        double w = 2 * M_PI * 100.0 * i / FS, y = pro_filter((int32_t)lrint(amp * sin(w)), st, &q);
+        if (i >= N)
+            re += y * cos(w), im += y * sin(w), p += y * y;
+    }
+    a = 2 * sqrt(re * re + im * im) / N;
+    *thd = 10 * log10((p / N - a * a / 2 + 1e-9) / (a * a / 2));
+    return 20 * log10(a / amp);
+}
+static void clean(void)
+{
+    double d0, d1, d2, g0 = sine(32768, 0, &d0), g1 = sine(1000, 90, &d1), g2 = sine(32768, 90, &d2);
+    CHK(d0 < -60 && fabs(g0) < 0.7, "the filter without resonance, two full waves loud: %+.1f dB, distortion %.0f dB (under -60)", g0, d0);
+    CHK(g2 - g1 > 0.5, "RES 7, 100 Hz under a 578 Hz cutoff: a loud sound keeps %.1f dB more of its body than a quiet one (over 0.5)", g2 - g1);
+}
+/* the volume's attack: the envelope chip's curve, half way in a third of the time, the top when the line got there */
+static void attack(void)
+{
+    int law;
+    for (law = 0; law < 2; law++) {
+        track_t *t = plain(law);
+        uint32_t half = 0, top = 0, n = 0, want = (1u << 24) / ENV_LIN[80];
+        t->p[P_ATK] = 80;
+        trk_note_on(t, 60, 127);
+        while (!top && n < 4 * want) {
+            render(t, 0, CTL), n++;
+            if (!half && vo(t)->env >= 1 << 23)
+                half = n;
+            if (vo(t)->env >= 1 << 24)
+                top = n;
+        }
+        CHK(abs((int)top - (int)want) <= (int)want / 50 + 2 && fabs(half / (double)top - (law ? 0.33 : 0.5)) < 0.03,
+            "%s: ATTACK reaches the top in %u ticks (%u), half way at %.2f", law ? "attack" : "a sound of before 0.6.4", top, want, half / (double)top);
+    }
+}
 static void volume(void)
 {
     int law;
@@ -469,6 +511,8 @@ int main(void)
     track();
     polym();
     pulse();
+    clean();
+    attack();
     volume();
     sync_();
     fenv();
