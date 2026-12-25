@@ -23,7 +23,11 @@ static res_t render(uint32_t e, uint32_t pi, int32_t vint, int32_t share)   /* s
     host_preset(&trk[0], e, pi);
     trk[0].p[P_AMODE] = 0;
     trk[0].p[P_VINT] = (int16_t)vint;
+#ifdef LNP_VSPLIT                                       /* (a tree without the voices' split has one way) */
     cpu1_voices = share;
+#else
+    (void)share;
+#endif
     for (b = 0; b < 1000u; b++) {
         int32_t o[2 * CTL];
         for (i = 0; i < 6u; i++) {
@@ -40,7 +44,9 @@ static res_t render(uint32_t e, uint32_t pi, int32_t vint, int32_t share)   /* s
         }
     }
     r.rms = sqrt(r.rms / (2000.0 * CTL));
+#ifdef LNP_VSPLIT
     r.lent = vsp.voices;
+#endif
     return r;
 }
 static res_t child(uint32_t e, uint32_t pi, int32_t vint, int32_t share)
