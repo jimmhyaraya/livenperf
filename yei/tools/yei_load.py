@@ -26,6 +26,8 @@ A two-core build also answers for its second core: c1_on (1: it answers), c1_why
 was late, 3 not started again until power-off), c1_peak_us (its longest block), c1_wait_us (the first core's longest wait
 for it), c1_blocks (blocks shared since the counters' zero, the low 14 bits: 16384 blocks are 11.9 s), c1_lost (times its
 voices were given up since power-on). c1v: the setting asked for (empty: none asked). With one core they are empty.
+no_reply: requests the keyboard did not answer within 2 s in this case and were sent again (up to twice; then it stops).
+Any above 0 is worth a look: a message lost, or a keyboard too busy to answer.
 
 Do not touch the keyboard while it runs: a knob or a pad changes the sound being measured.
 """
@@ -42,7 +44,7 @@ SYNTHS = [("J-106", 0, 256), ("J-MINI", 256, 64), ("J-PRO", 320, 64), ("J-FISA",
           ("J-DX7", 960, 64)]
 CHORD = [48, 55, 60, 64, 67, 72, 76, 79]            # the notes of a case, in this order (C3 G3 C4 E4 G4 C5 E5 G5)
 C1 = ["c1_on", "c1_why", "c1_peak_us", "c1_wait_us", "c1_blocks", "c1_lost"]    # (a two-core build's)
-FIELDS = ["synth", "preset", "notes", "rep", "cpu", "peak", "peak_us", "late", "shed", "given_up", "c1v"] + C1
+FIELDS = ["synth", "preset", "notes", "rep", "cpu", "peak", "peak_us", "late", "shed", "given_up", "c1v"] + C1 + ["no_reply"]
 C1V_AUTO = 127                                      # the second core's own share (YEI_LOADSTAT's second byte)
 
 
@@ -77,9 +79,20 @@ class Unit:
             sys.exit("no MIDI port for the keyboard (see --list, give --port)")
         self.i = mido.open_input(pick(ins))
         self.o = mido.open_output(pick(outs))
+        self.lost = 0                                # requests without a reply, since case() last looked
 
-    def ask(self, cmd, args=(), wait=2.0):
-        """one request, its reply's bytes after the command (None: no reply)"""
+    def ask(self, cmd, args=(), wait=2.0, tries=3):
+        """one request, its reply's bytes after the command; without one, sent again (None: no reply at all). Every
+        request here may be sent twice: a sound loaded again, counters read or set to zero again"""
+        for k in range(tries):
+            r = self.ask1(cmd, args, wait)
+            if r is not None:
+                return r
+            self.lost += 1
+            print("%s no reply to command %d %s (%d)" % (time.strftime("%H:%M:%S"), cmd, list(args), k + 1), file=sys.stderr, flush=True)
+        return None
+
+    def ask1(self, cmd, args, wait):
         for _ in self.i.iter_pending():
             pass
         self.o.send(self.mido.Message("sysex", data=HDR + [cmd] + list(args)))
@@ -114,6 +127,7 @@ class Unit:
 
 
 def case(u, w, synth, p, n, rep, hold, c1v=None):
+    u.lost = 0
     if not u.load(p):
         return None
     time.sleep(0.4)                                  # (the sound's load, its voice, the screen)
@@ -123,7 +137,7 @@ def case(u, w, synth, p, n, rep, hold, c1v=None):
     s = u.stat(False)
     u.notes(n, False)
     time.sleep(1.2)                                  # (the release, before the next sound)
-    row = dict(synth=synth, preset=p, notes=n, rep=rep, c1v=c1v[0] if c1v else "", **s)
+    row = dict(synth=synth, preset=p, notes=n, rep=rep, c1v=c1v[0] if c1v else "", no_reply=u.lost, **s)
     w.writerow(row)
     return row
 
