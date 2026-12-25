@@ -48,6 +48,7 @@ static const icon_map_t ICON_MAP[] = {
     {"OUT", ICON_MIDI}, {"IN", ICON_MIDI}, {"CH1", ICON_MIDI}, {"CH2", ICON_MIDI}, {"CH3", ICON_MIDI}, {"CH4", ICON_MIDI},   /* (2.6:
                                                                  * GLO > MIDI, MIDI 2) */
     {"OTHER", ICON_MIDI}, {"BEND", ICON_TUNE},
+#if LNP_SEQ_UI                                           /* (LIVEnPERF 2.7: EDIT is the panel's rows, no icon on them) */
     /* engines (eng_*.c edit[] labels) */
     {"DTN", ICON_DETUNE}, {"NOIS", ICON_NOISE}, {"CUT", ICON_CUTOFF}, {"RES", ICON_RESO},
     {"DRV", ICON_DRIVE}, {"KTR", ICON_KEYTRACK}, {"ALG", ICON_ALGORITHM}, {"R2", ICON_RATIO},
@@ -64,6 +65,7 @@ static const icon_map_t ICON_MAP[] = {
     {"POS", ICON_PHASE}, {"DENS", ICON_GRAIN}, {"SPRD", ICON_NOISE},
     {"VOWL", ICON_VOICE}, {"VOWL2", ICON_VOICE}, {"TALK", ICON_SWEEP}, {"SHIFT", ICON_TRANSPOSE},
     {"BUZZ", ICON_PULSE}, {"BRTH", ICON_NOISE}, {"Q", ICON_RESO}, {"RAND", ICON_PROB},
+#endif
     /* fixed columns drawn by ui_draw.c (STEP page, preset browser, SYSTEM) */
     {"NOTE", ICON_PITCH}, {"PITCH", ICON_PITCH}, {"FORCE", ICON_ACCENT}, {"STEP", ICON_STEPS}, {"FLAG", ICON_ACCENT}, {"ACC", ICON_ACCENT}, {"SLD", ICON_SLIDE}, {"USB", ICON_MIDI},
     {"TRACK", ICON_MIX},                  /* TRACKS page (LEVEL, LEN, PAN: above) */
@@ -108,8 +110,10 @@ UI_SMALL static uint32_t param_icon(const param_desc_t *d, int32_t v)
         return ICON_SLICE;                    /* (LIVEnPERF 0.9: the SLICER's MODE, not the arp's) */
     if (d == &TP[P_ARATE] || d == &TP[P_SLRATE])
         return ICON_DIVISION;                 /* arp / SLICER RATE is a note division, not Hz */
+#if LNP_CHIP
     if (d->names == N_TRIO_MODE)
         return ICON_CUTOFF;                   /* TRIO's MODE is the filter type, not the arp mode */
+#endif
 #if FELUCCA_SLICE
     if (d->names == N_SLC_DIV)
         return ICON_SLICE;                    /* SLICE: DIV is the slicing, MODE the gate, REV the direction */
@@ -125,10 +129,15 @@ UI_SMALL static uint32_t param_icon(const param_desc_t *d, int32_t v)
 UI_SMALL static uint32_t engine_icon(const char *name)
 {
     static const icon_map_t M[] = {
-        {"ANALOG", ICON_WAVE}, {"DIGITAL", ICON_ALGORITHM}, {"PHASE", ICON_PHASE}, {"LOFI", ICON_BITS},
-        {"SAMPLE", ICON_SAMPLE}, {"VOICE", ICON_MOUTH}, {"TRIO", ICON_TRIO}, {"WHEEL", ICON_DRAWBAR},
+        {"ANALOG", ICON_WAVE}, {"DIGITAL", ICON_ALGORITHM}, {"J-CZ1", ICON_PHASE}, {"LOFI", ICON_BITS},
+        {"SAMPLE", ICON_SAMPLE}, {"VOICE", ICON_MOUTH}, {"TRIO", ICON_TRIO}, {"J-B3", ICON_DRAWBAR},
         {"SLICE", ICON_SLICE},
         {"GRAIN", ICON_GRAIN},
+        {"CHIP", ICON_BITS}, {"J-MINI", ICON_WAVE}, {"J-PRO", ICON_WAVE}, {"J-106", ICON_WAVE}, {"ACID", ICON_WAVE},   /* (LIVEnPERF 1.1) */
+        {"STRINGS", ICON_TRIO}, {"TINE", ICON_PHASE}, {"CLAV", ICON_PHASE}, {"OPS4", ICON_ALGORITHM},   /* (after 1.2.3) */
+        {"WAVE", ICON_WAVE}, {"SUPERSAW", ICON_WAVE},
+        {"LA", ICON_WAVE}, {"REED", ICON_TRIO}, {"J-C80", ICON_WAVE},   /* (after 1.3) */
+        {"J-FISA", ICON_DRAWBAR}, {"J-8", ICON_WAVE}, {"J-OBX", ICON_WAVE},   /* (2.6) */
         {"DRUM", ICON_DRUM},
     };
     uint32_t i;
