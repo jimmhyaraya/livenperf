@@ -1,0 +1,91 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# LIVEnPERF on VIBE: builds targets/vibe/livenperf with the VIBE FM SDK (pinned), runs its vibe-check and keeps the
+# .wasm / .zip as an artifact; a tag vibe-vX.Y publishes them as a GitHub Release (VIBE FM Lab: a release with a .wasm).
+# (2.0-A A6) release.yml calls it on release/v* and release-check: the artifact livenperf-vibe in that same run.
+# (Auditor 3 M7) The build runs downloaded code (pip, the SDK, its vibe-check): it reads the repository only, with no
+# token left in .git/config, and its Python packages are pinned with their hashes (.github/requirements-vibe.txt). Only
+# the release job writes, on a tag vibe-v*, and it runs nothing downloaded: gh with the build's artifact.
+name: vibe
+on:
+  push:
+    branches-ignore: ['release/v*', 'release-check']   # (2.0-A A6: there release.yml calls this file, one run)
+    paths: ['targets/vibe/**', 'tests/lnp_mt_test.c', 'tests/editor_host.c', 'assets/**', 'tools/gen_*.py', 'firmware/hal/**', 'tools/build_vibe.sh', 'web/emu/livenperf_web.c', 'targets/host/**', 'firmware/src/**', 'tests/hostsim.c', '.github/workflows/vibe.yml', '.github/requirements-vibe.txt']
+    tags: ['vibe-v*']
+  workflow_dispatch:
+  workflow_call:                 # (2.0-A A6) release.yml: the VIBE in the same run as the FM-1, Pro and Elite
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065   # v5.6.0
+        with: {python-version: '3.12'}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020   # v4.4.0
+        with: {node-version: '20'}
+      - name: SDK (pinned)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # (a 403 on an anonymous clone, 2026-12-16: the token reads public repos; tries 4 times, waiting 5 10 20 s)
+          for t in 5 10 20 0; do
+            a=; [ -n "$GH_TOKEN" ] && a="http.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+            git -c "${a:-core.quotepath=true}" clone -q https://github.com/Vibe-FM-SDK/vibe-fm-sdk /tmp/vibe-sdk && break
+            [ "$t" = 0 ] && exit 1; rm -rf /tmp/vibe-sdk; sleep "$t"
+          done
+          git -C /tmp/vibe-sdk checkout -q af3ca4e
+          pip install -q --only-binary :all: --require-hashes -r .github/requirements-vibe.txt
+          printf '#!/bin/sh\nexec python3 -m ziglang "$@"\n' > /tmp/zig && chmod +x /tmp/zig
+      - name: Generators (build/gen)
+        run: |
+          mkdir -p build/gen
+          for g in "font felucca_font" "icons felucca_icons" "tables felucca_tables" "samples felucca_samples" \
+                   "drumkits felucca_drumkits" "fm6_patches felucca_fm6" "logo sloop_logo"; do
+            set -- $g; python3 tools/gen_$1.py build/gen/$2.h
+          done
+      - name: Build
+        run: VIBE_SDK=/tmp/vibe-sdk ZIG=/tmp/zig sh tools/build_vibe.sh
+      - name: vibe-check
+        run: node /tmp/vibe-sdk/tools/vibe-check.mjs build/vibe/livenperf.wasm | tee check.txt && grep -q '^PASSED' check.txt
+      - name: Port tests (FOCUS, rings, lights; the SMK controller bridge; a MIDI burst)
+        run: |
+          node targets/vibe/tests/io_focus.mjs build/vibe/livenperf.wasm
+          VIBE_SDK=/tmp/vibe-sdk node targets/vibe/tests/ctlh_bridge.mjs build/vibe/livenperf.wasm
+          node targets/vibe/tests/midi_burst.mjs build/vibe/livenperf.wasm
+      - name: The core on two threads under ThreadSanitizer (lnp_mt.h, as the VIBE host and lnp-host run it)
+        run: |
+          for v in "" -DLNP_MT_SPIN; do   # Linux's mutex with priority inheritance, then the spin lock (the VIBE host)
+            gcc -O1 -g -fsanitize=thread -w $v -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o /tmp/lnp_mt tests/lnp_mt_test.c -lm -lpthread
+            TSAN_OPTIONS="halt_on_error=1 exitcode=66" /tmp/lnp_mt 5000
+          done
+          gcc -O1 -g -fsanitize=thread -w -DNOLOCK -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o /tmp/lnp_mt_nolock tests/lnp_mt_test.c -lm -lpthread
+          if TSAN_OPTIONS="halt_on_error=1 exitcode=66" /tmp/lnp_mt_nolock 5000 > /dev/null 2>&1; then echo "lnp_mt: without the lock TSan saw no race: the test is blind"; exit 1; fi
+          echo "lnp_mt: without the lock TSan sees the races, as it should"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4.6.2
+        with:
+          name: livenperf-vibe
+          path: build/vibe/livenperf.*
+      - name: Size
+        run: |
+          n=$(wc -c < build/vibe/livenperf.wasm)
+          echo "lnp_size_vibe: wasm $n B, zip $(wc -c < build/vibe/livenperf.zip) B"
+          printf '### VIBE\n\nlivenperf.wasm %s B, vibe-check: %s\n' "$n" "$(head -1 check.txt)" >> "$GITHUB_STEP_SUMMARY"
+  release:                       # a tag vibe-vX.Y: the build's .wasm / .zip as that tag's GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/vibe-v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093   # v4.3.0
+        with:
+          name: livenperf-vibe
+          path: build/vibe
+      - name: Release
+        env: {GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}'}
+        run: gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" build/vibe/livenperf.wasm build/vibe/livenperf.zip --prerelease --title "LIVEnPERF VIBE ${GITHUB_REF_NAME#vibe-v}" --notes "LIVEnPERF for the VIBE FM SDK (Playground, VIBE FM VST, VIBE Box). GPL-3.0-only. Based on SLOOP (isod89) and Felucca (Hugelton Instruments)."

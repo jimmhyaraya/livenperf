@@ -11,13 +11,13 @@ Sources:
   assets/samples-cc0/   CC0 samples (CREDITS.txt there): PIANO (a grand), BASS, VIBES, HORNS, STRGS, FLUTE,
                         SCRCH (tools/gen_builtin_hiphop.py makes them; FLUTE and the KIT:
                         tools/fetch_cc0.py), and the acoustic drum kit of the GM map (KIT)
-  gen_waves.py          Felucca's own drum sounds (the Hügelton Sample Pack): only SLICE's BREAK, or a
-                        GM kit role the CC0 kit lacks
+  (LIVEnPERF after 1.3, Jim 2026-12-13: nothing from the generator of the Hügelton Sample Pack, all rights reserved:
+  the GM kit and SLICE's BREAK are the CC0 KIT's alone; tests/cc0_only.sh checks it)
 One SAMPLE preset is written per set (SET_PRESETS: its name and sound), plus EXTRA_PRESETS.
 A file named ..._m<n>.wav has its root given (MIDI note n); else it comes from the note in the name.
 
-With FELUCCA_SLICE=1 the SLICE engine's built-in BREAK (eng_slice.c) is rendered here
-too: one bar of 16ths arranged from Felucca's own generated drums, stored after every set
+Unless FELUCCA_SLICE=0 (LIVEnPERF after 1.2.3: SLICE built by default) the SLICE engine's built-in BREAK (eng_slice.c) is rendered here
+too: one bar of 16ths arranged from the CC0 KIT's drums, stored after every set
 and not one of the SAMPLE sets. Its slice table (decoder states on a 128-point grid, the hits as AUTO
 slices) is written with it: SLC_BREAK_INIT.
 
@@ -27,7 +27,6 @@ import hashlib
 import math
 import os
 import re
-import subprocess
 import sys
 from pathlib import Path
 
@@ -36,7 +35,6 @@ import sampleio as sio  # noqa: E402
 from sampleio import detect_hz, hz_to_midi, ima_encode, key_split, onset, peak, read_any_wav, resample  # noqa: E402
 
 SRC = Path(__file__).resolve().parents[1]
-GENDIR = SRC / "build" / "genwav"
 CACHE = SRC / "build" / "gen_samples.cache"
 CC0 = SRC / "assets" / "samples-cc0"
 TR = 22050                                   # stored sample rate
@@ -51,19 +49,19 @@ MEASURED_TUNING = ()                         # sets recorded off A440 (measured 
 # the preset of each set: name, {SET (filled in), TUNE, BITS, LOOP (filled in), CUT, -, DRV, -}, env, mono,
 # sends (DIST, CHORUS, DELAY, REVERB), more (track parameter, value) pairs (preset_t.x)
 SET_PRESETS = {
-    "PIANO": ("GRAND PNO", [0, 0, 0, 0, 127, 0, 0, 0], (0, 110, 0, 58), 0, (0, 6, 8, 24), ()),
-    "BASS": ("UP BASS", [0, 0, 0, 0, 118, 0, 12, 0], (0, 127, 127, 26), 1, (0, 0, 0, 4), ()),
-    "VIBES": ("VIBES", [0, 0, 0, 0, 127, 0, 0, 0], (0, 127, 127, 72), 0, (0, 24, 22, 30), ("P_LD_AMP", 18, "P_LRATE", 86)),
-    "HORNS": ("HORN STAB", [0, 0, 0, 0, 120, 0, 20, 0], (0, 127, 127, 22), 0, (8, 0, 14, 18), ()),
-    "STRGS": ("STRING STB", [0, 0, 0, 0, 122, 0, 10, 0], (0, 127, 127, 26), 0, (0, 10, 12, 24), ()),
-    "FLUTE": ("LOFI FLUTE", [0, 0, 12, 0, 100, 0, 0, 0], (12, 80, 120, 60), 1, (0, 16, 26, 30), ("P_LD_PIT", 1, "P_LRATE", 89, "P_LFADE", 40)),
+    "PIANO": ("GRAND PNO", [0, 0, 0, 0, 127, 0, 0, 0], (0, 110, 0, 58), 0, (0, 6, 0, 5), ()),
+    "BASS": ("UP BASS", [0, 0, 0, 0, 118, 0, 12, 0], (0, 127, 127, 26), 1, (0, 0, 0, 0), ()),
+    "VIBES": ("VIBES", [0, 0, 0, 0, 127, 0, 0, 0], (0, 127, 127, 72), 0, (0, 24, 0, 5), ("P_LD_AMP", 18, "P_LRATE", 86)),
+    "HORNS": ("HORN STAB", [0, 0, 0, 0, 120, 0, 20, 0], (0, 127, 127, 22), 0, (8, 0, 0, 5), ()),
+    "STRGS": ("STRING STB", [0, 0, 0, 0, 122, 0, 10, 0], (0, 127, 127, 26), 0, (0, 10, 0, 5), ()),
+    "FLUTE": ("LOFI FLUTE", [0, 0, 12, 0, 100, 0, 0, 0], (12, 80, 120, 60), 1, (0, 16, 7, 5), ("P_LD_PIT", 1, "P_LRATE", 89, "P_LFADE", 40)),
     "SCRCH": ("SCRATCH", [0, 0, 0, 0, 127, 0, 8, 0], (0, 127, 127, 18), 0, (0, 0, 0, 0), ()),
-    "PERC": ("GM KIT", [0, 0, 0, 0, 127, 0, 0, 0], (0, 127, 127, 60), 0, (0, 0, 0, 6), ()),
+    "PERC": ("GM KIT", [0, 0, 0, 0, 127, 0, 0, 0], (0, 127, 127, 60), 0, (0, 0, 0, 0), ()),
 }
 # more presets on a set: (set, name, E[], env, mono, sends, more)
 EXTRA_PRESETS = [
-    ("PIANO", "DUSTY PNO", [0, 0, 34, 0, 96, 0, 24, 0], (0, 98, 0, 52), 0, (0, 8, 10, 22), ()),
-    ("PIANO", "LOFI KEYS", [0, 0, 45, 0, 78, 0, 30, 0], (0, 108, 0, 60), 0, (0, 30, 18, 34), ("P_LD_PIT", 1, "P_LRATE", 38)),
+    ("PIANO", "DUSTY PNO", [0, 0, 34, 0, 96, 0, 24, 0], (0, 98, 0, 52), 0, (0, 8, 0, 5), ()),
+    ("PIANO", "LOFI KEYS", [0, 0, 45, 0, 78, 0, 30, 0], (0, 108, 0, 60), 0, (0, 30, 0, 5), ("P_LD_PIT", 1, "P_LRATE", 38)),
     ("BASS", "DEEP BASS", [0, -12, 0, 0, 90, 0, 40, 0], (0, 127, 127, 30), 1, (0, 0, 0, 0), ()),
 ]
 
@@ -101,11 +99,12 @@ GM_FADE = {"crash": 0.16, "ride": 0.16}               # the cymbals fade out ove
 GM_GAIN = {"chh": -9, "ohh": -9, "crash": -8, "ride": -9, "shaker": -8, "tamb": -6, "conga": -4, "cowbell": -4,
            "claves": -4}
 
-# SLICE's BREAK: (step, GM role, gain) on a bar of 16ths; the open hat is choked by the next hat
+# SLICE's BREAK: (step, GM role, gain) on a bar of 16ths; the hats are choked by the next hat. (after 1.3, Jim
+# 2026-12-13: the CC0 KIT's drums; step 9's ghost snare gets a sidestick, so AUTO hears it: tests/slice_test.c)
 BREAK_BPM, BREAK_STEPS = 120, 16
 BREAK_HITS = [(0, "kick", 1.0), (0, "chh", 0.55), (2, "kick", 0.7), (2, "chh", 0.4), (4, "snare", 1.0),
               (4, "chh", 0.45), (6, "chh", 0.4), (7, "kick", 0.8), (8, "chh", 0.55), (9, "snare", 0.3),
-              (10, "kick", 0.9), (10, "ohh", 0.4), (12, "snare", 1.0), (12, "chh", 0.45), (14, "chh", 0.4),
+              (9, "rim", 0.35), (10, "kick", 0.9), (10, "ohh", 0.4), (12, "snare", 1.0), (12, "chh", 0.45), (14, "chh", 0.4),
               (14, "snare", 0.35)]
 SLC_GRID, SLC_AUTO = 128, 32                 # eng_slice.c slc_src_t
 
@@ -220,17 +219,14 @@ def gm_role(name):
     return next((r for w, r in GM_ROLE_WORDS if w in n), None)
 
 
-def gm_kit_sources(have_cc0):
-    """role -> wav path: the CC0 acoustic kit (assets/samples-cc0/KIT); without it (and for SLICE's BREAK)
-    Felucca's own synthesized drums (gen_waves.py) for the roles it lacks"""
+def gm_kit_sources(have_cc0=True):
+    """role -> wav path: the CC0 acoustic kit (assets/samples-cc0/KIT) alone (LIVEnPERF after 1.3, Jim 2026-12-13:
+    no generated Felucca drums, the Hügelton Sample Pack, anywhere); without it the build stops"""
     src = {}
-    if have_cc0 and (CC0 / "KIT").exists():
-        for p in sorted((CC0 / "KIT").glob("*.wav")):
-            r = gm_role(p.name)
-            if r and r not in src:
-                src[r] = p
-    for p in sorted(GENDIR.glob("D *.wav")):
-        r = gm_role(p.stem)
+    if not (have_cc0 and (CC0 / "KIT").exists()):
+        sys.exit("samples: the CC0 kit (assets/samples-cc0/KIT) is missing")
+    for p in sorted((CC0 / "KIT").glob("*.wav")):
+        r = gm_role(p.name)
         if r and r not in src:
             src[r] = p
     if "tomlo" in src or "tomhi" in src:
@@ -238,7 +234,7 @@ def gm_kit_sources(have_cc0):
     return src
 
 
-def gm_kit_entry(role, path, rate=TR):
+def gm_kit_entry(role, path, rate=TR, mix=True):
     sr, x = wav(path)
     x = resample(x[max(0, onset(x) - 16):], sr, rate)
     x = x[:int(GM_KEEP.get(role, 0.45) * rate)]
@@ -254,7 +250,7 @@ def gm_kit_entry(role, path, rate=TR):
     fade = min(len(x) // 4, int(GM_FADE.get(role, 0.03) * rate))
     for i in range(fade):
         x[len(x) - fade + i] *= 1 - i / fade
-    g = 30000 / pk * 10 ** (GM_GAIN.get(role, 0) / 20) if path.parent.name == "KIT" else 30000 / pk
+    g = 30000 / pk * 10 ** (GM_GAIN.get(role, 0) / 20) if mix and path.parent.name == "KIT" else 30000 / pk
     return [int(v * g) for v in x]
 
 
@@ -281,14 +277,14 @@ def ima_states(data, positions):
 
 
 def break_loop():
-    """SLICE's BREAK: BREAK_HITS from Felucca's generated drums at TR -> (int16 samples, hit positions)"""
-    src = gm_kit_sources(False)                     # generated sounds only: the same on every build
+    """SLICE's BREAK: BREAK_HITS from the CC0 KIT's drums at TR -> (int16 samples, hit positions)"""
+    src = gm_kit_sources()                          # (LIVEnPERF after 1.3, Jim 2026-12-13: CC0 only)
     n = int(round(TR * 60 / BREAK_BPM * 4))
     x = [0.0] * n
     pos = [s * n // BREAK_STEPS for s in range(BREAK_STEPS + 1)]
     for step, role, gain in BREAK_HITS:
-        smp = gm_kit_entry(role, src[role])
-        if role == "ohh":                           # choked by the next hat
+        smp = gm_kit_entry(role, src[role], mix=False)   # (BREAK_HITS' gains are its mix: not the kit's GM_GAIN)
+        if role in ("chh", "ohh"):                  # choked by the next hat (the CC0 closed hat rings ~0.4 s)
             nxt = min([s for s, r, _ in BREAK_HITS if r in ("chh", "ohh") and s > step] or [BREAK_STEPS])
             keep, fade = pos[nxt] - pos[step], int(0.004 * TR)
             smp = [v * min(1.0, (keep - i) / fade) for i, v in enumerate(smp[:keep])]
@@ -360,29 +356,20 @@ class Builder:
                                 key=KIT_BASE + k if kind == "kit" else None))
         self.add_set(name, kind, entries)
 
-    def header(self):
-        zones, sets, blob = self.zones, self.sets, self.blob
-        L = ["/* generated by tools/gen_samples.py: IMA ADPCM sample sets */", "#pragma once",
-             "#include <stdint.h>", ""]
-        L.append(f"static const uint8_t SMP_DATA[{max(1, len(blob))}] = {{")
+    def header(self, brk=None):
+        """LIVEnPERF 1.1 (Jim 2026-12-11): the sets' audio is no longer in the program; each set is an example
+        slot image (examples()) that the installer or the editor writes into a user slot, found there by its
+        name. The program keeps the names (the SET indices, so songs and presets keep theirs) and the presets.
+        SMP_DATA: the base the user zones' offsets count from, and SLICE's BREAK when that engine is built (brk)"""
+        sets = self.sets
+        blob = brk.blob if brk else bytearray()
+        L = ["/* generated by tools/gen_samples.py: the SAMPLE sets' names and presets (their audio: example slot "
+             "images, docs/samples/examples) */", "#pragma once", "#include <stdint.h>", ""]
+        L.append(f"static const uint8_t SMP_DATA[{max(4, len(blob))}] = {{")
         for i in range(0, len(blob), 32):
             L.append("    " + ",".join(map(str, blob[i:i + 32])) + ",")
         if not blob:
             L.append("    0,")
-        L.append("};")
-        L.append("static const smp_zone_t SMP_ZONES[] = {")
-        for e in zones:
-            rate = int(round(e["sr"] / 44100 * 65536))
-            L.append(f"    {{{e['off']}, {e['n']}, {e['ls']}, {e['le']}, {rate}, {e['root16']}, {e['pred']}, "
-                     f"{e['idx']}, {e['lo']}, {e['hi']}, {1 if e['looped'] else 0}}},")
-        if not zones:
-            L.append("    {0, 0, 0, 0, 65536, 960, 0, 0, 0, 127, 0},")
-        L.append("};")
-        L.append("static const smp_set_t SMP_SETS[] = {")
-        for name, z0, nz in sets:
-            L.append(f'    {{"{name}", {z0}, {nz}}},')
-        if not sets:
-            L.append('    {"NONE", 0, 1},')
         L.append("};")
         L.append(f"#define SMP_NSETS {max(1, len(sets))}")
         L.append("static const preset_t SMP_PRESET_TABLE[] = {")
@@ -405,12 +392,50 @@ class Builder:
             i = next((j for j, (n, _, _) in enumerate(named) if n == setname), None)
             if i is not None:
                 L.append(preset(i, self.kinds.get(setname, "wave"), *rest))
+        # (LIVEnPERF 1.1, Jim: INIT, the engine as it starts: the first set, a plain sustain, no sends; last, so the
+        # stored preset numbers before it stay)
+        L.append(preset(0, self.kinds.get(named[0][0], "wave"), "INIT", [0, 0, 0, 1, 127, 0, 0, 0], (0, 64, 127, 16), 0,
+                        (0, 0, 0, 0), ()))
         L.append("};")
         names = ", ".join(f'"{n}"' for n, _, _ in named)
         L.append("#define SMP_SET_NAMES_INIT " + names)
         L.append("static const char *const SMP_SET_NAMES[] = {" + names + "};")
-        L += self.break_header()
+        L += (brk or self).break_header()
         return "\n".join(L) + "\n"
+
+    def examples(self, out):
+        """each set of up to 16 zones as an exact user slot image (eng_sample.c smp_user_hdr_t, its zones, the data
+        at +512), plus index.json: what the web installer and the editor write with SMP_BEGIN / WRITE / END"""
+        import json
+        import struct
+        import zlib
+        out = Path(out)
+        out.mkdir(parents=True, exist_ok=True)
+        cap = {"fm1": [80 * 1024 - 512, 80 * 1024 - 512, 76 * 1024 - 512], "smk": [80 * 1024 - 512, 76 * 1024 - 512]}
+        index = []
+        for name, z0, nz in self.sets:
+            zs = self.zones[z0:z0 + nz]
+            if nz > 16:
+                print(f"samples: {name} has {nz} zones (a slot holds 16): no example")
+                continue
+            start = min(e["off"] for e in zs)
+            end = max(e["off"] + (e["n"] + 1) // 2 for e in zs)
+            data = bytes(self.blob[start:end])
+            hz = b""
+            for e in zs:
+                ls, le = (e["ls"], e["le"]) if e["looped"] else (e["n"] - 1, e["n"] - 1)
+                rate = int(round(e["sr"] / 44100 * 65536))
+                hz += struct.pack("<5I2h4B", e["off"] - start, e["n"], ls, le, rate, e["root16"], e["pred"],
+                                  e["idx"], e["lo"], e["hi"], 1 if e["looped"] else 0)
+            hdr = struct.pack("<IHBB8sII8x", 0x504D5346, 1, nz, 0, name.encode()[:8], len(data), zlib.crc32(data))
+            img = (hdr + hz).ljust(512, b"\0") + data
+            (out / f"{name.lower()}.bin").write_bytes(img)
+            index.append(dict(id=name.lower(), name=name, bytes=len(img), data_len=len(data), zones=nz,
+                              sha256=hashlib.sha256(img).hexdigest(), crc=zlib.crc32(data),
+                              boards=[b for b, c in cap.items() if len(data) <= max(c)],
+                              slots={b: [k + 1 for k, n in enumerate(c) if len(data) <= n] for b, c in cap.items()}))
+            print(f"samples: example {name}: {nz} zones, {len(img)} B")
+        (out / "index.json").write_text(json.dumps(index, indent=1) + "\n")
 
     def break_header(self):
         """SLC_BREAK_INIT: an eng_slice.c slc_src_t (len, rate, nseg, nauto, seg[], grid[], apos[], ast[])"""
@@ -439,23 +464,22 @@ def input_key(have_cc0):
     here = Path(__file__).resolve().parent
     for p in (here / "gen_samples.py", here / "sampleio.py"):
         h.update(p.read_bytes())
-    h.update(repr((sys.version_info[:2], have_cc0, os.environ.get("FELUCCA_SLICE") == "1")).encode())   # sum() differs across versions
-    files = sorted(GENDIR.glob("*.wav"))
-    if have_cc0:
-        files += sorted(CC0.glob("*/*.wav"))
+    h.update(repr((sys.version_info[:2], have_cc0, os.environ.get("FELUCCA_SLICE", "1") != "0")).encode())   # sum() differs across versions
+    files = sorted(CC0.glob("*/*.wav")) if have_cc0 else []
     for p in files:
         h.update(str(p.relative_to(SRC)).encode() + b"\0")
         h.update(hashlib.sha256(p.read_bytes()).digest())
     return h.hexdigest()
 
 
-def main(out):
-    subprocess.run([sys.executable, str(Path(__file__).with_name("gen_waves.py")), str(GENDIR)], check=True)
+def main(out, examples=None):
     have_cc0 = CC0.exists() and any(CC0.glob("*/*.wav"))
     if not have_cc0:
         print("samples: no CC0 samples in assets/samples-cc0 - generated material only")
     key = input_key(have_cc0)
     try:
+        if examples:
+            raise ValueError                        # (the examples: always built)
         ck, summary, text = CACHE.read_text().split("\n", 2)
         if ck == key:
             Path(out).write_text(text)
@@ -469,9 +493,13 @@ def main(out):
             if kind != "kit":                       # the CC0 KIT feeds the GM kit
                 b.cc0_set(name, kind)
     b.gm_kit(have_cc0)
-    if os.environ.get("FELUCCA_SLICE") == "1":       # SLICE's BREAK: only when that engine is built
-        b.slice_break()                             # last: the sets' offsets stay as they were
-    text = b.header()
+    if examples:
+        b.examples(examples)
+    brk = None
+    if os.environ.get("FELUCCA_SLICE", "1") != "0":  # SLICE's BREAK: only when that engine is built (LIVEnPERF: by default)
+        brk = Builder()
+        brk.slice_break()
+    text = b.header(brk)
     Path(out).write_text(text)
     CACHE.parent.mkdir(parents=True, exist_ok=True)
     CACHE.write_text(f"{key}\n{b.summary()}\n{text}")
@@ -479,4 +507,5 @@ def main(out):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    # gen_samples.py HEADER [--examples DIR]
+    main(sys.argv[1], sys.argv[3] if len(sys.argv) > 3 and sys.argv[2] == "--examples" else None)
