@@ -56,7 +56,7 @@ static void yhk_box(int32_t x0, int32_t y0, int32_t x1, int32_t y1, const char *
 static const char *ydir = "build/yei";
 static int yfail;
 /* the 11 synths' groups */
-static const uint8_t YG11[11] = {YEI_GA, YEI_GM, YEI_GP, YEI_GO, YEI_GE, YEI_GZ, YEI_GH, YEI_GR, YEI_GJ, YEI_GX, YEI_GQ};
+static const uint8_t YG11[11] = {YEI_GA, YEI_GM, YEI_GP, YEI_GO, YEI_GE, YEI_GZ, YEI_GH, YEI_GR /* (empty: J-BEAT, gone) */, YEI_GJ, YEI_GX, YEI_GQ};
 #define YR_LLAST (JR_LUSER - 1u)   /* the synth before J-FAV in the SYNTH round (jr106.c's lists): the checks of the
                                     * round below go by it, so a synth added to the list needs no change here */
 static int ycheck(int ok, const char *what)
@@ -190,7 +190,7 @@ static void ysetup(void)
 }
 
 /* (0.6) fader 4 of the FX bank: CHORUS, a send on the synths (DRIVE stays a knob), J-106's a mode in four zones with a
- * dead band between them, J-BEAT's still DRIVE. Leaves J-106 loaded */
+ * dead band between them. Leaves J-106 loaded */
 static void ychorus(void)
 {
     track_t *t = TSEL;
@@ -268,15 +268,6 @@ static void ychorus(void)
     jr_dirty = 0;
     jr_ffx(3, 3);
     ycheck(t->p[P_CHOR] == 2 && !jr_dirty, "0.6 FX bank: J-C80's CHORUS 2 of 127, then J-106 on II: the fader waits");
-    /* J-BEAT: DRIVE, as before (a chorus only blurs the drums) */
-    yload(YEI_GR * 64u);
-    jr_draw();
-    d0 = t->p[P_CHOR];
-    jr_ffx(3, (uint32_t)clamp(t->p[P_DIST], 0, 127));
-    jr_ffx(3, 90);
-    jr_glide_flush(t);
-    ycheck(t->p[P_DIST] == 90 && t->p[P_CHOR] == d0 && !strcmp(ui.msg, "DRIVE 7.1"), "0.6 FX bank: J-BEAT's fader 4 is DRIVE")
-        || printf("yei:   %s\n", ui.msg);
     smk_fbank = 1;
     jr_fbank_say();
     ok = !strcmp(ui.msg, "FADERS: FX");
@@ -416,10 +407,10 @@ static void ypad3(void)
             d3 = jr_dirty;
             memcpy(p3, t->p, sizeof p3);
             changed = memcmp(p0, p3, sizeof p0) != 0 || v3 != v0;
-            /* (TOUCH and LONG are not the preset's: no asterisk; the others' edits have it) */
+            /* (TOUCH is not the preset's: no asterisk; the others' edits have it) */
             if (!pn->pad[2].name || strcmp(pn->pad[2].name, NM[g]) || !ui.msg[0] ||
                 (YG11[g] == YEI_GA ? l1 != 1u || changed != (l0 != l1) || d3 != (int)changed
-                                   : !changed || l0 == l1 || d3 != (YG11[g] != YEI_GR))) {
+                                   : !changed || l0 == l1 || !d3)) {
                 bad++;
                 printf("yei:   %s %u: pad 3 %s: changed %u, LED %u -> %u, dirty %d, '%s'\n", pn->logo, pi + 1u,
                        pn->pad[2].name ? pn->pad[2].name : "-", changed, l0, l1, d3, ui.msg);
@@ -486,39 +477,13 @@ static void ypad3(void)
         }
         ycheck(ok, "0.6 J-C80's LAYER: I, II, then the preset's own balance, on its 24 presets");
     }
-    /* J-BEAT's LONG: played, not the preset's; SEQ PLAY's LED stays dark with it; a load drops it */
-    {
-        int32_t d;
-        uint32_t ok;
-        yload(YEI_GR * 64u);
-        d = t->p[P_E3];
-        jr_dirty = 0;
-        jr_pad(2);
-        ok = t->p[P_E3] == clamp(d + 40, 0, 127) && !jr_dirty && jr_pn()->pad_lit(2) == 1 && !ypn_seq_lit(0);
-        ok &= !ybtn_led(B_PLAY) && !ybtn_led(B_SEQ);
-        ybtn_down(B_SEQ);                               /* (SEQ's DRIVE with it: both, each its own) */
-        ybtn_up(B_SEQ);
-        ok &= ypn_seq_lit(0) && jr_pn()->pad_lit(2) == 1 && ybtn_led(B_SEQ) && !ybtn_led(B_PLAY);
-        ybtn_down(B_SEQ);
-        ybtn_up(B_SEQ);
-        jr_pad(2);
-        ok &= t->p[P_E3] == d && !jr_pn()->pad_lit(2);
-        jr_pad(2);
-        yload(YEI_GR * 64u);
-        ok &= t->p[P_E3] == d && !jr_pn()->pad_lit(2);
-        ycheck(ok, "0.6 J-BEAT's LONG: DECAY +40 while on, no asterisk, SEQ and SEQ PLAY dark, a load drops it");
-        velo_pick = 7;                                  /* MENU > VELO on J-BEAT: BEND does nothing: "-", and stays */
-        ok = !strcmp(menu_vname(MI_VBEND, menu_get(MI_VBEND)), "-") && menu_n(MI_VBEND) == 1u &&
-             menu_step(MI_VBEND, 1) == 0u && menu_step(MI_VBEND, -1) == 0u;
-        velo_pick = 6;
-        ok &= menu_n(MI_VBEND) == 12u && !strcmp(menu_vname(MI_VBEND, menu_get(MI_VBEND)), "2 ST");
-        velo_pick = 7;
-        ui.menu = 1;
-        ui.menu_sel = MI_VBEND;
-        ydraw();
-        yshot("menu_velo_jbeat");
-        ui.menu = 0;
-        ycheck(ok, "0.6 MENU > VELO on J-BEAT: BEND shows - and does nothing (J-B3: 2 ST)");
+    {   /* MENU > VELO SYNTH: the ten synths in order, J-BEAT's empty place passed over */
+        uint32_t i, ok = menu_n(MI_VSYN) == VELO_NSYN - 1u;
+        for (i = 0; i < menu_n(MI_VSYN); i++) {
+            menu_put(MI_VSYN, i);
+            ok &= menu_get(MI_VSYN) == i && velo_pick != 7u && menu_vname(MI_VSYN, i)[0] == 'J' && menu_n(MI_VBEND) == 12u;
+        }
+        ycheck(ok, "MENU > VELO: ten synths, each with its BEND; no place for J-BEAT");
         velo_pick = 0;
     }
     yload(0);
@@ -823,10 +788,11 @@ int main(int argc, char **argv)
          * then J-106 */
         char seen[256] = "";
         int ok = 1;
-        for (i = 0; i < YR_LLAST + 2u; i++) {
-            uint32_t want = i < YR_LLAST ? JR_LMINI + i : i == YR_LLAST ? YR_LLAST : JR_L106;
+        for (i = 0; i < YR_LLAST + 1u; i++) {            /* (JR_LBEAT: empty, passed over) */
+            const uint32_t fav = YR_LLAST - 1u;
+            uint32_t want = i < fav ? JR_LMINI + i + (JR_LMINI + i >= JR_LBEAT) : i == fav ? YR_LLAST - (YR_LLAST == JR_LBEAT) : JR_L106;
             ysynth();
-            ok &= jr_synth_of(TSEL) == want && (i == YR_LLAST ? !strcmp(ui.msg, "FAV: HOLD BT") : !ui.msg_t);
+            ok &= jr_synth_of(TSEL) == want && (i == fav ? !strcmp(ui.msg, "FAV: HOLD BT") : !ui.msg_t);
             strcat(seen, ui.msg);
             strcat(seen, " ");
         }
@@ -837,7 +803,7 @@ int main(int argc, char **argv)
                "Yei 0.3: SEQ REC: J-MINI on its first (none played since power-on but the first)");
         jr_patch_step(1);
         jr_patch_step(1);                                /* J-MINI 3 */
-        for (i = 0; i < YR_LLAST + 1u; i++)
+        for (i = 0; i < YR_LLAST; i++)
             ysynth();                                  /* .. J-106 */
         ysynth();
         ycheck(jr_cur(TSEL) == YEI_GM * 64u + 2u, "Yei 0.3: SEQ REC round: J-MINI on its 3 (played last)");
@@ -937,8 +903,12 @@ int main(int argc, char **argv)
             jr_pad(15);
             fm1_ms += 400u;
             jr_pad(15);
-            ok &= song.g[G_BPM] == 120 && !jr_dirty;     /* (0.7.3, JJ: no TAP: four presses, the tempo and the sound as they were) */
+            ok &= song.g[G_BPM] == 120 && (!jr_dirty || jr_pn() == &YEI_PB3);     /* (0.7.3, JJ: no TAP: four presses, the tempo and the sound as they were) */
             (void)jr_pad_col(jr_pn(), 15u, &lit);
+            if (jr_pn() == &YEI_PB3) {                   /* (J-B3's is LESLIE FAST: tests/yei_b3panel_test.c) */
+                ok &= song.g[G_BPM] == 120;
+                continue;
+            }
             ok &= !jr_pad_def(jr_pn(), 15u)->name && lit == 0u;   /* (a free pad: no name, dark) */
             if (jr_pad_def(jr_pn(), 15u)->name || lit || song.g[G_BPM] != 120 || jr_dirty)
                 printf("yei:   synth %u: pad 16 name %s lit %u bpm %d dirty %d\n", (unsigned)i, jr_pad_def(jr_pn(), 15u)->name ? jr_pad_def(jr_pn(), 15u)->name : "-", (unsigned)lit, song.g[G_BPM], (int)jr_dirty);
@@ -948,17 +918,11 @@ int main(int argc, char **argv)
         ytap();
     }
 
-    /* Yei 0.6: which pads are function buttons (smk_input.h smk__pad_fn: one press = one action): all but J-BEAT's drums */
+    /* Yei 0.6: which pads are function buttons (smk_input.h smk__pad_fn: one press = one action): all */
     ysetup();
     ui.home = 1;
     ysettle();
     ycheck(smk_pad_jr && smk_pad_fn == 0xFFFFu, "0.6 pads: J-106's 16 are function buttons");
-    yload(YEI_GR * 64u);
-    ysettle();
-    ycheck(jr_pn() == &YEI_PBEAT && smk_pad_fn == 0x8007u, ".. J-BEAT: SNAP, RANGE, LONG, TAP; 4..15 drums as before");
-    jr_patch = 1;
-    ysettle();
-    ycheck(smk_pad_fn == 0xFFFFu, ".. J-BEAT's PATCH layer: all 16");
     jr_patch = 0;
     ypad3();
     ylim();
@@ -1297,11 +1261,11 @@ int main(int argc, char **argv)
                 nf += !jr_pn()->pad[q].name;
                 ok = ok && (!jr_pn()->pad[q].name || jr_pn()->pad[q].col == jr_pn()->pad[0].col);
             }
-            ok = ok && (jr_pn()->pad[2].name || jr_pn() == &YEI_PCZ || jr_pn() == &YEI_PB3) && !jr_pn()->pad[15].name && jr_pn()->pad[0].name &&
+            ok = ok && (jr_pn()->pad[2].name || jr_pn() == &YEI_PCZ || jr_pn() == &YEI_PB3) && !jr_pn()->pad[15].name == (jr_pn() != &YEI_PB3) && jr_pn()->pad[0].name &&
                  strcmp(jr_pn()->pad[0].name, "KNOBS") && nf == (YG11[g] == YEI_GA ? 2u : YG11[g] == YEI_GP ? 5u :
-                        jr_pn() == &YEI_PB3 ? 10u : jr_pn() == &YEI_PCOMBO || jr_pn() == &YEI_POBX ? 2u : jr_pn() == &YEI_PCZ ? 3u : 1u);   /* (0.7.9, JJ: no ROT pad, the wheel) */
+                        jr_pn() == &YEI_PB3 ? 7u : jr_pn() == &YEI_PCOMBO || jr_pn() == &YEI_POBX ? 2u : jr_pn() == &YEI_PCZ ? 3u : 1u);   /* (0.7.9, JJ: no ROT pad, the wheel) */
         }
-        ycheck(ok, "Yei 0.7: pad 16 free in the 11 tables, 1 and 3 the synth's, one colour; free pads: J-106's 14, J-PRO's 4, 5, 14, 15, J-B3's 3, 8 .. 15, J-FISA's 6, J-CZ1's 3, 4, J-OBX's 15");
+        ycheck(ok, "Yei 0.7: pad 16 free but for J-B3's, 1 and 3 the synth's, one colour; free pads: J-106's 14, J-PRO's 4, 5, 14, 15, J-B3's 3, 8 .. 13, J-FISA's 6, J-CZ1's 3, 4, J-OBX's 15");
         ysetup();
         TSEL->p[P_AMODE] = 0;
         yui_button(B_ARP, 100);
@@ -1458,7 +1422,7 @@ int main(int argc, char **argv)
             }
         }
         ysetup();
-        ycheck(ok && n == 5u, "P-03: RANGE pad lit 10 / 26 / 55 / 100 % on the five synths that have it");
+        ycheck(ok && n == 4u, "P-03: RANGE pad lit 10 / 26 / 55 / 100 % on the four synths that have it");
     }
 
     /* YEI-P-04: the faders pick the value up again after the same preset is loaded again (A12 Brass Swell: A11's
@@ -2070,6 +2034,8 @@ int main(int argc, char **argv)
             const yei_panel_t *pn = yei_panel_for(VELO_ENG[y]);
             uint32_t nl = 0, ni = 0;
             const yei_knob_t *fx;
+            if (y == 7u && !pn)                         /* (J-BEAT's place, empty) */
+                continue;
             if (!pn) {
                 ok = 0, printf("yei: LEVEL: engine %u has no panel\n", VELO_ENG[y]);
                 continue;
@@ -2082,8 +2048,8 @@ int main(int argc, char **argv)
                     if (kn->lab && kn->lab[0])
                         nl += kn->param == P_LEVEL, ni += kn->param == P_ITYPE;
                 }
-            /* (JJ: FX K1 is VINTAGE, J-BEAT's DRIVE; the tempo the ARP page's K1; INSERT has no knob, a sound saved with one says INS on pad 16) */
-            if (pn->pg[jr_npage(pn) - 1u].k[0].param != (VELO_ENG[y] == ENGI_DRUM ? P_E7 : P_VINT) || jr_arp_pg.k[0].param != YEI_K_BPM)
+            /* (JJ: FX K1 is VINTAGE; the tempo the ARP page's K1; INSERT has no knob, a sound saved with one says INS on pad 16) */
+            if (pn->pg[jr_npage(pn) - 1u].k[0].param != P_VINT || jr_arp_pg.k[0].param != YEI_K_BPM)
                 one = 0, printf("yei: %s: FX K1 or the ARP page's\n", pn->logo);
             fx = &pn->pg[jr_npage(pn) - 1u].k[7];
             if (nl != 1u || fx->param != P_LEVEL || strcmp(fx->name, "LEVEL") || strcmp(fx->lab, "LVL") || fx->show ||
@@ -2092,28 +2058,30 @@ int main(int argc, char **argv)
             if (ni != 0u)
                 one = 0, printf("yei: %s: INSERT on %u knobs\n", pn->logo, ni);
         }
-        ycheck(ok, "(0.6) LEVEL (LVL) is the FX page's K8 on the eleven synths, and on no other knob");
-        ycheck(one, "FX K1 is VINTAGE on each synth (J-BEAT: DRIVE), the tempo the ARP page's K1; INSERT is on no knob");
+        ycheck(ok, "(0.6) LEVEL (LVL) is the FX page's K8 on the ten synths, and on no other knob");
+        ycheck(one, "FX K1 is VINTAGE on each synth, the tempo the ARP page's K1; INSERT is on no knob");
     }
-    {   /* VINTAGE (Jim): the FX page's K1 on the ten synths with voices, the sound's own, 0.0 .. 10.0; J-BEAT's is DRIVE */
+    {   /* VINTAGE (Jim): the FX page's K1 on the ten synths with voices, the sound's own, 0.0 .. 10.0 */
         uint32_t y, pg, k;
         int ok = 1;
         for (y = 0; y < VELO_NSYN; y++) {
             const yei_panel_t *pn = yei_panel_for(VELO_ENG[y]);
-            const uint32_t fx = pn ? jr_npage(pn) - 1u : 0u, beat = VELO_ENG[y] == ENGI_DRUM;
+            const uint32_t fx = pn ? jr_npage(pn) - 1u : 0u;
             uint32_t nv = 0;
+            if (y == 7u)
+                continue;
             for (pg = 0; pn && pg <= fx; pg++)
                 for (k = 0; k < 8u; k++)
                     nv += pn->pg[pg].k[k].param == P_VINT;
-            if (!pn || nv != (beat ? 0u : 1u) || pn->pg[fx].k[0].param != (beat ? P_E7 : P_VINT) ||
-                (!beat && (strcmp(pn->kdial[fx][0], "VINTAGE") || jr_kglobal(&pn->pg[fx].k[0]))))
+            if (!pn || nv != 1u || pn->pg[fx].k[0].param != P_VINT ||
+                strcmp(pn->kdial[fx][0], "VINTAGE") || jr_kglobal(&pn->pg[fx].k[0]))
                 ok = 0, printf("yei: VINTAGE: %s\n", pn ? pn->logo : "no panel");
         }
-        ycheck(ok, "VINTAGE is the FX page's K1 on the ten synths with voices, the sound's; J-BEAT has none");
+        ycheck(ok, "VINTAGE is the FX page's K1 on the ten synths, the sound's");
         for (ok = 1, y = 0; y < 11u; y++) {
             char n[16], v[24];
             uint32_t i;
-            if (y == 7u)                                /* J-BEAT */
+            if (y == 7u)                                /* (J-BEAT's list, empty) */
                 continue;
             yload(jr_list_at(y, 0));
             jr_page = (uint8_t)(jr_npage(jr_pn()) - 1u), jr_arpg = 0;
@@ -2281,44 +2249,6 @@ int main(int argc, char **argv)
                "J-8 (J, JU8): its panel, its list, 64 presets (Riser the 64th), a pad edits");
     }
 #endif
-    {                                                   /* (0.5, Jim) J-BEAT: the electronic drums, synthesized */
-        static const char *const SH[4] = {"jbeat_kit", "jbeat_mix", "jbeat_fx", "jbeat_pads"};
-        uint32_t pg, i, act;
-        int bad = 0;
-        char b[17];
-        yload(YEI_GR * YEI_GSIZE);
-        bad |= eng_idx(TSEL->eng_req) != ENGI_DRUM || jr_pn() != &YEI_PBEAT || jr_cur(TSEL) != YEI_GR * YEI_GSIZE ||
-               jr_synth_of(TSEL) != JR_LBEAT;
-        for (pg = 0; pg < 4u; pg++) {
-            jr_pads = pg == 3u;
-            jr_page = (uint8_t)(pg < 3u ? pg : 0u);
-            ydraw();
-            yshot(SH[pg]);
-        }
-        jr_pads = 0;
-        jr_page = 0;
-        ycheck(!bad && TSEL->p[P_REV] == 0 && TSEL->p[P_DLY] == 0, "Yei 0.5: J-BEAT (R, DRUM): its panel, its list, no reverb / delay");
-        yload(YEI_GR * YEI_GSIZE + 23u);
-        ycheck(jr_name_of(jr_cur(TSEL), b) && !strcmp(b, "Init") && TSEL->p[P_E0] == 0, "Yei 0.5: J-BEAT: 24 kits, INIT the 24th (STD)");
-        jr_turn(0, 1);                                  /* KIT: STD -> 80 (the retired 1..3 stepped over) */
-        i = (uint32_t)TSEL->p[P_E0];
-        jr_turn(0, -1);
-        ycheck(i == 4u && TSEL->p[P_E0] == 0, "Yei 0.5: J-BEAT KIT knob: STD -> 80 -> STD (no retired alias in between)");
-        yload(YEI_GR * YEI_GSIZE);
-        jr_dirty = 0;
-        yblocks(4);
-        jr_pad(3);                                      /* KICK */
-        yblocks(2);
-        for (act = 0, i = 0; i < NVOICE; i++)
-            act += TSEL->v[i].active != 0;
-        ycheck(act == 1u && !jr_dirty, "Yei 0.5: J-BEAT pad 4 KICK: one drum struck, nothing marked edited");
-        jr_pad(4);
-        jr_pad(7);
-        yblocks(2);
-        for (act = 0, i = 0; i < NVOICE; i++)
-            act += TSEL->v[i].active != 0;
-        ycheck(act == 3u, "Yei 0.5: .. SNARE and HAT CL on top: three lanes ring together");
-    }
     {                                                   /* J-DX7: six-operator FM (FM6, engine 12), group Q */
         static const char *const SH[4] = {"jdx7_fm", "jdx7_env", "jdx7_fx", "jdx7_pads"};
         uint32_t pg, i, act;
@@ -2364,7 +2294,7 @@ int main(int argc, char **argv)
     }
     {   /* (0.5, QA UI5-01/02/03) every synth: SEQ and SEQ PLAY switches with their LEDs, no asterisk, off puts the
          * preset back; WRITE to USER and BT x2 with one on save the preset's own value, the switch stays on after */
-        static const uint8_t G[11] = {YEI_GA, YEI_GM, YEI_GP, YEI_GO, YEI_GE, YEI_GZ, YEI_GH, YEI_GR, YEI_GQ, YEI_GJ, YEI_GX};
+        static const uint8_t G[10] = {YEI_GA, YEI_GM, YEI_GP, YEI_GO, YEI_GE, YEI_GZ, YEI_GH, YEI_GQ, YEI_GJ, YEI_GX};
         uint32_t g, w, bad = 0;
         for (g = 0; g < NELEM(G); g++)
             for (w = 0; w < 1u; w++) {                  /* (0.6: SEQ only; SEQ PLAY steps synths) */
@@ -2406,7 +2336,7 @@ int main(int argc, char **argv)
                                                                   i >= P_E0)) {
                         bad++;
                         printf("yei: switch %s: USER 7 holds the switch's value (param %u: %d, preset %d)\n",
-                               JR_SYN_NAME[g == 7u ? JR_LBEAT : jr_synth_of(TSEL)], i, TSEL->p[i], before[i]);
+                               JR_SYN_NAME[jr_synth_of(TSEL)], i, TSEL->p[i], before[i]);
                     }
                 up_put(6u, 0);
             }
@@ -2652,7 +2582,7 @@ int main(int argc, char **argv)
         go_home();
         yui_button(B_GLO, 30);
         ok = ui.ml.on;
-        yload(YEI_GR * 64u);
+        yload(YEI_GX * 64u);
         home = BT_NONE;
         jr_poll(&kb, &home, &pressed, &lr);
         ok &= !ui.ml.on;

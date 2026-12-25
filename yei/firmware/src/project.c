@@ -798,14 +798,17 @@ static int proj_unpack(project_t *q, const uint8_t *b, uint32_t st)
  * (until 1.0.2 the SAMPLE engine's PERC set, retired since) */
 static void proj_legacy_drums(track_t *t)
 {
+#if !YEI_LEAN
     static const uint8_t FX_DEF[4] = {0, 24, 28, 36};
-    const preset_t *pr = &DRUM_PRESETS[0];             /* (Yei 0.4: DRUM is not in ENGINES there) */
+    const preset_t *pr = &DRUM_PRESETS[0];
+#endif
     uint32_t i;
     t->eng_req = ENGI_DRUM;
     t->preset = 0;
     for (i = 0; i < P_E0; i++)
         if (!param_kept(i))
             t->p[i] = TP[i].def;
+#if !YEI_LEAN                                           /* (the Yei: no drums, the track stays silent) */
     for (i = 0; i < 8u; i++)
         t->p[P_E0 + i] = pr->e[i];
     t->p[P_ATK] = pr->env[0];
@@ -816,6 +819,7 @@ static void proj_legacy_drums(track_t *t)
     t->p[P_VOICE] = pr->mono ? V_LEGATO : V_POLY;
     for (i = 0; i < 4u; i++)
         t->p[P_DIST + i] = (int16_t)(pr->fx[i] ? pr->fx[i] - 1 : FX_DEF[i]);
+#endif
 }
 
 static project_t proj_scratch               /* decoded main-loop work, never audio ISR */
@@ -1174,6 +1178,11 @@ static int project_restore_runtime(const project_t *input)
     sync_reload = 1;
     ui.force = 1;
     ui_message("LOADED");
+#if YEI_LEAN
+    for (k = 0; k < NTRK; k++)
+        if (trk[k].eng_req == ENGI_DRUM)                /* (its track silent, its steps kept: eng_drum_gone.c) */
+            ui_message("NO J-BEAT");
+#endif
     memset(snd_said, 0, sizeof snd_said);               /* a missing sample is said again, after LOADED */
     return 0;
 }

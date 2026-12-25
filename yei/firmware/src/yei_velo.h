@@ -25,7 +25,7 @@ enum { VELO_OFF, VELO_SOFT, VELO_NORMAL, VELO_HARD, VELO_S, VELO_XSOFT, VELO_XHA
 #define VELO_LO_AT 8u
 #define VELO_HI_AT 13u
 static uint8_t yei_velo[VELO_NSYN], yei_vlo[VELO_NSYN], yei_vhi[VELO_NSYN];   /* the settings' bytes, as saved */
-static const uint8_t VELO_ENG[VELO_NSYN] = {ENGI_JUNO, ENGI_LADDER, ENGI_POLYMOD, ENGI_WHEEL, ENGI_DUAL, ENGI_PHASE, ENGI_TONE, ENGI_DRUM, ENGI_JU8, ENGI_FM6, ENGI_OBX};   /* (0.6: J-8, J-DX7, J-OBX) */
+static const uint8_t VELO_ENG[VELO_NSYN] = {ENGI_JUNO, ENGI_LADDER, ENGI_POLYMOD, ENGI_WHEEL, ENGI_DUAL, ENGI_PHASE, ENGI_TONE, 0xFFu /* J-BEAT, gone */, ENGI_JU8, ENGI_FM6, ENGI_OBX};   /* (0.6: J-8, J-DX7, J-OBX) */
 static const uint8_t VELO_LO_DEF[VELO_NSYN] = {52u, 63u, 57u, 55u, 55u, 55u, 55u, 40u, 57u, 55u, 57u};   /* (0.5: J-BEAT 40, the hits' dynamics) */   /* (0.4: J-CZ1, J-B3 as J-FISA) */   /* (lnp_vel.h: DCO LADDER POLYMOD WHEEL; DUAL as WHEEL) */
 static uint32_t velo_syn(uint32_t e)                    /* the engine's synth, VELO_NSYN: none */
 {

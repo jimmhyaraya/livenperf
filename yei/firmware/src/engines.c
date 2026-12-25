@@ -79,7 +79,11 @@ static void phys_legacy(int16_t *e) { (void)e; }   /* (old PHYS records: PHYS is
 #else
 #include "eng_phys.c"           /* PHYS: DaisySP physical models (phys_dsp.c, MIT) */
 #endif
+#if YEI_LEAN
+#include "eng_drum_gone.c"
+#else
 #include "eng_drum.c"           /* DRUM: the 8-lane kit (shared je_beat.c) */
+#endif
 #if YEI_LEAN
 YEI_GONE(ENG_NOISE);
 #else
@@ -139,7 +143,7 @@ static const engine_t *const ENGINES[NENGINES] = {
     &ENG_GRAIN,                  /* 8 */
     &ENG_PHYS,                   /* 9 (ENGI_PHYS) */
 #if YEI_LEAN
-    &ENG_DRUM,                   /* 10 (ENGI_DRUM; Yei 0.5: J-BEAT, the electronic drums, synthesized: je_beat.c) */
+    &ENG_DRUM,                   /* 10 (ENGI_DRUM: 0.5's J-BEAT, gone after 0.9.4: eng_drum_gone.c; its number kept) */
     &ENG_NOISE,                  /* 11 */
     &ENG_FM6,                    /* 12 (ENGI_FM6; Yei: J-DX7, six-operator FM, je_dx7_core.c) */
 #else
@@ -168,8 +172,6 @@ static const engine_t *const ENGINES[NENGINES] = {
  * (tests/yei_engines_test.c checks them against TP) */
 /* (0.4) J-CZ1's and J-B3's levels (P_LEVEL; 0.6: tools/yei_levels.py writes them, as every synth's) */
 static const uint8_t TONE_LV[NELEM(TONE_PRESETS)] = {74, 85, 81, 104, 75, 78, 82, 108, 85, 87, 82, 86, 87, 87, 81, 93, 78, 87, 87, 80, 75, 93, 72, 82};
-/* (0.5) J-BEAT's kits (0.6: the same tool; 3 LU under the others, so 4 hits at once stay clean) */
-static const uint8_t DRUM_LV[NELEM(DRUM_PRESETS)] = {73, 73, 80, 71, 81, 71, 78, 76, 73, 75, 79, 77, 74, 72, 80, 73, 73, 73, 71, 77, 77, 76, 75, 76};
 /* (0.9.4, JJ) J-B3 and J-MINI have one engine: a sound saved with one of before is brought to it as it is loaded (ui.c
  * load_end, project.c) and wherever else its mark shows up (jr106.c jr_today: an editor's values, one by one). 1: it was */
 static int yei_past(const int16_t *p, uint32_t e)       /* 1: not brought yet */
@@ -192,11 +194,6 @@ static void yei_preset_x(int16_t *p, uint32_t e, uint32_t pi)
 {
     if (e == ENGI_OBX) {
         obx_preset_x(p, pi);
-        return;
-    }
-    if (e == ENGI_DRUM) {
-        if (pi < NELEM(DRUM_LV))
-            p[P_LEVEL] = DRUM_LV[pi];
         return;
     }
     if (e == ENGI_PHASE) {                             /* (0.6) J-CZ1: its level and the rest of the sound (eng_phase.c CZ_X); */

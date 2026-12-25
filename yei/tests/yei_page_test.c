@@ -13,9 +13,9 @@
 static int cfails;
 #define CK(c, ...) do { int ok_ = !!(c); printf("yei page: "); printf(__VA_ARGS__); printf(" %s\n", ok_ ? "ok" : "FAIL"); cfails += !ok_; } while (0)
 /* the first letter of each page's kind: Oscillators Filter Modulation Levels X(FX) - (its own); the page it opens on */
-static const struct { uint8_t g; const char *pages; uint8_t first; } S[11] = {
+static const struct { uint8_t g; const char *pages; uint8_t first; } S[10] = {
     {YEI_GA, "OFX", 0}, {YEI_GM, "MOLFX", 1}, {YEI_GP, "MOFX", 1}, {YEI_GO, "MOX", 1}, {YEI_GE, "OFX", 0}, {YEI_GZ, "MO--X", 0},
-    {YEI_GH, "OMX", 0}, {YEI_GR, "OLX", 0}, {YEI_GJ, "OFX", 0}, {YEI_GQ, "OMX", 0}, {YEI_GX, "OFX", 0}};
+    {YEI_GH, "OMX", 0}, {YEI_GJ, "OFX", 0}, {YEI_GQ, "OMX", 0}, {YEI_GX, "OFX", 0}};
 static void go(uint32_t s, uint32_t pr) { yload(S[s].g * YEI_GSIZE + pr); fm1_ms += 40; jr_draw(); }
 static void hand(uint32_t pg)                              /* as KNOB BANK goes round: by way of another one */
 {
@@ -34,7 +34,7 @@ int main(void)
     static int16_t v[P_COUNT];
     ysetup();
     jr_pads = jr_pk = jr_plv = jr_arpg = 0;
-    for (a = bad = 0; a < 11u; a++) {
+    for (a = bad = 0; a < 10u; a++) {
         go(a, 0);
         bad += jr_npage(jr_pn()) != strlen(S[a].pages) || jr_pn()->page0 != S[a].first;
         for (p = 0; p < strlen(S[a].pages); p++) {
@@ -46,9 +46,9 @@ int main(void)
         }
     }
     CK(!bad, "G-1 another sound of the same synth (%u bad)", bad);
-    for (a = bad = n = 0; a < 11u; a++)
+    for (a = bad = n = 0; a < 10u; a++)
         for (p = 0; p < strlen(S[a].pages); p++)
-            for (b = 0; b < 11u; b++) {
+            for (b = 0; b < 10u; b++) {
                 if (a == b)
                     continue;
                 go(a, 0), hand(p), go(b, 1);
@@ -57,10 +57,10 @@ int main(void)
                     bad++, printf("  %s page %u -> %s page %u\n", yei_panel_for((uint8_t)YEI_GROUPS[S[a].g].engi)->logo, p + 1u, jr_pn()->logo, jr_page + 1u);
             }
     CK(!bad, "G-2 %u changes of synth: the same page (%u bad)", n, bad);
-    for (a = bad = n = 0; a < 11u; a++)
+    for (a = bad = n = 0; a < 10u; a++)
         for (p = 0; p < strlen(S[a].pages); p++)
-            for (b = 0; b < 11u; b++)
-                for (c = 0; c < 11u; c++) {
+            for (b = 0; b < 10u; b++)
+                for (c = 0; c < 10u; c++) {
                     if (a == b || b == c)
                         continue;
                     go(a, 0), hand(p), go(b, 1), go(c, 0);
@@ -74,8 +74,8 @@ int main(void)
                     bad += jr_page != want(c, S[b].pages[q]);
                 }
     CK(!bad, "G-3 %u by way of a third (%u bad)", n, bad);
-    for (a = bad = 0; a < 11u; a++)
-        for (b = 0; b < 11u; b++) {
+    for (a = bad = 0; a < 10u; a++)
+        for (b = 0; b < 10u; b++) {
             go(a, 0), jr_pads = 1, go(b, 1);
             bad += !jr_pads || (a != b && jr_page != jr_npage(jr_pn()) - 1u);
             jr_pads = 0, go(a, 0), hand(0), jr_plv = 1, go(b, 1);
@@ -85,8 +85,8 @@ int main(void)
             jr_arpg = 0;
         }
     CK(!bad, "G-4 PADS, PARA's list, ARP stay (%u bad)", bad);
-    for (a = bad = 0; a < 11u; a++)
-        for (b = 0; b < 11u; b++) {
+    for (a = bad = 0; a < 10u; a++)
+        for (b = 0; b < 10u; b++) {
             go(a, 2), hand(1), go(b, 3);
             memcpy(v, TSEL->p, sizeof v);
             for (p = 0; p < jr_npage(jr_pn()); p++)

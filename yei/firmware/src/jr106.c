@@ -25,7 +25,7 @@
  *   LISTS       (Yei 0.3: no groups, no banks for the player) each synth's presets numbered 1..N in a row: J-106 1..256
  *               (its groups A B C D), J-MINI (M), J-PRO (P), J-FISA (O), J-C80 (E) ..; (0.6, JJ) J-FAV 1..32 (U, USER before:
  *               the player's favourites, any synth's sound saved with WRITE; empty as shipped: a stop that says so).
- *               SEQ REC / SEQ PLAY, or > / < held: the next / previous list (J-106 J-MINI J-PRO J-FISA J-C80 J-CZ1 J-B3 J-BEAT J-FAV, round), on its
+ *               SEQ REC / SEQ PLAY, or > / < held: the next / previous list (J-106 J-MINI J-PRO J-FISA J-C80 J-CZ1 J-B3 .. J-FAV, round), on its
  *               preset played last (RAM), else its first. MIDI Program Change n: the list's n + 1
  *   PATCH       tap: the PATCH layer; held: the menu (Felucca's HOME; Yei: RESTORE ALL there). < / > and K4 on Felucca
  *               pages: the presets of the list being played (round inside it), in the order yei_order_at gives
@@ -70,9 +70,9 @@ static uint8_t smk_fbank_new;
 #include "yei_panel.h"
 #define YEI_NPRESETS YEI_NPRESET                     /* the store's key space: every preset number (yei_panel.h) */
 #include "yei_store.h"
-#include "yei_logos.h"                               /* tools/gen_jr_logo.py: the "Yei" signature (YEI_SIG_*) */
 static int up_store(uint32_t k, const char *name);  /* (upreset.c) */
 static void sv_say(const char *wait, const char *done, const char *arg);   /* (.., 0.6: a save that waits for silence) */
+static int jr_user_beat(uint32_t k);               /* (upreset.c: 1 = slot k holds a J-BEAT sound, that nothing plays now) */
 static int jr_user_info(uint32_t k, char *name);    /* (upreset.c: 1 = slot k holds a Yei synth's sound, its name) */
 static void apply_preset_rec(track_t *t, uint32_t pi, const preset_t *over);   /* (ui.c) */
 
@@ -108,7 +108,7 @@ static const yei_group_t YEI_GROUPS[YEI_NGRP] = {
     {'U', 0, YEI_NOENG, 0, JR_NUSER, "FAV", 0xC8C8C8},     /* (0.6, JJ) J-FAV: the player's favourites (was USER) */
     {'Z', &YEI_PCZ, ENGI_PHASE, 0, 0, "CZ1", 0x00D2D2u},     /* (0.4) J-CZ1: PHASE_PRESETS (eng_phase.c, Yei's) */
     {'H', &YEI_PB3, ENGI_TONE, 0, 0, "B3", 0xFF8C1Eu},      /* (0.4) J-B3: TONE_PRESETS (eng_tone.c) */
-    {'R', &YEI_PBEAT, ENGI_DRUM, 0, 0, "BEAT", 0xFF2D8Cu},   /* (0.5) J-BEAT: DRUM_PRESETS (eng_drum.c, Yei's kits) */
+    {'R', 0, YEI_NOENG, 0, 0, "", 0},                     /* (0.5's J-BEAT, gone after 0.9.4 (JJ): empty, its numbers kept) */
     {'T', 0, YEI_NOENG, 0, 0, "", 0},                     /* (0.5's J-TAPE, left in 0.6 (Jim): empty, its numbers kept) */
     {'J', &YEI_PJ8, ENGI_JU8, 0, 0, "8", 0xFF5050u},      /* J-8: JU8_PRESETS (eng_ju8.c), 832..895 */
     {'X', &YEI_POBX, ENGI_OBX, 0, 0, "OBX", 0x9696FFu},   /* J-OBX: OBX_PRESETS (eng_obx.c), 896..959 */
@@ -189,8 +189,8 @@ static uint32_t jr_caught_gen;         /* .. jr_caught_of's load (another load o
 
 const yei_panel_t *yei_panel_for(uint8_t engi)
 {
-    static const yei_panel_t *const P[11] = {&YEI_P106, &YEI_PMONO, &YEI_PFIVE, &YEI_PCOMBO, &YEI_P80, &YEI_PCZ, &YEI_PB3,
-                                            &YEI_PBEAT, &YEI_PJ8, &YEI_PDX7, &YEI_POBX};
+    static const yei_panel_t *const P[10] = {&YEI_P106, &YEI_PMONO, &YEI_PFIVE, &YEI_PCOMBO, &YEI_P80, &YEI_PCZ, &YEI_PB3,
+                                            &YEI_PJ8, &YEI_PDX7, &YEI_POBX};
     uint32_t i;
     for (i = 0; i < NELEM(P); i++)
         if (P[i]->engi == engi && engi != YEI_NOENG)
@@ -204,7 +204,11 @@ static const yei_panel_t *jr_pn(void)
     if (jr_force)
         return jr_force;
 #endif
-    return yei_panel_for((uint8_t)eng_idx(TSEL->eng_req));
+    {   /* (a track of an engine this build has not, from an older project: J-106's panel over silence, so every button
+         * works and the next synth is a press away) */
+        const yei_panel_t *pn = yei_panel_for((uint8_t)eng_idx(TSEL->eng_req));
+        return pn || eng_ok(eng_idx(TSEL->eng_req)) ? pn : &YEI_P106;
+    }
 }
 static int jr_track(void) { return jr_pn() != 0; }
 static uint32_t jr_npage(const yei_panel_t *pn);
@@ -1003,6 +1007,10 @@ static uint16_t jr_save_of;            /* .. and the preset it was for, + 1 (0: 
 /* load patch idx: a factory one, or a U slot that holds a Yei synth's sound (an empty one says so) */
 static uint16_t jr_arm_key_v;          /* (QA YEI-L-02 / L-04) the second tap armed: the pad, PATCH or not, its list and page; 0 none */
 static void jr_arm_key_clear(void) { jr_arm_key_v = 0; }
+static int jr_gone(uint32_t idx)       /* a J-BEAT number, or a favourite that holds one of its sounds (still in its slot) */
+{
+    return idx / YEI_GSIZE == YEI_GR || (idx / YEI_GSIZE == YEI_GU && jr_user_beat(idx % YEI_GSIZE));
+}
 static int jr_load_q(uint32_t idx, int quiet)
 {
     char l[24], n[17];
@@ -1010,7 +1018,7 @@ static int jr_load_q(uint32_t idx, int quiet)
     jr_label(idx, l);
     if (idx >= YEI_NPRESET || !jr_name_of(idx, n)) {
         if (!quiet)
-            ui_say(l, idx >= YEI_NPRESET ? " -" : " EMPTY");
+            jr_gone(idx) ? ui_message("NO J-BEAT") : ui_say(l, idx >= YEI_NPRESET ? " -" : " EMPTY");
         return 0;
     }
     snd_hold(t);                                        /* (voice.c: several loads in a row below, one sound) */
@@ -1429,8 +1437,9 @@ static void jr_tap(uint32_t now)
 static struct { uint32_t gen; int16_t v; } jr_ins;                       /* the INSERT pad 16 put out, until the next load */
 static int jr_ins_on(void) { return TSEL->p[P_ITYPE] != 0 || (jr_ins.gen == jr_load_gen && jr_ins.v); }
 static yei_pad_t JR_PAD_FW;
-/* pad 16 is the framework's, but on a synth that has one of its own there (J-B3) */
-static int jr_pad_ins(const yei_panel_t *pn, uint32_t p) { return p == JR_PAD_TAP && !(pn && pn->pad[JR_PAD_TAP].name); }
+/* INSERT's pad: 16, on a synth that has one of its own there (J-B3: LESLIE) 13, free on its panel */
+#define JR_PAD_INS2 12u
+static int jr_pad_ins(const yei_panel_t *pn, uint32_t p) { return p == (pn && pn->pad[JR_PAD_TAP].name ? JR_PAD_INS2 : JR_PAD_TAP); }
 static const yei_pad_t *jr_pad_def(const yei_panel_t *pn, uint32_t p)
 {
     if (jr_pad_ins(pn, p)) {                            /* (0.7.3, JJ: TAP gone) pad 16: free and dark, but for a sound stored with
@@ -1477,10 +1486,10 @@ static void jr_patch_window(int32_t d)
     jr_say_window(l, w);
 }
 
-/* (0.6) the pads that are function buttons, one press = one action (smk_input.h smk__pad_fn): all but J-BEAT's drums */
+/* (0.6) the pads that are function buttons, one press = one action (smk_input.h smk__pad_fn): all */
 static uint16_t jr_pad_fns(void)
 {
-    return jr_pn() == &YEI_PBEAT && !jr_patch && !jr_write ? 0x8007u : 0xFFFFu;
+    return 0xFFFFu;
 }
 static void jr_pad(uint32_t p)
 {
@@ -1502,7 +1511,7 @@ static void jr_pad(uint32_t p)
             char n[17], l[12];
             if (k >= JR_NUSER)
                 return;
-            if (jr_user_info(k, n) && cur != YEI_GU * YEI_GSIZE + k && jr_wr_arm != k + 1u) {
+            if ((jr_user_info(k, n) || jr_user_beat(k)) && cur != YEI_GU * YEI_GSIZE + k && jr_wr_arm != k + 1u) {
                 jr_wr_arm = (uint8_t)(k + 1u);          /* an occupied slot (not the sound's own): the first tap asks */
                 fmt_int(l, (int32_t)k + 1);
                 ui_say(l, ": REPLACE?");
@@ -1642,7 +1651,6 @@ static void jr_fseed(uint32_t i, uint32_t v)
     if (i == 3u)
         jr_chz = (uint8_t)(v / 32u & 3u);
 }
-static int jr_drums(void) { return eng_idx(TSEL->eng_req) == ENGI_DRUM; }   /* (J-BEAT) */
 static void jr_fbank_say(void)                  /* FADER BANK (ui_input.c): what the four faders set now */
 {
     if (smk_fbank)
@@ -1662,7 +1670,7 @@ static void jr_ffx(uint32_t i, uint32_t v)
     int32_t cur, p, w, x = (int32_t)v, tol = 2, tag = 0;
     uint32_t id, k, z = jr_chz;
     i &= 3u;
-    id = i == 3u && jr_drums() ? P_DIST : ID[i];
+    id = ID[i];
     w = jr_fxpos[i];
     cur = i ? jr_target(t, id) : smk_master;                       /* (the sends: 0..127, as the fader) */
     p = i ? cur : (cur * 127 + 511) / 1023;
@@ -2225,8 +2233,6 @@ static void jr_pad_leds(void)
 #define JR_TEAL RGB(79, 209, 197)
 #define JR_TRACK RGB(28, 29, 33)
 #define JR_LED_ON RGB(255, 59, 47)
-#define JR_SIG_AMBER RGB(255, 182, 74) /* the "Yei" signature (#ffb64a) and its underline (#e3cf5c) */
-#define JR_SIG_LINE RGB(227, 207, 92)
 #define JR_HEAD_H 28                   /* (Yei 0.4, screen B) the status bar: rows 0..27 */
 #define JR_STAT_Y 8                    /* .. its small text (AF_S): capitals on rows 11..19 */
 /* (0.7, Jim; every screen since 25-Dec, JJ) the preset's band and the footer thin, the centre taller; UX's measures */
@@ -2248,20 +2254,38 @@ static uint32_t jr_h(uint32_t h, uint32_t v) { return (h ^ v) * 16777619u; }
 static uint32_t jr_hs(uint32_t h, const char *s) { while (*s) h = jr_h(h, (uint8_t)*s++); return h; }
 
 /* the panel's name (Yei 0.1.1, UX's mock-up 2): as text, Rajdhani Bold 24 (AF_J, capitals 16 px), white, no stripes,
- * from x 8 on baseline 20; then, 8 px after it, the "Yei" signature (variant B: Mr Dafoe, amber, 26 px wide, its
- * letters centred on row 12, a 1 px yellow underline; tools/gen_jr_logo.py: build/gen/yei_logos.h). -> its right end */
-static int32_t jr_logo_w(const yei_panel_t *pn, int sig)   /* its right end, drawn with the signature or not */
+ * from x 8 on baseline 20; then, 8 px after it, "Yei" as a pad lit in the synth's colour (JJ, 25-Dec, UX's design 2;
+ * the amber signature before), the label as on the PADS page. -> its right end */
+#define JR_YEI_W 30
+/* a pad on the screen: c, the LED's light, linear, in the screen's codes (gamma 2, each channel) -> the pad's colour, *fg
+ * the label's, black or white, whichever reads better on it (the light's weight, 0 .. 2550) */
+static uint16_t jr_pad_ink(uint32_t c, uint16_t *fg)
 {
-    return 8 + text_w(&AF_J, pn->logo ? pn->logo : "") + (sig ? 8 - YEI_SIG_DX + (int32_t)YEI_SIG_W : 0);
+    uint8_t q[3];
+    int32_t k, i;
+    for (k = 0; k < 3; k++) {
+        int32_t ch = (int32_t)(c >> (16 - 8 * k)) & 255;
+        for (i = 0; i * i < ch * 255; i++)
+            ;
+        q[k] = (uint8_t)i;
+    }
+    *fg = q[0] * 3u + q[1] * 6u + q[2] >= 900u ? JR_BLACK : JR_WHITE;
+    return RGB(q[0], q[1], q[2]);
+}
+static int32_t jr_logo_w(const yei_panel_t *pn, int sig)   /* its right end, drawn with the "Yei" pad or not */
+{
+    return 8 + text_w(&AF_J, pn->logo ? pn->logo : "") + (sig ? 8 + JR_YEI_W : 0);
 }
 static int32_t jr_draw_logo(const yei_panel_t *pn, int sig)
 {
     int32_t x = cv_text(8, 20 - (int32_t)AF_J.asc, &AF_J, pn->logo ? pn->logo : "", JR_WHITE) + 8;
+    uint16_t bg, fg;
     if (!sig)                                           /* (no room: the arpeggio's state takes it, jr_draw_status) */
         return x - 8;
-    cv_alpha(x - YEI_SIG_DX, 12 - YEI_SIG_DY, YEI_SIG_W, YEI_SIG_H, YEI_SIG_A, ramp(JR_SIG_AMBER, JR_BLACK));
-    cv_alpha(x - YEI_SIG_DX, 12 - YEI_SIG_DY, YEI_SIG_W, YEI_SIG_H, YEI_SIG_U, ramp(JR_SIG_LINE, JR_BLACK));
-    return x - YEI_SIG_DX + (int32_t)YEI_SIG_W;
+    bg = jr_pad_ink(pn->pad[0].col, &fg);
+    cv_rrect(x, 3, JR_YEI_W, 19, 5, bg, JR_BLACK);
+    cv_text_in(x, 7 - (int32_t)AF_N_CAP_Y, JR_YEI_W, &AF_N, "Yei", fg, bg);
+    return x + JR_YEI_W;
 }
 
 static char jr_arp_txt[16];            /* (tests) the arpeggio's state the status bar shows */
@@ -2367,7 +2391,9 @@ static void jr_draw_name(const yei_panel_t *pn)
     int dirty = jr_dirty && jr_dirty_of == cur;
     char b[24];
     uint32_t h, tag;
-    if (cur == YEI_NONE)
+    if (cur == YEI_NONE && t->eng_req == ENGI_DRUM)
+        str_cpy(b, "NO J-BEAT", sizeof b);
+    else if (cur == YEI_NONE)
         str_cpy(b, ENGINES[eng_idx(t->eng_req)]->presets && ENGINES[eng_idx(t->eng_req)]->npresets ?
                    ENGINES[eng_idx(t->eng_req)]->presets[t->preset % ENGINES[eng_idx(t->eng_req)]->npresets].name : "-",
                 sizeof b);
@@ -2889,10 +2915,6 @@ static int jr_wave(int32_t x, int32_t y, const char *s, uint16_t c)
 #define JR_PAD_W 28
 #define JR_PAD_H 48
 #define JR_PAD_LH 17                                    /* the pitch of two lines */
-static uint16_t jr_pad_ink(const uint8_t *q)            /* (the light's weight, 0 .. 2550) */
-{
-    return q[0] * 3u + q[1] * 6u + q[2] >= 900u ? JR_BLACK : JR_WHITE;
-}
 static void jr_pad_text(int32_t x, int32_t y, const char *s, uint16_t fg, uint16_t bg)
 {
     char b[12];
@@ -2934,24 +2956,17 @@ static void jr_center_pads(const yei_panel_t *pn)
     for (p = 0; p < 16u; p++) {
         const yei_pad_t *pd = jr_pad_def(pn, p);        /* (pad 16: the framework's) */
         const char *s = pd->lab ? pd->lab : pd->name, *o = s && p < 15u ? jr_pad_opt(pn, pd, p) : 0;
-        int32_t x = (int32_t)(p % 8u) * 30 + 1, y = JR_PADS_TOP + (int32_t)(p / 8u) * JR_PADS_PITCH, k, i;
-        uint8_t q[3];
-        uint16_t bg = RGB(44, 44, 48);
+        int32_t x = (int32_t)(p % 8u) * 30 + 1, y = JR_PADS_TOP + (int32_t)(p / 8u) * JR_PADS_PITCH;
+        uint16_t bg = RGB(44, 44, 48), fg;
         if (!s) {
             cv_rrect(x, y, JR_PAD_W, JR_PAD_H, 5, bg, JR_BLACK);
             cv_rrect(x + 1, y + 1, JR_PAD_W - 2, JR_PAD_H - 2, 4, JR_BLACK, bg);
             continue;
         }
         c = jr_pad_col(pn, p, &lit);
-        for (k = 0; k < 3; k++) {                       /* (the LED's light, linear, in the screen's codes: gamma 2, each channel) */
-            int32_t ch = (int32_t)(c >> (16 - 8 * k)) & 255;
-            for (i = 0; i * i < ch * 255; i++)
-                ;
-            q[k] = (uint8_t)i;
-        }
-        bg = RGB(q[0], q[1], q[2]);
+        bg = jr_pad_ink(c, &fg);
         cv_rrect(x, y, JR_PAD_W, JR_PAD_H, 5, bg, JR_BLACK);
-        jr_pad_text(x, y, o ? o : s, jr_pad_ink(q), bg);
+        jr_pad_text(x, y, o ? o : s, fg, bg);
     }
     if (pn->psec) {                                     /* (0.7, UX) the sections' names over their pads, a line under each */
         const yei_psec_t *e;

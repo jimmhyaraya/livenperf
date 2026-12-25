@@ -8,7 +8,7 @@
 Preset number = group * 64 + bank * 8 + n (yei_panel.h YEI_GSIZE), groups A B C D M P O E U as jr106.c YEI_GROUPS:
 A-D the J-106's 256 (JUNO_PRESETS), M J-MINI (LADDER_PRESETS), P J-PRO (POLYMOD_PRESETS), O J-FISA (WHEEL_PRESETS
 from 5, 24 of them), E J-C80 (DUAL_PRESETS), U the 32 user slots (no factory names), (0.4) Z J-CZ1 (PHASE_PRESETS), H J-B3
-(TONE_PRESETS), (0.5) R J-BEAT (DRUM_PRESETS) (T: 0.5's J-TAPE, left in 0.6: empty), J J-8 (JU8_PRESETS)."""
+(TONE_PRESETS), (R: 0.5's J-BEAT, T: 0.5's J-TAPE, gone: empty), J J-8 (JU8_PRESETS)."""
 import json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -62,7 +62,6 @@ def main():
     # (.. and the instrument's own tones, a macro in that table: yei_cz_book.h)
     cz += re.findall(r'^    \{"([^"]*)",', open(os.path.join(SRC, "src/yei_cz_book.h"), encoding="utf-8").read(), re.M)
     b3 = table("src/eng_tone.c", "TONE_PRESETS")
-    beat = table("src/eng_drum.c", "DRUM_PRESETS")    # (the Yei table: the first in the file)
     obx = table("src/eng_obx.c", "OBX_PRESETS")
     dx7 = table("src/yei_dx7_patches.h", "DX7_PRESETS")
     j8 = table("src/ju8_presets.h", "JU8_PRESETS")     # (generated: tools/gen_j8_presets.py)
@@ -76,7 +75,7 @@ def main():
         ("O", "J-FISA", 7, combo[5:5 + 24]), ("E", "J-C80", 16, j80[:64]),
         ("U", "J-FAV", None, [""] * 32),                           # (0.6: USER before)
         ("Z", "J-CZ1", 2, cz[:64]), ("H", "J-B3", 17, b3[:64]),   # (0.4: after U, so U's numbers stay)
-        ("R", "J-BEAT", 10, beat[:64]),                             # (0.5)
+        ("R", "", None, []),                                        # (0.5's J-BEAT, gone after 0.9.4: empty)
         ("T", "", None, []),                                        # (0.5's J-TAPE, left in 0.6: empty)
         ("J", "J-8", 20, j8[:64]),                                  # (after T, so the numbers before it stay)
         ("X", "J-OBX", 19, obx[:64]), ("Q", "J-DX7", 12, dx7[:64]),

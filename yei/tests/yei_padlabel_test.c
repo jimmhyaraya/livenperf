@@ -103,15 +103,9 @@ int main(int argc, char **argv)
                     a = lum(swap(bg));
                     c1 = 1.05 / (a + 0.05), c2 = (a + 0.05) / 0.05;     /* white on it, black on it */
                     {   uint32_t lit, c = jr_pad_col(pn, p, &lit);
-                        uint8_t q[3];
-                        int32_t j;
-                        for (i = 0; i < 3u; i++) {
-                            int32_t ch = (int32_t)(c >> (16u - 8u * i)) & 255;
-                            for (j = 0; j * j < ch * 255; j++)
-                                ;
-                            q[i] = (uint8_t)j;
-                        }
-                        b = jr_pad_ink(q) == JR_BLACK ? c2 : c1;
+                        uint16_t fg;
+                        (void)jr_pad_ink(c, &fg);
+                        b = fg == JR_BLACK ? c2 : c1;
                     }
                     if (b < worst)
                         worst = b;

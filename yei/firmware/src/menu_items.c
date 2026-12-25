@@ -266,7 +266,10 @@ static const char *const SELECT_N[SEL_N] = {"BPM", "PAGE", "MODW", "VEL"};
  * VELO CURVE is its curve (yei_velo.h): set at once, saved with the settings when the menu closes. VELO SYNTH is
  * where the menu stands, not a setting (the editor has neither: a keyboard's own) */
 static uint8_t velo_pick;
-static const char *const VELO_SYN_N[VELO_NSYN] = {"J-106", "J-MINI", "J-PRO", "J-FISA", "J-C80", "J-CZ1", "J-B3", "J-BEAT", "J-8", "J-DX7", "J-OBX"};
+static const char *const VELO_SYN_N[VELO_NSYN] = {"J-106", "J-MINI", "J-PRO", "J-FISA", "J-C80", "J-CZ1", "J-B3", "-", "J-8", "J-DX7", "J-OBX"};
+/* (J-BEAT's place, 7, is nobody's now: the row passes over it, the saved bytes keep their places) */
+#define VSYN_AT(s) ((s) > 7u ? (s) - 1u : (s))
+#define VSYN_OF(r) ((r) >= 7u ? (r) + 1u : (r))
 static const char *const VELO_CRV_N[VELO_N] = {"OFF", "SOFT", "LINEAR", "HARD", "S", "EXTRA SOFT", "EXTRA HARD"};
 /* (0.4, QA: the row steps them softest to hardest, OFF first; the saved codes stay yei_velo.h's) */
 static const uint8_t VELO_CRV_AT[VELO_N] = {VELO_OFF, VELO_XSOFT, VELO_SOFT, VELO_NORMAL, VELO_S, VELO_HARD, VELO_XHARD};
@@ -286,8 +289,8 @@ static uint32_t menu_n(uint32_t row)
 {
 #if YEI
     if (MI_VELO(row))
-        return row == MI_VSYN ? VELO_NSYN : row == MI_VCRV ? VELO_N : row != MI_VBEND ? 127u :   /* (MIN / MAX: 1..127; */
-               velo_at_bend(velo_pick % VELO_NSYN) ? 12u : 1u;   /* BEND 1..12; J-BEAT's drums take none: "-") */
+        return row == MI_VSYN ? VELO_NSYN - 1u : row == MI_VCRV ? VELO_N : row != MI_VBEND ? 127u :   /* (MIN / MAX: 1..127) */
+               12u;
 #endif
     return row == MI_COLOR ? palette_n() : row == MI_LOWCUT || (row >= MI_CLICK && row <= MI_COUNTIN) ? 3u :
            row == MI_HOLD ? 4u : row == MI_LEDS ? (YEI ? 3u : LEDS_ROWS) : row == MI_SCROFF ? NELEM(SCROFF_N) :
@@ -314,7 +317,7 @@ static uint32_t menu_get(uint32_t row)
     case MI_MIDIIN: return (uint32_t)clamp(song.g[G_ROUTE], 0, (int32_t)NELEM(N_ROUTE) - 1);
     case MI_TCH1: case MI_TCH2: case MI_TCH3: case MI_TCH4: return mch_get(row - MI_TCH1);
 #if YEI
-    case MI_VSYN: return velo_pick % VELO_NSYN;
+    case MI_VSYN: return VSYN_AT(velo_pick % VELO_NSYN);
     case MI_VCRV: return velo_crv_pos(velo_get(velo_pick % VELO_NSYN));
     case MI_VMIN: return velo_lo(velo_pick % VELO_NSYN) - 1u;
     case MI_VMAX: return velo_hi(velo_pick % VELO_NSYN) - 1u;
@@ -347,12 +350,10 @@ static const char *menu_vname(uint32_t row, uint32_t v)
     case MI_LEDS: return LEDS_ROW_N[v % LEDS_ROWS];
     case MI_MIDIIN: return N_ROUTE[v % NELEM(N_ROUTE)];
 #if YEI
-    case MI_VSYN: return VELO_SYN_N[v % VELO_NSYN];
+    case MI_VSYN: return VELO_SYN_N[VSYN_OF(v % (VELO_NSYN - 1u))];
     case MI_VCRV: return VELO_CRV_N[VELO_CRV_AT[v % VELO_N]];
     case MI_VBEND: {                                   /* "2 ST" .. "12 ST" */
         static char bb[8];
-        if (!velo_at_bend(velo_pick % VELO_NSYN))      /* (0.6: J-BEAT, the row did nothing) */
-            return "-";
         fmt_int(bb, (int32_t)(v % 12u) + 1);
         str_cpy(bb + str_len(bb), " ST", 4);
         return bb;
@@ -436,7 +437,7 @@ static void menu_put(uint32_t row, uint32_t v)
     case MI_CLICK: case MI_CLKLVL: case MI_COUNTIN: rp_put(row - MI_CLICK, v); break;   /* (at once: click.c, seq.c) */
     case MI_TUNE: song.g[G_TUNE] = (int16_t)((int32_t)v + TUNE_MIN); break;
 #if YEI
-    case MI_VSYN: velo_pick = (uint8_t)(v % VELO_NSYN); break;
+    case MI_VSYN: velo_pick = (uint8_t)VSYN_OF(v % (VELO_NSYN - 1u)); break;
     case MI_VCRV:                                      /* (at once: voice.c; the settings' bytes too, for the save) */
         velo_set(velo_pick % VELO_NSYN, VELO_CRV_AT[v % VELO_N]);
         velo_export(favorites.factory);

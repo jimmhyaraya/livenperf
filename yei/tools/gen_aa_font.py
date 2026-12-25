@@ -52,7 +52,7 @@ L_CHARS = " #+-./0123456789ABCDEFGHIJKLMNOPQRSTUVWXY"
 
 # N: the labels inside the PADS page's pads (Yei 0.9.4; jr106.c jr_center_pads), Inter Tight 500 at 13: the letters those
 # labels use, 'a' .. 'y' its range and the rest extras (tests/yei_padlabel_test.c: every label of every synth is covered)
-N_CHARS = " &'+-./012345678ABCDEFGHIKLMNOPRSTUVW"
+N_CHARS = " &'+-./012345678ABCDEFGHIKLMNOPRSTUVWY"
 
 
 def jr106_faces(fallback):

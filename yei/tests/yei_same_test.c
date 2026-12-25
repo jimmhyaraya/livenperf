@@ -61,10 +61,12 @@ static void one(uint32_t l, uint32_t c)
 {
     static const uint8_t MARK[] = {P_FM2_ATK, P_FM4_DEC, P_FM3_LEVEL, P_ED_FX};
     static int32_t o[2 * CTL];
-    uint32_t n = jr_list_len(l), idx, b, i, k, kind = c / n % 4u, nn, root, moves, held[8];
+    uint32_t n = jr_list_len(l), idx, b, i, k, kind = n ? c / n % 4u : 0, nn, root, moves, held[8];
     track_t *t = TSEL;
     uint64_t hp = 0xCBF29CE484222325ull, hs = hp;
     FILE *f = getenv("DUMP") ? fopen(getenv("DUMP"), "wb") : 0;
+    if (!n)                                             /* (7: J-BEAT, gone) */
+        return;
     rs = (l * 1000003u + c) * 2654435761u | 1u;
     for (i = 0; i < 8u; i++)
         rnd(2);

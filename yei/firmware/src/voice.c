@@ -353,11 +353,13 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
     uint32_t i, np = trk_npoly(t), best = np, low = np, nfree = 0;
     int32_t bd = 0x7FFFFFFF;
     int glide = T_GLIDE(t) && !ENGINES[t->engine]->oneshot;
+#if !YEI_LEAN
     if (t->engine == ENGI_DRUM) {
         voice_t *v = drum_reuse(t, note);
         if (v)
             return voice_reuse(t, v);
     }
+#endif
     for (i = 0; i < np; i++) {
         if (t->v[i].active && t->v[i].note == note && (t->v[i].gate || !glide))
             return voice_reuse(t, &t->v[i]);

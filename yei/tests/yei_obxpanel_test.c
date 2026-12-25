@@ -188,6 +188,20 @@ int main(void)
            "O-4 FREQ 1 +7: %d ct, FREQ 2 -12: %d ct; both %.1f dB, OSC 1 %.1f, OSC 2 %.1f, HALF %.1f, none %.1f", (int)f[0], (int)f[1],
            q[0], q[1], q[2], q[3], q[4]);
     }
+    for (bad = k = 0; k < 2u; k++) {                    /* O-6: a sound saved under the knob's travel (RANGE 32') */
+        const uint32_t id = k ? OBX_FRQ2 : OBX_FRQ1;
+        const int32_t o = k ? 0 : 60;
+        load(0), t->p[id] = (int16_t)(o - 48);
+        yx_kturn(t, k ? YX_KF2 : YX_KF1, 1), jr_glide_flush(t), bad += t->p[id] != o - 47;
+        yx_kturn(t, k ? YX_KF2 : YX_KF1, -5), jr_glide_flush(t), bad += t->p[id] != o - 47;
+        for (n = 0; n < 200u; n++)
+            yx_kturn(t, k ? YX_KF2 : YX_KF1, 1), jr_glide_flush(t);
+        bad += t->p[id] != o + YX_FMAX;
+        for (n = 0; n < 200u; n++)
+            yx_kturn(t, k ? YX_KF2 : YX_KF1, -1), jr_glide_flush(t);
+        bad += t->p[id] != o + YX_FMIN;
+    }
+    CK(!bad, "O-6 FREQ 1 and 2 of a sound saved at -48: a step at a time, no jump (%u bad)", bad);
     for (n = bad = 0; n < 6000u; n++) {                 /* O-5 */
         if (n % 40u == 0u)
             load(rnd(NS)), key(36u + rnd(48u), 1);

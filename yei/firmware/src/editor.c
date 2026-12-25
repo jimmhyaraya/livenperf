@@ -515,6 +515,11 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
                                                            * DIGITAL's first preset, as FM6) */
                 ed_load_t b;
                 ed_load_before(&b);
+#if YEI_LEAN
+                if (ed_rv(a + 2) == (int32_t)ENGI_DRUM)     /* (J-BEAT, gone: the sound stays) */
+                    ui_message("NO J-BEAT");
+                else
+#endif
                 set_engine((uint32_t)clamp(ed_rv(a + 2), 0, NENGINES - 1));
                 ed_load_after(&b);
             } else if (d->max > d->min) {
@@ -575,6 +580,11 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
         if (na < 2u || a[0] >= NENGINES)
             return;
         ed_load_before(&b);
+#if YEI_LEAN
+        if (a[0] == ENGI_DRUM)                             /* (J-BEAT, gone: the sound stays) */
+            ui_message("NO J-BEAT");
+        else
+#endif
 #if !FELUCCA_FM4
         if (a[0] == ENGI_DIGITAL)                          /* a DIGITAL preset (retired): its sound, as FM6 */
             fm4_load_preset(TSEL, a[1]);

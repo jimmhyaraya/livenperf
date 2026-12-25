@@ -4,7 +4,7 @@
  * and its release through the real mix (mix_block), the first six presets of each:
  *   VINT-1  at 10 the sound changes, and its level stays within 2.5 dB of the one at 0; nothing at full scale
  *   VINT-2  the same value played again gives the same sound (the differences are each voice's, not a dice roll)
- *   VINT-3  J-BEAT: no change at any value
+ *   (VINT-3 was J-BEAT)
  * That 0 is the sound of before is tests/yei_same.sh's, against the tree without it; the limits of the differences
  * themselves are LIVEnPERF's tests/lnp_vint_test.c, the same table.
  *   cc -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o build/host/yei_vint_test tests/yei_vint_test.c -lm */
@@ -17,7 +17,7 @@
 
 static const struct { const char *name; uint32_t e; } SYN[] = {
     {"J-106", ENGI_JUNO}, {"J-MINI", ENGI_LADDER}, {"J-PRO", ENGI_POLYMOD}, {"J-FISA", ENGI_WHEEL}, {"J-C80", ENGI_DUAL},
-    {"J-CZ1", ENGI_PHASE}, {"J-B3", ENGI_TONE}, {"J-8", ENGI_JU8}, {"J-DX7", ENGI_FM6}, {"J-OBX", ENGI_OBX}, {"J-BEAT", ENGI_DRUM},
+    {"J-CZ1", ENGI_PHASE}, {"J-B3", ENGI_TONE}, {"J-8", ENGI_JU8}, {"J-DX7", ENGI_FM6}, {"J-OBX", ENGI_OBX},
 };
 typedef struct { uint64_t h; double rms; int32_t top; } res_t;
 /* in a process of its own: from power-on, preset pr of SYN[y] at VINTAGE vint, 0.9 s held and 0.5 s released */

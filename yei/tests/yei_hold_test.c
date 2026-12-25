@@ -594,8 +594,10 @@ static void t_synth_jump(void)
     char seen[256] = "";
     ysetup();
     yload(0);
-    for (i = 0; i < NL; i++) {                          /* > held: forward, round */
+    for (i = 0; i < NL; i++) {                          /* > held: forward, round (JR_LBEAT, empty, passed over) */
         uint32_t want = (i + 1u) % NL;
+        if (want == JR_LBEAT)
+            continue;
         jr_synth_jump(1);
         if (want == JR_LUSER)
             ok &= ysynth() == i && !strcmp(ui.msg, "FAV: HOLD BT");
@@ -609,6 +611,8 @@ static void t_synth_jump(void)
     seen[0] = 0;
     for (i = 0; i < NL; i++) {                          /* < held: back */
         uint32_t want = (NL - 1u - i) % NL;
+        if (want == JR_LBEAT)
+            continue;
         jr_synth_jump(-1);
         if (want == JR_LUSER)
             ok &= ysynth() == 0u && !strcmp(ui.msg, "FAV: HOLD BT");

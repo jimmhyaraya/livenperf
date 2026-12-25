@@ -12,6 +12,7 @@
  *   P-7  LESLIE slow, stop, fast, the last three pads: one of them lit, always; a sound stored with an INSERT too
  *   P-8  the wheel, the expression pedal: full while it rests, down or not, whatever is loaded; then where it is, from one
  *        sound to the next; -26 dB at the bottom, -14 for the bass; no step while it moves; full again on another synth
+ *   P-9  a sound stored with an INSERT: INS on pad 13
  * With a directory: the screens. cc -O1 -w -pthread -Ibuild/gen -Ifirmware/src -Itests -o X tests/yei_b3panel_test.c -lm */
 #define YEI_RENDER_LIB 1
 #include "yei_render.c"
@@ -293,6 +294,19 @@ int main(int argc, char **argv)
         }
         CK(w < 1.5, "P-8 .. swept under a chord, 24 sounds: the sharpest corner %.2f of the held chord's own", w);
         t->mw = 0;
+    }
+    {   /* a sound stored with an INSERT: INS on pad 13, free on this panel; the Leslie's three stay as they are */
+        int16_t was;
+        load(0);
+        bad = jr_pad_def(jr_pn(), 12u)->name != 0;
+        TSEL->p[P_ITYPE] = 2;
+        bad += !jr_pad_def(jr_pn(), 12u)->lab || strcmp(jr_pad_def(jr_pn(), 12u)->lab, "Ins") || strcmp(jr_pad_def(jr_pn(), 15u)->name, "LESLIE FAST");
+        was = TSEL->p[P_E7];
+        jr_pad(12), bad += TSEL->p[P_ITYPE] != 0 || TSEL->p[P_E7] != was;
+        jr_pad(12), bad += TSEL->p[P_ITYPE] != 2 || TSEL->p[P_E7] != was;
+        CK(!bad, "P-9 a sound with an INSERT: INS on pad 13, out and back (%u bad)", bad);
+        if (argc > 1)
+            jr_pads = 1, jr_page = 2, ui.force = 1, ydraw(), yshot("b3_ins");
     }
     printf(cfails ? "yei b3panel: %d FAIL\n" : "yei b3panel: all ok\n", cfails);
     return cfails != 0;

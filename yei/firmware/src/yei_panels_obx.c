@@ -127,7 +127,8 @@ static int yx_kshow(const track_t *t, uint32_t id, char *v)
 }
 static void yx_kturn(track_t *t, uint32_t id, int32_t s)
 {
-    int32_t x = clamp(yx_freq(t, id) + s, YX_FMIN, YX_FMAX);
+    /* (a sound saved with RANGE 32' may stand under the knob's travel: it comes back a step at a time, no jump: QA Y94-1) */
+    int32_t v = yx_freq(t, id), x = clamp(v + s, v < YX_FMIN ? v : YX_FMIN, v > YX_FMAX ? v : YX_FMAX);
     if (id == YX_KF1)
         yei_put(t, OBX_FRQ1, x + 60);
     else if (id == YX_KF2)
