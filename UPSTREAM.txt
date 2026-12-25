@@ -914,3 +914,7 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
 
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.
+- hal/fm1_input.h (marked), after felucca-bsp 7b1d4cb (hugelton, MPL-2.0; its idea, written again here on SLOOP's scan):
+  the LED lines in two writes, a port each; one bit shifted where one is enough; the keys and the knobs worked inside
+  the dim LEDs' pulse. tests/lnp_scan_test.c: a model of the panel. hal/smk_input.h (LIVEnPERF's own, marked): the keys,
+  buttons and knobs looked at only when a row changed or one is counting; the LEDs' words made when one changed.
