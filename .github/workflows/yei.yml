@@ -20,10 +20,14 @@ jobs:
       build: |
         python3 -m pip install -q fonttools Pillow
         cd yei
-        FELUCCA_SLICE=0 FELUCCA_CPU2=1 FELUCCA_JUNO=1 BOARD=smk37 MODEL=elite sh ./build.sh --release 0.9.0
-        mv build/felucca-smk37-elite-0.9.0.fwsc build/yei-smk37-elite-0.9.0-test.fwsc
-        FELUCCA_SLICE=0 FELUCCA_CPU2=1 FELUCCA_JUNO=1 BOARD=smk37 sh ./build.sh --release 0.9.0
-        mv build/felucca-smk37-0.9.0.fwsc build/yei-smk37-pro-0.9.0-test.fwsc
+        # two measuring builds, the same sound: 0.9.1 the heaviest voices in RAM, 0.9.2 in the flash
+        for v in "0.9.1 1" "0.9.2 0"; do
+          set -- $v
+          FELUCCA_SLICE=0 FELUCCA_CPU2=1 FELUCCA_JUNO=1 YEI_HOT=$2 BOARD=smk37 MODEL=elite sh ./build.sh --release $1
+          mv build/felucca-smk37-elite-$1.fwsc build/yei-smk37-elite-$1-test.fwsc
+          FELUCCA_SLICE=0 FELUCCA_CPU2=1 FELUCCA_JUNO=1 YEI_HOT=$2 BOARD=smk37 sh ./build.sh --release $1
+          mv build/felucca-smk37-$1.fwsc build/yei-smk37-pro-$1-test.fwsc
+        done
         ls -la build
         "${JIELI_TOOLCHAIN:-$HOME/.jieli/toolchain}/common/bin/objdump" -h build/felucca.elf || true
         "${JIELI_TOOLCHAIN:-$HOME/.jieli/toolchain}/common/bin/objdump" -t build/felucca.elf | awk 'NF>=6 {print strtonum("0x"$5), $4, $3, $NF}' | sort -n | awk '$1>=300' || true

@@ -37,8 +37,8 @@
 
 extern char _guard0[], _ustack_lo[], _guard1[], _sstack_lo[], _sstack_top[], _etext[];
 #if FM1_CPU1_USED
-extern uint32_t _rt_start[], _rt_end[], _c1_end[];
-#define FM1_RAMCODE_END _c1_end                  /* .ram_text, then .c1_text (the second core's loop, app.ld) */
+extern uint32_t _rt_start[], _rt_end[], _hot_end[];
+#define FM1_RAMCODE_END _hot_end                 /* .ram_text, .c1_text (the second core's loop), .hot_text (app.ld) */
 #else
 extern uint32_t _rt_start[], _rt_end[];
 #define FM1_RAMCODE_END _rt_end

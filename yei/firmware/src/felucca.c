@@ -69,6 +69,7 @@
 #include "fm1_sys.h"
 #include "fm1_irq.h"
 #include "fm1_guard.h"
+#include "fm1_hot.h"
 #if FELUCCA_CPU2
 #include "fm1_cpu1.h"
 #define C1_ON() fm1_c1_on                    /* fx.c mix_block: a second core is answering */

@@ -176,6 +176,10 @@ static inline int32_t pro_track(const int16_t *p, int32_t d)
     return !k ? 0 : k == 2u ? (d * 4786) >> 8 : (64 * d) >> 4;   /* (14.02 steps an octave) */
 }
 
+#ifndef JE_HOT
+#define JE_HOT                                  /* the host's: where a voice's loop goes (fast memory) .. */
+#define JE_FAR(f) f                             /* .. and a call from there to a function that stays in the flash */
+#endif
 /* mulq16 for a k under 2^16 (these): one 64-bit product, not two and their sum; the same result */
 static inline __attribute__((always_inline)) int32_t pro_mul(int32_t a, uint32_t k) { return (int32_t)(((int64_t)a * (int32_t)k) >> 16); }
 
@@ -213,7 +217,7 @@ static inline int32_t pro_shape063(const track_t *t, const vmod_t *m)
 {
     return t->p[PRO_PW] ? clamp(m->shape + (t->p[PRO_PW] << 8), 1 << 8, 127 << 8) : m->shape;
 }
-static void pro_render_063(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+static __attribute__((noinline)) void pro_render_063(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     const int16_t *p = t->p;
     uint32_t wa = (uint32_t)p[PRO_WAVA] & 3u, wb = (uint32_t)p[PRO_WAVB] & 3u, rt = (uint32_t)p[PRO_ROUT] % 6u, i;
@@ -342,15 +346,19 @@ static inline int32_t pro_saw(uint32_t ph, uint32_t inc)
     int32_t s = (int32_t)(ph >> 16) - 32768;
     return ph + inc < inc + inc ? s - blep(ph, inc) : s;
 }
-/* the pulse, W wide: two saws, the plain parts taken apart first (one call for both; the same to the last bit) */
-static int32_t pro_pls(uint32_t ph, uint32_t inc, uint32_t w)
+/* the pulse, W wide: two saws (the same to the last bit). Its plain part stays in the loop and the samples beside an edge,
+ * a few in a hundred, go out of it: a whole pulse in one function was a call at every sample on the instrument (0.9.0: Elec
+ * Piano's peak up 6 points), and both edges inside every loop are 1.4 KB more of code to fetch */
+static JE_HOT int32_t pro_edge(uint32_t ph, uint32_t inc, uint32_t p2)
+{
+    return blep(p2, inc) - blep(ph, inc);
+}
+static inline __attribute__((always_inline)) int32_t pro_pls(uint32_t ph, uint32_t inc, uint32_t w)
 {
     uint32_t p2 = ph + w, i2 = inc + inc;
     int32_t s = (int32_t)(ph >> 16) - (int32_t)(p2 >> 16);
-    if (ph + inc < i2)
-        s -= blep(ph, inc);
-    if (p2 + inc < i2)
-        s += blep(p2, inc);
+    if (ph + inc < i2 || p2 + inc < i2)
+        s += pro_edge(ph, inc, p2);
     return s >> 1;
 }
 /* oscillator A, band-limited, and plain (SYNC's step is measured on that): the saw at half scale, the pulse as high */
@@ -726,7 +734,7 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     if (nl) {                                           /* white noise, as high as the saw at full */
         uint32_t rng;
         if (!PRO_SPLIT(t))
-            pro_prep(t, v, n);
+            JE_FAR(pro_prep)(t, v, n);
         rng = pro_vrng[(uint32_t)(t - trk) % NTRK][(uint32_t)(v - t->v) % NVOICE];
         for (i = 0; i < n; i++) {
             rng = rng * 1664525u + 1013904223u;
@@ -765,11 +773,11 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     v->s[6] = bl < 2 && dc > -512 && dc < 512 ? 0 : dc;
 }
 
-static void pro_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+static JE_HOT void pro_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
 #if JE_OLD_LAW
     if (!t->p[PRO_LAW]) {
-        pro_render_063(t, v, out, n, m);
+        JE_FAR(pro_render_063)(t, v, out, n, m);
         return;
     }
 #endif
