@@ -68,7 +68,7 @@ static struct {
     uint32_t rec_t0;             /* REC press time (btn_hold) */
     uint8_t confirm;             /* 1 = "clear the sequence?" (REC held on SEQ / ARP), 2 = "clear track n?" (TRACKS) */
     uint8_t confirm_trk;         /* the track the dialog clears */
-    uint8_t uslot;               /* SAVE > USER: the selected user preset slot */
+    uint16_t uslot;              /* SAVE > USER: the selected user preset slot (LIVEnPERF 1.4: 16 bits) */
     /* layers (ui_layers.c): a function button held, the keys and knobs do something else */
     uint8_t layer;               /* the layer drawn (LY_*), LY_PLAY = none */
     uint8_t layer_btn;           /* its button (B_*), NB = none */
@@ -105,6 +105,9 @@ static uint8_t layer_shown;
 UI_SMALL static uint32_t page_first(uint32_t fam)
 {
     uint32_t i;
+    for (i = 0; i < NPAGES; i++)                    /* (LIVEnPERF 2.7: the first one the sound has; EDIT starts with the */
+        if (PAGES[i].fam == fam && page_shown(&PAGES[i]))   /* synths' panels, which most engines have none of) */
+            return i;
     for (i = 0; i < NPAGES; i++)
         if (PAGES[i].fam == fam)
             return i;
@@ -119,7 +122,7 @@ UI_SMALL static void ui_say(const char *a, const char *b)
     n = str_len(ui.msg);
     str_cpy(ui.msg + n, b, sizeof ui.msg - n);
     lnp_on_say(ui.msg);                                /* (LIVEnPERF 0.9: the SMK-37's button names) */
-    ui.msg_t = 40;
+    ui.msg_t = UI_MSG_T;                               /* (LIVEnPERF 1.4.2: 1.5 s, lnp_ui.h) */
 }
 
 UI_SMALL static void ui_message(const char *s) { ui_say(s, ""); }
@@ -127,6 +130,7 @@ UI_SMALL static void ui_message(const char *s) { ui_say(s, ""); }
 UI_SMALL static void page_entered(void)
 {
     const page_t *pg = cur_page();
+    lnp_on_page();                               /* (LIVEnPERF 1.4.3: a question armed on the page left, gone) */
     song.seq_mode = !ui.home && pg->fam == FAM_SEQ;
     if (!ui.home && pg->fam == FAM_GLO && pg->id[0] == G_CH1 && song.g[G_ROUTE]) {   /* (2.6) GLO > MIDI while MIDI 2 >
                                                                                    * IN sets the channels aside */
@@ -182,7 +186,8 @@ UI_SMALL static void midi_chan_fix(void)
             char b[8];
             str_cpy(b, "CH ", sizeof b);
             fmt_int(b + 3, song.g[ID[k]]);
-            ui_say(b, owner == 3 ? " = DRUMS" : owner == 0 ? " = TRACK 1" : owner == 1 ? " = TRACK 2" : " = TRACK 3");
+            ui_say(b, owner == 3 ? " = DRUMS" : owner == 0 ? (LNP_SEQ_UI ? " = TRACK 1" : " = P1") : owner == 1 ? (LNP_SEQ_UI ? " = TRACK 2" : " = P2") : (LNP_SEQ_UI ? " = TRACK 3" : " = P3"));
+            /* (LIVEnPERF 2.0, QA QW-V20-E11: GLO's players, not tracks; SLOOP's own UI keeps TRACK n) */
             song.g[ID[k]] = (int16_t)v;
         }
         was[k] = (int16_t)v;
@@ -585,7 +590,8 @@ UI_SMALL static void go_home(void)
  * writes the sequencer: every pattern is the one the player records or enters. */
 
 /* the parts' sounds at power-on (engine, preset): bass, pad, lead */
-static const uint8_t TRK_DEF[NPART][2] = {{0, 0}, {1, 0}, {4, 5}};   /* ANALOG 808 BOOM, DIGITAL RHODES, SAMPLE LOFI FLUTE */
+static const uint8_t TRK_DEF[NPART][2] = {{0, 0}, {ENGI_TINE, 0}, {ENGI_FM6, 0}};   /* ANALOG 808 BOOM, TINE STAGE EP, FM6
+                                * TINE EP (LIVEnPERF 1.1: SAMPLE LOFI FLUTE before: no sets built in; DIGITAL RHODES: retired) */
 UI_SMALL static uint32_t trk_def_engine(uint32_t i) { return i < NPART ? TRK_DEF[i][0] : 0u; }
 
 UI_SMALL static int seq_is_empty(const track_t *t) { return track_empty(t); }
@@ -661,7 +667,7 @@ UI_SMALL static void apply_preset_to(track_t *t, uint32_t pi)
     t->p[P_REL] = e->presets[pi].env[3];
     t->p[P_ED_FLT] = e->presets[pi].fenv;
     t->p[P_ED_FX] = preset_trim(t->eng_req % NENGINES, pi);  /* level-matched (tools/level_presets.py) */
-    t->p[P_VOICE] = e->presets[pi].mono ? V_LEGATO : V_POLY;   /* mono presets keep the legato feel */
+    t->p[P_VOICE] = PRESET_VOICE(&e->presets[pi]);   /* mono presets keep the legato feel */
     {   /* the rest of the patch: sends, arpeggiator (never a pattern: LIVE) */
         static const uint8_t FX_DEF[4] = {0, 24, 28, 36};
         const preset_t *pr = &e->presets[pi];
@@ -672,6 +678,7 @@ UI_SMALL static void apply_preset_to(track_t *t, uint32_t pi)
         }
         preset_extras(t->p, pr);                     /* glide, pitch / LFO modulation, voice mode */
     }
+    preset_x(t->p, t->eng_req % NENGINES, pi);       /* (2.6: the engine's own values) */
     fm6_track_loaded(t);                             /* FM6: the preset's patch (its PTCH) */
 }
 
@@ -679,22 +686,39 @@ UI_SMALL static void apply_preset_to(track_t *t, uint32_t pi)
  * its values or the new one with its own (voice.c engine_block), never one with the other's */
 UI_SMALL static void set_engine_of(track_t *t, uint32_t ei)
 {
-    const engine_t *e = ENGINES[ei % NENGINES];
+    const engine_t *e;
     uint32_t i;
     if (is_drum(t))
         return;
+    ei = eng_live(ei);                                /* (LIVEnPERF 1.1: never a retired engine) */
+    e = ENGINES[ei];
     fm1_irq_off();
     locks_restore(t);                                 /* (a lock in force: its base first, then the new sound) */
     sound_change(t);                                  /* (2.6: the sound as it is, before anything new is written) */
     t->eng_req = (uint8_t)(ei % NENGINES);
     for (i = 0; i < 8u; i++)
         t->p[P_E0 + i] = e->edit[i].def;
+    preset_x(t->p, t->eng_req, 0xFFFFu);              /* (2.6: the defaults) */
     apply_preset_to(t, 0);
     fm1_irq_on();
 }
 
 UI_SMALL static void apply_preset(uint32_t pi) { apply_preset_to(TSEL, pi); }
 UI_SMALL static void set_engine(uint32_t ei) { set_engine_of(TSEL, ei); }
+/* (LIVEnPERF 1.1, Jim 2026-12-11) SOUND INIT: the engine's INIT preset (2.6: wherever its table has it), else its first */
+UI_SMALL static uint32_t eng_init_pi(uint32_t ei)
+{
+    const engine_t *e = ENGINES[eng_live(ei) % NENGINES];
+    uint32_t i = e->npresets;
+    while (i && !str_eq(e->presets[i - 1u].name, "INIT"))
+        i--;
+    return i ? i - 1u : 0u;
+}
+UI_SMALL static void sound_init(track_t *t)
+{
+    set_engine_of(t, t->eng_req);
+    apply_preset_to(t, eng_init_pi(t->eng_req));
+}
 
 UI_SMALL static void track_defaults(track_t *t)
 {
@@ -717,75 +741,250 @@ UI_SMALL static void select_engine(uint32_t e)
 /* the factory presets as one list by kind (basses, keys, organs, pads, leads, plucks and bells, stabs,
  * the rest), then the used user presets: the PRESETS knob and the PRESETS page browse it. By name: an
  * engine's preset table may change order; tests/ui_pages_test.c checks every preset is here once */
-enum { BK_BASS, BK_KEYS, BK_ORGAN, BK_PAD, BK_LEAD, BK_PLUCK, BK_STAB, BK_FX };
-static const char *const BANK_KIND[] = {"BASS", "KEYS", "ORGN", "PAD", "LEAD", "PLCK", "STAB", "FX"};
+enum { BK_BASS, BK_KEYS, BK_ORGAN, BK_PAD, BK_LEAD, BK_PLUCK, BK_STAB, BK_FX, BK_INIT, BK_GONE };
+/* (2.7: CHIP retired) a CHIP entry and what it is now: the nearest sound of another engine (lnp_parts.c LNP_NEAR_CHIP) */
+#if LNP_WAVE                      /* (after 2.7: WAVE off the FM-1: the nearest there, lnp_parts.c LNP_NEAR_WAVE) */
+#define BKW(k, n, e2, n2) {k, ENGI_WAVE, n}
+#else
+#define BKW(k, n, e2, n2) {BK_GONE, e2, n2}
+#endif
+#if LNP_OPS4                      /* (2.7: OPS4 retired: J-DX7's nearest) */
+#define BKO(k, n, n2) {k, ENGI_OPS4, n}
+#else
+#define BKO(k, n, n2) {BK_GONE, ENGI_FM6, n2}
+#endif
+#if LNP_CHIP
+#define BKC(k, n, e2, n2) {k, ENGI_CHIP, n}
+#else
+#define BKC(k, n, e2, n2) {BK_GONE, e2, n2}
+#endif
+static const char *const BANK_KIND[] = {"BASS", "KEYS", "ORGN", "PAD", "LEAD", "PLCK", "STAB", "FX", "INIT", ""};
 static const struct { uint8_t kind, e; const char *name; } BANK[] = {
+    /* LIVEnPERF 1.1 (2026-12-12): this table numbers the favourites (and Program Change), kept in the settings: its
+     * order is 1.0.1's, append-only. A retired engine's entry (DIGITAL, GRAIN) is BK_GONE: the nearest sound now,
+     * never listed (a favourite or a PC of it gets that sound); TRIO's and LOFI's are CHIP's. The list's order:
+     * bank_resolve (by kind, the INITs last) */
     {BK_BASS, 0, "808 BOOM"}, {BK_BASS, 0, "808 DIRTY"}, {BK_BASS, 0, "808 SLIDE"}, {BK_BASS, 0, "SUB BASS"},
-    {BK_BASS, 0, "PLUGG BASS"}, {BK_BASS, 0, "REESE"}, {BK_BASS, 0, "WOBBLE"}, {BK_BASS, 0, "ACID 303"},
-    {BK_BASS, 1, "FM BASS"}, {BK_BASS, 2, "CZ BASS"}, {BK_BASS, 6, "FAT BASS"}, {BK_BASS, 0, "FUNK BASS"},
-    {BK_BASS, 5, "WOW BASS"}, {BK_BASS, 3, "GB BASS"}, {BK_BASS, 4, "UP BASS"}, {BK_BASS, 4, "DEEP BASS"},
-    {BK_BASS, ENGI_FM6, "ROUND BASS"}, {BK_BASS, 1, "BASS GTR"}, {BK_BASS, 0, "MONO BASS"},
-    {BK_BASS, ENGI_PHYS, "PLUCK BASS"}, {BK_BASS, 3, "NES BASS"}, {BK_BASS, 0, "SAW BASS"},
-    {BK_BASS, 0, "SUB SAW"}, {BK_BASS, 2, "FOLD BASS"},   /* (LIVEnPERF 0.6: SUB, FOLD from Felucca-Engines) */
-    {BK_KEYS, 1, "RHODES"}, {BK_KEYS, 1, "DX RHODES"}, {BK_KEYS, 1, "WURLI"}, {BK_KEYS, 1, "M1 PIANO"},
-    {BK_KEYS, 1, "AFRO KEYS"}, {BK_KEYS, 4, "GRAND PNO"}, {BK_KEYS, 4, "DUSTY PNO"}, {BK_KEYS, 4, "LOFI KEYS"},
-    {BK_KEYS, 2, "SOFT KEYS"}, {BK_KEYS, 1, "CLAV"}, {BK_KEYS, ENGI_FM6, "TINE EP"}, {BK_KEYS, 1, "FM GRAND"},
-    {BK_ORGAN, 7, "SOUL ORGAN"}, {BK_ORGAN, 7, "GOSPEL"}, {BK_ORGAN, 7, "JAZZ ORGAN"},
+    {BK_BASS, 0, "PLUGG BASS"}, {BK_BASS, 0, "REESE"}, {BK_BASS, 0, "WOBBLE"}, {BK_BASS, 0, "ACID SAW"},
+    {BK_GONE, ENGI_FM6, "ROUND BASS"}, {BK_BASS, 2, "DIGI BASS"}, BKC(BK_BASS, "FAT BASS", 0, "SAW BASS"),
+    {BK_BASS, 0, "FUNK BASS"}, {BK_BASS, 5, "WOW BASS"}, BKC(BK_BASS, "PULSE BASS", 0, "PLUGG BASS"), {BK_BASS, 4, "UP BASS"},
+    {BK_BASS, 4, "DEEP BASS"}, {BK_BASS, ENGI_FM6, "ROUND BASS"}, {BK_GONE, ENGI_PHYS, "PLUCK BASS"},
+    {BK_BASS, 0, "MONO BASS"}, {BK_BASS, ENGI_PHYS, "PLUCK BASS"}, BKC(BK_BASS, "TRI BASS", 0, "SUB BASS"),
+    {BK_BASS, 0, "SAW BASS"}, {BK_BASS, 0, "SUB SAW"}, {BK_BASS, 2, "DIGI SUB"}, {BK_GONE, ENGI_TINE, "STAGE EP"},
+    {BK_GONE, ENGI_FM6, "TINE EP"}, {BK_GONE, ENGI_TINE, "REED EP"}, {BK_GONE, ENGI_TINE, "BELL EP"},
+    {BK_GONE, ENGI_TINE, "SUITCASE"}, {BK_KEYS, 4, "GRAND PNO"}, {BK_KEYS, 4, "DUSTY PNO"}, {BK_KEYS, 4, "LOFI KEYS"},
+    {BK_KEYS, 2, "PHASE EP"}, {BK_GONE, ENGI_CLAV, "FUNK CLAV"}, {BK_KEYS, ENGI_FM6, "TINE EP"},
+    {BK_GONE, ENGI_FM6, "TINE EP"}, {BK_ORGAN, 7, "SOUL ORGAN"}, {BK_ORGAN, 7, "GOSPEL"}, {BK_ORGAN, 7, "JAZZ ORGAN"},
     {BK_ORGAN, 7, "DIRTY B3"}, {BK_ORGAN, 7, "HOUSE ORGN"}, {BK_ORGAN, ENGI_FM6, "DRAWBARS"},
-    {BK_ORGAN, 6, "ACCORDION"}, {BK_ORGAN, 7, "ROCK ORGAN"}, {BK_ORGAN, 7, "CHAPEL"},
-    {BK_ORGAN, 7, "REGGAE ORG"}, {BK_PAD, 0, "WARM PAD"}, {BK_PAD, 6, "SAW PAD"}, {BK_PAD, 1, "GLASS PAD"},
-    {BK_PAD, 0, "DARK STR"}, {BK_PAD, 2, "CZ STRING"}, {BK_PAD, 0, "ATMOS PAD"}, {BK_PAD, 8, "LOFI CLOUD"},
-    {BK_PAD, 8, "VIBE HAZE"}, {BK_PAD, 5, "CHOIR AAH"}, {BK_PAD, 5, "SOUL OOH"}, {BK_PAD, ENGI_FM6, "SOFT PAD"},
-    {BK_PAD, 6, "ENSEMBLE"}, {BK_PAD, 8, "STR CLOUD"}, {BK_PAD, 8, "SHIMMER"}, {BK_PAD, 8, "DRONE"},
+    BKC(BK_ORGAN, "ACCORDION", ENGI_REED, "MASTER ACC"), {BK_ORGAN, 7, "ROCK ORGAN"}, {BK_ORGAN, 7, "CHAPEL"},
+    {BK_ORGAN, 7, "REGGAE ORG"}, {BK_PAD, 0, "WARM PAD"}, BKC(BK_PAD, "SAW PAD", ENGI_SUPERSAW, "WARM SAWS"),
+    {BK_GONE, ENGI_FM6, "SOFT PAD"}, {BK_PAD, 0, "DARK STR"}, {BK_PAD, 2, "WIRE PAD"}, {BK_PAD, 0, "ATMOS PAD"},
+    {BK_GONE, ENGI_SAMPLE, "LOFI KEYS"}, {BK_GONE, ENGI_PHYS, "VIBRA BAR"}, {BK_PAD, 5, "CHOIR AAH"},
+    {BK_PAD, 5, "SOUL OOH"}, {BK_PAD, ENGI_FM6, "SOFT PAD"}, BKC(BK_PAD, "ENSEMBLE", ENGI_SUPERSAW, "HYPER PAD"),
+    {BK_GONE, ENGI_STRINGS, "BIG STRING"}, {BK_GONE, ENGI_DCO, "PULSE HAZE"}, {BK_GONE, ENGI_PHYS, "TANPURA"},
     {BK_PAD, ENGI_PHYS, "BOWED MTL"}, {BK_PAD, ENGI_NOISE, "WIND"}, {BK_PAD, ENGI_PHYS, "CELLO BOW"},
-    {BK_PAD, ENGI_PHYS, "GLASS BOWL"}, {BK_PAD, ENGI_NOISE, "OCEAN"}, {BK_PAD, 2, "CZ PAD"},
-    {BK_PAD, 5, "VOX PAD"}, {BK_PAD, 8, "PNO FREEZE"}, {BK_PAD, 8, "HORN CLOUD"}, {BK_PAD, 0, "SINE PAD"},
-    {BK_PAD, 6, "PULSE PAD"}, {BK_LEAD, 0, "SUPERSAW"}, {BK_LEAD, 0, "G-FUNK LD"}, {BK_LEAD, 6, "SYNC LEAD"},
-    {BK_LEAD, 6, "HOOVER"}, {BK_LEAD, 5, "TALKBOX"}, {BK_LEAD, 3, "GAME LEAD"}, {BK_LEAD, 4, "LOFI FLUTE"},
-    {BK_LEAD, 8, "FLUTE DUST"}, {BK_LEAD, 0, "FAT LEAD"}, {BK_LEAD, 0, "PAN FLUTE"}, {BK_LEAD, 5, "HARMONICA"},
-    {BK_LEAD, ENGI_NOISE, "NZ ARCADE"}, {BK_LEAD, 3, "WAVE LEAD"}, {BK_LEAD, 2, "CZ LEAD"},
-    {BK_LEAD, 5, "ROBOT"}, {BK_LEAD, 0, "PWM LEAD"}, {BK_LEAD, 6, "SQR LEAD"},
-    {BK_LEAD, 0, "HARD SYNC"}, {BK_LEAD, 2, "FOLD LEAD"},   /* (LIVEnPERF 0.6: SYNC, FOLD) */
-    {BK_PLUCK, 0, "TRAP PLUCK"},
-    {BK_PLUCK, 2, "RESO PLUCK"}, {BK_PLUCK, 1, "PLUGG BELL"}, {BK_PLUCK, 1, "TRAP BELL"},
-    {BK_PLUCK, 1, "MUSIC BOX"}, {BK_PLUCK, 1, "KALIMBA"}, {BK_PLUCK, 1, "MARIMBA"}, {BK_PLUCK, 4, "VIBES"},
-    {BK_PLUCK, 3, "8BIT ARP"}, {BK_PLUCK, ENGI_FM6, "GLASS BELL"}, {BK_PLUCK, ENGI_FM6, "WOOD BARS"},
-    {BK_PLUCK, ENGI_FM6, "NYLON PICK"}, {BK_PLUCK, 1, "HARP"}, {BK_PLUCK, 1, "STEEL DRUM"},
-    {BK_PLUCK, 1, "GLOCKEN"}, {BK_PLUCK, 1, "CELESTA"}, {BK_PLUCK, 1, "XYLOPHONE"},
+    {BK_PAD, ENGI_PHYS, "GLASS BOWL"}, {BK_PAD, ENGI_NOISE, "OCEAN"}, {BK_PAD, 2, "PHASE PAD"}, {BK_PAD, 5, "VOX PAD"},
+    {BK_GONE, ENGI_SAMPLE, "GRAND PNO"}, {BK_GONE, ENGI_SAMPLE, "HORN STAB"}, {BK_PAD, 0, "SINE PAD"},
+    BKC(BK_PAD, "PULSE PAD", 0, "ATMOS PAD"), {BK_LEAD, 0, "SUPERSAW"}, {BK_LEAD, 0, "G-FUNK LD"},
+    BKC(BK_LEAD, "SYNC LEAD", 0, "HARD SYNC"), BKC(BK_LEAD, "HOOVER", ENGI_SUPERSAW, "DETUNE LD"), {BK_LEAD, 5, "TALKBOX"},
+    BKC(BK_LEAD, "GAME LEAD", 0, "PWM LEAD"), {BK_LEAD, 4, "LOFI FLUTE"}, {BK_GONE, ENGI_SAMPLE, "LOFI FLUTE"},
+    {BK_LEAD, 0, "FAT LEAD"}, {BK_LEAD, 0, "PAN FLUTE"}, {BK_LEAD, 5, "HARMONICA"},
+    {BK_LEAD, ENGI_NOISE, "NZ ARCADE"}, BKC(BK_LEAD, "WAVE LEAD", 0, "FAT LEAD"), {BK_LEAD, 2, "PHASE LEAD"},
+    {BK_LEAD, 5, "ROBOT"}, {BK_LEAD, 0, "PWM LEAD"}, BKC(BK_LEAD, "SQR LEAD", 0, "PWM LEAD"), {BK_LEAD, 0, "HARD SYNC"},
+    {BK_LEAD, 2, "RESO LEAD"}, {BK_PLUCK, 0, "TRAP PLUCK"}, {BK_PLUCK, 2, "DIGI HARP"},
+    {BK_GONE, ENGI_FM6, "GLASS BELL"}, {BK_GONE, ENGI_FM6, "GLASS BELL"}, {BK_GONE, ENGI_FM6, "GLASS BELL"},
+    {BK_GONE, ENGI_PHYS, "THUMB PNO"}, {BK_GONE, ENGI_PHYS, "MODAL BAR"}, {BK_PLUCK, 4, "VIBES"},
+    BKC(BK_PLUCK, "8BIT ARP", 0, "TRAP PLUCK"), {BK_PLUCK, ENGI_FM6, "GLASS BELL"}, {BK_PLUCK, ENGI_FM6, "WOOD BARS"},
+    {BK_PLUCK, ENGI_FM6, "NYLON PICK"}, {BK_GONE, ENGI_PHYS, "PHYS HARP"}, {BK_GONE, ENGI_PHYS, "STEEL PAN"},
+    {BK_GONE, ENGI_PHYS, "VIBRA BAR"}, {BK_GONE, ENGI_FM6, "GLASS BELL"}, {BK_GONE, ENGI_FM6, "WOOD BARS"},
     {BK_PLUCK, ENGI_PHYS, "STR PLUCK"}, {BK_PLUCK, ENGI_PHYS, "SITAR"}, {BK_PLUCK, ENGI_PHYS, "PHYS HARP"},
     {BK_PLUCK, ENGI_PHYS, "BELL TREE"}, {BK_PLUCK, ENGI_PHYS, "MODAL BAR"}, {BK_PLUCK, ENGI_PHYS, "THUMB PNO"},
     {BK_PLUCK, ENGI_PHYS, "NYLON GTR"}, {BK_PLUCK, ENGI_PHYS, "STEEL GTR"}, {BK_PLUCK, ENGI_PHYS, "MUTED GTR"},
     {BK_PLUCK, ENGI_PHYS, "KOTO"}, {BK_PLUCK, ENGI_PHYS, "BANJO"}, {BK_PLUCK, ENGI_PHYS, "TANPURA"},
     {BK_PLUCK, ENGI_PHYS, "CHIMES"}, {BK_PLUCK, ENGI_PHYS, "BIG BELL"}, {BK_PLUCK, ENGI_PHYS, "VIBRA BAR"},
-    {BK_PLUCK, ENGI_PHYS, "STEEL PAN"}, {BK_PLUCK, ENGI_PHYS, "WOOD BLOCK"}, {BK_PLUCK, 3, "1BIT BEEP"},
-    {BK_PLUCK, 2, "CZ RESO"}, {BK_PLUCK, 1, "TUBE BELL"}, {BK_PLUCK, 1, "FM PLUCK"}, {BK_STAB, 6, "MIN STAB"},
-    {BK_STAB, 6, "MIN7 STAB"}, {BK_STAB, 6, "RAVE STAB"}, {BK_STAB, 6, "DUB CHORD"}, {BK_STAB, 0, "SYN BRASS"},
-    {BK_STAB, 2, "CZ BRASS"}, {BK_STAB, 4, "HORN STAB"}, {BK_STAB, 4, "STRING STB"},
-    {BK_STAB, ENGI_FM6, "BRASS SECT"}, {BK_STAB, 6, "80S POLY"}, {BK_STAB, 3, "CHIP CHORD"},
-    {BK_STAB, 6, "POWER STAB"}, {BK_FX, 4, "SCRATCH"}, {BK_FX, 4, "GM KIT"}, {BK_FX, ENGI_PHYS, "HAND DRUM"},
-    {BK_FX, ENGI_PHYS, "MEMB TOMS"}, {BK_FX, ENGI_NOISE, "RAIN"}, {BK_FX, ENGI_NOISE, "NZ METAL"},
-    {BK_FX, ENGI_PHYS, "TABLA"}, {BK_FX, ENGI_PHYS, "CONGA"}, {BK_FX, ENGI_PHYS, "TIMPANI"},
-    {BK_FX, ENGI_NOISE, "VINYL"}, {BK_FX, ENGI_NOISE, "HISS"}, {BK_FX, ENGI_NOISE, "RISER"},
-    {BK_FX, ENGI_NOISE, "NZ SNARE"}, {BK_FX, ENGI_NOISE, "BITCRUSH"}, {BK_FX, ENGI_NOISE, "RADIO"},
-    {BK_FX, 3, "CHIP NOISE"},
+    {BK_PLUCK, ENGI_PHYS, "STEEL PAN"}, {BK_PLUCK, ENGI_PHYS, "WOOD BLOCK"}, BKC(BK_PLUCK, "1BIT BEEP", 0, "G-FUNK LD"),
+    {BK_PLUCK, 2, "ICE BELL"}, {BK_GONE, ENGI_PHYS, "CHIMES"}, {BK_GONE, ENGI_FM6, "NYLON PICK"},
+    BKC(BK_STAB, "MIN STAB", ENGI_SUPERSAW, "SAW STAB"), BKC(BK_STAB, "MIN7 STAB", ENGI_SUPERSAW, "SAW STAB"), BKC(BK_STAB, "RAVE STAB", ENGI_SUPERSAW, "SAW STAB"),
+    BKC(BK_STAB, "DUB CHORD", ENGI_SUPERSAW, "SAW STAB"), {BK_STAB, 0, "SYN BRASS"}, {BK_STAB, 2, "DIGI BRASS"}, {BK_STAB, 4, "HORN STAB"},
+    {BK_STAB, 4, "STRING STB"}, {BK_STAB, ENGI_FM6, "BRASS SECT"}, BKC(BK_STAB, "80S POLY", 0, "SYN BRASS"),
+    BKC(BK_STAB, "CHIP CHORD", 0, "SYN BRASS"), BKC(BK_STAB, "POWER STAB", ENGI_SUPERSAW, "SAW STAB"), {BK_FX, 4, "SCRATCH"},
+    {BK_FX, 4, "GM KIT"}, {BK_FX, ENGI_PHYS, "HAND DRUM"}, {BK_FX, ENGI_PHYS, "MEMB TOMS"},
+    {BK_FX, ENGI_NOISE, "RAIN"}, {BK_FX, ENGI_NOISE, "NZ METAL"}, {BK_FX, ENGI_PHYS, "TABLA"},
+    {BK_FX, ENGI_PHYS, "CONGA"}, {BK_FX, ENGI_PHYS, "TIMPANI"}, {BK_FX, ENGI_NOISE, "VINYL"},
+    {BK_FX, ENGI_NOISE, "HISS"}, {BK_FX, ENGI_NOISE, "RISER"}, {BK_FX, ENGI_NOISE, "NZ SNARE"},
+    {BK_FX, ENGI_NOISE, "BITCRUSH"}, {BK_FX, ENGI_NOISE, "RADIO"}, BKC(BK_FX, "CHIP NOISE", ENGI_NOISE, "NZ ARCADE"),
+    /* (LIVEnPERF 1.1: the classic engines) */
+    {BK_BASS, ENGI_LADDER, "THICK BASS"}, {BK_LEAD, ENGI_LADDER, "FIFTH LEAD"}, {BK_GONE, ENGI_LADDER, "FAT STAB"},
+    {BK_LEAD, ENGI_POLYMOD, "SYNC SWEEP"}, {BK_STAB, ENGI_POLYMOD, "POLY BRASS"},
+    {BK_KEYS, ENGI_POLYMOD, "BELL MOD"}, {BK_PAD, ENGI_POLYMOD, "CHOIR PAD"}, {BK_PAD, ENGI_DCO, "PULSE HAZE"},
+    {BK_BASS, ENGI_DCO, "NASAL BASS"}, {BK_GONE, ENGI_DCO, "PULSE HAZE"}, {BK_STAB, ENGI_DCO, "HARD STAB"},
+    {BK_KEYS, ENGI_DCO, "REED KEYS"}, {BK_BASS, ENGI_ACID, "ACID LINE"}, {BK_BASS, ENGI_ACID, "ACID SQR"},
+    {BK_BASS, ENGI_ACID, "SQUELCH"}, {BK_PAD, ENGI_STRINGS, "STR MACH"}, {BK_PAD, ENGI_STRINGS, "BIG STRING"},
+    {BK_PAD, ENGI_STRINGS, "VIOLINS 8"}, {BK_PAD, ENGI_STRINGS, "CELLO BASS"}, {BK_KEYS, ENGI_TINE, "STAGE EP"},
+    {BK_KEYS, ENGI_TINE, "SUITCASE"}, {BK_KEYS, ENGI_TINE, "BARK EP"}, {BK_KEYS, ENGI_TINE, "BELL EP"},
+    {BK_KEYS, ENGI_TINE, "REED EP"}, {BK_KEYS, ENGI_CLAV, "FUNK CLAV"}, {BK_KEYS, ENGI_CLAV, "BRDG CLAV"},
+    {BK_KEYS, ENGI_CLAV, "QUACK CLAV"}, {BK_KEYS, ENGI_CLAV, "MUTED CLAV"},
+    /* (LIVEnPERF 1.1, Jim 2026-12-11) each engine's INIT (the engine as it starts), last; FM6 has none (its slots
+     * are numbered) */
+    {BK_INIT, 0, "INIT"}, {BK_INIT, 2, "INIT"}, BKC(BK_INIT, "INIT", 0, "INIT"), {BK_INIT, ENGI_SAMPLE, "INIT"},
+    {BK_INIT, 5, "INIT"}, {BK_INIT, 7, "INIT"}, {BK_INIT, ENGI_PHYS, "INIT"}, {BK_INIT, ENGI_NOISE, "INIT"},
+    {BK_INIT, ENGI_LADDER, "INIT"}, {BK_INIT, ENGI_POLYMOD, "INIT"}, {BK_INIT, ENGI_DCO, "INIT"},
+    {BK_INIT, ENGI_ACID, "INIT"}, {BK_INIT, ENGI_STRINGS, "INIT"}, {BK_INIT, ENGI_TINE, "INIT"},
+    {BK_INIT, ENGI_CLAV, "INIT"},
+    /* (LIVEnPERF after 1.2.3, Jim 2026-12-13: new engines, more factory sounds) appended after 1.2.3's 200; on
+     * Program Change from LNP_PC_NEW, in this order (the INITs not) */
+    BKO(BK_BASS, "HOUSE BASS", "ROUND BASS"), BKO(BK_BASS, "FM BASS", "ROUND BASS"), BKO(BK_BASS, "SLAP BASS", "FM SLAP"),
+    BKO(BK_KEYS, "FM EP", "TINE EP"), BKO(BK_KEYS, "HOUSE PNO", "CRYSTAL EP"), BKO(BK_KEYS, "AFRO KEYS", "FM VIBES"),
+    BKO(BK_STAB, "FM BRASS", "BRASS SECT"), BKO(BK_PLUCK, "TUBE BELL", "GLASS BELL"), BKO(BK_PLUCK, "MUSIC BOX", "GLASS BELL"),
+    BKO(BK_PLUCK, "FM MARIMBA", "WOOD BARS"), BKO(BK_INIT, "INIT", "TINE EP"),
+    /* (after 1.2.3) the classic engines' new sounds */
+    {BK_BASS, ENGI_LADDER, "ACID BASS"}, {BK_BASS, ENGI_LADDER, "SNAP FUNK"}, {BK_GONE, ENGI_LADDER, "THICK BASS"},
+    {BK_LEAD, ENGI_LADDER, "PROG LEAD"}, {BK_LEAD, ENGI_LADDER, "TRI LEAD"}, {BK_LEAD, ENGI_LADDER, "WHISTLE"},
+    {BK_PAD, ENGI_LADDER, "SWEEP PAD"}, {BK_STAB, ENGI_LADDER, "FAT STAB"}, {BK_PAD, ENGI_POLYMOD, "POLY PAD"},
+    {BK_PAD, ENGI_POLYMOD, "PWM STRING"}, {BK_PAD, ENGI_POLYMOD, "BELL HAZE"}, {BK_STAB, ENGI_POLYMOD, "SYNC BRASS"},
+    {BK_BASS, ENGI_POLYMOD, "GROWL BASS"}, {BK_KEYS, ENGI_POLYMOD, "SNAP KEYS"},
+    {BK_LEAD, ENGI_POLYMOD, "SWEEP LEAD"}, {BK_GONE, ENGI_DCO, "PULSE HAZE"}, {BK_PAD, ENGI_DCO, "LOW MIST"},
+    {BK_GONE, ENGI_DCO, "HARD STAB"}, {BK_LEAD, ENGI_DCO, "SONG LEAD"}, {BK_GONE, ENGI_DCO, "WOOD KEYS"},
+    {BK_GONE, ENGI_DCO, "NASAL BASS"}, {BK_BASS, ENGI_ACID, "ACID DEEP"}, {BK_BASS, ENGI_ACID, "ACID HARD"},
+    {BK_BASS, ENGI_ACID, "ACID SOFT"}, {BK_LEAD, ENGI_ACID, "ACID LEAD"}, {BK_BASS, ENGI_ACID, "RUBBER SQR"},
+    {BK_BASS, ENGI_ACID, "DUB ACID"}, {BK_PLUCK, ENGI_ACID, "ACID PLUCK"}, {BK_BASS, ENGI_ACID, "TECHNO BAS"},
+    {BK_PAD, ENGI_STRINGS, "SLOW STR"}, {BK_PAD, ENGI_STRINGS, "DISCO STR"}, {BK_PAD, ENGI_STRINGS, "SOFT STR"},
+    {BK_PAD, ENGI_STRINGS, "70S STRING"}, {BK_PAD, ENGI_STRINGS, "LOW STRING"}, {BK_PAD, ENGI_STRINGS, "SWELL STR"},
+    {BK_PAD, ENGI_STRINGS, "BRIGHT STR"}, {BK_KEYS, ENGI_TINE, "DARK EP"}, {BK_KEYS, ENGI_TINE, "TREM EP"},
+    {BK_KEYS, ENGI_TINE, "BALLAD EP"}, {BK_KEYS, ENGI_TINE, "CHORUS EP"}, {BK_KEYS, ENGI_TINE, "FUNKY REED"},
+    {BK_KEYS, ENGI_TINE, "SOFT REED"}, {BK_KEYS, ENGI_CLAV, "WAH CLAV"}, {BK_KEYS, ENGI_CLAV, "SOFT CLAV"},
+    {BK_KEYS, ENGI_CLAV, "DIRTY CLAV"}, {BK_PLUCK, ENGI_CLAV, "PLUCK CLAV"}, {BK_KEYS, ENGI_CLAV, "BRIGHT CLV"},
+    {BK_KEYS, ENGI_CLAV, "PHASE CLAV"}, {BK_BASS, ENGI_CLAV, "CLAV BASS"},
 #if FELUCCA_SLICE
     {BK_FX, ENGI_SLICE, "BREAK 16"}, {BK_FX, ENGI_SLICE, "CHOP 8"}, {BK_FX, ENGI_SLICE, "REVERSE"},
-    {BK_FX, ENGI_SLICE, "USR SLICE"},
+    {BK_FX, ENGI_SLICE, "USR SLICE"}, {BK_FX, ENGI_SLICE, "BREAK KIT"}, {BK_FX, ENGI_SLICE, "HALF TIME"},
+    {BK_FX, ENGI_SLICE, "JUNGLE"}, {BK_FX, ENGI_SLICE, "STUTTER"}, {BK_FX, ENGI_SLICE, "LOFI BREAK"},
+    {BK_FX, ENGI_SLICE, "DUB BREAK"}, {BK_INIT, ENGI_SLICE, "INIT"},
 #endif
+#if LNP_FISA                                         /* (2.6: J-FISA's, at their places: the favourites and Program Change keep them) */
+    {BK_ORGAN, ENGI_FISA, "COMBO ORG"}, {BK_ORGAN, ENGI_FISA, "GARAGE ORG"}, {BK_ORGAN, ENGI_FISA, "SKA ORGAN"},
+    {BK_ORGAN, ENGI_FISA, "SURF ORGAN"}, {BK_ORGAN, ENGI_FISA, "PSYCH ORG"}, {BK_ORGAN, ENGI_FISA, "60S COMBO"}, {BK_BASS, ENGI_FISA, "COMBO BASS"},
+#else
+    {BK_ORGAN, 7, "COMBO ORG"}, {BK_ORGAN, 7, "GARAGE ORG"}, {BK_ORGAN, 7, "SKA ORGAN"},
+    {BK_ORGAN, 7, "SURF ORGAN"}, {BK_ORGAN, 7, "PSYCH ORG"}, {BK_ORGAN, 7, "60S COMBO"}, {BK_BASS, 7, "COMBO BASS"},
+#endif
+    BKW(BK_PAD, "WAVE PAD", 2, "PHASE PAD"), BKW(BK_PLUCK, "DIGI BELL", ENGI_LA, "DREAM BELL"), BKW(BK_LEAD, "SYNC WAVE", 2, "RESO LEAD"),
+    BKW(BK_PAD, "CHOIR WAVE", ENGI_LA, "VOX PAD"), BKW(BK_PAD, "VECTOR PAD", 2, "RESO PAD"), BKW(BK_BASS, "RESO BASS", 2, "DIGI BASS"),
+    BKW(BK_KEYS, "DIGI KEYS", ENGI_LA, "GLASS KEYS"), BKW(BK_PAD, "SLOW PWM", ENGI_DCO, "SLOW DAWN"), BKW(BK_PLUCK, "GLASS WAVE", 2, "ICE BELL"),
+    BKW(BK_INIT, "INIT", 2, "INIT"),
+    {BK_LEAD, ENGI_SUPERSAW, "TRANCE LD"}, {BK_PLUCK, ENGI_SUPERSAW, "EDM PLUCK"}, {BK_PAD, ENGI_SUPERSAW, "HYPER PAD"},
+    {BK_LEAD, ENGI_SUPERSAW, "ANTHEM"}, {BK_STAB, ENGI_SUPERSAW, "SAW STAB"}, {BK_BASS, ENGI_SUPERSAW, "SUPER BASS"},
+    {BK_LEAD, ENGI_SUPERSAW, "DETUNE LD"}, {BK_PAD, ENGI_SUPERSAW, "WARM SAWS"}, {BK_INIT, ENGI_SUPERSAW, "INIT"},
+    /* (after 1.3, Jim 2026-12-13: lot B) */
+    {BK_PAD, ENGI_LA, "DREAM BELL"}, {BK_PAD, ENGI_LA, "BELL PAD"}, {BK_PAD, ENGI_LA, "BREATH PAD"},
+    {BK_PLUCK, ENGI_LA, "MALLET KEY"}, {BK_PLUCK, ENGI_LA, "PICK STRNG"}, {BK_KEYS, ENGI_LA, "DIGI PIANO"},
+    {BK_BASS, ENGI_LA, "THUMB BASS"}, {BK_PAD, ENGI_LA, "BOW STRING"}, {BK_PAD, ENGI_LA, "VOX PAD"},
+    {BK_KEYS, ENGI_LA, "GLASS KEYS"}, {BK_INIT, ENGI_LA, "INIT"},
+    {BK_KEYS, ENGI_REED, "CUMBIA ACC"}, {BK_KEYS, ENGI_REED, "MUSETTE"}, {BK_KEYS, ENGI_REED, "MASTER ACC"},
+    {BK_KEYS, ENGI_REED, "BANDONEON"}, {BK_KEYS, ENGI_REED, "TANGO BAND"}, {BK_LEAD, ENGI_REED, "BLUES HARP"},
+    {BK_LEAD, ENGI_REED, "FOLK HARP"}, {BK_LEAD, ENGI_REED, "CLARINET"}, {BK_BASS, ENGI_REED, "BASSOON"},
+    {BK_KEYS, ENGI_REED, "SHAKE ACC"}, {BK_ORGAN, ENGI_REED, "REED ORGAN"}, {BK_INIT, ENGI_REED, "INIT"},
+    {BK_STAB, ENGI_BLADE, "DUAL BRASS"}, {BK_PAD, ENGI_BLADE, "DARK SWEEP"}, {BK_PAD, ENGI_BLADE, "BRASS RISE"},
+    {BK_PAD, ENGI_BLADE, "DUAL STRNG"}, {BK_GONE, ENGI_BLADE, "DUAL BRASS"}, {BK_PAD, ENGI_BLADE, "GLASS PAD"},
+    {BK_LEAD, ENGI_BLADE, "TOUCH LEAD"}, {BK_GONE, ENGI_BLADE, "DUAL BRASS"}, {BK_INIT, ENGI_BLADE, "INIT"},
+    /* (2.6) J-B3's and J-FISA's from the J Edition */
+    {BK_ORGAN, 7, "FULL ORGAN"}, {BK_ORGAN, 7, "SOFT FLUTE"}, {BK_ORGAN, 7, "SLOW PERC"}, {BK_BASS, 7, "ORGAN BASS"},
+    {BK_ORGAN, 7, "GRIT ORGAN"},
+#if LNP_FISA
+    {BK_ORGAN, ENGI_FISA, "MELLOW TAB"}, {BK_ORGAN, ENGI_FISA, "FULL COMBO"}, {BK_LEAD, ENGI_FISA, "SOLO REED"},
+    {BK_ORGAN, ENGI_FISA, "TREM ORGAN"}, {BK_ORGAN, ENGI_FISA, "FUZZ ORGAN"}, {BK_ORGAN, ENGI_FISA, "SPY THEME"},
+    {BK_ORGAN, ENGI_FISA, "TEX MEX"}, {BK_ORGAN, ENGI_FISA, "CARNIVAL"}, {BK_INIT, ENGI_FISA, "INIT"},
+#endif
+    /* (2.6) J-106's new ones */
+    {BK_FX, ENGI_DCO, "STATIC SEA"},
+#if LNP_JU8                                          /* (2.6) */
+    {BK_PAD, ENGI_JU8, "STRINGS"}, {BK_LEAD, ENGI_JU8, "SAW LEAD"}, {BK_KEYS, ENGI_JU8, "E-PIANO"},
+    {BK_STAB, ENGI_JU8, "STAB BRASS"}, {BK_BASS, ENGI_JU8, "SYNC BASS"}, {BK_ORGAN, ENGI_JU8, "ORGAN"},
+    {BK_BASS, ENGI_JU8, "XMOD BASS"}, {BK_PLUCK, ENGI_JU8, "PIZZICATO"}, {BK_PAD, ENGI_JU8, "SLOW SWEEP"},
+    {BK_PLUCK, ENGI_JU8, "MALLETS"}, {BK_LEAD, ENGI_JU8, "RESO TOP"}, {BK_LEAD, ENGI_JU8, "SQUARE LD"},
+    {BK_PLUCK, ENGI_JU8, "TUBULAR"}, {BK_KEYS, ENGI_JU8, "HARPSI"}, {BK_KEYS, ENGI_JU8, "SOFT KEYS"},
+    {BK_PAD, ENGI_JU8, "VELVET PAD"}, {BK_INIT, ENGI_JU8, "INIT"},
+#endif
+#if LNP_CUERPO                                       /* (2.1 prototype) REZO, last: the entries before keep their places */
+    {BK_PLUCK, ENGI_CUERPO, "SHORT HARP"}, {BK_PLUCK, ENGI_CUERPO, "PSALTERY"}, {BK_PAD, ENGI_CUERPO, "BOWED STR"},
+    {BK_PAD, ENGI_CUERPO, "AEOLIAN"}, {BK_PLUCK, ENGI_CUERPO, "MARIMBA LO"}, {BK_LEAD, ENGI_CUERPO, "QUENA"},
+    {BK_LEAD, ENGI_CUERPO, "REED PIPE"}, {BK_PLUCK, ENGI_CUERPO, "HARP BELL"}, {BK_KEYS, ENGI_CUERPO, "VIBES"},
+    {BK_PLUCK, ENGI_CUERPO, "BELL"}, {BK_PLUCK, ENGI_CUERPO, "WOOD BAR"}, {BK_FX, ENGI_CUERPO, "SAW BLADE"},
+    {BK_PAD, ENGI_CUERPO, "GLASS HARM"}, {BK_PLUCK, ENGI_CUERPO, "SLIT DRUM"}, {BK_BASS, ENGI_CUERPO, "BOX BASS"},
+    {BK_INIT, ENGI_CUERPO, "INIT"},
+#endif
+#if LNP_OBX                                          /* (2.6) J-OBX */
+    {BK_STAB, ENGI_OBX, "ARENA BRS"}, {BK_PAD, ENGI_OBX, "POLY STRGS"}, {BK_BASS, ENGI_OBX, "PICK BASS"},
+    {BK_PAD, ENGI_OBX, "OPEN SWEEP"}, {BK_BASS, ENGI_OBX, "SPLIT BASS"}, {BK_PLUCK, ENGI_OBX, "BELL TONES"},
+    {BK_LEAD, ENGI_OBX, "LOW SQUARE"}, {BK_KEYS, ENGI_OBX, "MELLOW KEY"}, {BK_PAD, ENGI_OBX, "SHINE PAD"},
+    {BK_PAD, ENGI_OBX, "WIND PAD"}, {BK_LEAD, ENGI_OBX, "SYNC CUT"}, {BK_FX, ENGI_OBX, "RANDOM"},
+    {BK_ORGAN, ENGI_OBX, "ORGAN TONE"}, {BK_BASS, ENGI_OBX, "BIG BASS"}, {BK_STAB, ENGI_OBX, "ARENA STAB"},
+    {BK_LEAD, ENGI_OBX, "UNI LEAD"}, {BK_INIT, ENGI_OBX, "INIT"},
+#endif
+    /* (2.6) J-PRO, from the J Edition */
+    {BK_LEAD, ENGI_POLYMOD, "SCREAM"},
+    {BK_PLUCK, ENGI_POLYMOD, "SHARD BELL"},
+    /* (2.6) J-C80's new ones */
+    {BK_PLUCK, ENGI_BLADE, "SOFT BELLS"}, {BK_PLUCK, ENGI_BLADE, "PLUCK HARP"},
+    {BK_FX, ENGI_BLADE, "RISE TIDE"},
+    /* (2.6) the J Edition's sounds */
+    /* 2.6: J-CZ1's from the J Edition */
+    {BK_KEYS, 2, "WIRE KEYS"}, {BK_ORGAN, 2, "DIGI ORGAN"}, {BK_LEAD, 2, "HOLLOW LD"},
+    {BK_FX, 2, "RESO SWEEP"},
+    /* 2.6: J-DX7's new ones */
+    {BK_KEYS, ENGI_FM6, "CRYSTAL EP"}, {BK_BASS, ENGI_FM6, "FM SLAP"}, {BK_BASS, ENGI_FM6, "FRETLESS"},
+    {BK_PLUCK, ENGI_FM6, "FM VIBES"}, {BK_PLUCK, ENGI_FM6, "STEEL DRUM"}, {BK_LEAD, ENGI_FM6, "FLUTE"},
+    {BK_LEAD, ENGI_FM6, "FM HARP"}, {BK_PAD, ENGI_FM6, "FM CHOIR"},
+    /* (2.6) DCO, the list of 96 */
+    {BK_LEAD, ENGI_DCO, "OWL LEAD"},
+    /* (2.6) PHASE, the list of 96 */
+    {BK_PAD, 2, "RESO PAD"}, {BK_KEYS, 2, "BRITE KEYS"},
+    /* (2.6) POLYMOD, the list of 96 */
+    {BK_LEAD, ENGI_POLYMOD, "80S SYNC"},
+    /* (2.6) BLADE, the list of 96 */
+    {BK_KEYS, ENGI_BLADE, "CHIME KEYS"}, {BK_LEAD, ENGI_BLADE, "SINE LEAD"},
+    /* (2.6) Jim's list of 104 */
+    {BK_BASS, ENGI_POLYMOD, "QUACK BASS"}, {BK_STAB, ENGI_POLYMOD, "WAH CHORD"}, {BK_ORGAN, ENGI_DCO, "PIPE TONE"},
+    {BK_BASS, ENGI_BLADE, "FILM BASS"}, {BK_PAD, ENGI_BLADE, "AIR CHOIR"},
+    {BK_PLUCK, ENGI_LADDER, "TINE BELL"}, {BK_KEYS, ENGI_DCO, "WOOD KEYS"},   /* (their places give a sound */
+    {BK_PAD, ENGI_LADDER, "HOLLOW PAD"}, {BK_PAD, ENGI_DCO, "PALE AIR"}, {BK_PAD, ENGI_DCO, "SLOW DAWN"},   /* of 2.5's kind there) */
+    {BK_PLUCK, ENGI_DCO, "RAIN PLUCK"}, {BK_KEYS, ENGI_BLADE, "DUAL PIANO"}, {BK_PAD, ENGI_BLADE, "PWM ENS"},
+    {BK_PLUCK, ENGI_DCO, "DRY PLUCK"},                  /* (its place is 2.5's PLUCK KEYS: a KEYS sound) */
 };
 #define NBANK (sizeof BANK / sizeof BANK[0])
+#define NINIT 15u                                    /* (LIVEnPERF 1.1) the INIT entries at the end of 1.2.3's BANK */
+#define NOLD 200u                                    /* (after 1.2.3) 1.2.3's BANK: Program Change 0 .. NBASE - 1 */
+#define NBASE (NOLD - NINIT)
+#define LNP_PC_NEW 512u                              /* (after 1.2.3) Program Change of the entries after NOLD: bank 4 */
+#define BANK_NONE 0xFFFFu
+_Static_assert(NBANK < BANK_NONE && NBANK >= NOLD, "BANK: a 16-bit index");
 static uint8_t bank_pi[NBANK];                       /* the preset index of each entry in its engine */
+static uint16_t bank_list[NBANK];                    /* (LIVEnPERF 1.1) the list's order: BANK indices */
+static uint16_t bank_pos[NBANK];                     /* BANK index -> list place (a GONE one: its sound's) */
+static uint16_t bank_n;                              /* the list's length */
 static uint8_t bank_ready;
 UI_SMALL static void bank_resolve(void)
 {
-    uint32_t i, k;
+    uint32_t i, k, j;
     for (i = 0; i < NBANK; i++) {
         const engine_t *e = ENGINES[BANK[i].e % NENGINES];
         bank_pi[i] = 0xFF;
+        bank_pos[i] = BANK_NONE;
         for (k = 0; k < e->npresets; k++)
             if (str_eq(e->presets[k].name, BANK[i].name))
                 bank_pi[i] = (uint8_t)k;
     }
+    bank_n = 0;                                      /* by kind, the INITs last (Jim 2026-12-23; 1.1: first); in a kind, */
+    for (j = 0; j <= BK_INIT; j++)                   /* by engine (engines.c ENG_ORDER), each one's in BANK's order */
+        for (k = 0; k < NORDER; k++)
+            for (i = 0; i < NBANK; i++)
+                if (BANK[i].kind == j && BANK[i].e == ENG_ORDER[k] && bank_pi[i] != 0xFF)
+                    bank_pos[i] = bank_n, bank_list[bank_n++] = (uint16_t)i;
+    for (i = 0; i < NBANK; i++)                      /* a GONE entry: the listed one of its sound */
+        if (BANK[i].kind == BK_GONE)
+            for (j = 0; j < NBANK; j++)
+                if (BANK[j].kind != BK_GONE && BANK[j].e == BANK[i].e && bank_pi[j] == bank_pi[i])
+                    bank_pos[i] = bank_pos[j];
     bank_ready = 1;
 }
 UI_SMALL static uint32_t base_pos(uint32_t *total)            /* list index of the selected track's preset (no favourites) */
@@ -793,12 +992,15 @@ UI_SMALL static uint32_t base_pos(uint32_t *total)            /* list index of t
     uint32_t i, cur = 0;
     if (!bank_ready)
         bank_resolve();
-    for (i = 0; i < NBANK; i++)
-        if (BANK[i].e == TSEL->eng_req && bank_pi[i] == TSEL->preset)
+    for (i = bank_n; i--;)                               /* (2.6) one not listed (eight sounds of 2.5's, kept for */
+        if (BANK[bank_list[i]].e == TSEL->eng_req)       /* the banks that have them): its engine's first */
+            cur = i;
+    for (i = 0; i < bank_n; i++)
+        if (BANK[bank_list[i]].e == TSEL->eng_req && bank_pi[bank_list[i]] == TSEL->preset)
             cur = i;
     if (user_of(TSEL) < UP_SLOTS)
-        cur = NBANK + up_rank(user_of(TSEL));
-    *total = NBANK + up_count();
+        cur = bank_n + up_rank(user_of(TSEL));
+    *total = bank_n + up_count();
     return cur;
 }
 
@@ -807,14 +1009,15 @@ UI_SMALL static uint32_t base_at(uint32_t n, uint32_t *k)
 {
     if (!bank_ready)
         bank_resolve();
-    if (n >= NBANK) {
-        *k = up_nth(n - NBANK);
+    if (n >= bank_n) {
+        *k = up_nth(n - bank_n);
         return NENGINES;
     }
-    *k = bank_pi[n] == 0xFF ? 0u : bank_pi[n];
+    n = bank_list[n];
+    *k = bank_pi[n];
     return BANK[n].e;
 }
-UI_SMALL static const char *base_kind(uint32_t n) { return n < NBANK ? BANK_KIND[BANK[n].kind] : "USER"; }
+UI_SMALL static const char *base_kind(uint32_t n) { return n < bank_n ? BANK_KIND[BANK[bank_list[n]].kind] : "USER"; }
 
 /* SLOOP 2.7: favourites (PRESETS page, KNOB 4): up to 16 sounds at the top of the PRESETS list, kept in the FM-1's
  * settings (project.c, the settings' side record). An entry: a factory sound, its BANK index; a user preset, FAV_USER |
@@ -829,16 +1032,18 @@ static int8_t fav_at = -1;                           /* the favourite the select
 UI_SMALL static uint32_t fav_list(uint32_t *b)                /* the favourites as base list indices, in order */
 {
     uint32_t i, n = 0;
+    if (!bank_ready)
+        bank_resolve();
     for (i = 0; i < FAV_N; i++) {
         uint32_t f = fav[i];
         if (f == FAV_NONE)
             continue;
         if (f & FAV_USER) {
-            if (!up_used(f & 0xFFu))
+            if (!up_used(f & 0x7FFFu))                     /* (LIVEnPERF 1.4.1: slots past 255) */
                 continue;
-            b[n++] = NBANK + up_rank(f & 0xFFu);
-        } else if (f < NBANK) {
-            b[n++] = f;
+            b[n++] = bank_n + up_rank(f & 0x7FFFu);
+        } else if (f < NBANK && bank_pos[f] != BANK_NONE) {   /* (1.1: a GONE one, its sound now) */
+            b[n++] = bank_pos[f];
         }
     }
     return n;
@@ -851,15 +1056,19 @@ UI_SMALL static uint32_t fav_key(void)                        /* the selected tr
     if (user_of(TSEL) < UP_SLOTS)
         return FAV_USER | user_of(TSEL);
     for (i = 0; i < NBANK; i++)
-        if (BANK[i].e == TSEL->eng_req && bank_pi[i] == TSEL->preset)
+        if (BANK[i].kind != BK_GONE && BANK[i].e == TSEL->eng_req && bank_pi[i] == TSEL->preset)
             return i;
     return FAV_NONE;
+}
+UI_SMALL static int fav_same(uint32_t f, uint32_t key)       /* (1.1: a GONE entry is its sound's) */
+{
+    return f == key || (f < NBANK && key < NBANK && bank_pos[f] != BANK_NONE && bank_pos[f] == bank_pos[key]);
 }
 UI_SMALL static int fav_has(uint32_t key)
 {
     uint32_t i;
     for (i = 0; i < FAV_N; i++)
-        if (key != FAV_NONE && fav[i] == key)
+        if (key != FAV_NONE && fav_same(fav[i], key))
             return 1;
     return 0;
 }
@@ -882,7 +1091,7 @@ UI_SMALL static void fav_toggle(int add)                      /* KNOB 4 on the P
         fav[i] = (uint16_t)key;
         ui_message("FAV ADDED");
     } else {
-        for (i = 0; i < FAV_N && fav[i] != key; i++)
+        for (i = 0; i < FAV_N && !fav_same(fav[i], key); i++)
             ;
         if (i == FAV_N)
             return;
@@ -903,7 +1112,66 @@ typedef struct {
     uint32_t fmagic;
     uint16_t fav[FAV_N];
     uint32_t fcrc;
+    uint8_t vel[4];                                  /* (LIVEnPERF 1.1) GLO > VELO (lnp_vel.h vel_put) */
+    uint8_t lnx[4];                                  /* (LIVEnPERF 1.1) GLO > SETUP NAMES (lnp_names.h lnx_put) */
+    uint8_t vel2[VEL2_LEN];                          /* (LIVEnPERF 1.2) VELO's curve per engine (lnp_vel.h vel_put2) */
 } side_rec_t;
+/* (LIVEnPERF 2.5, the player's report) the side record's last three bytes (lnp_vel.h VEL2_VOL): the SMK-37's volume / 4,
+ * 0xA0 | the last bank + 1 (0 none), their sum's complement. 2.4 and before do not read them, and write zeros there: the
+ * volume at 724, the set's first bank, as they start.
+ * The volume: the knob is endless, it started at 724 of 1023 at every power-on. Never a unit that starts mute: under 10 %
+ * it is not kept (turned down before the power-off), and under 25 % (-24 dB) it is kept as 25 %, so a slow turn down that
+ * rests on its way leaves no whisper either.
+ * The bank (Jim 2026-12-22): a power-on in rehearsal comes back to the bank played last, not the set's first (lnp_song.c
+ * lnp_boot; taken 4 s after it is loaded, lnp_midi.c). SHOW writes nothing: it starts on the set's first, as before */
+#define VOL_MK 0xA0u                                     /* (2.5's: no place, its check the whole third byte) */
+#define VOL_MK2 0xC0u                                    /* (2.6, Jim 2026-12-22: the preset too: its place in the bank, */
+#define VOL_CK(b) (((b)[0] + (b)[1] + ((b)[0] >> 4) + ((b)[1] >> 4) + 3u * ((b)[2] >> 4) + 5u) & 15u)   /* the third's
+                                                          * high half; the check its low one) */
+#define VOL_MIN 102
+#define VOL_LOW 256
+static int16_t vol_kept = 724;                           /* as the flash has it (to 4) */
+static uint8_t bank_last, bank_kept;                     /* the last bank + 1; as the flash has it */
+static uint8_t place_last, place_kept = 0xFFu;           /* the preset's place there, 0..15; as the flash has it (0xFF: none) */
+#if BOARD_SMK37
+#define VOL_NOW smk_master
+#else
+#define VOL_NOW 724
+#endif
+UI_SMALL static void vol_put(uint8_t *b, int32_t v)
+{
+    v = v < VOL_MIN ? vol_kept : v < VOL_LOW ? VOL_LOW : v;
+    b[0] = (uint8_t)(v >> 2), b[1] = (uint8_t)(VOL_MK2 | (bank_last & 31u)), b[2] = (uint8_t)(place_last << 4);
+    b[2] |= (uint8_t)VOL_CK(b);
+}
+UI_SMALL static void vol_take(const uint8_t *b, uint32_t boot)   /* boot: read back at power-on; else just written */
+{
+    int32_t v = b[0] << 2 | b[0] >> 6;
+    int old = (b[1] & 0xE0u) == VOL_MK && b[2] == (uint8_t)~(b[0] + b[1]);
+    if ((!old && ((b[1] & 0xE0u) != VOL_MK2 || (b[2] & 15u) != VOL_CK(b))) || v < VOL_LOW)
+        return;
+    vol_kept = (int16_t)v, bank_kept = b[1] & 31u, place_kept = old ? 0xFFu : b[2] >> 4;
+    if (!boot)
+        return;
+    bank_last = bank_kept;
+#if BOARD_SMK37
+    smk_master = v;
+#endif
+}
+/* the volume turned, and still for 1.5 s, or another bank: written with the settings when quiet (project.c
+ * sections_flush) */
+UI_SMALL static uint32_t vol_poll(void)
+{
+#if BOARD_SMK37
+    static int32_t at = -1;
+    static uint32_t t0;
+    if (smk_master != at)
+        at = smk_master, t0 = fm1_ms;
+    if (at >= VOL_MIN && (at < VOL_LOW ? VOL_LOW : at) >> 2 != vol_kept >> 2 && fm1_ms - t0 >= 1500u)
+        return 1;
+#endif
+    return bank_last != bank_kept || (bank_last && place_last != place_kept);
+}
 UI_SMALL static void side_fill(side_rec_t *r)                /* what the settings' side record holds now */
 {
     memset(r, 0, sizeof *r);
@@ -912,6 +1180,10 @@ UI_SMALL static void side_fill(side_rec_t *r)                /* what the setting
     r->fmagic = FAVS_MAGIC;
     memcpy(r->fav, fav, sizeof fav);
     r->fcrc = st_crc32(&r->fmagic, 4u + sizeof r->fav);
+    vel_put(r->vel);
+    lnx_put(r->lnx);
+    vel_put2(r->vel2);
+    vol_put(r->vel2 + VEL2_VOL, VOL_NOW);            /* (LIVEnPERF 2.5: with the last bank) */
 }
 UI_SMALL static void side_take(side_rec_t *r)                /* a side record read back: what checks out (theme, favourites) */
 {
@@ -921,6 +1193,10 @@ UI_SMALL static void side_take(side_rec_t *r)                /* a side record re
     }
     if (r->fmagic == FAVS_MAGIC && r->fcrc == st_crc32(&r->fmagic, 4u + sizeof r->fav))
         memcpy(fav, r->fav, sizeof fav);
+    (void)vel_take(r->vel);                          /* (LIVEnPERF 1.1: an older record has none) */
+    lnx_take(r->lnx);
+    (void)vel_take2(r->vel2);                        /* (LIVEnPERF 1.2: the curves per engine, over 1.1's one) */
+    vol_take(r->vel2 + VEL2_VOL, 1);                 /* (LIVEnPERF 2.5) */
 }
 /* the PRESETS list: the favourites, then every factory sound by kind, then the user presets */
 UI_SMALL static uint32_t preset_pos(uint32_t *total)
@@ -950,10 +1226,27 @@ UI_SMALL static int preset_go_to(track_t *t, uint32_t n)
         return 1;
     if (!bank_ready)
         bank_resolve();
-    total = NBANK + up_count();
+    total = NBASE + up_count();                      /* (LIVEnPERF 1.1: the INITs are not on Program Change) */
+    if (n >= LNP_PC_NEW) {                           /* (after 1.2.3) the entries after 1.2.3's, the INITs left out */
+        for (k = NOLD; k < NBANK; k++)
+            if (BANK[k].kind != BK_INIT && n-- == LNP_PC_NEW)
+                break;
+        if (k >= NBANK || bank_pi[k] == 0xFF)
+            return 1;
+        n = k;
+        e = BANK[n].e, k = bank_pi[n];
+        goto load;
+    }
     if (n >= total)
         return 1;
-    e = base_at(n, &k);                              /* (2.7: the list without the favourites: PC n as before) */
+    if (n < NBASE) {                                 /* (1.1) a factory sound: BANK's number, 1.0.1's (GONE: its sound) */
+        if (bank_pi[n] == 0xFF)
+            return 1;
+        e = BANK[n].e, k = bank_pi[n];
+    } else {
+        e = NENGINES, k = up_nth(n - NBASE);
+    }
+load:
     if (e == NENGINES)
         return up_load_to(t, k);
     if (e != t->eng_req)
@@ -982,7 +1275,7 @@ UI_SMALL static void pc_poll(void)
         pc_req[i] = 0;
         n = r - 1u;
         if (is_drum(&trk[i])) {
-            if (n >= DRUM_KITS || LNP_KIT_OFF(n))
+            if (n >= DRUM_KITS || LNP_KIT_OFF(n) || (n >= DRUM_UKT && !lnp_ukt_at(n - DRUM_UKT)))   /* (LIVEnPERF 2.5) */
                 continue;
             trk[i].p[P_E0] = (int16_t)n;
             if (&trk[i] == TSEL)
@@ -1118,7 +1411,7 @@ UI_SMALL static void ml_knob(const track_t *t, uint32_t id)
     if (!mlu.pick || mlu.id != id || mlu.trk != (uint8_t)trk_index(t)) {
         mlu.trk = (uint8_t)trk_index(t);
         mlu.id = (uint8_t)id;
-        b[0] = 'T';
+        b[0] = LNP_SEQ_UI ? 'T' : 'P';                   /* (LIVEnPERF 2.0: P1-P3, GLO's PLAYERS; no T1-T3) */
         b[1] = (char)('1' + mlu.trk);
         b[2] = ' ';
         str_cpy(b + 3, track_desc(t, id)->label, 9);
