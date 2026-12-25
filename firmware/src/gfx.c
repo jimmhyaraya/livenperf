@@ -111,7 +111,7 @@ static int theme_apart(uint32_t c, uint32_t bg)
 /* a theme as the editor sends it and flash keeps it: its magic, its CRC, a name of printable ASCII, and the strongest
  * step and the accent standing out from the background (a screen whose values or menu cursor cannot be seen would hide
  * the way back to COLOR). A first-beta THM1 (36 bytes) is turned into a THM2 in *t */
-static int theme_check(theme_t *t)
+UI_SMALL static int theme_check(theme_t *t)
 {
     uint32_t k;
     if (t->magic == THEME_MAGIC1) {
@@ -163,7 +163,7 @@ static uint16_t te_gray(uint32_t c)
     return (uint16_t)out;
 }
 
-static void palette_set(uint32_t i)              /* built-in palette i, or the theme when it is chosen (2.7) */
+UI_SMALL static void palette_set(uint32_t i)              /* built-in palette i, or the theme when it is chosen (2.7) */
 {
     uint32_t k;
     int cu = theme_shown();
@@ -285,11 +285,13 @@ static void lnp_cut(const char *kind, const char *s, int32_t a, int32_t b);
 #define LNP_CUT(k, s, a, b) ((void)0)
 #define LNP_CUTN(b, n) ((b)[n] = 0)
 #endif
+#include "lnp_names.h"                                /* LIVEnPERF 1.1: SONGS or BANKS, where drawn */
 static int32_t text_w(const felucca_font_t *f, const char *s);
+static uint8_t cv_kx = 1, cv_ky = 1;   /* LIVEnPERF 2.2 (reading at 1 m): a 1-bit font's pixel drawn kx wide, ky tall */
 static int32_t cv_text(int32_t x, int32_t y, const felucca_font_t *f, const char *s, uint16_t c)
 {
     uint16_t ramp[16];
-    uint32_t a;
+    uint32_t a, tr;
 #ifdef LNP_CUT_CHECK
     const char *s0 = s;
     int32_t x0 = x;
@@ -297,20 +299,57 @@ static int32_t cv_text(int32_t x, int32_t y, const felucca_font_t *f, const char
 #endif
     for (a = 0; a < 16u; a++)
         ramp[a] = rgb565_over(c, a, 15u);              /* (on black: c * a / 15, as before) */
+    s = lnp_names(s);                                  /* (LIVEnPERF 1.1: GLO > SETUP NAMES) */
+    tr = lng_hit;
     for (; *s; s++) {
-        uint32_t gi = glyph(f, (uint8_t)*s), gx, gy, w, bpr;
-        const uint8_t *gd;
-        w = f->bw[gi];
-        gd = f->data + f->off[gi];
+        uint32_t gi, gx, gy, w, bpr, sh = f->sh, adv;
+        int32_t pad = f->pad;
+        const uint8_t *gd = 0;
+        if (tr && (uint8_t)*s >= 0x80u) {              /* (LIVEnPERF 2.5) a language pack's letter */
+            gd = lng_glyph(&s, f->h > 16u, &w, &sh);
+            adv = w, pad = 0;
+        }
+        if (!gd) {
+            gi = glyph(f, (uint8_t)*s);
+            w = f->bw[gi];
+            gd = f->data + f->off[gi];
+            adv = f->adv[gi], sh = f->sh, pad = f->pad;
+        }
         if (f->bits == 1u) {                           /* on / off pixels: full colour where a bit is set */
-            uint32_t sw = w >> f->sh;
-            for (gy = 0; gy < f->h; gy++)
+            uint32_t sw = w >> sh, fh = f->h, i;
+            if (!sh && cv_kx == 1u && cv_ky == 1u) {   /* (2.5: the usual one, its bits in order: the same pixels) */
+                int32_t px0 = x - pad;
+                for (gy = 0, i = 0; gy < fh; gy++)
+                    for (gx = 0; gx < w; gx++, i++) {
+                        uint32_t v = (uint32_t)gd[i >> 3] << (i & 7u) & 0xFFu;
+                        if (!v) {                      /* (nothing more in this byte) */
+                            uint32_t n = 7u - (i & 7u);
+                            gx += n, i += n;
+                            if (gx >= w)
+                                i -= gx - w + 1u, gx = w - 1u;
+                            continue;
+                        }
+                        if (v & 0x80u)
+                            cv_pset(px0 + (int32_t)gx, y + (int32_t)gy, ramp[15]);
+                    }
+                x += (int32_t)adv;
+                continue;
+            }
+            for (gy = 0; gy < fh; gy++)
                 for (gx = 0; gx < w; gx++) {
-                    uint32_t i = (gy >> f->sh) * sw + (gx >> f->sh);
-                    if ((gd[i >> 3] >> (7u - (i & 7u))) & 1u)
-                        cv_pset(x - f->pad + (int32_t)gx, y + (int32_t)gy, ramp[15]);
+                    i = (gy >> sh) * sw + (gx >> sh);
+                    if (!((gd[i >> 3] >> (7u - (i & 7u))) & 1u))
+                        continue;
+                    {                                   /* LIVEnPERF 2.2: scaled (lnp_gfx.h lnp_textk) */
+                        int32_t px = x + ((int32_t)gx - pad) * cv_kx, py = y + (int32_t)gy * cv_ky;
+                        cv_rect(px, py, cv_kx, cv_ky, ramp[15]);
+#ifdef LNP_CUT_CHECK
+                        if ((px < 0 || px + cv_kx > (int32_t)cv_w) && (uint32_t)(py + cv_oy) < cv_h)
+                            lnp_clipped++;
+#endif
+                    }
                 }
-            x += f->adv[gi];
+            x += (int32_t)adv * cv_kx;
             continue;
         }
         bpr = ((w >> f->sh) + 1u) / 2u;
@@ -321,7 +360,7 @@ static int32_t cv_text(int32_t x, int32_t y, const felucca_font_t *f, const char
                 if (v)
                     cv_pset(x - f->pad + (int32_t)gx, y + (int32_t)gy, ramp[v]);
             }
-        x += f->adv[gi];
+        x += (int32_t)adv;
     }
 #ifdef LNP_CUT_CHECK
     if (lnp_clipped)                                     /* (a pixel of it past the canvas' left or right edge) */
@@ -333,8 +372,13 @@ static int32_t cv_text(int32_t x, int32_t y, const felucca_font_t *f, const char
 static int32_t text_w(const felucca_font_t *f, const char *s)
 {
     int32_t w = 0;
-    for (; *s; s++)
-        w += f->adv[glyph(f, (uint8_t)*s)];
+    for (s = lnp_names(s); *s; s++) {                  /* (LIVEnPERF 1.1: GLO > SETUP NAMES) */
+        uint32_t gw, sh;
+        if (lng_hit && (uint8_t)*s >= 0x80u && lng_glyph(&s, f->h > 16u, &gw, &sh))
+            w += (int32_t)gw;                          /* (2.5) a language pack's letter */
+        else
+            w += f->adv[glyph(f, (uint8_t)*s)];
+    }
     return w;
 }
 #ifdef LNP_CUT_CHECK

@@ -95,6 +95,26 @@ static uint32_t isqrt32(uint32_t x)
     return r;
 }
 
+/* the colour's crossfade cf (Q15), the band-pass's level bpg and share mix (Q15), the make-up gain gq (Q12) of a block:
+ * o[0..3]. colr, cut 0..127 << 8 */
+static void noise_lvl(uint32_t mode, int32_t colr, int32_t cut, int32_t res, int32_t gain, int32_t *o)
+{
+    int32_t k = 8192 - res * 7800 / 127;              /* damping, Q12: 2.0 .. 0.1 */
+    o[0] = colr <= (64 << 8) ? colr << 1 : ((colr - (64 << 8)) * 520) >> 8;   /* the crossfade, Q15 */
+    o[1] = (int32_t)isqrt32((uint32_t)k << 12);      /* band-pass x 1.5 sqrt(damping): its level holds with the Q */
+    o[2] = res * 258;                                 /* low-pass -> band-pass, Q15 */
+    {   /* level: make up most of what the filter takes from white noise (less for pink and brown), +12 dB for
+         * the sparse DUST, the drift's level; Q12, mk in 1/256 octave: 2^(mk / 256), at most x 16 */
+        int32_t wf = 32767 - ((colr * 230) >> 8), mk = (((((127 << 8) - cut) >> 8) * 7) * wf) >> 15, gq;
+        mk += 214 + (mode == NZ_DUST ? 512 : 0);
+        if (mk > 1279)
+            mk = 1279;
+        gq = (4096 + ((mk & 255) << 4)) << (mk >> 8);
+        gq = (gq * (gain >> 3)) >> 12;
+        o[3] = gq > 65535 ? 65535 : gq;
+    }
+}
+
 static void noise_note_on(track_t *t, voice_t *v)
 {
     uint32_t seed = (v->note + 1u) * 0x9E3779B9u ^ (uint32_t)v->fine * 0x85EBCA6Bu;   /* UNISON: each its own */
@@ -118,6 +138,9 @@ static void noise_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
     int32_t drift = (int32_t)v->ph[2], d16 = 0, gain = 32767, gq, colr, cut, k, a1, a2, a3, g, bpg, mix, cf, thr = 0;
     uint32_t inc = 0, taps = NOISE_TAPS[sel];
     uint64_t inc64 = 0;                               /* (after 2.8.3) LFSR: its clock, Q32, past the sample rate too */
+    int32_t was[4];                                   /* (LIVEnPERF 2.2) cf, bpg, mix, gq of the last block's values */
+    pe_rmp_t rl[4];
+    int mv = 0;                                       /* LIVEnPERF (CPU): at rest no ramp is run */
     /* drift: a new random target every 0.7..3 s, followed with a 0.7 s lag */
     if (drft) {
         int32_t tg = v->s[3] >> 16, cnt = v->s[3] & 0xFFFF;
@@ -130,6 +153,19 @@ static void noise_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
         drift += ((tg << 4) - drift) >> 10;           /* Q19 */
         d16 = ((drift >> 11) * drft * drft) >> 14;    /* up to about +-16 semitones */
         gain = 32767 - ((((32767 - (drift >> 4)) >> 1) * drft) >> 8);   /* down to -6 dB as it falls */
+    }
+    if (pe_moved(t, P_E1) | pe_moved(t, P_E2) | pe_moved(t, P_E3) | pe_moved(t, P_E4) | pe_moved(t, P_E6) |
+        (m->cut0 != m->cutoff) | (m->shp0 != m->shape)) {   /* LIVEnPERF 2.2: COLR, FREQ, RES, TRK, DRFT or an ENV /
+         * LFO amount on FLT or SHP moved: the colour's crossfade, the band-pass's share and level and the make-up gain from
+         * the last block's values to this one's over the block (each stepped: up to 10 times the noise's own step,
+         * tests/lnp_ramp_test.c); at rest as they were */
+        int32_t c0 = clamp((pe_was(t, P_E1) << 8) + m->shp0 - (64 << 8), 0, 127 << 8), r0 = pe_was(t, P_E3);
+        int32_t f0 = pe_was(t, P_E6), e0 = f0 ? ((drift >> 11) * f0 * f0) >> 14 : 0;
+        int32_t g0 = f0 ? 32767 - ((((32767 - (drift >> 4)) >> 1) * f0) >> 8) : 32767;
+        int32_t u0 = clamp((pe_was(t, P_E2) << 8) + m->cut0 + (((m->pitch16 - 60 * 16) * pe_was(t, P_E4) * 151) >> 10) +
+                           ((e0 * 4785) >> 8), 0, 127 << 8);
+        noise_lvl(mode, c0, u0, r0, g0, was);
+        mv = 1;
     }
     /* COLR (+ SHP), 0..127 << 8: white -> pink -> brown */
     colr = clamp((p[P_E1] << 8) + m->shape - (64 << 8), 0, 127 << 8);
@@ -144,18 +180,12 @@ static void noise_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
     a1 = (int32_t)((4096u << 13) / (uint32_t)(4096 + ((g * (g + k)) >> 12)));
     a2 = (a1 * g) >> 12;
     a3 = (a2 * g) >> 12;
-    bpg = (int32_t)isqrt32((uint32_t)k << 12);        /* band-pass x 1.5 sqrt(damping): its level holds with the Q */
-    mix = res * 258;                                  /* low-pass -> band-pass, Q15 */
-    {   /* level: make up most of what the filter takes from white noise (less for pink and brown), +12 dB for
-         * the sparse DUST, the drift's level; Q12, mk in 1/256 octave: 2^(mk / 256), at most x 16 */
-        int32_t wf = 32767 - ((colr * 230) >> 8), mk = (((((127 << 8) - cut) >> 8) * 7) * wf) >> 15;
-        mk += 214 + (mode == NZ_DUST ? 512 : 0);
-        if (mk > 1279)
-            mk = 1279;
-        gq = (4096 + ((mk & 255) << 4)) << (mk >> 8);
-        gq = (gq * (gain >> 3)) >> 12;
-        if (gq > 65535)
-            gq = 65535;
+    {
+        int32_t now[4];
+        noise_lvl(mode, colr, cut, res, gain, now);
+        cf = now[0], bpg = now[1], mix = now[2], gq = now[3];
+        for (i = 0; mv && i < 4u; i++)
+            pe_rmp(&rl[i], was[i], now[i]);
     }
     if (mode <= NZ_DUST && p[P_E5]) {                 /* impulses: 1 .. 2000 a second */
         uint32_t e = (uint32_t)p[P_E5] * 22u, r = 1u << (e >> 8);   /* 2^(DENS * 11 / 127), Q8 fraction */
@@ -206,7 +236,9 @@ static void noise_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
         }
         }
         x = w;
-        if (colr) {                                   /* pink: three leaky poles (Kellet), brown: a leaky integrator */
+        if (mv)
+            cf = pe_rmp_next(&rl[0]), bpg = pe_rmp_next(&rl[1]), mix = pe_rmp_next(&rl[2]), gq = pe_rmp_next(&rl[3]);
+        if (colr | cf) {                                   /* pink: three leaky poles (Kellet), brown: a leaky integrator */
             int32_t pk;
             b0 = clamp(((b0 * 32690) >> 15) + ((w * 3245) >> 15), -65535, 65535);   /* (after 2.8.3: bounded: a held */
             b1 = clamp(((b1 * 31555) >> 15) + ((w * 9716) >> 15), -65535, 65535);   /* LFSR level grew them past 2^31 / 32690) */
@@ -256,20 +288,21 @@ static void noise_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
 
 /* {MODE, COLR, FREQ, RES, TRK, DENS, DRFT, CRSH / CLK} */
 static const preset_t NOISE_PRESETS[] = {
-    {"WIND", {NZ_ANLG, 64, 70, 100, 127, 0, 70, 0}, {90, 90, 110, 90}, 0, 0, FX(0, 30, 20, 80)},
-    {"RAIN", {NZ_DUST, 30, 88, 80, 64, 105, 40, 0}, {10, 90, 127, 70}, 0, 0, FX(0, 0, 20, 70)},
+    {"WIND", {NZ_ANLG, 64, 70, 100, 127, 0, 70, 0}, {90, 90, 110, 90}, 0, 0, FX(0, 30, 0, 24)},
+    {"RAIN", {NZ_DUST, 30, 88, 80, 64, 105, 40, 0}, {10, 90, 127, 70}, 0, 0, FX(0, 0, 0, 20)},
     /* a 7-bit register (127 steps) clocked 84 semitones (7 octaves) above the key: one period per key period,
      * a pitched chip-style buzz */
-    {"NZ ARCADE", {NZ_LFSR, 0, 127, 0, 127, 112, 0, 84}, {0, 80, 0, 50}, 0, 0, FX(0, 0, 10, 20)},
-    {"NZ METAL", {NZ_META, 0, 100, 40, 100, 32, 0, 0}, {0, 75, 40, 60}, 10, 0, FX(0, 20, 30, 45)},
+    {"NZ ARCADE", {NZ_LFSR, 0, 127, 0, 127, 112, 0, 84}, {0, 80, 0, 50}, 0, 0, FX(0, 0, 0, 5)},
+    {"NZ METAL", {NZ_META, 0, 100, 40, 100, 32, 0, 0}, {0, 75, 40, 60}, 10, 0, FX(0, 20, 9, 6)},
     /* SLOOP 2.5 */
-    {"OCEAN", {NZ_ANLG, 100, 50, 20, 0, 0, 110, 0}, {100, 90, 127, 100}, 0, 0, FX(0, 20, 0, 70)},
-    {"VINYL", {NZ_DUST, 0, 110, 10, 0, 70, 20, 0}, {0, 64, 127, 40}, 0, 0, FX(0, 0, 0, 10)},
-    {"HISS", {NZ_ANLG, 0, 115, 0, 0, 0, 0, 0}, {20, 64, 127, 40}, 0, 0, FX(0, 0, 0, 20)},
-    {"RISER", {NZ_ANLG, 30, 60, 110, 127, 0, 0, 0}, {100, 90, 127, 60}, 0, 0, FX(0, 20, 30, 60)},
-    {"NZ SNARE", {NZ_ANLG, 20, 90, 30, 64, 0, 0, 0}, {0, 60, 0, 44}, 0, 0, FX(0, 0, 0, 25)},
-    {"BITCRUSH", {NZ_ANLG, 40, 90, 40, 64, 0, 0, 100}, {0, 70, 110, 40}, 0, 0, FX(0, 0, 20, 30)},
-    {"RADIO", {NZ_LFSR, 20, 70, 90, 64, 0, 60, 48}, {10, 70, 120, 50}, 0, 0, FX(0, 10, 30, 40)},
+    {"OCEAN", {NZ_ANLG, 100, 50, 20, 0, 0, 110, 0}, {100, 90, 127, 100}, 0, 0, FX(0, 20, 0, 20)},
+    {"VINYL", {NZ_DUST, 0, 110, 10, 0, 70, 20, 0}, {0, 64, 127, 40}, 0, 0, FX(0, 0, 0, 0)},
+    {"HISS", {NZ_ANLG, 0, 115, 0, 0, 0, 0, 0}, {20, 64, 127, 40}, 0, 0, FX(0, 0, 0, 0)},
+    {"RISER", {NZ_ANLG, 30, 60, 110, 127, 0, 0, 0}, {100, 90, 127, 60}, 0, 0, FX(0, 20, 9, 14)},
+    {"NZ SNARE", {NZ_ANLG, 20, 90, 30, 64, 0, 0, 0}, {0, 60, 0, 44}, 0, 0, FX(0, 0, 0, 4)},
+    {"BITCRUSH", {NZ_ANLG, 40, 90, 40, 64, 0, 0, 100}, {0, 70, 110, 40}, 0, 0, FX(0, 0, 0, 5)},
+    {"RADIO", {NZ_LFSR, 20, 70, 90, 64, 0, 60, 48}, {10, 70, 120, 50}, 0, 0, FX(0, 10, 9, 6)},
+    {"INIT", {0, 64, 80, 30, 64, 0, 0, 0}, {0, 64, 127, 16}, 0, 0, FX(0, 0, 0, 0)},   /* (LIVEnPERF 1.1, Jim: INIT, the engine as it starts) */
 };
 
 /* (after Clipper 1.2) UNISON (voice.c unison_spread): the phase moved by r (Q32) and the noise from its own
