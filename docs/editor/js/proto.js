@@ -14,10 +14,14 @@ export const CMD = Object.freeze({
   STATE: 99, STATE_PUSH: 100,                            // (the FM-1's state, web/app/STATE.txt v1)
 });
 export const PUSH = new Set([23, 24, 26, 32, 100]);          // frames the device sends on its own (they answer nothing)
-export const LNP_PROTO = 1;                              // the LIVEnPERF contract this editor speaks
+export const LNP_PROTO = 2;                              // the LIVEnPERF contract this editor speaks (2.0: 16 sound places, v5 songs)
+export const LNP_PROTO_MIN = 1;                          // ...and the 1.x units' (INFO song_ver says which song record to write)
 
 const SOX = 0xF0, EOX = 0xF7;
 const is7 = (x) => Number.isInteger(x) && x >= 0 && x < 128;
+
+// (2.0) a reply longer than a port's MIDI can carry (the VIBE: 256 bytes a SysEx) comes in pieces: 0x7E, no command uses it
+export const PIECE = 0x7E;
 
 // [cmd, args] -> the bytes of one request
 export function frame(cmd, args = []) {
@@ -117,6 +121,7 @@ export const req = {
   smpWrite: (k, off, bytes) => [CMD.SMP_WRITE, [k & 127, ...off3(off), ...pack7(bytes)]],
   smpEnd: (k, hdr) => [CMD.SMP_END, [k & 127, ...pack7(hdr)]],
   smpErase: (k) => [CMD.SMP_ERASE, [k & 127]],
+  smpInfo: () => [CMD.SMP_INFO, []],
 };
 const slotRc = (a) => ({ slot: a[0], rc: a[1] });
 export const parse = {
@@ -126,7 +131,7 @@ export const parse = {
     const r = new Reader(a);
     const o = { version: r.s(), nengines: r.b(), pcount: r.b(), gcount: r.b(), nstep: r.b(), pe0: r.b() };
     o.engines = Array.from({ length: o.nengines }, () => r.s());
-    for (const k of ["ntrk", "proto", "lnp", "songVer", "setVer", "board"]) o[k] = r.more ? r.b() : 0;   // (board: 0 FM-1, 1 SMK-37)
+    for (const k of ["ntrk", "proto", "lnp", "songVer", "setVer", "board"]) o[k] = r.more ? r.b() : 0;   // (board: 0 FM-1, 1 SMK-37, 2 VIBE)
     return o;
   },
   [CMD.BK_LIST](a) {
@@ -141,6 +146,14 @@ export const parse = {
   [CMD.BK_PUT](a) { return { op: a[0], id: a[1], rc: a[2] }; },
   [CMD.SMP_BEGIN]: slotRc, [CMD.SMP_END]: slotRc, [CMD.SMP_ERASE]: slotRc,
   [CMD.SMP_WRITE](a) { return { slot: a[0], off: a[1] + a[2] * 128 + a[3] * 16384, rc: a[4] }; },
+  // SMP_INFO: slot count, a slot's KiB; per slot zones (0 = empty), name, data KiB; then (Core, 2026-12-11) per slot
+  // its real capacity in KiB (0 = the unit has no such slot). cap null: a firmware before that
+  [CMD.SMP_INFO](a) {
+    const r = new Reader(a), n = r.b(), kib = r.b();
+    const slots = Array.from({ length: n }, (_, k) => ({ k, nz: r.b(), name: r.s(), kib: r.b() }));
+    const cap = r.i + n <= a.length ? slots.map(() => r.b()) : null;
+    return { n, kib, slots, cap };
+  },
 };
 // does reply args a answer request (cmd, args)? (the same object / slot / offset where the reply echoes them)
 const echoes = { [CMD.BK_GET]: [[0, 0], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6]], [CMD.BK_PUT]: [[0, 0], [1, 1]],
@@ -189,9 +202,28 @@ export class Link {
   receive(bytes) {
     const f = unframe(bytes);
     if (!f) return;
+    if (f.cmd === PIECE) {                                // (2.0, a port: VIBE, Orange Pi) a long reply in pieces
+      const whole = this.join(f.a);
+      if (whole) this.receive(whole);
+      return;
+    }
     if (PUSH.has(f.cmd)) { this.onPush(f); return; }
     const job = this.active;
     if (job && job.cmd === f.cmd && replyMatches(job.cmd, job.args, f.a)) this.settle(job, null, f.a);
+  }
+  // F0 7D 46 4C 7E seq last <bytes> F7, seq 0, 1, 2... (last 1 on the final one) -> F0 7D 46 4C <the bytes joined> F7;
+  // a piece out of order drops what was gathered (the request then times out and is retried, as a lost reply)
+  join(a) {
+    if (a.length < 2) { this.pieces = null; return null; }
+    const [seq, last] = a;
+    if (seq === 0) this.pieces = { next: 0, data: [] };
+    if (!this.pieces || seq !== this.pieces.next) { this.pieces = null; return null; }
+    for (let i = 2; i < a.length; i++) this.pieces.data.push(a[i]);
+    this.pieces.next++;
+    if (!last) return null;
+    const out = [SOX, HDR[0], HDR[1], HDR[2], ...this.pieces.data, EOX];
+    this.pieces = null;
+    return out;
   }
   close() {
     this.closed = true;
@@ -208,7 +240,8 @@ export class DeviceError extends Error { constructor(key, detail) { super(detail
 // dev = {rq(r, opt) -> reply args}: what the editor does with an FM-1 (or the emulator, or the demo)
 export async function readInfo(rq) {
   const info = parse[CMD.INFO](await rq(req.info(), { timeout: 800, retries: 2 }));
-  if (info.lnp !== LNP_PROTO) throw new DeviceError(info.lnp > LNP_PROTO ? "editorOld" : "firmwareOld", `lnp_proto ${info.lnp}`);
+  if (info.lnp < LNP_PROTO_MIN || info.lnp > LNP_PROTO) throw new DeviceError(info.lnp > LNP_PROTO ? "editorOld" : "firmwareOld", `lnp_proto ${info.lnp}`);
+  getStep = info.board === 2 ? 192 : 256;
   return info;
 }
 export async function bkList(rq) {
@@ -216,10 +249,14 @@ export async function bkList(rq) {
   if (L.rc) throw new DeviceError(L.rc === 4 ? "noFlash" : "read", `LIST rc ${L.rc}`);
   return L.items;
 }
+// (VIBE, Port Developer e17d387) the host sends no SysEx frame over 256 B, and BK_GET's 256 data bytes come in ~300:
+// on a unit whose INFO says board 2 (LIVEnPERF on VIBE) the reads go in 192-byte pieces (~230 B a frame)
+let getStep = 256;
+export const readStep = () => getStep;
 export async function bkRead(rq, it, progress = () => {}) {
   const data = new Uint8Array(it.len);
-  for (let off = 0; off < it.len; off += 256) {
-    const n = Math.min(256, it.len - off);
+  for (let off = 0; off < it.len; off += getStep) {
+    const n = Math.min(getStep, it.len - off);
     const g = parse[CMD.BK_GET](await rq(req.bkGet(it.id, off, n), { timeout: 1500, retries: 2 }));
     if (g.rc) throw new DeviceError(g.rc === 5 ? "stale" : "read", `GET ${it.id}+${off} rc ${g.rc}`);
     if (g.data.length !== n) throw new DeviceError("read", `GET ${it.id}+${off}: ${g.data.length} bytes`);

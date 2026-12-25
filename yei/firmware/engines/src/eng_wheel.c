@@ -1,0 +1,143 @@
+/* SPDX-License-Identifier: GPL-3.0-only AND MIT
+ * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments (the WHEEL engine: MIT, notice below kept)
+ * Copyright (C) 2026 Jimmhy Araya (LIVEnPERF Yei Edition's additions: GPL-3.0-only)
+ *
+ * The file as Felucca-Engines published it is under the MIT licence (firmware/engines/LICENSE,
+ * LICENSES/MIT-Felucca-Engines.txt): "Permission is hereby granted, free of charge, ..." That notice still covers
+ * the original WHEEL code here (its engine_t, its five presets) and in shared/engines/je_organ.c. The rest is GPL-3.0-only,
+ * so this file as a whole is distributed under GPL-3.0-only. Provenance: yei/UPSTREAM-YEI.txt. */
+/* WHEEL: J-FISA (the COMBO registrations, REG 16..23) and, under a number of its own, J-B3 (src/eng_tone.c: the tonewheel
+ * ones, 0..15). The organ is shared/engines/je_organ.c, one copy for LIVEnPERF and the Yei Edition; here, where its values
+ * live, its names and J-FISA's sounds. */
+#include "../../src/je.h"
+#define ORG_REG(t) ((uint32_t)(t)->p[P_E0])
+#define ORG_SUB P_E1
+#define ORG_BODY P_E2
+#define ORG_TOP P_E3
+#define ORG_PERC P_E4
+#define ORG_CLICK P_E5
+#define ORG_DRIVE P_E6
+#define ORG_ROT P_E7
+#if FELUCCA_JUNO
+static uint32_t trk_vmode(const track_t *t);            /* voice.c */
+#define ORG_UNISON(t) (trk_vmode(t) == V_UNISON)
+#define ORGAN_ROT_PAN 1                                 /* fx.c mix_part */
+#define TONE_LAW P_FM2_ATK       /* J-B3's mark. 0: a sound saved before 0.6.5, as it was; 1: the original's one generator */
+#define ORG_LAW(t) ((t)->engine == ENGI_TONE && (t)->p[TONE_LAW])
+#else
+#define ORG_UNISON(t) 0
+#define ORG_LAW(t) 0
+#endif
+/* the parts' organs, not in their engine memory: the wheels run on across notes and engines, and J-FISA and J-B3 share a
+ * part's */
+static void *organ_mem_of(const track_t *t);
+#define ORGAN_MEM(t) ((organ_part_t *)organ_mem_of(t))
+#include JE_SRC(je_organ.c)
+static organ_part_t organ_mem[NPART];
+static void *organ_mem_of(const track_t *t) { return &organ_mem[(uint32_t)(t - trk) % NPART]; }
+#define wheel_rot_pan organ_rot_pan
+
+/* bar k's level 0..8 as REG, SUB, BODY and TOP set it (ui_graph.c) */
+static int32_t drw_level(const int16_t *p, uint32_t k)
+{
+    uint32_t d = DRW_REG[(uint32_t)p[P_E0] % DRW_NREG][k >> 1];
+    return clamp((int32_t)(k & 1u ? d & 15u : d >> 4) + p[k < 2u ? P_E1 : k < 4u ? P_E2 : P_E3], 0, 8);
+}
+
+static const char *const N_YEI_REG[] = {"FLUTE", "MELLO", "HOLLW", "SMOOT", "3BAR", "BLUES", "GOSPL", "ROCK",
+                                        "TOPS", "CLARI", "REED", "STRNG", "CHAPL", "BRITE", "BASS", "FULL",
+                                        "C-FLT", "C-248", "C-STR", "C-RED", "C-FUL", "C-BAS", "C-MIX", "C-SFT"};
+static const char *const N_YEI_PERC[] = {"OFF", "2ND", "3RD", "2SOFT", "3SOFT", "2SLOW", "3SLOW"};
+
+static const preset_t WHEEL_PRESETS[] = {
+    /* name, {REG, SUB, BODY, TOP, PERC, CLICK, DRIVE, ROTR}, {A D S R}, fenv, mono */
+    {"Full Organ", {15, 0, 0, 0, 0, 30, 20, 1}, {0, 64, 127, 45}, 0, 0, FX(0, 0, 10, 35), PAT(5)},
+    {"Jazz Perc", {4, 0, 0, 0, 2, 50, 8, 1}, {0, 64, 127, 40}, 0, 0, FX(0, 0, 0, 25), PAT(3)},
+    {"Gospel", {6, 0, 0, 0, 1, 60, 40, 2}, {0, 64, 127, 45}, 0, 0, FX(0, 0, 0, 40), PAT(6)},
+    {"Soft Flute", {1, 0, -2, 0, 0, 10, 0, 1}, {0, 64, 127, 55}, 0, 0, FX(0, 20, 15, 55), PAT(5)},
+    {"Rock Drive", {7, 0, 0, 0, 0, 70, 100, 2}, {0, 64, 127, 40}, 0, 0, FX(35, 0, 10, 25), PAT(4)},
+    /* Yei Edition: J-FISA's sounds, group O (WHEEL_COMBO_P0 on, three banks of 8). The first seven are LIVEnPERF's
+     * COMBO presets (eng_drawbar.c, after 1.2.3), as they were; their vibrato, transpose and level trim: WHEEL_X */
+    {"Garage Org", {20, 0, 0, 0, 0, 40, 60, 0}, {0, 64, 127, 30}, 0, 0, FX(20, 0, 6, 16)},           /* O11 */
+    {"Ska Organ", {18, 0, 0, 0, 0, 30, 10, 0}, {0, 70, 40, 20}, 0, 0, FX(0, 0, 14, 16)},
+    {"Surf Organ", {19, 0, 0, 0, 0, 20, 0, 1}, {0, 64, 127, 40}, 0, 0, FX(0, 0, 30, 40)},
+    {"Psych Org", {22, 0, 0, 0, 0, 30, 30, 2}, {0, 64, 127, 40}, 0, 0, FX(0, 0, 20, 30)},
+    {"60s Combo", {16, 0, 0, 0, 0, 10, 0, 0}, {0, 64, 127, 30}, 0, 0, FX(0, 0, 12, 24)},
+    {"Combo Org", {17, 0, 0, 0, 0, 20, 0, 0}, {0, 64, 127, 30}, 0, 0, FX(0, 0, 10, 20)},
+    {"Combo Bass", {21, 0, 0, 0, 0, 30, 20, 0}, {0, 64, 127, 16}, 0, 1, FX(0, 0, 0, 8)},
+    {"Mellow Tab", {23, 0, 0, 0, 0, 10, 0, 0}, {4, 64, 127, 50}, 0, 0, FX(0, 10, 10, 40)},
+    {"Full Combo", {20, 0, 1, 1, 0, 30, 20, 0}, {0, 64, 127, 35}, 0, 0, FX(0, 0, 10, 24)},           /* O21 */
+    {"Solo Reed", {19, 0, 0, 2, 0, 20, 30, 0}, {0, 64, 127, 30}, 0, 1, FX(0, 0, 24, 22)},
+    {"Bright Tab", {17, 0, 0, 2, 0, 40, 0, 0}, {0, 64, 127, 30}, 0, 0, FX(0, 0, 12, 20)},
+    {"Perc Combo", {18, 0, 0, 0, 1, 30, 0, 0}, {0, 64, 127, 30}, 0, 0, FX(0, 0, 10, 20)},
+    {"Tremolo Org", {16, 0, 1, 0, 0, 10, 0, 0}, {0, 64, 127, 40}, 0, 0, FX(0, 0, 16, 30)},
+    {"Rotary Cmb", {20, 0, 0, 0, 0, 30, 30, 1}, {0, 64, 127, 35}, 0, 0, FX(0, 0, 8, 22)},
+    {"Fuzz Organ", {22, 0, 1, 0, 0, 40, 110, 0}, {0, 64, 127, 30}, 0, 0, FX(40, 0, 8, 16)},
+    {"Spy Theme", {19, 0, 0, 0, 0, 20, 10, 0}, {0, 64, 127, 60}, 0, 0, FX(0, 0, 40, 50)},
+    {"Tex Mex", {20, 0, 0, 1, 0, 40, 40, 0}, {0, 64, 127, 25}, 0, 0, FX(0, 0, 6, 14)},               /* O31 */
+    {"Ballad Org", {23, 0, 1, 0, 0, 5, 0, 1}, {10, 64, 127, 70}, 0, 0, FX(0, 30, 10, 50)},
+    {"Dub Skank", {18, 0, 0, 0, 0, 40, 20, 0}, {0, 60, 0, 18}, 0, 0, FX(0, 0, 30, 20)},
+    {"Mod Organ", {16, 0, 0, 3, 0, 30, 20, 2}, {0, 64, 127, 40}, 0, 0, FX(0, 0, 14, 26)},
+    {"Carnival", {17, 0, 0, 1, 0, 20, 0, 0}, {0, 64, 127, 40}, 0, 0, FX(0, 0, 10, 30)},
+    {"Drive Solo", {22, 0, 0, 0, 0, 50, 90, 2}, {0, 64, 127, 35}, 0, 1, FX(20, 0, 20, 20)},
+    {"Psych Lead", {19, 0, 0, 2, 0, 30, 60, 2}, {0, 64, 127, 40}, 0, 1, FX(0, 0, 30, 40)},
+    {"Lo Bass", {21, 2, 0, 0, 0, 40, 0, 0}, {0, 64, 127, 12}, 0, 1, FX(0, 0, 0, 6)},
+};
+#define WHEEL_COMBO_P0 5u        /* (Yei Edition) the first COMBO preset: J-FISA's group O is WHEEL_PRESETS[5..28] */
+#ifdef YEI_PX
+/* (Yei Edition) the rest of each COMBO preset (as LIVEnPERF's preset_t.x): up to four (track parameter id + 1,
+ * value) pairs, set after the load (engines.c yei_preset_x). The vibrato is LFO > PITCH (P_LD_PIT) at P_LRATE; the
+ * level (P_LEVEL, 1/2 dB a step: YLVL) is written by tools/yei_levels.py, every sound about as loud as the others;
+ * the tonewheel presets 0..4: none */
+#define YVIB(d, r) P_LD_PIT + 1, d, P_LRATE + 1, r
+#define YLVL(l) P_LEVEL + 1, l
+static const yei_px_t WHEEL_X[] = {
+    [WHEEL_COMBO_P0 + 0] = {{YVIB(2, 90), YLVL(75)}},                       /* GARAGE ORG */
+    [WHEEL_COMBO_P0 + 1] = {{YLVL(86)}},                                   /* SKA ORGAN */
+    [WHEEL_COMBO_P0 + 2] = {{YLVL(68)}},                                    /* SURF ORGAN */
+    [WHEEL_COMBO_P0 + 3] = {{YVIB(3, 94), YLVL(73)}},                       /* PSYCH ORG */
+    [WHEEL_COMBO_P0 + 4] = {{YVIB(2, 90), YLVL(77)}},                      /* 60S COMBO */
+    [WHEEL_COMBO_P0 + 5] = {{YVIB(2, 90), YLVL(76)}},                       /* COMBO ORG */
+    [WHEEL_COMBO_P0 + 6] = {{P_TRANS + 1, -12, YLVL(79)}},                 /* COMBO BASS */
+    [WHEEL_COMBO_P0 + 7] = {{YVIB(1, 88), YLVL(77)}},                      /* MELLOW TAB */
+    [WHEEL_COMBO_P0 + 8] = {{YVIB(2, 90), YLVL(74)}},                      /* FULL COMBO */
+    [WHEEL_COMBO_P0 + 9] = {{YVIB(3, 92), YLVL(77)}},                      /* SOLO REED */
+    [WHEEL_COMBO_P0 + 10] = {{YLVL(74)}},                                  /* BRIGHT TAB */
+    [WHEEL_COMBO_P0 + 11] = {{YLVL(77)}},                                  /* PERC COMBO */
+    [WHEEL_COMBO_P0 + 12] = {{P_LD_AMP + 1, 50, P_LRATE + 1, 88, YLVL(73)}},   /* TREMOLO OR */
+    [WHEEL_COMBO_P0 + 13] = {{YLVL(73)}},                                  /* ROTARY CMB */
+    [WHEEL_COMBO_P0 + 14] = {{YVIB(2, 90), YLVL(72)}},                      /* FUZZ ORGAN */
+    [WHEEL_COMBO_P0 + 15] = {{YVIB(3, 86), YLVL(71)}},                      /* SPY THEME */
+    [WHEEL_COMBO_P0 + 16] = {{YVIB(2, 92), YLVL(73)}},                     /* TEX MEX */
+    [WHEEL_COMBO_P0 + 17] = {{YVIB(1, 86), YLVL(73)}},                     /* BALLAD ORG */
+    [WHEEL_COMBO_P0 + 18] = {{YLVL(89)}},                                  /* DUB SKANK */
+    [WHEEL_COMBO_P0 + 19] = {{YLVL(73)}},                                  /* MOD ORGAN */
+    [WHEEL_COMBO_P0 + 20] = {{YVIB(5, 96), YLVL(73)}},                     /* CARNIVAL */
+    [WHEEL_COMBO_P0 + 21] = {{YVIB(2, 92), YLVL(75)}},                      /* DRIVE SOLO */
+    [WHEEL_COMBO_P0 + 22] = {{YVIB(3, 94), YLVL(76)}},                      /* PSYCH LEAD */
+    [WHEEL_COMBO_P0 + 23] = {{P_TRANS + 1, -12, YLVL(81)}},                /* LO BASS */
+};
+#undef YVIB
+#undef YLVL
+#endif
+
+static const engine_t ENG_WHEEL = {
+    .name = "WHEEL",
+    .page_title = {"BARS", "TONE"},
+    .edit = {
+        {"REG", F_ENUM, 0, DRW_NREG - 1u, 4, N_YEI_REG, 0},   /* (LIVEnPERF after 1.2.3: + COMBO) */
+        {"SUB", F_INT, -8, 8, 0, 0, 0},
+        {"BODY", F_INT, -8, 8, 0, 0, 0},
+        {"TOP", F_INT, -8, 8, 0, 0, 0},
+        {"PERC", F_ENUM, 0, 6, 0, N_YEI_PERC, 0},
+        {"CLICK", F_PCT, 0, 127, 40, 0, 0},
+        {"DRV", F_PCT, 0, 127, 0, 0, 0},
+        {"ROTR", F_ENUM, 0, 2, 1, N_DRW_ROTR, 0},
+    },
+    .presets = WHEEL_PRESETS,
+    .npresets = NELEM(WHEEL_PRESETS),
+    .note_on = organ_note_on,
+    .render = organ_render,
+    .knob = {P_E0, P_E4, P_E6, P_E7},
+    .block = organ_block,
+};

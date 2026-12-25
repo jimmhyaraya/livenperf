@@ -357,9 +357,9 @@ int main(void)
         ok = pt_get(&q2.t[1], P_AT) == -8192 && LNP_AT_AMT(pt_get(&q2.t[1], P_AT)) == -64;
         pt_set(&q2.t[1], P_AT, 8191);
         ok &= pt_get(&q2.t[1], P_AT) == 8191 && LNP_AT_AMT(8191) == 63 && LNP_AT_SENS(8191) == 15u && LNP_AT_DST(8191) == 7u;
-        ok &= LNP_AT_PACK(5, LNP_AT_CUT, 32) == 4133 && TP[P_AT].def == 4133 && LNP_AT_PACK(10, 4, -64) == -8118;
+        ok &= LNP_AT_PACK(5, LNP_AT_CUT, 16) == 2085 && TP[P_AT].def == 2085 && LNP_AT_PACK(10, 4, -64) == -8118;
         pt_set(&q2.t[1], P_AT, TP[P_AT].def);
-        bad += check("FUN7: P_AT kept (-8192, 8191, the default 4133 = SENS 5 FILTER +32)", ok && pt_get(&q2.t[1], P_AT) == TP[P_AT].def);
+        bad += check("FUN7: P_AT kept (-8192, 8191, the default 2085 = SENS 5 FILTER +16)", ok && pt_get(&q2.t[1], P_AT) == TP[P_AT].def);
         v6.t[0].x[3] ^= 1u;
         memcpy(&buf, &v6, sizeof v6);
         bad += check("FUN6 with a bad checksum: refused", !proj_import(&q2, &buf, (int)sizeof v6));

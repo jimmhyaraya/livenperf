@@ -136,8 +136,15 @@ static void smk_wheels(void)
 {
     static smk_pw_t pw;
     static smk_mw_t mw;
+    static uint8_t gen;
     if (fm1_in.frames < 300u)                     /* (the readings settle) */
         return;
+    if (gen != wcal_gen) {                        /* LIVEnPERF 1.0: a new calibration (HARDWARE CALIBRATION, the settings
+                                                   * read): start over with it, as Snoop37 */
+        smk_pw_t zp = {0};
+        smk_mw_t zm = {0};
+        pw = zp, mw = zm, gen = wcal_gen;
+    }
     perf_bend = smk_pw_bend(&pw, &wcal, fm1_in.wheel[0], fm1_ms, bend_up, bend_dn);
     perf_modw = smk_mw_val(&mw, &wcal, fm1_in.wheel[1]);
 }
@@ -243,6 +250,9 @@ UI_SMALL static void fm1_main(void)
     felucca_dbg.prev_frames = felucca_dbg.ui_frames;
     felucca_dbg.prev_rst = fm1_boot.p3_rst;
     fm1_input_init();
+#if FELUCCA_FLASH
+    fl_leds_ready = 1;                              /* LIVEnPERF 1.4.2 (Auditor M2): the flash wait's LED scan from now */
+#endif
     fm1_adc_init();
 #if BOARD_SMK37 && FELUCCA_FLASH
     if (flash_ok)                                   /* the factory key / pad velocity curves (USRTRIM, read only) */
@@ -358,8 +368,10 @@ UI_SMALL static void fm1_main(void)
             }
         }
 #if FELUCCA_OTA
-        ed_service();                                   /* web editor SysEx */
-        ota_service();                                  /* M-UPGRADE handshake */
+        if (ed_service())                               /* web editor SysEx */
+            ota_service();                              /* M-UPGRADE handshake: LIVEnPERF 1.4.3, only a frame
+                                                         * ed_service looked at and left (one that completed
+                                                         * after it looked is its own next turn's) */
         if (usb.ota_req) {                              /* M-UPGRADE upgrade command */
             usb.ota_req = 0;
             panic_req = (1u << NTRK) - 1u;               /* every track (bit per track) */
@@ -399,6 +411,8 @@ UI_SMALL static void fm1_main(void)
         smk_wheels();
         lnp_smk_poll();                                 /* (LIVEnPERF, lnp_smk.c: faders, pedal) */
         padled_flush();                                 /* the pads' colours, between LCD transfers */
+#elif LNP_PADS
+        lnp_pads_poll();                                /* (LIVEnPERF 2.0: a port's pads, lnp_pads.c) */
 #endif
         ui_draw();
         felucca_dbg.stage = 8;

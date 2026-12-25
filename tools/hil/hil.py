@@ -97,7 +97,6 @@ def main(argv=None):
             "look": a.look}
     i0 = c.t.info()
     have["smk"] = bool(i0 and i0.get("board") == 1)      # (INFO's last byte: the SMK-37, Pro and Elite)
-    c.smk = have["smk"]                                  # (2.0, DevOps: screens on a Pro compared with the FM-1's emulator)
     s0 = c.t.stats() if a.target == "fm1" else None
     c.device = "%s, port %s, flash 0x%06X" % ({"fm1": "FM-1", "pro": "SMK-37 Pro", "elite": "SMK-37 Elite"}.get(
         a.model, "model not given (--model)"), getattr(c.t, "port_name", "-"), (s0 or {}).get("flash_id", 0))

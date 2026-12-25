@@ -33,7 +33,8 @@ export function emuBackend(win = globalThis.window) {
         const w = win.open("", "livenperf-emu");
         let blank = true;
         try { blank = !w || w.location.href === "about:blank"; } catch { /* another site: open ours */ }
-        if (w && blank) w.location.href = new URL("../emu/?editor=1", win.location.href).href;
+        const dir = (/[?&]emu=(emu[\w.-]*)/.exec(win.location.search) || [])[1] || "emu";   // (QA: ?emu=emu-2.0, another build)
+        if (w && blank) w.location.href = new URL(`../${dir}/?editor=1`, win.location.href).href;
         emuWin = w;
       }
       if (!emuWin) throw Object.assign(new Error("popup"), { key: "popup" });

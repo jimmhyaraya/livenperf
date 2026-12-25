@@ -7,6 +7,10 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only. LIVEnPERF's web editor: web/editor (published as docs/editor). -->
 <link rel="icon" href="pick.svg">
 <link rel="stylesheet" href="css/editor.css?v=@BUILD@">
+<link rel="stylesheet" href="css/viz2.css?v=@BUILD@">
+<link rel="stylesheet" href="css/theme2.css?v=@BUILD@">
+<link rel="stylesheet" href="css/sound2.css?v=@BUILD@">
+<link rel="stylesheet" href="css/help.css?v=@BUILD@">
 </head>
 <body>
 <header class="top">
@@ -23,19 +27,25 @@
     <button id="bSend" class="primary" data-t="send" disabled></button>
     <button id="bSave" class="ghost" data-t="saveFile"></button>
     <label class="btn ghost"><span data-t="openFile"></span><input id="fOpen" type="file" accept=".json,application/json" hidden></label>
-    <button id="bLang" class="ghost small"></button>
+    <select id="sNames" class="small" aria-label="Songs or banks"><option value="songs" data-t="namesSongs"></option><option value="banks" data-t="namesBanks"></option></select>
+    <button id="bLang" class="ghost small" data-tip="tipLang"></button>
   </div>
 </header>
+<p class="headHelp" data-t="headHelp"></p>
 <div id="nomidi" class="banner warn" data-t="noMidi" hidden></div>
 <div id="msg" class="banner" hidden></div>
 <div id="prog" class="prog" hidden><i></i></div>
 <nav class="tabs" id="tabs">
-  <button data-tab="set" data-t="tabSet" class="on"></button>
-  <button data-tab="pedals" data-t="tabPedals"></button>
-  <button data-tab="grooves" data-t="tabGrooves"></button>
-  <button data-tab="users" data-t="tabUsers"></button>
-  <button data-tab="backup" data-t="tabBackup"></button>
-  <button data-tab="help" data-t="tabAbout"></button>
+  <button data-tab="set" data-t="tabSet" data-tip="tipTabSet" class="on"></button>
+  <button data-tab="sounds" data-t="tabSounds" data-tip="tipTabSounds"></button>
+  <button data-tab="pedals" data-t="tabPedals" data-tip="tipTabPedals"></button>
+  <button data-tab="device" data-t="tabDevice" data-tip="tipTabDevice"></button>
+  <button data-tab="grooves" data-t="tabGrooves" data-tip="tipTabGrooves"></button>
+  <button data-tab="patterns" data-t="tabPatterns" data-tip="tipTabPatterns"></button>
+  <button data-tab="users" data-t="tabUsers" data-tip="tipTabUsers"></button>
+  <button data-tab="backup" data-t="tabBackup" data-tip="tipTabBackup"></button>
+  <button data-tab="community" data-t="tabCommunity" data-tip="tipTabCommunity"></button>
+  <button data-tab="help" data-t="tabAbout" data-tip="tipTabHelp"></button>
 </nav>
 <main id="main"></main>
 <footer class="foot">LIVEnPERF · GPL-3.0 · <a href="../manual/">Manual</a> · <a href="../emu/">Emulator</a></footer>

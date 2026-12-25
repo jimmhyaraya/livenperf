@@ -71,6 +71,12 @@ def main(path):
     L += arr("DECAY_K", "uint16_t", [min(65535, int(65536 * math.exp(-6.9 / (m / 1000 * FS)))) for m in dms])
     # soft clip curve for |x| in 0..2 (Q12 in, Q15 out): tanh
     L += arr("TANH_Q15", "int16_t", [int(32767 * math.tanh(i / 256 * 2)) for i in range(257)])
+    # (LIVEnPERF 1.1) its integral at each point (256 x the mean of two neighbours, summed): fx.c ADAA of SOFT / FUZZ
+    t = [int(32767 * math.tanh(i / 256 * 2)) for i in range(257)]
+    lc = [0]
+    for i in range(256):
+        lc.append(lc[-1] + ((t[i] + t[i + 1]) << 7))
+    L += arr("TANH_LC", "int32_t", lc, 8)
     L += fm6_tables()
     Path(path).write_text("\n".join(L) + "\n")
     print(f"tables: {path}")

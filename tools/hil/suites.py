@@ -91,8 +91,8 @@ def t_identity(c):
         return FAIL("no answer to INFO: is this an FM-1 with LIVEnPERF?")
     s = c.t.stats()
     c.info = i
-    if i["lnp_proto"] not in (1, 2):                    # (2.0: contract 2, the songs v5; lnp_bk.c LNP_PROTO)
-        return FAIL("INFO without LIVEnPERF's contract 1 or 2 (%r)" % i["lnp_proto"], text=i["text"])
+    if i["lnp_proto"] != 1:
+        return FAIL("INFO without LIVEnPERF's contract 1 (%r)" % i["lnp_proto"], text=i["text"])
     if not s or s["ver"] != 1:
         return FAIL("no STATS (firmware before 0.5?)", text=i["text"])
     return PASS("%s, songs v%d, setlist v%d%s" % (i["text"][:40], i["song_ver"], i["set_ver"],
@@ -272,21 +272,8 @@ def _show_run(c, seconds, label):
         import numpy as np
         a = np.concatenate(rec)
         an = audio.analyse(a)
-        # (2.1 HIL, DevOps 2026-12-18) the 4 s captures are joined end to end: a join is a cut in the recording, not
-        # in the unit's sound, and the click finder flags it (Elite: 15 of 20 clicks within 2 ms of a join). Gaps
-        # and clicks within 5 ms of a join are dropped, and counted apart
-        joins, t = [], 0.0
-        for r in rec[:-1]:
-            t += len(r) / audio.FS
-            joins.append(t)
-
-        def off_join(ts):
-            return [x for x in ts if all(abs(x - j) > 0.005 for j in joins)]
-        gaps, clicks = off_join(an["gaps"]), off_join(an["clicks"])
-        m["at_joins"] = len(an["gaps"]) + len(an["clicks"]) - len(gaps) - len(clicks)
-        an["gaps"], an["clicks"] = gaps, clicks
         m.update({"peak_dbfs": round(an["peak_dbfs"], 1), "gaps": an["gaps"][:20], "clicks": len(an["clicks"]),
-                  "click_times": an["clicks"][:20], "clipped": an["clipped"]})
+                  "clipped": an["clipped"]})
         if an["gaps"]:
             bad.append("%d audio gap(s) at %s s" % (len(an["gaps"]), an["gaps"][:5]))
         if an["gaps"] or an["clicks"]:
@@ -481,8 +468,7 @@ def screen_walk(c, t):
         for b in seq:
             k = P.BUTTONS.index(b)
             t.test(2, P.u35(1 << k)); t.wait(80); t.test(2, P.u35(0)); t.wait(250)
-        t.wait(1400)                                     # (2.0.1: a button's message, 1.5 s, gone before the hash: on
-        t.test(5, b"\x00")                               # a unit its timing moved it in or out of the walk's hash)
+        t.test(5, b"\x00")
         t.wait(400)
         r = t.test(5, b"\x01")
         ok = r and r[0] in (0, 4)
@@ -501,7 +487,7 @@ def t_screens(c):
     with open(os.path.join(c.out, "screens.json"), "w") as f:
         json.dump(mine, f, indent=1)
     full = [a["buttons"] for a in mine if a["full"]]
-    if c.t.kind != "FM-1" or getattr(c, "smk", False):   # (an SMK-37: no emulator of its screens; walked twice)
+    if c.t.kind != "FM-1":
         again = screen_walk(c, c.t)
         moved = [a["buttons"] for a, b in zip(mine, again) if a["crc"] != b["crc"] and a["buttons"] not in MOVING]
         return (PASS if not moved else WARN)("%d screens hashed; %s (screens.json)" % (
@@ -511,9 +497,8 @@ def t_screens(c):
         return WARN("%d screens hashed (screens.json); no emulator to compare with (--ref-wasm)" % len(mine))
     if not c.ref.draw_crc:
         return SKIP("the emulator has no draw hash yet (web_draw_crc): the unit's hashes saved in screens.json")
-    for oid, crc in sorted(c.backup.items()):            # (the emulator given the unit's objects; 2.0: a song v5 holds
-        if oid in (1,) or oid >= 40:                    # references, so also the favourites, patterns, user presets,
-                                                        # NAMES and VELO: 50.., 96, 97 (lnp_bk.c LNP_BK_IDS))
+    for oid, crc in sorted(c.backup.items()):            # (the emulator given the unit's objects)
+        if oid in (1,) or 40 <= oid <= 49:
             with open(os.path.join(c.out, "backup", "obj%03d.bin" % oid), "rb") as f:
                 d = f.read()
             if d:                                       # (an empty bank: empty in a new emulator already)
@@ -670,13 +655,10 @@ def _fader(c, n, v, wait=150):
     c.t.wait(wait)
 
 
-LNP_PADS_N = 5  # the pads' modes (firmware/src/lnp_ui.h LNP_PADS_N, 2.0.1: + ENGINE)
-
-
 def _smk_play(c, on):
-    """the pads' mode: 0 STAGE, 1 PLAY, 2 SOUNDS, 3 SONGS, 4 ENGINE (2.0.1; KNOB BANK + FADER BANK steps through them)"""
+    """the pads' mode: 0 STAGE, 1 PLAY, 2 SOUNDS (KNOB BANK + FADER BANK steps through them)"""
     st = _state(c)
-    for _ in range(LNP_PADS_N):
+    for _ in range(3):
         if not st or st["smk"]["play"] == on:
             break
         _sbtn(c, ["KNOB BANK", "FADER BANK"])
@@ -686,9 +668,7 @@ def _smk_play(c, on):
 
 @test("smk_pads", needs=("test", "smk"))
 def t_smk_pads(c):
-    """the stage pads: a part pad cues / plays its part, DRUMS mutes the drums and back (2.0: the bottom row SOUND-
-    SOUND+ STOP DRUMS, no track pads; 2.1: PRESET- PRESET+ TAP DRUMS), TAP taps the tempo (not STOP >), PUNCH's
-    pressure sets its depth"""
+    """the stage pads: a part pad cues / plays its part, a track pad selects it, PUNCH's pressure sets its depth"""
     st = _smk(c)
     if st is None:
         return SKIP("not an SMK-37 Pro")
@@ -705,32 +685,10 @@ def t_smk_pads(c):
     elif st["song"] == song0:
         bad.append("part pad 2: part %d, cued %d" % (st["part"], st["smk"]["cued"]))
     _pads(c, 1 << 0); _pads(c, 0, wait=400)                     # (back to part 1)
-    dr0 = _state(c)["smk"]["mutedr"]
-    _pads(c, 1 << 11); _pads(c, 0, wait=300)                    # (bottom row, 4th pad: DRUMS, the drums' mute)
-    dr1 = _state(c)["smk"]["mutedr"]
-    _pads(c, 1 << 11); _pads(c, 0, wait=300)                    # (and back: the song as it was)
-    dr2 = _state(c)["smk"]["mutedr"]
-    if dr1 == dr0 or dr2 != dr0:
-        bad.append("DRUMS pad: mute %d -> %d -> %d" % (dr0, dr1, dr2))
-    # (2.1, Jim 2026-12-18) bottom row, 3rd pad: TAP (was STOP >, which always says NOTHING RINGING or STOPPED). The
-    # tempo is not in TEST STATE: what is checked is that nothing else moves; then the background clock it started off
-    t0 = _state(c)
-    for _ in range(4):
-        _pads(c, 1 << 10, wait=60); _pads(c, 0, wait=420)
-    t1 = _state(c)
-    if t1["message"] in ("NOTHING RINGING", "STOPPED"):
-        bad.append("TAP pad: still STOP > (%s)" % t1["message"])
-    if (t1["song"], t1["part"], t1["playing"], t1["smk"]["mutedr"]) != (t0["song"], t0["part"], t0["playing"],
-                                                                     t0["smk"]["mutedr"]):
-        bad.append("TAP pad: song %d part %d playing %d drums %d -> %d %d %d %d" % (
-            t0["song"], t0["part"], t0["playing"], t0["smk"]["mutedr"], t1["song"], t1["part"], t1["playing"],
-            t1["smk"]["mutedr"]))
-    if not t0["playing"]:                                       # (PLAY: on the clock's next 1; then STOP, and PLAY
-        c.t.remote_button("PLAY")                               # twice: WAIT 1, CLOCK OFF, as to_rehearsal_stopped,
-        c.t.wait(2500)                                          # staying in SHOW if it was)
-        for w in (800, 300, 800):
-            c.t.remote_button("PLAY")
-            c.t.wait(w)
+    _pads(c, 1 << 9); _pads(c, 0, wait=200)                     # (bottom row, 2nd pad: T2)
+    if _state(c)["smk"]["sel"] != 1:
+        bad.append("track pad T2: sel %d" % _state(c)["smk"]["sel"])
+    _pads(c, 1 << 8); _pads(c, 0, wait=200)
     _pads(c, 1 << 12, press=0, wait=200)                        # (PUNCH held, touched)
     lo = _state(c)["smk"]["pwet"]
     _pads(c, 1 << 12, press=127, wait=200)                      # (pressed hard)
@@ -740,7 +698,7 @@ def t_smk_pads(c):
     if not (lo < hi and hi == rel["pdepth"] and rel["pwet"] == rel["pdepth"]):
         bad.append("PUNCH pressure: touched %d, hard %d, let go %d (depth %d)" % (lo, hi, rel["pwet"], rel["pdepth"]))
     c.t.test(1)
-    return FAIL("; ".join(bad)) if bad else PASS("part, DRUMS, TAP, PUNCH %d..%d of %d%s" % (lo, hi, rel["pdepth"], note),
+    return FAIL("; ".join(bad)) if bad else PASS("part, track, PUNCH %d..%d of %d%s" % (lo, hi, rel["pdepth"], note),
                                                   part_from=part0)
 
 
