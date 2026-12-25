@@ -1599,31 +1599,30 @@ int main(int argc, char **argv)
         yei_store_reset(YEI_GM * YEI_GSIZE);
     }
 
-    /* (0.6.2, JJ) J-MINI's brass, pads, stabs, bell and INIT are POLY as in LIVEnPERF, the basses and leads mono */
+    /* (0.6.2, JJ) J-MINI's brass, pads, stabs and bell are POLY as in LIVEnPERF, the basses and leads mono; (25-Dec, JJ) so is INIT,
+     * where a new sound starts: one note, as the original */
     ysetup();
     {
-        static const char *const PO[8] = {"Fat Brass", "Init", "Sweep Pad", "Fat Stab", "Soft Brass", "Brass Stab", "Hollow Pad", "Tine Bell"};
+        static const char *const PO[7] = {"Fat Brass", "Sweep Pad", "Fat Stab", "Soft Brass", "Brass Stab", "Hollow Pad", "Tine Bell"};
         uint32_t k, j, ok = 1, np = 0;
         for (k = 0; k < yg_count(YEI_GM); k++) {
             const char *nm;
             yload(YEI_GM * YEI_GSIZE + k);
             nm = ENGINES[ENGI_LADDER]->presets[TSEL->preset].name;
-            for (j = 0; j < 8u && !str_eq(nm, PO[j]); j++)
+            for (j = 0; j < 7u && !str_eq(nm, PO[j]); j++)
                 ;
-            np += j < 8u;
-            ok &= TSEL->p[P_VOICE] == (j < 8u ? V_POLY : V_LEGATO);
+            np += j < 7u;
+            ok &= TSEL->p[P_VOICE] == (j < 7u ? V_POLY : V_LEGATO);
         }
-        ycheck(ok && np == 8u, "J-MINI: 8 presets load POLY, 16 LEGATO");
+        ycheck(ok && np == 7u, "J-MINI: 7 presets load POLY, 17 LEGATO");
         yload(YEI_GM * YEI_GSIZE);
         TSEL->p[P_VOICE] = V_LEGATO;
-        /* (0.7, the Minimoog's panel: VOICE is pad 15) */
-        ok = !strcmp(YEI_PMONO.pad[14].name, "VOICE");
+        /* (25-Dec, JJ) pad 15 is POLY: chords, or one note */
+        ok = !strcmp(YEI_PMONO.pad[14].name, "POLY") && !YEI_PMONO.pad_lit(14);
         jr_pad(14);
-        ycheck(ok && TSEL->p[P_VOICE] == V_POLY && YEI_PMONO.pad_lit(14) == 10, "J-MINI VOICE: LEGATO -> POLY (its least light)");
+        ycheck(ok && TSEL->p[P_VOICE] == V_POLY && YEI_PMONO.pad_lit(14), "J-MINI POLY: on, chords, its light");
         jr_pad(14);
-        ycheck(TSEL->p[P_VOICE] == V_MONO && YEI_PMONO.pad_lit(14) == 39, "J-MINI VOICE: POLY -> MONO");
-        jr_pad(14);
-        ycheck(TSEL->p[P_VOICE] == V_LEGATO && YEI_PMONO.pad_lit(14) == 1, "J-MINI VOICE: MONO -> LEGATO (full)");
+        ycheck(TSEL->p[P_VOICE] == V_LEGATO && !YEI_PMONO.pad_lit(14), "J-MINI POLY: off, one note, dark");
     }
 
     /* YEI-P-08: WRITE asks before it replaces an occupied U slot */
