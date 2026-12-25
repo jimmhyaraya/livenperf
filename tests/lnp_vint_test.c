@@ -162,11 +162,58 @@ static int wav(uint32_t e, uint32_t pi, int32_t vint, const char *path, int mono
     return fclose(f) != 0;
 }
 
+/* the plainest there is, to hear VINTAGE alone: one oscillator, no LFO, effects or glide, an organ's envelope; a chord held
+ * 6 s, or one note held three times, 2.4 s each (another voice each time) */
+static int hold(uint32_t e, uint32_t pi, int32_t vint, const char *path, int chord)
+{
+    static const uint8_t CH[4] = {48, 55, 60, 64};
+    static const uint8_t OFF[] = {P_LD_PIT, P_LD_FLT, P_LD_SHP, P_LD_AMP, P_ED_PIT, P_ED_FLT, P_ED_SHP, P_DIST, P_CHOR, P_DLY, P_REV,
+                                  P_ITYPE, P_GLIDE, P_AMODE, P_CHORD, P_DETUNE, P_ATK};
+    const uint32_t S = 1378u, N = chord ? S * 7u : S * 8u;
+    FILE *f = fopen(path, "wb");
+    track_t *t = &trk[0];
+    uint32_t b, i;
+    if (!f)
+        return 1;
+    host_tracks_init();
+    host_preset(t, e, pi);
+    for (i = 0; i < sizeof OFF; i++)
+        t->p[OFF[i]] = 0;
+    if (e == 14u)                                        /* J-106: its chorus */
+        t->p[P_E7] = 0;
+    if (e == 13u || e == 28u)                            /* J-PRO, J-OBX: one oscillator */
+        t->p[P_E3] = 0;
+    if (e == 12u)                                        /* J-MINI: the same */
+        t->p[P_E3] = t->p[P_E4] = 0;
+    if (e == 28u)                                        /* J-OBX: its own DRIFT, its filter's envelope */
+        t->p[P_X0 + 7u] = 0, t->p[P_E2] = 0;
+    t->p[P_LEVEL] = (int16_t)(t->p[P_LEVEL] - 12);   /* (the chord under the limiter) */
+    t->p[P_SUS] = 127, t->p[P_REL] = 30, t->p[P_VOICE] = V_POLY, t->p[P_ALLOC] = 0, t->p[P_VINT] = (int16_t)vint;
+    wav_hdr(f, N * CTL);
+    for (b = 0; b < N; b++) {
+        int32_t o[2 * CTL];
+        for (i = 0; i < (chord ? 4u : 3u); i++) {
+            uint32_t at = 10u + (chord ? 0u : i * S * 26u / 10u), to = at + (chord ? S * 6u : S * 24u / 10u);
+            if (b == at)
+                trk_note_on(t, chord ? CH[i] : 57u, 96);
+            if (b == to)
+                trk_note_off(t, chord ? CH[i] : 57u);
+        }
+        mix_block(o, CTL);
+        for (i = 0; i < 2u * CTL; i++)
+            put16(f, o[i]);
+    }
+    return fclose(f) != 0;
+}
+
+#ifndef VINT_NO_MAIN
 int main(int argc, char **argv)
 {
     uint32_t e, pi, n = 0;
     if (argc >= 6 && !strcmp(argv[1], "wav"))
         return wav((uint32_t)atoi(argv[2]), (uint32_t)atoi(argv[3]), atoi(argv[4]), argv[5], argc > 6);
+    if (argc >= 6 && !strcmp(argv[1], "hold"))           /* hold ENGINE PRESET VINT FILE [CHORD] */
+        return hold((uint32_t)atoi(argv[2]), (uint32_t)atoi(argv[3]), atoi(argv[4]), argv[5], argc > 6);
     numbers();
     stored();
     for (e = 0; e < NENGINES; e++) {
@@ -187,3 +234,4 @@ int main(int argc, char **argv)
     printf("VINTAGE: %u sounds: %s\n", n, fails ? "FAIL" : "PASS");
     return fails != 0;
 }
+#endif
