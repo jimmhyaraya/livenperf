@@ -365,9 +365,14 @@ static void smk__key_event(uint32_t k, uint32_t vel)     /* vel 0 = release */
         fm1_in.keys &= ~((uint64_t)1u << k);
 }
 
+/* (LIVEnPERF) nothing to look at: the rows as they were for two frames (the knobs' decoder waits for the second), no key or
+ * button counting towards a release or a press, the buttons held over MIDI the same. 37 keys, 18 buttons and 8 knobs were
+ * looked at every 1.6 ms, held or not */
+static uint8_t smk_still, smk_kpend, smk_bpend;   /* frames without a change (to 2); a key / a button counting */
 static void smk__keys(uint32_t now)
 {
     uint32_t k;
+    smk_kpend = 0;
     for (k = 0; k < FM1_NKEY; k++) {
         uint32_t s = smk__closed(SMK_KEYC[k][0]) | smk__closed(SMK_KEYC[k][1]) << 1, st = fm1_in.ks_stab[k];
         if (s == 2u)                                      /* contact 2 without 1: treat as 1 then 2 */
@@ -377,8 +382,10 @@ static void smk__keys(uint32_t now)
             continue;
         }
         if (s == 0u) {                                    /* contact 1 open: a release after a few frames */
-            if (++fm1_in.ks_rel[k] < SMK_KEY_REL)
+            if (++fm1_in.ks_rel[k] < SMK_KEY_REL) {
+                smk_kpend = 1;
                 continue;
+            }
             fm1_in.ks_rel[k] = 0;
             fm1_in.ks_stab[k] = 0;
             if (st == 3u)
@@ -402,6 +409,7 @@ static void smk__keys(uint32_t now)
 static void smk__buttons(void)
 {
     uint32_t i;
+    smk_bpend = 0;
     for (i = 0; i < FM1_NBTN; i++) {
         uint32_t closed = smk__closed(SMK_BTNC[i]), bit = 1u << i, on = (fm1_in.buttons & bit) != 0u;
         volatile uint8_t *c = &fm1_in.cnt[i];
@@ -411,8 +419,10 @@ static void smk__buttons(void)
             *c = 0;
             continue;
         }
-        if (++*c < (on ? SMK_DEB_RELEASE : SMK_DEB_PRESS))
+        if (++*c < (on ? SMK_DEB_RELEASE : SMK_DEB_PRESS)) {
+            smk_bpend = 1;
             continue;
+        }
         *c = 0;
         fm1_in.buttons ^= bit;
         if (!on)
@@ -475,10 +485,16 @@ static void smk__leds(void)                        /* the next frame shows the o
 
 static void fm1__frame(void)
 {
-    uint32_t now = fm1_ticks();
-    smk__keys(now);
-    smk__buttons();
-    smk__encoders();
+    static uint32_t rmt;
+    uint32_t now = fm1_ticks(), rb = fm1_remote_btn, still = smk_still >= 2u;
+    if (!still || smk_kpend)
+        smk__keys(now);
+    if (!still || smk_bpend || rb != rmt)
+        smk__buttons();
+    if (!still)
+        smk__encoders();
+    rmt = rb;
+    smk_still = (uint8_t)(still ? 2u : smk_still + 1u);
     smk__leds();
 #if defined(LNP_TEST) && LNP_TEST
     {   /* (LIVEnPERF: the keys TEST holds, as pressed keys) */
@@ -741,7 +757,11 @@ static void fm1_input_tick(void)
         SMK_ADC_CON = 0;
         smk_adc_slot = 0xFF;
     }
-    fm1_in.raw[col] = (uint8_t)smk__rows();
+    {
+        uint32_t r = smk__rows();
+        if (fm1_in.raw[col] != r)
+            fm1_in.raw[col] = (uint8_t)r, smk_still = 0;
+    }
     if (col == 0u)                                           /* a new frame: its LED group */
         smk__common(smk_grp);
     smk__latch();                                            /* the word shifted last tick */

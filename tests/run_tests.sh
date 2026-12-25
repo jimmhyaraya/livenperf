@@ -339,6 +339,8 @@ $CC -o "$OUT/midi_uart_test" tests/midi_uart_test.c
 run "TRS MIDI parser" "$OUT/midi_uart_test"
 $CC -w -Ifirmware/hal -o "$OUT/lnp_scan_test" tests/lnp_scan_test.c
 run "the FM-1's key scan on a model of its panel: columns, lights, keys, knobs, what a tick costs" "$OUT/lnp_scan_test"
+$CC -w -Ifirmware/hal -o "$OUT/lnp_smkscan_test" tests/lnp_smkscan_test.c
+run "the SMK-37's keys, buttons, knobs and LEDs: only what changed, the same as looking at everything" "$OUT/lnp_smkscan_test"
 $CC -Ifirmware/hal -o "$OUT/encoder_test" tests/encoder_test.c
 run "knobs: one click = one step (slow, fast, pauses, bounce)" "$OUT/encoder_test"
 HALF=$(sed -n 's/^#define HALF_FRAMES \([0-9]*\).*/\1/p' firmware/src/core.h)
