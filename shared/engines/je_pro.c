@@ -217,7 +217,7 @@ static inline int32_t pro_shape063(const track_t *t, const vmod_t *m)
 {
     return t->p[PRO_PW] ? clamp(m->shape + (t->p[PRO_PW] << 8), 1 << 8, 127 << 8) : m->shape;
 }
-static void pro_render_063(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+static __attribute__((noinline)) void pro_render_063(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     const int16_t *p = t->p;
     uint32_t wa = (uint32_t)p[PRO_WAVA] & 3u, wb = (uint32_t)p[PRO_WAVB] & 3u, rt = (uint32_t)p[PRO_ROUT] % 6u, i;
@@ -777,7 +777,7 @@ static JE_HOT void pro_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, 
 {
 #if JE_OLD_LAW
     if (!t->p[PRO_LAW]) {
-        pro_render_063(t, v, out, n, m);
+        JE_FAR(pro_render_063)(t, v, out, n, m);
         return;
     }
 #endif
