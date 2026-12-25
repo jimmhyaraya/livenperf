@@ -142,6 +142,15 @@ export class YeiDevice {
         (kind <= 1 && (rec.length === end + 17 || rec.length === end + 18))) return rec.slice();
     throw new Error("a record of another size (another firmware's P_COUNT?)");
   }
+  /** a record of a version before VINTAGE (111 values) as this one's (112): VINTAGE, just before the engine's eight,
+   *  at 0 (a value goes as 8192 + v, low 7 bits first). Any other pair of sizes: null */
+  upRec(rec, P) {
+    if (P !== 111 || this.P !== 112) return null;
+    let k = 1;
+    while (k < rec.length && rec[k] !== 0) k++;
+    const at = k + 1 + 2 * (P - 8);
+    return [...rec.slice(0, at), 0, 0x40, ...rec.slice(at)];
+  }
   /** YEI_PUT (87) of a YEI_GET record -> rc */
   async put(p, rec) {
     const r = await this.link.request(CMD.PUT, [...b14(p), ...this.toPut(rec)], 3000);
