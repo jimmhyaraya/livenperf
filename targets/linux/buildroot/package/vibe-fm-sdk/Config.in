@@ -1,5 +1,0 @@
-config BR2_PACKAGE_VIBE_FM_SDK
-	bool "vibe-fm-sdk"
-	help
-	  The VIBE FM SDK's sources (Apache-2.0), pinned as in .github/workflows/vibe.yml. Only lnp-host's build reads
-	  them; nothing is installed. https://github.com/Vibe-FM-SDK/vibe-fm-sdk
