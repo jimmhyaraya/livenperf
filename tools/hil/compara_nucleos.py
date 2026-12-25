@@ -4,10 +4,13 @@
 
   compara_nucleos.py --buenas A1 A2 A3 --nuevas B1 B2        nombres sin extension: usa el .wav y el .json de cada una
       --tabla SALIDA.csv     ademas, todo en una tabla
+  compara_nucleos.py --quietos B1 B2                         sin comparar: cada vez que el audio se queda quieto con sonido
+                             alrededor (la reserva USB se vacio), para ponerlo al lado de la cuenta de late
 
   CLIC           un salto de una muestra que en ninguna de las buenas esta a esa hora
   HUECO          el sonido se apaga o se queda quieto entre 1 y 60 ms, y vuelve
-  AUDIO PERDIDO  la grabacion nueva queda corrida: faltan (o sobran) milisegundos
+  AUDIO PERDIDO  la grabacion nueva queda corrida: faltan (o sobran) 9 ms o mas. Menos que eso no se distingue
+                 de los 5,8 ms con que el teclado lee el MIDI; el corte mismo sale como CLIC
   NIVEL          mas de 3 dB (6 en una sola banda) de diferencia por 0,3 s o mas, ya descontado un cambio de MASTER
   NOTA FALTA / NOTA CORTADA   los armonicos propios de esa nota caen 10 dB o mas, entera o desde esa hora
   nota de mas    al reves: suena en la nueva y no en las buenas. No es falla: puede ser la polifonia que se gano
@@ -24,6 +27,8 @@ import wave
 import numpy as np
 
 SUELO = 10 ** (-50 / 20)                                   # bajo esto no se busca nada: es silencio
+SALTO = 9.0                                                # ms. El teclado lee el MIDI una vez por medio bufer (5,8 ms): dos tomas
+#                                                            buenas se corren eso, a un lado y al otro, segun como caiga cada nota
 BANDAS = [(60, 200), (200, 500), (500, 1200), (1200, 3000), (3000, 8000)]
 
 
@@ -145,7 +150,7 @@ class Par:
         paso6 = paso6 - np.median(paso6) if len(k6) else paso6    # (cuanto salta en 6 s, descontada la deriva)
         firme = [max(np.ptp(np.sort(o[k:k + 6])[1:-1]), np.ptp(np.sort(o[k - 6:k])[1:-1])) <= 2.5 for k in k6]
         paso6 = np.where(firme, paso6, 0) if len(k6) else paso6   # (sin ataques claros la hora baila: no se cree)
-        while len(paso6) and np.abs(paso6).max() >= 3.5:
+        while len(paso6) and np.abs(paso6).max() >= SALTO:
             z = int(np.argmax(np.abs(paso6)))
             self.saltos.append((self.t[k6[z]] / 1000, float(paso6[z])))
             paso6[max(0, z - 8):z + 9] = 0
@@ -374,12 +379,36 @@ def cuenta(ev):
     return "  ".join("%s %d" % (k.lower(), sum(e[1] == k for e in ev)) for k in ORDEN)
 
 
+def quietos(b):
+    """el audio USB repite el ultimo cuadro cuando el equipo no alcanzo a dar otro: tramos de 0,4 ms o mas, los dos canales iguales"""
+    r = []
+    for i, k in junta(b.quieto >= 0.0004 * b.fs, b.fs, 0.0015):
+        antes, desp = b.crudo[max(0, i - 40):i + 1].astype(int), b.crudo[k:k + 40].astype(int)
+        niv = float(b.nivel[i])
+        if niv > 10 ** (-45 / 20) and k - i < 0.06 * b.fs and np.ptp(antes, 0).max() > 8:
+            r.append((i / b.fs, (k - i + 1) / b.fs * 1000, db(niv), int(np.abs(np.diff(desp, axis=0)).max(initial=0))))
+    return r
+
+
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    a.add_argument("--buenas", nargs="+", required=True)
-    a.add_argument("--nuevas", nargs="+", required=True)
+    a.add_argument("--quietos", nargs="+")
+    a.add_argument("--buenas", nargs="+")
+    a.add_argument("--nuevas", nargs="+")
     a.add_argument("--tabla")
     o = a.parse_args()
+    if o.quietos:
+        for x in map(Toma, o.quietos):
+            x.atraso, v, c = atraso(x), quietos(x), x.j.get("contadores") or {}
+            print("%s: %d veces quieto, de ellas %d de 1 ms o mas. late %s, shed %s" % (
+                x.nombre, len(v), sum(q[1] >= 1 for q in v), c.get("late", c.get("audio_late", "?")), c.get("shed", c.get("voices_shed", "?"))))
+            for t, ms, n, _ in v[:60]:
+                g = (t - x.atraso) * 1000
+                print("  %d:%06.3f  %.2f ms, nivel %.0f dBFS  [%s]" % (t // 60, t % 60, ms, n, next(
+                    (z["nombre"] for z in x.j["tramos"] if z["ini"] - 100 <= g < z["fin"]), "entre tramos")))
+        return
+    if not o.buenas or not o.nuevas:
+        a.error("faltan --buenas y --nuevas, o --quietos")
     A, B = [Toma(x) for x in o.buenas], [Toma(x) for x in o.nuevas]
     guion = A[0].j["eventos"]
     for x in A + B:
