@@ -128,15 +128,22 @@ int main(void)
     uint32_t n = getenv("N") ? (uint32_t)atoi(getenv("N")) : 60u, s, bad = 0;
     int m;
     for (m = 0; m < 3; m++) {
-        uint32_t diff = 0, none = 0;
+        uint32_t diff = 0, none = 0, held = 0;
         double rv = 0, dl = 0, all = 0;
         for (s = 0; s < n; s++) {
             res_t a = scene_fork(s, m, 0), b = scene_fork(s, m, 1);
             if (!a.n || a.h != b.h)
                 diff++, printf("yei rest: %s, scene %u: not the same\n", M[m], s);
             rv += a.rv, dl += a.dl, all += a.n;
-            none += m != 1 && (!a.rv || !a.dl) && !a.snd;
+            if (m != 1 && (!a.rv || !a.dl)) {
+                if (a.snd)
+                    held++;
+                else
+                    none++;
+            }
         }
+        if (held > 2)                                   /* (a few long RELEASEs, not a voice that never ends) */
+            none += held;
         printf("yei rest: %-30s %u scenes, %u differ; at rest: reverb %.0f %%, delay %.0f %% of the blocks; %u never %s\n", M[m], n, diff,
                100 * rv / all, 100 * dl / all, none, diff || none ? "FAIL" : "ok");
         bad += diff + none;
