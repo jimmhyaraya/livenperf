@@ -17,6 +17,9 @@ USB-MIDI: nothing is saved, nothing is installed, the keyboard's memory is not w
            part, 0 none .. 8, auto its own share; auto+fx: its reverb and delay on the second core too; so many times as
            long. At the end it is left on auto)
 
+           --sends 100 (REV LEVEL and DLY LEVEL of every sound at this, by CC91 and CC94, nothing saved: with both at
+           work. Without it each sound has its own, and most have none: the effects rest, and cost nothing)
+
 A case: the sound is loaded, the counters are set to zero, the notes go down together (velocity 110), sound for --hold
 seconds and go up; then the counters are read. Per case the CSV has: the load the screen's MENU shows (cpu, %), the
 longest audio buffer as a share of the time it has (peak, %: 100 is the limit), the buffers that came late (late: each
@@ -126,10 +129,16 @@ class Unit:
             self.o.send(self.mido.Message("note_on" if on else "note_off", note=k, velocity=110 if on else 0))
 
 
+SENDS = None                                         # --sends: CC91 (REV) and CC94 (DLY) of every sound measured
+
+
 def case(u, w, synth, p, n, rep, hold, c1v=None):
     u.lost = 0
     if not u.load(p):
         return None
+    if SENDS is not None:                            # (the sound's own values again with the next load)
+        for cc in (91, 94):
+            u.o.send(u.mido.Message("control_change", control=cc, value=SENDS))
     time.sleep(0.8)                                  # (the sound's load, its voice, the screen; and past yei_last.c's
                                                      # record of it 0.4 s after, 2-3 ms with the interrupts off: a late
                                                      # buffer that is not the sound's)
@@ -153,8 +162,11 @@ def main():
     ap.add_argument("--hold", type=float, default=3.0)
     ap.add_argument("--reps", type=int, default=2)
     ap.add_argument("--c1v", type=c1v_list, default=None, metavar="0,auto,4")
+    ap.add_argument("--sends", type=int, choices=range(128), default=None, metavar="0..127")
     ap.add_argument("-o", "--out", default="yei-load.csv")
     a = ap.parse_args()
+    global SENDS
+    SENDS = a.sends
     if a.list:
         import mido
         print("in: ", mido.get_input_names())
