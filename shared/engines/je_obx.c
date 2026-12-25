@@ -118,7 +118,8 @@ typedef struct {
     uint32_t tick;                     /* blocks: the drift's clock */
     uint32_t vib;                      /* the MOD wheel's vibrato: its sine's phase */
     int32_t mwq;                       /* .. its depth now (1/256 semitone) */
-    int32_t nz;                        /* the noise */
+    int32_t nz;                        /* the noise: one generator a part, its voices draw from it one after the other */
+    int32_t nzv[NVOICE];               /* .. where each voice's draws start this block (OBX_SPLIT) */
     /* what the voices share this block (obx_block) */
     int32_t k[2];                      /* RES: the 2-pole's damping (Q14), the 4-pole's feedback (Q14) */
     int32_t pit[2], fin[2], pe2;       /* each oscillator's pitch over the voice's: 1/16 semitones, 1/4096ths; and 2's in
@@ -577,6 +578,22 @@ static __attribute__((noinline)) void obx_level(const int32_t *b, uint32_t n, co
             *out++ += obx_amped(*b++, a) * 2;
 }
 
+/* A host that renders a part's voices on both cores: OBX_SPLIT(t) is 1 while it does, and it calls obx_prep for each voice it
+ * is going to render, in the voices' order, on one core, before the first render: the voice's place in the part's noise,
+ * the same sequence to the last bit. OBX_LEFT(t) must then be the rendering core's own (it may look at obx_voice's out) */
+#ifndef OBX_SPLIT
+#define OBX_SPLIT(t) 0
+#endif
+static void obx_prep(track_t *t, voice_t *v, uint32_t n)
+{
+    obx_part_t *ps = obx_part(t);
+    ps->nzv[(uint32_t)(v - t->v) % NVOICE] = ps->nz;
+    for (; t->p[OBX_NOISE] > 0 && n; n--)
+        noise32(&ps->nz);
+    if (!ps->nz)
+        ps->nz = 0x2468ACE;
+}
+
 /* a block of a voice through the 2-pole filter or (pole4) the 4-pole. By passes over the block (oscillator 1, 2, the noise,
  * the filter, the level): few values alive in each, so a CPU of 16 registers keeps them in them */
 static __attribute__((noinline)) void obx_voice(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m, uint32_t pole4)
@@ -662,7 +679,7 @@ static __attribute__((noinline)) void obx_voice(track_t *t, voice_t *v, int32_t 
     if (!sync)
         ph1 += inc2 * n;
     if (gn) {
-        int32_t nst = ps->nz, nf = v->s[7];
+        int32_t nst = OBX_SPLIT(t) ? ps->nzv[vi] : ps->nz, nf = v->s[7];
         for (i = 0; i < n; i++) {
             int32_t w = (int32_t)(noise32(&nst) >> 17) - 16384;
             if (hw) {                                   /* pink within 1.5 dB, 80 Hz .. 7 kHz: a low-pass at 280 Hz and */
@@ -672,9 +689,10 @@ static __attribute__((noinline)) void obx_voice(track_t *t, voice_t *v, int32_t 
             b[i] += (w * (gn >> 1)) >> 14;
         }
         v->s[7] = nf;
-        ps->nz = nst;
+        if (!OBX_SPLIT(t))
+            ps->nz = nst;
     }
-    if (!ps->nz)
+    if (!OBX_SPLIT(t) && !ps->nz)
         ps->nz = 0x2468ACE;
     v->s[6] = b[n - 1u];
 
@@ -727,7 +745,8 @@ static void obx_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
         a.amp1 = 0;
         obx_voice(t, v, out, n, &a, was);
         *v = v0;
-        obx_part(t)->nz = nz;
+        if (!OBX_SPLIT(t))
+            obx_part(t)->nz = nz;
         a.amp0 = 0, a.amp1 = m->amp1;
         obx_voice(t, v, out, n, &a, pole4);
     } else {
