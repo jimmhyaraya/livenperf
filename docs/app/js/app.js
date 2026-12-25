@@ -2,27 +2,27 @@
 // LIVEnPERF Companion: the screens of package 4 PREPARE (SET, BACKUP, MORE). The phone complements, never conditions:
 // it reads the FM-1 on every connection, keeps the person's changes on the phone until SEND, backs the FM-1 up
 // automatically, and sends nothing on its own. In SHOW the firmware refuses every write (rc 6).
-import { STR } from "./i18n.js?v=ffc061ba";
-import { Connection } from "./conn.js?v=ffc061ba";
-import { webMidiBackend } from "./midi/webmidi.js?v=ffc061ba";
-import { nativeBackend } from "./midi/native.js?v=ffc061ba";
-import * as RC from "./rec.js?v=ffc061ba";
-import * as PT from "./pitch.js?v=ffc061ba";
-import * as HL from "./help.js?v=ffc061ba";
-import { readScreen } from "./state.js?v=ffc061ba";
-import { emuBackend } from "./midi/emu.js?v=ffc061ba";
-import { demoBackend } from "./midi/demo.js?v=ffc061ba";
-import { idbKv, memoryKv, keepStorage } from "./kv.js?v=ffc061ba";
-import { History, KEEP } from "./history.js?v=ffc061ba";
-import { saveWork, loadWork, readMerged, takeDevice, WORK_IDS } from "./work.js?v=ffc061ba";
-import { LiveState } from "./state.js?v=ffc061ba";
-import * as NT from "./notes.js?v=ffc061ba";
-import * as PF from "./perform.js?v=ffc061ba";
+import { STR } from "./i18n.js?v=92fd992b";
+import { Connection } from "./conn.js?v=92fd992b";
+import { webMidiBackend } from "./midi/webmidi.js?v=92fd992b";
+import { nativeBackend } from "./midi/native.js?v=92fd992b";
+import * as RC from "./rec.js?v=92fd992b";
+import * as PT from "./pitch.js?v=92fd992b";
+import * as HL from "./help.js?v=92fd992b";
+import { readScreen } from "./state.js?v=92fd992b";
+import { emuBackend } from "./midi/emu.js?v=92fd992b";
+import { demoBackend } from "./midi/demo.js?v=92fd992b";
+import { idbKv, memoryKv, keepStorage } from "./kv.js?v=92fd992b";
+import { History, KEEP } from "./history.js?v=92fd992b";
+import { saveWork, loadWork, readMerged, takeDevice, WORK_IDS } from "./work.js?v=92fd992b";
+import { LiveState } from "./state.js?v=92fd992b";
+import * as NT from "./notes.js?v=92fd992b";
+import * as PF from "./perform.js?v=92fd992b";
 import { Store } from "#core/store.js";
 import { restore } from "#core/backup.js";
 import { LNP, NOTE, SCALE, SIG, cleanName } from "#core/format.js";
 
-export const APP_VERSION = "0.5.0";
+export const APP_VERSION = "0.5.2";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-app-lang") || "en";      // (Jim: English by default, Spanish only when chosen)
 const T = (k, v) => { let s = STR[lang][k] ?? STR.en[k] ?? k; if (v) for (const [a, b] of Object.entries(v)) s = s.split(`{${a}}`).join(b); return s; };
@@ -71,7 +71,7 @@ function bannerErr(e) {
 }
 function progress(f) { const p = $("prog"); p.hidden = f == null; if (f != null) p.firstChild.style.width = Math.round(f * 100) + "%"; }
 const ago = (t) => { const s = (Date.now() - t) / 1000; return s < 60 ? T("justNow") : s < 3600 ? T("minAgo", { n: Math.floor(s / 60) }) : s < 86400 ? T("hAgo", { n: Math.floor(s / 3600) }) : T("dAgo", { n: Math.floor(s / 86400) }); };
-const objName = (id) => (id === LNP.OBJ_SETLIST ? T("setObj") : T("bank", { a: (id - LNP.OBJ_SONG0) * 3 + 1, b: (id - LNP.OBJ_SONG0) * 3 + 3 }));
+const objName = (id) => (id === LNP.OBJ_SETLIST ? T("setObj") : T("bank", { a: (id - LNP.OBJ_SONG0) * st.lay.perBank + 1, b: Math.min(LNP.SONGS, (id - LNP.OBJ_SONG0 + 1) * st.lay.perBank) }));
 const keyLabel = (s) => NOTE[s.root] + (s.scale === 2 ? "m" : s.scale === 1 ? "" : " " + SCALE[s.scale]);
 
 // ---------------------------------------------------------------- header ---
@@ -191,7 +191,7 @@ async function autoBackup(c = conn, manual = false) {
 function changed() { saveWork(kv, st).catch(console.error); render(); }
 const setSlots = () => st.setobj.set.slot.filter((k) => st.songs[k] && st.songs[k].used);
 function songChanged(k) {
-  const id = LNP.OBJ_SONG0 + Math.floor(k / 3), base = st.base.get(id), cur = st.objectBytes(id), i = k % 3, S = LNP.SONG_SIZE;
+  const { id, i, size: S } = st.songAt(k), base = st.base.get(id), cur = st.objectBytes(id);
   if (!base) return !!st.source;
   for (let j = i * S; j < (i + 1) * S; j++) if (cur[j] !== base[j]) return true;
   return false;
@@ -473,7 +473,7 @@ async function doRestore(s, sounds) {
 function viewMore() {
   const can = webMidiBackend().available() || nativeBackend().available();
   return [
-    h("h1", {}, T("title")), h("p", { class: "sub" }, T("version", { v: APP_VERSION + " · build ffc061ba" })),
+    h("h1", {}, T("title")), h("p", { class: "sub" }, T("version", { v: APP_VERSION + " · build 92fd992b" })),
     h("div", { class: "conn" },
       conn ? [backend && backend.kind === "emu" && !conn.ready ? h("button", { class: "primary", onclick: openEmu }, T("openEmu")) : null,
         h("button", { onclick: disconnect }, T("disconnect"))] : [
@@ -741,7 +741,7 @@ const NATIVE = !!nativeBackend().available();
 const WEB_BASE = "https://jimmhyaraya.github.io/livenperf/";
 const manualUrl = () => (NATIVE ? WEB_BASE : "../") + (lang === "es" ? "manual/es/" : "manual/");
 async function helpData() {
-  if (!hp.data) { try { hp.data = await (await fetch("help.json?v=ffc061ba")).json(); } catch { hp.data = { en: [], es: [] }; } }
+  if (!hp.data) { try { hp.data = await (await fetch("help.json?v=92fd992b")).json(); } catch { hp.data = { en: [], es: [] }; } }
   return hp.data;
 }
 function helpWhere() {

@@ -1,0 +1,107 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * LIVEnPERF OS on the Orange Pi Zero 2W: the mainline board file plus the 4" SPI display, its touch panel, a power
+ * button and a status LED on the 40-pin header. The pins are a PROPOSAL (targets/linux/buildroot/README.txt):
+ * check them against the panel's own pin list before wiring, and change them here if the box needs other ones.
+ *
+ *   display ST7796S (SPI1)  pin 23 PH6 SCK, 19 PH7 MOSI, 24 PH5 CS0, 18 PH4 DC, 16 PI14 RESET, 12 PI1 backlight
+ *   touch FT6336U (I2C1)    pin 5 PI7 SCL, 3 PI8 SDA, 11 PH2 INT, 13 PH3 RESET
+ *   power button            pin 37 PI16 to GND (internal pull-up)      status LED  pin 40 PI3 (+ 330 ohm to GND)
+ *   serial console          pin 8 PH0 TX, 10 PH1 RX, 6 GND (115200 8N1)
+ */
+#include "sun50i-h618-orangepi-zero2w.dts"
+#include <dt-bindings/input/input.h>
+#include <dt-bindings/interrupt-controller/irq.h>
+
+/ {
+	model = "OrangePi Zero 2W (LIVEnPERF OS)";
+
+	lnp_backlight: backlight {
+		compatible = "gpio-backlight";
+		gpios = <&pio 8 1 GPIO_ACTIVE_HIGH>;		/* PI1, pin 12 */
+		default-on;
+	};
+
+	gpio-keys {
+		compatible = "gpio-keys";
+		pinctrl-names = "default";
+		pinctrl-0 = <&lnp_power_key_pin>;
+
+		power {
+			label = "power";
+			linux,code = <KEY_POWER>;
+			gpios = <&pio 8 16 GPIO_ACTIVE_LOW>;	/* PI16, pin 37 */
+			debounce-interval = <20>;
+		};
+	};
+
+	leds-livenperf {
+		compatible = "gpio-leds";
+
+		status-led {
+			label = "livenperf:status";
+			gpios = <&pio 8 3 GPIO_ACTIVE_HIGH>;	/* PI3, pin 40 */
+			linux,default-trigger = "heartbeat";
+		};
+	};
+};
+
+&pio {
+	lnp_power_key_pin: lnp-power-key-pin {
+		pins = "PI16";
+		function = "gpio_in";
+		bias-pull-up;
+	};
+
+	lnp_i2c1_pi_pins: lnp-i2c1-pi-pins {
+		pins = "PI7", "PI8";
+		function = "i2c1";
+	};
+};
+
+&spi1 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&spi1_pins>, <&spi1_cs0_pin>;
+	status = "okay";
+
+	display@0 {
+		/* the controller's start-up commands: /lib/firmware/livenperf,st7796s-480x320.bin (post-build.sh) */
+		compatible = "livenperf,st7796s-480x320", "panel-mipi-dbi-spi";
+		reg = <0>;
+		spi-max-frequency = <32000000>;		/* 15 cm of cable: start here, raise it if the picture stays clean */
+		dc-gpios = <&pio 7 4 GPIO_ACTIVE_HIGH>;	/* PH4, pin 18 */
+		reset-gpios = <&pio 8 14 GPIO_ACTIVE_HIGH>;	/* PI14, pin 16 */
+		backlight = <&lnp_backlight>;
+		write-only;
+		width-mm = <84>;
+		height-mm = <56>;
+
+		panel-timing {
+			hactive = <480>;
+			vactive = <320>;
+			hback-porch = <0>;
+			vback-porch = <0>;
+			clock-frequency = <0>;
+			hfront-porch = <0>;
+			hsync-len = <0>;
+			vfront-porch = <0>;
+			vsync-len = <0>;
+		};
+	};
+};
+
+&i2c1 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&lnp_i2c1_pi_pins>;
+	status = "okay";
+
+	touchscreen@38 {
+		compatible = "focaltech,ft6236";
+		reg = <0x38>;
+		interrupt-parent = <&pio>;
+		interrupts = <7 2 IRQ_TYPE_EDGE_FALLING>;	/* PH2, pin 11 */
+		reset-gpios = <&pio 7 3 GPIO_ACTIVE_LOW>;	/* PH3, pin 13 */
+		touchscreen-size-x = <320>;
+		touchscreen-size-y = <480>;
+	};
+};
