@@ -282,6 +282,7 @@ def build_app(pad=0, fill=0, front=None):
 # the drums and the audio interrupt lie together around it and move with it; what grew between them still shows in
 # lnp_place.py. A build that does not fit with them is built without, and says so.
 PIN_WAY = 4096
+PIN_NEAR = 2                        # (an instruction's half: the same cache lines but for what straddles two)
 
 
 def pin_sym(syms, name):
@@ -344,8 +345,13 @@ def pin_app(built, j106=False):
     frozen, tried = False, {0}      # (fillings already built: one that did not bring it there is not asked again,
                                     #  DevOps 2026-12-25: the FM-1's -test went from one to the other seven times)
 
+    seen = []                       # (how far mix_block lies from its place, its bytes, its fillings) of each build
+
     def make():
-        return build_app(pads[-1], fill, (pads[0], pads[1]) if j106 else None)
+        b = build_app(pads[-1], fill, (pads[0], pads[1]) if j106 else None)
+        off = (pin_sym(b[1], "mix_block")[0] - refs[-1][1] + PIN_WAY // 2) % PIN_WAY - PIN_WAY // 2
+        seen.append((off, pads[-1], fill))
+        return b
     try:
         if j106:                    # the script that puts the J-106's renders first, before anything is counted
             built = make()
@@ -368,16 +374,38 @@ def pin_app(built, j106=False):
                 return built
             pads, fill = new, nf
             built = make()
+        # (DevOps 2026-12-25, the 2.6.3's FM-1 and Elite) the linker makes calls and jumps longer or shorter with the
+        # place: 2 bytes more moved it 4, and it went from one side of its place to the other. The bytes around the
+        # nearest build are tried, and with none there, that nearest one is taken up to PIN_NEAR bytes away
+        if not j106:
+            off, p0, fill = min(seen, key=lambda t: (abs(t[0]), t[2]))
+            done = {(p, f) for _, p, f in seen}
+            for d in (2, -2, 4, -4, 6, -6):
+                if off and p0 + d >= 0 and (p0 + d, fill) not in done:
+                    pads = [p0 + d]
+                    built = make()
+                    if not seen[-1][0]:
+                        off, p0 = 0, p0 + d
+                        break
+            else:
+                off, p0, fill = min(seen, key=lambda t: (abs(t[0]), t[2]))
+                if abs(off) <= PIN_NEAR:
+                    pads = [p0]
+                    built = make()
+            if abs(off) <= PIN_NEAR:
+                print(f"pin: mix_block {off:+d} bytes from {refs[-1][1]:#x} (whole ways apart), {p0} bytes before it, "
+                      f"{fill} filling instructions, {len(seen)} builds")
+                return built
     except SystemExit:
         if strict:
             raise SystemExit(f"pin: {pads} bytes and {fill} instructions do not build or do not fit: a release is not "
                              "built without them (LNP_PIN=0 to build one so)")
         print(f"pin: {pads} bytes and {fill} instructions do not build or do not fit: built without them")
-        return plain
+        return build_app()          # (again: felucca.elf is what the symbols and the sizes are read from)
     if strict:
-        raise SystemExit("pin: the code did not come to its place in seven builds")
-    print("pin: the code did not come to its place in seven builds: built without the bytes")
-    return plain
+        raise SystemExit(f"pin: the code did not come to its place: {seen}")
+    print("pin: the code did not come to its place: built without the bytes", seen)
+    return build_app()
 
 
 def check(img, syms, dis, rt):
