@@ -68,7 +68,7 @@
 #define JUNO_VCA106 jo_JUNO_VCA106
 #define JUNO_VCA60 jo_JUNO_VCA60
 #define jch_feed jo_jch_feed
-#define jch_pre jo_jch_pre
+#define jch_line jo_jch_line
 #define jenv_atk jo_jenv_atk
 #define jenv_dr jo_jenv_dr
 #define jlfo_pass jo_jlfo_pass
