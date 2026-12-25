@@ -324,6 +324,9 @@ run "the same under ASan + UBSan (no -fwrapv), a longer fuzz" env FUZZ=8000 ASAN
 # Yei Edition (tests/yei_nobeat_test.c): J-BEAT is gone: its numbers, favourites and project tracks say so, are kept and play nothing else
 $CC -O1 -w -pthread -DFELUCCA_JUNO=1 -DFELUCCA_CPU2=1 -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_nobeat_test" tests/yei_nobeat_test.c -lm
 run "Yei Edition: what was saved with J-BEAT: said, kept, silent" "$OUT/yei_nobeat_test"
+# (from LIVEnPERF) the rescue: OCT- held at power-on, or two boots that died: the update over USB, alone
+$CC -O1 -w -Ifirmware/src -Ifirmware/hal -o "$OUT/recovery_test" tests/recovery_test.c
+run "Yei Edition: the rescue at power-on, its fallback to UBOOT" "$OUT/recovery_test"
 # Yei Edition (tests/yei_reach_test.c): no mix of buttons, knobs, pads, sounds or MIDI opens a Felucca page or quick layer
 $CC -O1 -w -pthread -DFELUCCA_JUNO=1 -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_reach_test" tests/yei_reach_test.c -lm
 run "Yei Edition: no way into Felucca's pages, random input" "$OUT/yei_reach_test"

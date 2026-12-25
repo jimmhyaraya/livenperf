@@ -395,8 +395,7 @@ static void fm1_main(void)
         fm1_wdt_feed();
         usb_retry(fm1_ms);
         if (fm1_ms > 30000u && bootguard.pending) {     /* a crash or hang in the first 30 s counts */
-            bootguard.pending = 0;
-            bootguard.failed = 0;
+            bootguard_clear(&bootguard);
         }
 #if FELUCCA_CPU2
         uint32_t c1_why = *(volatile uint8_t *)&fm1_c1_gave_up;   /* (the ISR's) */
@@ -450,7 +449,7 @@ static void fm1_main(void)
                 draw_text_box(0, 110, 240, &AF_M, "UBOOT", T_THEME, 1);
                 usb_detach();
                 fm1_delay_ms(30);
-                bootguard.pending = 0;                  /* intentional reset: not a failed boot */
+                bootguard_clear(&bootguard);            /* intentional reset: not a failed boot */
                 fm1_enter_uboot();
             }
         }
@@ -478,7 +477,7 @@ static void fm1_main(void)
             fm1_delay_ms(20);
             usb_detach();
             fm1_delay_ms(30);
-            bootguard.pending = 0;
+            bootguard_clear(&bootguard);
             fm1_enter_uboot();
         }
 #if FELUCCA_CDC
@@ -525,7 +524,7 @@ static void fm1_main(void)
 
 void fm1_cstart(void)
 {
-    uint32_t *s, *d, p3, src, wdt;
+    uint32_t *s, *d, p3, src, wdt, boot_mode;
 #if FELUCCA_CPU2
     fm1_cpu1_halt();                           /* (after Jangada, X0X): a second core still running from before
                                                 * this reset (a watchdog, a fault, another firmware) would read the RAM
@@ -542,19 +541,11 @@ void fm1_cstart(void)
     src = fm1_boot.rst_src;
     wdt = fm1_boot.wdt_con;
     fm1_wdt_arm(0x0D);
-    if (bootguard.magic != BOOTGUARD_MAGIC) {
-        bootguard.magic = BOOTGUARD_MAGIC;
-        bootguard.failed = 0;
-        bootguard.pending = 0;
-    }
-    if (bootguard.pending)
-        bootguard.failed++;
-    bootguard.pending = 1;
-    if (bootguard.failed >= 2u) {
-        bootguard.failed = 0;
-        bootguard.pending = 0;
+    if ((p3 & 1u) && !(p3 & (4u | 0x40u)))
+        bootguard_clear(&bootguard);            /* a power-on (not a watchdog or soft reset): no failed boot to count */
+    boot_mode = bootguard_begin(&bootguard);
+    if (boot_mode == BOOT_ROM)
         fm1_enter_uboot();
-    }
     fm1_irq_init();
     for (d = _bss_start; d < _bss_end; d++)
         *d = 0;
@@ -575,6 +566,13 @@ void fm1_cstart(void)
     fm1_boot.p3_rst = (uint8_t)p3;
     fm1_boot.rst_src = src;
     fm1_boot.wdt_con = (uint8_t)wdt;
+#if FELUCCA_OTA
+    if (boot_mode == BOOT_RECOVERY || recovery_key())
+        recovery_main();                        /* never returns */
+#else
+    if (boot_mode == BOOT_RECOVERY)
+        fm1_enter_uboot();
+#endif
     fm1_main();
     for (;;)
         ;

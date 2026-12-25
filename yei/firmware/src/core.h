@@ -441,6 +441,7 @@ static inline uint32_t swing_step_len(const track_t *t, uint32_t base, uint32_t 
 static inline void snd_hold(const track_t *t) { snd_busy[(uint32_t)(t - trk) % NTRK]++; RING_PUBLISH(); }
 static inline void snd_free(const track_t *t) { RING_PUBLISH(); snd_busy[(uint32_t)(t - trk) % NTRK]--; }
 static volatile uint32_t fm1_ms;  /* milliseconds since boot (TIMER4-based, TIMER5 ISR in main.c) */
-/* boot-loop guard (main.c): two boots in a row that die in the first 30 s -> UBOOT */
-#define BOOTGUARD_MAGIC 0x42475244u
-struct { uint32_t magic, failed, pending; } bootguard __attribute__((section(".noinit")));
+/* boot-loop guard (main.c): two boots in a row that die in the first 30 s -> the rescue (recovery.c), and if that
+ * dies too, UBOOT */
+#include "bootguard.h"
+bootguard_t bootguard __attribute__((section(".noinit")));

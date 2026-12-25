@@ -4,7 +4,12 @@
  * OTA area, the progress screen, the commit (record into RAM, core reset). The host test
  * (ota_test.c) provides its own. */
 static uint32_t ota_now_ms(void) { return fm1_ms; }
-static void ota_idle(void) { fm1_wdt_feed(); }
+static void ota_idle(void)
+{
+    fm1_wdt_feed();
+    if (recovery_active)
+        recovery_poll();
+}
 static int ota_in_area(uint32_t off, uint32_t n) { return FL_IN(off, n, OTA_AREA, OTA_AREA + OTA_AREA_LEN); }
 static int ota_erase(uint32_t off)
 {
@@ -29,6 +34,8 @@ static void ota_show(uint32_t step, int32_t code)
     static const char *const STEP[] = {"", "PACKAGE", "CHECK HEAD", "LOADER", "CONFIRM", "RESTART"};
 #endif
     char b[24];
+    if (recovery_active && step && step != 5u)          /* (its USB is polled: no long drawing meanwhile) */
+        return;
     lcd_fill(0, 0, 240, 240, T_BG);
     draw_text_box(0, 92, 240, &AF_M, "UPDATE", T_TEXT, 1);
     if (step < 9u) {
@@ -52,7 +59,7 @@ static void ota_show(uint32_t step, int32_t code)
 }
 static void ota_commit(const uint8_t *parm)
 {
-    bootguard.pending = 0;                              /* intentional reset */
+    bootguard_clear(&bootguard);                        /* intentional reset */
     usb_detach();
     fm1_delay_ms(30);
     fm1_enter_update(parm);                             /* record into RAM, core reset (fm1_sys.h) */

@@ -139,6 +139,8 @@
 #include "yei_last.c"            /* Yei Edition: the preset playing, back at power-on */
 #endif
 #if FELUCCA_OTA
+static uint8_t recovery_active;  /* recovery.c: no timer, no audio, the main loop polls the USB */
+static void recovery_poll(void);
 #include "ota.c"
 #include "ota_hw.c"
 #include "editor.c"              /* web editor SysEx (needs the OTA SysEx plumbing) */
@@ -150,5 +152,8 @@
 #if JR106
 #include "yei_files.h"           /* Yei Edition: every firmware/src/yei_*.c (the panels, the store), listed by
                                   * tools/build.py (tools/gen_yei_files.py): a file added or deleted is all a merge needs */
+#endif
+#if FELUCCA_OTA
+#include "recovery.c"            /* OCT- held at power-on: the update alone, before everything else */
 #endif
 #include "main.c"
