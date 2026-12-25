@@ -1,0 +1,29 @@
+/* editor 2.0: value cells and flat graphics (no gradients, no glow); colour = --sc, set by a .sc-* class */
+.sc-osc{--sc:#6E9BE0}.sc-flt{--sc:#6CBE8C}.sc-env{--sc:#E3CF5C}.sc-lfo{--sc:#E0664A}.sc-fx{--sc:#B77FC4}.sc-arp{--sc:#6FC2C9}
+.sed .knobs{grid-template-columns:repeat(auto-fill,minmax(min(132px,100%),1fr));gap:8px}
+.vc{display:flex;flex-direction:column;justify-content:center;gap:4px;min-height:72px;padding:8px 12px;border-radius:10px;background:#0a0806;border:1px solid #33291d;cursor:ns-resize;user-select:none;touch-action:none;outline:none;text-transform:uppercase;transition:background-color 120ms ease-out,border-color 120ms ease-out}
+.vc:hover,.vc.on{background:#14110d;border-color:var(--sc,#ffb54a)}
+.vc:focus-visible{outline:2px solid var(--sc,#ffb54a);outline-offset:2px}
+.vclab{font:16px/1.1 LNP,system-ui,sans-serif;color:var(--sc,#ffb54a);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vcval{font:32px/1.1 LNPBIG,LNP,system-ui,sans-serif;color:#ffe2b0;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vcbar{position:relative;height:4px;border-radius:2px;background:#33291d;overflow:hidden}
+.vcbar i{position:absolute;top:0;bottom:0;background:var(--sc,#ffb54a);transition:left 120ms ease-out,width 120ms ease-out}
+@media (pointer:coarse){.vc{min-height:88px}}
+svg.vz .vbg{fill:#0a0806;stroke:#33291d;rx:10px}
+svg.vz .vg{stroke:#4a3e32;stroke-width:1;stroke-dasharray:1 4;stroke-linecap:round}
+svg.vz .vl{fill:none;stroke:var(--sc,#ffb54a);stroke-width:2;stroke-linejoin:round}
+svg.vz .vf{fill:var(--sc,#ffb54a);fill-opacity:.14;stroke:none}
+svg.vz .va,svg.vz .vb{fill:none;stroke:var(--sc,#ffb54a);stroke-width:2;stroke-dasharray:4 3;opacity:.7}
+svg.vz .vt{fill:#c9974a;font:10px LNP,system-ui,sans-serif}
+svg.vz .vt.dim{fill:#8a6a3a}
+svg.vz .vat,svg.vz .vbt{fill:var(--sc,#ffb54a)}
+svg.vz .vbar0{fill:#14110d}svg.vz .vbar0.beat{fill:#1c1813}
+svg.vz .vbar{fill:var(--sc,#ffb54a)}
+svg.vz .vdot{fill:var(--sc,#ffb54a);stroke:#0a0806;stroke-width:1.5;filter:none}
+svg.vz .vw{fill:none;stroke:#8a7a64;stroke-width:1.5}
+svg.vz .vfb{fill:none;stroke:var(--sc,#ffb54a);stroke-width:1.5}
+svg.vz .vcar{fill:var(--sc,#ffb54a);stroke:var(--sc,#ffb54a)}
+svg.vz .vmod{fill:#14110d;stroke:var(--sc,#ffb54a)}
+svg.vz .vt.vcart{fill:#0a0806}
+svg.vz .vl,svg.vz .vf{transition:opacity 120ms ease-out}
+@media (prefers-reduced-motion:reduce){.vc,.vcbar i,svg.vz .vl,svg.vz .vf{transition:none}}

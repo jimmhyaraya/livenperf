@@ -196,6 +196,18 @@ int main(void)
         lnp_bl_draw();
         lnp_bl_set(0);
         CHECK(!lnp_bl_on && lnp_bl_at(0, &r) <= 1u, "battery log: off, kept");
+        /* (0.9.2, Jim's Pro) the cable out after the start: config stays set, the bus suspended: on the battery */
+        lnp_bl_set(1);
+        usb.config = 1, usb.suspended = 1;
+        for (i = 0; i < 6u; i++) {
+            fm1_ms += 60000u;
+            frames(1);
+        }
+        m = lnp_bl_at(1, &r);
+        CHECK(lnp_bl_n >= 2u && !(r & 0x8000u), "battery log: USB unplugged (config kept): not charging (%x)", r);
+        usb.config = 0, usb.suspended = 0;
+        lnp_bl_draw();
+        lnp_bl_set(0);
     }
 #endif
     if (fails)

@@ -6,10 +6,12 @@
 export const norm = (s) => String(s || "").toUpperCase().replace(/\s*\(GLO \d+\/\d+\)/, "").replace(/\s+/g, " ").trim();
 
 // en: the English entries (titles and groups are matched there; the same number is the entry in any language)
+// (2.0) names STATE sub 3 gives that the 2.0 manual calls otherwise (firmware 2.0 lnp_sv_screen kept 1.x's): -> the annex's
+const ALIAS = { "DRUMS GRID": "GRID", "DRUMS KIT": "KIT", "DRUMS SOUND": "DRUM", "STAGE LAYER": "STAGE" };
 export function locate(en, { screen, stage, show, level }) {
   if (!en || !en.length) return null;
   if (screen) {
-    const t = norm(screen), e = en.find((x) => norm(x.title) === t) || en.find((x) => norm(x.title).startsWith(t + " ("));
+    const a = ALIAS[norm(screen)], t = norm(a && en.some((x) => norm(x.title) === a) ? a : screen), e = en.find((x) => norm(x.title) === t) || en.find((x) => norm(x.title).startsWith(t + " ("));
     if (e) return { n: e.n, exact: true };
   }
   if (stage) return { n: (en.find((x) => x.title === (show ? "SHOW STAGE" : "STAGE")) || en[0]).n, exact: !screen };

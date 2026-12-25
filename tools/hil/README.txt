@@ -40,6 +40,9 @@ RUN
   --model fm1|pro|elite: the unit in your hands (its label; an Elite with an older firmware reports a Pro). The report
   names it with the port and the flash part (STATS); a run on the wrong board stops (exit 2). install needs it.
   python3 tools/hil/hil.py --suite soak --minutes 240       a night in SHOW, STATS every 4 s
+  python3 tools/hil/hil.py --suite cpu                      1.1: CPU with 8 voices held, a preset of each engine
+                                                            (LADDER, PHASE, the drives); out/<run>/cpu_engines.json.
+                                                            Any build (no TEST); the selected track put back after
   python3 tools/hil/hil.py --suite install --model fm1 --packages NEW.fwsc OLD.fwsc
   python3 tools/hil/hil.py --target emu --fixture --suite full    the same on the emulator (a demo setlist)
   python3 tools/hil/selftest.py                             the runner itself, with a simulated FM-1

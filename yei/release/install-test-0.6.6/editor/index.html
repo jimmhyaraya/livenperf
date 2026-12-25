@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- Copyright (C) 2026 Jimmhy Araya (LIVEnPERF) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>LIVEnPERF Yei Edition · Preset Editor</title>
+<style>
+:root {
+  --bg: #15161a; --panel: #1f2127; --row: #24262d; --row2: #292b33; --line: #363944; --text: #e8e8ea; --dim: #9a9ca6;
+  --accent: #ff6e14; --ok: #3cdc3c; --warn: #ffc800; --bad: #ff4d4d;
+  --g106: #ff6e14; --gmono: #c98a4b; --gfive: #f2c94c; --gcombo: #d62828; --g80: #b03a5b; --gcz1: #00d2d2; --gb3: #ff8c1e; --gbeat: #ff2d8c; --gj8: #ff5050; --gdx7: #50ffb4; --gobx: #9696ff; --guser: #c8c8c8;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { padding: 14px 20px; border-bottom: 1px solid var(--line); display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+header h1 { margin: 0; font-size: 18px; letter-spacing: .02em; }
+header h1 b { color: var(--accent); }
+header .sub { color: var(--dim); font-size: 13px; }
+main { display: grid; grid-template-columns: 320px 1fr; gap: 16px; padding: 16px 20px; align-items: start; }
+@media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+section.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; margin-bottom: 16px; }
+section.card h2 { margin: 0 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--dim); }
+label.f { display: block; font-size: 12px; color: var(--dim); margin: 8px 0 3px; }
+select, input[type=search] { width: 100%; background: var(--row); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font: inherit; }
+button { background: var(--row2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; font: inherit; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--dim); }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #111; font-weight: 600; }
+button.danger { border-color: #7a2b2b; color: #ffb3b3; }
+.row-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+#status { margin-top: 10px; font-size: 13px; color: var(--dim); min-height: 1.4em; }
+#status.err { color: var(--bad); }
+#status.ok { color: var(--ok); }
+dl.info { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 10px 0 0; font-size: 13px; }
+dl.info dt { color: var(--dim); }
+dl.info dd { margin: 0; }
+progress { width: 100%; height: 10px; margin-top: 10px; accent-color: var(--accent); }
+#summary { font-size: 13px; margin-top: 8px; white-space: pre-line; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.chip { font-size: 11px; padding: 1px 7px; border-radius: 9px; border: 1px solid; white-space: nowrap; cursor: pointer; user-select: none; }
+.chip.off { opacity: .35; }
+.toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+.toolbar .grow { flex: 1; min-width: 160px; }
+#dirty { color: var(--warn); font-size: 13px; }
+#list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+#list li { display: grid; grid-template-columns: 18px 44px 78px 40px 1fr auto; gap: 10px; align-items: center; padding: 5px 10px;
+  background: var(--row); border-bottom: 1px solid var(--line); }
+#list li:nth-child(even) { background: var(--row2); }
+#list li.drag { opacity: .4; }
+#list li.over-before { box-shadow: inset 0 2px 0 var(--accent); }
+#list li.over-after { box-shadow: inset 0 -2px 0 var(--accent); }
+#list li.hidden { display: none; }
+.grip { cursor: grab; color: var(--dim); text-align: center; user-select: none; }
+.pos { color: var(--dim); font-variant-numeric: tabular-nums; text-align: right; font-size: 12px; }
+.lbl { font-weight: 700; font-variant-numeric: tabular-nums; }
+.syn { font-size: 11px; padding: 1px 6px; border-radius: 9px; border: 1px solid; text-align: center; }
+.nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nm .tag { font-size: 10px; font-weight: 700; background: var(--warn); color: #111; border-radius: 4px; padding: 0 5px; margin-left: 6px; vertical-align: 1px; }
+.nm .fac { color: var(--dim); font-size: 12px; margin-left: 6px; }
+.nm.empty { color: var(--dim); font-style: italic; }
+.acts { display: flex; gap: 4px; }
+.acts button { padding: 2px 7px; font-size: 12px; }
+dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; max-width: 420px; }
+dialog::backdrop { background: rgba(0,0,0,.55); }
+dialog p { margin-top: 0; }
+.hint { color: var(--dim); font-size: 12px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>LIVEnPERF <b>Yei Edition</b> · Preset Editor</h1>
+  <span class="sub">Order the presets of J-106, J-MINI, J-PRO, J-FISA, J-C80, J-CZ1, J-B3, J-BEAT, J-8, J-DX7 and J-OBX and your favourites (J-FAV), manage your edited sounds, back them up.</span>
+</header>
+<main>
+  <div>
+    <section class="card" id="connCard">
+      <h2>Device</h2>
+      <label class="f" for="inSel">MIDI input</label>
+      <select id="inSel"></select>
+      <label class="f" for="outSel">MIDI output</label>
+      <select id="outSel"></select>
+      <div class="row-btns">
+        <button id="connect" class="primary">Connect</button>
+        <button id="rescan">Refresh ports</button>
+      </div>
+      <div id="status">Not connected.</div>
+      <dl class="info" id="info" hidden>
+        <dt>Firmware</dt><dd id="iVer">-</dd>
+        <dt>Presets</dt><dd id="iPresets">-</dd>
+        <dt>Edited</dt><dd id="iEdited">-</dd>
+        <dt>Order</dt><dd id="iOrder">-</dd>
+      </dl>
+    </section>
+    <section class="card">
+      <h2>Edited presets</h2>
+      <div>Bring every edited preset back to its factory sound. The order stays.</div>
+      <div class="row-btns"><button id="resetAll" class="danger" disabled>Reset all edited presets…</button></div>
+    </section>
+    <section class="card">
+      <h2>Backup</h2>
+      <div>One file with all your edited presets and the preset order.</div>
+      <div class="row-btns">
+        <button id="backup" disabled>Save backup…</button>
+        <button id="restore" disabled>Restore from file…</button>
+        <input type="file" id="restoreFile" accept=".json,application/json" hidden>
+      </div>
+      <progress id="prog" value="0" max="1" hidden></progress>
+      <div id="summary"></div>
+    </section>
+  </div>
+  <div>
+    <section class="card">
+      <h2>Preset order</h2>
+      <div class="toolbar">
+        <input type="search" id="filter" class="grow" placeholder="Filter by name, synth or number (e.g. j-106 12, bass)">
+        <button id="writeOrder" class="primary" disabled>Write order</button>
+        <button id="revert" disabled>Revert</button>
+        <button id="resetOrder" disabled>Reset order</button>
+        <span id="dirty"></span>
+      </div>
+      <div class="legend" id="legend"></div>
+      <div class="hint">Drag a row (or use ↑ ↓ and “Top”) to move it; the numbers are each synth's own, as the keyboard shows them. &lt; / &gt; on the device walk this order within the synth being played. Changes are sent with “Write order”.</div>
+      <ol id="list" style="margin-top:10px"></ol>
+    </section>
+  </div>
+</main>
+<dialog id="dlg">
+  <p id="dlgText"></p>
+  <div class="row-btns" style="justify-content:flex-end">
+    <button id="dlgNo" value="cancel">Cancel</button>
+    <button id="dlgYes" class="primary" value="ok">OK</button>
+  </div>
+</dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>

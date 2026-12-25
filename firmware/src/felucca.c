@@ -64,6 +64,9 @@
 #ifndef FELUCCA_UAC                      /* (before usb.c: it defaults to 0) */
 #define FELUCCA_UAC 1            /* USB audio input: the master output, 16-bit stereo 44.1 kHz (usb.c, after Felucca 1.0) */
 #endif
+#if LNP_TEST && !BOARD_SMK37 && !defined(FELUCCA_UAC_48K)   /* (LIVEnPERF 1.0.1, Jim 2026-12-10: the FM-1's -test fits */
+#define FELUCCA_UAC_48K 0        /* again: its USB audio at 44.1 kHz only, as tools/hil records it; the release keeps 48) */
+#endif
 #ifndef FELUCCA_UAC_TONE
 #define FELUCCA_UAC_TONE 0       /* bench: the USB input sends test triangles instead of the music */
 #endif
@@ -92,6 +95,7 @@
 #include "smk_vel.h"             /* SMK-37: key and pad velocity (read by seq.c) */
 #include "smk_wheel.h"           /* SMK-37: the wheels (main.c smk_wheels, voice.c) */
 #endif
+#include "lnp_vel.h"             /* LIVEnPERF 1.1: GLO > VELO, the keys' and MIDI's velocity (read by seq.c) */
 #include "seq.c"
 #include "audio.c"
 #include "cpu1.c"           /* the second core: boot, self-test, state (ABOUT, console) */
@@ -112,6 +116,8 @@
 #error "FELUCCA_OTA needs FELUCCA_FLASH"
 #endif
 #if FELUCCA_FLASH
+#include "lnp_flash_leds.h"            /* LIVEnPERF 1.4.2: fl_leds_keep, the LEDs' scan during an erase (Auditor M2: fl_leds_ready) */
+#define FL_WAIT_IDLE() fl_leds_keep()
 #include "fm1_flash.h"
 static uint8_t flash_ok;                 /* JEDEC id matched at boot (persist_boot) */
 static int st_read(uint32_t off, void *dst, uint32_t n)   /* 256-byte IRQ-off windows: audio keeps up */
@@ -129,6 +135,22 @@ static int st_read(uint32_t off, void *dst, uint32_t n)   /* 256-byte IRQ-off wi
     }
     return 0;
 }
+/* LIVEnPERF 1.4.2 (Jim: every save clicked): an erase stops the audio ~50 ms (the code runs from the flash). An automatic
+ * write waits for the output's silence (project.c AUDIO_OUT_QUIET); any other, a SAVE by hand while a tail sounds: the
+ * output faded out first (audio.c audio_gate, one half: 5.8 ms), kept silent through the writes, and faded back in
+ * ~40 ms after the last one (AUDIO_DUCK_TICK, lnp_poll). A step of the output is a click; a fade is not */
+static uint32_t audio_duck_ms;
+static void audio_duck_out(void)
+{
+    uint32_t t0 = fm1_ticks();
+    audio_duck_ms = fm1_ms;
+    if (!audio_duck && audio_pk_last <= AUDIO_QUIET_Q15 && audio_pk <= AUDIO_QUIET_Q15)
+        return;                                 /* silent already (and at power-on: no halves yet) */
+    audio_duck = 1;
+    while (audio_ducked < 3u && fm1_ticks() - t0 < 30000u * FM1_TICKS_PER_US)   /* the ramp half played (two halves */
+        fm1_wdt_feed();                         /* later; an ISR not running: 30 ms at most) */
+}
+#define AUDIO_DUCK_TICK() do { if (audio_duck && fm1_ms - audio_duck_ms > 40u) audio_duck = 0; } while (0)
 static void audio_silence(void)                 /* IRQs off: the DMA would loop stale audio (buzz) */
 {
     uint32_t i;
@@ -140,20 +162,28 @@ static void audio_silence(void)                 /* IRQs off: the DMA would loop 
 #if BOARD_SMK37
 static void st_stock_touch(uint32_t off);        /* storage.c: the stock mapping's end marker, before USRFLASH */
 #endif
+static uint32_t lnp_er_n, lnp_er_max;           /* LIVEnPERF 1.4.3 (STATS): every erase, the longest (us) */
 static int fl_erase4k_quiet(uint32_t off, uint32_t *took)
 {
 #if BOARD_SMK37
     uint32_t f;
     int rc;
     st_stock_touch(off);                         /* (an erase in the stock USRFLASH: its marker goes first) */
+    audio_duck_out();                            /* (LIVEnPERF 1.4.2) */
     f = irq_save();
 #else
-    uint32_t f = irq_save();
+    uint32_t f;
     int rc;
+    audio_duck_out();                            /* (LIVEnPERF 1.4.2: faded out, unless silent) */
+    f = irq_save();
 #endif
     audio_silence();
     rc = FL_FAR(fl_erase4k_ram)(off, took);
     irq_restore(f);
+    lnp_er_n++;                                  /* (LIVEnPERF 1.4.3: the clock stood still meanwhile; STATS sees it) */
+    if (*took > lnp_er_max)
+        lnp_er_max = *took;
+    audio_duck_ms = fm1_ms;                      /* (LIVEnPERF 1.4.2: the duck from the erase's end) */
     return rc;
 }
 /* LIVEnPERF (Auditor F3): an erase or a program that ended late (FL_ERR_LATE_READY, hal/fm1_flash_wait.h: the part did
@@ -178,6 +208,7 @@ static int st_prog(uint32_t off, const void *src, uint32_t n)
     if (!FL_STORE_OK(off, n))
         return -8;
     rc = fl_write(off, src, n);
+    audio_duck_ms = fm1_ms;                      /* (LIVEnPERF 1.4.2: a duck lasts to the last write) */
     return rc == FL_ERR_LATE_READY ? 0 : rc;
 }
 #define ST_XIP_PTR(off) fm1_xip_ptr(off)   /* sloop-lab: storage.c st_xip, an object read where it is (fm1_xip.h) */

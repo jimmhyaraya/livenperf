@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only OR MIT
 // LIVEnPERF Companion: the demo, a simulated FM-1 in the page (the web editor's js/mock.js, with its checks).
 // unplug() / plug() let the tests (and anyone curious) pull the virtual cable.
-import { makePort } from "./port.js?v=ffc061ba";
+import { makePort } from "./port.js?v=45b0bbb3";
 import { makeMockDevice } from "#core/mock.js";
-import { decodeSetobj, decodeBank, LNP } from "#core/format.js";
-import { encodeState } from "../state.js?v=ffc061ba";
+import { decodeSetobj, decodeBank, LNP, songLayOf } from "#core/format.js";
+import { encodeState } from "../state.js?v=45b0bbb3";
 
 export function demoBackend(opts = {}) {
   const dev = opts.device || makeMockDevice({ latency: opts.latency ?? 3, ...(opts.mock || {}) });
@@ -15,13 +15,19 @@ export function demoBackend(opts = {}) {
   // a small FM-1 transport for the demo (STATE.txt v1): the set in order, parts every 4 bars, QUANT 1 bar
   const sim = {
     watched: false, screen: null, timer: null, pos: 0, part: 0, next: null, barsLeft: null, six: 0, bar: 0, cue: null,
+    sound: 0, nSounds: 9, drumsMuted: false, ringing: [],                // (2.0, opts.v2)
     set() { const so = decodeSetobj(dev.objs.get(LNP.OBJ_SETLIST)); return { so, slots: so.set.slot }; },
-    song(slot) { return slot == null ? null : decodeBank(dev.objs.get(LNP.OBJ_SONG0 + Math.floor(slot / 3)), Math.floor(slot / 3))[slot % 3]; },
+    song(slot) {                                         // (the unit's own song layout: 3, 4 or 14 a bank)
+      if (slot == null) return null;
+      const L = songLayOf(dev.objs), b = Math.floor(slot / L.perBank);
+      return decodeBank(dev.objs.get(LNP.OBJ_SONG0 + b), b, L)[slot % L.perBank];
+    },
     parts(so, slot) { const n = so.scn[slot].filter((p) => p.used).length; return Math.max(1, n); },
     state() {
       const { slots } = sim.set(), slot = slots[sim.pos] ?? null, sg = sim.song(slot);
       return { playing: dev.playing, show: !!dev.show, setPos: slot == null ? null : sim.pos, setN: slots.length, song: slot, part: sim.part,
-        next: sim.next, barsLeft: sim.barsLeft, bar: sim.bar, six: sim.six, bpm: sg ? sg.bpm : 120, cue: sim.cue };
+        next: sim.next, barsLeft: sim.barsLeft, bar: sim.bar, six: sim.six, bpm: sg ? sg.bpm : 120, cue: sim.cue,
+        ...(opts.v2 ? { sound: sim.sound, nSounds: sim.nSounds, drumsMuted: sim.drumsMuted, ringing: sim.ringing, layer: null } : {}) };
     },
     push() { if (sim.watched && plugged && port && !silent) port._rx(Uint8Array.from([0xF0, 0x7D, 0x46, 0x4C, 100, ...encodeState(sim.state()), 0xF7])); },
     cmd(sub) {
@@ -55,6 +61,9 @@ export function demoBackend(opts = {}) {
       if (sim.cue != null) { sim.pos = sim.cue; sim.cue = null; sim.part = 0; } sim.push(); },   // (QA D1: a new song starts at part 1)
     nextSong() { const n = sim.set().slots.length; if (dev.playing) sim.cue = Math.min(n - 1, sim.pos + 1); else { sim.pos = Math.min(n - 1, sim.pos + 1); sim.part = 0; } sim.push(); },
     toggleShow() { dev.show = !dev.show; sim.push(); },
+    soundStep(d) { sim.sound = (sim.sound + d + sim.nSounds) % sim.nSounds; sim.push(); },   // (the demo wraps; the unit stops at the ends)
+    drums() { sim.drumsMuted = !sim.drumsMuted; sim.push(); },
+    stopRing() { sim.ringing = []; sim.push(); },
   };
   return {
     kind: "demo", device: dev, sim,
