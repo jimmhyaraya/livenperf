@@ -43,7 +43,7 @@ static int lnp_sv_cmd(const uint8_t *a, uint32_t na);
 /* (LIVEnPERF 1.4, Web Developer 2026-12-13: the editor's Hear in one message, not ~13 TRACK_PARAM one after another)
  * cmd 101 TRACK_PUT: track, engine, preset, P_COUNT x v14 -> track, rc. The whole sound on the track, in RAM, as
  * TRACK_DUMP reads it (each value clamped for that engine), every parameter, the mix too; SHOW and playing as
- * TRACK_PARAM (no flash). (2.6) Then, optional: the engine's own values, NPX x v14 (without them: its preset's); or, in
+ * TRACK_PARAM (no flash). (2.6) Then, optional: the engine's own values, NPX x v14, then VINTAGE's (without them: its preset's); or, in
  * their place, one byte 1: a USER sound stored before 2.6 (its record's values), converted as the unit does. rc 1: the drum track, an engine there is not, a short frame */
 #define LNP_ED_TRACK_PUT 101u
 static void ed_known(uint32_t k, uint32_t id);           /* (editor.c, after this file) */
@@ -70,8 +70,8 @@ UI_SMALL static int lnp_track_put(const uint8_t *a, uint32_t na)
         v[i] = (int16_t)clamp((int32_t)(a[3u + 2u * i] | a[4u + 2u * i] << 7) - 8192 - (i == P_E0 ? reg : 0), d->min, d->max);
     }
     preset_x(v, e, ps < ENGINES[e]->npresets ? ps : 0u);
-    if (na >= 3u + 2u * P_NALL) {
-        for (; i < P_NALL; i++) {
+    if (na >= 3u + 2u * P_VINT) {                        /* (without VINTAGE, an editor of before it: 0) */
+        for (; i < (na >= 3u + 2u * P_NALL ? P_NALL : P_VINT); i++) {
             const param_desc_t *d = up_desc(e, i);
             v[i] = (int16_t)clamp((int32_t)(a[3u + 2u * i] | a[4u + 2u * i] << 7) - 8192, d->min, d->max);
         }

@@ -466,6 +466,7 @@ static const page_t PAGES[] = {
 #endif
     {"VOICE", FAM_EDIT, SC_TRACK, GR_NONE, {P_VOICE, P_GLIDE, P_GLMODE, P_PRIO}},
     {"VOICE 2", FAM_EDIT, SC_TRACK, GR_NONE, {P_ALLOC, P_DETUNE, P_PAN, P_MUTE}},
+    {"VINTAGE", FAM_EDIT, SC_TRACK, GR_NONE, {P_VINT, 0xFF, 0xFF, 0xFF}},   /* every engine's (page_shown, voice.c) */
 #if BOARD_SMK37
     {"PRESSURE", FAM_EDIT, SC_TRACK, GR_LAT, {0xFF, 0xFF, 0xFF, 0xFF}},   /* LIVEnPERF 0.6: AFTERTOUCH (lnp_smk.c) */
 #endif
@@ -588,7 +589,7 @@ static int page_shown(const page_t *pg)
     if (pg->scope == SC_TRACK && pg->id[0] >= P_X0 && pg->id[0] < P_NALL) {   /* (2.6: none of the page's four, no page) */
         const engine_t *e = ENGINES[TSEL->eng_req % NENGINES];
         uint32_t i, n = 0;
-        for (i = 0; i < 4u; i++)
+        for (i = 0; i < 4u && pg->id[i] != 0xFFu; i++)
             n |= eng_x(e, pg->id[0] - P_X0 + i)->label[0] != '-';
         return !is_drum(TSEL) && n;
     }
@@ -615,7 +616,7 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         uint32_t v = id;
         if (!is_drum(TSEL) && id == P_ED_FLT && e->fltv)
             v = e->fltv;
-        else if (!is_drum(TSEL) && id >= P_X0 && e->xshow)
+        else if (!is_drum(TSEL) && id >= P_X0 && id != P_VINT && e->xshow)
             v = e->xshow(TSEL, id);
         *valp = &TSEL->p[v];
     }
@@ -625,5 +626,5 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
 static const char *param_touch(track_t *t, uint32_t id)
 {
     const engine_t *e = ENGINES[t->eng_req % NENGINES];
-    return id >= P_X0 && id < P_NALL && e->touch && !is_drum(t) ? e->touch(t, id) : 0;
+    return id >= P_X0 && id < P_VINT && e->touch && !is_drum(t) ? e->touch(t, id) : 0;
 }
