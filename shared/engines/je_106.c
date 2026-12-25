@@ -239,26 +239,25 @@ static inline uint32_t juno_div24(uint32_t n, uint32_t d)
  * cutoff a fixed rounding swallowed small signals and the self-oscillation never started; with dither the mean is
  * exact */
 /* a x k / 2^24 (k Q24, below 1; |a| < 2^30) as the high word of one 32 x 32 multiply: kh = k << 8 when k < 1/2 (a as it is), else k << 7
- * (2 a): two, JSH: juno_vcf. The dither's bits below the product's (its low 8 are 0) carry nothing: d, 32 bits, needs no mask */
+ * (2 a): two, for juno_vcf. The dither's bits below the product's (its low 8 are 0) carry nothing: d, 32 bits, needs no mask */
 #define JHI(a, kh, two) ((int32_t)(((int64_t)((a) * (1 << (two))) * (kh)) >> 32))
 #define JSTAGE(x, st, y, d) do { (y) = (int32_t)(((int64_t)(((x) - (st)) * (1 << two)) * g1h + (int64_t)(uint32_t)(d)) >> 32) + (st); \
                                  (st) = (int32_t)(2u * (uint32_t)(y) - (uint32_t)(st)); } while (0)
 
-/* osc_saw, its band-limited edge asked for only there (one comparison, not two) */
-#define JSAW(ph, inc) ((ph) + (inc) > 2u * (inc) ? (int32_t)((ph) >> 16) - 32768 : juno_edge(ph, inc))
-/* (out of line: a few samples a cycle, and their divisions would push the loops out of the registers and the cache) */
+/* a saw's sample at its band-limited edge (within inc of it, ph + inc <= 2 inc; elsewhere it is ph >> 16). Out of line: a few samples a
+ * cycle, and their divisions would push the loops out of the registers and the cache */
 static __attribute__((noinline)) int32_t juno_edge(uint32_t ph, uint32_t inc) { return osc_saw(ph, inc); }
 static __attribute__((noinline)) int32_t juno_sub_edge(uint32_t ph, uint32_t inc)
 {
     return (juno_edge(ph, inc) - juno_edge(ph + 0x80000000u, inc)) >> 1;
 }
 
-/* where the samples from i on that no band-limited edge touches end (n at most): the edge is w of phase away, and from one inc before it
- * on they are its. One division a run, not a test a sample */
-static inline uint32_t juno_run(uint32_t w, uint32_t inc, uint32_t i, uint32_t n)
+/* how many of the next n samples no band-limited edge touches: the edge is w of phase away, and from one inc before it on they are its.
+ * One division a run, not a test a sample */
+static inline uint32_t juno_run(uint32_t w, uint32_t inc, uint32_t n)
 {
     uint32_t e = (w - 1u) / inc;
-    return e < n - i ? i + e : n;
+    return e < n ? e : n;
 }
 /* the pulse of two saws (+ 32768), +3.4 dB over the saw, as the 106; with SAW (sm, so) the first one too */
 #define JPLS(a, b) (((a) & sm) - so + (((((a) - (b)) >> 1) * 53084) >> 15))
@@ -426,43 +425,54 @@ static void juno_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
      * is not run: the DCO, SUB, NOISE, the filter, the HPF, the VCA */
     if (on_pls) {
         int32_t sm = on_saw ? -1 : 0, so = on_saw ? 32768 : 0;
-        for (i = 0; i < n;) {                              /* (osc_pulse, its first saw this one; both + 32768) */
-            uint32_t q = ph0 + pw, w = -ph0 < -q ? -ph0 : -q, e;
-            if (ph0 + inc <= 2u * inc || q + inc <= 2u * inc) {   /* (JSAW's test: a band-limited edge) */
+        int32_t *y = x, *end = x + n, *e;
+        while (y < end) {                                  /* (osc_pulse, its first saw this one; both + 32768) */
+            uint32_t q = ph0 + pw;
+            if (ph0 + inc <= 2u * inc || q + inc <= 2u * inc) {   /* (a band-limited edge) */
                 int32_t a = juno_edge(ph0, inc) + 32768, b = juno_edge(q, inc) + 32768;
-                x[i++] = JPLS(a, b);
+                *y++ = JPLS(a, b);
                 ph0 += inc;
                 continue;
             }
-            for (e = juno_run(w, inc, i, n); i < e; i++, ph0 += inc) {
+            for (e = y + juno_run(-ph0 < -q ? -ph0 : -q, inc, (uint32_t)(end - y)); y < e; ph0 += inc) {
                 int32_t a = (int32_t)(ph0 >> 16), b = (int32_t)((ph0 + pw) >> 16);
-                x[i] = JPLS(a, b);
+                *y++ = JPLS(a, b);
             }
         }
     } else if (on_saw) {
-        for (i = 0; i < n; i++, ph0 += inc)
-            x[i] = JSAW(ph0, inc);
+        int32_t *y = x, *end = x + n, *e;
+        while (y < end) {
+            if (ph0 + inc <= 2u * inc) {
+                *y++ = juno_edge(ph0, inc);
+                ph0 += inc;
+                continue;
+            }
+            for (e = y + juno_run(-ph0, inc, (uint32_t)(end - y)); y < e; ph0 += inc)
+                *y++ = (int32_t)(ph0 >> 16) - 32768;
+        }
     } else {
         for (i = 0; i < n; i++)
             x[i] = 0;
         ph0 += inc * n;
     }
-    if (sub)
-        for (i = 0; i < n;) {
+    if (sub) {
+        int32_t *y = x, *end = x + n, *e;
+        while (y < end) {
             int32_t lv = ph1 >> 31 ? 2 * sub : -2 * sub;
-            uint32_t e;
+            uint32_t k0;
             if (((ph1 + inc2) & 0x7FFFFFFFu) <= inc) {     /* an edge: every half cycle */
-                x[i++] += (juno_sub_edge(ph1, inc2) * sub) >> 13;
+                *y++ += (juno_sub_edge(ph1, inc2) * sub) >> 13;
                 ph1 += inc2;
                 continue;
             }
-            e = juno_run(0x80000000u - (ph1 & 0x7FFFFFFFu), inc2, i, n);
-            ph1 += inc2 * (e - i);
+            k0 = juno_run(0x80000000u - (ph1 & 0x7FFFFFFFu), inc2, (uint32_t)(end - y));
+            ph1 += inc2 * k0;
+            e = y + k0;
             do                                             /* (away from its edges: flat) */
-                x[i++] += lv;
-            while (i < e);
+                *y++ += lv;
+            while (y < e);
         }
-    else
+    } else
         ph1 += inc2 * n;
     if (nz) {
         int32_t r = f.nst;                                 /* (the filter's dither below: the same draws) */
@@ -499,7 +509,7 @@ static void juno_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
 }
 #undef JSTAGE
 #undef JHI
-#undef JSAW
+#undef JPLS
 
 /* VCA (JUNO_VCA: 0 ENV, 1 GATE): in GATE the level follows the key, the
  * VCF keeps the ADSR (as the 106) */
