@@ -60,8 +60,8 @@ UI_SMALL static uint32_t cur_btn(void)                      /* the button of the
 {
     if (!ui.home && cur_page()->scope == SC_SONG)
         return B_SAVE;
-    if (!ui.home && cur_page()->scope == SC_DRUM)
-        return B_SEQ;
+    if (!ui.home && (cur_page()->scope == SC_DRUM || cur_page()->graph == GR_LGRV))   /* (LIVEnPERF 2.6, Port: GROOVE, */
+        return B_SEQ;                                       /* as GRID, KIT and DRUM beside it) */
     return FAM_BTN[cur_fam()];
 }
 
@@ -280,8 +280,7 @@ UI_SMALL static void ui_leds(void)
     if (lights_lvl)                                /* menu LIGHTS: every button glows, the lit ones stay full */
         for (k = 0; k < NB; k++)
             led_put(bl, panel.btn[k], 1);
-    if (lnp_show)
-        lnp_show_leds(nl, dl);                     /* LIVEnPERF: Show lights only the stage buttons */
+    lnp_on_leds(nl, dl, bl);                       /* LIVEnPERF: Show lights only the stage buttons (1.0.1: the clock; 1.2.3 bl) */
 #if BOARD_SMK37
     (void)c;
     lnp_smk_leds(nl, dl, bl);                      /* (LIVEnPERF, lnp_smk.c: the buttons on / off, the pads) */
@@ -291,8 +290,13 @@ UI_SMALL static void ui_leds(void)
         fm1_led_dim[c] = dl[c];
         fm1_led_bg[c] = (uint8_t)(bl[c] & ~nl[c]);
     }
-    fm1_led_bg_ns = LIGHTS_NS[lights_lvl % LIGHTS_N];
+    fm1_led_bg_ns = LIGHTS_NS[lights_lvl % LIGHTS_N] ? LIGHTS_NS[lights_lvl % LIGHTS_N] : lnp_pled ? LIGHTS_NS[1] : 0u;   /* (LIVEnPERF
+                                                     * 1.2.3: PLAY's low level, LIGHTS OFF too; lnp_seq.c lnp_pled_blk) */
+#if LNP_PADS
+    lnp_pads_leds(nl, dl, bl);                     /* (LIVEnPERF 2.0: a port's pads, lnp_pads.c lnp_pads_rgb) */
 #endif
+#endif
+    LNP_T_LEDS();                                  /* (LIVEnPERF 2.2, the hardware tests' build: TEST's LEDs over it) */
 }
 
 /* ---------------------------------------------------------- input --- */
@@ -310,7 +314,7 @@ UI_SMALL static void ui_leds(void)
 UI_SMALL static int32_t accel(uint32_t role, int32_t s, int32_t range)
 {
     uint32_t now = fm1_ms & 0xFFFFFFu, st = ui.enc_t[role], up = s > 0, pi = st >> 25, a, i, m = 1;
-    if (knob_accel_off || range <= 16 || !s)
+    if (knob_accel_off || range <= 16 || !s || LNP_ENC_RAW(role))   /* (LIVEnPERF 2.0: a MIDI knob, one a step) */
         return s;
     a = (uint32_t)(s < 0 ? -s : s);
     i = ((now - st) & 0xFFFFFFu) / a;                   /* ms per detent of this read */
@@ -562,7 +566,13 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
             if (total)
                 preset_go((uint32_t)(((int32_t)cur + steps % (int32_t)total + (int32_t)total) % (int32_t)total));
         } else if (slot == 1u && !is_drum(TSEL)) {
-            select_engine((TSEL->eng_req + (steps > 0 ? 1u : NENGINES - 1u)) % NENGINES);
+        {
+            uint32_t e = TSEL->eng_req % NENGINES;
+            do                                           /* (LIVEnPERF 1.1: not a retired engine's place) */
+                e = (e + (steps > 0 ? 1u : NENGINES - 1u)) % NENGINES;
+            while (ENG_HIDDEN(e));
+            select_engine(e);
+        }
         } else if (slot == 3u && !is_drum(TSEL)) {          /* (2.7) KNOB 4: FAV, right adds the sound, left removes it */
             fav_toggle(steps > 0);
         }
@@ -571,7 +581,7 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
     if (pg->graph == GR_USER) {                           /* KNOB 1 slot; LOAD / ERASE / SAVE: GO buttons */
         static const char *const UP_GO[3] = {"LOAD", "ERASE", "SAVE"};
         if (slot == 0u) {
-            ui.uslot = (uint8_t)clamp((int32_t)ui.uslot + steps, 0, UP_SLOTS - 1);
+            ui.uslot = (uint16_t)clamp((int32_t)ui.uslot + steps, 0, UP_SLOTS - 1);
             ui.arm = 0;
             return;
         }
@@ -579,7 +589,7 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
             return;
         if (ui.arm != 0xE0u + slot) {                     /* one detent arms, a second one within ~1.5 s acts */
             ui.arm = (uint8_t)(0xE0u + slot);
-            ui.arm_t = 90;
+            ui.arm_t = UI_ARM_T;                    /* (LIVEnPERF 1.4.2: in ms, lnp_ui.h) */
             ui_say(LNP_AGAIN, UP_GO[slot - 1u]);
             return;
         }
@@ -592,7 +602,7 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
             return;
         if (ui.arm != 0xE8u) {                            /* one detent arms, a second one within ~1.5 s acts */
             ui.arm = 0xE8u;
-            ui.arm_t = 90;
+            ui.arm_t = UI_ARM_T;                    /* (LIVEnPERF 1.4.2: in ms, lnp_ui.h) */
             ui_say(LNP_AGAIN, "ERASE");
             return;
         }
@@ -600,9 +610,16 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
         project_erase((uint32_t)song.g[G_SLOT] - 1u);
         return;
     }
+    if (pg->scope == SC_TRACK && steps && id != 0xFFu) {   /* (2.6) */
+        const char *say = param_touch(TSEL, id);
+        if (say)
+            ui_message(say);
+    }
     d = page_desc(pg, slot, &vp);
     if (!d || !vp || d->max == d->min)
         return;
+    if (pg->scope != SC_GLOBAL)
+        id = (uint32_t)(vp - TSEL->p);                    /* (2.6: the value it turns, engine_t.fltv) */
     v = d->names == ESYNC_NAMES || d->names == N_IBITS || d->names == N_IRATE ? names_turn(d, *vp, steps)   /* (a name a detent) */
                                     : clamp(*vp + accel(EN_K1 + slot, steps, d->names ? 0 : d->max - d->min), d->min, d->max);
     *vp = (int16_t)v;
@@ -616,7 +633,7 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
         ui.arm != id) {                                   /* one detent arms, a second one within ~1.5 s acts */
         *vp = 0;
         ui.arm = (uint8_t)id;
-        ui.arm_t = 90;
+        ui.arm_t = UI_ARM_T;                    /* (LIVEnPERF 1.4.2: in ms, lnp_ui.h) */
         ui_say(LNP_AGAIN, d->label);
         return;
     }
@@ -642,7 +659,7 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
         break;
     case G_INITSND:
         *vp = 0;
-        set_engine(TSEL->eng_req);                              /* engine defaults + its first preset */
+        sound_init(TSEL);                                       /* (LIVEnPERF 1.1: the engine's INIT preset) */
         ui_message("SOUND INIT");
         ui.force = 1;
         break;
@@ -923,6 +940,9 @@ UI_SMALL static int layers_input(uint32_t note_edges, uint32_t *pressed, uint32_
             *pressed &= ~eat;
         }
     }
+    if (lnp_ly_skip)
+        for (lnp_ly_skip = 0, l = LY_FX; l < LY_COUNT; l++)
+            down[l] = (fm1_in.buttons & ly_bit[l]) != 0u, used[l] = 1, t0[l] = now;
     for (l = LY_FX; l < LY_COUNT; l++) {
         uint32_t d = (fm1_in.buttons & ly_bit[l]) != 0u;
         if (d && !down[l]) {
@@ -1164,12 +1184,13 @@ UI_SMALL static void remote_poll(void)
 UI_SMALL static void ui_input(void)
 {
     uint32_t pressed = fm1_input_edges(0), notes = fm1_input_note_edges(), now = fm1_ticks(), id, b, k;
-    uint32_t home = btn_hold(&ui.home_t0, B_HOME, now, 1);
+    uint32_t home = btn_hold(&ui.home_t0, B_HOME, now, LNP_SEQ_UI);   /* LIVEnPERF 2.3 (QA): no 0.7 s hold without
+                                                         * SLOOP's menu: let go before SHOW's 3 s, a tap (lnp_home_poll) */
     int32_t s;
     int layered;
     enc_hold = 0;                                       /* (panel.c: every knob readable again this pass) */
     if (pressed || notes)
-        ui_input_ms = fm1_ms;
+        ui_input_ms = fm1_ms, lnp_on_touch(pressed, notes);   /* (LIVEnPERF 2.0, QA NV-09: a question armed, no) */
     remote_poll();                                      /* (2.7) the buttons over MIDI */
     pc_poll();                                          /* MIDI Program Change: a sound (2.6, ui.c) */
     midi_chan_fix();                                    /* GLO > MIDI: no channel on two tracks (2.6, ui.c) */
@@ -1219,7 +1240,8 @@ UI_SMALL static void ui_input(void)
     pressed = lnp_on_rec_tap(pressed);                  /* LIVEnPERF: REC is the tap tempo (lnp_ui.c) */
 #endif
     if (layered || ui.hold_kind) {                      /* a layer / a hold: the rest waits */
-        if (!punch.hold && (s = panel_enc(EN_SELECT)) != 0) {   /* (the tempo always; not on the PUNCH page, FX held
+        if (!punch.hold && (s = panel_enc(EN_SELECT)) != 0 && LNP_SEQ_UI) {   /* (LIVEnPERF 1.2.3: dropped, Jim: K3
+                                                         * only pages) (the tempo always; not on the PUNCH page, FX held
                                                          * or locked: SELECT is its fade only, 2.8.1. Not read again
                                                          * here: a detent the scan ISR counts after the fade's read
                                                          * waits for the fade's next read, it is never the tempo) */
@@ -1347,7 +1369,9 @@ UI_SMALL static void ui_input(void)
         else if (total)
             preset_go((uint32_t)(((int32_t)cur + s % (int32_t)total + (int32_t)total) % (int32_t)total));
     }
-    if ((s = panel_enc(EN_ALGO)) != 0 && !FT_ON)     /* ALGORITHM: the selected track, on every page (not in a take) */
+    if ((s = panel_enc(EN_ALGO)) != 0 && !FT_ON && !lnp_on_algo(s))   /* ALGORITHM: the selected track, on every page (not
+                                                     * in a take). LIVEnPERF 2.0: the tempo on STAGE, the song's sounds
+                                                     * elsewhere (lnp_ui.c lnp_on_algo) */
         track_select((uint32_t)clamp((int32_t)song.sel + (s > 0 ? 1 : -1), 0, NTRK - 1));
     if (vis_shown() && !rec_wait && !FT_ON) {           /* the visualiser: SELECT its style; KNOB 1..4 (the TRACKS
                                                          * screen's, out of sight) do nothing */
@@ -1357,7 +1381,12 @@ UI_SMALL static void ui_input(void)
             panel_enc(EN_K1 + k);
     }
     if ((s = panel_enc(EN_SELECT)) != 0 && !LNP_SEQ_UI && !lnp_stage) {
-        page_walk(s);                                   /* (LIVEnPERF, Jim N1: the pages only; the tempo on STAGE) */
+        lnp_prst_wheel(s);                              /* (LIVEnPERF 2.5, Jim: a list's rows, GLO's pages; the pages by
+                                                         * the other one, lnp_stage.c lnp_lvl_wheel) */
+    } else if (s && !LNP_SEQ_UI && lnp_stage) {
+        lnp_sound_knob(s);                              /* (LIVEnPERF 2.0, Jim: on STAGE the song's sounds, one a
+                                                         * detent, each counted; the tempo on ALGORITHM, lnp_on_algo;
+                                                         * 2.0.1: the list shown while searching) */
     } else if (s && (!LNP_SEQ_UI || rec_wait || FT_ON || !page_walk(s))) {   /* SELECT: the pages of the
                                                      * family shown, else (and on the REC screen) the tempo */
         song.g[G_BPM] = (int16_t)clamp(song.g[G_BPM] + accel(EN_SELECT, s, 200), GP[G_BPM].min, GP[G_BPM].max);
@@ -1398,7 +1427,7 @@ UI_SMALL static void panel_setup(void)
     const panel_t old = panel;
     lcd_fill(0, 0, 240, 240, C_BLACK);
     draw_text_box(0, 10, 240, &FONT_S, "HARDWARE CALIBRATION", C_WHITE, 1);
-    draw_text_box(0, 30, 240, &FONT_S, "TEACH EACH BUTTON AND KNOB", C_GRAY, 1);
+    draw_text_box(0, 30, 240, &FONT_S, BOARD_SMK37 ? "BUTTONS, KNOBS, WHEELS" : "TEACH EACH BUTTON AND KNOB", C_GRAY, 1);   /* (LIVEnPERF 1.0) */
     while (fm1_in.buttons) {                             /* wait for OCT-/OCT+ release */
         fm1_wdt_feed();
         if (fm1_ms - t0 > SETUP_IDLE_MS)
@@ -1408,7 +1437,7 @@ UI_SMALL static void panel_setup(void)
     for (i = 0; i < NB; i++) {
         uint32_t p = 0, id;
         draw_text_box(0, 80, 240, &FONT_S, "PRESS", C_GRAY, 1);
-        draw_text_box(0, 100, 240, &FONT_L, B_NAME[i], C_WHITE, 1);
+        draw_text_box(0, 100, 240, &FONT_L, B_CAL[i], C_WHITE, 1);   /* (LIVEnPERF 0.9.3: the SMK-37's printed names) */
         t0 = fm1_ms;
         while (!(p & ~used)) {
             fm1_wdt_feed();
@@ -1448,6 +1477,9 @@ UI_SMALL static void panel_setup(void)
         fm1_enc_take(e);
     }
     panel.magic = PANEL_MAGIC;
+#if BOARD_SMK37
+    lnp_wheel_setup();                                  /* LIVEnPERF 1.0: then the wheels (lnp_smk.c, Snoop37's steps) */
+#endif
     lcd_fill(0, 0, 240, 240, C_BLACK);
     layers_init();
     ui.force = 1;
