@@ -220,6 +220,11 @@ int main(void)
         {ENGI_POLYMOD, 0, 0, "J-PRO and J-MINI on part 2", 1}};
     uint32_t i, k, brief = getenv("SHORT") != 0;
     char m[200];
+    if (!c1fx_on) {           /* (0.8.6 went out with the effects on this core: only the measuring
+                                                         * script had them on the other) */
+        printf("c1fx: the effects are not on the second core at power-on: FAIL\n");
+        return 1;
+    }
     for (i = 0; i < (brief ? 2u : 7u); i++) {
         scene_t s = {SND[i].e, SND[i].pi, brief ? 700u : 1500u, 1, OFF, OFF, 1, 0, 0, 0, SND[i].sp, SND[i].two}, d = s, n = s;
         rec_t *off, *dry, *on;

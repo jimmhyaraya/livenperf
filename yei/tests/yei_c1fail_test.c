@@ -248,6 +248,7 @@ int main(void)
     const char *only = getenv("ENG");
     int verbose = getenv("VERBOSE") != 0;
     uint32_t e, s, var, k, mode, fails = 0, cases = 0;
+    c1fx_on = 0;                                        /* (the voices alone: with the effects in the job, yei_c1fx_test.c) */
     R0 = mmap(0, sizeof *R0, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
     R1 = mmap(0, sizeof *R1, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
     for (e = 0; e < NENGINES; e++) {

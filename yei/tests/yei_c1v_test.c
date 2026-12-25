@@ -117,6 +117,8 @@ int main(void)
     uint32_t e, pi, i, n = 0, bad = 0, none = 0, tk;
     int list = getenv("LIST") != 0;
     const char *only = getenv("ENG");
+    c1fx_on = 0;                                        /* (the voices alone: the effects on the second core come a block
+                                                         * late, yei_c1fx_test.c) */
     for (e = 0; e < NENGINES; e++)
       for (pi = 0; eng_ok(e) && pi < ENGINES[e]->npresets && pi < 256u; pi++) {
         if (only && strcmp(only, ENGINES[e]->name))

@@ -1056,7 +1056,7 @@ static int32_t midi_bend_q8[NTRK], midi_bend_target[NTRK];
 #endif
 /* the reverb and the delay on the second core (fx.c c1fx_*), in the job of the lent voices, after them */
 #define YEI_C1FX 1
-static uint8_t c1fx_on;                                 /* the console's "c1fx 0|1" */
+static uint8_t c1fx_on = 1;                             /* on from the start; the console's "c1fx 0|1", for measuring */
 static uint8_t c1fx_due, c1fx_busy, c1fx_fail;          /* this block's still to be handed over; in the job running; lost */
 static uint32_t c1fx_lost;                              /* times the second core stopped with them */
 static void c1fx_render(void);                          /* fx.c */
