@@ -1,0 +1,7 @@
+# LIVEnPERF: where mix_block lies in the build whose load was measured and released (2.6.2, 3c1c5e66), a board a line.
+# tools/build.py LNP_PIN=1 puts it a whole number of cache ways (4096 bytes) from there. The SMK-37 Elite's package is
+# the Pro's build. A new line only from a build measured on the keyboard.
+fm1         0200fb96
+fm1-test    0200fde6
+smk37       02010768
+smk37-test  02010a9e

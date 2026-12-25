@@ -465,6 +465,7 @@ if [ -n "$TARGET_BUDGET_WARN" ]; then
     echo "== regression: target cost of the render loops (a warning only: TARGET_BUDGET_WARN)"
     python3 tests/target_budget.py build/felucca.dis tests/target_budget.txt || echo "target cost: OVER BUDGET (warning)"
 else
+run "LIVEnPERF 2.7: the bytes that put the mixing code where a measured build has it (tools/build.py LNP_PIN)" python3 tests/lnp_pin_test.py
 run "regression: target cost of the render loops" python3 tests/target_budget.py \
     build/felucca.dis tests/target_budget.txt
 fi

@@ -224,6 +224,13 @@ UI_SMALL static void felucca_init(void)
     ui.force = 1;
 }
 
+/* LIVEnPERF 2.7 (tools/build.py LNP_PIN): LNP_PAD0 bytes after crt0, read and run by nothing. On the SMK-37 the same
+ * source plays with fewer or more notes taken off as its mixing code lies 48 to 142 bytes further in the flash (2.7
+ * against 2.6.2 on the Elite, 2026-12-25). These bytes put mix_block where the measured build has it, whole cache
+ * ways (4096 bytes) apart, whatever else grew before it */
+#if defined(LNP_PAD0) && LNP_PAD0 > 0
+__attribute__((used, section(".lnp_pad0"))) static const uint8_t lnp_pad0[LNP_PAD0] = {0};
+#endif
 UI_SMALL static void fm1_main(void)
 {
     int32_t knob = 512 * 16;

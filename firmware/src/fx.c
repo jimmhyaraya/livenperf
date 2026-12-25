@@ -923,6 +923,16 @@ static void mix_part(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b)   /* into
 #define TONE_OUT_LOG2 7u
 #define TONE_OUT (1u << TONE_OUT_LOG2)
 static uint8_t tone_left[NTRK];                         /* the fade's blocks left as the last one was (1: over), 0 not fading */
+/* (2.7, SV26-08) a part silent by MUTE or SOLO: TONE to the left, the DRIVE and the organ's rotary are not run there
+ * and kept that instant's state: a thump under the first note after MUTE. A part not muted: the same samples. Not
+ * inline: mix_part_run stays the size the 2.6.2's is (what a block costs goes with where its code lies) */
+static __attribute__((noinline)) void lnp_mute_rest(track_t *t, int hold)
+{
+    if (t->p[P_TFLT] < 0 && !hold)
+        memset(tflt[(uint32_t)(t - trk) % NTRK].z, 0, sizeof tflt[0].z);
+    t->dist_hp = t->dist_lp1 = t->dist_lp2 = 0;
+    lnp_side_rest(t);
+}
 static void mix_part_run(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b)
 {
     uint32_t i;
@@ -965,10 +975,7 @@ static void mix_part_run(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b)
             memset(tflt[(uint32_t)(t - trk) % NTRK].z, 0, sizeof tflt[0].z);
             *tl = t->tail ? t->tail : 1u;
         }
-        if (t->p[P_TFLT] < 0 && !hold)                  /* (2.7, SV26-08: to the left, the DRIVE and the organ's rotary: not */
-            memset(tflt[(uint32_t)(t - trk) % NTRK].z, 0, sizeof tflt[0].z);   /* run here, they kept this instant's */
-        t->dist_hp = t->dist_lp1 = t->dist_lp2 = 0;     /* state: a thump under the first note after MUTE. Only */
-        lnp_side_rest(t);                               /* here: a part not muted, the same samples) */
+        lnp_mute_rest(t, hold);                         /* (2.7, SV26-08; out of this function: its size the 2.6.2's) */
         snd_rest[(uint32_t)(t - trk) % NPART] = 1;
         *quiet = hold ? 2u : *quiet;
         return;
