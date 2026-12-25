@@ -6,6 +6,7 @@
  *   any byte the editor (or a file, or flash) sends is put into range: 2000 random kits play bounded and finite
  *   DSYN_LIST / GET / PUT (a sound, the name, a factory copy) / PLAY (queued, played by the audio block) / STORE
  *   (no flash here: rc 4) */
+/* (LIVEnPERF 1.1) the factory sample sets out of the program: the set played here, its example in a RAM slot (hostsim.c) */
 #define main hostsim_main
 #include "hostsim.c"
 #undef main
@@ -124,10 +125,11 @@ int main(void)
     uint32_t i, k, ok;
     uint64_t rng_s = 12345;
     host_tracks_init();
+    host_example(0, "docs/samples/examples/piano.bin");   /* (1.1: the sampled kit below, USR1) */
     song.g[G_DRREV] = 0;
     song.g[G_BPM] = 120;
-    check(DRUM_SYN == DRUM_PAIR + 1u && DRUM_KITS == DRUM_SYN + 4u && !strcmp(DRUM_KIT_NAMES[DRUM_SYN], "SYN1") &&
-          !strcmp(DRUM_KIT_NAMES[DRUM_KITS - 1u], "SYN4") && !strcmp(DRUM_KIT_STYLES[DRUM_SYN], "YOUR SYNTH"),
+    check(DRUM_SYN == DRUM_PAIR + 1u && DRUM_UKT == DRUM_SYN + 4u && !strcmp(DRUM_KIT_NAMES[DRUM_SYN], "SYN1") &&
+          !strcmp(DRUM_KIT_NAMES[DRUM_UKT - 1u], "SYN4") && !strcmp(DRUM_KIT_STYLES[DRUM_SYN], "YOUR SYNTH"),
           "the kit list ends with SYN1..SYN4, after USR3+4 (older projects keep their kit)");
     (void)dsu_kit(0);
     ok = 1;
@@ -150,11 +152,11 @@ int main(void)
         TDRUM->p[P_E0] = (int16_t)(DRUM_SYN + 2u);
         drum_on(38, 100);
         for (i = 0; i < NDRUM; i++)
-            act += drums.v[i].active && drums.synth[i] && drums.ds[i].d == &dsu.k[2].s[1] && drums.kit[i] == DRUM_SYN + 2u;
+            act += drums.v[i].active && drums.synth[i] && drums.sv[i].ds.d == &dsu.k[2].s[1] && drums.kit[i] == DRUM_SYN + 2u;
         TDRUM->p[P_E0] = (int16_t)(DRUM_SAMPLED + 5u);
         drum_on(38, 100);
         for (i = 0; i < NDRUM; i++)
-            act += drums.v[i].active && drums.synth[i] && drums.ds[i].d == &DS_KITS[5].s[1];
+            act += drums.v[i].active && drums.synth[i] && drums.sv[i].ds.d == &DS_KITS[5].s[1];
         check(act == 2u, "KIT = SYN3 plays its own sounds (RAM); the factory kits theirs");
     }
     /* the editor's commands */
@@ -260,7 +262,7 @@ int main(void)
     }
     {   /* 2.7, the DRUMS screen's SOUND page: a sound's TUNE and DECAY, on a synthesised kit (808), a sampled one
          * (ACOUSTIC) and SYN1; the editor's audition plays SYN1 as designed */
-        static const char *const KN[3] = {"808", "ACOUSTIC", "SYN1"};
+        static const char *const KN[3] = {"808", "USR1", "SYN1"};   /* (1.1: a sampled kit, a user slot's) */
         for (k = 0; k < 3u; k++) {
             uint32_t kit = 0, kk;
             double z0, zu, zd, t0, ts, tl;
