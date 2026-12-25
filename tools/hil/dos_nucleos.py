@@ -105,8 +105,7 @@ def fila(q, son, ns, tocando, ms=1000):
     q.t.wait(ms)
     f = {"sonido": son, "notas": len(ns), "bateria": int(tocando), **q.lee()}
     q.notas(ns, 0)
-    f["FALLA"] = "FALLA" if f["late"] else ""
-    print("  ".join("%s %s" % z for z in f.items() if z[0] not in SALUD), flush=True)
+    print(("FALLA  " if f["late"] else "") + "  ".join("%s %s" % z for z in f.items() if z[0] not in SALUD), flush=True)
     return f
 
 
