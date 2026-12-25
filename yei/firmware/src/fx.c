@@ -1524,7 +1524,7 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
     int32_t cdepth = song.g[G_CDEPTH] * 6;
     static int32_t rin[CTL];                            /* the reverb's send, clamped (rev_bus) */
     uint32_t cinc = LFO_INC[song.g[G_CRATE] & 127] / CTL;
-    if (pf.ew1 && fb < THR_FB)
+    if (!YEI && pf.ew1 && fb < THR_FB)
         fb += mulq16(THR_FB - fb, (uint32_t)pf.ew1 << 1);   /* ECHO THROW (perform.c): more feedback while held, 0.7
                                                              * at most (the loop's gain below 1: it never runs away) */
 #if FELUCCA_JUNO
@@ -1972,7 +1972,7 @@ static __attribute__((noinline)) void mix_spread(track_t *t, int32_t *b, uint32_
     if (t->p[P_ITYPE] | t->ins_run)
         track_insert(t, b, n);                          /* (the mono sum, as DIST) */
     slicer_track_sd(t, b, d, n);
-    if ((pf.mute >> (t - trk)) & 1u)
+    if (!YEI && (pf.mute >> (t - trk)) & 1u)
         perf_mute_sd((uint32_t)(t - trk), b, d, n);
     if (g1 < 65536u)
         part_fade(b, n, g0, g1);
@@ -2214,7 +2214,7 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
         if (t->p[P_ITYPE] | t->ins_run)
             track_insert(t, b, n);                      /* the INSERT (1.5): off, nothing */
         slicer_track(t, b, n);                          /* slicer.c: before the level, pan and sends */
-        if ((pf.mute >> (t - trk)) & 1u)
+        if (!YEI && (pf.mute >> (t - trk)) & 1u)
             perf_mute((uint32_t)(t - trk), b, n);       /* perform.c: a black key in the FX layer */
         if (g1 < 65536u && !jc && (T_SPREAD(t) || !(YEI && ORG_B3(t))))
             part_fade(b, n, g0, g1);
@@ -2327,7 +2327,7 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
         if (pk > t->peak)
             t->peak = pk;
     }
-    if (pf.thr)
+    if (!YEI && pf.thr)
         perf_throw(t, b, SM(d), SM(v), n);              /* perform.c: REV / ECHO THROW (1.5.1), the sends towards full */
     if (MOD(t).on)
         mod_end(t);                                     /* the stored values back */
@@ -2499,7 +2499,7 @@ static void mix_block(int32_t *out, uint32_t n)
     for (i = 0; i < n; i++)
         send_c[i] = send_d[i] = send_r[i] = mix_l[i] = mix_r[i] = 0;
     events_block(n);
-    perf = perf_begin(n);                               /* the FX hold layer at work (perform.c) */
+    perf = !YEI && perf_begin(n);                       /* the FX hold layer at work (perform.c) */
 #if FELUCCA_CPU2
     uint32_t m = C1_ON() ? C1_SPLIT() & ((1u << NPART) - 1u) : 0u;
     if (m && !C1_RUN(c1_parts, m | n << 8))

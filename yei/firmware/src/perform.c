@@ -186,7 +186,7 @@ static uint32_t perf_avail(void)
 /* seq.c keyboard_block: a layer key down / up (e: PF_*, PF_N = no effect) */
 static void perf_press(uint32_t e, int down)
 {
-    if (e >= PF_N)
+    if (YEI || e >= PF_N)                               /* (Yei: no FX layer, no performance effects: ui.c UI_LY) */
         return;
     if (perf_latch_on) {                  /* FX LATCH: a press turns it on or off, letting go does nothing */
         if (down) {
