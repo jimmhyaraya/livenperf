@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Jimmhy Araya
-"""ceros.py TOMA.wav ...: exact zeros (both channels) of more than 0.3 ms with sound right before and after; writes nothing"""
+"""ceros.py TOMA.wav ...: exact zeros (both channels) of 0.3 to 60 ms with sound right before and after; writes nothing"""
 import sys
 import wave
 
@@ -16,7 +16,7 @@ for f in sys.argv[1:]:
     d = np.diff(z)
     c, hay = int(CERCA_MS * fs / 1000), 0
     for i, k in zip(np.flatnonzero(d == 1), np.flatnonzero(d == -1)):
-        if (k - i) * 1000 <= MIN_MS * fs or i < c or k + c > len(x):
+        if not MIN_MS * fs < (k - i) * 1000 < 60 * fs or i < c or k + c > len(x):
             continue
         a, b = np.abs(x[i - c:i].astype(int)).max(), np.abs(x[k:k + c].astype(int)).max()
         if min(a, b) >= NIVEL:
