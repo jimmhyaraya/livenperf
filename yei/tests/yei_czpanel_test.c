@@ -317,6 +317,7 @@ int main(int argc, char **argv)
             t->p[CF_W2B] = 3;
             page(2), ycz_env = 1, ycz_step = 1, jr_hot = 2, ydraw(), yshot("cz3_env");
             page(1), jr_hot = 0, ydraw(), yshot("cz3_lines2");
+            page(0), jr_plv = 1, ydraw(), yshot("cz3_para"), page(4), jr_plv = 1, ydraw(), yshot("cz3_para5"), jr_plv = 0;
             for (pg = 0; pg < 2u; pg++) {
                 jr_pads = 1, jr_pp2 = (uint8_t)pg, ycz_chosen = YZ_EN1, ydraw();
                 yshot(pg ? "cz3_pads2" : "cz3_pads1");

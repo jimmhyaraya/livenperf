@@ -3008,8 +3008,9 @@ static void jr_center_list(const yei_panel_t *pn)
         jr_center_knobs(pn);
         return;
     }
-    for (pg = 0; pg < np; pg++) {
-        int32_t cw = np > 3u ? 240 / (int32_t)np : 80, x = (int32_t)pg * cw;   /* (QA Y70-04: four pages, four columns; J-CZ1: five) */
+    uint32_t p0 = keep > 3u ? keep - 3u : 0u;           /* (J-CZ1's five pages: the four up to the one the knobs edit) */
+    for (pg = p0; pg < np && pg < p0 + 4u; pg++) {
+        int32_t cw = np > 3u ? 60 : 80, x = (int32_t)(pg - p0) * cw;   /* (QA Y70-04: four pages, four columns) */
         uint16_t pc = pn->pg[pg].col;
         jr_page = (uint8_t)pg;
         for (k = 0; k < 8u; k++) {
@@ -3025,7 +3026,7 @@ static void jr_center_list(const yei_panel_t *pn)
             cv_text(x + (np > 3u ? 2 : 4), y, &AF_S, kn->lab, hot ? JR_WHITE : cur ? pc : JR_GRAY);
             cv_text_r(x + cw - (np > 3u ? 2 : 4), y, &AF_S, v, hot || cur ? JR_WHITE : JR_GRAY, JR_BLACK);
         }
-        if (pg)
+        if (x)
             cv_rect(x, JR_BAR_Y + 2, 1, 8 * JR_LV_ROW - 2, JR_TRACK);
     }
     jr_page = (uint8_t)keep;
