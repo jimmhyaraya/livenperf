@@ -60,7 +60,8 @@
 #define FM6_DC_END 16384         /* a silent voice ends once its DC blocker holds less: -60 dB (Q24) */
 typedef struct {                 /* a part's state: the host's memory for it */
     fm6_note_t note[DX7_POLY];
-    int32_t bus[2][FM6_N];       /* fm6_core_render's modulator buses: the part's own, so parts render on both cores */
+    int32_t bus[DX7_POLY][2][FM6_N];   /* fm6_core_render's modulator buses: a voice's own, so the voices of a part render
+                                  * on both cores (nothing in them lasts from one voice, or block, to the next) */
 } fm6_part_t;
 
 static uint8_t fm6_patch[DX7_NT][FP_SIZE + 1u];   /* the parts' patches (main loop writes, then fm6_pgen) */
@@ -370,7 +371,7 @@ static void fm6_render(track_t *t, voice_t *v, int32_t *out, uint32_t len, const
     lf = fm6_note_logfreq(m->pitch16 + (p[FP_TRNSP] - 24) * 16, m->fine) + fm6_vib[tr] +
          (int32_t)(((int64_t)(sh - sa) * ((vb < 0 ? -vb : vb) + 4) * 13981) >> 10);
     lvl = clamp(t->p[DX7_MLVL], -64, 63) * 24 + clamp(m->cutoff >> 8, -150, 150) * 16;   /* microsteps */
-    if (!fm6_note_compute(n, p, bus, ((fm6_part_t *)DX7_MEM(t))->bus, fm6_lfo_v[tr], fm6_lfo_d[tr], lf, fm6_eff[tr].alg,
+    if (!fm6_note_compute(n, p, bus, ((fm6_part_t *)DX7_MEM(t))->bus[v - t->v], fm6_lfo_v[tr], fm6_lfo_d[tr], lf, fm6_eff[tr].alg,
                           fb, fm6_eff[tr].dt, lvl * 65536, fm6_off[tr]))
         for (i = 0; i < FM6_N; i++)                 /* every carrier below the threshold: the DC blocker rings out */
             bus[i] = 0;
