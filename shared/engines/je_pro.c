@@ -293,30 +293,40 @@ static const uint16_t PRO_G[129] LNP_TAB_HOT = {
     21181, 22007, 22862, 23747, 24663, 25614, 26601, 27626, 28693, 29804, 30965, 32180,
     33455, 34796, 36214, 37716, 39318, 41034, 42884, 44893, 44893,
 };
-/* the filter at cutoff c (q8), feedback k (Q13): its loop solved, u = a1 x - ks S, S what the stages give by themselves */
-typedef struct { uint32_t g; int32_t a1; uint32_t ks; } pro_coef_t;   /* a1 = 1 / (1 + k G^4), Q14; ks = k (1 - G) a1, Q13 */
+/* The filter: four stages, what they give at once fed back k times. Its chip in the Rev 3 (the CEM3320) leaves the signal
+ * clean and bends only what comes back, in its resonance cell (JJ, by ear): softly, by PRO_BACK of the filter's output,
+ * some 0.95 V where a full saw is some 1.33 V (estimated: the voice's schematic and the chip's sheet), so a loud sound
+ * keeps its body under resonance. PRO_FTOP: where the chip itself clips, 12 V from top to bottom.
+ * At cutoff c (q8), feedback k (Q13): y = cx x + cy S by the loop solved without the bend, S what the stages hold;
+ * cx = G^4 a, Q14, cy = (1 - G) a, Q16, a = 1 / (1 + k G^4); kb: k PRO_BACK, the most that comes back, halved */
+#define PRO_BACK 11700
+#define PRO_FTOP 65000                          /* (74000 by the voltages: kept inside what the volume multiplies) */
+typedef struct { uint32_t g; int32_t cx; uint32_t cy; int32_t kb; } pro_coef_t;
 static inline void pro_coef(pro_coef_t *q, int32_t c, uint32_t k)
 {
-    uint32_t i, g, g2;
+    uint32_t i, g, g4, a;
     c = clamp(c, 0, 127 << 8);
     i = (uint32_t)c >> 8;
     q->g = g = PRO_G[i] + (((uint32_t)(PRO_G[i + 1u] - PRO_G[i]) * ((uint32_t)c & 255u)) >> 8);
-    g2 = (g * g) >> 16;
-    g2 = 0xFFFFFFFFu / (65536u + ((k * ((g2 * g2) >> 16)) >> 13));
-    g2 = g2 > 65535u ? 65535u : g2;
-    q->a1 = (int32_t)(g2 >> 2);
-    q->ks = (((k * (65536u - g)) >> 16) * g2) >> 16;
+    g4 = (g * g) >> 16;
+    g4 = (g4 * g4) >> 16;
+    a = 0xFFFFFFFFu / (65536u + ((k * g4) >> 13));
+    a = a > 65535u ? 65535u : a;
+    q->cx = (int32_t)((g4 * a) >> 18);
+    q->cy = ((65536u - g) * a) >> 16;
+    q->kb = (int32_t)((k * PRO_BACK) >> 14);
 }
-/* a sample of it: the stages st[0..3] Q15 << 7, the first one's input through tanh */
+/* a sample of it: the stages st[0..3] Q15 << 7. x under 131072 */
 static inline __attribute__((always_inline)) int32_t pro_filter(int32_t x, int32_t *st, const pro_coef_t *q)
 {
     uint32_t g = q->g;
     int32_t S = st[3] + pro_mul(st[2] + pro_mul(st[1] + pro_mul(st[0], g), g), g);
-    x = softclip(((x * q->a1) >> 14) - (pro_mul(S, q->ks) >> 4)) * 128;
+    int32_t y = ((x * q->cx) >> 14) + (pro_mul(S, q->cy) >> 7);
+    x = (x - ((softclip((y * (32768 * 256 / PRO_BACK)) >> 8) * q->kb) >> 14)) * 128;
     x = pro_tpt(x, &st[0], (int32_t)g);
     x = pro_tpt(x, &st[1], (int32_t)g);
     x = pro_tpt(x, &st[2], (int32_t)g);
-    return pro_tpt(x, &st[3], (int32_t)g) >> 7;
+    return clamp(pro_tpt(x, &st[3], (int32_t)g) >> 7, -PRO_FTOP, PRO_FTOP);
 }
 /* inc up d octaves (Q15, -1 .. 1.99), at most 3/8 of a turn a sample: 2^f by a parabola, exact at whole octaves */
 static inline uint32_t pro_exp(uint32_t inc, int32_t d)

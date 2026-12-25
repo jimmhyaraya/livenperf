@@ -6,10 +6,11 @@
  * firmware built from an older copy of shared/engines answers the older number. Engines by name (their numbers
  * differ between the two firmwares). 1: the Yei Edition 0.7.6. J-PRO 2 (the Yei Edition 0.7.7): FILT ENV on A's pulse
  * width (je_pro_laws.h je_pro_epwx). J-PRO 3 (the Yei Edition 0.7.9): OSC B in LO FREQ runs on, each voice at
- * its own point (PRO_LOPH), and B's saw shuts A's pulse (JE_PRO_BPW_SAW). "GLIDE": not an engine, the firmware's glide law (je_glide.h), which every
+ * its own point (PRO_LOPH), and B's saw shuts A's pulse (JE_PRO_BPW_SAW). J-PRO 4: the filter
+ * bends only its feedback, as the Rev 3's (je_pro.c PRO_BACK). "GLIDE": not an engine, the firmware's glide law (je_glide.h), which every
  * engine's stored GLIDE plays with; 1: the Yei Edition 0.7.6's. */
 static const struct { const char *name; uint8_t ver; } JE_SOUND_VER[] = {
-    {"J-106", 1}, {"J-MINI", 1}, {"J-PRO", 3}, {"J-FISA", 1}, {"J-C80", 1},
+    {"J-106", 1}, {"J-MINI", 1}, {"J-PRO", 4}, {"J-FISA", 1}, {"J-C80", 1},
     {"J-CZ1", 1}, {"J-B3", 1},   {"J-8", 1},   {"J-OBX", 1},  {"J-DX7", 1},
     {"GLIDE", 1},
 };
