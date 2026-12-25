@@ -863,6 +863,49 @@ static uint8_t jr_first_knob(void)
         ;
     return (uint8_t)(j & 7u);
 }
+/* another synth (JJ, 25-Dec: the page stays): the page of the same things, by what it holds and not by its number, OSC ->
+ * OSC, FILTER -> FILTER, FX -> FX; none there: the one it opens on. What is looked for is the last page chosen by hand
+ * (jr_kind, taken while a synth is on: jr_page_kind), so a synth without a FILTER on the way does not lose it. PADS, PARA's
+ * list and the arpeggio's page stay as they are (0.3.1, JJ: PADS stays, its knobs the FX's, as when reached from FX) */
+enum { JR_KNONE, JR_KOSC, JR_KFLT, JR_KMOD, JR_KMIX, JR_KFX };
+static uint8_t jr_kind, jr_kat = 0xFF;                  /* .. and the page it was taken from (0xFF: none yet) */
+static uint8_t jr_kind_of(const yei_panel_t *pn, uint32_t pg)
+{
+    static const char K[] = "\1DCO\1OSC\1VCO\1LINES\1FM\1VOICES\1BARS\1KIT\2VCF\2FILTER\3CTRL\3MOD\3VIB\3EFFECT\3LFO\4MIXER\4MIX\5FX\6";
+    const char *n = pn->pg[pg % YEI_NPG].name, *k = K;
+    uint32_t i;
+    while (n && *k < 6) {
+        for (i = 1; n[i - 1u] && k[i] == n[i - 1u]; i++)
+            ;
+        if (!n[i - 1u] && k[i] < 7)
+            return (uint8_t)*k;
+        for (k++; *k >= 7; k++)
+            ;
+    }
+    return JR_KNONE;
+}
+static void jr_page_kind(const yei_panel_t *pn)         /* every pass: a page chosen by hand -> its kind */
+{
+    if (pn && jr_page != jr_kat) {
+        jr_kat = jr_page;
+        jr_kind = jr_kind_of(pn, jr_page);
+    }
+}
+static void jr_page_for(const yei_panel_t *pn)
+{
+    uint32_t i;
+    jr_page = pn ? pn->page0 : 0u;
+    if (pn && jr_pads)
+        jr_page = (uint8_t)jr_fxp();
+    else if (pn && jr_kind)
+        for (i = 0; i < jr_npage(pn); i++)
+            if (jr_kind_of(pn, i) == jr_kind) {
+                jr_page = (uint8_t)i;
+                break;
+            }
+    jr_kat = jr_page;                                   /* (taken here: not a choice by hand) */
+    jr_hot = jr_first_knob();
+}
 /* KNOB BANK: 1 -> 2 -> FX -> PADS -> 1. The PADS page keeps the page before it and its knob (the knobs edit
  * it) */
 static void jr_page_next(void)
@@ -1942,13 +1985,12 @@ static int jr_poll(uint32_t *kb, uint32_t *home, uint32_t *pressed, int32_t *lr)
         return 0;
     }
     jr_was = 1;
-    if (jr_pn() != jr_pshown) {                         /* another synth: its first page, its first knob */
+    jr_page_kind(jr_pshown);
+    if (jr_pn() != jr_pshown) {                         /* another synth: the page of the same kind, its first knob */
         jr_pshown = jr_pn();
         if (jr_pk)
             jr_pk = jr_pads = 0;
-        jr_page = (uint8_t)(jr_pads ? jr_fxp() : jr_pshown ? jr_pshown->page0 : 0u);   /* (0.3.1, JJ: the PADS page stays PADS: its knobs the FX's, */
-                                                        /* as when reached from FX) */
-        jr_hot = jr_first_knob();
+        jr_page_for(jr_pshown);
         ui.force = 1;
     }
     jr_buttons(pressed);
@@ -3245,13 +3287,13 @@ static void jr_draw(void)
     const yei_panel_t *pn = jr_pn();
     if (!pn)
         return;
-    if (pn != jr_pshown) {                              /* (another synth: its first page; jr_poll does it too) */
+    if (pn != jr_pshown) {                              /* (another synth: jr_poll does it too) */
+        jr_page_kind(jr_pshown);
         jr_pshown = pn;
         jr_pp2 = 0;                                     /* (another synth: its first page of pads) */
         if (jr_pk)
             jr_pk = jr_pads = 0;
-        jr_page = (uint8_t)(jr_pads ? jr_fxp() : pn->page0);   /* (0.3.1: PADS stays) */
-        jr_hot = jr_first_knob();
+        jr_page_for(pn);
         ui.force = 1;
     }
     if (mono || light) {                                /* the panel's screen keeps its colours in any palette (GREY */
