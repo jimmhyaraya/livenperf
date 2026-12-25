@@ -10,8 +10,7 @@
  *   Q3  the GRID edited, SAVE held: a USER groove stored, the bank on it, the bank loaded again plays it; a groove
  *       chosen (not ROCK) and SAVE held: that one comes back
  *   Q4  a bank loaded (the power-on's first too): its own drum LEVEL / REVERB / DELAY, not the last bank's (lnp_drlink)
- *   Q12 (SMK) ENGINE's pad 16 RESET over an edit, rehearsal: asked first (PAD 16 AGAIN: RESET), the same pad again
- *       resets, another pad is a no; nothing to lose, or Show (nothing kept there): at once
+ *   Q12 (SMK) ENGINE's pad 16 RESET: at once, what the pads moved; a knob's edit stays (2.7)
  *   Q14 BANKS' ERASE on the bank loaded: the question names it (ERASE LOADED)
  *   Q15 NEW BANK named half way, HOME: the name it had when made, not the half one */
 #define LNP_ATUN 1
@@ -214,35 +213,16 @@ int main(void)
                song.g[G_DRLVL], TDRUM->p[P_REV], song.g[G_DRREV]));
 
 #if BOARD_SMK37
-    /* Q12 */
+    /* Q12 (2.7: ENGINE's moves are the moment's, RESET gives them back at once; a knob's edit is not theirs, it stays) */
     FORK(stage(); track_select(0); frames(2);
          { track_t *t = &trk[0];
-           int16_t v8[LNP_EGV], e0;
-           CHECK(lnp_eg_has(t) && lnp_eg_saved(t, v8), "Q12: track 1's engine has ENGINE's pads (%u)", t->eng_req);
-           lnp_eg_tap(LNP_EG_RESET); frames(2);
-           CHECK(msg_is("FM6 RESET") || strstr(msg(), "RESET"), "Q12: nothing edited: RESET at once (%s)", msg());
-           t->p[P_E0] = e0 = (int16_t)(v8[0] > 0 ? v8[0] - 1 : v8[0] + 1); frames(2);
-           lnp_eg_tap(LNP_EG_RESET); frames(2);
-           CHECK(t->p[P_E0] == e0 && msg_is("PAD 16 AGAIN: RESET"), "Q12: edited: asked first, nothing reset (%d, %s)",
-                 t->p[P_E0], msg());
-           lnp_eg_tap(LNP_EG_RESET); frames(2);
-           CHECK(t->p[P_E0] == v8[0], "Q12: pad 16 again: reset (%d, %d)", t->p[P_E0], v8[0]);
-           t->p[P_E0] = e0; frames(2);
-           lnp_eg_tap(LNP_EG_RESET); frames(2);
-           lnp_eg_tap(0); t->p[P_E0] = e0; frames(2);
-           lnp_eg_tap(LNP_EG_RESET); frames(2);
-           CHECK(t->p[P_E0] == e0 && msg_is("PAD 16 AGAIN: RESET"), "Q12: another pad between: a no, asked again (%s)",
-                 msg()); });
-    FORK(stage(); track_select(0); frames(2);           /* (Show: nothing kept there, RESET at once as ever) */
-         { track_t *t = &trk[0];
-           int16_t v8[LNP_EGV];
-           lnp_eg_saved(t, v8);
-           lnp_show_enter(); frames(2);
-           CHECK(lnp_show, "Q12: Show");
-           t->p[P_E0] = (int16_t)(v8[0] > 0 ? v8[0] - 1 : v8[0] + 1); frames(2);
-           lnp_eg_tap(LNP_EG_RESET); frames(2);
-           CHECK(t->p[P_E0] == v8[0] && !msg_is("PAD 16 AGAIN: RESET"), "Q12: Show: RESET at once (%d, %s)", t->p[P_E0],
-                 msg()); });
+           int16_t e0, s0 = t->p[P_SUS];
+           t->p[P_LEVEL] = 90, t->p[P_REV] = e0 = (int16_t)(t->p[P_REV] == 50 ? 51 : 50); frames(2);
+           lnp_eg_tap(EG_LFO); lnp_eg_tap(EG_GLIDE); frames(2);
+           CHECK(lnp_eg_on(), "Q12: moved");
+           lnp_eg_tap(EG_RESET); frames(2);
+           CHECK(!lnp_eg_on() && t->p[P_REV] == e0 && t->p[P_SUS] == s0 && msg_is("RESET") && !ui.arm,
+                 "Q12: RESET at once, the knob's edit stays (%d, %s)", t->p[P_REV], msg()); });
 #endif
 
     /* Q14 */

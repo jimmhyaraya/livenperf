@@ -211,9 +211,14 @@ static uint32_t lnp_pp_root(const track_t *t)
 {
     return (uint32_t)clamp(48 + t->p[P_ROOT] + 12 * song.octave + t->p[P_TRANS], 0, 103);
 }
+/* (2.7, Jim and UX 2026-12-25) the pads' modes are STAGE's and Show's alone; on any other screen the pads are the
+ * screen's (lnp_pads_scr): the GRID its steps; GROOVE, KIT, DRUM the drums; BANK PRESETS the bank's presets; a page
+ * with switches a pad a switch, where it is on the screen (pads 1-4 the row above, 9-12 the one below); else dark */
+enum { LNP_PS_MODE, LNP_PS_KEYS, LNP_PS_DRUM, LNP_PS_LSND, LNP_PS_SW };
+static uint8_t lnp_pad_scr;
 static void lnp_on_ext_pad(uint32_t k, uint32_t v)
 {
-    uint32_t p = k - SMK_EXT_DAW, sel = song.sel % NTRK, d, n, lvl;
+    uint32_t p = k - SMK_EXT_DAW, sel = lnp_pad_scr == LNP_PS_DRUM ? TRK_DRUM : song.sel % NTRK, d, n, lvl;
     track_t *t = &trk[sel];
     if (p >= LNP_NPAD)
         return;
@@ -285,7 +290,7 @@ UI_SMALL static void lnp_smk_pressure(void)
 }
 UI_SMALL static void lnp_smk_play_leds(void)         /* the song's colour (2.0): the roots full, the rest dim; held white */
 {
-    const track_t *t = &trk[song.sel % NTRK];
+    const track_t *t = lnp_pad_scr == LNP_PS_DRUM ? TDRUM : &trk[song.sel % NTRK];
     uint8_t col[3];
     uint32_t p, r = lnp_pp_root(t) % 12u;
     lnp_smk_scol(col);
@@ -519,6 +524,79 @@ static void lnp_pad_press(uint32_t n, uint32_t v)
         lnp_pp_v[LNP_PP_DEG(n)] = (uint8_t)(v > 127u ? 127u : v);
 #endif
 }
+UI_SMALL static uint32_t lnp_pads_scr(void)
+{
+    uint32_t g = cur_page()->graph;
+    if (lnp_stage || lnp_show)
+        return LNP_PS_MODE;
+    if (LNP_SEQ_UI || ui.menu || layer_now() != LY_PLAY || lnp_kin() || grid_keys_on())
+        return LNP_PS_KEYS;                              /* (the menu, a layer held, a kit: as before) */
+    if (!ui.home && (on_drum_page() || g == GR_LGRV))
+        return LNP_PS_DRUM;
+    return !ui.home && g == GR_LSND ? LNP_PS_LSND : LNP_PS_SW;
+}
+/* the switch at slot p of the page: its value, 0 none; *w: a bit of it (params.c LNP_SW, the boards that have them) */
+UI_SMALL static int16_t *lnp_psw_at(uint32_t p, const param_desc_t **d, const lnp_sw_t **w)
+{
+    const page_t *pg = cur_page();
+    int row = lnp_panel_row(pg);
+    int16_t *vp;
+    uint32_t i = p & 7u;
+    *w = 0;
+    if (ui.home || ui.menu || i > 3u || (pg->scope != SC_TRACK && pg->scope != SC_ENGINE) || (row < 0 && p > 3u))
+        return 0;
+    if (row >= 0)
+        pg += (int)(p >> 3) - (row & 1);                 /* (the panel's two rows, both drawn) */
+    if (page_id(pg, i) == 0xFFu || !(*d = page_desc(pg, i, &vp)) || !vp)
+        return 0;
+    if ((*w = lnp_panel_sw(pg, i)) != 0)
+        return vp;
+    return (*d)->max - (*d)->min == 1 ? vp : 0;
+}
+UI_SMALL static int lnp_psw_on(const int16_t *v, const param_desc_t *d, const lnp_sw_t *w)
+{
+    return w ? (int)((((uint32_t)(*v + w->off) & w->msk) >> w->bit) & 1u) : *v != d->min;
+}
+UI_SMALL static void lnp_psw_leds(void)
+{
+    static const uint8_t AMB[3] = {255, 140, 0};
+    const param_desc_t *d;
+    const lnp_sw_t *w;
+    uint32_t p;
+    for (p = 0; p < LNP_NPAD; p++) {
+        const int16_t *v = lnp_psw_at(p, &d, &w);
+        lnp_smk_dim(p, AMB, !v ? 8u : lnp_psw_on(v, d, w) ? 0u : 3u);
+    }
+}
+UI_SMALL static void lnp_psw_tap(uint32_t p)             /* an edit, as the knob's */
+{
+    const param_desc_t *d;
+    const lnp_sw_t *w;
+    int16_t *v = lnp_psw_at(p, &d, &w);
+    char b[24], s[8];
+    const char *say, *u = "";
+    uint32_t id;
+    int on;
+    if (!v)
+        return;
+    id = (uint32_t)(v - TSEL->p), on = !lnp_psw_on(v, d, w);
+    say = param_touch(TSEL, id);
+    *v = (int16_t)(w ? (int32_t)((((uint32_t)(*v + w->off) ^ 1u << w->bit) - w->off) & w->msk) : on ? d->max : d->min);
+    ml_knob(TSEL, id);
+    ui.force = 1;
+    if (say) {
+        ui_message(say);
+        return;
+    }
+    str_cpy(b, w ? w->name : d->label, 10);
+    str_cpy(b + str_len(b), " ", 2);
+    if (w || !d->names)
+        str_cpy(s, on ? "ON" : "OFF", 4);
+    else
+        param_format(d, *v, s, &u);
+    str_cpy(b + str_len(b), s, 8);
+    ui_message(b);
+}
 static void lnp_pads_rgb(uint8_t c[LNP_NPAD][3])
 {
     uint32_t n;
@@ -531,8 +609,8 @@ UI_SMALL static void lnp_pads_mode_step(int32_t d)        /* d 1: STAGE -> PLAY 
                                                           * round; d -1: the other way (2.6, UX, the Launchkey's) */
 {
     static const char *const M[LNP_PADS_N] = {"PADS: STAGE", "PADS: PLAY", "PADS: PRESETS", "PADS: BANKS", "PADS: ENGINE"};
-    if (lnp_kin())
-        return;                                          /* (2.5, UX S6: in a kit the pads are its drums) */
+    if (lnp_kin() || lnp_pad_scr != LNP_PS_MODE)
+        return;                                          /* (2.5, UX S6: in a kit the pads are its drums; 2.7: STAGE, Show) */
     lnp_smk_play = (uint8_t)((lnp_smk_play + (d < 0 ? LNP_PADS_N - 1u : 1u)) % LNP_PADS_N);   /* (1.1: SONG + TRACKS; 2.0.1: ENGINE) */
     ui_message(M[lnp_smk_play]);
     lnp_set_touch();                                     /* (0.7: remembered, the setlist's ext[6]) */
@@ -547,7 +625,8 @@ UI_SMALL static void lnp_pads_leds(const uint8_t *nl, const uint8_t *dl, const u
     uint8_t col[3];
     uint32_t w, g = 0;
     lnp_smk_scol(col);
-    lnp_pad_play = (lnp_smk_play == 1u || lnp_kin()) && layer_now() == LY_PLAY && !ui.menu;   /* (a layer held: its pads, as before) */
+    lnp_pad_play = (lnp_pad_scr == LNP_PS_DRUM || lnp_kin() || (lnp_smk_play == 1u && lnp_pad_scr == LNP_PS_MODE)) &&
+                   layer_now() == LY_PLAY && !ui.menu;   /* (a layer held: its pads, as before) */
     if (lnp_pad_play) {
         lnp_smk_play_leds();
         return;
@@ -562,6 +641,10 @@ UI_SMALL static void lnp_pads_leds(const uint8_t *nl, const uint8_t *dl, const u
     }
     if (lnp_smk_stage == 4u) {
         lnp_eg_leds();
+        return;
+    }
+    if (lnp_smk_stage == 5u) {
+        lnp_psw_leds();
         return;
     }
     if (lnp_smk_stage) {
@@ -593,9 +676,12 @@ UI_SMALL static void lnp_pads_leds(const uint8_t *nl, const uint8_t *dl, const u
 UI_SMALL static void lnp_pads_poll(void)
 {
     uint32_t st = (lnp_stage || lnp_show) && !lnp_smk_play, hits, p, f;
-    if (lnp_smk_play >= 2u && !ui.menu && layer_now() == LY_PLAY)
+    lnp_pad_scr = (uint8_t)lnp_pads_scr();
+    if (lnp_smk_play >= 2u && lnp_pad_scr == LNP_PS_MODE && !ui.menu && layer_now() == LY_PLAY)
         st = lnp_smk_play;                               /* SOUNDS, 1.1 SONG + TRACKS, 2.0.1 ENGINE (a layer held, the
                                                           * menu: their pads, as before) */
+    if (lnp_pad_scr >= LNP_PS_LSND)
+        st = lnp_pad_scr == LNP_PS_LSND ? 2u : 5u;       /* (2.7: BANK PRESETS' presets; the page's switches) */
     if (lnp_kin())
         st = 0;                                          /* (2.5: a user's kit: the pads its 16 drums, any mode) */
     lnp_eg_poll();
@@ -653,6 +739,8 @@ UI_SMALL static void lnp_pads_poll(void)
             if ((hits >> p) & 1u) {
                 if (st == 2u)
                     lnp_smk_sound(p);
+                else if (st == 5u)
+                    lnp_psw_tap(p);
                 else
                     lnp_eg_tap(p);
             }

@@ -6,7 +6,9 @@
  *      a pad stays, and is one
  *   3. another preset, another bank, Show's start and end: given back
  *   4. SAVE held on STAGE: the preset stored as heard (a USER), the bank on it; SAVE with nothing moved: only the bank
- *   5. Show writes nothing; the drums: dark, NO ENGINE */
+ *   5. Show writes nothing; the drums: dark, NO ENGINE
+ *   6. away from STAGE and Show the pads are the screen's: a switch a pad, where it is; GROOVE the drums, BANK PRESETS
+ *      its presets; the rest dark; the modes do not step */
 #if !(defined(BOARD_SMK37) && BOARD_SMK37)
 #define LNP_PADS 1
 #define LNP_FADERS 1
@@ -155,6 +157,58 @@ int main(void)
     i = t->user;
     lnp_save_held(), frames(2);
     CHECK(t->user == i && strstr(ui.msg, "BANK SAVED"), "SAVE held, nothing moved: the bank (%s)", ui.msg);
+    /* 6. the pads by the screen */
+    {
+        uint8_t c[16][3];
+        uint32_t pg, r, sw = 0, lit, rows = 0;
+        lnp_stage = 0, ui.home = 0, ui.menu = 0;
+        for (e = 0; e < NENGINES; e++) {
+            if (ENG_HIDDEN(e) || ENG_LACK(e))
+                continue;
+            set_engine_of(t, e), song.sel = (uint8_t)(t - trk), frames(1);
+            for (pg = 0; pg < NPAGES; pg++) {
+                if ((PAGES[pg].scope != SC_TRACK && PAGES[pg].scope != SC_ENGINE) || !page_shown(&PAGES[pg]) || PAGES[pg].graph == GR_LSND)
+                    continue;
+                ui.page = (uint8_t)pg, ui.force = 1, frames(2);
+                if (cur_page() != &PAGES[pg])
+                    continue;
+                rows++;
+                CHECK(lnp_smk_stage == 5u && !lnp_pad_play, "%s page %u: the screen's pads (%u)", ENGINES[e]->name, pg, lnp_smk_stage);
+                lnp_pads_rgb(c);
+                for (p = 0, lit = 0; p < 16u; p++) {
+                    const param_desc_t *d;
+                    const lnp_sw_t *w;
+                    uint32_t num = LNP_PP_DEG(p);
+                    int16_t *v = lnp_psw_at(p, &d, &w), v0;
+                    int on;
+                    CHECK((c[num][0] != 0) == (v != 0), "%s page %u pad %u: light %u, switch %u", ENGINES[e]->name, pg, p + 1u, c[num][0], v != 0);
+                    if (!v)
+                        continue;
+                    lit++, sw++, v0 = *v, on = lnp_psw_on(v, d, w);
+                    CHECK((p & 7u) < 4u, "pads 1-4, 9-12");
+                    lnp_psw_tap(p);
+                    CHECK(lnp_psw_on(v, d, w) == !on && *v >= d->min && *v <= d->max, "%s page %u pad %u: %d then %d", ENGINES[e]->name, pg, p + 1u, v0, *v);
+                    lnp_psw_tap(p);
+                    CHECK(*v == v0, "%s page %u pad %u: back", ENGINES[e]->name, pg, p + 1u);
+                }
+            }
+        }
+        printf("lnp_eg: %u pages, %u switches on pads\n", rows, sw);
+        CHECK(sw > 20u, "switches (%u)", sw);
+        for (r = 0; r < NPAGES; r++) {                   /* the drums' pages, BANK PRESETS, GLO */
+            uint32_t want = PAGES[r].graph == GR_LGRV ? LNP_PS_DRUM : PAGES[r].graph == GR_LSND ? LNP_PS_LSND : 99u;
+            if (want == 99u)
+                continue;
+            ui.page = (uint8_t)r, ui.force = 1, frames(2);
+            CHECK(lnp_pad_scr == want && lnp_smk_stage == (want == LNP_PS_LSND ? 2u : 0u) && lnp_pad_play == (want == LNP_PS_DRUM),
+                  "page %u: %u (%u %u %u)", r, want, lnp_pad_scr, lnp_smk_stage, lnp_pad_play);
+        }
+        i = lnp_smk_play;
+        lnp_pads_mode_next();
+        CHECK(lnp_smk_play == i, "the modes: STAGE's and Show's");
+        home(), frames(2);
+        CHECK(lnp_smk_stage == 4u, "back on STAGE: its mode again (%u)", lnp_smk_stage);
+    }
     song.sel = TRK_DRUM;
     lnp_eg_tap(8);
     CHECK(!strcmp(ui.msg, "NO ENGINE"), "the drums (%s)", ui.msg);
