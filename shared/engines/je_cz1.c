@@ -69,8 +69,9 @@
  * and its tone's values: CF_W1A CF_W1B line 1's FIRST 0..7 and SECOND 0..8 (0 none), CF_W2A (1..8) CF_W2B line 2's,
  * CF_SEL 0..3, CZ_LINE, CF_NEG CF_OCT CF_NOTE CF_FINE, CF_KFW(k) CF_KFA(k); its envelopes: CZ_TONE(t), a cz_tone_t.
  * Documented: all of the above. ESTIMATED: a RATE's time (a slope that doubles each 8 of the 127 steps the tone data
- * holds, a full swing from about a minute to about 1 ms), the DCA's LEVEL (0.6 dB a step), the DCO's LEVEL (sixteenths of a
- * semitone up to 4 semitones at 64, then semitones), the key follows' curves. */
+ * holds, a full swing from about a minute to about 1 ms), the DCA's LEVEL (0.6 dB a step), the key follows' curves.
+ * The DCO's LEVEL, derived: an eighth of a semitone up to 63, then 2 semitones: Casio's Sound Data Book says of ELEC. BASS 2
+ * (LEVEL 66 once the key is let go) "1 octave higher", and COMPUTER GAME's 32, 58, 66 are then a third, a fifth, an octave. */
 #ifndef CZ_FULL
 #define CZ_FULL 0
 #endif
@@ -699,7 +700,7 @@ static void cz_fcfg(cz_blk_t *b, int32_t sg)
 static inline int32_t cz_epitch(int32_t x)
 {
     x >>= 8;
-    return x <= 64 * 256 ? x >> 4 : x < 68 * 256 ? 1024 : x - 64 * 256;
+    return x <= 64 * 256 ? x >> 3 : x < 68 * 256 ? 2048 : (x - 64 * 256) * 2;
 }
 #else
 #define CZ_CFG cz_cfg

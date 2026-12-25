@@ -216,8 +216,9 @@ static void cz_convert(int16_t *p, cz_tone_t *q)
         CZ_ST(w, 4, 0, 0);
         q->sus[w] = 3, q->end[w] = 5;
         if (pa) {                                            /* the pitch falling to the note */
-            int32_t u = pa <= 64 ? pa : pa - 64 + 4;         /* (1/16 semitones up to 4, then semitones) */
-            CZ_ST(o, 0, 99, u > 63 ? 99 : pa <= 64 ? u : 60 + u > 99 ? 99 : 60 + u);
+            int32_t u = pa <= 64 ? pa : 64 + (pa - 64) * 16; /* (1/16 semitone) */
+            u = u < 128 ? (u + 1) / 2 : (u + 16) / 32 + 60;  /* (the LEVEL: 1/8 semitone up to 8, then 2 semitones) */
+            CZ_ST(o, 0, 99, u > 99 ? 99 : u);
             CZ_ST(o, 1, cz_rate_for(o, (int32_t)(((int64_t)pt * q->level[o][0] << 16) >> 24)), 0);
             q->end[o] = 2;
         }

@@ -2991,7 +2991,10 @@ static void jr_center_pads(const yei_panel_t *pn)
         for (e = pn->psec; e->name; e++)
             if ((e->a >= 16u) == (jr_pp2 != 0)) {
                 int32_t a = e->a & 15, y0 = (cm ? 22 : 24) + (a / 8) * pitch, x0 = (a % 8) * 30 + 3, x1 = ((e->b & 15) % 8) * 30 + 27;
-                cv_text_in((x0 + x1) / 2 - 40, y0 - (cm ? (int32_t)AF_S_CAP_Y : 3), 80, &AF_S, e->name, pn->pg[0].col, JR_BLACK);
+                if (e->name[0] == '\1')                 /* (wider than its line, a free pad after it: from the line's left) */
+                    cv_text(x0, y0 - (cm ? (int32_t)AF_S_CAP_Y : 3), &AF_S, e->name + 1, pn->pg[0].col);
+                else
+                    cv_text_in((x0 + x1) / 2 - 40, y0 - (cm ? (int32_t)AF_S_CAP_Y : 3), 80, &AF_S, e->name, pn->pg[0].col, JR_BLACK);
                 cv_rect(x0, y0 + 10, x1 - x0, 1, pn->pg[0].col);
             }
     }
@@ -3026,6 +3029,11 @@ static void jr_center_list(const yei_panel_t *pn)
             cv_text(x + (np > 3u ? 2 : 4), y, &AF_S, kn->lab, hot ? JR_WHITE : cur ? pc : JR_GRAY);
             cv_text_r(x + cw - (np > 3u ? 2 : 4), y, &AF_S, v, hot || cur ? JR_WHITE : JR_GRAY, JR_BLACK);
         }
+        for (k = 0; pn->pgname && pn->pgname(pg) && k < 8u; k++)   /* (UX: a page of one of several: which, in its first free row) */
+            if (!jr_knob(k)) {
+                cv_text(x + 2, JR_BAR_Y + 2 + (int32_t)k * JR_LV_ROW, &AF_S, pn->pgname(pg), pg == keep ? pc : JR_GRAY);
+                break;
+            }
         if (x)
             cv_rect(x, JR_BAR_Y + 2, 1, 8 * JR_LV_ROW - 2, JR_TRACK);
     }
@@ -3060,6 +3068,7 @@ static void jr_draw_center(const yei_panel_t *pn)
             jr_page = (uint8_t)pg;
             for (k = 0; k < 8u; k++)
                 h = jr_hs(jr_h(h, (uint32_t)jr_kshow(k, n, s)), s);
+            h = jr_hs(h, jr_pgname(pn, pg));
         }
         jr_page = (uint8_t)keep;
         for (k = 0; v && k < 16u; k++)                  /* PADS: what the LEDs show */

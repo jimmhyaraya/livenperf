@@ -351,7 +351,8 @@ static uint32_t ycz_curve(int32_t dx, int draw)
     for (s = 0; s < end; s++) {
         int32_t x1 = x + (int32_t)(w[s] * (YCZ_CX1 - YCZ_CX0) / sum);
         int32_t y1 = YCZ_CY1 - (s + 1u == end ? 0 : q->level[e][s]) * (YCZ_CY1 - YCZ_CY0) / 99;
-        cv_line_t(x - dx, y, x1 - dx, y1, s == st ? JR_WHITE : YZ_COL0, s == st ? 3 : 2);
+        for (i = 0; i < (s == st ? 3 : 2); i++)                  /* (as thick across as down) */
+            cv_line_t(x - dx + i, y, x1 - dx + i, y1, s == st ? JR_WHITE : YZ_COL0, s == st ? 3 : 2);
         x = x1, y = y1;
         if (s + 1u == sus) {
             x1 = x + (int32_t)(w[8] * (YCZ_CX1 - YCZ_CX0) / sum);
@@ -448,10 +449,10 @@ static const yei_psec_t YCZ_KS_FX[] = {{"TEMPO", 0, 0}, {"SOUND", 1, 1}, {"REVER
 static const char *const YCZ_DIAL[YEI_NPG][8] = {
     {"RANGE", "TIME", "TRANS", 0, "WAVE", "DELAY", "RATE", "DEPTH"},
     {"FIRST", "SECOND", "DCW 1", "DCA 1", "FIRST", "SECOND", "DCW 2", "DCA 2"},
-    {"STEP", "RATE", "LEVEL", "SUSTAIN", "END", 0, 0, 0},
+    {"STEP", "RATE", "LEVEL", "SUST", "END", 0, 0, 0},
     {"+ / -", "OCT", "NOTE", "FINE", 0, 0, 0, 0},
     {"BPM", "VINTAGE", "TIME", "LEVEL", "TYPE", "TIME", "LEVEL", "LEVEL"}};
-static const yei_psec_t YCZ_SEC[] = {{"EFFECT", 0, 1}, {"LINE SELECT", 4, 7}, {"PORTA", 8, 9}, {"MONO", 10, 10}, {"MODULATION", 13, 14},
+static const yei_psec_t YCZ_SEC[] = {{"EFFECT", 0, 1}, {"LINE SELECT", 4, 7}, {"PORTA", 8, 9}, {"MONO", 10, 10}, {"\1MODULATION", 13, 14},
     {"DCO 1", 17, 18}, {"DCW 1", 19, 20}, {"DCA 1", 21, 22}, {"DCO 2", 25, 26}, {"DCW 2", 27, 28}, {"DCA 2", 29, 30}, {0}};
 static const yei_pad_t YCZ_PAD2[15] = {
     {"VIBRATO", YZ_PA, "VIB"}, {"DCO 1 WAVE", YZ_PA, "WFrm"}, {"DCO 1 ENV", YZ_PA, "ENV"}, {"DCW 1 KEY", YZ_PA, "KeyF"},
