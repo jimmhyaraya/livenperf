@@ -130,7 +130,9 @@ def case(u, w, synth, p, n, rep, hold, c1v=None):
     u.lost = 0
     if not u.load(p):
         return None
-    time.sleep(0.4)                                  # (the sound's load, its voice, the screen)
+    time.sleep(0.8)                                  # (the sound's load, its voice, the screen; and past yei_last.c's
+                                                     # record of it 0.4 s after, 2-3 ms with the interrupts off: a late
+                                                     # buffer that is not the sound's)
     u.stat(True, c1v and c1v[1])
     u.notes(n, True)
     time.sleep(hold)
