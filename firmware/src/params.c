@@ -611,6 +611,34 @@ static int page_for_drum(const page_t *pg)
 static int lnp_page_hidden(const page_t *pg);       /* LIVEnPERF 2.3: GLO > PLAYER CH only with MULTI (lnp_ui.c) */
 /* (2.7) the value a page's place turns: its id, or for a row of the panel the selected track's engine's knob there
  * (0xFF: none) */
+/* LIVEnPERF 2.7 (Jim 2026-12-25; UX fm1-interruptores-con-giro): on a board without pads a synth's switch is a place of
+ * its panel, one switch a place: turned right it is on, left off (lnp_ui.c lnp_panel_sw). A switch is a bit of a value
+ * the sound already has, so a stored sound is what it was: bits = (value + off) & msk. A row here takes the place the
+ * engine's list has there (or its empty one); the list itself, the J Edition's too, stays as it is.
+ * J-106 (eng_dco.c: WAVE = P_E0 SAW, PLS, S+P, OFF; VCA = P_X1 ENV, GATE; CHORUS = P_E7 OFF, I, II, I+II), its last page:
+ * RANGE as it was, then PLS, SAW, the VCA's ENV; CHORUS I and II */
+#ifndef LNP_PANEL_SW
+#define LNP_PANEL_SW LNP_PANEL_SHORT
+#endif
+typedef struct { uint8_t eng, place, id, bit, off, msk, sec; char name[4]; } lnp_sw_t;
+#if LNP_PANEL_SW
+static const lnp_sw_t LNP_SW[] = {
+    {ENGI_DCO, 17, P_E0, 1, 1, 3, JE_N_DCO, "PLS"}, {ENGI_DCO, 18, P_E0, 0, 1, 3, JE_N_DCO, "SAW"},
+    {ENGI_DCO, 19, P_X1, 0, 1, 1, JE_N_VCA, "ENV"},
+    {ENGI_DCO, 20, P_E7, 0, 0, 3, JE_N_CHORUS, "I"}, {ENGI_DCO, 21, P_E7, 1, 0, 3, JE_N_CHORUS, "II"},
+};
+#endif
+static const lnp_sw_t *lnp_sw_at(uint32_t eng, uint32_t place)   /* the switch at a place of the engine's panel, or 0 */
+{
+#if LNP_PANEL_SW
+    uint32_t i;
+    for (i = 0; i < sizeof LNP_SW / sizeof LNP_SW[0]; i++)
+        if (LNP_SW[i].eng == eng && LNP_SW[i].place == place)
+            return &LNP_SW[i];
+#endif
+    (void)eng, (void)place;
+    return 0;
+}
 static uint32_t page_id(const page_t *pg, uint32_t slot)
 {
     uint32_t id = pg->id[slot];
@@ -619,8 +647,10 @@ static uint32_t page_id(const page_t *pg, uint32_t slot)
         id -= P_PK0;
         if (is_drum(TSEL))
             return 0xFFu;
-        if (e->panel)
-            return id < e->panel->n ? e->panel->k[id].id : 0xFFu;
+        if (e->panel) {
+            const lnp_sw_t *w = lnp_sw_at(TSEL->eng_req % NENGINES, id);
+            return w ? w->id : id < e->panel->n ? e->panel->k[id].id : 0xFFu;
+        }
         return id < 8u && e->edit[id].label && e->edit[id].label[0] != '-' ? P_E0 + id : 0xFFu;   /* (its EDIT 1, EDIT 2) */
     }
     return id;

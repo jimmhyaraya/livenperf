@@ -76,7 +76,9 @@ static void all_on(uint32_t e)                           /* every value of the e
         for (r = 0; r < rows; r++)
             for (k = 0; k < 4u; k++)
                 on += page_id(&PAGES[rowpg[r]], k) == id;
-        CHECK(on == 1u, "%s: its value %s is on the panel once (%u)", ENGINES[e]->name, l, on);
+        for (r = 0, k = 0; r < P_PKN; r++)                 /* (a value with switches: a place each, LNP_SW) */
+            k |= lnp_sw_at(e, r) && lnp_sw_at(e, r)->id == id;
+        CHECK(on == 1u || (k && on >= 1u), "%s: its value %s is on the panel once (%u)", ENGINES[e]->name, l, on);
     }
 }
 static const char *shown(uint32_t slot) { static char s[16]; lnp_panel_val(cur_page(), slot, s, 0); return s; }
@@ -171,6 +173,8 @@ int main(void)
       TSEL->p[P_LD_PIT] = (int16_t)(d->min / 2); CHECK(shown(2)[0] == '-' && shown(2)[1] >= '4' && shown(2)[1] <= '5' && shown(2)[2] == '.', "half way down: -5 (%s)", shown(2)); }
     for (i = 1; i < rows; i++)
         knob(EN_PRESET, 1);
+    if (LNP_PANEL_SW)                                    /* (the FM-1: CHORUS' two switches are the row after) */
+        knob(EN_PRESET, -1);
     CHECK(page_id(cur_page(), 0) == P_TRANS, "the last row: RANGE first");
     { static const int8_t FROM[6] = {0, 12, 0, -12, 5, -5}, STEP[6] = {1, 1, -1, -1, 1, -1}, TO[6] = {12, 12, -12, -12, 12, -12};
       static const char *const FT[3] = {"16'", "8'", "4'"};
@@ -186,6 +190,41 @@ int main(void)
       knob(EN_K1, -1); CHECK(TSEL->p[P_TRANS] == 12, "RANGE: from 19 down: 4' (%d)", TSEL->p[P_TRANS]);
       TSEL->p[P_TRANS] = 0; }
     CHECK(strlen(shown(1)) <= 4u && strlen(shown(2)) <= 4u && strlen(shown(3)) <= 4u, "the switches' words: four letters");
+#if LNP_PANEL_SW
+    {   /* 5b (Jim 2026-12-25, UX fm1-interruptores-con-giro): a switch a place: right on, left off; the first detent
+         * lights it only; a bit of the value the sound has. J-106: RANGE, PLS, SAW, the VCA's ENV; then CHORUS I, II */
+        const char *sec = 0;
+        uint32_t h;
+        CHECK(page_id(cur_page(), 1) == P_E0 && page_id(cur_page(), 2) == P_E0 && page_id(cur_page(), 3) == P_X1,
+              "RANGE's row: PLS and SAW the WAVE's, ENV the VCA's");
+        CHECK(!strcmp(lnp_panel_name(17, &sec), "PLS") && !strcmp(sec, "DCO") && !strcmp(lnp_panel_name(18, &sec), "SAW") &&
+              !strcmp(lnp_panel_name(19, &sec), "ENV") && !strcmp(sec, "VCA"), "their names and sections");
+        TSEL->p[P_E0] = 0, TSEL->p[P_X1] = 0, TSEL->p[P_E7] = 0; frames(2);
+        h = sum();
+        CHECK(!strcmp(shown(1), "OFF") && !strcmp(shown(2), "ON") && !strcmp(shown(3), "ON"), "WAVE SAW, VCA ENV: PLS OFF, SAW ON, ENV ON (%s)", shown(1));
+        fm1_ms += 5000;
+        knob(EN_K2, 1); CHECK(TSEL->p[P_E0] == 0 && sum() == h, "PLS: the first detent changes nothing (%d)", TSEL->p[P_E0]);
+        knob(EN_K2, 1); CHECK(TSEL->p[P_E0] == 2 && !strcmp(shown(1), "ON"), "PLS: the second sets it: S+P (%d)", TSEL->p[P_E0]);
+        knob(EN_K2, 1); CHECK(TSEL->p[P_E0] == 2, "PLS: right again, on as it was (%d)", TSEL->p[P_E0]);
+        knob(EN_K3, -2); CHECK(TSEL->p[P_E0] == 1 && !strcmp(shown(2), "OFF") && !strcmp(shown(1), "ON"), "SAW: two detents left: off, PLS alone (%d)", TSEL->p[P_E0]);
+        knob(EN_K2, -2); CHECK(TSEL->p[P_E0] == 3, "PLS off too: WAVE OFF (%d)", TSEL->p[P_E0]);
+        knob(EN_K2, -2); CHECK(TSEL->p[P_E0] == 3, "PLS: left again, off as it was (%d)", TSEL->p[P_E0]);
+        knob(EN_K3, 2); CHECK(TSEL->p[P_E0] == 0, "SAW on: WAVE SAW (%d)", TSEL->p[P_E0]);
+        fm1_ms += 5000;
+        knob(EN_K3, -1); CHECK(TSEL->p[P_E0] == 0, "SAW: a detent after 3 s is a first one again (%d)", TSEL->p[P_E0]);
+        knob(EN_K2, 1); knob(EN_K3, -1); CHECK(TSEL->p[P_E0] == 0, "a detent on another switch between: a first one again (%d)", TSEL->p[P_E0]);
+        knob(EN_K4, -2); CHECK(TSEL->p[P_X1] == 1 && !strcmp(shown(3), "OFF"), "the VCA's ENV off: GATE (%d)", TSEL->p[P_X1]);
+        knob(EN_K4, 2); CHECK(TSEL->p[P_X1] == 0 && sum() == h, "and on: ENV; no other value moved");
+        knob(EN_PRESET, 1);
+        CHECK(page_id(cur_page(), 0) == P_E7 && page_id(cur_page(), 1) == P_E7 && page_id(cur_page(), 2) == 0xFFu, "the row after: CHORUS I, II");
+        CHECK(!strcmp(lnp_panel_name(20, &sec), "I") && !strcmp(sec, "CHORUS") && !strcmp(lnp_panel_name(21, &sec), "II"), "their names");
+        knob(EN_K1, 2); CHECK(TSEL->p[P_E7] == 1 && !strcmp(shown(0), "ON") && !strcmp(shown(1), "OFF"), "CHORUS I (%d)", TSEL->p[P_E7]);
+        knob(EN_K2, 2); CHECK(TSEL->p[P_E7] == 3, "and II: I+II (%d)", TSEL->p[P_E7]);
+        knob(EN_K1, -2); CHECK(TSEL->p[P_E7] == 2, "I off: II (%d)", TSEL->p[P_E7]);
+        knob(EN_K2, -2); CHECK(TSEL->p[P_E7] == 0 && sum() == h, "II off: OFF; no other value moved (%d)", TSEL->p[P_E7]);
+        knob(EN_PRESET, -1);
+    }
+#endif
     /* 6: every engine without a list */
     for (e = 0; e < NENGINES; e++) {
         if (ENG_HIDDEN(e))
@@ -218,6 +257,7 @@ int main(void)
     engine(ENGI_DCO);
     for (i = 0; i < pn->n; i++) {
         const char *sec = 0, *nm = lnp_panel_name(i, &sec);
+        if (lnp_sw_at(ENGI_DCO, i)) { CHECK(nm && sec && strlen(nm) <= 3u, "a switch: its name and section"); continue; }
         if (pn->k[i].id == 0xFFu) { CHECK(!nm, "an empty place has no name"); continue; }
         CHECK(nm && nm[0] && sec && !strcmp(sec, JE_NAMES[pn->k[i].s & (LNP_PANEL_SHORT ? 63u : 255u)]), "knob %u: a name and its section", i);
 #if LNP_PANEL_SHORT

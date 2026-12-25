@@ -284,6 +284,11 @@ static const char *lnp_panel_name(uint32_t i, const char **sec)
 {
     const engine_t *e = ENGINES[TSEL->eng_req % NENGINES];
     if (e->panel) {
+        const lnp_sw_t *w = lnp_sw_at(TSEL->eng_req % NENGINES, i);
+        if (w) {                                         /* (a switch: its own section and name, params.c LNP_SW) */
+            *sec = JE_NAMES[w->sec];
+            return w->name;
+        }
         if (i >= e->panel->n || e->panel->k[i].id == 0xFFu)
             return 0;
 #if LNP_PANEL_SHORT
@@ -329,6 +334,12 @@ UI_SMALL static void lnp_panel_count(const page_t *pg, char *ti, uint32_t *k, ui
     } else if (*k > rows)
         *k -= rows - pgs;
 }
+/* (2.7, UX fm1-interruptores-con-giro) the switch a row's place is (params.c LNP_SW), or 0; on: its bit of the value */
+static const lnp_sw_t *lnp_panel_sw(const page_t *pg, uint32_t slot)
+{
+    return lnp_panel_row(pg) >= 0 && slot < 4u ? lnp_sw_at(TSEL->eng_req % NENGINES, pg->id[slot] - P_PK0) : 0;
+}
+static uint32_t lnp_sw_on(const lnp_sw_t *w, int32_t v) { return ((uint32_t)(v + w->off) & w->msk) >> w->bit & 1u; }
 /* the value of a row's knob as the panel shows it: s the short text in the knob (four letters), the arc's part of
  * 1000 returned (-1: none, a switch); full: the whole word (the large line). A synth with a list: 0.0 .. 10, a signed
  * one -10 .. 10 on the same scale; the others 0 .. 100. Words, semitones and short counts as they are; the sound's
@@ -344,6 +355,10 @@ UI_SMALL static int32_t lnp_panel_val(const page_t *pg, uint32_t slot, char *s, 
     if (!d || !vp)
         return -1;
     v = *vp, r = d->max - d->min;
+    if (lnp_panel_sw(pg, slot)) {
+        str_cpy(s, lnp_sw_on(lnp_panel_sw(pg, slot), v) ? "ON" : "OFF", 4);
+        return -1;
+    }
     if (page_id(pg, slot) == P_TRANS && (v == 0 || v == 12 || v == -12)) {
         str_cpy(s, v ? v > 0 ? "4'" : "16'" : "8'", 4);
         return -1;
@@ -379,8 +394,8 @@ UI_SMALL static int lnp_panel_pic(void)
     int16_t *vp;
     const param_desc_t *d;
     uint32_t id;
-    if (!ui.hot_t || ui.hot_col > 3u || !(d = page_desc(pg, ui.hot_col, &vp)) || !vp)
-        return 0;
+    if (!ui.hot_t || ui.hot_col > 3u || !(d = page_desc(pg, ui.hot_col, &vp)) || !vp || lnp_panel_sw(pg, ui.hot_col))
+        return 0;                                        /* (a switch of the WAVE: no drawing, its box) */
     id = page_id(pg, ui.hot_col);
     if (TSEL->eng_req % NENGINES == ENGI_FM6 && (id == P_E0 || id == P_X0 || id == P_X1))   /* (ALG; OP, ON/OFF) */
         return 1;
@@ -430,6 +445,12 @@ UI_SMALL static void lnp_panel_draw(int row)
         cv_begin(240, 28, C_BLACK);                      /* the knob last turned, large */
         if ((nm = lnp_panel_name(pg0 + hot, &sec)) != 0) {
             int32_t w;
+            char sn[16];
+            if (lnp_panel_sw(p0 + on, hot & 3u)) {       /* (a switch: whose it is too, "CHORUS II") */
+                uint32_t n = str_len(sec);
+                str_cpy(sn, sec, 11), sn[n < 10u ? n : 10u] = ' ', str_cpy(sn + (n < 10u ? n : 10u) + 1u, nm, 4);
+                nm = sn;
+            }
             lnp_panel_val(p0 + on, hot & 3u, s, 1);
             w = (int32_t)text_w(&FONT_S, s) * 2;
             lnp_textk(236 - w, 3, s, C_HI, 2, 2);
@@ -462,7 +483,17 @@ UI_SMALL static void lnp_panel_draw(int row)
             if (!(ch >> (r * 4u + i) & 1u))
                 continue;
             cv_begin(60, 62, C_BLACK);
-            if ((nm = lnp_panel_name(pg0 + r * 4u + i, &sec)) != 0) {
+            if ((nm = lnp_panel_name(pg0 + r * 4u + i, &sec)) != 0 && lnp_panel_sw(p0 + r, i)) {
+                int16_t *vp;                             /* a switch: a box, full when it is on; its name under it */
+                uint32_t on1 = page_desc(p0 + r, i, &vp) && vp && lnp_sw_on(lnp_panel_sw(p0 + r, i), *vp);
+                uint16_t bc = lit ? c : on1 ? (r == on ? C_AMB : C_DIM) : C_LINE;
+                lnp_panel_val(p0 + r, i, s, 0);
+                cv_rect(x - 23, cy - 11, 46, 22, bc);
+                if (!on1)
+                    cv_rect(x - 22, cy - 10, 44, 20, C_BLACK);
+                cv_text(x - (int32_t)text_w(&FONT_S, s) / 2, cy - 7, &FONT_S, s, on1 ? C_BLACK : r == on ? C_HI : C_GRAY);
+                cv_text(x - (int32_t)text_w(&FONT_S, nm) / 2, 45, &FONT_S, nm, r == on ? C_HI : C_GRAY);
+            } else if (nm) {
                 end = lnp_panel_val(p0 + r, i, s, 0) * 768 / 1000;
                 for (a = 0; a <= 768; a += 3) {          /* the arc: 270 degrees from the lower left */
                     uint32_t t = (uint32_t)(384 + a) & 1023u;
@@ -494,6 +525,32 @@ UI_SMALL static int lnp_panel_range(const page_t *pg, uint32_t slot, int32_t ste
         ui_message(say);
     TSEL->p[P_TRANS] = (int16_t)to;
     ml_knob(TSEL, P_TRANS);
+    return 1;
+}
+/* a panel's switch (params.c LNP_SW): right on, left off. The first detent only lights it, its name and state over the
+ * rows; the next, within 3 s, sets it: a knob brushed changes nothing (UX fm1-interruptores-con-giro) */
+UI_SMALL static int lnp_panel_sw_turn(const page_t *pg, uint32_t slot, int32_t steps)
+{
+    static uint32_t at, ms;
+    const lnp_sw_t *w = lnp_panel_sw(pg, slot);
+    const char *say;
+    int16_t *vp;
+    uint32_t key, go, b, nb;
+    if (!w || !steps)
+        return 0;
+    key = (uint32_t)(pg->id[slot] - P_PK0) + 1u + (song.sel << 8);
+    go = (key == at && fm1_ms - ms < 3000u) || steps > 1 || steps < -1;
+    at = key, ms = fm1_ms;
+    if (!go || !page_desc(pg, slot, &vp) || !vp)
+        return 1;
+    b = (uint32_t)(*vp + w->off) & w->msk;
+    nb = steps > 0 ? b | 1u << w->bit : b & ~(1u << w->bit);
+    if (nb == b)
+        return 1;
+    if ((say = param_touch(TSEL, w->id)) != 0)
+        ui_message(say);
+    *vp = (int16_t)((nb - w->off) & w->msk);
+    ml_knob(TSEL, w->id);
     return 1;
 }
 UI_SMALL static int lnp_on_columns_top(void)
@@ -1294,7 +1351,7 @@ UI_SMALL static int lnp_on_tracks_knob(uint32_t *slot, int32_t steps)
 /* edit_param: KNOB 4 is ACTION, SAVE runs it (lnp_pages.c); its pages' knobs */
 UI_SMALL static int lnp_on_edit_param(const page_t *pg, uint32_t slot, int32_t steps)
 {
-    if (lnp_panel_range(pg, slot, steps))                /* (2.7) */
+    if (lnp_panel_range(pg, slot, steps) || lnp_panel_sw_turn(pg, slot, steps))   /* (2.7) */
         return 1;
     if (!LNP_SEQ_UI && lnp_act_knob(slot, steps))
         return 1;
