@@ -1019,6 +1019,7 @@ static __attribute__((noinline)) void jr_delay(const int32_t *dly_in, int32_t *w
         jd.lp[0] = jd.lp[1] = jd.t = jd.a = 0;
         jd.old = DLY_LEN;
         jd.in = 65536;
+        jd.rest = 0;
         jd.type = (uint8_t)nt;
     }
     ty = jd.type;
