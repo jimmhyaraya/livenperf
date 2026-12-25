@@ -34,6 +34,9 @@
 
 static uint8_t nor[0x100000];            /* the SPI NOR (erased: 0xFF) */
 #define SMP_USER_XIP(k) ((const uint8_t *)nor + SMP_USER_BASE + (k) * SMP_USER_SIZE)   /* eng_sample.c */
+#if YEI_FM1
+#include "../../firmware/hal/fm1_yei.h"
+#endif
 #define main hostsim_main
 #include "../../tests/hostsim.c"
 #undef main
@@ -58,7 +61,8 @@ void isr_alnk0(void) {}
 
 /* ------------------------------------------------------------ the panel --- */
 #if YEI_FM1
-#include "../../firmware/hal/fm1_yei.h"
+static uint32_t fm1__lock(void) { return 0; }
+static void fm1__unlock(uint32_t k) { (void)k; }
 #endif
 #define FM1_NCOL 11u
 static const int8_t FM1_KEYMAP[6][FM1_NCOL] = {      /* as hal/fm1_input.h: key id at (column, row bit) */
@@ -210,6 +214,9 @@ static void fl_plain_window_init(void) {}
 #include "../../firmware/src/storage.c"
 #include "../../firmware/src/upreset.c"
 #include "../../firmware/src/project.c"
+#if YEI_FM1
+#include "../../firmware/src/yei_last.c"
+#endif
 
 /* ------------------------------------------------- main.c and its HAL --- */
 #if FELUCCA_CPU2
@@ -258,6 +265,9 @@ static void cdc_task(void) {}
 #define usb_retry(ms) ((void)(ms))
 #define usb_detach() ((void)0)
 #include "../../firmware/src/master.c"
+#if YEI_FM1
+#include "yei_files.h"
+#endif
 #include "../../firmware/src/main.c"
 #undef usb_poll
 #undef usb_start

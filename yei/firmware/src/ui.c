@@ -398,9 +398,9 @@ static uint32_t large_kind(void)
     uint32_t g;
     if (!(ui_prefs & PREF_LARGE))
         return LK_OFF;
-    if (ui.layer)
+    if (UI_LAYER)
         return LK_LABEL;
-    if (ui.home)                                        /* (HOME > TRACKS: its rows need the panel, the cards as on */
+    if (UI_HOME)                                        /* (HOME > TRACKS: its rows need the panel, the cards as on */
         return home_tracks() ? LK_LABEL : LK_TALL;      /* a list page; the rows' names in M: draw_home_tracks) */
     g = cur_page()->graph;
     return g == GR_BROWSE || g == GR_SLOTS || g == GR_USER || g == GR_PATS || g == GR_SONG || g == GR_ROLL ||
@@ -543,11 +543,11 @@ static void help_start(void) { ui.help_t = (uint8_t)(help_on() ? HELP_FRAMES : 0
 static void page_entered(void)
 {
     const page_t *pg = cur_page();
-    if (!ui.home && pg->graph == GR_EVENTS)      /* AUTOMATION: + ADD on the SEQ cursor's step */
+    if (!UI_HOME && pg->graph == GR_EVENTS)      /* AUTOMATION: + ADD on the SEQ cursor's step */
         ev_enter();
-    if (!ui.home && lock_page_ok(ui.page))
+    if (!UI_HOME && lock_page_ok(ui.page))
         ui.plk_src = (uint8_t)(ui.page + 1u);
-    song.seq_mode = !ui.home && pg->fam == FAM_SEQ;
+    song.seq_mode = !UI_HOME && pg->fam == FAM_SEQ;
     ui.entry_open = 0;
     ui.hot_t = 0;                                /* clear the previous page's emphasis */
     ui.act = pg->graph == GR_USER ? 4u : 0u;     /* the save screen is ready for OCT+ */
@@ -605,17 +605,17 @@ static uint32_t note_set_len(track_t *t, uint32_t i, uint32_t want)
  * down / up. KNOB 1 STEP, 2 LANE, 3 HIT, 4 ACC edit the cursor step. A sound load never converts the
  * steps: the grid shows a step's notes on their lanes (eng_drum.c step_lanes) and an edit makes the lane its
  * own (grid_own). Live recording on a DRUM track writes hits (seq.c rec_note) */
-static int grid_on(void) { return !ui.home && !ui.menu && !ui.confirm && cur_page()->graph == GR_ROLL && drum_track(TSEL); }
+static int grid_on(void) { return !UI_HOME && !ui.menu && !ui.confirm && cur_page()->graph == GR_ROLL && drum_track(TSEL); }
 /* SEQ > DETAIL (1.5.1, Discussion #199; params.c, between STEP and AUTOMATION): a step page as STEP (the cursor, the
  * roll's keys, the grid's lane and page keys), its knobs the cursor step's CHANCE RATCH NUDGE VEL (ui_input.c sd_turn),
  * its panel their lanes (ui_graph.c graph_detail). No state of its own: the page is what says so */
 static int detail_on(void)
 {
-    return !ui.home && !ui.menu && !ui.confirm && cur_page()->scope == SC_STEP && str_eq(cur_page()->title, "DETAIL");
+    return !UI_HOME && !ui.menu && !ui.confirm && cur_page()->scope == SC_STEP && str_eq(cur_page()->title, "DETAIL");
 }
 /* GLO > SONG (1.2): the white keys A B C D (A3 B3 C4 D4, white places 2..5: seq.c song_key) set the selected cell's slot;
  * they do not sound there, the other keys play as anywhere (seq.c keyboard_block: song.grid 3) */
-static int song_keys_on(void) { return !ui.home && !ui.menu && !ui.confirm && !ui.layer && cur_page()->graph == GR_SONG; }
+static int song_keys_on(void) { return !UI_HOME && !ui.menu && !ui.confirm && !UI_LAYER && cur_page()->graph == GR_SONG; }
 
 /* black key place p (seq.c key_place) held, 0 = not */
 static int black_held(uint32_t p)
@@ -743,7 +743,7 @@ static void follow_hold(void)
 static void follow_poll(void)
 {
     uint32_t len = (uint32_t)TSEL->p[P_SLEN], want;
-    if (!song.playing || ui.home || ui.menu || ui.confirm || cur_page()->graph != GR_ROLL || drum_track(TSEL)) {
+    if (!song.playing || UI_HOME || ui.menu || ui.confirm || cur_page()->graph != GR_ROLL || drum_track(TSEL)) {
         follow.hold = 0;
         return;
     }
@@ -775,9 +775,15 @@ static void note_name(char *b, uint32_t n)
  * to 1.4.1 the last); HOME: home_tap). From another
  * family the family's page shown last (SAVE: USER); one that is not the family's any more (a page that moved, as GLOBAL
  * and SYSTEM in 1.2), or not shown for this track, gives the family's first */
+static void go_home(void);
 static void open_family(uint32_t fam)
 {
-    if (!ui.home && cur_page()->fam == fam) {          /* same button again: next page */
+#if YEI_SLIM                                             /* (no page of Felucca's: the panel's screen) */
+    (void)fam;
+    go_home();
+    return;
+#endif
+    if (!UI_HOME && cur_page()->fam == fam) {          /* same button again: next page */
         uint32_t n, i = ui.page;
         for (n = 0; n < NPAGES; n++) {
             i = (i + 1u) % NPAGES;
@@ -815,7 +821,7 @@ static void go_home(void)
 static void home_tap(void)
 {
     uint32_t i = ui.page + 1u;
-    if (ui.home) {
+    if (UI_HOME) {
         ui.fam_last[FAM_TRK] = 0;                     /* (open_family: the family's first, the MIXER) */
         open_family(FAM_TRK);
     } else if (cur_page()->fam == FAM_TRK && i < NPAGES && PAGES[i].fam == FAM_TRK) {
@@ -830,13 +836,17 @@ static void home_tap(void)
  * HOME, MIXER and CLOCK are one round, as HOME's taps go. A family of one page (GLO's SONG) stays */
 static void page_turn(int32_t dir)
 {
-    uint32_t fam = ui.home ? (uint32_t)FAM_TRK : cur_page()->fam, i, m = 0, at = 0;
+#if YEI_SLIM
+    (void)dir;
+    return;
+#endif
+    uint32_t fam = UI_HOME ? (uint32_t)FAM_TRK : cur_page()->fam, i, m = 0, at = 0;
     uint8_t ring[NPAGES + 1u];                          /* the round: page indices, 0xFF HOME */
     if (fam == FAM_TRK)
         ring[m++] = 0xFFu;
     for (i = 0; i < NPAGES; i++)
         if (PAGES[i].fam == fam && page_visible(i)) {
-            if (!ui.home && i == ui.page)
+            if (!UI_HOME && i == ui.page)
                 at = m;
             ring[m++] = (uint8_t)i;
         }
@@ -1699,12 +1709,12 @@ static void settings_later(void)
 {
     set_later.on = 1;
     set_later.page = ui.page;
-    set_later.home = ui.home;
-    set_later.layer = ui.layer;
+    set_later.home = UI_HOME;
+    set_later.layer = UI_LAYER;
 }
 static void settings_later_poll(void)                  /* ui_input, every pass */
 {
-    if (set_later.on && (set_later.page != ui.page || set_later.home != ui.home || set_later.layer != ui.layer ||
+    if (set_later.on && (set_later.page != ui.page || set_later.home != UI_HOME || set_later.layer != UI_LAYER ||
                          ui.menu || fm1_ms - scrn.idle >= SET_LATER_MS)) {
         set_later.on = 0;
         settings_save();
@@ -1858,7 +1868,7 @@ static uint32_t act_cols(void)                   /* the columns that are actions
 {
     const page_t *pg = cur_page();
     uint32_t c, m = 0;
-    if (ui.home)
+    if (UI_HOME)
         return 0;
     if (pg->graph == GR_EVENTS) return 16u;     /* AUTOMATION: no knob is an action; OCT+ by the row (ev_oct) */
     if (pg->graph == GR_TOOLS) return 15u;
@@ -1882,9 +1892,9 @@ static uint32_t act_cols(void)                   /* the columns that are actions
 /* the action OCT+ does: its column + 1, 0 = none picked yet (PHRASES has LOAD only) */
 static uint32_t act_col(void)
 {
-    if (!ui.home && cur_page()->graph == GR_SONG) return 1u;
-    if (!ui.home && cur_page()->graph == GR_EVENTS) return 5u;
-    return !ui.home && cur_page()->graph == GR_PATS ? 2u : ui.act;
+    if (!UI_HOME && cur_page()->graph == GR_SONG) return 1u;
+    if (!UI_HOME && cur_page()->graph == GR_EVENTS) return 5u;
+    return !UI_HOME && cur_page()->graph == GR_PATS ? 2u : ui.act;
 }
 
 static const char *act_name(uint32_t c)          /* column c's action (the footer hint) */

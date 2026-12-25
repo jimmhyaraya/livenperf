@@ -263,7 +263,7 @@ static void jr_fx_page(void)                            /* (Yei 0.4: FX, ui_inpu
 }
 static int jr_active(void)
 {
-    return jr_track() && ui.home && !ui.menu && !ui.confirm && !ui.layer && !ui.ly && !name_on();
+    return jr_track() && UI_HOME && !ui.menu && !ui.confirm && !UI_LAYER && !UI_LY && !name_on();
 }
 static int32_t jr_rtype(void)          /* JR_RTN's: the one set (model, size, damping), else the first of its model */
 {
@@ -1931,8 +1931,8 @@ static int jr_seq_guard(uint32_t *pressed)
     int took = 0, on = jr_active();
     song.rec = 0;
     jr_screen_check(on);
-    jr_arp_btn(pressed, jr_track() && !ui.menu && !ui.confirm && !name_on() && !ui.ly);
-    jr_hold_btn(pressed, jr_track() && !ui.menu && !ui.confirm && !name_on() && !ui.ly);
+    jr_arp_btn(pressed, jr_track() && !ui.menu && !ui.confirm && !name_on() && !UI_LY);
+    jr_hold_btn(pressed, jr_track() && !ui.menu && !ui.confirm && !name_on() && !UI_LY);
     jr_para_btn(pressed, on && !jr_patch && !jr_write);
     jr_legacy_btn(pressed, YEI && jr_track() && !ui.menu && !ui.confirm && !name_on() && !jr_write);
     if (on) {
@@ -1995,12 +1995,12 @@ static int jr_poll(uint32_t *kb, uint32_t *home, uint32_t *pressed, int32_t *lr)
         jr_lr_d = 0;                                    /* (a < / > held: not the panel's any more) */
         jr_kb_ms = 0;                                   /* (QA Y70-09: nor a KNOB BANK waiting for its second press) */
         jr_bt[0].t0 = 0;                                /* (SEQ REC, SEQ, SEQ PLAY: jr_seq_guard, on any screen) */
-        if (*home == BT_TAP && jr_track() && !ui.home && !ui.menu && !ui.confirm && !ui.layer && !ui.ly &&
+        if (*home == BT_TAP && jr_track() && !UI_HOME && !ui.menu && !ui.confirm && !UI_LAYER && !UI_LY &&
             !name_on()) {                               /* on one of Felucca's pages (MIXER, CLOCK ..) of a Yei */
             go_home();                                  /* track: PATCH goes straight back to the panel's screen */
             *home = BT_NONE;
         }
-        if (YEI && *kb && jr_track() && !ui.home && !ui.menu && !ui.confirm && !name_on()) {
+        if (YEI && *kb && jr_track() && !UI_HOME && !ui.menu && !ui.confirm && !name_on()) {
             go_home();                                  /* (0.4, QA UI-07: KNOB BANK on ARP's page opened MENU; */
             *kb = 0;                                    /* the panel's screen, where it changes page) */
             ui.force = 1;

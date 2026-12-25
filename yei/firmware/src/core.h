@@ -30,6 +30,21 @@
 #define YEI 0
 #define YEI_HOLD_SOLO 0
 #endif
+/* YEI_SLIM: the Yei without what Felucca has and no Yei screen reaches: its pages (the panel's screen is the only one),
+ * its quick layers, its sequencer (steps, motion, the song), PERFORM. 0: all compiled, as on the SMK-37. The FM-1's slot
+ * is 37,956 B smaller */
+#ifndef YEI_SLIM
+#define YEI_SLIM YEI_FM1
+#endif
+#if YEI_SLIM
+#define UI_HOME 1u
+#define UI_LAYER 0u
+#define UI_LY 0u
+#else
+#define UI_HOME ui.home
+#define UI_LAYER ui.layer
+#define UI_LY ui.ly
+#endif
 #ifndef FELUCCA_SLICE
 #define FELUCCA_SLICE (!FELUCCA_JUNO)         /* the SLICE engine (eng_slice.c), engine 13; FELUCCA_SLICE=0 builds without it */
 #endif
