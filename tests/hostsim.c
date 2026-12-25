@@ -19,7 +19,19 @@
 #include <stdlib.h>
 #include <string.h>
 #include <pthread.h>                    /* tests/cpu1_host.c: the second core as a thread (CORES=2) */
+/* (LIVEnPERF 1.1) the factory sample sets are examples in the user slots: a RAM image of the slots for the
+ * tests that bring none (host_example loads one; host_example_for loads a SAMPLE / GRAIN sound's set) */
+#ifndef SMP_USER_XIP
+static uint32_t host_slots[4u * 0x14000u / 4u];
+#define SMP_USER_XIP(k) ((const uint8_t *)host_slots + (k) * SMP_USER_SIZE)
+#endif
+#if BOARD_SMK37
+#include "smk_host_hw.h"                        /* (LIVEnPERF 2.0: the SMK's input HAL, its registers mapped to RAM) */
+#endif
 #define __attribute__(x)
+#ifndef LNP_GD_FM1
+#define LNP_GD_FM1 0                            /* (LIVEnPERF 1.2.3: no FM-1 GUIDE at the tests' power-ons; the emulator: 1) */
+#endif
 #ifndef LNP_ATUN
 #define LNP_ATUN 0                              /* (LIVEnPERF 0.7: no factory song ATUN; tests/lnp_atun_test.c: 1) */
 #endif
@@ -31,8 +43,11 @@
 #undef memset
 #undef memcpy
 #undef memcmp
+#if !BOARD_SMK37
 static struct { volatile uint32_t notes, buttons; } fm1_in;
 static volatile uint32_t fm1_remote_btn;           /* (2.7, fm1_input.h: the buttons held over MIDI) */
+static volatile uint32_t fm1_press_ms;             /* (LIVEnPERF 1.0.1, fm1_input.h: a button's press, its ms) */
+#endif
 static void fm1_irq_off(void) {}                 /* (the host: one thread) */
 static void fm1_irq_on(void) {}
 #include "../firmware/src/core.h"
@@ -45,11 +60,20 @@ static void fm1_irq_on(void) {}
 #include "../firmware/src/slicer.c"
 #include "../firmware/src/fx.c"
 static void fm1_delay_ms(uint32_t ms) { (void)ms; }
+#if BOARD_SMK37
+#include "../firmware/hal/smk_uart_tx.h"
+#include "../firmware/src/smk_midi_out.h"           /* (the SMK: TRS MIDI OUT, fed by usb.c) */
+#endif
 #include "../firmware/src/usb.c"
-#include "../firmware/src/midi_uart.c"                /* TRS MIDI IN: its parser (um_byte) feeds midi_in_q */
+#include "../firmware/src/midi_uart.c"                /* TRS MIDI IN: its parser (um_byte) feeds midi_in_q (the SMK has none: the host's tests only) */
 #if FELUCCA_ARRANGER
 #include "../firmware/src/arranger.c"
 #endif
+#if BOARD_SMK37
+#include "../firmware/src/smk_vel.h"
+#include "../firmware/src/smk_wheel.h"
+#endif
+#include "../firmware/src/lnp_vel.h"               /* (LIVEnPERF 1.1: GLO > VELO, read by seq.c) */
 #include "../firmware/src/seq.c"
 #define inst (trk[0])                   /* the single-part renders below: part 1 */
 
@@ -82,6 +106,8 @@ static uint64_t now_ns(void)
 static void host_tracks_init(void)                /* as felucca_init: defaults, empty patterns */
 {
     uint32_t i, k;
+    lnp_bg = 0, lnp_w1 = 0;                      /* (LIVEnPERF 1.0.1: the background clock off, as at power on) */
+    lnp_smp_fb_on = 0;                           /* (LIVEnPERF 1.1: SAMPLE without its set stays SAMPLE; lnp_song_test: on) */
     for (i = 0; i < G_COUNT; i++)
         song.g[i] = GP[i].def;
     song.g[G_BPM] = 120;                         /* (the tests' tempo; SLOOP powers on at 90) */
@@ -110,18 +136,63 @@ static void host_preset_req(track_t *t, uint32_t e, uint32_t pi)
     t->p[P_REL] = p->env[3];
     t->p[P_ED_FLT] = p->fenv;
     t->p[P_ED_FX] = preset_trim(e, pi % ENGINES[e]->npresets);
-    t->p[P_VOICE] = p->mono ? V_LEGATO : V_POLY;
+    t->p[P_VOICE] = PRESET_VOICE(p);
     for (i = 0; i < 4u; i++) {
         t->p[P_DIST + i] = (int16_t)(p->fx[i] ? p->fx[i] - 1 : FX_DEF[i]);
         t->p[P_AMODE + i] = (int16_t)(p->arp[i] ? p->arp[i] - 1 : TP[P_AMODE + i].def);
     }
     preset_extras(t->p, p);
+    preset_x(t->p, e, pi % ENGINES[e]->npresets);      /* (2.6: the engine's own values) */
     fm6_track_loaded(t);                          /* FM6: the preset's patch (ui.c apply_preset_to) */
 }
 static void host_preset(track_t *t, uint32_t e, uint32_t pi)
 {
+    uint32_t i;
     host_preset_req(t, e, pi);
+    for (i = 0; i < NVOICE && t->engine != e; i++)  /* (2.6) as voice.c engine_block: another engine's state gone */
+        memset(t->v[i].s, 0, sizeof t->v[i].s);
     t->engine = (uint8_t)e;
+}
+
+/* (LIVEnPERF 1.1) an example sample set (docs/samples/examples, gen_samples.py --examples) into user slot k */
+static void host_example(uint32_t k, const char *path)
+{
+    FILE *f = fopen(path, "rb");
+    if (f) {
+        size_t n = fread((uint8_t *)(uintptr_t)SMP_USER_XIP(k), 1, SMP_USER_SIZE, f);
+        (void)n;
+        fclose(f);
+    }
+    smp_user_scan(k);
+}
+/* the example file of factory set si (lower-case name), 0 when the set is no example (PERC: over 16 zones) */
+static int host_example_path(char *path, size_t len, uint32_t si)
+{
+    char nm[9];
+    uint32_t i;
+    FILE *f;
+    for (i = 0; i < 8u && SMP_SET_NAMES[si][i]; i++)
+        nm[i] = (char)(SMP_SET_NAMES[si][i] | 0x20);
+    nm[i] = 0;
+    snprintf(path, len, "docs/samples/examples/%s.bin", nm);
+    if (!(f = fopen(path, "rb")))
+        return 0;
+    fclose(f);
+    return 1;
+}
+/* the factory set a SAMPLE (engine 4) / GRAIN preset plays: 1 when it plays none or its example is there (into
+ * slot k when load), 0 when the set has no example (the unit plays the fallback, TINE EP) */
+static int host_example_preset(uint32_t k, uint32_t e, uint32_t pi, int load)
+{
+    char path[64];
+    uint32_t si = (uint32_t)ENGINES[e]->presets[pi % ENGINES[e]->npresets].e[0] % SMP_NALL;
+    if ((e != 4u && e != ENGI_GRAIN) || si >= SMP_NSETS)
+        return 1;
+    if (!host_example_path(path, sizeof path, si))
+        return 0;
+    if (load)
+        host_example(k, path);
+    return 1;
 }
 
 /* the sequencer clock as the harness sees it: the step of t at the clock (as the next block plays it),
@@ -186,7 +257,7 @@ static int tracks_demo(const char *dir, const char *name, uint32_t solo)
     host_tracks_init();
     song.g[G_BPM] = 120;
     host_preset(t1, 0, 4);
-    host_preset(t2, 1, 5);
+    host_preset(t2, ENGI_TINE, 1);   /* (LIVEnPERF 1.1: TINE SUITCASE, was DIGITAL AFRO KEYS) */
     host_preset(t3, 3, 0);
     for (i = 0; i < 16u; i++) {
         uint8_t n = ACID[i];
@@ -466,6 +537,7 @@ static int xfade_test(const char *dir)
     if (!L || !(w = fopen(path, "wb")))
         return 1;
     host_tracks_init();
+    host_example_preset(0, to[3], 0, 1);           /* (1.1) SAMPLE GRAND PNO: its set PIANO in USR1 */
     xfade_sine(t);
     wav_hdr(w, frames);
     for (f = 0; f < frames; f += CTL) {
@@ -811,6 +883,7 @@ int main(int argc, char **argv)
         inst.p[P_ATK] = p->env[0]; inst.p[P_DEC] = p->env[1];
         inst.p[P_SUS] = p->env[2]; inst.p[P_REL] = p->env[3]; inst.p[P_ED_FLT] = p->fenv;
         preset_extras(inst.p, p);
+        preset_x(inst.p, (uint32_t)eng, (uint32_t)preset % ENGINES[eng]->npresets);
     }
     fm6_track_loaded(&inst);                            /* FM6: the preset's patch */
     inst.p[P_VOICE] = (int16_t)mono;
