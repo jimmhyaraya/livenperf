@@ -1,9 +1,0 @@
-# QA SMK-37: failures confirmed and reported (/tmp/qa-smk/informe.txt). run_smk.sh exits 0 when only these appear.
-SMK-FD-1 SMK-FD-9 SMK-FD-14 SMK-FD-16   # SMK-1: the faders' codes 2..6 decoded one off (lnp_pads.c lnp_fd_dest)
-SMK-SH-13 SMK-FZ-7                      # SMK-2: SHOW entered playing: the setlist written in SHOW at the stop
-SMK-SH-6                                # SMK-3: FADER BANK / KNOB BANK pressed in SHOW say SHOW LOCK
-SMK-PE-1                                # SMK-C1 (CRITERIO): the pedal in REH: next part (code) vs next song (manual)
-SMK-UB-ENG_LOFI_C_145                   # SMK-X1 (other area: engines): ARPS[-n] read in LOFI after a sound change while sounding
-SMK-UN-1 SMK-UN-2                       # SMK-4: REH, an edit not saved: < >, SONG+TRACKS pads, STAGE part pads change at once
-SMK-HD-1                                # SMK-5: the header says PADS in SONG+TRACKS as in PLAY
-SMK-SH-18                               # SMK-6: a fader's LEVEL in SHOW stays after SHOW (not unsaved either)
