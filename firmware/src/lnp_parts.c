@@ -1255,6 +1255,7 @@ UI_SMALL static void lnp_load_now(uint32_t k)
     char nm[13];
     if (!lnp_used(k))
         return;
+    AUDIO_TOUCHED();                                     /* (2.6.3, QA S261-1: a bank chosen, no write at once) */
     knk = (uint32_t)lnp_kit_drop();                      /* (2.5: a kit edited, not saved: gone with its bank) */
     lnp_entm = (uint16_t)(s->rsv0[0] | s->rsv0[1] << 8);
     if (lnp_hdr_t0) {                                    /* (SONG / NAME changed less than 1.5 s ago: kept first; the same

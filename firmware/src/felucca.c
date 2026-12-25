@@ -169,15 +169,21 @@ static int st_read(uint32_t off, void *dst, uint32_t n)   /* 256-byte IRQ-off wi
 static uint32_t audio_duck_ms;
 static void audio_duck_out(void)
 {
-    uint32_t t0 = fm1_ticks();
+    uint32_t t0 = fm1_ticks(), f;
     audio_duck_ms = fm1_ms;
-    if (!audio_duck && audio_pk_last <= AUDIO_QUIET_Q15 && audio_pk <= AUDIO_QUIET_Q15)
+    f = irq_save();                             /* (2.6.3: no half rendered between the look and the hold) */
+    if (!audio_duck && audio_pk_last <= AUDIO_QUIET_Q15 && audio_pk <= AUDIO_QUIET_Q15) {
+        if (!song.playing && !transport_req && !ci_on)
+            audio_hold = 1;                     /* (2.6.3, QA S261-1: and until the write ends, audio.c) */
+        irq_restore(f);
         return;                                 /* silent already (and at power-on: no halves yet) */
+    }
+    irq_restore(f);
     audio_duck = 1;
     while (audio_ducked < 3u && fm1_ticks() - t0 < 30000u * FM1_TICKS_PER_US)   /* the ramp half played (two halves */
         fm1_wdt_feed();                         /* later; an ISR not running: 30 ms at most) */
 }
-#define AUDIO_DUCK_TICK() do { if (audio_duck && fm1_ms - audio_duck_ms > 40u) audio_duck = 0; } while (0)
+#define AUDIO_DUCK_TICK() do { audio_hold = 0; if (audio_duck && fm1_ms - audio_duck_ms > 40u) audio_duck = 0; } while (0)
 static void audio_silence(void)                 /* IRQs off: the DMA would loop stale audio (buzz) */
 {
     uint32_t i;

@@ -34,6 +34,10 @@ static uint32_t scope_w;
 static uint32_t audio_pk;                       /* the half being rendered: its peak (Q15) */
 static volatile uint32_t audio_loud_half, audio_pk_last;   /* audio_halves when one went over it; the last half's peak */
 static volatile uint8_t audio_duck, audio_ducked;   /* main: 1 = fade out and hold silent, 0 = back; the ISR: silent halves */
+/* (LIVEnPERF 2.6.3, QA S261-1) a write begun in silence, the transport stopped (felucca.c audio_duck_out): nothing is
+ * rendered until it ends, main: 1 .. 0. A note played meanwhile waits for it, whole: it was heard for a moment, cut by
+ * the next erase or by the program's interrupts-off windows, a click */
+static volatile uint8_t audio_hold;
 /* an automatic write waits for that silence, but never for ever (Auditor B1: TEXTURE ALWAYS, or a drone left on, is
  * never that quiet, and the setlist, SONG/NAME, the settings and the autosave would never be written): one kept waiting
  * AUDIO_QUIET_WAIT goes anyway, faded out and back by audio_duck (the sound pauses ~50 ms, no click). A wait not asked
@@ -71,6 +75,9 @@ static int audio_out_quiet(void)
     return 1;
 }
 #define AUDIO_OUT_QUIET() audio_out_quiet()
+/* (2.6.3, QA S261-1) a sound or a bank chosen over MIDI: someone is about to play it. The write it brings waits
+ * AUDIO_REST from here (it came within the second, on the first note) */
+#define AUDIO_TOUCHED() ((void)(audio_voice_ms = fm1_ms))
 static void audio_gate(int32_t *o)              /* the ISR, a half rendered: its level, then the duck's ramps */
 {
     uint32_t i, n = 2u * HALF_FRAMES;
@@ -97,7 +104,11 @@ static void audio_gate(int32_t *o)              /* the ISR, a half rendered: its
 static void audio_block(int32_t *out, uint32_t n)       /* mix (fx.c), then Q15 -> 24 bit */
 {
     uint32_t i;
-    mix_block(out, n);
+    if (audio_hold)                             /* (LIVEnPERF 2.6.3: a flash write, above) */
+        for (i = 0; i < 2u * n; i++)
+            out[i] = 0;
+    else
+        mix_block(out, n);
 #if FELUCCA_UAC
     uac_tap(usb_full_now ? usb_out : out, n);           /* the USB audio input: the master output, or at full level */
 #endif
