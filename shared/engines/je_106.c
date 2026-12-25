@@ -393,10 +393,14 @@ static void juno_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     /* the sample loops: one job each over the block (x[]), so that each keeps what it uses in registers, and a job with nothing to do
      * is not run: the DCO, SUB, NOISE, the filter, the HPF, the VCA */
     if (on_pls) {
-        int32_t sm = on_saw ? -1 : 0;
-        for (i = 0; i < n; i++, ph0 += inc) {              /* (osc_pulse, its first saw this one) */
-            int32_t a = JSAW(ph0, inc);
-            x[i] = (a & sm) + ((((a - JSAW(ph0 + pw, inc)) >> 1) * 53084) >> 15);   /* +3.4 dB over the saw, as the 106 */
+        int32_t sm = on_saw ? -1 : 0, so = on_saw ? 32768 : 0;
+        uint32_t two = 2u * inc;
+        for (i = 0; i < n; i++, ph0 += inc) {              /* (osc_pulse, its first saw this one; both + 32768) */
+            uint32_t q = ph0 + pw;
+            int32_t a = (int32_t)(ph0 >> 16), b = (int32_t)(q >> 16);
+            if (ph0 + inc <= two || q + inc <= two)        /* (JSAW's test: a band-limited edge) */
+                a = juno_edge(ph0, inc) + 32768, b = juno_edge(q, inc) + 32768;
+            x[i] = (a & sm) - so + ((((a - b) >> 1) * 53084) >> 15);   /* +3.4 dB over the saw, as the 106 */
         }
     } else if (on_saw) {
         for (i = 0; i < n; i++, ph0 += inc)
