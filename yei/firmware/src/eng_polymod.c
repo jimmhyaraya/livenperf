@@ -49,16 +49,7 @@
                                                 * every store's 127; the pads set it, yei_panels_five.c) */
 #include JE_SRC(je_pro_laws.h)             /* (the original's laws: one code with LIVEnPERF) */
 #define PRO_WFULL(p) ((p)[PM_LAW] == 3 && (p)[PRO_CUTP] != 127)   /* (the original's programs, from this build on) */
-/* (0.7.2) the same programs: B on the filter 1.8 octaves each way at its most, not 3.5 (measured on the rev. 2: Sawtooth
- * Arpeggiator's slow saw takes the filter from a note's 8th harmonic to its first and the note never goes silent;
- * Random Arpeggiator's pulse jumps it 1.9 octaves) */
-/* (0.7.3) .. With B at audio rate it is the other way, 5.7 octaves: Filter Modulation and Echo-Repeat against the rev. 2,
- * in third octaves, are 19 and 14 dB (rms) off with 1.8 octaves, 14 and 5 with 3.5, 3 and 4 with 5.7 (their highs come
- * from it). (0.7.5) In LO FREQ a low amount does less than in proportion: Flutes, POLY-MOD OSC B at 2.1 and B at 25 Hz,
- * leaves nothing beside a held E6 on the rev. 2 (sidebands under -70 dB; ours left -24 dB, a flutter; now -41). This factor
- * the square of the amount, over je_pro.c's own in proportion: the whole at 10, a twentieth at 2.1; between them not
- * measured, an estimate. (0.7.3's "a third at 2" came
- * from a 3.6 Hz sway that is not B's: B runs 25 Hz there) */
+/* the same programs: B on the filter (shared/engines/je_pro_laws.h) */
 #define PRO_BFILT(p) (!PRO_WFULL(p) ? 99 : ((p)[P_E1] & 3) == 3 ? je_pro_bfilt_lo((p)[PRO_PMB]) : JE_PRO_BFILT_AUDIO)
 /* (.. and B on A's pulse width: a triangle narrows it and never closes it; a saw closes it for most of its ramp, see
  * JE_PRO_BPW_SAW in shared/engines/je_pro_laws.h. 0.7.2 read "never silent" on a chord whose voices take turns) */

@@ -8,7 +8,8 @@
  * width (je_pro_laws.h je_pro_epwx). J-PRO 3 (the Yei Edition 0.7.9): OSC B in LO FREQ runs on, each voice at
  * its own point (PRO_LOPH), and B's saw shuts A's pulse (JE_PRO_BPW_SAW). J-PRO 4: the filter
  * bends only its feedback, as the Rev 3's (je_pro.c PRO_BACK) and the volume's attack
- * is its envelope chip's curve (je_pro_laws.h je_pro_atk: a firmware calls it from its own envelope). "GLIDE": not an engine, the firmware's glide law (je_glide.h), which every
+ * is its envelope chip's curve (je_pro_laws.h je_pro_atk: a firmware calls it from its own envelope). B on the
+ * filter reaches as far in LO FREQ as at audio rate, and FILT ENV on A's pulse width goes in proportion. "GLIDE": not an engine, the firmware's glide law (je_glide.h), which every
  * engine's stored GLIDE plays with; 1: the Yei Edition 0.7.6's. */
 static const struct { const char *name; uint8_t ver; } JE_SOUND_VER[] = {
     {"J-106", 1}, {"J-MINI", 1}, {"J-PRO", 4}, {"J-FISA", 1}, {"J-C80", 1},

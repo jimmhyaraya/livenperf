@@ -34,11 +34,11 @@ static inline uint32_t je_pro_lomod(uint32_t r, int32_t l)
     x = o >= 4 ? x << (o - 4) : x >> (4 - o);
     return x > 0x7FFFFFFFu ? 0x7FFFFFFFu : (uint32_t)x;
 }
-/* B on the filter (je_pro.c PRO_BFILT's factor): 5.7 octaves at audio rate (Filter Modulation, Echo-Repeat); in LO FREQ
- * 1.8 octaves each way at POLY-MOD OSC B's most (Sawtooth and Random Arpeggiator) and the square of the amount pmb
- * (0 .. 127) under it (Flutes at 2.1 leaves no sideband on the rev. 2; between 2 and 10 an estimate) */
-#define JE_PRO_BFILT_AUDIO 160
-static inline int32_t je_pro_bfilt_lo(int32_t pmb) { return 50 * pmb * pmb / 16129; }
+/* B on the filter (je_pro.c PRO_BFILT's factor): 3.5 octaves each way at POLY-MOD OSC B's most, in proportion, the same
+ * at audio rate and in LO FREQ. From the Rev 3's schematic (the amount's amplifier into 30K, 54.9K to the filter's
+ * summing node; an estimate), JJ by ear. The 5.7 and 1.8 octaves of before came from a video of a rev. 2 */
+#define JE_PRO_BFILT_AUDIO 99
+static inline int32_t je_pro_bfilt_lo(int32_t pmb) { (void)pmb; return JE_PRO_BFILT_AUDIO; }
 /* B on A's pulse width (PRO_BPW), per unit of B's wave at POLY-MOD OSC B's most. B's triangle: the pulse gets narrow and
  * never closes (Pulse-Width Mod on the rev. 2: 0.5 to ~0.1 and back, 0.4 of a turn). B's saw: 1.66 turns over its ramp
  * (Sawtooth Arpeggiator, a voice followed by its harmonics' nulls: the width 1/2 at the saw's start, 1/3 0.18 s on, 1/4,
@@ -46,18 +46,11 @@ static inline int32_t je_pro_bfilt_lo(int32_t pmb) { return 50 * pmb * pmb / 161
  * chord's level, which never falls: its voices take turns. B's pulse: not measured, the triangle's */
 #define JE_PRO_BPW 57
 #define JE_PRO_BPW_SAW (-214)            /* (it narrows: the width goes through 1/2 just after the saw starts) */
-/* FILT ENV on A's pulse width (PRO_EPWX), in 16ths of a whole turn at the envelope's most, for POLY-MOD's amount a
- * (0 .. 127). Measured on the original's Delayed Harmonic (amount 5): A's pulse stays shut for 0.52 s of the filter's
- * decay and then opens, which takes 16 turns there; at Trumpet's amount (2.4) the pulse never shuts, so one turn there
- * (measured: with more its third harmonic comes out 4 to 8 dB too loud). Between and beyond those two: ESTIMATED (an
- * eighth power through both) */
-static inline int32_t je_pro_epwx(int32_t a)
-{
-    uint32_t q = (uint32_t)(a * a);
-    q = q * q >> 12;                    /* (a / 64) ^ 4, 4096 = 1 */
-    q = q * q >> 12;                    /* (a / 64) ^ 8 */
-    return 16 + (int32_t)(q * 240u >> 12);
-}
+/* FILT ENV on A's pulse width (PRO_EPWX), in 16ths of a whole turn at the envelope's most and the amount's: 5.6 turns,
+ * the amount in proportion. From the Rev 3's schematic (some 1.6 V a mark on POLY-MOD's bus, 30.1K into 52.3K, a turn
+ * every 5 V; an estimate), JJ by ear. Up to the Yei Edition 0.8.7: 1 to 16 turns by an eighth power, from two sounds of a
+ * video of a rev. 2 */
+static inline int32_t je_pro_epwx(int32_t a) { (void)a; return 89; }
 /* DECAY and RELEASE: the value's 0 .. 127 are 165 steps of ENV_EXP; past the table's end the same curve 16 times slower
  * (38 steps back, one block in 16: tick the part's block counter; 0: no step this block) */
 static inline uint32_t je_pro_envk(uint32_t v, uint32_t tick)

@@ -2,6 +2,8 @@
 
 ## Next 
 
+- J-PRO, POLY-MOD's OSC B on the filter (JJ, by ear): 3.5 octaves each way at 10, in proportion, the same with B fast or in LO FREQ, from the original's schematic (it was 5.7 fast and 1.8 slow, read off a video). Filter Mod, Echo Repeat, Random Arp, Saw Arp, Noise Sweep and Flutes change; their levels are set again.
+- J-PRO, POLY-MOD's FILT ENV on A's pulse width (JJ, by ear): in proportion to its knob, from the original's schematic (it grew by an eighth power, read off a video). Trumpet Flt and Delayed Harm change; Trumpet Flt's level is set again.
 - J-PRO, DECAY and RELEASE past 7.5 (JJ, by ear): 3.2 times longer a mark up to 10, as in the original's service manual (it was twice). 13 of the original's programs have longer tails. A sound of one's own lasts what it lasted; its knob may read a little lower there.
 - J-PRO's volume attack (JJ, by ear): the curve of the original's envelope chip, fast at first and rounder towards the top, in place of a straight line; ATTACK lasts the same. Slow strings come in sooner.
 - J-PRO's filter (JJ, by ear): the signal goes through clean and only the resonance's feedback bends, as in the filter chip of the original's Rev 3 (its sheet and the voice's schematic; the level it bends at is an estimate). Sounds with resonance keep more of their body; the 59 presets' levels are set again, within 1.2 dB of what they were. A sound of one's own with much resonance comes out louder, up to some 5 dB.
