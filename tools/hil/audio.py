@@ -21,10 +21,7 @@ def analyse(a, fs=FS):
     w = int(fs * 0.002)
     m = n // w
     if m > 60:
-        # (2.1 HIL, DevOps 2026-12-18: the factory song's stereo chorus cancels in L+R, a false gap) each channel's
-        # energy, the louder one: a dropout silences both
-        c = a[:m * w].astype(np.float64) / 32768.0
-        e = np.sqrt(np.mean(c.reshape(m, w, 2) ** 2, axis=1)).max(axis=1)
+        e = np.sqrt(np.mean(x[:m * w].reshape(m, w) ** 2, axis=1))
         quiet, loud = e < 10 ** (-70 / 20), e > 10 ** (-45 / 20)
         k = 25
         gaps = [i * w / fs for i in range(k, m - k) if quiet[i] and loud[i - k:i].any() and loud[i + 1:i + 1 + k].any()]
