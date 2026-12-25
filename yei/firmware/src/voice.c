@@ -914,6 +914,11 @@ static int32_t env_tick(track_t *t, voice_t *v)
 #endif
     switch (v->stage) {
     case 1:
+#if YEI
+        if (t->engine == ENGI_POLYMOD && t->p[P_FM2_ATK])   /* J-PRO, but what was saved before 0.6.4 (eng_polymod.c PM_LAW 0) */
+            v->env = je_pro_atk(v->env, vint_k(t, v, 0, T_ESYNC(t)[0]));
+        else
+#endif
         v->env += (int32_t)vint_k(t, v, 0, T_ESYNC(t)[0]);                  /* ATK's step (esync_coef: the table's, or ENV SYNC's) */
         if (v->env >= (1 << 24)) {
             v->env = 1 << 24;

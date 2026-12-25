@@ -74,4 +74,13 @@ static inline uint32_t je_pro_fatk(int32_t x, uint32_t tick)
 }
 /* the filter envelope's reach: 11.2 octaves at full, 1.12 a mark of ENV AMT (e the envelope, amt the amount in q8) */
 #define JE_PRO_FENV(e, amt) ((int32_t)(((int64_t)(e) * (amt) * 191) >> 22))
+/* a tick of the volume's attack: env (Q24) on its way up, step the straight attack's (2^24 / the ticks it lasts). The
+ * original's envelope chip (the CEM3310's sheet) charges towards 1.3 of the top and stops at the top, as the filter's
+ * envelope does here (je_pro.c PRO_FE_TOP): the same time to the top, half way in a third of it. 375 / 256: ln(1.3 / 0.3) */
+static inline int32_t je_pro_atk(int32_t env, uint32_t step)
+{
+    if (step >= 11444224u)                      /* (under two ticks) */
+        return 1 << 24;
+    return env + (int32_t)(((uint64_t)(uint32_t)(21810381 - env) * (step * 375u)) >> 32);
+}
 #endif
