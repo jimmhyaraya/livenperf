@@ -488,6 +488,8 @@ fi
 $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w \
     -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_view_test" tests/lnp_view_test.c -lm
 run "LIVEnPERF 2.0-A: the page's model for a port (lnp_view: columns, title k/n, footer, rows, header)" "$OUT/lnp_view_test"
+$CC -O1 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -Itests -o "$OUT/lnp_drumfx_test" tests/lnp_drumfx_test.c -lm
+run "LIVEnPERF 2.6.3: FX pressed on the drums' pages: FILTER, SLICER and INSERT move the drums, not the preset" "$OUT/lnp_drumfx_test"
 # LIVEnPERF 2.1 (Jim 2026-12-18, the presets first): the navigation, FM-1 and SMK-37 (the same code), ASan + UBSan
 for b in fm1: "smk:-DBOARD_SMK37=1"; do
     san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \
