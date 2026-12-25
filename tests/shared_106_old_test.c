@@ -78,6 +78,8 @@
 #define juno_cut_mod jo_juno_cut_mod
 #define juno_div24 jo_juno_div24
 #define juno_drain jo_juno_drain
+#define juno_sub_edge jo_juno_sub_edge
+#define juno_edge jo_juno_edge
 #define juno_env jo_juno_env
 #define juno_env_step jo_juno_env_step
 #define juno_gq jo_juno_gq
