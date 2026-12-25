@@ -33,6 +33,9 @@
 #endif
 #define FM1_C1_CLK (*(volatile uint32_t *)0x00010008u)
 #define FM1_C1_T4 (*(volatile uint32_t *)0x10804u)       /* TIMER4, 24 MHz */
+#ifndef FM1_C1_REST
+#define FM1_C1_REST 6u                           /* TIMER4 ticks between two looks of an idle core 1: 0.25 us */
+#endif
 #define FM1_C1_SYNC() __asm__ volatile("csync" ::: "memory")
 
 extern void fm1_c1_entry(void);
@@ -83,8 +86,12 @@ void __attribute__((section(".c1_text"), noreturn, used)) fm1_c1_main(void)
     for (;;) {
         uint32_t j = fm1_c1_mb.job;
         FM1_C1_SYNC();
-        if (j == done)
+        if (j == done) {
+            uint32_t t0 = FM1_C1_T4;            /* a look at the mailbox every FM1_C1_REST: read without a pause, */
+            while (FM1_C1_T4 - t0 < FM1_C1_REST)   /* it takes the SRAM from core 0 (the timer is on another bus) */
+                ;
             continue;
+        }
         if (j == done + 1u) {
             void (*fn)(uint32_t) = fm1_c1_mb.fn;
             uint32_t arg = fm1_c1_mb.arg;
