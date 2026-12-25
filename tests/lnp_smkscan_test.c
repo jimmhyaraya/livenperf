@@ -94,7 +94,7 @@ int main(void)
         load(&b);                                   /* everything looked at */
         for (c = 0; c < FM1_NCOL; c++)
             fm1_in.raw[c] = rows[c];
-        smk_still = 0;
+        smk_still = 0, smk_ledw[0] = 0;
         fm1__frame();
         if (a.r == a.w)
             smk_extq_r = smk_extq_w;

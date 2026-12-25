@@ -464,7 +464,15 @@ static void smk__encoders(void)                    /* stock decoder: 3-state win
 
 static void smk__leds(void)                        /* the next frame shows the other group */
 {
-    uint32_t g, i, w[2] = {0xFFFFu, 0xFFFFu}, d[2] = {0xFFFFu, 0xFFFFu}, m[2] = {0xFFFFu, 0xFFFFu};
+    static uint8_t was[SMK_NLED];                   /* (LIVEnPERF) the words made again only when an LED changed */
+    uint32_t i, ch = 0, w[2] = {0xFFFFu, 0xFFFFu}, d[2] = {0xFFFFu, 0xFFFFu}, m[2] = {0xFFFFu, 0xFFFFu};
+    smk_grp ^= 1u;
+    for (i = 0; i < SMK_NLED; i++) {
+        ch |= was[i] ^ fm1_led[i];
+        was[i] = fm1_led[i];
+    }
+    if (!ch && smk_ledw[0])                         /* (0: never made) */
+        return;
     for (i = 0; i < SMK_NLED; i++) {
         if (fm1_led[i] == 1u)
             w[SMK_LEDC[i] >> 4] &= ~(1u << (SMK_LEDC[i] & 15u));
@@ -479,8 +487,6 @@ static void smk__leds(void)                        /* the next frame shows the o
     smk_ledg[1] = 0xFFFF0000u | d[1] | 0x38u;
     smk_ledm[0] = 0xFFFF0000u | m[0] | 0x38u;
     smk_ledm[1] = 0xFFFF0000u | m[1] | 0x38u;
-    g = smk_grp ^ 1u;
-    smk_grp = (uint8_t)g;
 }
 
 static void fm1__frame(void)
