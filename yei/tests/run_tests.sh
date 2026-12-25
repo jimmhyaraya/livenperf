@@ -332,7 +332,7 @@ run "the same under ASan + UBSan (no -fwrapv)" env ASAN_OPTIONS=detect_leaks=0 "
 $CC -O1 -w -Ifirmware/hal -o "$OUT/yei_pads_test" tests/yei_pads_test.c -lm
 run "Yei Edition 0.6: SMK-37 pads as function buttons: one press = one action on noisy pressure traces, double taps, notes and drums as before; TAP's time and tempo" "$OUT/yei_pads_test"
 $CC -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_lights_test" tests/yei_lights_test.c -lm
-run "Yei Edition 0.6: 11 synths x 16 pads: the light says the state (off dark, options in even steps), no white pads, TAP red, pad 1 always does something" "$OUT/yei_lights_test"
+run "Yei Edition: the 11 synths' pads, both banks, every preset: the light says the state, a press does what it says, groups, UNISON and VOICE back, KNOB BANK round" "$OUT/yei_lights_test"
 
 # LIVEnPERF Yei Edition (0.1.1): install-cut protection from LIVEnPERF 0.8: the SMK loader copies an older app's
 # record (0xBFF00) to 0xBEF00 before it blanks the app start (the cut tests themselves are in ldr_test, below)

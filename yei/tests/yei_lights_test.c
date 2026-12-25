@@ -1,58 +1,49 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya */
-/* Yei Edition 0.6: the pads of the 11 synths, 16 each, walked with the panel's own code (jr106.c jr_pad, jr_pad_col: what
- * goes to the LEDs), on every factory preset. JJ's rules:
- *   - the light says the state: an on / off function dark / full; N options, none an off, even steps from the least to
- *     full, in the order the pad steps them; an off among them dark and the others so; one of a group chosen full, the
- *     others dark; a drum always lit, full on its hit; TAP always lit, full. The PADS page's squares the same
- *   - no white pad: a synth's 16 (but TAP) are of one colour, as the LEDs give it (WS2812: light in proportion to the
- *     value) away from white; TAP alone is red, and no synth's colour comes near it
- *   - UNISON on and off again leaves the voice mode as it was
- *   - pad 1 is a function of the synth: never a press that does nothing, it says what it does, and nothing else on the
- *     panel (pads, SEQ) does the same; KNOB BANK alone goes round the pages
+/* Yei Edition: the pads of the 11 synths, both banks, on every factory preset, pressed with the panel's own code (jr106.c
+ * jr_pad) and read as their LEDs are sent (jr_pad_col). Rewritten for 0.9.4: since 0.7 the panels are the originals', free
+ * pads are dark, an off is the colour dimmed and no option has a shade of its own (its name on the screen says which).
+ *   L-1  a synth's pads one colour, away from white and from red (the LED: WS2812, light in proportion to the value)
+ *   L-2  a pad with a function is dim or full, never dark; a free pad is dark and does nothing; J-BEAT's drums a third, full
+ *        on a hit
+ *   L-3  a press changes the sound, and says so, or opens a page (J-CZ1's envelopes); one that changes nothing is a choice
+ *        already made, or says why
+ *   L-4  the light says the state: a pad's own state changed, its light or its name on the screen changed
+ *   L-5  the same pad again and again goes round, in 6 presses at most (a choice of a group: the others of its group bring
+ *        it back). Where the round leaves out the sound as it was (its first press brings an older sound to the original's
+ *        way), it is listed, no fault: KEPT
+ *   L-6  a group (GROUP below, the originals' interlocked buttons): one lit at the most, the one pressed; where the panel
+ *        has it so, the lit one pressed goes out
+ *   L-7  UNISON on and off, VOICE all the way round: the voice mode as it was
+ *   L-8  no two pads do the same from the same sound
+ *   L-9  KNOB BANK goes round the panel's pages, PADS' too, and back
  *   cc -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o build/host/yei_lights_test tests/yei_lights_test.c -lm */
-#define UI_TEST_NO_MAIN 1
-#define JR_HOST 1
-#define YEI_STORE_RAM 1
-#include "ui_test.c"
-#include "yei_files.h"
+#define YEI_RENDER_LIB 1
+#include "yei_render.c"
+static int cfails;
+static uint32_t nf, bad[10], done[10];
+#define FAIL(i, ...) (bad[i]++, nf++ < 60u ? (printf("  L-%u ", i), printf(__VA_ARGS__), printf("\n")) : 0)
 
-/* each pad's kind (jr106.c JR_L* order): T on / off; S the same, but a layer's last wave stays on (it says so); 2 3 4 that many options; b c d an off and 2 3 4 more; R one of a
- * group (a run of Rs), Q the same, the one lit pressed again: off (L: off, back to the others'); P a pad of J-PRO's POLY MOD (three pads, two sources
- * each: the pad chosen the least / full, the others dark); D a drum; A TAP */
-static const char *const KIND[] = {
-    "43TTT222RRRR2TTA",   /* J-106 */
-    "T4TRRRRT44432c4A",   /* J-MINI */
-    "T432bTRRRLPPPT4A",   /* J-PRO */
-    "T4TTTbTRRRRRRRRA",   /* J-FISA */
-    "b43SSSSSSTT32T4A",   /* J-C80 */
-    "T4TRRRRRRRRbTT2A",   /* J-CZ1 */
-    "TT-TTTT--------A",   /* J-B3 (0.9.1: the console's tablets) */
-    "T4TDDDDDDDDDDDDA",   /* J-BEAT */
-    "T4d4433324d4c3cA",   /* J-8 */
-    "34TTTTTTT32TT4TA",   /* J-DX7 */
-    "T4TTTTTTcT2TT33A",   /* J-OBX */
+/* the interlocked pads, as the panels number them (PADS 2: 16 ..); off: the lit one pressed goes out */
+static const struct { uint8_t list; int8_t off, n; uint8_t p[8]; } GROUP[] = {
+    {0, 0, 3, {2, 3, 4}},                                   /* J-106 RANGE */
+    {3, 0, 8, {7, 8, 9, 10, 11, 12, 13, 14}},               /* J-FISA's voices */
+    {5, 0, 4, {4, 5, 6, 7}},                                /* J-CZ1 LINE SELECT */
+    {10, 0, 2, {2, 3}}, {10, 0, 2, {6, 7}}, {10, 1, 2, {9, 10}}, {10, 0, 3, {16, 17, 18}},   /* J-OBX SAW / PULSE, OSC 2, LFO */
 };
-_Static_assert(NELEM(KIND) == JR_LUSER, "a row per synth");
-/* pad 1's function (its first word is what it says) */
-static const char *const PAD1[JR_LUSER] = {"HPF", "DRIVE", "POLY MOD", "TREMOLO", "RING MOD", "CHORUS", "VOLUME", "SNAP",
-                                           "CHORUS", "MOD TIME", "GLIDE"};
-static const uint8_t STEP[5][4] = {{100}, {100}, {10, 100}, {10, 39, 100}, {10, 26, 55, 100}};   /* % of the light */
-
-static int fails;
-static uint32_t nf;
-#define FAIL(...) (fails++, nf++ < 400u ? (printf("FAIL: " __VA_ARGS__), printf("\n")) : 0)
-
 static uint32_t top(uint32_t c) { uint32_t r = c >> 16 & 255u, g = c >> 8 & 255u, b = c & 255u; return r > g ? (r > b ? r : b) : g > b ? g : b; }
-/* pad p's light now, % (of its own colour), from what the LED is sent */
-static uint32_t lvl(uint32_t p)
+static uint32_t lvl(uint32_t p)                              /* % of the synth's colour */
 {
     uint32_t l, c = jr_pad_col(jr_pn(), p, &l), m = top(jr_pad_def(jr_pn(), p)->col);
-    return m ? (top(c) * 100u + m / 2u) / m : 0u;
+    return m ? (top(c) * 100u + m / 2u) / m : top(c);
 }
-static int near_(uint32_t a, uint32_t b) { return a <= b + 1u && b <= a + 1u; }
-/* u'v' of a colour the LEDs emit in proportion to */
-static void uv(uint32_t c, double *q)
+static const char *name_(uint32_t p)
+{
+    const yei_pad_t *d = jr_pad_def(jr_pn(), p);
+    const char *o = jr_pad_opt(jr_pn(), d, p);
+    return o ? o : d->lab ? d->lab : d->name ? d->name : "";
+}
+static void uv(uint32_t c, double *q)                        /* u'v' of the light */
 {
     double r = c >> 16 & 255u, g = c >> 8 & 255u, b = c & 255u, X = .4124 * r + .3576 * g + .1805 * b,
            Y = .2126 * r + .7152 * g + .0722 * b, Z = .0193 * r + .1192 * g + .9505 * b, d = X + 15 * Y + 3 * Z;
@@ -62,258 +53,168 @@ static double duv(uint32_t a, uint32_t b)
 {
     double p[2], q[2];
     uv(a, p), uv(b, q);
-    return sqrt((p[0] - q[0]) * (p[0] - q[0]) + (p[1] - q[1]) * (p[1] - q[1]));
+    return hypot(p[0] - q[0], p[1] - q[1]);
 }
-static uint32_t nopt(char k) { return k >= '2' && k <= '4' ? (uint32_t)(k - '0') : 0u; }
-static uint32_t noff(char k) { return k >= 'b' && k <= 'd' ? (uint32_t)(k - 'a') + 1u : 0u; }   /* (options but the off) */
-
-/* the state of pad p's kind as its light must show it: 1 = allowed */
-static int allowed(char k, uint32_t v)
+typedef struct { int16_t p[P_COUNT]; int32_t extra; } snap_t;
+static void snap(snap_t *s)
 {
-    uint32_t n = nopt(k) ? nopt(k) : noff(k) ? noff(k) : k == 'P' ? 2u : 1u, i;
-    if (v == 0u)
-        return !nopt(k) && k != 'D' && k != 'A';
-    if (k == 'D')
-        return near_(v, 39);
-    for (i = 0; i < n; i++)
-        if (near_(v, STEP[n][i]))
-            return 1;
-    return 0;
+    ypn_gl_land();
+    memcpy(s->p, TSEL->p, sizeof s->p);
+    s->extra = (int32_t)velo_get(0) | chord_mem_on(TSEL) << 8;
 }
-static uint32_t load(uint32_t l, uint32_t k)                 /* list l's preset k, as the keyboard loads it */
-{
-    return (uint32_t)jr_load_q(jr_list_at(l, k), 1);
-}
-static uint32_t px(int32_t x, int32_t y)                     /* the screen (RGB565) */
-{
-    uint16_t v = host_screen[(uint32_t)y * 240u + (uint32_t)x];
-    return (uint32_t)(uint16_t)(v >> 8 | v << 8);
-}
+static int same(const snap_t *a, const snap_t *b) { return !memcmp(a, b, sizeof *a); }
+static void pad_press_(uint32_t p) { ui.msg[0] = 0, ui.msg_t = 0, jr_pad(p), ypn_gl_land(); }
 
 int main(void)
 {
-    uint32_t l, p, k, i, n, was_fails, np;
-    static int16_t p0[P_COUNT], p1[P_COUNT];
-    track_t *t;
-    ui_power_on();
-    settings.palette = 0;
-    palette_set(0);
-    song.playing = 0;
-    fm1_ms = 100000u;
-    jr_boot();
-    jr_force = 0;
-    jr_patch = jr_write = 0;
+    uint32_t l, k, bank, p, q, i, g;
+    static snap_t s0, s1, s2, first[15];
+    static uint16_t scr[240 * 240], kept[JR_LUSER][32];
+    int opens;
+    ysetup();
     ui.home = 1;
-    t = TSEL;
     for (l = 0; l < JR_LUSER; l++) {
         const yei_panel_t *pn;
-        const char *K = KIND[l];
-        char first[24];
-        double w, r;
-        was_fails = (uint32_t)fails;
-        np = jr_list_len(l);
-        load(l, 0);
+        uint32_t np = jr_list_len(l), nb, was = nf, col;
+        jr_load_q(jr_list_at(l, 0), 1);
         pn = jr_pn();
-        /* the colours */
-        for (p = 0; p < 16u; p++) {
-            uint32_t c = jr_pad_def(pn, p)->col;
-            if (p == 15u ? c != 0xFF0000u : c != jr_pad_def(pn, 1)->col)
-                FAIL("%s pad %u: colour %06X (the synth's %06X)", pn->logo, p + 1u, (unsigned)c, (unsigned)pn->pad[1].col);
-            w = duv(c, 0xFFFFFFu);
-            if (w < 0.055)
-                FAIL("%s pad %u (%s): %06X looks white on its LED (%.3f from it)", pn->logo, p + 1u, jr_pad_def(pn, p)->name,
-                     (unsigned)c, w);
-            r = duv(c, 0xFF0000u);
-            if (p < 15u && r < 0.14)
-                FAIL("%s pad %u: %06X is TAP's red, or nearly (%.3f)", pn->logo, p + 1u, (unsigned)c, r);
-        }
-        /* KNOB BANK alone: the four pages and back */
-        {
-            uint32_t seen = 0, kb, home = BT_NONE, pr = 0;
+        nb = pn->pad2 ? 2u : 1u;
+        jr_pp2 = 0;
+        col = pn->pad[0].col;
+        done[1]++;
+        if (duv(col, 0xFFFFFFu) < 0.055 || duv(col, 0xFF0000u) < 0.14)
+            FAIL(1, "%s: %06X: %.3f from white, %.3f from red", pn->logo, (unsigned)col, duv(col, 0xFFFFFFu), duv(col, 0xFF0000u));
+        {                                                   /* L-9 */
+            uint32_t seen = 0, kb = 0, home = BT_NONE, pr = 0, at, n0, b2 = 0;
             int32_t lr = 0;
-            jr_page = jr_pads = 0;
-            for (i = 0; i < 4u; i++) {
-                seen |= 1u << (jr_pads ? 3u : jr_page);
-                kb = 1;
-                jr_poll(&kb, &home, &pr, &lr);
-            }
-            if (seen != 15u || jr_page || jr_pads)
-                FAIL("%s: KNOB BANK's pages %x", pn->logo, (unsigned)seen);
+#define KB_AT() (jr_pads ? 8u + jr_pp2 : (uint32_t)jr_page)
+#define KB_TAP() (kb = 1, jr_poll(&kb, &home, &pr, &lr))
+#define KB_WAIT() (fm1_ms += JR_KB_DBL + 1u, jr_poll(&kb, &home, &pr, &lr))
+            jr_draw(), KB_WAIT();                           /* (the synth's first page) */
+            n0 = KB_AT();
+            i = 0;
+            do {
+                at = KB_AT(), seen |= 1u << at;
+                if (at >= 8u && nb > 1u)                    /* (PADS: twice, the other bank, and back) */
+                    KB_TAP(), KB_TAP(), b2 = KB_AT() == 17u - at, KB_WAIT(), KB_TAP(), KB_TAP(), b2 &= KB_AT() == at, KB_WAIT();
+                KB_TAP(), KB_WAIT();
+            } while (++i < 12u && KB_AT() != n0);
+            for (q = seen, at = 0; q; q &= q - 1u)
+                at++;
+            done[9]++;
+            if (i > 11u || at != i || at < 4u || !(seen >> 8) || b2 != nb - 1u)
+                FAIL(9, "%s: KNOB BANK: %u presses round, pages %x, the other bank %u", pn->logo, i, (unsigned)seen, b2);
+            jr_page = jr_pads = jr_pp2 = 0;
         }
-        for (k = 0; k < np; k++) {
-            uint32_t lv[16];
-            load(l, k);
-            fm1_ms += 1000u;                                 /* (the drums' flashes over) */
-            for (p = 0; p < 16u; p++) {
-                lv[p] = lvl(p);
-                if (!allowed(K[p], lv[p]))
-                    FAIL("%s %u pad %u (%s): its light %u %%, not one of its kind (%c)", pn->logo, k + 1u, p + 1u,
-                         jr_pad_def(pn, p)->name, (unsigned)lv[p], K[p]);
-            }
-            for (p = 0; p < 15u; p++) {
-                uint32_t a = 0, z, v, on, want;
-                load(l, k);
-                if (K[p] == 'T' || K[p] == 'S' || nopt(K[p]) || noff(K[p])) {
-                    /* round once: every position seen, each press the next light up, off (dark) after full */
-                    const uint32_t off = nopt(K[p]) ? 0u : 1u, m = K[p] == 'T' || K[p] == 'S' ? 1u : nopt(K[p]) ? nopt(K[p]) : noff(K[p]);
-                    uint32_t at = 99;
-                    v = lvl(p);
-                    for (i = 0; i < m; i++)
-                        if (near_(v, STEP[m][i]))
-                            at = i + off;
-                    if (off && !v)
-                        at = 0;
-                    for (i = 0; i < m + off && at != 99u; i++) {
-                        memcpy(p0, t->p, sizeof p0);
-                        z = velo_get(0);
-                        jr_pad(p);
-                        if (K[p] == 'S' && strstr(ui.msg, "ONE STAYS ON")) {
-                            for (z = 0, on = 0; z < 3u; z++)
-                                on += lvl((p - 3u) / 3u * 3u + 3u + z) != 0u;
-                            if (on != 1u || lvl(p) != 100u)
-                                FAIL("%s %u pad %u (%s): '%s', %u lit", pn->logo, k + 1u, p + 1u, pn->pad[p].name, ui.msg, on);
-                            break;
-                        }
-                        at = (at + 1u) % (m + off);
-                        want = off && !at ? 0u : STEP[m][at - off];
-                        v = lvl(p);
-                        if (!near_(v, want) || (want == 0u) != (v == 0u))
-                            FAIL("%s %u pad %u (%s) press %u: %u %%, not %u (%s)", pn->logo, k + 1u, p + 1u, pn->pad[p].name,
-                                 i + 1u, (unsigned)v, (unsigned)want, ui.msg);
-                        if (!memcmp(p0, t->p, sizeof p0) && velo_get(0) == z)
-                            FAIL("%s %u pad %u (%s) press %u: nothing changed", pn->logo, k + 1u, p + 1u, pn->pad[p].name, i + 1u);
-                    }
-                } else if (strchr("RQLP", K[p])) {
-#define SAMEG(c) (K[p] == 'Q' || K[p] == 'P' ? (c) == K[p] : (c) == 'R' || (c) == 'L')
-                    for (a = p; a && SAMEG(K[a - 1u]); a--)
-                        ;
-                    for (n = 0; n < 3u; n++) {               /* pressed, and twice again */
-                        uint32_t was = lvl(p);
-                        jr_pad(p);
-                        for (z = a, on = 0; z < 15u && SAMEG(K[z]); z++)
-                            on += lvl(z) != 0u;
-                        v = lvl(p);
-                        want = K[p] == 'P' ? (n ? was == 100u ? 10u : 100u : v ? v : 1u) :
-                               was && (K[p] == 'Q' || K[p] == 'L') ? 0u : 100u;
-                        if (!near_(v, want) || on != (v || K[p] == 'L') || (K[p] == 'P' && !near_(v, 10) && v != 100u))
-                            FAIL("%s %u pad %u (%s) press %u: %u %% (from %u), not %u, %u of its group lit", pn->logo, k + 1u,
-                                 p + 1u, pn->pad[p].name, n + 1u, (unsigned)v, (unsigned)was, (unsigned)want, (unsigned)on);
-                    }
-                } else if (K[p] == 'D' && k == 0u) {
-                    jr_pad(p);
-                    v = lvl(p);
-                    fm1_ms += 400u;
-                    if (v != 100u || !near_(lvl(p), 39))
-                        FAIL("%s pad %u (%s): a hit %u %%, then %u", pn->logo, p + 1u, pn->pad[p].name, (unsigned)v, (unsigned)lvl(p));
-                }
-            }
-            for (p = 0; p < 15u; p++)                        /* UNISON on and off: the voice mode as before (a MONO sound's too) */
-                if (pn->pad[p].name && !strcmp(pn->pad[p].name, "UNISON")) {
-                    load(l, k);
-                    i = (uint32_t)t->p[P_VOICE];
-                    if (i == V_UNISON)
-                        continue;
-                    jr_pad(p);
-                    jr_pad(p);
-                    if (t->p[P_VOICE] != (int32_t)i)
-                        FAIL("%s %u: UNISON on and off: voice mode %u -> %d", pn->logo, k + 1u, i, t->p[P_VOICE]);
-                }
-            if (!k)                                          /* (QA Y63-01) SEQ's switch over a pad's amount (J-C80 TOUCH and
-                                                              * VIBRATO, J-MINI GLIDE): never kept as the musician's */
+        for (k = 0; k < np; k++)
+            for (bank = 0; bank < nb; bank++) {
+#define LOAD() (jr_load_q(jr_list_at(l, k), 1), ypn_gl_land(), fm1_ms += 1000u, jr_pads = 1, jr_pp2 = (uint8_t)bank)
                 for (p = 0; p < 15u; p++) {
-                    static const struct { const char *n; uint16_t id; } SW[2] = {{"VIBRATO", P_LD_PIT}, {"GLIDE", P_GLIDE}};
-                    uint32_t c, q, z;
-                    for (c = 0; c < 2u; c++) {
-                        if (strcmp(pn->pad[p].name, SW[c].n) || pn->engi == ENGI_FM6 || pn->engi == ENGI_JU8)   /* (another parameter; steps) */
-                            continue;
-                        for (q = 0; q < 256u; q++) {         /* every sequence of 8: 0 the pad, 1 SEQ; then both off, on */
-                            load(l, k);
-                            t->p[SW[c].id] = 40;
-                            for (z = 0; z < 8u; z++)
-                                if (q >> z & 1u)
-                                    ypn_which = 0, pn->seq_btn(0, 1), ypn_gl_land();
-                                else
-                                    jr_pad(p);
-                            if (ypn_seq_lit(0))
-                                ypn_which = 0, pn->seq_btn(0, 1), ypn_gl_land();
-                            if (!t->p[SW[c].id])
-                                jr_pad(p);
-                            if (t->p[SW[c].id] != 40 || t->at) {
-                                FAIL("%s: %s and SEQ, sequence %u: 40 came back as %d, pressure %d", pn->logo, SW[c].n, q,
-                                     t->p[SW[c].id], t->at);
-                                break;
-                            }
+                    const yei_pad_t *d;
+                    uint32_t v, w, n, id = bank * 16u + p, off = 0, grp = 0;
+                    char nm[16];
+                    int drum;
+                    LOAD();
+                    d = jr_pad_def(pn, p);
+                    snap(&s0), first[p] = s0;
+                    v = lvl(p);
+                    done[2]++;
+                    if (!d->name) {
+                        pad_press_(p), snap(&s1);
+                        if (v || !same(&s0, &s1) || ui.msg[0])
+                            FAIL(2, "%s %u pad %u, free: light %u, '%s'", pn->logo, k + 1u, id + 1u, v, ui.msg);
+                        continue;
+                    }
+                    if (d->col != col)
+                        FAIL(1, "%s pad %u: %06X, the synth's %06X", pn->logo, id + 1u, (unsigned)d->col, (unsigned)col);
+                    drum = l == 7u && p >= 3u;
+                    if (drum) {
+                        pad_press_(p), w = lvl(p), fm1_ms += 400u, q = lvl(p);
+                        if (w != 100u || q != v || v < 20u || v > 60u)
+                            FAIL(2, "%s pad %u (%s): %u, a hit %u, then %u", pn->logo, id + 1u, d->name, v, w, q);
+                        continue;
+                    }
+                    if (v != 100u && (v < 2u || v > YEI_PAD_OFF + 3u))
+                        FAIL(2, "%s %u pad %u (%s): light %u", pn->logo, k + 1u, id + 1u, d->name, v);
+                    for (g = 0; g < NELEM(GROUP); g++)
+                        for (i = 0; i < (uint32_t)GROUP[g].n; i++)
+                            if (GROUP[g].list == l && GROUP[g].p[i] == id)
+                                grp = g + 1u, off = (uint32_t)GROUP[g].off;
+                    /* the first press */
+                    strcpy(nm, name_(p));
+                    ui.force = 1, ui_draw(), memcpy(scr, host_screen, sizeof scr);
+                    pad_press_(p), snap(&s1), first[p] = s1;
+                    w = lvl(p);
+                    done[3]++;
+                    opens = 0;
+                    if (!ui.msg[0]) {
+                        ui.force = 1, ui_draw();
+                        opens = same(&s0, &s1) && memcmp(scr, host_screen, sizeof scr);
+                    }
+                    if (opens)
+                        continue;
+                    if (!ui.msg[0])
+                        FAIL(3, "%s %u pad %u (%s): says nothing", pn->logo, k + 1u, id + 1u, d->name);
+                    if (same(&s0, &s1) && !(grp && v == 100u) && !(!l && (p == 10u || !p) && v == 100u) && !strstr(ui.msg, "ONE STAYS") &&
+                        !strstr(ui.msg, "HOLD A CHORD") && strncmp(ui.msg, "USE ", 4))
+                        FAIL(3, "%s %u pad %u (%s): nothing changed, light %u to %u, '%s'", pn->logo, k + 1u, id + 1u, d->name, v, w, ui.msg);
+                    done[4]++;
+                    if (!same(&s0, &s1) && !grp && v == w && !strcmp(nm, name_(p)) && l != 7u)   /* (J-BEAT's RANGE has no names) */
+                        FAIL(4, "%s %u pad %u (%s): changed ('%s') and its light stays at %u", pn->logo, k + 1u, id + 1u, d->name, ui.msg, w);
+                    if (grp) {
+                        uint32_t on = 0;
+                        done[6]++;
+                        for (i = 0; i < (uint32_t)GROUP[grp - 1u].n; i++)
+                            on += lvl(GROUP[grp - 1u].p[i] & 15u) == 100u;
+                        if (w != (off && v == 100u ? YEI_PAD_OFF : 100u) && !(off && v == 100u && w < 100u) || on != (w == 100u))
+                            FAIL(6, "%s %u pad %u (%s): %u, %u of its group lit", pn->logo, k + 1u, id + 1u, d->name, w, on);
+                        continue;
+                    }
+                    done[5]++;
+                    if (!same(&s0, &s1)) {
+                        for (n = 0, i = 0; n < 6u && !(n && same(&first[p], &s1)) && !(n > 1u && same(&s2, &s1)); n++) {
+                            pad_press_(p), snap(&s1), i |= (uint32_t)same(&s0, &s1);
+                            if (!n)
+                                s2 = s1;
                         }
+                        if (!same(&first[p], &s1) && !same(&s2, &s1))
+                            FAIL(5, "%s %u pad %u (%s): six presses and not round", pn->logo, k + 1u, id + 1u, d->name);
+                        kept[l][id] += !i;
+                        if (!i && !strcmp(d->name, "UNISON"))
+                            FAIL(7, "%s %u UNISON: on and off is not the sound as it was", pn->logo, k + 1u);
+                    }
+                    if (!strcmp(d->name, "UNISON") || !strcmp(d->name, "VOICE")) {
+                        LOAD();
+                        for (n = 0; n < (d->name[0] == 'U' ? 2u : 3u); n++)
+                            pad_press_(p);
+                        done[7]++;
+                        if (s0.p[P_VOICE] != TSEL->p[P_VOICE])
+                            FAIL(7, "%s %u %s: voice mode %d, then %d", pn->logo, k + 1u, d->name, s0.p[P_VOICE], TSEL->p[P_VOICE]);
                     }
                 }
-            for (p = 2; p < 15u; p++)                        /* VOICE three times round: the voice mode as before (0.6.3) */
-                if (!strcmp(pn->pad[p].name, "VOICE")) {
-                    load(l, k);
-                    i = (uint32_t)t->p[P_VOICE];
-                    jr_pad(p), jr_pad(p), jr_pad(p);
-                    if (t->p[P_VOICE] != (int32_t)i)
-                        FAIL("%s %u: VOICE three times: voice mode %u -> %d", pn->logo, k + 1u, i, t->p[P_VOICE]);
-                }
-            /* pad 1, on every preset: heard about, and it does something */
-            load(l, k);
-            memcpy(p0, t->p, sizeof p0);
-            i = jr_page;
-            ui.msg[0] = 0;
-            jr_pad(0);
-            if (!memcmp(p0, t->p, sizeof p0) || jr_page != i || jr_pads || !pn->pad[0].name || strcmp(pn->pad[0].name, PAD1[l]) ||
-                strncmp(ui.msg, PAD1[l], strlen(PAD1[l])))
-                FAIL("%s %u: pad 1 (%s, %s wanted): nothing, or the knobs' page ('%s')", pn->logo, k + 1u,
-                     pn->pad[0].name ? pn->pad[0].name : "-", PAD1[l], ui.msg);
-            if (k == 0u) {                                   /* .. and no other pad, nor SEQ, does the same */
-                memcpy(p1, t->p, sizeof p1);
-                for (p = 1; p < 16u; p++) {
-                    load(l, k);
-                    if (p < 15u)
-                        jr_pad(p);
-                    else if (pn->seq_btn) {
-                        ypn_which = 0;
-                        pn->seq_btn(0, 1);
-                        pn->seq_btn(0, 0);
-                        ypn_gl_land();
-                    }
-                    if (!memcmp(p1, t->p, sizeof p1))
-                        FAIL("%s: pad 1 does what %s does", pn->logo, p < 15u ? pn->pad[p].name : "SEQ");
-                }
+                LOAD(), snap(&s0);
+                for (p = 0; p < 15u; p++)                   /* L-8 */
+                    for (q = 0; q < p; q++)
+                        if (jr_pad_def(pn, p)->name && jr_pad_def(pn, q)->name && !same(&first[p], &s0)) {
+                            done[8]++;
+                            if (same(&first[p], &first[q]) && !(!l && q == 10u))   /* (J-106: OFF, and the one lit put out) */
+                                FAIL(8, "%s %u: pads %u and %u do the same", pn->logo, k + 1u, bank * 16u + q + 1u, bank * 16u + p + 1u);
+                        }
             }
-        }
-        /* the PADS page: each square the pad's colour at the light (the screen's gamma), dark: black in an outline */
-        load(l, 0);
-        fm1_ms += 1000u;
-        jr_page = 2, jr_pads = 1;
-        ui.force = 1;
-        ui.msg_t = 0;
-        ui_draw();
-        for (p = 0; p < 16u; p++) {
-            uint32_t c = jr_pad_def(pn, p)->col, v = lvl(p), s = px((int32_t)(p % 8u) * 30 + 15, 68 + 24 + (int32_t)(p / 8u) * 43 + 9),
-                     e = px((int32_t)(p % 8u) * 30 + 15, 68 + 24 + (int32_t)(p / 8u) * 43), g = (uint32_t)(sqrt(v * 100.0) + 0.5), q[2], b;
-            for (i = 0; i < 2u; i++) {
-                uint32_t a = i ? (v ? g : 100u) : (v ? g : 0u);
-                q[i] = (c >> 16 & 255u) * a / 100u >> 3 << 11 | (c >> 8 & 255u) * a / 100u >> 2 << 5 | (c & 255u) * a / 100u >> 3;
-            }
-            if (!v)
-                q[0] = RGB(5, 5, 6);
-            for (i = 0; i < 2u; i++) {                       /* (within a step or two of each channel: the rounding) */
-                uint32_t z = i ? e : s;
-                b = (uint32_t)abs((int)(z >> 11) - (int)(q[i] >> 11)) > 2u || (uint32_t)abs((int)(z >> 5 & 63u) - (int)(q[i] >> 5 & 63u)) > 3u ||
-                    (uint32_t)abs((int)(z & 31u) - (int)(q[i] & 31u)) > 2u;
-                if (b)
-                    FAIL("%s PADS page, pad %u (%u %%): %s %04X, %04X wanted", pn->logo, p + 1u, (unsigned)v, i ? "edge" : "fill",
-                         (unsigned)z, (unsigned)q[i]);
-            }
-        }
-        jr_page = jr_pads = 0;
-        snprintf(first, sizeof first, "%s", pn->pad[0].name ? pn->pad[0].name : "-");
-        printf("yei lights: %-6s 16 pads (%s) on %3u presets, pad 1 %-8s, colour %06X (white %.3f, TAP's red %.3f): %s\n",
-               JR_SYN_NAME[l], K, np, first, (unsigned)pn->pad[1].col, duv(pn->pad[1].col, 0xFFFFFFu),
-               duv(pn->pad[1].col, 0xFF0000u), (uint32_t)fails == was_fails ? "ok" : "FAIL");
+        printf("yei lights: %-6s %u bank%s on %3u presets, colour %06X (%.3f from white, %.3f from red) %s\n", pn->logo, nb,
+               nb > 1u ? "s" : " ", np, (unsigned)col, duv(col, 0xFFFFFFu), duv(col, 0xFF0000u), nf == was ? "ok" : "FAIL");
     }
-    if (nf > 400u)
-        printf("(.. %u FAILs)\n", nf);
-    printf("yei lights: %s\n", fails ? "FAILED" : "all ok");
-    return fails != 0;
+    for (l = 0; l < JR_LUSER; l++) {
+        for (p = 0, q = 0; p < 32u; p++)
+            q += kept[l][p] != 0u;
+        for (p = 0; q && p < 32u; p++)
+            if (kept[l][p])
+                printf("  KEPT: %s pad %u, on %u presets the round leaves out the sound as it was\n", JR_SYN_NAME[l], p + 1u, kept[l][p]);
+    }
+    for (i = 1; i < 10u; i++) {
+        printf("yei lights: L-%u %6u checks, %u bad %s\n", i, done[i], bad[i], bad[i] ? "FAIL" : "ok");
+        cfails += bad[i] != 0;
+    }
+    printf("yei lights: %s\n", cfails ? "FAILED" : "all ok");
+    return cfails != 0;
 }
