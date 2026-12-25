@@ -9,7 +9,7 @@ Outputs in build/: felucca.bin (app), loader/ota.bin (update loader),
 felucca.fwsc (package). See BUILDING.md for the toolchain and the SDK.
 
 BOARD=smk37 (or --board smk37) builds for the M-Vave SMK-37 Pro: -DBOARD_SMK37=1 for the app and the
-loader, identity SMK-37 Pro_900 (release SMK-37 Pro_9XY), the SMK flash layout (fm1pkg_make.py), and
+loader, identity SMK-37 Pro_900 (release SMK-37 Pro_567XYZ), the SMK flash layout (fm1pkg_make.py), and
 the package build/livenperf-smk37.fwsc (livenperf-smk37-X.Y.fwsc for a release). The default stays the FM-1.
 (LIVEnPERF: from Snoop37, genkigenki/sloop-fm1 snoop37 259c7bb.)
 MODEL=elite / mke (or --model) with smk37: the same build under the SMK-37 Elite's or the MKE-P37's model
@@ -55,14 +55,22 @@ SDK_SHA256 = {
     "cfg/eq_cfg_hw.bin": "41167491bffed4651750719c973d2758adeb9021a5670d02d6a53c85ed80ea7d",
 }
 
-PRODUCT = "FM-1_900"                # package identity; release builds are FM-1_9XY
+PRODUCT = "FM-1_900"                # package identity; release builds are FM-1_567XYZ (1.1: LIVEnPERF's own)
 BOARD = "fm1"                       # fm1 (default) or smk37: BOARD env or --board
-BOARD_PREFIX = {"fm1": "FM-1_9", "smk37": "SMK-37 Pro_9"}   # identity of a release build: prefix + X + Y
+# identity of a release build: prefix + X + Y + Z. LIVEnPERF 1.1 (Jim 2026-12-11, The Firmware Hub): its own number,
+# 567 (L N P on a phone's keys) then the version, X.Y.Z one digit each (Z 0 when not given): FM-1_567110. Up to 1.0.1
+# it was Felucca's FM-1_9XY, which other firmwares use too. The update loader kept "ota-FM-1_900" (Felucca's) up to
+# 2.3.1; from 2.3.2 an FM-1 release's is "ota-" + its identity, ota-FM-1_567232 (The Firmware Hub: Felucca's number is
+# other firmwares' too; build_loader). The SMK-37's and a development build's stay _900
+ID_OWN = "567"
+BOARD_PREFIX = {"fm1": "FM-1_" + ID_OWN, "smk37": "SMK-37 Pro_" + ID_OWN}
 BOARD_DEFS = {"fm1": [], "smk37": ["-DBOARD_SMK37=1"]}       # the FM-1 build gets no new flag (byte-identical)
 # smk37: the keyboard's model name (MODEL env or --model); one hardware, three names. pro adds no flag
 MODELS = {"pro": "SMK-37 Pro", "elite": "SMK-37 Elite", "mke": "MKE-P37"}
 VERSION = None                      # FELUCCA_VERSION for release builds (default: firmware/src/ui.c)
 LNP_VER = None                      # LIVEnPERF: LNP_VERSION for release builds, X.Y (default: firmware/src/splash.c)
+LNP_REL = None                      # LIVEnPERF 2.1: INFO's last byte, major * 10 + minor (default: firmware/src/lnp_ver.h,
+                                    # a development build's 100 + X * 10 + Y; LIVEnPERF 2.2)
 
 
 def toolchain():
@@ -164,6 +172,8 @@ def build_loader():
     LDR.mkdir(parents=True, exist_ok=True)
     src = FW / "loader"
     flags = [*CFLAGS, *BOARD_DEFS[BOARD], "-Ifirmware/hal", "-Ifirmware/src"]
+    if BOARD == "fm1" and PRODUCT.startswith(BOARD_PREFIX["fm1"]):   # (2.3.2) a release: the loader's own number
+        flags.append(f'-DFELUCCA_LDR_ID="ota-{PRODUCT}"')
     tc_all(("cc", "-c", src / "crt0_ldr.S", "-o", LDR / "crt0_ldr.o"),
            ("cc", *flags, "-c", src / "loader.c", "-o", LDR / "loader.o"))
     elf = LDR / "loader.elf"
@@ -194,15 +204,20 @@ def build_loader():
 def build_app():
     flags = [*CFLAGS, *BOARD_DEFS[BOARD], "-Ifirmware/hal", "-Ifirmware/src", "-Ibuild/gen"]
     for flag in ("FELUCCA_FLASH", "FELUCCA_OTA", "FELUCCA_OTA_DRYRUN", "FELUCCA_CDC", "FELUCCA_UART",
-                 "FELUCCA_ICONS", "FELUCCA_SLICE", "FELUCCA_CPU1", "FELUCCA_LOGO_TEXT", "LNP_TEST"):
+                 "FELUCCA_ICONS", "FELUCCA_SLICE", "FELUCCA_CPU1", "FELUCCA_LOGO_TEXT", "LNP_TEST", "LNP_NO_BEAT",
+                 "LNP_CUERPO"):   # (2.1 prototype: the -test packages of a hand-run build, release.yml)
         v = os.environ.get(flag)    # unset: the default in firmware/src/felucca.c
         if v in ("0", "1"):
             flags.append(f"-D{flag}={v}")
     flags.append(f'-DFELUCCA_ID="{PRODUCT}"')
+    flags.append("-DJE_TAB_RAM=1")      # LIVEnPERF 2.6: two tables of the engines rebuilt in RAM at boot (tab_ram.c)
+    flags.append("-DUI_MS_TICKS=1")     # LIVEnPERF 1.4.2: the UI's timers in ms (lnp_ui.h), not frames
     if VERSION:
         flags.append(f'-DFELUCCA_VERSION="{VERSION}"')
     if LNP_VER:                     # LIVEnPERF: the screen's version (splash.c, GLO > INFO) the package's (Jim 2026-12-08)
         flags.append(f'-DLNP_VERSION="{LNP_VER}"')
+    if LNP_REL is not None:         # (2.1, risks R6) INFO's version byte from --release, never one left behind
+        flags.append(f"-DLNP_REL={LNP_REL}u")
     tc_all(("cc", "-c", FW / "crt0.S", "-o", OUT / "crt0.o"),
            ("cc", "-c", FW / "hal" / "fm1_vec.S", "-o", OUT / "fm1_vec.o"),
            ("cc", "-c", FW / "hal" / "fm1_isr.S", "-o", OUT / "fm1_isr.o"),
@@ -210,12 +225,12 @@ def build_app():
            ("cc", *flags, "-c", FW / "src" / "felucca.c", "-o", OUT / "felucca.o"))
     elf = OUT / "felucca.elf"
     ld = FW / "app.ld"
-    if APP_SLOT != 0x8DFBC:          # another board's app slot (SMK-37 Pro): the same script, its XIP length
+    if APP_SLOT != 0x85FBC:          # another board's app slot (SMK-37 Pro): the same script, its XIP length
         txt = ld.read_text()
-        if txt.count("LENGTH = 0x8DFBC") != 1:
+        if txt.count("LENGTH = 0x85FBC") != 1:
             raise SystemExit("app.ld: the XIP LENGTH line was not found")
         ld = OUT / "app.ld"
-        ld.write_text(txt.replace("LENGTH = 0x8DFBC", f"LENGTH = {APP_SLOT:#X}".replace("0X", "0x")))
+        ld.write_text(txt.replace("LENGTH = 0x85FBC", f"LENGTH = {APP_SLOT:#X}".replace("0X", "0x")))
     tc("pi32v2/bin/ld", "-T", ld, OUT / "crt0.o", OUT / "fm1_vec.o", OUT / "fm1_isr.o",
        OUT / "fm1_cpu1.o", OUT / "felucca.o", "-o", elf)
     for sect in ("text.bin", "data.bin", "ramtext.bin", "c1text.bin"):
@@ -261,6 +276,20 @@ def check(img, syms, dis, rt):
         errors.append(f".ram_text contains calls: {rt_calls[:3]}")
     else:
         notes.append(f".ram_text: {len([ln for ln in rt.splitlines() if LINE.match(ln)])} insns, no calls")
+    # nor a load from it: no operand may hold an address in the XIP window (a constant pool, .rodata, a table left in
+    # the flash: the first erase would hang there; LIVEnPERF 1.4.2, Auditor on fl_leds_keep)
+    rt_xip = []
+    for ln in rt.splitlines():
+        mm = LINE.match(ln)
+        if not mm:
+            continue
+        for v in re.findall(r"(?<![\w.])(-?\d+|0x[0-9a-f]+)\b", mm.group(3)):
+            val = (int(v, 16) if v.startswith("0x") else int(v)) & 0xFFFFFFFF
+            if 0x02000000 <= val < 0x02200000:
+                rt_xip.append(ln.strip())
+                break
+    if rt_xip:
+        errors.append(f".ram_text refers to the XIP window: {rt_xip[:3]}")
     mc1 = [re.search(r"^([0-9a-f]+) .*\s" + n + r"$", syms, re.M) for n in ("_c1_start", "_c1_end")]
     if all(mc1):
         notes.append(f".c1_text: {int(mc1[1].group(1), 16) - int(mc1[0].group(1), 16)} B, the second core's loop in RAM")
@@ -271,7 +300,7 @@ def check(img, syms, dis, rt):
         for v in re.findall(r"= (-?\d+) <|call -?\d+ <[^:>]*: ([0-9a-f]+) >", mm.group(3)):
             val = (int(v[0]) & 0xFFFFFFFF) if v[0] else int(v[1], 16) & 0xFFFFFFFF
             if 0xFFC00000 <= val < 0xFFD00000:
-                errors.append(f"reference to ROM address {val:#010x}")
+                errors.append(f"reference to ROM address {val:#010x}: {ln.strip()}")
     if len(img) > APP_SLOT:
         errors.append(f"image {len(img)} B exceeds the app slot")
 
@@ -335,9 +364,9 @@ def mmio_check():
 
 
 def main():
-    global PRODUCT, VERSION, BOARD, APP_SLOT, LNP_VER
+    global PRODUCT, VERSION, BOARD, APP_SLOT, LNP_VER, LNP_REL
     ap = argparse.ArgumentParser()
-    ap.add_argument("--release", metavar="X.Y", help="release build: identity FM-1_9XY, version string X.Y")
+    ap.add_argument("--release", metavar="X.Y", help="release build: identity FM-1_567XYZ, version string X.Y")
     ap.add_argument("--board", choices=sorted(BOARD_PREFIX), default=None,
                     help="target board: fm1 (default) or smk37 (default: $BOARD, else fm1)")
     ap.add_argument("--model", choices=sorted(MODELS), default=None,
@@ -352,22 +381,36 @@ def main():
         raise SystemExit(f"MODEL={model}: pro, elite or mke, with BOARD=smk37")
     fm1pkg_make.set_board(BOARD)
     APP_SLOT = fm1pkg_make.APP_SLOT
-    stem = "felucca" if BOARD == "fm1" else "livenperf-" + BOARD   # (LIVEnPERF: the FM-1's keeps SLOOP's name)
+    stem = "felucca" if BOARD == "fm1" else "livenperf-" + BOARD   # (LIVEnPERF: the FM-1's keeps SLOOP's name; a 2.1+
+                                                                    # release's is livenperf-fm1-X.Y.fwsc, below)
     PRODUCT = fm1pkg_make.BOARDS[BOARD][2]
     if model != "pro":              # another model name: identity, loader and update record (fm1_cc.h SMK_MODEL)
         BOARD_DEFS[BOARD] = [*BOARD_DEFS[BOARD], f'-DSMK_MODEL="{MODELS[model]}"']
+        if model == "elite":        # (1.0.1) its own battery table (lnp_batt.c LNP_ELITE)
+            BOARD_DEFS[BOARD] = [*BOARD_DEFS[BOARD], "-DLNP_ELITE=1"]
         PRODUCT = PRODUCT.replace(MODELS["pro"], MODELS[model])
         BOARD_PREFIX[BOARD] = BOARD_PREFIX[BOARD].replace(MODELS["pro"], MODELS[model])
         stem += "-" + model
     name = f"{stem}.fwsc"
-    if a.release:                   # one digit each: the identity has room for two
+    if a.release:                   # one digit each
         m = re.fullmatch(r"(\d)\.(\d)(\.\d)?(-[A-Za-z0-9]+)?", a.release)   # (0.9.1, Jim 2026-12-09: X.Y.Z, the
-        if not m:                                                        # identity X.Y's: Z only in the version string)
+        if not m:                                                        # identity has Z too from 1.1; X.Y up to 1.0.1)
             raise SystemExit(f"--release {a.release}: use X.Y, X.Y.Z or X.Y-suffix, one digit each")
-        PRODUCT = BOARD_PREFIX[BOARD] + m[1] + m[2]
-        VERSION = a.release.upper() if "BETA" in a.release.upper() else a.release.upper() + " BETA"
+        PRODUCT = BOARD_PREFIX[BOARD] + m[1] + m[2] + (m[3][1:] if m[3] else "0")
+        # (2.6.1) a measuring build (release.yml "measure"): the identity's last digit alone, so INFO's text and every
+        # string of the image are the release's own, byte for byte as long: nothing lies elsewhere for it
+        z = os.environ.get("LNP_ID_Z", "")
+        if z:
+            if not re.fullmatch(r"[5-9]", z) or m[3]:       # (QA M262-1: 1..4 are a corrective release's)
+                raise SystemExit(f"LNP_ID_Z={z}: one digit 5..9, with --release X.Y")
+            PRODUCT = PRODUCT[:-1] + z
+        VERSION = a.release.upper()   # (1.0.1, Jim 2026-12-11: a stable release; " BETA" only when its --release says
+                                      # so, X.Y-beta; up to 1.0.1 every release had it)
         LNP_VER = a.release.upper()
+        LNP_REL = int(m[1]) * 10 + int(m[2])   # (2.1: INFO's last byte, lnp_bk.c; X.Y one digit each: up to 99)
         name = f"{stem}-{a.release}.fwsc"
+        if BOARD == "fm1" and (int(m[1]), int(m[2])) >= (2, 1):   # (2.1, The Firmware Hub: livenperf-fm1-X.Y.fwsc;
+            name = f"livenperf-fm1-{a.release}.fwsc"              # build/felucca.fwsc stays the development build's)
     if os.environ.get("LNP_TEST") == "1":   # LIVEnPERF: the hardware tests' build (cmd 98 TEST): its own name, never a
         name = name[:-5] + "-test.fwsc"     # release's (TEST-PROTOCOL.txt); INFO's version ends "-TEST"
         VERSION = (VERSION or "DEV") + "-TEST"

@@ -80,8 +80,6 @@ static const uint8_t FM1_ENC[FM1_NENC][4] = {
 enum { FM1_BTN_OCT_DOWN = 0, FM1_BTN_OCT_UP = 1 };
 #define FM1_OCT_BOTH (1u << FM1_BTN_OCT_DOWN | 1u << FM1_BTN_OCT_UP)
 
-static const int8_t FM1_LED_PORT[6] = {-1, FM1_PA, FM1_PA, FM1_PH, FM1_PH, -1};
-static const uint8_t FM1_LED_BIT[6] = {0, 9, 10, 6, 9, 0};
 
 static volatile struct {
     uint32_t notes;              /* debounced: bit n = note key n (0 = F3 .. 26 = G5) */
@@ -100,6 +98,7 @@ static volatile struct {
 /* SLOOP 2.7: buttons held over MIDI (GLO > MIDI 3 > REMOTE: src/ui_input.c remote_poll), bit i = button i: read as
  * closed by the debounce, so a remote press is a press like any other (taps, holds, layers) */
 static volatile uint32_t fm1_remote_btn;
+static volatile uint32_t fm1_ms, fm1_press_ms;  /* (LIVEnPERF 1.0.1: a button's press, its ms, for TAP; fm1_ms core.h's) */
 #if defined(LNP_TEST) && LNP_TEST
 static volatile uint32_t fm1_remote_keys;        /* LIVEnPERF, the hardware tests' build: the keys held by TEST */
 static volatile uint32_t fm1_t_ktk, fm1_t_kbits; /* (the same build: the frame a key went down, TEST's KEY marks) */
@@ -113,15 +112,14 @@ static uint8_t fm1_led_dim[FM1_NCOL];   /* same layout as fm1_led: the glow */
 static uint8_t fm1_led_bg[FM1_NCOL];    /* same layout: the backlight (labels readable in the dark) */
 static volatile uint16_t fm1_led_bg_ns; /* the backlight pulse a frame (ns), 0 = off (menu LIGHTS) */
 
-static void fm1__led_lines(uint32_t rowmask)
+/* (LIVEnPERF, after felucca-bsp) the four lines in two writes, a port each: it was a read-modify-write a line, up to
+ * four times a tick */
+static void fm1__led_lines(uint32_t rowmask)       /* row bit 1 PA9, 2 PA10, 3 PH6, 4 PH9 */
 {
-    uint32_t r;
-    for (r = 1; r < 5u; r++) {
-        if (rowmask & (1u << r))
-            FM1_PR(FM1_LED_PORT[r], FM1_OUT) |= 1u << FM1_LED_BIT[r];
-        else
-            FM1_PR(FM1_LED_PORT[r], FM1_OUT) &= ~(1u << FM1_LED_BIT[r]);
-    }
+    uint32_t a = FM1_PR(FM1_PA, FM1_OUT) & ~((1u << 9) | (1u << 10));
+    uint32_t h = FM1_PR(FM1_PH, FM1_OUT) & ~((1u << 6) | (1u << 9));
+    FM1_PR(FM1_PA, FM1_OUT) = a | (rowmask & 6u) << 8;
+    FM1_PR(FM1_PH, FM1_OUT) = h | (rowmask & 8u) << 3 | (rowmask & 16u) << 5;
 }
 
 static void fm1__sr_bit(uint32_t w, uint32_t i)  /* bit i of w (msb first) into the 595 */
@@ -138,10 +136,19 @@ static void fm1__sr_latch(void)                 /* the outputs change here only 
     FM1_PR(FM1_PA, FM1_OUT) |= 1u << 1;
     FM1_PR(FM1_PA, FM1_OUT) &= ~(1u << 1);
 }
+static uint32_t fm1__sr_w;                       /* (LIVEnPERF, after felucca-bsp 7b1d4cb) what the 595s hold */
+/* the first bit to shift for the word w: the 595s keep their bits, so one more is the next column on 9 ticks of 11; the
+ * whole word at columns 0 and 2, so a bit lost to noise is back within a frame */
+static uint32_t fm1__sr_from(uint32_t w)
+{
+    uint32_t one = ((fm1__sr_w << 1 | 1u) & 0xFFFFu) == w;
+    fm1__sr_w = w;
+    return one ? 15u : 0u;
+}
 static void fm1__sr_word(uint32_t w)
 {
     uint32_t i;
-    for (i = 0; i < 16u; i++)
+    for (i = fm1__sr_from(w); i < 16u; i++)
         fm1__sr_bit(w, i);
     fm1__sr_latch();
 }
@@ -216,18 +223,32 @@ static void fm1__key(uint32_t id, uint32_t closed)
     } else {
         fm1_in.buttons ^= bit;
         if (!on)
-            fm1_in.pressed |= bit;
+            fm1_in.pressed |= bit, fm1_press_ms = fm1_ms;   /* (LIVEnPERF 1.0.1) */
         else
             fm1_in.released |= bit;
     }
 }
 
+static struct { uint32_t t0, ta, tb, cur, lit, a, b; } fm1__pu;   /* the pulse: its start, the layers' ends and rows, the lines now */
+static void fm1__pulse(void)                       /* the lines as they must be now */
+{
+    uint32_t d = fm1_ticks() - fm1__pu.t0, on = (d < fm1__pu.ta ? fm1__pu.a : 0u) | (d < fm1__pu.tb ? fm1__pu.b : 0u);
+    if (on || d < fm1__pu.ta || d < fm1__pu.tb)
+        on |= fm1__pu.lit;
+    if (on != fm1__pu.cur) {
+        fm1__led_lines(on);
+        fm1__pu.cur = on;
+    }
+}
 static void fm1__keys(uint32_t p)                  /* the keys of column p, just read */
 {
     uint32_t r, raw = fm1_in.raw[p];
-    for (r = 1; r < 5u; r++)
+    for (r = 1; r < 5u; r++) {
         if (FM1_KEYMAP[r][p] >= 0)
             fm1__key((uint32_t)FM1_KEYMAP[r][p], (raw >> r) & 1u);
+        if (fm1__pu.cur)
+            fm1__pulse();
+    }
 }
 
 static void fm1__frame(void);
@@ -252,6 +273,8 @@ static void fm1__frame(void)
 {
     uint32_t e;                                    /* (the keys: fm1__keys, as each column is read) */
     for (e = 0; e < FM1_NENC; e++) {               /* quadrature decoder + detents */
+        if (fm1__pu.cur)
+            fm1__pulse();
         const uint8_t *m = FM1_ENC[e];
         uint32_t cur = ((fm1_in.raw[m[0]] >> m[1]) & 1u) << 1 | ((fm1_in.raw[m[2]] >> m[3]) & 1u);
         uint32_t idx;
@@ -306,41 +329,41 @@ static void fm1__frame(void)
     fm1_in.frames++;
 }
 
-/* one column per call, from a timer ISR (see top). The dim pulses of column p ride on the shift of
- * column n: the lines go lit | glow | backlight of p, each layer ends when its time is up (TIMER4,
- * checked after every bit), and the latch comes with the lines dark. */
+/* one column per call, from a timer ISR (see top). The dim pulses of column p ride on the work of the tick, the shift of
+ * column n and the keys of column p (LIVEnPERF, after felucca-bsp 7b1d4cb: they came after it, the pulse waited out
+ * first): the lines go lit | glow | backlight of p, each layer ends when its time is up (TIMER4, looked at after every
+ * bit and every key), and the latch comes with the lines dark. */
 static uint8_t fm1__tick_col;
 static void fm1_input_tick(void)
 {
     uint32_t p = fm1__tick_col, n = p + 1u == FM1_NCOL ? 0u : p + 1u, i;
     uint32_t w = 0xFFFFu ^ (1u << n) ^ (n < 2u ? 1u << (11u + n) : 0u);
     uint32_t lit = fm1_led[p], a = fm1_led_dim[p] & ~lit, b = fm1_led_bg[p] & ~lit & ~a;
-    uint32_t ta = a ? FM1__NS_T(FM1_GLOW_NS) : 0u, tb = b ? FM1__NS_T(fm1_led_bg_ns) : 0u;
-    uint32_t tmax = ta > tb ? ta : tb;
     fm1__led_lines(0);
     fm1_in.raw[p] = (uint8_t)fm1__rows();          /* column p has been latched one tick (the lines dark) */
-    if (tmax) {
-        uint32_t t0 = fm1_ticks(), cur = lit | a | (tb ? b : 0u), on, d;
-        fm1__led_lines(cur);                       /* (the 595 still drives column p) */
-        for (i = 0; i < 16u || cur; i++) {         /* the shift; then wait if the pulse is longer */
-            if (i < 16u)
-                fm1__sr_bit(w, i);
-            d = fm1_ticks() - t0;
-            on = d < tmax ? lit | (d < ta ? a : 0u) | (d < tb ? b : 0u) : 0u;
-            if (on != cur) {
-                fm1__led_lines(on);
-                cur = on;
-            }
-        }
-        fm1__sr_latch();                           /* column n, the lines dark */
-    } else {
-        fm1__sr_word(w);
+    fm1__pu.ta = a ? FM1__NS_T(FM1_GLOW_NS) : 0u;
+    fm1__pu.tb = b ? FM1__NS_T(fm1_led_bg_ns) : 0u;
+    fm1__pu.a = a;
+    fm1__pu.b = b;
+    fm1__pu.lit = lit;
+    fm1__pu.cur = fm1__pu.ta | fm1__pu.tb ? lit | a | (fm1__pu.tb ? b : 0u) : 0u;
+    if (fm1__pu.cur) {
+        fm1__pu.t0 = fm1_ticks();
+        fm1__led_lines(fm1__pu.cur);               /* (the 595 still drives column p) */
     }
+    for (i = fm1__sr_from(w); i < 16u; i++) {
+        fm1__sr_bit(w, i);
+        if (fm1__pu.cur)
+            fm1__pulse();
+    }
+    fm1__keys(p);                                  /* its keys now: no wait for the frame's end */
+    if (p == 9u)                                   /* (LIVEnPERF: the knobs' columns, 0..9, all read: in this tick's */
+        fm1__frame();                              /* pulse, a one bit shift; it came after column 10's, a whole word) */
+    while (fm1__pu.cur)                            /* (a pulse longer than the work) */
+        fm1__pulse();
+    fm1__sr_latch();                               /* column n, the lines dark */
     fm1__led_lines(fm1_led[n]);
     fm1__tick_col = (uint8_t)n;
-    fm1__keys(p);                                  /* its keys now: no wait for the frame's end */
-    if (n == 0u)
-        fm1__frame();
 }
 
 /* main-loop critical section against fm1_input_tick (main loop only: it

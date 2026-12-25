@@ -3,7 +3,7 @@
 /* Host test of the Felucca update loader (firmware/loader/ldr_core.c): a fake
  * host serves a package over the SysEx protocol, the "device" flash starts as
  * another package's flash.bin (as if that firmware were installed).
- *   ldr_test OLD.fwsc NEW.fwsc */
+ *   ldr_test OLD.fwsc NEW.fwsc [FULL.fwsc]    FULL: a package as before LIVEnPERF 2.5, its app area used to the end */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -145,6 +145,18 @@ static uint32_t flash_off(const uint8_t *lg)        /* flash.bin offset in the l
     return 0;
 }
 
+/* the app area as the package has it; (LIVEnPERF 2.5) in its last 32 KiB a sector the package has blank: as it was */
+static int app_ok(const uint8_t *pkg, const uint8_t *was)
+{
+    uint32_t s, i;
+    for (s = 0x4000; s < 0x93000; s += 0x1000) {
+        for (i = 0; s >= 0x8B000 && i < 0x1000 && pkg[s + i] == 0xFF; i++)
+            ;
+        if (memcmp(nor + s, (i == 0x1000 ? was : pkg) + s, 0x1000)) return 0;
+    }
+    return 1;
+}
+
 static int check(const char *what, int ok) { printf("%-56s %s\n", what, ok ? "ok" : "FAIL"); return ok ? 0 : 1; }
 
 static void put_record(void)                         /* a valid update record at 0xE4F00 (the SPL runs the loader) */
@@ -174,7 +186,7 @@ int main(int argc, char **argv)
     rc = ldr_session();
     printf("  rc %d, %u requests, %u sector erases\n", rc, requests, erases);
     bad += check("install completes", rc == 0);
-    bad += check("app area == the new package's flash.bin", !memcmp(nor + 0x4000, logical + nfo + 0x4000, 0x93000 - 0x4000));
+    bad += check("app area == the new package's flash.bin", app_ok(logical + nfo, old + ofo));
     bad += check("flash head [0, 0x4000) untouched", !memcmp(nor, head, sizeof head));
     bad += check("finish asked (0xF0000000)", f0_asked >= 1);
     bad += check("update record cleared (RAM + flash)", record_cleared && nor[0xE4F06] == 0xFF);
@@ -203,7 +215,7 @@ int main(int argc, char **argv)
         corrupt_once = 1;
         rc = ldr_session();
         bad += check("a byte damaged once: caught by the CRC, fixed by a 2nd pass", rc == 0 && record_cleared
-                     && nor[0xE4F06] == 0xFF && !memcmp(nor + 0x4000, logical + nfo + 0x4000, 0x93000 - 0x4000));
+                     && nor[0xE4F06] == 0xFF && app_ok(logical + nfo, old + ofo));
         /* the package itself damaged (every pass): the record stays, nothing is booted */
         memcpy(nor, old + ofo, 0x93000);
         put_record();
@@ -252,7 +264,7 @@ int main(int argc, char **argv)
                          !record_cleared && nor[0xE4F06] == 0x41);
             rc = ldr_session();
             bad += check("... the next session finishes", rc == 0 && record_cleared && nor[0xE4F06] == 0xFF &&
-                         !memcmp(nor + 0x4000, logical + nfo + 0x4000, 0x93000 - 0x4000));
+                         app_ok(logical + nfo, old + ofo));
         }
     }
     /* a cut while the app start itself is written, last (Auditor L1): its first page is the last one, so the start
@@ -275,7 +287,7 @@ int main(int argc, char **argv)
                          nor[0xE4F06] == 0x41);
             rc = ldr_session();
             bad += check("... the next session finishes", rc == 0 && record_cleared &&
-                         !memcmp(nor + 0x4000, logical + nfo + 0x4000, 0x93000 - 0x4000));
+                         app_ok(logical + nfo, old + ofo));
         }
         memcpy(nor, old + ofo, 0x93000);
         put_record();
@@ -288,7 +300,7 @@ int main(int argc, char **argv)
         corrupt_nth = 0;
         bad += check("the app start served otherwise at the end: caught, a 2nd pass completes", rc == 0 &&
                      record_cleared && erases > 0 &&
-                     !memcmp(nor + 0x4000, logical + nfo + 0x4000, 0x93000 - 0x4000));
+                     app_ok(logical + nfo, old + ofo));
         corrupt_at = 0;
     }
     /* another flash chip: nothing written, the records go (the old firmware starts again) */
@@ -302,6 +314,49 @@ int main(int argc, char **argv)
         bad += check("unknown flash chip: nothing written, record dropped", rc == -14 && record_cleared && erases == 1
                      && nor[0xE4F06] == 0xFF && !memcmp(nor, old + ofo, 0x93000));
         flash_unknown = 0;
+    }
+    /* (LIVEnPERF 2.5) the language pack in the app area's last 32 KiB: kept by the same package, by another 2.5, across a
+     * cut; an update begun with a 2.5 and finished with a package that uses that area is that package, whole (C1) */
+    {
+        static uint8_t dev[0x93000];
+        uint32_t i, k, full;
+        memcpy(dev, logical + nfo, sizeof dev);
+        for (i = 0x8B000; i < 0x90000; i++)
+            dev[i] = (uint8_t)(i * 7u ^ i >> 8);
+        memcpy(nor, dev, sizeof dev);
+        put_record();
+        erases = 0;
+        rc = ldr_session();
+        bad += check("a language: the same package erases nothing, it stays", rc == 0 && erases == 0 + 1 &&
+                     !memcmp(nor + 0x4000, dev + 0x4000, 0x93000 - 0x4000));
+        memcpy(dev + 0x4000, old + ofo + 0x4000, 0x8B000 - 0x4000);
+        for (k = 0; k < 2u; k++) {                       /* another app under it; then the same, cut on the way */
+            memcpy(nor, dev, sizeof dev);
+            put_record();
+            requests = 0;
+            cut_after = k ? full * 60u / 100u : 0;
+            rc = ldr_session();
+            full = requests;
+            if (k) {
+                cut_after = 0;
+                bad += check("... a cut: nothing of it written", rc != 0 && !memcmp(nor + 0x8B000, dev + 0x8B000, 0x8000));
+                rc = ldr_session();
+            }
+            bad += check(k ? "... finished: the new app, the language" : "a new version: the new app, the language", rc == 0 &&
+                         app_ok(logical + nfo, dev) && !memcmp(nor + 0x8B000, dev + 0x8B000, 0x8000));
+        }
+        if (argc > 3) {
+            memcpy(nor, dev, sizeof dev);
+            put_record();
+            requests = 0, cut_after = full * 60u / 100u;
+            rc = ldr_session();
+            cut_after = 0;
+            free(logical);
+            logical = load_logical(argv[3], &logical_len);
+            nfo = flash_off(logical);
+            bad += check("a 2.5 cut, finished with a package that uses the area", rc != 0 && ldr_session() == 0);
+            bad += check("... all of it there, byte for byte", !memcmp(nor + 0x4000, logical + nfo + 0x4000, 0x93000 - 0x4000));
+        }
     }
     printf("%s\n", bad ? "LOADER TEST FAILED" : "loader test passed");
     return bad != 0;
