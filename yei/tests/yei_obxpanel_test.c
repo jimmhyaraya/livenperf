@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya */
 /* LIVEnPERF Yei Edition: J-OBX's panel as the original's (yei_panels_obx.c) on the host.
+ *   O-0  every factory sound has a saw or a pulse on each oscillator, as the original, one of its two pads lit
  *   O-1  every knob end to end, up and down, on the 48 factory sounds: in range, both ends shown, no other knob or pad moves
  *   O-2  the pads of both pages: an on / off its own light alone, there and back; one of a choice (Saw / Pls, SIN / square / S/H)
  *        stays lit pressed again; HALF and FULL: one, the other, or none; the free ones nothing
@@ -84,6 +85,12 @@ int main(void)
     ysetup();
     t = TSEL;
     smk_master = 1023, song.master_q12 = 1600;
+    for (pr = bad = 0; pr < NS; pr++) {                 /* O-0: each oscillator a saw or a pulse, one of its two pads lit */
+        load(pr), ydraw();
+        for (i = 0; i < 2u; i++)
+            bad += (t->p[P_E0 + i] != 1 && t->p[P_E0 + i] != 2) || (jr_pn()->pad_lit(i ? 6 : 2) != 0) == (jr_pn()->pad_lit(i ? 7 : 3) != 0);
+    }
+    CK(!bad, "O-0 every factory sound: a saw or a pulse on each oscillator (%u bad)", bad);
     for (pr = bad = 0; pr < NS; pr++)                   /* O-1 */
         for (k = 0; k < 15u; k++) {
             static const char *const LO[15] = {"0.0", "0.0", "0.0", "0.0", "-24", "0.0", "-24", "0.0", "0.0", "0.0", "0.0", "0.0", "0.0", "0.0", "0.0"};

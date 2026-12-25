@@ -303,7 +303,7 @@ beside the faders'. The voices are never quite alike in pitch and cutoff.
 | OSC | OSC 2 FREQ | DETUNE | PULSE WIDTH | PWM | MIX 1-2 | LFO RATE | LFO > PITCH | GLIDE |
 | FILTER | CUTOFF | RESONANCE | FILTER ENV | LFO > FILTER | F-ATTACK | F-DECAY | F-SUSTAIN | F-RELEASE |
 
-Pads: 1 GLIDE (its time: OSC K8), 2 RANGE, 3 CHORUS (its amount: fader 4 of the FX bank), 4 1 SAW, 5 1 PULSE, 6 2 SAW, 7 2 PULSE (each oscillator's waves on / off; both: mixed, neither: a triangle), 8 SYNC (oscillator 2 restarts with oscillator 1), 9 F-ENV (the filter envelope to oscillator 2's pitch: OFF, +12, +24, +36 semitones), 10 NOISE, 11 4 POLE (full 4 POLE, least 2 POLE), 12 TRACK (the filter follows the keyboard), 13 UNISON, 14 LFO OSC (the oscillators the vibrato and PWM reach: 1+2, 1, 2), 15 LFO WAVE (SINE, SQUARE, S&H), 16 TAP
+Pads: 1 GLIDE (its time: OSC K8), 2 RANGE, 3 CHORUS (its amount: fader 4 of the FX bank), 4 1 SAW, 5 1 PULSE, 6 2 SAW, 7 2 PULSE (each oscillator a saw or a pulse, one of the two always lit), 8 SYNC (oscillator 2 restarts with oscillator 1), 9 F-ENV (the filter envelope to oscillator 2's pitch: OFF, +12, +24, +36 semitones), 10 NOISE, 11 4 POLE (full 4 POLE, least 2 POLE), 12 TRACK (the filter follows the keyboard), 13 UNISON, 14 LFO OSC (the oscillators the vibrato and PWM reach: 1+2, 1, 2), 15 LFO WAVE (SINE, SQUARE, S&H), 16 TAP
 
 OSC 2 FREQ is -24 to +36 semitones over oscillator 1; with SYNC and F-ENV on, the filter envelope sweeps it. FILTER ENV
 is signed: below 0 the envelope closes the filter.

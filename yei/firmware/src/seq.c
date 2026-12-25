@@ -1455,24 +1455,29 @@ static int32_t click_beat_now(void)
 
 /* everything that happens between two rendered blocks */
 #if YEI
-/* (0.9.5, JJ) J-B3's mod wheel is its expression pedal: full until the wheel moves (it rests down, where the organ would
- * come in all but silent), then where the wheel is, from one preset to the next too; leaving the synth, full again. In
- * ex_off, CC 11's: a pedal on the MIDI side does the same */
+/* (0.9.5, JJ) J-B3's mod wheel is its expression pedal. It rests down, where the organ would come in all but silent: it takes
+ * the pedal once it has been at the top, so nothing jumps, and gives it back with another sound or synth. In ex_off, CC 11's:
+ * a pedal on the MIDI side works as on every synth, and what it had set comes back when the wheel lets go */
 static void b3_pedal(void)
 {
-    static uint8_t in, at;
+    static track_t *tk;                                 /* the track the wheel has the pedal of, 0: none */
+    static uint8_t put, was, last;                      /* ex_off as the wheel left it, and before it; the wheel then */
+    static int16_t pre;
     track_t *t = TSEL;
-    uint8_t m = (uint8_t)t->mw;
-    if (t->engine != ENGI_TONE) {
-        if (in)
-            t->ex_off = 0;
-        in = 0;
-    } else if (!in) {
-        in = 1, at = m;
-        t->ex_off = 0;
-    } else if (m != at && (in == 2u || m > at + 2u || m + 2u < at)) {
-        in = 2, at = m;                                 /* (a wheel that trembles at rest has not moved) */
-        t->ex_off = (uint8_t)(127u - (m > 127u ? 127u : m));
+    uint32_t m = t->mw > 127 ? 127u : (uint32_t)t->mw;
+    if (tk && tk->ex_off != put)                        /* (CC 11 since) */
+        was = tk->ex_off, put = was;
+    if (tk && (tk != t || t->engine != ENGI_TONE || t->preset != pre)) {
+        tk->ex_off = was;
+        tk = 0;
+    }
+    if (t->engine != ENGI_TONE)
+        return;
+    if (!tk && m >= 124u)
+        tk = t, pre = t->preset, was = t->ex_off, put = was, last = 0xFF;
+    if (tk && last != m) {
+        last = (uint8_t)m;
+        t->ex_off = put = (uint8_t)(127u - m);
     }
 }
 #endif

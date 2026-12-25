@@ -161,24 +161,40 @@ def juno_write(new):
 
 
 def apply(rows):
+    """the synths measured alone: LISTS=10 (yei_level_test.c), J-OBX's"""
     def lv(eng, p0=0):
         q = sorted((r for r in rows if r["eng"] == eng), key=lambda r: r["pi"])
         assert [r["pi"] for r in q] == list(range(p0, p0 + len(q))), eng
         return [r["new"] for r in q]
     trim = lambda v: str(v - 104)               # (the *_LV macros: LEVEL's default + the trim)
-    juno_write(lv(13))
-    sub_rows(SRC / "eng_ladder.c", "LADDER_X[", r"LADDER_LV\((-?\d+)\)", lv(14), trim)
-    sub_rows(SRC / "eng_polymod.c", "POLYMOD_X[", r"POLYMOD_LV\((-?\d+)\)", lv(15), trim)
-    sub_rows(SRC / "eng_dual.c", "DUAL_X[", r"DUAL_LV\((-?\d+)\)", lv(16), trim)
-    sub_rows(ROOT / "firmware/engines/src/eng_wheel.c", "WHEEL_X[]", r"YLVL\((\d+)\)", lv(7, WHEEL_P0))
-    sub_list(SRC / "engines.c", "TONE_LV[NELEM(TONE_PRESETS)] = {", lv(17))
-    sub_list(SRC / "engines.c", "DRUM_LV[NELEM(DRUM_PRESETS)] = {", lv(10))
-    sub_rows(SRC / "eng_phase.c", "CZ_X[", r"^    \{(\d+),", lv(2)[:24])
-    sub_list(ROOT / "tools/gen_cz_book.py", "\nLEVELS = [", lv(2)[24:], "]")
-    subprocess.check_call([sys.executable, "tools/gen_cz_book.py"], cwd=ROOT)
-    sub_rows(SRC / "eng_obx.c", "OBX_X[NELEM", r"^    \{(?:[^,}]+, ){15}(\d+),", lv(19))
-    sub_rows(SRC / "ju8_presets.h", "JU8_X[64]", r"^    \{\{[^}]*\}, (?:-?\d+, ){16}(\d+),", lv(20))
-    sub_list(ROOT / "tools/gen_j8_presets.py", "\nLEVELS = [", lv(20), "]")
+    if lv(13):
+        juno_write(lv(13))
+    if lv(14):
+        sub_rows(SRC / "eng_ladder.c", "LADDER_X[", r"LADDER_LV\((-?\d+)\)", lv(14), trim)
+    if lv(15):
+        sub_rows(SRC / "eng_polymod.c", "POLYMOD_X[", r"POLYMOD_LV\((-?\d+)\)", lv(15), trim)
+    if lv(16):
+        sub_rows(SRC / "eng_dual.c", "DUAL_X[", r"DUAL_LV\((-?\d+)\)", lv(16), trim)
+    if lv(7, WHEEL_P0):
+        sub_rows(ROOT / "firmware/engines/src/eng_wheel.c", "WHEEL_X[]", r"YLVL\((\d+)\)", lv(7, WHEEL_P0))
+    if lv(17):
+        sub_list(SRC / "engines.c", "TONE_LV[NELEM(TONE_PRESETS)] = {", lv(17))
+    if lv(10):
+        sub_list(SRC / "engines.c", "DRUM_LV[NELEM(DRUM_PRESETS)] = {", lv(10))
+    if lv(2):
+        sub_rows(SRC / "eng_phase.c", "CZ_X[", r"^    \{(\d+),", lv(2)[:24])
+    if lv(2):
+        sub_list(ROOT / "tools/gen_cz_book.py", "\nLEVELS = [", lv(2)[24:], "]")
+    if lv(2):
+        subprocess.check_call([sys.executable, "tools/gen_cz_book.py"], cwd=ROOT)
+    if lv(19):
+        sub_rows(SRC / "eng_obx.c", "OBX_X[NELEM", r"^    \{(?:[^,}]+, ){15}(\d+),", lv(19))
+    if lv(20):
+        sub_rows(SRC / "ju8_presets.h", "JU8_X[64]", r"^    \{\{[^}]*\}, (?:-?\d+, ){16}(\d+),", lv(20))
+    if lv(20):
+        sub_list(ROOT / "tools/gen_j8_presets.py", "\nLEVELS = [", lv(20), "]")
+    if not lv(12):
+        return
     p = ROOT / "tools/yei_dx7_sounds.py"
     t, new, k = p.read_text(encoding="utf-8"), lv(12), [0]
 

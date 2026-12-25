@@ -2,6 +2,8 @@
 
 ## Next 
 
+- J-OBX's factory sounds (JJ: the buttons as the original's): each oscillator is a saw or a pulse, one of its two pads always lit. 14 had a triangle or both waves at once, which the original has no button for; they were remade with a saw or a pulse as near as that goes: Fat Brass, Soft Horns, Slow Sweep, Wide Pad, Breath Pad, Soft Strings, Ensemble, Soft Lead, Sub Bass, Soft Keys, Bell Tones, Glass Bells, Pluck Harp, Organ Tone. A sound you stored plays as before.
+- J-B3's mod wheel takes the expression pedal once it has been at the top, so the organ does not drop as you touch it, and another sound starts at full. A MIDI expression pedal (CC 11) keeps its place when you go through J-B3.
 - J-PRO, POLY-MOD's OSC B on the filter (JJ, by ear): 3.5 octaves each way at 10, in proportion, the same with B fast or in LO FREQ, from the original's schematic (it was 5.7 fast and 1.8 slow, read off a video). Filter Mod, Echo Repeat, Random Arp, Saw Arp, Noise Sweep and Flutes change; their levels are set again.
 - J-PRO, POLY-MOD's FILT ENV on A's pulse width (JJ, by ear): in proportion to its knob, from the original's schematic (it grew by an eighth power, read off a video). Trumpet Flt and Delayed Harm change; Trumpet Flt's level is set again.
 - J-PRO, DECAY and RELEASE past 7.5 (JJ, by ear): 3.2 times longer a mark up to 10, as in the original's service manual (it was twice). 13 of the original's programs have longer tails. A sound of one's own lasts what it lasted; its knob may read a little lower there.

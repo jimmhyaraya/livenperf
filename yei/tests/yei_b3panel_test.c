@@ -10,8 +10,8 @@
  *   P-6  QA YB3-1, YB3-2: under a held chord, a sound picked, before's or the console's: the next note starts no sharper than
  *        that sound's own; the first control that moves, SPREAD at 0 and at 90, no sharper than the chord's own start
  *   P-7  LESLIE slow, stop, fast, the last three pads: one of them lit, always; a sound stored with an INSERT too
- *   P-8  the wheel, the expression pedal: full while it rests, down or not, whatever is loaded; then where it is, from one
- *        sound to the next; -26 dB at the bottom, -14 for the bass; no step while it moves; full again on another synth
+ *   P-8  the wheel, the expression pedal once it has been at the top, until another sound or synth; -26 dB at the bottom, -14
+ *        for the bass; no step while it moves; a MIDI pedal (CC 11) as it was
  *   P-9  a sound stored with an INSERT: INS on pad 13
  * With a directory: the screens. cc -O1 -w -pthread -Ibuild/gen -Ifirmware/src -Itests -o X tests/yei_b3panel_test.c -lm */
 #define YEI_RENDER_LIB 1
@@ -256,12 +256,23 @@ int main(int argc, char **argv)
         bad = ORG_EXPR(t) != 127;                       /* the wheel down, never moved */
         t->mw = 2, corner(4), t->mw = 0, corner(4), bad += ORG_EXPR(t) != 127;
         load(5), corner(20), bad += ORG_EXPR(t) != 127;
-        t->mw = 40, corner(4), bad += ORG_EXPR(t) != 40;
-        load(7), corner(20), bad += ORG_EXPR(t) != 40;
+        t->mw = 40, corner(4), t->mw = 110, corner(4), bad += ORG_EXPR(t) != 127;     /* not at the top yet */
+        t->mw = 125, corner(4), t->mw = 40, corner(4), bad += ORG_EXPR(t) != 40;      /* from there on, it has it */
         t->mw = 0, corner(4), bad += ORG_EXPR(t) != 0;
+        load(7), corner(20), bad += ORG_EXPR(t) != 127;                               /* another sound: at full */
+        t->mw = 30, corner(4), bad += ORG_EXPR(t) != 127;
+        t->mw = 127, corner(4), t->mw = 30, corner(4), bad += ORG_EXPR(t) != 30;
         yload(3), corner(20), bad += t->ex_off != 0;
         load(0), corner(20), bad += ORG_EXPR(t) != 127;
-        CK(!bad, "P-8 the wheel: full until it moves, kept from sound to sound, full on another synth (%u bad)", bad);
+        CK(!bad, "P-8 the wheel: its pedal once at the top, given back with another sound or synth (%u bad)", bad);
+        yload(3), t->ex_off = 60, corner(4);            /* QA YR-2: a MIDI pedal half down goes through J-B3 as it was */
+        load(0), corner(4), bad += t->ex_off != 60;
+        t->mw = 127, corner(4), t->mw = 20, corner(4), bad += ORG_EXPR(t) != 20;
+        load(2), corner(4), bad += t->ex_off != 60;
+        t->mw = 127, corner(4), t->mw = 20, corner(4), t->ex_off = 90, corner(4), bad += t->ex_off != 90;
+        yload(3), corner(4), bad += t->ex_off != 90;
+        t->ex_off = 0, t->mw = 0;
+        CK(!bad, "P-8 .. a MIDI pedal keeps its place through J-B3 (%u bad)", bad);
         for (k = 0; k < 2u; k++)                        /* the bass alone, the treble alone, up and down */
             for (j = 0; j < 2u; j++) {
                 static int32_t o[2 * CTL];
@@ -269,7 +280,7 @@ int main(int argc, char **argv)
                 load(0), t->p[P_E7] = 0, t->p[P_E6] = 0, t->p[B3_VON] = 0, t->p[B3_PERC] = 0;
                 for (i = 0; i < 9u; i++)
                     t->p[B3_BAR(i)] = i == (k ? 7u : 0u) ? 8 : 0;
-                t->mw = 60, corner(4), t->mw = j ? 0 : 127, corner(400);
+                t->mw = 60, corner(4), t->mw = 127, corner(4), t->mw = j ? 0 : 127, corner(400);
                 midi_in_q[mi_w++ % MQ] = 0x09u | 0x90u << 8 | (k ? 84u : 36u) << 16 | 110u << 24;
                 corner(400);
                 for (a = 0, n = 0; n < 700u; n++)
