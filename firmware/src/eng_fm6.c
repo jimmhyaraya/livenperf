@@ -293,4 +293,5 @@ static const engine_t ENG_FM6 = {
     0x4E99, {P_E2, P_E3, P_E4, P_E7}, FM6_POLY, 0, fm6_desc, fm6_block,
     .ownenv = 1, .done = fm6_done,
     .xedit = FM6_X, .xn = FM6_NX, .from25 = fm6_from25, .xtitle = {"OPS"}, .cdesc = fm6_cdesc, .xat = FM6_XAT,
+    .vs_render = fm6_render,                            /* (LIVEnPERF: fx.c vsp; its operator buses are each voice's) */
 };
