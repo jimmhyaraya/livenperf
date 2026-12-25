@@ -168,6 +168,22 @@ static uint32_t trk_nvoice(const track_t *t)
     return c && c < NVOICE ? c : NVOICE;
 }
 
+/* .. in POLY. The Yei with its second core answering: J-PRO eight (the original five) and J-106 eight (six). One core, or
+ * the second one given up while playing: as many as one core holds, the original's, so notes are taken over
+ * and no block is late. UNISON keeps the original's number: its sound is made of it */
+#if YEI && FELUCCA_CPU2
+#ifndef C1_ON
+#define C1_ON() 0
+#endif
+#ifndef YEI_POLY2                                       /* (the tests: the same voices with one core and with two) */
+#define YEI_POLY2() C1_ON()
+#endif
+#define YEI_TWO(e) ((e) == ENGI_POLYMOD || (e) == ENGI_JUNO)
+static uint32_t trk_npoly(const track_t *t) { return YEI_TWO(t->engine) && YEI_POLY2() ? NVOICE : trk_nvoice(t); }
+#else
+#define trk_npoly(t) trk_nvoice(t)
+#endif
+
 /* the part's voice mode: P_VOICE, POLY for an engine of hits (engine_t.oneshot: DRUM) */
 static uint32_t trk_vmode(const track_t *t)
 {
@@ -305,7 +321,7 @@ static voice_t *voice_reuse(track_t *t, voice_t *v)
  * in place instead. */
 static voice_t *voice_alloc(track_t *t, uint32_t note)
 {
-    uint32_t i, np = trk_nvoice(t), best = np, low = np, nfree = 0;
+    uint32_t i, np = trk_npoly(t), best = np, low = np, nfree = 0;
     int32_t bd = 0x7FFFFFFF;
     int glide = T_GLIDE(t) && !ENGINES[t->engine]->oneshot;
     if (t->engine == ENGI_DRUM) {
