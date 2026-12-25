@@ -143,6 +143,7 @@ static void t_fine(void)
     double big = 0, dev = 0, c0 = 0, c = 0, a, z;
     uint32_t b, n = 0, ph;
     load(ENGI_LADDER, 3, V_MONO, 127);
+    T->p[P_PRIO] = 0;                                  /* (INIT's: the lowest key) */
     T->p[P_LD_PIT] = T->p[P_ED_PIT] = 0;
     on(60);
     run(200);
@@ -353,6 +354,7 @@ static void t_slide(void)
 {
     int k, bad = 0, x[3];
     load(ENGI_LADDER, 3, V_LEGATO, 0);
+    T->p[P_PRIO] = 0;                                  /* (INIT's: the lowest key) */
     on(48), run(100);
     T->slide_glide = 1;                                 /* (seq.c seq_step: a step slides into this one) */
     on(60);

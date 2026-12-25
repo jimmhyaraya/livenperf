@@ -80,6 +80,10 @@ static void load_(uint32_t p, uint32_t e, const char *name, int req)
 {
     track_t *t = &trk[p];
     uint32_t pi = preset_of(e, name);
+    uint32_t i;
+    if (!req && t->engine != e)                   /* (voice.c engine_block: another engine's slots are cleared) */
+        for (i = 0; i < NVOICE; i++)
+            memset(t->v[i].s, 0, sizeof t->v[i].s);
     if (req)
         host_preset_req(t, e, pi);
     else
