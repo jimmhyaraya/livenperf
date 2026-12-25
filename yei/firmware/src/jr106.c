@@ -2489,7 +2489,7 @@ static void jr_draw_bank(const yei_panel_t *pn)
     const char *sub = "";
     const char *pgn = jr_write ? "WRITE" : jr_patch ? "PATCH" : jr_view_t && jr_view == 2 ? "ENV" : jr_pads ? (pn->pad2 ? jr_pp2 ? "PADS 2" : "PADS 1" : "PADS") :
                       jr_arpg ? pg->name : jr_pgname(pn, jr_page);
-    uint16_t pc = jr_write ? JR_LED_ON : jr_patch ? JR_PURPLE : (jr_view_t && jr_view == 2) || jr_pads ? JR_WHITE :
+    uint16_t pc = jr_write ? JR_LED_ON : jr_patch ? JR_PURPLE :
                   ux_mix(pg->col, JR_WHITE, 15);
     int ed = !lay && cur != YEI_NONE && cur / YEI_GSIZE != YEI_GU &&
              yei_store_edited((uint16_t)cur);   /* EDITED: the user's version of the preset playing */
