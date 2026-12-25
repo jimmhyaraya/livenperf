@@ -7,6 +7,8 @@ Only the editor's own commands (web/EDITOR_PROTOCOL.md), of the versions from 0.
 
   paso_yei.py --poner marca.json        WRITES: presets 19 and 330, J-FAV 31 and 32, BEND of J-106. What was there is not kept
   paso_yei.py --comprobar marca.json    only reads; exit code 1 if anything differs
+  paso_yei.py --sin-marca               only reads; for a --poner that stopped at BEND: each edited preset is its J-FAV with
+                                        another LEVEL (that is how --poner made them), and the settings in hex
 """
 import argparse
 import json
@@ -124,17 +126,34 @@ def poner(t):
     time.sleep(3)
 
 
+def sin_marca(t):
+    f, mal = foto(t), 0
+    print("now:", f["info"], "| BEND", f["bend"])
+    for s, num, k in CASOS:
+        p, j = f[f"{s} preset {num}"], f[f"{s} J-FAV {k + 1}"]
+        bien = bool(p and j and j["name"] == "QA " + s and p["engine"] == j["engine"] and p["e"] == j["e"]
+                    and p["v"][1:] == j["v"][1:] and p["v"][0] in (77, 78) and p["v"][0] != j["v"][0])
+        mal += not bien
+        print(f"{s}: preset {num} and J-FAV {k + 1} {'kept' if bien else 'NOT kept: %s / %s' % (p, j)}")
+    print("settings:", bytes(ajustes(t)).hex())
+    print("RESULT:", "all kept" if not mal else f"{mal} differences")
+    return mal
+
+
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("--poner")
     a.add_argument("--comprobar")
+    a.add_argument("--sin-marca", action="store_true")
     a.add_argument("--port")
     o = a.parse_args()
-    if bool(o.poner) == bool(o.comprobar):
-        a.error("--poner or --comprobar")
+    if bool(o.poner) + bool(o.comprobar) + o.sin_marca != 1:
+        a.error("--poner, --comprobar or --sin-marca")
     t, mal = FM1Target(o.port), 0
     try:
-        if o.poner:
+        if o.sin_marca:
+            mal = sin_marca(t)
+        elif o.poner:
             poner(t)
             f = foto(t)
             if any(v is None for v in f.values()):
