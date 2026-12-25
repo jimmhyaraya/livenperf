@@ -1,6 +1,6 @@
 /* Editor 2.0 visual direction (UX Expert, image D): the unit's own font for labels, flat panels, 10/6 px radii */
-@font-face { font-family: LNP; src: url(../fonts/lnp.ttf?v=0cbdd430) format("truetype"); font-display: swap; }
-@font-face { font-family: LNPBig; src: url(../fonts/lnpbig.ttf?v=0cbdd430) format("truetype"); font-display: swap; }
+@font-face { font-family: LNP; src: url(../fonts/lnp.ttf?v=5b7ef6b5) format("truetype"); font-display: swap; }
+@font-face { font-family: LNPBig; src: url(../fonts/lnpbig.ttf?v=5b7ef6b5) format("truetype"); font-display: swap; }
 :root { --panel: #14110d; --well: #0a0806; }
 button, .tabs button, .sed h3, fieldset.pg legend, th, .vclab { font-family: LNP, ui-monospace, monospace; font-size: 16px; text-transform: uppercase; letter-spacing: 0; }
 button { border-radius: 6px; }
@@ -16,7 +16,7 @@ table.snd.cards tr { background: var(--panel); border-radius: 10px; }
 /* library panel */
 .libwrap { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 14px; align-items: start; }
 .libmain { min-width: 0; }
-.libpanel { position: sticky; top: 8px; background: var(--panel); border: 1px solid #2a2218; border-radius: 12px; padding: 12px; max-height: calc(100vh - 24px); overflow-y: auto; }
+.libpanel { position: sticky; top: 8px; background: var(--panel); border: 1px solid #2a2218; border-radius: 12px; padding: 12px; max-height: calc(100vh - 24px - var(--bar-h, 0px)); overflow-y: auto; }
 .libpanel h3 { margin: 0 0 8px; }
 .libpanel select { width: 100%; margin-bottom: 6px; }
 .libpanel ol { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
@@ -82,9 +82,19 @@ body:not([data-tab="set"]) .headHelp { display: none; }
 .libpanel select.lpname option { font: 16px/1.2 system-ui, sans-serif; background: #14110d; color: #ffe2b0; }
 
 /* (Jim 2026-12-18) notices float over the page: they never push the content down (a click would land on the wrong control) */
-#msg.toast { position: fixed; left: 12px; right: 12px; bottom: 16px; width: fit-content; z-index: 60; margin: 0 auto; max-width: min(720px, calc(100vw - 24px));   /* (QW-31-T03: left 50% + translate capped the width at half the window) */
+#msg.toast { position: fixed; left: 12px; right: 12px; bottom: calc(16px + var(--bar-h, 0px)); width: fit-content; z-index: 60; margin: 0 auto; max-width: min(720px, calc(100vw - 24px));   /* (QW-31-T03: left 50% + translate capped the width at half the window) */
   box-shadow: 0 6px 24px rgba(0,0,0,.6); cursor: pointer; }
 #msg.toast[hidden] { display: none; }
 @media (prefers-reduced-motion: no-preference) { #msg.toast:not([hidden]) { animation: toastin 120ms ease-out; } }
 @keyframes toastin { from { opacity: 0; transform: translateY(8px); } }
-body { padding-bottom: var(--toast-h, 0px); }   /* (QW-31-T02: room under a notice that stays) */
+body { padding-bottom: calc(var(--toast-h, 0px) + var(--bar-h, 0px)); } html { scroll-padding-bottom: var(--bar-h, 0px); }   /* (QW-31-T02: room under a notice that stays) */
+
+/* (0.38.5, UX) what is not on the unit yet: one bar at the bottom of every tab; its height (--bar-h, app.js) is room under the page and under the notices */
+.savebar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 16px; background: #2b1a0c; border-top: 2px solid var(--amber); box-shadow: 0 -6px 20px rgba(0,0,0,.5); }
+.savebar[hidden] { display: none; } .savebar.thru { opacity: .2; pointer-events: none; }
+.savebar .what { flex: 1; min-width: 12em; display: flex; align-items: baseline; gap: 10px; font: 16px/1.3 LNP, monospace; text-transform: uppercase; overflow-wrap: anywhere; }
+.savebar b { font-weight: 400; color: var(--amber2); } .savebar button { min-height: 44px; }
+.chdot { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--amber); }
+.savebar .chdot { align-self: center; } .list li { position: relative; } .list .chdot { position: absolute; left: 4px; top: calc(50% - 4px); width: 8px; height: 8px; } .chdot[hidden] { display: none; }
+section.card h2 .src.new { color: #1a0f04; background: var(--amber); border-color: var(--amber); }
+@media (max-width: 820px) { .savebar { padding: 8px 10px 10px; } .savebar .what { flex: 1 0 100%; } .savebar button { flex: 1; } }

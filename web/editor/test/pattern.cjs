@@ -119,7 +119,7 @@ const t = (c, m) => { assert.ok(c, m); n++; console.log("ok - " + m); };
   const qb = await q.textContent(".pat .patbar b"), qn = +qb.match(/(\d+)\/104/)[1];
   t(qn > 64 && qn <= 104, "1.2.3: more than 64 events in a pattern (" + qb + ")");
   await q.click("#bSend"); await q.waitForTimeout(3500);
-  t(!/Send \d/.test(await q.textContent("#bSend")), "1.2.3: sent (the bank of 16 x 104 taken)");
+  t(!/\(\d+\)/.test(await q.textContent("#bSend")), "1.2.3: sent (the bank of 16 x 104 taken)");
   t(errs.length === 0, "no page errors " + errs.join("; "));
   await b.close();
   console.log(`pattern: ${n} tests OK`);

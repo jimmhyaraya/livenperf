@@ -16,7 +16,7 @@ static const juno_x_t JUNO_X[1] = {
 (async () => {
   fs.writeFileSync("/tmp/juno_dnd.h", FILE);
   const b = await chromium.launch(), errs = [];
-  let p = await b.newPage({ viewport: { width: 1400, height: 1000 } }); p.on("pageerror", (e) => errs.push(e.message)); p.on("dialog", (d) => d.accept());
+  let p = await b.newPage({ viewport: { width: 1400, height: 1300 } }); p.on("pageerror", (e) => errs.push(e.message)); p.on("dialog", (d) => d.accept());
   await p.goto("http://localhost:8766/editor/?demo&fw=1.1"); await p.waitForTimeout(1500);
   await p.click('button[data-tab="set"]'); await p.waitForTimeout(1500);
   const rows = p.locator("#sounds table.snd").first().locator(":scope > tbody > tr:not(.under)");

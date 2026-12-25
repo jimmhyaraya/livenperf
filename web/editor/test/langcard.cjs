@@ -26,7 +26,7 @@ const BASE = process.env.BASE || "http://localhost:8766/editor/", SHOTS = proces
     // one of the person's own
     await card.locator("input[type=file]").setInputFiles(path.join(__dirname, "../lang/it.lnplang")); await has(/Italiano|From a file/i); assert.match(await card.locator("select").evaluate((e) => e.selectedOptions[0].textContent), /it\.lnplang/);
     // it was not a change of the set: Send has nothing to send
-    assert.doesNotMatch(await p.textContent("#bSend"), /change/i);
+    assert.doesNotMatch(await p.textContent("#bSend"), /\(\d+\)/);
     await p.click("#bLang"); await has(/IDIOMA/i); await has(/Se muestra Español/i); if (SHOTS) await card.screenshot({ path: path.join(SHOTS, "lang-3-es.png") });
     await card.locator("button.danger").click(); await d.locator("button.kill").click(); await said(p, "Quitado"); await has(/solo inglés/i);
     // (QW-25-11) English chosen on the unit meanwhile: seen when the tab is opened again

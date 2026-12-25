@@ -42,7 +42,7 @@ function smf(ppq, notes) {                                   // one track: [tick
   await vel.locator("tbody tr").first().locator("select").selectOption("4"); await vel.locator("button", { hasText: "Apply" }).click(); await p.waitForTimeout(800);
   t(await p.evaluate(() => globalThis.__lnpDemo.objs.get(97)[2]) === 4, "Device: VELO first engine FIXED written (object 97)");
   await f("TIPS").selectOption("0"); await p.waitForTimeout(200);
-  t(/Send 1 change/.test(await p.textContent("#bSend")), "Device: TIPS off counts as a change to Send");
+  t(/Save to FM-1 \(1\)/.test(await p.textContent("#bSend")), "Device: TIPS off counts as a change to Send");
   await p.click("#bSend"); await p.waitForTimeout(1500);
   t(await p.evaluate(() => (globalThis.__lnpDemo.objs.get(40)[5] & 2) === 2), "Device: TIPS off sent (rsv[0] bit 1)");
   await p.close();
