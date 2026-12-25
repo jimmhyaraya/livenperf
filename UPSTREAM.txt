@@ -906,6 +906,11 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   under -90 dB. (The first one, with 64-bit states, took a note away on the FM-1 with the drums: DevOps, 386db657.)
   djf_fine, tflt_run, djf_process (marked), djf_t.up: a quiet block is filtered 64 times finer, still in 32 bits (Jim on
   the FM-1, 956abb94: a low whistle as a tail ended; QA's fix: in whole steps the states rang a step at the cutoff).
+- (CPU, after 2.6.1; the same sound bit by bit, tests/lnp_eff_test.c) fx.c fx_buses (marked): reverb, delay and chorus skipped
+  with nothing coming in and their tails at rest. shared/engines/je_mini.c: no feedback worked out at EMPH 0, MINI_MUL.
+  eng_tine.c, eng_noise.c, eng_formant.c: no ramps run at rest; eng_tine.c: a partial that rang out. eng_clav.c: one pickup.
+  eng_phys.c, phys_dsp.c: a block's coefficients kept (px_modalc_t, px_stringc_t). eng_supersaw.c, eng_reed.c: an
+  oscillator at a time over the block.
 
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.
