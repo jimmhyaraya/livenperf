@@ -737,7 +737,7 @@ static JE_HOT void cz_cfg(cz_blk_t *b, int32_t sg, int legacy)
 #if CZ_FULL
 /* a complete tone's: 1 + the waves of the first line heard (3 + 4 bits), of the second (3 + 4), RING / NOISE (2), two lines */
 #define CZ_SGF (1 << 20)
-static JE_HOT int32_t cz_fsig(const int16_t *p)
+static inline __attribute__((always_inline)) int32_t cz_fsig_in(const int16_t *p)
 {
     int32_t s = CZ_SGF, two = cz_nlines(p) > 1u;
     uint32_t i;
@@ -748,6 +748,7 @@ static JE_HOT int32_t cz_fsig(const int16_t *p)
     }
     return 1 + (s | (two ? je_clamp(p[CZ_LINE], 0, 2) << 14 | 1 << 16 : 0));
 }
+static int32_t cz_fsig(const int16_t *p) { return cz_fsig_in(p); }
 static inline int cz_noisy(int32_t sg)                   /* a voice's waves (s[7]): NOISE among them */
 {
     return sg && (((sg - 1) & CZ_SGF ? (sg - 1) >> 14 : (sg - 1) >> 7) & 3) == 2;
@@ -848,7 +849,7 @@ static JE_HOT void cz_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, c
     int full = cz_full_on(t);
     uint32_t la = cz_line_of(p, 0), lb = cz_line_of(p, 1);
     if (full)
-        sg = cz_fsig(p), fold = sub = 0;
+        sg = cz_fsig_in(p), fold = sub = 0;
     if (((old - 1) ^ (sg - 1)) & CZ_SGF)                     /* (the other kind of sound: no fade between them) */
         old = 0;
 #else
