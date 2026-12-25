@@ -641,6 +641,10 @@ static uint16_t lnp_mix_has;                     /* the places kept */
 static int8_t lnp_mix_lv[LNP_SNDS], lnp_mix_pn[LNP_SNDS];
 static uint32_t lnp_mix_mom;                     /* (2.0, QA Web M2) kept as MIDI CC 7 / 10 left them: bit 2n level, 2n + 1
                                                   * pan (momentary: lnp_ccm_back) */
+/* (2.7, Jim 2026-12-23) SHOW's volumes by knob (lnp_stage.c lnp_vol_knob): the levels of the bank's places as Show found
+ * them, the drums' last; given back when Show ends, gone with the bank */
+static uint8_t lnp_vol_k;                        /* song + 1 (0: none taken) */
+static int8_t lnp_vol_sv[LNP_SNDS + 1u];
 UI_SMALL static void lnp_mix_apply(lnp_song_t *s, uint32_t k)
 {
     uint32_t n;

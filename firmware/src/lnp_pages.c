@@ -726,8 +726,8 @@ static const uint16_t LNP_DIG35[6] = {0x749Au, 0x73E7u, 0x79E7u, 0x49EDu, 0x79CF
 UI_SMALL static int lnp_alg_on(void)                     /* FM6's page 1 (ALG FB MLVL MRAT) on a synth sound */
 {
     const page_t *pg = cur_page();
-    return !LNP_SEQ_UI && !ui.home && !is_drum(TSEL) && TSEL->eng_req % NENGINES == ENGI_FM6 && pg->scope == SC_ENGINE &&
-           pg->id[0] == P_E0 && (uint32_t)(TSEL - trk) < NPART;
+    return !LNP_SEQ_UI && !ui.home && !is_drum(TSEL) && TSEL->eng_req % NENGINES == ENGI_FM6 && pg->scope == SC_TRACK &&
+           page_id(pg, 0) == P_E0 && (uint32_t)(TSEL - trk) < NPART;   /* (2.7: the panel's row with it, KNOB 1) */
 }
 UI_SMALL static uint32_t lnp_alg_now(uint32_t *pat)       /* the algorithm drawn, 0..31; *pat: ALG = PAT */
 {
@@ -738,7 +738,8 @@ UI_SMALL static uint32_t lnp_alg_now(uint32_t *pat)       /* the algorithm drawn
 UI_SMALL static int lnp_ops_on(void)                     /* (2.6) J-DX7's EDIT 3 (OP, ON/OFF): the six under them */
 {
     return !LNP_SEQ_UI && !ui.home && !is_drum(TSEL) && TSEL->eng_req % NENGINES == ENGI_FM6 && cur_page()->scope == SC_TRACK &&
-           cur_page()->id[0] == DX7_X_OP;
+           (page_id(cur_page(), 2) == DX7_X_OP || cur_page()->id[0] == DX7_X_OP) &&   /* (2.7: the panel's row with it) */
+           (lnp_panel_row(cur_page()) < 0 || ui.hot_col >= 2u);
 }
 #ifdef LNP_ALG_TEST
 static uint8_t lnp_alg_t_cx[6], lnp_alg_t_dep[6], lnp_alg_t_tg[6];   /* (tests/lnp_alg_test.c: the last layout) */

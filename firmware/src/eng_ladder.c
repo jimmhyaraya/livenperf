@@ -115,6 +115,11 @@ static void ladder_spread(track_t *t, voice_t *v, uint32_t r)
     v->ph[2] += r >> 1;
 }
 
+/* (2.7) the panel, from the shared list (lnp_panel.h) */
+static const synpanel_t LADDER_PANEL = {
+#define JE_PANEL_LIST "../../shared/engines/je_mini_panel.h"
+#include "lnp_panel.h"
+};
 static const engine_t ENG_LADDER = {
     "J-MINI", {"OSC", "MIX+FLT"},
     {
@@ -131,4 +136,5 @@ static const engine_t ENG_LADDER = {
     0xFC60, {P_E5, P_E6, P_ATK, P_REL}, 0, 0, 0,
     .spread = ladder_spread,
     .xedit = MINI_X, .xn = LADDER_NX, .xpre = LADDER_X[0], .from25 = ladder_from25, .xtitle = {"OSC 3"},
+    .panel = &LADDER_PANEL,
 };

@@ -912,5 +912,13 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   eng_phys.c, phys_dsp.c: a block's coefficients kept (px_modalc_t, px_stringc_t). eng_supersaw.c, eng_reed.c: an
   oscillator at a time over the block.
 
+- (2.7) a synth's panel on the pages: params.c PAGES' PANEL rows, page_id (page_shown, page_desc through it), ui.c
+  page_first (the first page shown), ui_input.c edit_param and ui_draw.c draw_foot by page_id / lnp_panel_count, core.h
+  synpanel_t, JE_N_* and engine_t.panel, params.c JE_NAMES and PK_HAS, eng_dco.c DCO_PANEL. The lists and their words:
+  shared/engines/je_<engine>_panel.h, je_panel_names.h; lnp_panel.h, lnp_ui.c.
+  icons.c ICON_MAP: the engines' EDIT labels only with LNP_SEQ_UI (no icon on the rows).
+
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.
+- (2.7 paso A) ui_input.c edit_param (marked): every F_INT with a list of names turns a name a detent (QA S27-04: PHYS's
+  CHRD, NOISE's LEN; LOFI's WAV# and DCY with them).

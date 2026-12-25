@@ -346,7 +346,11 @@ static void test_pages(void)
     CHECK(d && !strcmp(d->label, "--") && d->min == d->max, "ENV DEST: no SHP");
     d = page_desc(page_of("LFO DEST"), 2, &vp);
     CHECK(d && !strcmp(d->label, "VCO") && d->max == 2 && vp == &t->p[P_LD_SHP], "LFO DEST: VCO");
-    CHECK(page_shown(page_of("EDIT 3")) && page_shown(page_of("EDIT 4")) && page_shown(page_of("ENV FLT")), "EDIT 3, EDIT 4, ENV FLT shown");
+    if (ENGINES[ENGI_JU8]->panel)                       /* (2.7: its rows of knobs, the common panel, in EDIT 3's and 4's place) */
+        CHECK(!page_shown(page_of("EDIT 3")) && !page_shown(page_of("EDIT 4")) && page_shown(page_of("ENV FLT")),
+              "its rows of knobs in EDIT 3's and EDIT 4's place, ENV FLT shown");
+    else
+        CHECK(page_shown(page_of("EDIT 3")) && page_shown(page_of("EDIT 4")) && page_shown(page_of("ENV FLT")), "EDIT 3, EDIT 4, ENV FLT shown");
     t->p[J8_V2MD] = 2, t->p[J8_TUN2] = -12;
     d = page_desc(page_of("EDIT 2"), 2, &vp);
     param_format(d, *vp, b, &u);

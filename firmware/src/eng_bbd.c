@@ -92,6 +92,12 @@ static const int32_t *lnp_side_of(const track_t *t, const int32_t *b)   /* b: th
         sd[i] = (s ? sd[i] : 0) + ((w * (int32_t)(CTL - 1u - i)) >> CTL_LOG2);
     return sd;
 }
+/* (2.7, SV26-08) fx.c mix_part_run, the part MUTEd: the rotary's split is not run, from rest after it */
+static inline void lnp_side_rest(const track_t *t)
+{
+    if (ORG_IS(t->engine))
+        ORGAN_MEM(t)->t.xlp = 0;
+}
 /* one sample of it, as the part's: the LEVEL lv (Q12), the MUTE / duck g (Q12 once under 32767), the PAN's gl / gr */
 static inline void lnp_side_mix(int32_t *l, int32_t *r, int32_t s, int32_t lv, int32_t g, int32_t gl, int32_t gr)
 {
