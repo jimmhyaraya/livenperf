@@ -164,12 +164,27 @@ static int wav(uint32_t e, uint32_t pi, int32_t vint, const char *path, int mono
 
 /* the plainest there is, to hear VINTAGE alone: one oscillator, no LFO, effects or glide, an organ's envelope; a chord held
  * 6 s, or one note held three times, 2.4 s each (another voice each time) */
+/* vint 11: the knob turned while they sound: 0..10 and back at 3 steps a second, then at 40, twice */
+static int32_t turned(uint32_t b, uint32_t S)
+{
+    uint32_t slow = S / 3u, fast = S / 40u, k;
+    if (b < S)
+        return 0;
+    b -= S;
+    if (b < 20u * slow)
+        k = b / slow + 1u;
+    else if (b < 20u * slow + S)
+        return 0;
+    else
+        k = (b - 20u * slow - S) / fast + 1u;
+    return k > 40u ? 0 : k % 20u > 10u ? (int32_t)(20u - k % 20u) : (int32_t)(k % 20u);
+}
 static int hold(uint32_t e, uint32_t pi, int32_t vint, const char *path, int chord)
 {
     static const uint8_t CH[4] = {48, 55, 60, 64};
     static const uint8_t OFF[] = {P_LD_PIT, P_LD_FLT, P_LD_SHP, P_LD_AMP, P_ED_PIT, P_ED_FLT, P_ED_SHP, P_DIST, P_CHOR, P_DLY, P_REV,
                                   P_ITYPE, P_GLIDE, P_AMODE, P_CHORD, P_DETUNE, P_ATK};
-    const uint32_t S = 1378u, N = chord ? S * 7u : S * 8u;
+    const uint32_t S = 1378u, N = vint > 10 ? S * 11u : chord ? S * 7u : S * 8u;
     FILE *f = fopen(path, "wb");
     track_t *t = &trk[0];
     uint32_t b, i;
@@ -192,13 +207,15 @@ static int hold(uint32_t e, uint32_t pi, int32_t vint, const char *path, int cho
     wav_hdr(f, N * CTL);
     for (b = 0; b < N; b++) {
         int32_t o[2 * CTL];
-        for (i = 0; i < (chord ? 4u : 3u); i++) {
-            uint32_t at = 10u + (chord ? 0u : i * S * 26u / 10u), to = at + (chord ? S * 6u : S * 24u / 10u);
+        for (i = 0; i < (chord ? 4u : vint > 10 ? 1u : 3u); i++) {
+            uint32_t at = 10u + (chord ? 0u : i * S * 26u / 10u), to = at + (vint > 10 ? S * 10u : chord ? S * 6u : S * 24u / 10u);
             if (b == at)
                 trk_note_on(t, chord ? CH[i] : 57u, 96);
             if (b == to)
                 trk_note_off(t, chord ? CH[i] : 57u);
         }
+        if (vint > 10)
+            t->p[P_VINT] = (int16_t)turned(b, S);
         mix_block(o, CTL);
         for (i = 0; i < 2u * CTL; i++)
             put16(f, o[i]);
