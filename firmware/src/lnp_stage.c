@@ -557,15 +557,20 @@ UI_SMALL static void lnp_stage_engl(uint32_t sel, uint32_t n, const char *eng, u
 }
 #if LNP_PADS
 /* (2.7, UX) the ENGINE pads moved the sound that plays (lnp_eg.c: for the moment, not an edit): a dot of 8 px in the
- * layer's purple, 6 px right of the name, its middle at y; the name leaves it the room */
-#define LNP_EGD (lnp_eg_on() ? 14 : 0)
+ * layer's purple with a black edge (purple on amber: near in brightness), 6 px right of the name, its middle at y; the
+ * name leaves it the room */
+#define LNP_EGD (lnp_eg_on() ? 16 : 0)
 UI_SMALL static void lnp_eg_dot(int32_t x, int32_t y)
 {
+    static const uint8_t IN[5] = {3, 2, 1, 0, 0};        /* (each row's inset, the edge's) */
     int32_t i;
-    for (i = 0; i < 4 && LNP_EGD; i++) {
-        int32_t in = i < 2 ? 2 - i : 0;
-        cv_rect(x + 6 + in, y - 4 + i, 8 - 2 * in, 1, RGB(190, 120, 255));
-        cv_rect(x + 6 + in, y + 3 - i, 8 - 2 * in, 1, RGB(190, 120, 255));
+    for (i = 0; i < 10 && LNP_EGD; i++) {
+        int32_t in = IN[i < 5 ? i : 9 - i];
+        cv_rect(x + 6 + in, y - 5 + i, 10 - 2 * in, 1, C_BLACK);
+        if (i && i < 9) {
+            in = i < 3 ? 3 - i : i > 6 ? i - 6 : 0;
+            cv_rect(x + 6 + in + 1, y - 5 + i, 8 - 2 * in, 1, RGB(190, 120, 255));
+        }
     }
 }
 #else
