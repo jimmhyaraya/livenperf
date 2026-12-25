@@ -494,7 +494,7 @@ static void t_auto(void)
     for (i = 0; i < 2u; i++) {
         power_on();
         song.g[G_DTIME] = 0;
-        song.g[G_DFDBK] = GP[G_DFDBK].max;
+        song.g[G_DFDBK] = YEI ? 100 : GP[G_DFDBK].max;   /* (the tape echo at its most never ends) */
         song.g[G_DCOLOR] = 127;
         TSEL->p[P_REL] = 10;
         song.g[G_DMIX] = GP[G_DMIX].max;

@@ -499,13 +499,13 @@ static const yei_psec_t YCZ_KS_0[] = {{"BEND", 0, 0}, {"PORTA", 1, 1}, {"KEY", 2
 static const yei_psec_t YCZ_KS_1[] = {{"DCO 1 WAVE FORM", 0, 1}, {"KEY FOLLOW", 2, 3}, {"DCO 2 WAVE FORM", 4, 5}, {"KEY FOLLOW", 6, 7}, {0}};
 static const yei_psec_t YCZ_KS_2[] = {{"\1 ENV STEP", 0, 2}, {"POINT", 3, 3}, {"POINT", 4, 4}, {0}};
 static const yei_psec_t YCZ_KS_3[] = {{"DETUNE", 0, 3}, {"TONE MIX", 4, 5}, {0}};
-static const yei_psec_t YCZ_KS_FX[] = {{"TEMPO", 0, 0}, {"SOUND", 1, 1}, {"REVERB", 2, 3}, {"DELAY", 4, 6}, {"OUTPUT", 7, 7}, {0}};
+static const yei_psec_t YCZ_KS_FX[] = {{"SOUND", 0, 0}, {"REVERB", 1, 2}, {"ECHO", 3, 6}, {"OUTPUT", 7, 7}, {0}};
 static const char *const YCZ_DIAL[YEI_NPG][8] = {
     {"RANGE", "TIME", "TRANS", "WAVE", "DELAY", "RATE", "DEPTH", 0},
     {"FIRST", "SECOND", "DCW 1", "DCA 1", "FIRST", "SECOND", "DCW 2", "DCA 2"},
     {"STEP", "RATE", "LEVEL", "SUST", "END", 0, 0, 0},
     {"+ / -", "OCT", "NOTE", "FINE", "TONE", "LEVEL", 0, 0},
-    {"BPM", "VINTAGE", "TIME", "LEVEL", "TYPE", "TIME", "LEVEL", "LEVEL"}};
+    {"VINTAGE", "TIME", "LEVEL", "HEADS", "TIME", "REPEAT", "LEVEL", "LEVEL"}};
 static const yei_psec_t YCZ_SEC[] = {{"EFFECT", 0, 1}, {"LINE SELECT", 4, 7}, {"PORTA", 8, 9}, {"MOD", 13, 14},
     {"DCO 1", 17, 18}, {"DCW 1", 19, 20}, {"DCA 1", 21, 22}, {"DCO 2", 25, 26}, {"DCW 2", 27, 28}, {"DCA 2", 29, 30}, {0}};
 static const yei_pad_t YCZ_PAD2[15] = {

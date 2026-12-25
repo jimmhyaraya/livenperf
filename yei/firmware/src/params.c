@@ -59,7 +59,13 @@ static const char *const N_RTYPE[] = {"ROOM", "SPRING", "HALL", "PLATE"};
 static const char *const N_RTYPE[] = {"ROOM", "SPRING", "HALL"};
 #endif   /* G_RTYPE: the reverb bus's model (fx.c) */
 #if FELUCCA_JUNO
-static const char *const N_JDTYPE[] = {"MONO", "PING-PONG", "STEREO", "ANALOG"};   /* Jr-106: G_JDTYPE */
+/* Jr-106: G_JDTYPE. The Yei's tape echo (fx.c jr_delay): which of the RE-201's playback heads; S: stereo, to the
+ * sides */
+#if YEI && (!defined(YEI_TAPE) || YEI_TAPE)
+static const char *const N_JDTYPE[] = {"3", "1+2", "2+3", "123", "S 3", "S1+2", "S2+3", "S123"};
+#else
+static const char *const N_JDTYPE[] = {"MONO", "PING-PONG", "STEREO", "ANALOG"};
+#endif
 #endif
 static const char *const N_GO[] = {"--", "GO"};
 static const char *const N_SLCR[] = {"OFF", "GATE", "STUT"};             /* SL_OFF .. SL_STUT (slicer.c) */
@@ -200,7 +206,11 @@ static const param_desc_t GP[G_COUNT] = {
     [G_CLOCK] = PE("CLK", N_CLOCK, 0),
     [G_TUNE] = PD("TUNE", F_INT, -50, 50, 0),     /* cents; edited on MENU > AUDIO TUNE (1.2: menu_items.c MI_TUNE) */
     [G_DTIME] = PE("TIME", N_DTIME, 1),
+#if YEI
+    [G_DFDBK] = PD("INTENS", F_INT, 0, 127, 60),    /* G_JDINT: the tape echo's INTENSITY, its repeats (fx.c jr_delay) */
+#else
     [G_DFDBK] = PD("FDBK", F_PCT, 0, 120, 60),
+#endif
     [G_DCOLOR] = PD("COLR", F_PCT, 0, 127, 70),
     [G_DMIX] = PD("MIX", F_PCT, 0, 127, 90),
     [G_RSIZE] = PD("SIZE", F_PCT, 0, 127, 90),
@@ -489,7 +499,7 @@ static const page_t PAGES[] = {
     {"INSERT", FAM_FX, SC_TRACK, GR_INS, {P_ITYPE, P_IA, P_IB, P_IC}},   /* 1.5: the track's INSERT (fx.c) */
     {"INSERT 2", FAM_FX, SC_TRACK, GR_INS, {P_IMIX, 0xFF, 0xFF, 0xFF}},  /* .. its dry / wet */
 #if YEI                                  /* Yei Edition: the delay is fx.c jr_delay (TIME FDBK COLR MIX inert): its TYPE, TIME */
-    {"DLY", FAM_FX, SC_GLOBAL, GR_NONE, {G_JDTYPE, G_JDTIME, 0xFF, 0xFF}},
+    {"DLY", FAM_FX, SC_GLOBAL, GR_NONE, {G_JDTYPE, G_JDTIME, YEI ? G_JDINT : 0xFF, 0xFF}},
 #else
     {"DLY", FAM_FX, SC_GLOBAL, GR_NONE, {G_DTIME, G_DFDBK, G_DCOLOR, G_DMIX}},
 #endif

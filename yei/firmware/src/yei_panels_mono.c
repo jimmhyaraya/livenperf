@@ -216,13 +216,13 @@ static const yei_psec_t YM_KS_0[] = {{"CONTROLLERS", 0, 2}, {"LFO", 3, 3}, {"WHE
 static const yei_psec_t YM_KS_1[] = {{"OSC-1", 0, 1}, {"OSC-2", 2, 3}, {"OSC-2", 4, 4}, {"OSC-3", 5, 7}, {0}};
 static const yei_psec_t YM_KS_2[] = {{"MIXER", 0, 3}, {"EXTRA", 4, 5}, {0}};
 static const yei_psec_t YM_KS_3[] = {{"FILTER", 0, 3}, {"FILTER CONTOUR", 4, 6}, {0}};
-static const yei_psec_t YM_KS_FX[] = {{"TEMPO", 0, 0}, {"SOUND", 1, 1}, {"REVERB", 2, 3}, {"DELAY", 4, 6}, {"OUTPUT", 7, 7}, {0}};
+static const yei_psec_t YM_KS_FX[] = {{"SOUND", 0, 0}, {"REVERB", 1, 2}, {"ECHO", 3, 6}, {"OUTPUT", 7, 7}, {0}};
 static const char *const YM_DIAL[YEI_NPG][8] = {
     {"TUNE", "GLIDE", "MOD MIX", "RATE", "MOD"},
     {"RANGE", "WAVE", "RANGE", "FREQ", "WAVE", "RANGE", "FREQ", "WAVE"},
     {"OSC 1", "OSC 2", "OSC 3", "NOISE", "DRIVE", "WIDTH"},
     {"CUTOFF", "EMPH", "AMOUNT", "KEYB", "ATTACK", "DECAY", "SUST"},
-    {"BPM", "VINTAGE", "TIME", "LEVEL", "TYPE", "TIME", "LEVEL", "LEVEL"}};
+    {"VINTAGE", "TIME", "LEVEL", "HEADS", "TIME", "REPEAT", "LEVEL", "LEVEL"}};
 #define YM_NO {"", 0, YEI_K_NONE, 0, 0}
 const yei_panel_t YEI_PMONO = {
     .tint = {{0x00FFA4, 0x5AFF35}, {0x00FFA4, 0x00FF64, 0x5AFF35}, {0x00FFA4, 0x00FF78, 0x1DFF55, 0x5AFF35}},   /* (0.7, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
