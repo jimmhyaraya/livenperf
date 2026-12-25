@@ -3,6 +3,9 @@
 """SV26-08: la primera nota despues de quitar MUTE, ¿sale con un golpe?
 
   golpe_mute.py --jim-dijo-si --salida M263       1 min 50 s: M263.wav y M263.json
+  golpe_mute.py --jim-dijo-si --cambio --salida C263
+                                                  3 min: 24 veces DRIVE 60, otra vez el sonido con TONE -40, y dos notas: la
+                                                  primera contra la segunda. En la mitad, la nota de antes paso por MUTE
   golpe_mute.py --emulador livenperf.wasm         prueba el guion
   golpe_mute.py --analiza M263                    vuelve a leer una toma ya grabada
 
@@ -64,6 +67,28 @@ def eventos(num):
     return sorted(ev, key=lambda x: x[0]), notas, t
 
 
+def cambios(num):
+    """la primera nota (tras_mute 1) y la segunda (0) despues de cargar el sonido y mover TONE; caso 0 y 1: antes, sin y con MUTE"""
+    ev, notas, t = [], [], 1000
+    for k in range(24):
+        for c in (0, 1):
+            ev.append((t, "preset", CASOS[c][1], num[c]))
+            for i, (p, v) in enumerate({**SECO, **CASOS[c][3]}.items()):
+                ev.append((t + 300 + 20 * i, "cc", p, v + 8192, 15))
+            t += 1500
+            if not c:
+                ev += [(t, "on", NOTA, 100, 0), (t + 700, "off", NOTA, 0, 0)]
+                if k % 2:
+                    ev += [(t + 500, "cc", P_MUTE, 1 + 8192, 15), (t + 1600, "cc", P_MUTE, 8192, 15)]
+                t += 1700
+                continue
+            for n in (1, 0):
+                ev += [(t, "on", NOTA, 100, 0), (t + 400, "off", NOTA, 0, 0)]
+                notas.append({"caso": k % 2, "tras_mute": n, "ini": t})
+                t += 1400
+    return sorted(ev, key=lambda x: x[0]), notas, t
+
+
 def mide(x, fs, desfase, notas):
     y = np.asarray(x, float)
     for z in notas:
@@ -80,22 +105,23 @@ def mide(x, fs, desfase, notas):
     return notas
 
 
-def informe(notas):
+def informe(notas, cambio=False):
+    nombres = ["antes, nota sin MUTE", "antes, nota con MUTE"] if cambio else [x[0] for x in CASOS]
     print("caso                    nota        salto (cada una)                     nivel en 30 ms")
     mal = 0
-    for c, x in enumerate(CASOS):
+    for c, x in enumerate(nombres):
         r = {}
         for m in (0, 1):
             v = [z for z in notas if z["caso"] == c and z["tras_mute"] == m]
             r[m] = [[z[k] for z in v if z[k] is not None] for k in ("salto", "nivel")]
-            print("%-22s  %-10s  %-36s %s" % (x[0] if not m else "", "tras MUTE" if m else "sin MUTE", " ".join("%.0f" % a for a in r[m][0]),
+            print("%-22s  %-10s  %-36s %s" % (x if not m else "", ("primera" if m else "segunda") if cambio else "tras MUTE" if m else "sin MUTE", " ".join("%.0f" % a for a in r[m][0]),
                                              " ".join("%.0f" % a for a in r[m][1])))
             if len(r[m][0]) < len(v):
                 print("      %d notas no sonaron" % (len(v) - len(r[m][0])))
         if all(r[0]) and all(r[1]):
             s, n = max(r[1][0]) / max(r[0][0]), max(r[1][1]) / max(r[0][1])
             mal += s > 2 or n > 2
-            print("      tras MUTE contra sin MUTE: salto x%.2f, nivel x%.2f  %s" % (s, n, "GOLPE" if s > 2 or n > 2 else "sin golpe"))
+            print("      %s: salto x%.2f, nivel x%.2f  %s" % ("primera contra segunda" if cambio else "tras MUTE contra sin MUTE", s, n, "GOLPE" if s > 2 or n > 2 else "sin golpe"))
     return mal
 
 
@@ -105,6 +131,7 @@ def main():
     a.add_argument("--emulador")
     a.add_argument("--port")
     a.add_argument("--audio", type=int)
+    a.add_argument("--cambio", action="store_true")
     a.add_argument("--analiza")
     a.add_argument("--salida", default="golpe-mute")
     o = a.parse_args()
@@ -113,7 +140,7 @@ def main():
         d = json.load(open(o.analiza + ".json", encoding="utf-8"))
         with wave.open(o.analiza + ".wav") as f:
             x = np.frombuffer(f.readframes(f.getnframes()), "<i2").reshape(-1, 2)
-        return informe(mide(x, d["fs"], d["desfase_ms"], d["notas"]))
+        return informe(mide(x, d["fs"], d["desfase_ms"], d["notas"]), d.get("cambio"))
     if not o.emulador and not o.jim_dijo_si:
         raise SystemExit("va a sonar y cambia el sonido vivo: falta --jim-dijo-si")
     u = Uno(o)
@@ -126,7 +153,7 @@ def main():
     for _, e, n, _ in CASOS:
         if n not in tabla.get(e, []):
             raise SystemExit("esta version no tiene %s en el motor %d: %s" % (n, e, tabla.get(e)))
-    ev, notas, dur = eventos([tabla[e].index(n) for _, e, n, _ in CASOS])
+    ev, notas, dur = (cambios if o.cambio else eventos)([tabla[e].index(n) for _, e, n, _ in CASOS])
     u.q.pide(27, bytes([0]))
     for k in (P_DIST, P_TFLT, P_MUTE):                      # (que el equipo tome cada parametro, antes de grabar)
         b = u.q.pide(TRACK_PARAM, bytes([0, k]) + v14(0))
@@ -147,9 +174,9 @@ def main():
         f.setframerate(u.fs)
         f.writeframes(np.ascontiguousarray(x).astype("<i2").tobytes())
     with open(o.salida + ".json", "w", encoding="utf-8") as f:
-        json.dump({"fs": u.fs, "desfase_ms": desfase, "notas": notas, "cortes_captura": u.faltas}, f)
+        json.dump({"fs": u.fs, "desfase_ms": desfase, "notas": notas, "cambio": o.cambio, "cortes_captura": u.faltas}, f)
     print("cortes de captura %d, atraso mayor del Mac %.1f ms" % (u.faltas, max(reales) if reales else 0))
-    informe(notas)
+    informe(notas, o.cambio)
     u.t.close()
 
 
