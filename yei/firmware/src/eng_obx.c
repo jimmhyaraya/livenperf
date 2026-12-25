@@ -7,7 +7,8 @@
  * values, 0..127 each, kept by every store: core.h P_FM1_ATK ..; and ANALOG's filter TYPE). PW is P_ED_FX, as J-MINI's,
  * J-PRO's and J-C80's.
  *   OBX_PENV  F-ENV: the filter envelope to oscillator 2's pitch, 2/7 semitone a step (42 an octave, 126 three)
- *   OBX_HW    2: the original's laws, each voice at its own place (every factory preset); 1: those laws, SPREAD's places;
+ *   OBX_HW    3: the original's own controls and circuit (je_obx.c OBX_MAN; every factory preset, and what was saved before as it
+ *             loads: obx_up); 2: the original's laws, each voice at its own place; 1: those laws, SPREAD's places;
  *             0: 0.6.3's, for what was saved before (no store and no knob of 0.6.3 reaches this value)
  * The amplitude envelope, the LFO, glide, UNISON with its detune, SPREAD are the track's. The MOD wheel's vibrato is made
  * in the engine (voice.c's list of engines for it must not name OBX: twice the depth). */
@@ -32,6 +33,9 @@
 #define OBX_DRIFT P_FM3_DEC
 #define OBX_POLE P_FTYPE
 #define OBX_HW P_FM4_DEC
+#define OBX_SW P_FM3_SUS
+#define OBX_FRQ1 P_FM2_SUS
+#define OBX_MAN(p) ((p)[OBX_HW] == 3)
 #define OBX_MEM(t) ENG_MEM((t) >= &trk[0] && (t) < &trk[NPART] ? (t) - trk : 0)
 static int32_t *obx_side(const track_t *t);          /* voice.c: SPREAD's left buffer for the places, 0: not this sound */
 #if YEI && FELUCCA_CPU2                                 /* (two cores: the left buffer of the core that renders the voice) */
@@ -182,16 +186,16 @@ static const obx_x_t OBX_X[NELEM(OBX_PRESETS)] = {
     {0, 67, 14, 40, P4 | TK | RT, 0, 0, 45, 0, 80, 0, 0, 0, 0, 0, 76, -12, 0, 40, 0},             /* Fat Bass */
     {0, 69, 9, 40, P4 | TK | UN, 0, 0, 60, 0, 80, 0, 0, 0, 0, 0, 73, -12, 0, 36, 35},              /* Uni Bass */
     {0, 65, 17, 38, P4 | TK | RT, 0, 0, 45, 30, 80, 0, 0, 0, 0, 0, 79, -12, 0, 40, 0},            /* Pulse Bass */
-    {0, 65, 10, 40, P4 | TK | RT, 0, 0, 45, 0, 80, 0, 0, 0, 0, 0, 78, -12, 0, 40, 0},             /* Rubber Bass */
+    {0, 65, 10, 40, P4 | TK | RT, 0, 0, 45, 0, 80, 0, 0, 0, 0, 0, 79, -12, 0, 40, 0},             /* Rubber Bass */
     {0, 72, 24, 40, P4 | TK, 0, 0, 30, 0, 80, 0, 0, 0, 0, 0, 74, -12, 20, 40, 0},                 /* Sub Bass */
     {0, 63, 11, 40, P4 | SY | TK | RT, 0, 50, 30, 0, 80, 0, 0, 0, 0, 0, 80, -12, 0, 40, 0},        /* Sync Bass */
     {0, 63, 0, 46, TK | RT, 0, 0, 45, 0, 80, 0, 0, 0, 0, 0, 90, -12, 0, 40, 0},                   /* Pluck Bass */
-    {0, 67, 18, 40, P4 | TK | RT, 0, 0, 45, 20, 80, 0, 0, 0, 0, 0, 77, -12, 0, 40, 0},            /* Oct Bass */
-    {0, 64, 4, 44, TK, 0, 0, 45, 44, 80, 0, 0, 0, 0, 0, 73, 0, 0, 40, 19},                        /* Clav Keys */
+    {0, 67, 18, 40, P4 | TK | RT, 0, 0, 45, 20, 80, 0, 0, 0, 0, 0, 76, -12, 0, 40, 0},            /* Oct Bass */
+    {0, 64, 4, 44, TK, 0, 0, 45, 44, 80, 0, 0, 0, 0, 0, 75, 0, 0, 40, 19},                        /* Clav Keys */
     {0, 76, 15, 60, TK, 0, 0, 45, 0, 86, 0, 0, 0, 0, 0, 77, 0, 0, 40, 31},                        /* Soft Keys */
     {0, 84, 0, 90, TK, 0, 0, 30, 0, 80, 0, 0, 0, 0, 0, 77, 0, 0, 40, 42},                         /* Bell Tones */
-    {0, 88, 0, 90, TK, 0, 0, 30, 50, 80, 0, 0, 0, 0, 0, 75, 0, 0, 40, 47},                        /* Glass Bells */
-    {0, 72, 0, 80, TK, 0, 0, 45, 0, 80, 0, 0, 0, 0, 0, 78, 0, 0, 40, 35},                         /* Pluck Harp */
+    {0, 88, 0, 90, TK, 0, 0, 30, 50, 80, 0, 0, 0, 0, 0, 73, 0, 0, 40, 47},                        /* Glass Bells */
+    {0, 72, 0, 80, TK, 0, 0, 45, 0, 80, 0, 0, 0, 0, 0, 75, 0, 0, 40, 35},                         /* Pluck Harp */
     {0, 0, 127, 0, TK, 0, 0, 30, 0, 92, 0, 0, 0, 0, 0, 69, 0, 0, 40, 24},                          /* Organ Tone */
     {0, 70, 31, 50, FR, 0, 0, 45, 20, 98, 4, 0, 0, 30, 0, 62, 0, 0, 40, 35},                       /* Sample Hold */
     {0, 64, 34, 30, TK, 0, 0, 45, 0, 80, 0, 0, 0, 0, 0, 63, 0, 0, 40, 0},                          /* Init */
@@ -205,7 +209,35 @@ static const obx_x_t OBX_X[NELEM(OBX_PRESETS)] = {
 #undef FR
 #undef RT
 
-static void obx_preset_x(int16_t *p, uint32_t pi)
+/* a sound of before to the original's controls (OBX_HW 3), as near as they go:
+ *   the MIXER's two switches for MIX 1-2 (both FULL within 3.5 dB, HALF to -14, past that one alone); RANGE and the interval
+ *   as the two FREQUENCY knobs (MIDI IN, that has no RANGE, now in the same octave); one DEPTH for the vibrato and the filter,
+ *   the larger one's where they differ; F-ENV on: its octave; TRACK on or off */
+static void obx_up(int16_t *p)
+{
+    int32_t m = clamp(p[OBX_MIX], 0, 127), a = 127 - m, tr = p[P_TRANS], d = clamp(p[OBX_LDST], 0, 2), k;
+    int32_t v = p[P_LD_PIT] < 0 ? -p[P_LD_PIT] : p[P_LD_PIT], f = p[P_LD_FLT] < 0 ? -p[P_LD_FLT] : p[P_LD_FLT];
+    a = a > 63 ? 63 : a, m = m > 63 ? 63 : m;           /* (each full from the middle on) */
+    p[OBX_SW] = (int16_t)(a * 3 >= m * 2 && m * 3 >= a * 2 ? 3 : m > a ? 2 : m * 5 >= a ? 1 | 2 | 4 : 1);
+    v = (v * 89 + 32) >> 6;                             /* +-12 semitones at 63 before, 6.2 now */
+    for (k = 0; k < 63 && k * k * 59 < f * 63 * 63; k++)
+        ;                                               /* 63 steps before, 59 with the square now */
+    d = d ? d : 3;
+    if (k)
+        p[OBX_SW] |= 8;
+    p[OBX_LDST] = (int16_t)(d << 2 | (k > v + 8 ? 0 : d));
+    if (v > k + 8)
+        p[OBX_SW] &= ~8;
+    p[P_LD_PIT] = (int16_t)clamp(v > k ? v : k, 0, 63);
+    p[P_LD_FLT] = 0;
+    p[OBX_FRQ1] = (int16_t)clamp(60 + tr, 0, 127);
+    p[OBX_FRQ2] = (int16_t)clamp(p[OBX_FRQ2] + tr, -60, 60);
+    p[P_TRANS] = 0;
+    p[OBX_PENV] = p[OBX_PENV] > 0 ? 42 : 0;
+    p[OBX_TRK] = p[OBX_TRK] >= 32 ? 127 : 0;
+    p[OBX_HW] = 3;
+}
+static void obx_preset_was(int16_t *p, uint32_t pi)     /* the table's, OBX_HW 2 */
 {
     const obx_x_t *x;
     if (pi >= NELEM(OBX_X))
@@ -241,6 +273,11 @@ static void obx_preset_x(int16_t *p, uint32_t pi)
     else if (x->sw & OBX_X_RTG)
         p[P_VOICE] = V_MONO;
 }
+static void obx_preset_x(int16_t *p, uint32_t pi)
+{
+    obx_preset_was(p, pi);
+    obx_up(p);
+}
 
 static const engine_t ENG_OBX = {
     .name = "OBX",
@@ -248,7 +285,7 @@ static const engine_t ENG_OBX = {
     .edit = {
         {"WAV1", F_ENUM, 0, 3, 1, N_OBX_W, 0},
         {"WAV2", F_ENUM, 0, 3, 1, N_OBX_W, 0},
-        {"FRQ2", F_INT, -24, 36, 0, 0, "st"},
+        {"FRQ2", F_INT, -60, 60, 0, 0, "st"},
         {"DET", F_INT, 0, 60, 6, 0, "ct"},
         {"CUT", F_CUTOFF, 0, 127, 70, 0, 0},
         {"RES", F_PCT, 0, 127, 20, 0, 0},

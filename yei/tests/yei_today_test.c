@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya */
-/* LIVEnPERF Yei Edition (0.9.4): a J-B3 or J-MINI sound saved by a version that had the engines of before (TONE_LAW 0 1,
- * MINI_LAW 0 1 2) comes in whole: it loads with no error, on today's engine, every control inside its range and where it
+/* LIVEnPERF Yei Edition (0.9.4): a J-B3, J-MINI or J-OBX sound saved by a version that had the engines of before (TONE_LAW 0 1,
+ * MINI_LAW 0 1 2, OBX_HW 0 1 2) comes in whole: it loads with no error, on today's engine, every control inside its range and where it
  * was, about as loud, and is kept as it then is.
  *   A  a preset's user version (yei_store.c), as the editor writes it (YEI_PUT)      B  a U slot (upreset.c)
  *   C  a project                                       D  an editor's values one by one, the mark before the rest
@@ -42,9 +42,20 @@ static void before(int16_t *p, uint32_t e, uint32_t pi, int32_t law)
     track_t *t = TSEL;
     const preset_t *f = &ENGINES[e]->presets[pi];
     uint32_t i;
-    yload((e == ENGI_TONE ? YEI_GH : YEI_GM) * YEI_GSIZE + pi);
+    yload((e == ENGI_TONE ? YEI_GH : e == ENGI_OBX ? YEI_GX : YEI_GM) * YEI_GSIZE + pi);
     for (i = 0; i < P_COUNT; i++)
         p[i] = t->p[i];
+    if (e == ENGI_OBX) {
+        for (i = 0; i < 8u; i++)
+            p[P_E0 + i] = f->e[i];
+        for (i = P_FM1_ATK; i <= P_FM4_LEVEL; i++)
+            p[i] = TP[i].def;
+        obx_preset_was(p, pi);
+        p[OBX_HW] = (int16_t)law;
+        if (pi % 3u == 1u)
+            p[P_TRANS] = -7, p[P_LD_PIT] = 12, p[P_LD_FLT] = 25, p[OBX_LDST] = pi % 2u + 1u;
+        return;
+    }
     for (i = P_FM1_ATK; i <= P_FM4_LEVEL; i++)
         if (e == ENGI_TONE || i >= P_FM2_SUS || i == P_FM1_REL)
             p[i] = TP[i].def;                           /* (what today's panel keeps there) */
@@ -71,7 +82,18 @@ static uint32_t whole(const track_t *t, uint32_t e, const int16_t *was)   /* wha
     for (i = 0; i < P_COUNT; i++)
         bad += t->p[i] < param_desc_of(e, i)->min || t->p[i] > param_desc_of(e, i)->max;
     for (i = 0; i < sizeof KEEP; i++)
-        bad += t->p[KEEP[i]] != was[KEEP[i]];
+        bad += t->p[KEEP[i]] != was[KEEP[i]] && !(e == ENGI_OBX && KEEP[i] == P_TRANS);
+    if (e == ENGI_OBX) {
+        static const uint8_t K[] = {OBX_WAV1, OBX_WAV2, OBX_DET, OBX_CUT, OBX_RES, OBX_FENV, OBX_PW, OBX_FATK, OBX_FDEC, OBX_FSUS, OBX_FREL,
+                                    OBX_SYNC, OBX_NOISE, OBX_POLE, OBX_DRIFT, P_LRATE, P_LWAVE, P_LFADE, P_LD_SHP, P_SPRD};
+        for (i = 0; i < sizeof K; i++)
+            bad += t->p[K[i]] != was[K[i]];
+        bad += t->p[OBX_HW] != 3 || t->p[P_TRANS] || t->p[OBX_FRQ1] - 60 != was[P_TRANS] ||
+               t->p[OBX_FRQ2] != was[P_TRANS] + was[OBX_FRQ2] || (t->p[OBX_TRK] != 0) != (was[OBX_TRK] != 0) ||
+               (t->p[OBX_PENV] != 0) != (was[OBX_PENV] != 0) || !(t->p[OBX_SW] & 3) ||
+               (t->p[P_LD_PIT] != 0) != (was[P_LD_PIT] || was[P_LD_FLT]) || t->p[OBX_LDST] >> 2 != (was[OBX_LDST] ? was[OBX_LDST] : 3);
+        return bad;
+    }
     if (e == ENGI_TONE) {
         bad += t->p[TONE_LAW] != 2 || t->p[P_E5] != was[P_E5] || t->p[P_E6] != was[P_E6] || t->p[P_E7] != was[P_E7];
         for (i = 0; i < 9u; i++)
@@ -97,23 +119,24 @@ static void rec_of(up_rec_t *r, const int16_t *p, uint32_t e)
 }
 int main(void)
 {
-    static const uint8_t E[2] = {ENGI_TONE, ENGI_LADDER};
+    static const uint8_t E[3] = {ENGI_TONE, ENGI_LADDER, ENGI_OBX}, G[3] = {YEI_GH, YEI_GM, YEI_GX}, MK[3] = {TONE_LAW, MINI_LAW, OBX_HW},
+        NOW[3] = {2, 3, 3};
     uint32_t k, pi, i, bad[5] = {0}, n = 0;
     int32_t law;
     double lo = 99, hi = -99;
     ysetup();
     smk_master = 1023, song.master_q12 = 1600;
-    for (k = 0; k < 2u; k++)
-        for (pi = 0; pi < 24u; pi++)
+    for (k = 0; k < 3u; k++)
+        for (pi = 0; pi < (k == 2u ? 48u : 24u); pi++)
             for (law = 0; law < 3 - (int32_t)!k; law++) {
                 static int16_t p[P_COUNT], q[P_COUNT];
-                uint32_t id = (k ? YEI_GM : YEI_GH) * YEI_GSIZE + pi;
+                uint32_t id = G[k] * YEI_GSIZE + pi;
                 up_rec_t r;
                 double a, b;
                 before(p, E[k], pi, law), n++;
                 yload(id), a = loud();                  /* today's factory sound of the same name */
                 rec_of(&r, p, E[k]);
-                yload((k ? YEI_GH : YEI_GM) * YEI_GSIZE);
+                yload(G[(k + 1u) % 3u] * YEI_GSIZE);
                 bad[0] += ys_put_rec(id, &r) != 0;
                 yload(id), bad[0] += whole(TSEL, E[k], p), b = loud() - a;
                 if (getenv("V"))
@@ -122,24 +145,24 @@ int main(void)
                     lo = b < lo ? b : lo, hi = b > hi ? b : hi;
                 memcpy(q, TSEL->p, sizeof q);           /* E */
                 bad[4] += yei_store_save((uint16_t)id) != 0;
-                yload((k ? YEI_GH : YEI_GM) * YEI_GSIZE), yload(id);
+                yload(G[(k + 1u) % 3u] * YEI_GSIZE), yload(id);
                 bad[4] += memcmp(q, TSEL->p, sizeof q) != 0;
                 yei_store_reset((uint16_t)id);
                 yload(id);
                 memcpy(TSEL->p, p, sizeof p);           /* C: a project of before, by its own bytes */
                 project_save(1);
-                yload((k ? YEI_GH : YEI_GM) * YEI_GSIZE);
+                yload(G[(k + 1u) % 3u] * YEI_GSIZE);
                 project_load(1), bad[2] += whole(TSEL, E[k], p);
                 yload(id);                              /* D */
-                TSEL->p[k ? MINI_LAW : TONE_LAW] = (int16_t)law;
+                TSEL->p[MK[k]] = (int16_t)law;
                 for (i = 0; i < P_COUNT; i++) {
                     TSEL->p[i] = p[i];
                     fm1_ms += 3, jr_today();
                 }
-                fm1_ms += 100, jr_today(), bad[3] += TSEL->p[k ? MINI_LAW : TONE_LAW] != law;
+                fm1_ms += 100, jr_today(), bad[3] += TSEL->p[MK[k]] != law;
                 fm1_ms += 300, jr_today(), bad[3] += whole(TSEL, E[k], p);
                 yload(id);
-                bad[4] += TSEL->p[k ? MINI_LAW : TONE_LAW] != (k ? 3 : 2);
+                bad[4] += TSEL->p[MK[k]] != NOW[k];
             }
     CK(!bad[0], "A   %u sounds of before as a preset's user version: whole, on today's engine (%u bad)", n, bad[0]);
     CK(lo > -4 && hi < 4, "A   .. as loud as today's factory sound, within %.1f .. %+.1f dB (but those of before 0.6.4)", lo, hi);

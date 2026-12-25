@@ -589,6 +589,8 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "Yei Edition: the synth's name never leaves the status bar; every notice whole beside it" "$OUT/yei_name_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_c80_test" tests/yei_c80_test.c -lm
     run "Yei Edition: J-C80 (DUAL, engine 16) by the service manual: the sine past the filters, Q 0.5 .. 5, the filters' envelope, velocity and touch, the ring modulator" "$OUT/yei_c80_test"
+    $CC -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_obxpanel_test" tests/yei_obxpanel_test.c -lm
+    run "Yei Edition: J-OBX's panel as the original's: knobs, both pages of pads, CHRD, the two frequencies" "$OUT/yei_obxpanel_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_obx_test" tests/yei_obx_test.c -lm
     run "Yei Edition: J-OBX (OBX, engine 19): the presets, tuning, the 12 / 24 dB filter, its envelope, SYNC, the LFO's routing, no clicks, levels, CPU per voice vs JUNO" "$OUT/yei_obx_test"
     $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recover=all -w -Ibuild/gen -Ifirmware/src -Itests \

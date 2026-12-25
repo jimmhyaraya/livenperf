@@ -1,22 +1,18 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya */
-/* Yei Edition: J-OBX's panel (inspired by a classic 1980 eight-voice American polysynth; OBX, eng_obx.c, engine 19)
- * on the panel framework (yei_panel.h).
- *   K1..K8   OSC:     OSC 2 FREQ (semitones over oscillator 1, -24 .. +36), DETUNE (cents), PULSE WIDTH (P_ED_FX),
- *                     PWM (LFO > SHP), MIX (1 .. 1+2 .. 2), LFO RATE, LFO > PITCH (squared: fine at the low end),
- *                     GLIDE
- *            FILTER:  CUTOFF, RESONANCE, FILTER ENV (the filter envelope's amount, signed), LFO > FILTER, and the
- *                     filter envelope: F-ATTACK, F-DECAY, F-SUSTAIN, F-RELEASE (the faders stay the amplitude's ADSR)
- *            FX:      J-106's, INSERT in K1
- *   PADS     GLIDE (0.6: on / off, its time, OSC K8, kept) RANGE CHORUS (0.6: the send on / off; its amount is the FX faders' fourth) | 1 SAW, 1 PULSE: oscillator 1's two waves, each on / off (neither: a
- *            triangle, both: the two mixed, as the original's switches) | 2 SAW, 2 PULSE: oscillator 2's | SYNC
- *            (oscillator 2 restarts with oscillator 1) | F-ENV: the filter envelope to oscillator 2's pitch, OFF ->
- *            +12 -> +24 -> +36 semitones (with SYNC: the sweep) | NOISE (on / off, the preset's level kept) | 4 POLE
- *            (the 24 dB filter; off: the 12 dB one) | TRACK (the filter follows the keyboard) | UNISON | LFO OSC: the
- *            oscillators the LFO's vibrato and PWM reach, 1+2 -> 1 -> 2 | LFO WAVE: SINE -> SQUARE -> S&H (the
- *            original's three) | (TAP: the framework's)
- *   SEQ      VIBRATO, a switch: LFO > PITCH up to 10 (a third of a semitone) while on
- * This file compiles to nothing until core.h has ENGI_OBX (the integrator's shared edits). */
+/* Yei Edition: J-OBX's panel, the original's (its service manual's lists of switches and pots; UX's drawing, JJ's yes of
+ * 25-Dec): OBX, eng_obx.c, engine 19, on the panel framework (yei_panel.h). OBX_HW 3 (a sound of before is brought to it as
+ * it loads: eng_obx.c obx_up).
+ *   K1..K8   OSC:     CONTROL: DETUNE (cents) | MODULATION: RATE, DEPTH (one, to where PADS 2 sends the LFO), PWM |
+ *                     OSCILLATORS: FREQ 1, WIDTH, FREQ 2 (semitones from the key, -24 .. +36: five octaves)
+ *            FILTER:  FREQ, RESO, MOD (the filter envelope's amount) | CONTROL: PORTA | FILTER ENV: ATTACK DECAY SUST RELEASE
+ *            FX:      as every synth's
+ *   PADS 1   CONTROL: UNI, CHRD (chord.c chord_mem: the chord held as it is pressed, one key plays it) | OSCILLATORS: Saw1 or Pls1,
+ *            SYNC, FEnv (the filter envelope sweeps oscillator 2, an octave), Saw2 or Pls2 | FILTER: what goes in, Osc1, Osc 2 HALF
+ *            or FULL (neither: none), NOIS; 4Pol, TRK
+ *   PADS 2   LFO WAVE: SIN, square, S/H | LFO TO: Osc1 Osc2 FILT | PWM TO: Osc1 Osc2
+ * A sound of before with both waves of an oscillator, or neither (a triangle), keeps them, both pads lit or none, until one is
+ * pressed. This file compiles to nothing until core.h has ENGI_OBX (the integrator's shared edits). */
 #ifdef ENGI_OBX
 #include "yei_panels_common.h"
 
@@ -27,128 +23,132 @@
 #define YX_COLLFO 0xDEFFu        /* #dfdffb */
 #define YX_PA 0x4646FFu          /* the synth's pads (0.6: 0x9696FF on the LEDs was nearly white) */
 #define YX_NOISE_DEF 64          /* NOISE on with no level kept */
-#define YX_VIB 10                /* SEQ's vibrato: LFO > PITCH at least this (eng_obx.c: squared, +-30 cents) */
+#define YX_KF1 (YEI_K_OWN + 0u)  /* FREQ 1 */
+#define YX_KF2 (YEI_K_OWN + 1u)  /* FREQ 2 */
+#define YX_FMIN (-24)
+#define YX_FMAX 36
 
-static ypn_keep_t yx_noise, yx_trk;              /* the level NOISE puts back, TRACK's amount (this load's) */
+static ypn_keep_t yx_noise;      /* the level NOISE puts back (this load's) */
 
-/* F-ENV's four positions (OBX_PENV: 42 an octave) */
-static const uint8_t YX_FE[4] = {0, 42, 84, 126};
-static uint32_t yx_fenv(const track_t *t)
-{
-    int32_t v = t->p[OBX_PENV];
-    return v <= 0 ? 0u : v <= 63 ? 1u : v <= 105 ? 2u : 3u;
-}
-/* LFO WAVE's three (P_LWAVE: 0 SINE, 3 SQUARE, 4 S&H; a TRI or SAW from elsewhere counts as SINE) */
-static uint32_t yx_lw(const track_t *t) { return t->p[P_LWAVE] == 3 ? 1u : t->p[P_LWAVE] == 4 ? 2u : 0u; }
-
-static void yx_press(int p)
-{
-    track_t *t = TSEL;
-    static const char *const WN[4] = {"TRIANGLE", "SAW", "PULSE", "SAW+PLS"};
-    if (ypn_common_pad(t, p, -1))
-        return;
-    switch (p) {
-    case 0:
-        ypn_glide(t);
-        break;
-    case 2:
-        ypn_chorus(t);
-        break;
-    case 3: case 4: case 5: case 6: {            /* an oscillator's SAW / PULSE switch (N_OBX_W: bit 0, bit 1) */
-        uint32_t id = p < 5 ? P_E0 : P_E1, w = ((uint32_t)t->p[id] & 3u) ^ (1u << ((p - 3) & 1));
-        yei_put(t, id, (int32_t)w);
-        ui_say(p < 5 ? "OSC 1 " : "OSC 2 ", WN[w]);
-        break;
-    }
-    case 7:
-        yei_put(t, OBX_SYNC, !t->p[OBX_SYNC]);
-        ui_say("SYNC ", t->p[OBX_SYNC] ? "ON" : "OFF");
-        break;
-    case 8: {
-        static const char *const FN[4] = {"OFF", "+12", "+24", "+36"};
-        uint32_t k = (yx_fenv(t) + 1u) % 4u;
-        yei_put(t, OBX_PENV, YX_FE[k]);
-        ui_say("FEnv Osc2 ", FN[k]);
-        break;
-    }
-    case 9:
-        ypn_switch(t, OBX_NOISE, &yx_noise, YX_NOISE_DEF, "NOISE ");
-        break;
-    case 10:
-        yei_put(t, OBX_POLE, !t->p[OBX_POLE]);
-        ui_say("FILTER ", t->p[OBX_POLE] ? "4 POLE" : "2 POLE");
-        break;
-    case 11:
-        ypn_switch(t, OBX_TRK, &yx_trk, 127, "TRACK ");
-        break;
-    case 12:
-        ypn_unison(t);
-        break;
-    case 13: {
-        static const char *const DN[3] = {"OSC 1+2", "OSC 1", "OSC 2"};
-        uint32_t k = ((uint32_t)clamp(t->p[OBX_LDST], 0, 2) + 1u) % 3u;
-        yei_put(t, OBX_LDST, (int32_t)k);
-        ui_say("LFO > ", DN[k]);
-        break;
-    }
-    case 14: {
-        static const char *const LN[3] = {"SINE", "SQUARE", "S&H"};
-        static const uint8_t LW[3] = {0, 3, 4};
-        uint32_t k = (yx_lw(t) + 1u) % 3u;
-        yei_put(t, P_LWAVE, LW[k]);
-        ui_say("LFO ", LN[k]);
-        break;
-    }
-    default:
-        break;
-    }
-}
+/* the pads: PADS 1's 15, PADS 2's (the framework's 16 .. 30) */
+enum { YX_UNI, YX_CHRD, YX_SAW1, YX_PLS1, YX_SYNC, YX_FENV, YX_SAW2, YX_PLS2, YX_OSC1, YX_HALF, YX_FULL, YX_NOIS, YX_4POL, YX_TRK,
+       YX_SIN = 16, YX_SQR, YX_SH, YX_L1, YX_L2, YX_LF, YX_P1, YX_P2 };
 
 static int yx_lit(int p)
 {
     const track_t *t = TSEL;
-    int c = ypn_common_lit(t, p, -1);
-    if (c >= 0)
-        return c;
+    int32_t sw = t->p[OBX_SW], d = t->p[OBX_LDST], w = t->p[P_LWAVE];
     switch (p) {
-    case 0: return t->p[P_GLIDE] != 0;
-    case 2: return t->p[P_CHOR] != 0;
-    case 3: case 4: return ((uint32_t)t->p[P_E0] >> (p - 3)) & 1u;
-    case 5: case 6: return ((uint32_t)t->p[P_E1] >> (p - 5)) & 1u;
-    case 7: return t->p[OBX_SYNC] != 0;
-    case 8: return ypn_off_step(yx_fenv(t), 4);
-    case 9: return t->p[OBX_NOISE] != 0;
-    case 10: return ypn_step(t->p[OBX_POLE] != 0, 2);   /* 2 POLE, 4 POLE: two options, none an off */
-    case 11: return t->p[OBX_TRK] != 0;
-    case 12: return t->p[P_VOICE] == V_UNISON;
-    case 13: return ypn_step((uint32_t)clamp(t->p[OBX_LDST], 0, 2), 3);   /* 1+2, 1, 2 */
-    case 14: return ypn_step(yx_lw(t), 3);
-    default:
-        return 0;
+    case YX_UNI: return t->p[P_VOICE] == V_UNISON;
+    case YX_CHRD: return chord_mem_on(t) && t->p[P_VOICE] == V_POLY;
+    case YX_SAW1: case YX_PLS1: return t->p[OBX_WAV1] >> (p - YX_SAW1) & 1;   /* (N_OBX_W: bit 0 the saw, bit 1 the pulse) */
+    case YX_SAW2: case YX_PLS2: return t->p[OBX_WAV2] >> (p - YX_SAW2) & 1;
+    case YX_SYNC: return t->p[OBX_SYNC] != 0;
+    case YX_FENV: return t->p[OBX_PENV] > 0;
+    case YX_OSC1: return sw & 1;
+    case YX_HALF: return (sw & 6) == 6;
+    case YX_FULL: return (sw & 6) == 2;
+    case YX_NOIS: return t->p[OBX_NOISE] != 0;
+    case YX_4POL: return t->p[OBX_POLE] != 0;
+    case YX_TRK: return t->p[OBX_TRK] != 0;
+    case YX_SIN: return w != 3 && w != 4;               /* (a TRI or SAW from elsewhere counts as SINE) */
+    case YX_SQR: return w == 3;
+    case YX_SH: return w == 4;
+    case YX_L1: case YX_L2: return d >> (p - YX_L1) & 1;
+    case YX_LF: return sw >> 3 & 1;
+    case YX_P1: case YX_P2: return d >> (p - YX_P1 + 2) & 1;
+    default: return 0;
     }
 }
 
-static ypn_hold_t yx_vib;
-static void yx_seq(int which, int held)
+static void yx_press(int p)
 {
     track_t *t = TSEL;
-    (void)which;
-    ypn_momentary(&yx_vib, t, P_LD_PIT, ypn_more(t->p[P_LD_PIT], YX_VIB), held, "VIBRATO ");
+    static const char *const SAY[24] = {0, 0, "OSC 1 SAW", "OSC 1 PULSE", "SYNC ", "FEnv Osc2 ", "OSC 2 SAW", "OSC 2 PULSE", "OSC 1 ", "OSC 2 HALF",
+        "OSC 2 FULL", 0, "4 POLE ", "TRACK ", 0, 0, "LFO SINE", "LFO SQUARE", "LFO S&H", "LFO Osc1 ", "LFO Osc2 ", "LFO Filt ", "PWM Osc1 ",
+        "PWM Osc2 "};
+    int32_t sw = t->p[OBX_SW];
+    int k;
+    switch (p) {
+    case YX_UNI: ypn_unison(t); return;
+    case YX_CHRD:
+        if (chord_mem_on(t) && t->p[P_VOICE] != V_POLY) {   /* (on, and a mono sound came in: this one's too) */
+            yei_put(t, P_VOICE, V_POLY);
+            k = 1;
+        } else if ((k = chord_mem_press(t)) > 0 && t->p[P_VOICE] != V_POLY) {
+            yei_put(t, P_VOICE, V_POLY);
+        }
+        if (k < 0)
+            ui_message("HOLD A CHORD");
+        else
+            ui_say("CHORD ", k ? "ON" : "OFF");
+        ui.force = 1;
+        return;
+    case YX_SAW1: case YX_PLS1: yei_put(t, OBX_WAV1, p - YX_SAW1 + 1); break;   /* one of the two, always */
+    case YX_SAW2: case YX_PLS2: yei_put(t, OBX_WAV2, p - YX_SAW2 + 1); break;
+    case YX_SYNC: yei_put(t, OBX_SYNC, !t->p[OBX_SYNC]); break;
+    case YX_FENV: yei_put(t, OBX_PENV, t->p[OBX_PENV] > 0 ? 0 : 42); break;
+    case YX_OSC1: yei_put(t, OBX_SW, sw ^ 1); break;
+    case YX_HALF: case YX_FULL:                 /* oscillator 2's level: the one lit pressed: none */
+        k = yx_lit(p);
+        yei_put(t, OBX_SW, (sw & ~6) | (k ? 0 : p == YX_HALF ? 6 : 2));
+        if (k) {
+            ui_message("OSC 2 OFF");
+            return;
+        }
+        break;
+    case YX_NOIS: ypn_switch(t, OBX_NOISE, &yx_noise, YX_NOISE_DEF, "NOISE "); return;
+    case YX_4POL: yei_put(t, OBX_POLE, !t->p[OBX_POLE]); break;
+    case YX_TRK: yei_put(t, OBX_TRK, t->p[OBX_TRK] ? 0 : 127); break;
+    case YX_SIN: yei_put(t, P_LWAVE, 0); break;
+    case YX_SQR: yei_put(t, P_LWAVE, 3); break;
+    case YX_SH: yei_put(t, P_LWAVE, 4); break;
+    case YX_L1: case YX_L2: yei_put(t, OBX_LDST, t->p[OBX_LDST] ^ 1 << (p - YX_L1)); break;
+    case YX_LF: yei_put(t, OBX_SW, sw ^ 8); break;
+    case YX_P1: case YX_P2: yei_put(t, OBX_LDST, t->p[OBX_LDST] ^ 4 << (p - YX_P1)); break;
+    default: return;
+    }
+    k = str_len(SAY[p]);
+    ui_say(SAY[p], SAY[p][k - 1] != ' ' ? "" : yx_lit(p) ? "ON" : "OFF");
 }
 
-/* (0.7, JJ) the pads of several options: the one chosen as the label (yei_panel.h opt) */
-static const yei_opt_t yx_opt[] = {{"RANGE", {"RNG 32'", "RNG 16'", "RNG 8'", "RNG 4'"}}, {"F-ENV", {"FENV +12", "FENV +24", "FENV +36"}}, {"4 POLE", {"2 POLE", "4 POLE"}}, {"LFO OSC", {"LFO 1+2", "LFO 1", "LFO 2"}}, {"LFO WAVE", {"LFO SIN", "LFO SQR", "LFO S&H"}}, {0}};
-/* (UX) the knob pages in the order of the original panel, eight round knobs: sections and names */
-static const yei_psec_t YX_KS_0[] = {{"CONTROL", 0, 1}, {"MOD", 2, 4}, {"OSCILLATORS", 5, 6}, {"EXTRA", 7, 7}, {0}};
-static const yei_psec_t YX_KS_1[] = {{"FILTER", 0, 3}, {"FILTER ENV", 4, 7}, {0}};
+/* FREQ 1 and 2: semitones from the key; no unit (JJ) */
+static int32_t yx_freq(const track_t *t, uint32_t id) { return id == YX_KF1 ? t->p[OBX_FRQ1] - 60 : t->p[OBX_FRQ2]; }
+static int yx_kshow(const track_t *t, uint32_t id, char *v)
+{
+    int32_t x;
+    if (id != YX_KF1 && id != YX_KF2)
+        return -1;
+    x = yx_freq(t, id);
+    if (x > 0)
+        *v++ = '+';
+    fmt_int(v, x);
+    return (int)(clamp(x - YX_FMIN, 0, YX_FMAX - YX_FMIN) * 100 / (YX_FMAX - YX_FMIN));
+}
+static void yx_kturn(track_t *t, uint32_t id, int32_t s)
+{
+    int32_t x = clamp(yx_freq(t, id) + s, YX_FMIN, YX_FMAX);
+    if (id == YX_KF1)
+        yei_put(t, OBX_FRQ1, x + 60);
+    else if (id == YX_KF2)
+        yei_put(t, OBX_FRQ2, x);
+}
+static uint32_t yx_kparam(uint32_t id) { return id == YX_KF1 ? OBX_FRQ1 : id == YX_KF2 ? OBX_FRQ2 : P_COUNT; }
+
+static const yei_psec_t YX_KS_0[] = {{"CONTROL", 0, 0}, {"MODULATION", 1, 3}, {"OSCILLATORS", 4, 6}, {0}};
+static const yei_psec_t YX_KS_1[] = {{"FILTER", 0, 2}, {"CONTROL", 3, 3}, {"FILTER ENV", 4, 7}, {0}};
 static const yei_psec_t YX_KS_FX[] = {{"SOUND", 0, 0}, {"REVERB", 1, 2}, {"ECHO", 3, 6}, {"OUTPUT", 7, 7}, {0}};
+static const yei_psec_t YX_PSEC[] = {{"CONTROL", 0, 1}, {"OSCILLATORS", 2, 7}, {"FILTER", 8, 13},
+                                     {"LFO WAVE", 16, 18}, {"LFO TO", 19, 21}, {"PWM TO", 22, 23}, {0}};
 static const char *const YX_DIAL[YEI_NPG][8] = {
-    {"PORTA", "DETUNE", "RATE", "OSC", "PWM", "WIDTH", "FREQ 2", "MIX 1-2"},
-    {"FREQ", "RESO", "ENV", "LFO", "ATTACK", "DECAY", "SUST", "RELEASE"},
+    {"DETUNE", "RATE", "DEPTH", "PWM", "FREQ 1", "WIDTH", "FREQ 2", 0},
+    {"FREQ", "RESO", "MOD", "PORTA", "ATTACK", "DECAY", "SUST", "RELEASE"},
     {"VINTAGE", "TIME", "LEVEL", "HEADS", "TIME", "REPEAT", "LEVEL", "LEVEL"}};
+static const yei_pad_t YX_PAD2[15] = {
+    {"LFO SINE", YX_PA, "SIN"}, {"LFO SQUARE", YX_PA, "SQR"}, {"LFO S&H", YX_PA, "S/H"}, {"LFO OSC 1", YX_PA, "Osc1"},
+    {"LFO OSC 2", YX_PA, "Osc2"}, {"LFO FILTER", YX_PA, "FILT"}, {"PWM OSC 1", YX_PA, "Osc1"}, {"PWM OSC 2", YX_PA, "Osc2"},
+    YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE};
 const yei_panel_t YEI_POBX = {
-    .tint = {{0x2E60FF, 0x8346FF}, {0x2E60FF, 0x4646FF, 0x8346FF}, {0x2E60FF, 0x3E4EFF, 0x5946FF, 0x8346FF}},   /* (0.7, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
-    .opt = yx_opt,
     .engi = ENGI_OBX,
     .logo = "J-OBX",
     .model = "OBX",
@@ -156,27 +156,29 @@ const yei_panel_t YEI_POBX = {
     .band2 = 0x1085u,   /* #101028: the band at 22 % */
     .seg = 0x8C5Eu,   /* #8888f2: the preset number, the bars' colour */
     .pg = {
-        {"OSC", YX_COL0, {{"GLI", "GLIDE", P_GLIDE, 0, 0}, {"DET", "DETUNE", P_E3, 0, 0},
-            {"RTE", "LFO RATE", P_LRATE, 0, YX_COLLFO}, {"VIB", "LFO > PITCH", P_LD_PIT, 0, YX_COLLFO},
-            {"PWM", "PWM", P_LD_SHP, 0, YX_COLLFO}, {"PW", "PULSE WIDTH", P_ED_FX, 0, 0},
-            {"FRQ", "OSC 2 FREQ", P_E2, 3, 0}, {"MIX", "MIX 1-2", P_E6, 0, 0}}},
-        {"FILTER", YX_COL1, {{"CUT", "CUTOFF", P_E4, 0, 0}, {"RES", "RESONANCE", P_E5, 0, 0},
-            {"ENV", "FILTER ENV", P_E7, 2, 0}, {"MOD", "LFO > FILTER", P_LD_FLT, 0, YX_COLLFO},
+        {"OSC", YX_COL0, {{"DET", "DETUNE", OBX_DET, 0, 0}, {"RTE", "LFO RATE", P_LRATE, 0, YX_COLLFO},
+            {"DEP", "LFO DEPTH", P_LD_PIT, 0, YX_COLLFO}, {"PWM", "PWM", P_LD_SHP, 0, YX_COLLFO},
+            {"FR1", "OSC 1 FREQ", YX_KF1, 0, 0}, {"PW", "PULSE WIDTH", OBX_PW, 0, 0},
+            {"FR2", "OSC 2 FREQ", YX_KF2, 0, 0}, {"", 0, YEI_K_NONE, 0, 0}}},
+        {"FILTER", YX_COL1, {{"CUT", "CUTOFF", OBX_CUT, 0, 0}, {"RES", "RESONANCE", OBX_RES, 0, 0},
+            {"MOD", "FILTER ENV", OBX_FENV, 0, 0}, {"PRT", "PORTAMENTO", P_GLIDE, 0, 0},
             {"F-A", "F-ATTACK", OBX_FATK, 0, 0}, {"F-D", "F-DECAY", OBX_FDEC, 0, 0},
             {"F-S", "F-SUSTAIN", OBX_FSUS, 0, 0}, {"F-R", "F-RELEASE", OBX_FREL, 0, 0}}},
         YEI_FX_PAGE_INS(YX_COLFX),
     },
     .pad = {
-        {"GLIDE", YX_PA, "GLID"}, {"RANGE", YX_PA, "RNG"}, {"CHORUS", YX_PA, "CHO"}, {"1 SAW", YX_PA, "1 SAW"},
-        {"1 PULSE", YX_PA, "1 PLS"}, {"2 SAW", YX_PA, "2 SAW"}, {"2 PULSE", YX_PA, "2 PLS"}, {"SYNC", YX_PA, "SYNC"},
-        {"F-ENV", YX_PA, "F ENV"}, {"NOISE", YX_PA, "NOIS"}, {"4 POLE", YX_PA, "4 POLE"}, {"TRACK", YX_PA, "TRK"},
-        {"UNISON", YX_PA, "UNI"}, {"LFO OSC", YX_PA}, {"LFO WAVE", YX_PA},
-        YEI_PAD_FREE,
+        {"UNISON", YX_PA, "UNI"}, {"CHORD", YX_PA, "CHRD"}, {"SAW 1", YX_PA, "Saw1"}, {"PULSE 1", YX_PA, "Pls1"},
+        {"SYNC", YX_PA, "SYNC"}, {"F-ENV", YX_PA, "FEnv"}, {"SAW 2", YX_PA, "Saw2"}, {"PULSE 2", YX_PA, "Pls2"},
+        {"OSC 1", YX_PA, "Osc1"}, {"OSC 2 HALF", YX_PA, "HALF"}, {"OSC 2 FULL", YX_PA, "FULL"}, {"NOISE", YX_PA, "NOIS"},
+        {"4 POLE", YX_PA, "4Pol"}, {"TRACK", YX_PA, "TRK"}, YEI_PAD_FREE, YEI_PAD_FREE,
     },
+    .pad2 = YX_PAD2,
+    .psec = YX_PSEC,
     .pad_press = yx_press,
     .pad_lit = yx_lit,
-    .seq_btn = yx_seq,
-    .seq_name = {"VIBRATO"},
+    .kshow = yx_kshow,
+    .kturn = yx_kturn,
+    .kparam = yx_kparam,
     .ksec = {YX_KS_0, YX_KS_1, YX_KS_FX},
     .kdial = YX_DIAL,
 };

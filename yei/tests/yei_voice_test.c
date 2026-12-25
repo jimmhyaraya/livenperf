@@ -663,7 +663,7 @@ int main(void)
         static const uint8_t C[3][8] = {{36, 43, 48, 52, 55, 60, 64, 67}, {48, 52, 55, 60, 64, 67, 72, 76},
                                         {24, 36, 43, 48, 60, 72, 84, 96}};
         uint32_t bad = 0, m = 0, k, c;
-        double wj = 0;
+        double wj = 0, ws = 0;
         for (i = 0; i < YEI_NPRESET; i++) {
             uint32_t e = is_preset(i) ? eng_idx(YEI_GROUPS[i / YEI_GSIZE].engi) : 0;
             if (e != ENGI_TONE && e != ENGI_WHEEL)
@@ -683,6 +683,14 @@ int main(void)
                     if (r < 9 && was < 9 && fabs(r - was) > j)
                         j = fabs(r - was);
                     was = r;
+                }
+                if (e == ENGI_TONE) {                   /* (its cabinet's two microphones are not one signal's two shares: */
+                    double pk = 1, st = 0;              /* .. a wrap would be a step as large as the sound) */
+                    for (k = 1; k < nx; k++) {
+                        pk = fmax(pk, fabs(L[k]));
+                        st = fmax(st, fmax(fabs(L[k] - L[k - 1u]), fabs(S[k] - S[k - 1u])));
+                    }
+                    ws = fmax(ws, st / pk), j = st > pk ? 1 : 0;
                 }
                 bad += j > 0.3;
                 wj = j > wj ? j : wj;

@@ -567,7 +567,7 @@ static void jr_today(void)
     static uint32_t at, sig;
     track_t *t = TSEL;
     uint32_t e = eng_idx(t->eng_req), s;
-    if (!(e == ENGI_TONE && t->p[TONE_LAW] != 2) && !(e == ENGI_LADDER && t->p[MINI_LAW] != 3)) {
+    if (!yei_past(t->p, e)) {
         sig = 0;
         return;
     }

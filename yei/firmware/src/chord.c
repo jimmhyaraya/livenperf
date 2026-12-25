@@ -15,10 +15,11 @@
  * leave nothing hanging. A note several sources hold sounds once and ends with the last of them. */
 enum { CH_OFF, CH_DIA3, CH_DIA7, CH_MAJ, CH_MIN, CH_DOM7, CH_MAJ7, CH_MIN7, CH_SUS4, CH_POW };
 enum { VC_CLOSE, VC_OPEN, VC_INV1, VC_INV2, VC_BASS };
-#define CHORD_MAX 4u
+#define CHORD_TONES 4u                   /* a shape's */
+#define CHORD_MAX 6u                     /* the notes a key starts at most (a held chord kept: J-OBX's CHRD, below) */
 #define MCHORD_N 24u                     /* MIDI notes held as chords at once (more: their root alone) */
 
-static const int8_t CHORD_SHAPE[CH_POW - CH_MAJ + 1][CHORD_MAX] = {
+static const int8_t CHORD_SHAPE[CH_POW - CH_MAJ + 1][CHORD_TONES] = {
     {0, 4, 7, -1}, {0, 3, 7, -1}, {0, 4, 7, 10}, {0, 4, 7, 11}, {0, 3, 7, 10}, {0, 5, 7, -1}, {0, 7, 12, -1},
 };
 
@@ -28,6 +29,33 @@ static mchord_t mchord[MCHORD_N];
 /* the last chord played per track (the CHORD page shows it): its root, notes, and the shape's tones above the
  * root (bit i = i semitones, 0..11) */
 static struct { uint8_t root, n, note[CHORD_MAX]; uint16_t mask; uint8_t gen; } chord_last[NTRK];
+
+#if YEI
+/* J-OBX's CHRD (Yei 0.9.4, JJ), as the original's CHORD: a chord held as the pad is pressed is kept, and from then on each
+ * key plays it from there up, its lowest note the key's; pressed again: off, the chord kept. A track's, not the sound's */
+static struct { uint8_t on, n, iv[CHORD_MAX]; } chord_mem[NTRK];
+static int chord_mem_on(const track_t *t) { return chord_mem[trk_index(t)].on && eng_idx(t->eng_req) == ENGI_OBX; }
+/* the pad: 1 on, 0 off, -1 nothing kept and no chord held */
+static int chord_mem_press(track_t *t)
+{
+    uint32_t k = trk_index(t), i, j, n = 0, a[CHORD_MAX], x;
+    if (chord_mem_on(t))
+        return chord_mem[k].on = 0;
+    chord_mem[k].on = 0;
+    for (x = 0; x < 128u && n < CHORD_MAX; x++)         /* (from the lowest up, each once) */
+        for (i = 0; i < NVOICE; i++)
+            if (t->v[i].active && t->v[i].gate && t->v[i].note == x) {
+                a[n++] = x;
+                break;
+            }
+    if (n > 1u)
+        for (chord_mem[k].n = (uint8_t)n, j = 0; j < n; j++)
+            chord_mem[k].iv[j] = (uint8_t)(a[j] - a[0]);
+    if (chord_mem[k].n < 2u)
+        return -1;
+    return chord_mem[k].on = 1;
+}
+#endif
 
 /* 1 = the track's keys are a kit: no chords */
 static int chord_kit(const track_t *t)
@@ -42,7 +70,7 @@ static uint32_t chord_tones(const track_t *t, uint32_t mode, int32_t *root, int3
 {
     uint32_t n = 0, i;
     if (mode >= CH_MAJ) {
-        for (i = 0; i < CHORD_MAX && CHORD_SHAPE[mode - CH_MAJ][i] >= 0; i++)
+        for (i = 0; i < CHORD_TONES && CHORD_SHAPE[mode - CH_MAJ][i] >= 0; i++)
             iv[n++] = CHORD_SHAPE[mode - CH_MAJ][i];
         return n;
     }
@@ -77,6 +105,15 @@ static uint32_t chord_make(const track_t *t, uint32_t root, uint8_t *out, int32_
     uint16_t mask = 0;
     *rp = r;
     *maskp = 0;
+#if YEI
+    if (chord_mem_on(t) && trk_vmode(t) == V_POLY) {
+        const uint32_t k = trk_index(t);
+        for (i = 0; i < chord_mem[k].n && root + chord_mem[k].iv[i] < 128u; i++)
+            out[m++] = (uint8_t)(root + chord_mem[k].iv[i]), mask |= (uint16_t)(1u << (chord_mem[k].iv[i] % 12u));
+        *maskp = mask;
+        return m;
+    }
+#endif
     if (!mode || mode > CH_POW || chord_kit(t)) {
         out[0] = (uint8_t)root;
         return 1;
@@ -105,7 +142,7 @@ static uint32_t chord_make(const track_t *t, uint32_t root, uint8_t *out, int32_
         }
         break;
     case VC_BASS:                                       /* the root an octave down; a seventh drops its fifth */
-        if (n == CHORD_MAX) {
+        if (n == CHORD_TONES) {
             iv[2] = iv[3];
             n--;
         }

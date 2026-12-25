@@ -2196,6 +2196,12 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
 #if YEI
     if (ORG_B3(t))
         b3_amp(t, b, n);                                /* the scanner, the percussion and the amplifier, on the whole organ */
+    if (t->engine == ENGI_OBX && OBX_MAN(t->p)) {       /* J-OBX's output: two poles, on the voices' sum and its left part */
+        int32_t *l = obx_side(t);
+        obx_out(obx_part(t)->oz[0], b, n);
+        if (l)
+            obx_out(obx_part(t)->oz[1], l, n);
+    }
 #endif
     if (T_SPREAD(t))
         mix_spread(t, b, n, g0, g1 SM_ARG(sm));
@@ -2206,7 +2212,7 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
         slicer_track(t, b, n);                          /* slicer.c: before the level, pan and sends */
         if ((pf.mute >> (t - trk)) & 1u)
             perf_mute((uint32_t)(t - trk), b, n);       /* perform.c: a black key in the FX layer */
-        if (g1 < 65536u && !jc)
+        if (g1 < 65536u && !jc && (T_SPREAD(t) || !(YEI && ORG_B3(t))))
             part_fade(b, n, g0, g1);
     }
     if (tl && t->ins_run && t->tail && t->tail <= 10u + JCH_TAIL && part_rings(t, b, n))
@@ -2257,9 +2263,13 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
         int32_t gl = 4096 - (pan > 0 ? pan * 64 : 0), gr = 4096 + (pan < 0 ? pan * 64 : 0);
         int32_t g[TR_N] = {lvl, gl, gr, t->p[P_CHOR] * 258, t->p[P_DLY] * 258, t->p[P_REV] * 258, 0, 0}, gd[TR_N];
         static int32_t bl[CTL], br[CTL];                /* (one part at a time: no second core in the Yei) */
-        if (ORG_B3(t))
+        if (ORG_B3(t)) {
             b3_cab(t, b, bl, br, n);
-        else {   /* (from the last block's share of it to this one's) */
+            if (g1 < 65536u) {                          /* (its lines still hold what was before the fade) */
+                part_fade(bl, n, g0, g1);
+                part_fade(br, n, g0, g1);
+            }
+        } else {   /* (from the last block's share of it to this one's) */
             static uint8_t was[NTRK];
             uint32_t q = (uint32_t)(t - trk) % NTRK;
             rp0 = rp0 * (int32_t)(SPR_WN - was[q]) / (int32_t)SPR_WN;

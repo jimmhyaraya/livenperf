@@ -967,7 +967,8 @@ static int32_t env_tick(track_t *t, voice_t *v)
     switch (v->stage) {
     case 1:
 #if YEI
-        if (t->engine == ENGI_POLYMOD && t->p[P_FM2_ATK])   /* J-PRO, but what was saved before 0.6.4 (eng_polymod.c PM_LAW 0) */
+        if ((t->engine == ENGI_POLYMOD && t->p[P_FM2_ATK]) ||   /* J-PRO, but what was saved before 0.6.4 (eng_polymod.c PM_LAW 0) */
+            (t->engine == ENGI_OBX && t->p[P_FM4_DEC] == 3))    /* .. and J-OBX (its envelope chip: the same RC to a 1.3) */
             v->env = je_pro_atk(v->env, vint_k(t, v, 0, T_ESYNC(t)[0]));
         else
 #endif

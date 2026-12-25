@@ -91,7 +91,8 @@ static track_t *plain(void)
     load(t, preset_of("Init"));
     t->p[P_VOICE] = V_POLY;
     t->p[P_E0] = 1, t->p[P_E1] = 1, t->p[P_E2] = 0, t->p[P_E3] = 0;
-    t->p[P_E4] = 127, t->p[P_E5] = 0, t->p[P_E6] = 0, t->p[P_E7] = 0;
+    t->p[P_E4] = 127, t->p[P_E5] = 0, t->p[P_E7] = 0;
+    t->p[OBX_SW] = 1, t->p[OBX_LDST] = 15;      /* oscillator 1 alone; the LFO to both, the PWM too */
     t->p[OBX_TRK] = 0, t->p[OBX_DRIFT] = 0, t->p[OBX_POLE] = 0;
     t->p[P_ATK] = 0, t->p[P_SUS] = 127, t->p[P_REL] = 0;
     t->p[P_LD_PIT] = t->p[P_LD_FLT] = t->p[P_LD_SHP] = 0;
@@ -166,7 +167,8 @@ static void check_load(uint32_t pi, cres_t *res)
             FAIL("%u %s: E%u = %d out of %d..%d", pi, nm, i, t->p[P_E0 + i], ENG_OBX.edit[i].min, ENG_OBX.edit[i].max);
     if (t->p[OBX_FDEC] != OBX_X[pi].fd || t->p[OBX_DRIFT] != OBX_X[pi].drift || t->p[P_LEVEL] != OBX_X[pi].level)
         FAIL("%u %s: the extras not loaded (engines.c yei_preset_x must call obx_preset_x)", pi, nm);
-    if (t->p[OBX_LDST] > 2 || t->p[OBX_SYNC] > 1 || t->p[OBX_POLE] > 1 || t->p[P_ED_FLT] || t->p[P_ED_SHP] ||
+    if (t->p[OBX_LDST] > 15 || t->p[OBX_SW] > 15 || !(t->p[OBX_SW] & 3) || t->p[P_TRANS] || t->p[P_LD_FLT] ||
+        (t->p[OBX_PENV] && t->p[OBX_PENV] != 42) ||  t->p[OBX_SYNC] > 1 || t->p[OBX_POLE] > 1 || t->p[P_ED_FLT] || t->p[P_ED_SHP] ||
         t->p[P_ED_PIT])
         FAIL("%u %s: a switch out of range, or the track's ENV depths not 0", pi, nm);
     if (t->p[P_LWAVE] != 0 && t->p[P_LWAVE] != 3 && t->p[P_LWAVE] != 4)
@@ -277,7 +279,7 @@ static void check_tune(uint32_t u, cres_t *res)
     f = pitch_of(buf, FS, 440.0);
     e1 = cents(f, 440.0);
     t = plain();                                /* oscillator 2 alone, an octave and 7 semitones up, 25 cents sharp */
-    t->p[P_E6] = 127, t->p[P_E2] = 19, t->p[P_E3] = 25;
+    t->p[OBX_SW] = 2, t->p[P_E2] = 19, t->p[P_E3] = 25;
     trk_note_on(t, 45, 100);
     render(t, buf, FS);
     e2 = cents(pitch_of(buf, FS, note_hz(64.25)), note_hz(64.25));
@@ -425,9 +427,9 @@ static void check_manual(uint32_t u, cres_t *res)
     for (k = 0, i = 1; i < ENG_OBX.npresets; i++) {
         track_t *q = &trk[0];
         load(q, i);
-        k += q->p[OBX_HW] != 2;
+        k += q->p[OBX_HW] != 3;
     }
-    CHK(!k && !TP[OBX_HW].def, "every preset has the manual's laws; a sound without the mark has 0.6.3's");
+    CHK(!k && !TP[OBX_HW].def, "every preset has the original's controls (OBX_HW 3); a sound without the mark has 0.6.3's laws");
     /* the filter envelope: tanh(2 e) / tanh(2), read off the voice's cutoff at the sustain */
     for (k = 0; k < 4u; k++) {
         static const uint8_t S[4] = {32, 64, 95, 127};
@@ -484,11 +486,11 @@ static void check_manual(uint32_t u, cres_t *res)
     CHK(fabs(lo[0] - 3.7) < 1.0 && fabs(lo[1] + 1.0) < 1.0 && fabs(lo[2] + 4.0) < 1.0 && fabs(lo[3] + 7.0) < 1.0,
         "the 4-pole's low end at RES 0 25 50 100 %%: %.1f %.1f %.1f %.1f dB of the 2-pole's (the original's 3.7 -1 -4 -7)", lo[0],
         lo[1], lo[2], lo[3]);
-    {   /* the square LFO: the filter from the knob up, oscillator 1 from the note down (LFO > PITCH 32: 3.1 semitones) */
+    {   /* the square LFO: the filter from the knob up, oscillator 1 from the note down (DEPTH 32: 1.6 semitones, 15 steps of the cutoff) */
         int32_t cl = 1 << 30, ch = -1;
         double pl = 1e9, ph = -1e9;
         t = plain();
-        t->p[P_E4] = 60, t->p[P_LD_FLT] = 20, t->p[P_LD_PIT] = 32, t->p[P_LWAVE] = 3, t->p[P_LRATE] = 90;
+        t->p[P_E4] = 60, t->p[OBX_SW] = 9, t->p[P_LD_PIT] = 32, t->p[P_LWAVE] = 3, t->p[P_LRATE] = 90;
         trk_note_on(t, 69, 100);
         for (b = 0; b < 3000u; b++) {
             voice_t *q = sounding(t);
@@ -500,7 +502,7 @@ static void check_manual(uint32_t u, cres_t *res)
             pl = f < pl ? f : pl, ph = f > ph ? f : ph;
             cl = q->s[5] - 1 < cl ? q->s[5] - 1 : cl, ch = q->s[5] - 1 > ch ? q->s[5] - 1 : ch;
         }
-        CHK(cl == 60 << 8 && ch > 78 << 8 && ph > -2.0 && ph < 2.0 && pl < -290.0 && pl > -330.0,
+        CHK(cl == 60 << 8 && ch > 74 << 8 && ch < 76 << 8 && ph > -2.0 && ph < 2.0 && pl < -150.0 && pl > -170.0,
             "LFO SQUARE: the cutoff between CUT %.1f and %.1f (set 60), the pitch between %+.0f and %+.0f cents: one side", cl / 256.0,
             ch / 256.0, pl, ph);
     }
@@ -568,13 +570,13 @@ static void check_fenv(uint32_t u, cres_t *res)
     CHK(b0 > 2.0 * b1 && c1 > 2.0 * c0, "the filter envelope: FENV +: the attack %.1fx brighter than the sustain, FENV -: %.1fx darker",
         b0 / b1, c1 / c0);
     t = plain();                                /* F-ENV to oscillator 2's pitch: the envelope at 1 (sustain full) */
-    t->p[P_E6] = 127, t->p[OBX_PENV] = 42, t->p[OBX_FSUS] = 127;
+    t->p[OBX_SW] = 2, t->p[OBX_PENV] = 42, t->p[OBX_FSUS] = 127;
     trk_note_on(t, 45, 100);
     render(t, buf, FS / 4u);
     render(t, buf, FS);
     f12 = cents(pitch_of(buf, FS, 220.0), 220.0);
     t = plain();
-    t->p[P_E6] = 127, t->p[OBX_PENV] = 126, t->p[OBX_FSUS] = 127;
+    t->p[OBX_SW] = 2, t->p[OBX_PENV] = 126, t->p[OBX_FSUS] = 127;
     trk_note_on(t, 33, 100);
     render(t, buf, FS / 4u);
     render(t, buf, FS);
@@ -599,12 +601,12 @@ static void check_sync(uint32_t u, cres_t *res)
     /* oscillator 2 alone, a fifth over oscillator 1 (A3 220 Hz -> 329.6 Hz): free, its own line; synced, the
      * master's 220 Hz and its harmonics, nothing at 329.6 (not a multiple of 220) */
     t = plain();
-    t->p[P_E6] = 127, t->p[P_E2] = 7;
+    t->p[OBX_SW] = 2, t->p[P_E2] = 7;
     trk_note_on(t, 57, 100);
     render(t, buf, FS);
     off1 = level(buf, FS, 220.0), off2 = level(buf, FS, note_hz(64));
     t = plain();
-    t->p[P_E6] = 127, t->p[P_E2] = 7, t->p[OBX_SYNC] = 1;
+    t->p[OBX_SW] = 2, t->p[P_E2] = 7, t->p[OBX_SYNC] = 1;
     trk_note_on(t, 57, 100);
     render(t, buf, FS);
     on1 = level(buf, FS, 220.0), on2 = level(buf, FS, note_hz(64));
@@ -614,7 +616,7 @@ static void check_sync(uint32_t u, cres_t *res)
     /* the restart is band-limited: a high note, oscillator 2 at +10 (not a multiple): the strongest line that is
      * no harmonic of the master (an alias), under the fundamental */
     t = plain();
-    t->p[P_E6] = 127, t->p[P_E2] = 10, t->p[OBX_SYNC] = 1;
+    t->p[OBX_SW] = 2, t->p[P_E2] = 10, t->p[OBX_SYNC] = 1;
     trk_note_on(t, 84, 100);
     render(t, buf, FS);
     al = -1e9;
@@ -659,8 +661,8 @@ static void check_lfo(uint32_t u, cres_t *res)
         for (i = 0; i < 2u; i++) {
             t = plain();
             t->p[P_E0] = t->p[P_E1] = k >= 2u && k != 3u ? 2 : 1;
-            t->p[P_E6] = k == 0u ? 127 : 0;
-            t->p[OBX_LDST] = k == 0u ? 1 : k < 3u ? 2 : 0;
+            t->p[OBX_SW] = k == 0u ? 2 : 1;
+            t->p[OBX_LDST] = k == 0u ? 1 | 12 : k == 1u ? 2 | 12 : k == 2u ? 3 | 8 : 15;
             t->p[P_LRATE] = 100, t->p[P_LFADE] = 30;
             if (i)
                 t->p[k == 2u || k == 4u ? P_LD_SHP : P_LD_PIT] = 40;
@@ -672,8 +674,8 @@ static void check_lfo(uint32_t u, cres_t *res)
     CHK(d1 == 0.0 && d2 == 0.0 && d3 == 0.0 && d4 > 1000.0 && d5 > 1000.0,
         "LFO OSC: the oscillator it does not reach plays as with no LFO (differences %.0f %.0f, PWM %.0f; on both: %.0f, %.0f)",
         d1, d2, d3, d4, d5);
-    /* the vibrato's depth: LFO > PITCH 8, a slow sine: the pitch between -19.4 and +19.4 cents (8^2 / 63^2 of an
-     * octave), in fine steps: over 20 different pitches seen (1/16 semitone steps would give 7) */
+    /* the vibrato's depth: LFO > PITCH 8, a slow sine: the pitch between -10 and +10 cents (8^2 / 63^2 of
+     * 6.2 semitones), in fine steps: over 20 different pitches seen (1/16 semitone steps would give 7) */
     t = plain();
     t->p[P_LD_PIT] = 8, t->p[P_LRATE] = 40, t->p[P_LTRIG] = 1;
     trk_note_on(t, 69, 100);
@@ -699,7 +701,7 @@ static void check_lfo(uint32_t u, cres_t *res)
             if (j == ns && ns < 512u)
                 seen[ns++] = c;
         }
-        CHK(lo < -18.0 && lo > -20.5 && hi > 18.0 && hi < 20.5 && ns > 20u,
+        CHK(lo < -9.0 && lo > -11.0 && hi > 8.5 && hi < 11.0 && ns > 20u,
             "the vibrato: LFO > PITCH 8: %.1f .. %+.1f cents, %u steps of it seen (fine: no 1/16 semitone stairs)", lo, hi, ns);
     }
     /* .. heard: the same note's line spreads over that range */
