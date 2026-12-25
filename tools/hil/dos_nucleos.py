@@ -136,10 +136,10 @@ def pon(q, v, sin=False):
         raise TargetError("esta version no reparte voces (vs_set %s)" % s.get("vs_set"))
 
 
-def reparte_voces(q, veces, cuantas):
+def reparte_voces(q, veces, cuantas, bat=True):
     """cada acorde con todas las cantidades seguidas, y el orden rota: la deriva de la sesion les toca igual a todas"""
     filas, k, sin = [], 0, cuantas == [0]                 # (--voces 0 solo: tambien una version sin reparto)
-    q.play(True)
+    q.play(bat)
     try:
         for i in range(veces):
             for son, x in q.sonidos:
@@ -149,7 +149,7 @@ def reparte_voces(q, veces, cuantas):
                         q.carga(x)
                         pon(q, v, sin)
                         q.t.wait(700)
-                        filas.append({"voces2": "auto" if v == 127 else v, **fila(q, son, OCHO[:n], True)})
+                        filas.append({"voces2": "auto" if v == 127 else v, **fila(q, son, OCHO[:n], bat)})
                     k += 1
     finally:
         pon(q, 127, sin)                                   # (no se guarda; queda como la version lo trae)
@@ -250,6 +250,7 @@ def main():
     a.add_argument("--motores", default="", help="LnP: numeros (14,27); Yei: nombres (J-106,J-8)")
     a.add_argument("--por-motor", type=int, default=3, help="sonidos de cada motor, repartidos por su tabla; 0 todos (LnP)")
     a.add_argument("--veces", type=int, default=1, help="de --voces")
+    a.add_argument("--sin-bateria", action="store_true", help="de --voces: el segundo nucleo solo con las voces")
     a.add_argument("--semilla", type=int, default=1)
     a.add_argument("--salida", default="dos-nucleos")
     g = a.add_mutually_exclusive_group(required=True)
@@ -271,7 +272,7 @@ def main():
     print("%d sonidos; al partir: %s" % (len(q.sonidos), q.lee()), flush=True)
     filas = []
     try:
-        filas = corta(q, o.yei) if o.corta else reparte_voces(q, o.veces, [127 if v == "auto" else int(v) for v in o.voces.split(",")]) if o.voces else larga(q, o.larga, o.semilla) if o.larga else graba(q, o.graba)
+        filas = corta(q, o.yei) if o.corta else reparte_voces(q, o.veces, [127 if v == "auto" else int(v) for v in o.voces.split(",")], not o.sin_bateria) if o.voces else larga(q, o.larga, o.semilla) if o.larga else graba(q, o.graba)
     finally:
         q.cierra()
     with open(o.salida + ".csv", "w", newline="", encoding="utf-8") as f:
