@@ -36,6 +36,17 @@ static void *organ_mem_of(const track_t *t);
 static organ_part_t organ_mem[NPART];
 static void *organ_mem_of(const track_t *t) { return &organ_mem[(uint32_t)(t - trk) % NPART]; }
 #define wheel_rot_pan organ_rot_pan
+#if FELUCCA_JUNO
+/* J-B3 wired as the original (TONE_LAW 2, je_b3.c): its nine bars and its tablets in values the organ has no other use for */
+#define ORG_B3(t) ((t)->engine == ENGI_TONE && (t)->p[TONE_LAW] == 2)
+#define B3_BAR(k) ((k) < 5u ? P_FM1_ATK + (k) : P_FM2_DEC + (k) - 5u)
+#define B3_VSEL P_FM3_ATK
+#define B3_VON P_FM3_DEC
+#define B3_PERC P_FM3_SUS
+#define B3_MEM(t) ((b3_part_t *)ENG_MEM((uint32_t)((t) - trk) % NPART))
+#include JE_SRC(je_b3.c)
+ENG_MEM_FITS("J-B3", sizeof(b3_part_t));
+#endif
 
 /* bar k's level 0..8 as REG, SUB, BODY and TOP set it (ui_graph.c) */
 static int32_t drw_level(const int16_t *p, uint32_t k)

@@ -1,0 +1,328 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 Jimmhy Araya */
+/* J-B3 as the console and its cabinet are wired. je_organ.c's one generator (91 tones, the foldback, tone_map, tone_rob,
+ * the percussion's capacitor) with what that file folds into each voice taken out of the voices and put where the original
+ * has it, once for the whole organ:
+ *
+ *   keys -> nine bars, 0 .. 8 each -> SCANNER (vibrato / chorus) -> + PERCUSSION -> AMPLIFIER (its drive) -> 800 Hz ->
+ *   HORN / DRUM, left and right
+ *
+ * What a document says, and what is an estimate (E):
+ *   - bars: 3 dB a step, each at its own level whatever the others are at (added, not shared out)
+ *   - contacts: nine a key, that close one after the other, 1.5 mm of the key's way apart, 0.2 .. 1.4 m/s: 7.5 .. 1 ms
+ *     (Moro, McPherson, Sandler 2017, on a C-3). Each switches its tone in at whatever point of its wave it is: that is the
+ *     click, it follows the bars that are out, and a slow key has it longer. The order, the same for a key every time (E)
+ *   - scanner: 412 rpm, 6.87 Hz; the whole line 1.5 % of pitch (V3), about a half of it (V2), about a third (V1) (service
+ *     manual 5-19 .. 5-26). A sine: the taps lie closer at the line's ends. In the chorus a part of the signal drops across
+ *     a resistor in series with the line, not scanned: as much as the scanned one (E)
+ *   - percussion: into the amplifier after the scanner, so no vibrato on it; on with it the 1' bar is off. Its times and
+ *     SLOW's level as je_organ.c's; against the bars (E)
+ *   - amplifier: one for the whole organ, so a chord growls and a note does not. Its curve (E)
+ *   - cabinet: horn 48 / 400 rpm, drum 40 / 342, 800 Hz at 12 dB an octave (Leslie 147, measured); the horn there in ~1 s,
+ *     the drum in ~5 (measured on a 122XB). The horn's circle (0.18 m), how much louder and brighter it is when it points at
+ *     the microphone, and the drum's swell (E); one microphone each side, opposite
+ *
+ * The host defines ORG_B3(t) (this sound plays as here), B3_MEM(t) the part's b3_part_t (zeroed when another engine had
+ * it), and the ids B3_BAR(k) (k 0..8: 0..8), B3_VSEL (0..5: V1 C1 V2 C2 V3 C3), B3_VON, B3_PERC (bits: 1 on, 2 soft,
+ * 4 fast, 8 third); ORG_CLICK, ORG_DRIVE (0..127), ORG_ROT (0 brake, 1 slow, 2 fast). It calls b3_block before the
+ * voices, b3_amp on their sum, b3_cab where the sound turns stereo. */
+#define B3_LN 128u                                      /* the lines' samples (2.9 ms) */
+#define B3_BAR_G 13763                                  /* a bar at 8, Q15: nine, 3.8 (a voice's sum has room for 4) */
+#define B3_VRATE 21409700u                              /* 6.87 Hz a block */
+#define B3_VMAX 7850                                    /* the line, samples Q8: 0.695 ms, 1.5 % at 6.87 Hz */
+#define B3_VLO 55u                                      /* the velocity of the slowest key (the host's curve for an organ) */
+#define B3_HORN 5924                                    /* the horn's circle, samples Q8: 0.18 m, 0.525 ms */
+typedef struct {
+    int32_t ln[B3_LN];                                  /* the scanner's line */
+    int32_t hn[B3_LN], dn[B3_LN];                       /* the horn's air, and the drum's: as far as the horn's middle */
+    int32_t lp[3], hl[2];                               /* the crossover, the horn's dull side */
+    uint32_t w, vph;
+    int32_t vd, vg, vt;                                 /* the scan's width; direct and scanned gains, Q15, at the block's end */
+    int32_t tap, hd[2], hg[2], dg[2];                   /* .. the taps and the rotors' gains there */
+    int32_t dr;                                         /* .. the amplifier's gain */
+    int32_t pg;                                         /* .. the percussion's */
+    uint8_t up;                                         /* the above are of the block before */
+    struct {
+        uint32_t pinc;                                  /* the percussion's tone */
+        int32_t amp;                                    /* the key's level when it was let go */
+        uint16_t cd[DRW_NP];                            /* the contacts: samples after the key's */
+        uint16_t age;                                   /* samples since the key moved */
+        uint8_t mv;                                     /* 1: they are closing, 2: opening */
+        uint8_t pk;                                     /* the percussion's bar */
+        uint8_t p1;                                     /* .. sounded in the block before */
+    } v[NVOICE];
+} b3_part_t;
+
+static void b3_block(track_t *t)
+{
+    organ_part_t *P = ORGAN_MEM(t);
+    organ_trk_t *T = &P->t;
+    const int16_t *p = t->p;
+    uint32_t k, held = 0, ps = (uint32_t)p[B3_PERC], rot = (uint32_t)p[ORG_ROT] % 3u;
+    for (k = 0; k < DRW_NP; k++) {
+        int32_t s = mulq15(DRW_LV[clamp(p[B3_BAR(k)], 0, 8)], (ps & 3u) == 1u ? B3_BAR_G * 23170 >> 15 : B3_BAR_G);
+        if (k == 8u && (ps & 1u))
+            s = 0;
+        T->moved |= s != T->g[k];
+        T->g[k] = s;
+    }
+    T->law = 1, T->combo = 0;
+    T->dw = T->ddw = 0;
+    for (k = 0; k < NVOICE; k++) {
+        const voice_t *v = &t->v[k];
+        organ_vc_t *V = &P->v[k];
+        uint32_t e = 0;
+        if (T->moved & 1u)
+            tone_fold(T, V);
+        if (v->active) {
+            held |= v->gate && v->stage != 4u;
+            if (V->join == 1u)
+                tone_join(t, v, V), V->join = 0;
+            if (!V->join && V->key == v->note + 1u && !ORG_UNISON(t))
+                e = (uint32_t)clamp(v->env_out, 0, 32767) >> 7;
+            e = e ? e << 8 | V->key : 0;
+        }
+        if (e != T->loud[k])
+            T->loud[k] = (uint16_t)e, T->moved |= 2u;
+    }
+    if (held)
+        T->pcap -= ((T->pcap >> 10) * (ps & 4u ? 2000 : 491)) >> 10;
+    else
+        T->pcap += ((TONE_CAP - T->pcap) >> 15) * 692;
+    if (T->moved)
+        tone_rob(P);
+    T->moved = 0;
+    for (k = 0; k < 2u; k++) {                          /* the rotors: the brake lets them run out */
+        const int32_t *spd = DRW_ROT_SPD[k];
+        T->rsp[k] += (spd[rot] - T->rsp[k]) >> (k ? 11 : 9);
+        T->rph[k] += (uint32_t)T->rsp[k];
+        if (!rot && T->rsp[k] < spd[1] >> 1)            /* .. and they come to rest side on: as loud left as right (E) */
+            T->rph[k] += (uint32_t)((int32_t)((0x40000000u - T->rph[k]) << 1) >> 8);
+    }
+}
+
+static void b3_note_on(track_t *t, voice_t *v)
+{
+    organ_part_t *P = ORGAN_MEM(t);
+    b3_part_t *B = B3_MEM(t);
+    uint32_t vi = (uint32_t)(v - t->v) % NVOICE, k, other = 0, on = v->env || v->env_out, h = v->note * 0x9E3779B1u, w;
+    organ_vc_t *V = &P->v[vi];
+    for (k = 0; k < NVOICE; k++)
+        other |= &t->v[k] != v && t->v[k].active;
+    if (!V->init) {
+        for (k = 0; k < DRW_NP; k++)
+            V->ph[k] = (k * 0x9E3779B9u) ^ (vi * 0x7F4A7C15u);
+        V->init = 1;
+    }
+    tone_map(&P->t, V, v->note, other && on);
+    if (!on)
+        tone_join(t, v, V), V->join = 0;
+    w = v->vel > B3_VLO ? v->vel - B3_VLO : 0;
+    w = 331u * (127u - B3_VLO) / (127u - B3_VLO + 6u * w);      /* 7.5 ms at 0.2 m/s .. 1.1 at 1.4: samples */
+    for (k = 0; k < DRW_NP; k++, h = h * 1664525u + 1013904223u)
+        B->v[vi].cd[k] = (uint16_t)((h >> 16) * w >> 16);
+    B->v[vi].age = 0;
+    B->v[vi].mv = on ? 0 : 1;                           /* (a voice still sounding: its gains go over a block, as ever) */
+    B->v[vi].p1 = 0;
+    V->gate = 1;
+}
+
+static void b3_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+{
+    organ_part_t *P = ORGAN_MEM(t);
+    const organ_trk_t *T = &P->t;
+    uint32_t vi = (uint32_t)(v - t->v) % NVOICE, i, k, xs[3], nc = 0, nr = DRW_NP, ps = (uint32_t)t->p[B3_PERC], mv, last = 1;
+    organ_vc_t *V = &P->v[vi];
+    b3_part_t *B = B3_MEM(t);
+    int32_t acc[CTL], amp, damp, a0 = m->amp0, soft = 32 - ((t->p[ORG_CLICK] & 127) >> 2);    /* a contact's edge, samples */
+    organ_pt_t L[DRW_NP + 1u], *A;
+    if (n > CTL)
+        n = CTL;
+    memset(acc, 0, sizeof acc);
+    xs[0] = m->inc;
+    xs[1] = m->inc + (uint32_t)(((uint64_t)m->inc * 1116352409u) >> 32);
+    xs[2] = m->inc + (uint32_t)(((uint64_t)m->inc * 2140212599u) >> 32);
+    tone_map(T, V, v->note, 0);
+    B->v[vi].pk = (uint8_t)TONE_TO(V->map, ps & 8u ? 4 : 3);
+    if (V->gate && !v->gate && v->stage != 4u) {        /* let go: the contacts open, the order they closed in */
+        V->gate = 0;
+        B->v[vi].mv = 2, B->v[vi].age = 0;
+        B->v[vi].amp = m->amp0;
+    }
+    mv = v->stage == 4u ? 0 : B->v[vi].mv;
+    for (k = 0; k < DRW_NP; k++) {
+        uint32_t inc, x, ph = V->ph[k];
+        int32_t g1 = V->g[k], g0 = V->gp[k], o = TONE_O(V->map, k), s;
+        const int16_t *tb = V->tn[k] <= 12u ? WT_COMBO : SINE;
+        x = xs[(TONE_SEM[k] + 1u) >> 2];
+        inc = o < 0 ? x >> -o : x << o;
+        if (k == B->v[vi].pk)
+            B->v[vi].pinc = inc;
+        V->ph[k] = ph + inc * n;
+        g1 = V->join || (!V->gate && !mv && v->stage != 4u) ? 0 : mulq15(g1 > 65535 ? 65535 : g1, 32767 - T->rob[V->tn[k]]);
+                                                        /* (keys past the original's 61: more than four bars on a tone) */
+        if (mv) {                                       /* a contact that closes, or opens, in this block or a later one */
+            s = (int32_t)B->v[vi].cd[k] - B->v[vi].age;
+            last &= s + soft < (int32_t)n;
+            if (mv == 1u ? s + soft >= 0 : s < (int32_t)n) {
+                int32_t g = mv == 1u ? g1 : g0, q = (g << 5) / soft, e = mv == 1u ? 0 : g << 5;
+                if (mv == 1u)
+                    s = s < 0 ? (e = -s * q, 0) : s;
+                else if (s < 0)
+                    e -= -s * q, s = 0;
+                if (mv == 2u)
+                    for (i = 0; i < (uint32_t)s; i++)
+                        ph += inc, acc[i] += (tb[ph >> 22] * g) >> 15;
+                else if (s < (int32_t)n)
+                    ph += inc * (uint32_t)s;
+                for (i = (uint32_t)s; i < n; i++) {
+                    e = mv == 1u ? (e + q > g << 5 ? g << 5 : e + q) : (e - q < 0 ? 0 : e - q);
+                    ph += inc, acc[i] += (tb[ph >> 22] * (e >> 5)) >> 15;
+                }
+                if (mv == 1u ? e >= g << 5 : e <= 0)
+                    V->gp[k] = mv == 1u ? g1 : 0;
+                continue;
+            }
+            if (mv == 2u)
+                g1 = g0;                                /* (still closed) */
+        }
+        if (!(g0 | g1))
+            continue;
+        V->gp[k] = g1;
+        A = g0 == g1 ? &L[nc++] : &L[--nr];
+        A->ph = ph, A->inc = inc, A->tb = tb;
+        A->g = g0, A->dg = g1 - g0;
+    }
+    V->join = V->join == 2u;
+    organ_sum(L, nc, nr, acc, n);
+    if (mv == 1u)
+        a0 = m->amp1;                                   /* (the contacts are the attack) */
+    damp = m->amp1 - a0;
+    if (mv == 2u)
+        a0 = B->v[vi].amp, damp = 0;                    /* .. and the end */
+    if (mv) {
+        B->v[vi].age = (uint16_t)(B->v[vi].age + n);
+        if (last)
+            B->v[vi].mv = 0;
+    }
+    amp = (a0 << CTL_LOG2) + (damp < 0 ? (int32_t)CTL - 1 : 0);
+    for (i = 0; i < n; i++, amp += damp)
+        out[i] += mulq15(mulq15(acc[i] >> 1, amp >> CTL_LOG2), VOICE_FS) << 1;
+}
+
+/* a line's sample D (Q8) ago; w: where the next one goes */
+static inline int32_t b3_tap(const int32_t *q, uint32_t w, int32_t d)
+{
+    uint32_t j = w - 1u - ((uint32_t)d >> 8);
+    int32_t a = q[j % B3_LN], b = q[(j - 1u) % B3_LN];
+    return a + (((b - a) >> 4) * (d & 255) >> 4);
+}
+
+/* the whole organ's sound b (the voices' sum): the scanner, the percussion, the amplifier */
+static void b3_amp(track_t *t, int32_t *b, uint32_t n)
+{
+    static const uint16_t DEP[3] = {B3_VMAX / 3, B3_VMAX / 2, B3_VMAX};
+    organ_part_t *P = ORGAN_MEM(t);
+    b3_part_t *B = B3_MEM(t);
+    const int16_t *p = t->p;
+    uint32_t i, k, w = B->w, ps = (uint32_t)p[B3_PERC], sel = (uint32_t)clamp(p[B3_VSEL], 0, 5), on = p[B3_VON] > 0;
+    int32_t g = B->vg, h = B->vt, tap = B->tap, g1, h1, t1, dg, dh, dt, r = B->dr, r1, e;
+    int32_t dep = DEP[sel >> 1];
+    /* off: the signal by itself. V: the scanned one. C: both. Turned over ~6 ms, the width slower */
+    g1 = on ? (sel & 1u ? 23170 : 0) : 32767, h1 = on ? (sel & 1u ? 23170 : 32767) : 0;
+    B->vph += B3_VRATE;
+    B->vd += B->up ? (dep - B->vd) / 16 : dep - B->vd;
+    t1 = 256 + ((((32767 - sine_i(B->vph)) >> 2) * B->vd) >> 14);
+    r1 = p[ORG_DRIVE] ? 256 + p[ORG_DRIVE] * 14 : 0;    /* the amplifier's gain, Q8 */
+    if (!B->up)
+        g = g1, h = h1, tap = t1, r = r1;
+    r1 = r + (r1 - r) / 8 + (r1 > r) - (r1 < r);        /* (~6 ms) */
+    g1 = g + clamp(g1 - g, -4096, 4096), h1 = h + clamp(h1 - h, -4096, 4096);
+    dg = (g1 - g) >> CTL_LOG2, dh = (h1 - h) >> CTL_LOG2, dt = (t1 - tap) >> CTL_LOG2;
+    for (i = 0; i < n; i++, w++) {
+        int32_t x = b[i];
+        B->ln[w % B3_LN] = x;
+        g += dg, h += dh, tap += dt;
+        x = g >= 32767 - 31 ? x : (x >> 3) * (g >> 3) >> 9;
+        if (h > 31)
+            x += (b3_tap(B->ln, w + 1u, tap) >> 3) * (h >> 3) >> 9;
+        b[i] = x;
+    }
+    B->vg = g1, B->vt = h1, B->tap = t1;
+    B->w = w;
+    /* the percussion: one envelope for all the keys */
+    e = mulq15(P->t.pcap >> 15, P->t.pcap >> 15);
+    e = ps & 1u ? mulq15(mulq15(ps & 2u ? 9500 : 19300, ps & 4u ? 32767 : 21900), clamp(e, 0, 32767)) : 0;
+    for (k = 0; k < NVOICE && (e | B->pg) > 8; k++) {
+        const voice_t *v = &t->v[k];
+        organ_vc_t *V = &P->v[k];
+        uint32_t inc = B->v[k].pinc, ph;
+        int32_t a0, a1, da;
+        if (!v->active || V->join || (!v->gate && !B->v[k].p1)) {
+            B->v[k].p1 = 0;
+            continue;
+        }
+        a1 = v->gate && v->stage != 4u ? mulq15(e, v->env_out) : 0;
+        a0 = B->v[k].p1 ? mulq15(B->pg, v->env_out) : 0;
+        B->v[k].p1 = a1 != 0;
+        a0 = mulq15(a0, VOICE_FS), a1 = mulq15(a1, VOICE_FS);
+        ph = V->ph[B->v[k].pk % DRW_NP] - inc * n;
+        a0 <<= CTL_LOG2, da = a1 - (a0 >> CTL_LOG2);
+        for (i = 0; i < n; i++)
+            ph += inc, a0 += da, b[i] += (SINE[ph >> 22] * (a0 >> CTL_LOG2)) >> 15;
+    }
+    B->pg = e;
+    if (r | r1) {                                       /* a triode's curve, a little to one side: its even harmonics too */
+        int32_t dr = r1 - r, q = r << CTL_LOG2;
+        for (i = 0; i < n; i++) {
+            int32_t x = clamp(b[i], -262144, 262143), y;
+            q += dr, r = q >> CTL_LOG2;
+            y = softclip(((x >> 3) * r >> 6) + 4915) - 4879;
+            y = (y * 5) >> 2;
+            /* (from nothing: its share comes in with its gain) */
+            b[i] = r >= 256 ? y : x + ((y - x) >> 8) * r;
+        }
+    }
+    B->dr = r1;
+    B->up = 1;
+}
+
+/* .. and its cabinet: x in, l and r out */
+static void b3_cab(track_t *t, const int32_t *x, int32_t *l, int32_t *r, uint32_t n)
+{
+    organ_trk_t *T = &ORGAN_MEM(t)->t;
+    b3_part_t *B = B3_MEM(t);
+    uint32_t i, w = B->w - n, s;
+    int32_t d[2], dd[2], g[2], dg[2], q[2], dq[2], lp0 = B->lp[0], lp1 = B->lp[1], h0 = B->lp[2];
+    int32_t hl0 = B->hl[0], hl1 = B->hl[1];
+    for (s = 0; s < 2u; s++) {                          /* this block's end: the horn's way and its aim, the drum's */
+        int32_t c = sine_i(T->rph[0] + 0x40000000u), a = sine_i(T->rph[1] + 0x40000000u);
+        int32_t e = 512 + B3_HORN + (((s ? c : -c) * (B3_HORN >> 4)) >> 11);     /* nearer when it points here */
+        int32_t f = (32767 + (s ? -c : c)) >> 1, u = 32767 - (((32767 - (s ? -a : a)) >> 1) * 3 >> 3);
+        if (!B->hd[s])                                  /* (the first block) */
+            B->hd[s] = e, B->hg[s] = f, B->dg[s] = u;
+        d[s] = B->hd[s], dd[s] = (e - d[s]) >> CTL_LOG2, B->hd[s] = e;
+        g[s] = B->hg[s], dg[s] = (f - g[s]) >> CTL_LOG2, B->hg[s] = f;
+        q[s] = B->dg[s], dq[s] = (u - q[s]) >> CTL_LOG2, B->dg[s] = u;
+    }
+    for (i = 0; i < n; i++, w++) {
+        int32_t v = x[i], a, b, lo, hi;
+        lp0 += ((v - lp0) >> 4) * 7 >> 2;               /* 800 Hz, twice each way */
+        lp1 += ((lp0 - lp1) >> 4) * 7 >> 2;
+        lo = lp1;
+        hi = v - lp0;
+        h0 += ((hi - h0) >> 4) * 7 >> 2;
+        hi = h0 - hi;                                   /* (turned round: the two halves add up flat) */
+        B->hn[w % B3_LN] = hi, B->dn[w % B3_LN] = lo;
+        lo = B->dn[(w - (512u + B3_HORN) / 256u) % B3_LN];
+        d[0] += dd[0], d[1] += dd[1], g[0] += dg[0], g[1] += dg[1], q[0] += dq[0], q[1] += dq[1];
+        a = b3_tap(B->hn, w + 1u, d[0]), b = b3_tap(B->hn, w + 1u, d[1]);
+        hl0 += (a - hl0) >> 2, hl1 += (b - hl1) >> 2;   /* ~2 kHz: what is left when it points away, and 6 dB down */
+        a = (hl0 >> 1) + (((a - (hl0 >> 1)) >> 4) * (g[0] >> 3) >> 8);
+        b = (hl1 >> 1) + (((b - (hl1 >> 1)) >> 4) * (g[1] >> 3) >> 8);
+        l[i] = a + ((lo >> 4) * (q[0] >> 3) >> 8);
+        r[i] = b + ((lo >> 4) * (q[1] >> 3) >> 8);
+    }
+    B->lp[0] = lp0, B->lp[1] = lp1, B->lp[2] = h0;
+    B->hl[0] = hl0, B->hl[1] = hl1;
+}

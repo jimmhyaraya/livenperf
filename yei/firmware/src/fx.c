@@ -1820,6 +1820,10 @@ static uint32_t part_jch(const track_t *t)              /* J-106's chorus runs (
 static uint32_t part_tail(const track_t *t, uint32_t jc)
 {
     uint32_t n = t->p[P_ITYPE] | t->ins_run ? 64u : t->p[P_DIST] | dist_x[(uint32_t)(t - trk) % NTRK].w ? 16u : 0u;
+#if YEI
+    if (ORG_B3(t))
+        n += 6u;                                        /* J-B3's lines (je_b3.c): 2.9 ms, and its filters */
+#endif
     return jc ? n + JCH_TAIL : n;
 }
 /* the INSERT's output b still moves (its swing in the block: about -57 dB of a voice), and not for too long */
@@ -1930,6 +1934,10 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
     jc = part_jch(t);
     if (jc)
         T_SPREAD(t) = 0;                                /* Jr-106: the chorus is the stereo already (and its fade out) */
+#if YEI
+    if (ORG_B3(t))
+        T_SPREAD(t) = 0;                                /* (J-B3's cabinet too) */
+#endif
 #if FELUCCA_CPU2
     nr = track_render(t, b, n);
     part_cost[(uint32_t)(t - trk) % NTRK] = (uint16_t)(nr * ENG_VCOST[t->engine % NENGINES] + (nr || t->tail ? 60u : 0u));
@@ -1959,6 +1967,10 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
         g1 = 0;
         end = 1;
     }
+#if YEI
+    if (ORG_B3(t))
+        b3_amp(t, b, n);                                /* the scanner, the percussion and the amplifier, on the whole organ */
+#endif
     if (T_SPREAD(t))
         mix_spread(t, b, n, g0, g1 SM_ARG(sm));
     else {
@@ -2012,28 +2024,30 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
     } else
 #endif
 #if YEI
-    if (!T_SPREAD(t) && (t->engine == ENGI_WHEEL || t->engine == ENGI_TONE) && wheel_rot_pan(t, &rp0, &rp1)) {
+    if (!T_SPREAD(t) && (t->engine == ENGI_WHEEL || t->engine == ENGI_TONE) && (ORG_B3(t) || wheel_rot_pan(t, &rp0, &rp1))) {
         /* Yei 0.5 (JJ): J-FISA / J-B3's rotary, stereo: the mono render turned between left and right sample by sample
          * (wheel_rot_pan), then mixed as the J-106's stereo chorus (the sends from the mid) */
         int32_t lvl = LEVEL_Q12[t->p[P_LEVEL] & 127], pan = t->p[P_PAN], k, pm, dp;
         int32_t gl = 4096 - (pan > 0 ? pan * 64 : 0), gr = 4096 + (pan < 0 ? pan * 64 : 0);
         int32_t g[TR_N] = {lvl, gl, gr, t->p[P_CHOR] * 258, t->p[P_DLY] * 258, t->p[P_REV] * 258, 0, 0}, gd[TR_N];
         static int32_t bl[CTL], br[CTL];                /* (one part at a time: no second core in the Yei) */
-        {   /* (from the last block's share of it to this one's) */
+        if (ORG_B3(t))
+            b3_cab(t, b, bl, br, n);
+        else {   /* (from the last block's share of it to this one's) */
             static uint8_t was[NTRK];
             uint32_t q = (uint32_t)(t - trk) % NTRK;
             rp0 = rp0 * (int32_t)(SPR_WN - was[q]) / (int32_t)SPR_WN;
             rp1 = rp1 * (int32_t)(SPR_WN - rot_w[q]) / (int32_t)SPR_WN;
             was[q] = rot_w[q];
-        }
-        pm = rp0 << 8;
-        dp = n ? ((rp1 - rp0) << 8) / (int32_t)n : 0;
-        for (i = 0; i < n; i++) {
-            pm += dp;
-            k = pm >> 8;
-            int32_t s = ((b[i] >> 4) * k) >> 11;        /* (>> 4 first: 8 loud notes wrapped mulq15, a step in the wave) */
-            bl[i] = b[i] + s;
-            br[i] = b[i] - s;
+            pm = rp0 << 8;
+            dp = n ? ((rp1 - rp0) << 8) / (int32_t)n : 0;
+            for (i = 0; i < n; i++) {
+                pm += dp;
+                k = pm >> 8;
+                int32_t s = ((b[i] >> 4) * k) >> 11;    /* (>> 4 first: 8 loud notes wrapped mulq15, a step in the wave) */
+                bl[i] = b[i] + s;
+                br[i] = b[i] - s;
+            }
         }
         if (!tr_begin((uint32_t)(t - trk), g, gd, n))
             for (i = 0; i < TR_N; i++) {

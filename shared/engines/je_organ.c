@@ -417,6 +417,44 @@ typedef struct {
     const int16_t *tb;
 } organ_pt_t;
 
+/* the partials of L into acc: nc still ones from 0, the moving ones from nr */
+static void organ_sum(organ_pt_t *L, uint32_t nc, uint32_t nr, int32_t *acc, uint32_t n)
+{
+    organ_pt_t *A;
+    /* two partials at once (one read and one write of acc for both): their gains still, then moving over the block */
+    for (A = L; nc >= 2u; nc -= 2u, A += 2) {
+        uint32_t p0 = A[0].ph, p1 = A[1].ph, i0 = A[0].inc, i1 = A[1].inc;
+        int32_t g0 = A[0].g, g1 = A[1].g, *q = acc;
+        const int16_t *t0 = A[0].tb, *t1 = A[1].tb;
+        do {
+            int32_t a;
+            p0 += i0, a = (t0[p0 >> 22] * g0) >> 15;
+            p1 += i1, a += (t1[p1 >> 22] * g1) >> 15;
+            *q++ += a;
+        } while (q != acc + n);
+    }
+    if (nc)
+        L[--nr] = *A;                                   /* (one still left: with the moving) */
+    for (A = L + nr; A < L + DRW_NP; A += 2) {
+        uint32_t p0 = A[0].ph, p1 = A[1].ph, i0 = A[0].inc, i1 = A[1].inc;
+        int32_t g0 = A[0].g << 5, g1 = A[1].g << 5, d0 = A[0].dg, d1 = A[1].dg, *q = acc;       /* (CTL = 32) */
+        const int16_t *t0 = A[0].tb, *t1 = A[1].tb;
+        if (A == L + DRW_NP - 1) {                      /* the last alone */
+            do {
+                p0 += i0, g0 += d0;
+                *q++ += (t0[p0 >> 22] * (g0 >> 5)) >> 15;
+            } while (q != acc + n);
+            break;
+        }
+        do {
+            int32_t a;
+            p0 += i0, g0 += d0, a = (t0[p0 >> 22] * (g0 >> 5)) >> 15;
+            p1 += i1, g1 += d1, a += (t1[p1 >> 22] * (g1 >> 5)) >> 15;
+            *q++ += a;
+        } while (q != acc + n);
+    }
+}
+
 static void organ_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     organ_part_t *P = ORGAN_MEM(t);
@@ -471,38 +509,7 @@ static void organ_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
         A->g = g0, A->dg = g1 - g0;
     }
     V->join = V->join == 2u;
-    /* two partials at once (one read and one write of acc for both): their gains still, then moving over the block */
-    for (A = L; nc >= 2u; nc -= 2u, A += 2) {
-        uint32_t p0 = A[0].ph, p1 = A[1].ph, i0 = A[0].inc, i1 = A[1].inc;
-        int32_t g0 = A[0].g, g1 = A[1].g, *q = acc;
-        const int16_t *t0 = A[0].tb, *t1 = A[1].tb;
-        do {
-            int32_t a;
-            p0 += i0, a = (t0[p0 >> 22] * g0) >> 15;
-            p1 += i1, a += (t1[p1 >> 22] * g1) >> 15;
-            *q++ += a;
-        } while (q != acc + n);
-    }
-    if (nc)
-        L[--nr] = *A;                                   /* (one still left: with the moving) */
-    for (A = L + nr; A < L + DRW_NP; A += 2) {
-        uint32_t p0 = A[0].ph, p1 = A[1].ph, i0 = A[0].inc, i1 = A[1].inc;
-        int32_t g0 = A[0].g << 5, g1 = A[1].g << 5, d0 = A[0].dg, d1 = A[1].dg, *q = acc;       /* (CTL = 32) */
-        const int16_t *t0 = A[0].tb, *t1 = A[1].tb;
-        if (A == L + DRW_NP - 1) {                      /* the last alone */
-            do {
-                p0 += i0, g0 += d0;
-                *q++ += (t0[p0 >> 22] * (g0 >> 5)) >> 15;
-            } while (q != acc + n);
-            break;
-        }
-        do {
-            int32_t a;
-            p0 += i0, g0 += d0, a = (t0[p0 >> 22] * (g0 >> 5)) >> 15;
-            p1 += i1, g1 += d1, a += (t1[p1 >> 22] * (g1 >> 5)) >> 15;
-            *q++ += a;
-        } while (q != acc + n);
-    }
+    organ_sum(L, nc, nr, acc, n);
     V->perc = perc1;
     /* key click: high-passed noise, at the key contact and (half) at the release */
     if (V->gate && !v->gate) {

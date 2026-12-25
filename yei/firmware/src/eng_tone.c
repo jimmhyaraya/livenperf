@@ -32,6 +32,12 @@ static const preset_t TONE_PRESETS[] = {
     {"Church", {15, 0, 0, 0, 0, 0, 0, 0}, {12, 64, 127, 90}, 0, 0, FX(0, 0, 0, 90)},
     {"Init", {4, 0, 0, 0, 0, 40, 0, 1}, {0, 64, 127, 40}, 0, 0, FX(0, 0, 0, 0)},
 };
+static void tone_note_on(track_t *t, voice_t *v) { ORG_B3(t) ? b3_note_on(t, v) : organ_note_on(t, v); }
+static void tone_block(track_t *t) { ORG_B3(t) ? b3_block(t) : organ_block(t); }
+static void tone_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+{
+    ORG_B3(t) ? b3_render(t, v, out, n, m) : organ_render(t, v, out, n, m);
+}
 static const engine_t ENG_TONE = {
     .name = "TONE",
     .page_title = {"BARS", "TONE"},
@@ -47,10 +53,11 @@ static const engine_t ENG_TONE = {
     },
     .presets = TONE_PRESETS,
     .npresets = NELEM(TONE_PRESETS),
-    .note_on = organ_note_on,
-    .render = organ_render,
+    .note_on = tone_note_on,
+    .render = tone_render,
     .knob = {P_E0, P_E4, P_E6, P_E7},
-    .block = organ_block,
+    .block = tone_block,
+    .mem = sizeof(b3_part_t),
 };
 /* the rest of preset pi (engines.c yei_preset_x). 0.6.5: the original's laws (eng_wheel.c TONE_LAW); the LFO at the
  * vibrato scanner's speed (6.87 Hz: 7.0), for VIB ON and TREMOLO */
