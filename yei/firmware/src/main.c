@@ -178,6 +178,10 @@ static void fm1_fault(const fm1_crash_t *c)
 {
     char b[12];
     uint32_t t0;
+#if FELUCCA_CPU2
+    if (fm1_c1_on)                                    /* (as LIVEnPERF 2.8.3, after X0X) a crash beside the second core: */
+        fm1_cpu1_bar();                               /* one core until power-off (a misread on core 0 can't be caught) */
+#endif
     fm1_audio_stop();
     scr_wake_now();                                   /* (MENU > SCREEN OFF: the panel on first) */
     lcd_fill(0, 0, 240, 240, UI_CRASH_BG);            /* fixed, outside the palettes */
