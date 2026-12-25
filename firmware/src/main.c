@@ -231,6 +231,13 @@ UI_SMALL static void felucca_init(void)
 #if defined(LNP_PAD0) && LNP_PAD0 > 0
 __attribute__((used, section(".lnp_pad0"))) static const uint8_t lnp_pad0[LNP_PAD0] = {0};
 #endif
+/* (LNP_PIN=2) the same before the J-106's two renders, which that build puts first (app.ld as build.py writes it) */
+#if defined(LNP_PADA) && LNP_PADA > 0
+__attribute__((used, section(".lnp_pada"))) static const uint8_t lnp_pada[LNP_PADA] = {0};
+#endif
+#if defined(LNP_PADB) && LNP_PADB > 0
+__attribute__((used, section(".lnp_padb"))) static const uint8_t lnp_padb[LNP_PADB] = {0};
+#endif
 UI_SMALL static void fm1_main(void)
 {
     int32_t knob = 512 * 16;

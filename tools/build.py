@@ -201,10 +201,17 @@ def build_loader():
 
 # ---- app
 
-def build_app(pad=0):
+PIN_FRONT = "KEEP(*(.lnp_pada)) *(.text.dco_render) KEEP(*(.lnp_padb)) *(.text.dco_post) "
+
+
+def build_app(pad=0, fill=0, front=None):
     flags = [*CFLAGS, *BOARD_DEFS[BOARD], "-Ifirmware/hal", "-Ifirmware/src", "-Ibuild/gen"]
     if pad:                         # LIVEnPERF 2.7: main.c lnp_pad0 (pin_app)
         flags.append(f"-DLNP_PAD0={pad}")
+    if fill:                        # fx.c LNP_FILL1
+        flags.append(f"-DLNP_PAD1={fill}")
+    if front is not None:           # main.c lnp_pada, lnp_padb: the J-106's renders first, each at its place
+        flags += [f"-DLNP_PADA={front[0]}", f"-DLNP_PADB={front[1]}"]
     for flag in ("FELUCCA_FLASH", "FELUCCA_OTA", "FELUCCA_OTA_DRYRUN", "FELUCCA_CDC", "FELUCCA_UART",
                  "FELUCCA_ICONS", "FELUCCA_SLICE", "FELUCCA_CPU1", "FELUCCA_LOGO_TEXT", "LNP_TEST", "LNP_NO_BEAT",
                  "LNP_CUERPO"):   # (2.1 prototype: the -test packages of a hand-run build, release.yml)
@@ -227,10 +234,14 @@ def build_app(pad=0):
            ("cc", *flags, "-c", FW / "src" / "felucca.c", "-o", OUT / "felucca.o"))
     elf = OUT / "felucca.elf"
     ld = FW / "app.ld"
-    if APP_SLOT != 0x85FBC:          # another board's app slot (SMK-37 Pro): the same script, its XIP length
+    if APP_SLOT != 0x85FBC or front is not None:   # another board's app slot (SMK-37 Pro): the same script, its XIP length
         txt = ld.read_text()
         if txt.count("LENGTH = 0x85FBC") != 1:
             raise SystemExit("app.ld: the XIP LENGTH line was not found")
+        if front is not None:
+            if txt.count("KEEP(*(.lnp_pad0))") != 1:
+                raise SystemExit("app.ld: .lnp_pad0 was not found")
+            txt = txt.replace("KEEP(*(.lnp_pad0))", PIN_FRONT + "KEEP(*(.lnp_pad0))")
         ld = OUT / "app.ld"
         ld.write_text(txt.replace("LENGTH = 0x85FBC", f"LENGTH = {APP_SLOT:#X}".replace("0X", "0x")))
     tc("pi32v2/bin/ld", "-T", ld, OUT / "crt0.o", OUT / "fm1_vec.o", OUT / "fm1_isr.o",
@@ -273,12 +284,37 @@ def build_app(pad=0):
 PIN_WAY = 4096
 
 
+def pin_sym(syms, name):
+    """(address, size) of a function of the image, or None"""
+    m = re.search(r"^([0-9a-f]+) .*\s([0-9a-f]+) " + re.escape(name) + r"$", syms, re.M)
+    return (int(m.group(1), 16), int(m.group(2), 16)) if m else None
+
+
 def pin_pad(syms, ref):
     """the bytes to add before the code so that mix_block lies a whole number of ways from ref"""
-    m = re.search(r"^([0-9a-f]+) .*\smix_block$", syms, re.M)
-    if not m:
-        raise SystemExit("pin: mix_block is not in the image")
-    return (ref - int(m.group(1), 16)) % PIN_WAY
+    return pin_plan(syms, [("mix_block", ref)], [0])[0]
+
+
+def pin_plan(syms, refs, pads):
+    """refs: (function, measured address) in the image's order, each with its own bytes before it (pads): the bytes
+    each needs so that all lie whole ways from their addresses, counting what the ones before it move"""
+    out, shift = [], 0
+    for (name, ref), p in zip(refs, pads):
+        at = pin_sym(syms, name)
+        if not at:
+            raise SystemExit(f"pin: {name} is not in the image")
+        new = (p + ref - at[0] - shift) % PIN_WAY
+        shift += new - p
+        out.append(new)
+    return out
+
+
+def pin_fill(size, want, n, size0):
+    """how many of fx.c's filling instructions bring mix_part_run (size, with n of them; size0 with none) to want
+    bytes: one is taken for 2 bytes until a build says otherwise. 0: it is as long or longer, or it cannot"""
+    unit = (size - size0) // n if n and size > size0 else 2
+    need = want - size0
+    return need // unit if need > 0 and unit > 0 and need % unit == 0 and need // unit <= 16 else 0
 
 
 def pin_ref(key, path=None):
@@ -289,25 +325,40 @@ def pin_ref(key, path=None):
     return None
 
 
-def pin_app(built):
+def pin_app(built, j106=False):
     key = BOARD + ("-test" if os.environ.get("LNP_TEST") == "1" else "")
-    ref = pin_ref(key)
-    if ref is None:
+    names = (["dco_render", "dco_post"] if j106 else []) + ["mix_block"]
+    refs = [(n, pin_ref(key if n == "mix_block" else f"{key}:{n}")) for n in names]
+    want = pin_ref(f"{key}:mix_part_run_size")
+    if any(r is None for _, r in refs):
         print(f"pin: no measured place for {key} (tools/lnp_pin.txt): built as it is")
         return built
-    pad = 0
-    for _ in range(4):
-        more = pin_pad(built[1], ref)
-        if not more:
-            print(f"pin: mix_block a whole number of ways from {ref:#x}, {pad} bytes added")
-            return built
-        pad = (pad + more) % PIN_WAY
-        try:
-            built = build_app(pad)
-        except SystemExit:
-            print(f"pin: {pad} bytes do not fit: built without them")
-            return build_app()
-    raise SystemExit("pin: mix_block did not come to its place in four builds")
+    plain = built
+    pads, fill, size0 = [0] * len(refs), 0, (pin_sym(built[1], "mix_part_run") or (0, 0))[1]
+
+    def make():
+        return build_app(pads[-1], fill, (pads[0], pads[1]) if j106 else None)
+    try:
+        if j106:                    # the script that puts the J-106's renders first, before anything is counted
+            built = make()
+        for _ in range(7):
+            size = (pin_sym(built[1], "mix_part_run") or (0, 0))[1]
+            nf = pin_fill(size, want, fill, size0) if want and size != want else fill
+            new = pin_plan(built[1], refs, pads)
+            if nf != fill:          # (it grows before mix_block: its bytes off the last filling at once)
+                new[-1] = (new[-1] - (want - size)) % PIN_WAY
+            if new == pads and nf == fill:
+                for (n, r), p in zip(refs, pads):
+                    print(f"pin: {n} a whole number of ways from {r:#x}, {p} bytes before it")
+                print(f"pin: mix_part_run {size} bytes" + (f", the measured build's {want}" if want else "") +
+                      f", {fill} filling instructions")
+                return built
+            pads, fill = new, nf
+            built = make()
+    except SystemExit:
+        print(f"pin: {pads} bytes and {fill} instructions do not build or do not fit: built without them")
+        return plain
+    raise SystemExit("pin: the code did not come to its place in seven builds")
 
 
 def check(img, syms, dis, rt):
@@ -478,8 +529,8 @@ def main():
         print("build: the flash is full: building again with the boot logo as text (FELUCCA_LOGO_TEXT=1, 4.6 KB less)")
         os.environ["FELUCCA_LOGO_TEXT"] = "1"
         img, syms, dis, rt = build_app()
-    if os.environ.get("LNP_PIN") == "1":
-        img, syms, dis, rt = pin_app((img, syms, dis, rt))
+    if os.environ.get("LNP_PIN") in ("1", "2"):     # (2: the J-106's renders at their places too)
+        img, syms, dis, rt = pin_app((img, syms, dis, rt), os.environ.get("LNP_PIN") == "2")
     errors, notes = check(img, syms, dis, rt)
     hal_err = mmio_check()
     errors += hal_err
