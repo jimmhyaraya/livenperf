@@ -9,7 +9,35 @@
 const HS_QUERY = [0xF0, 0x00, 0x32, 0x45, 0x00, 0x00, 0x00, 0x40, 0x7F, 0xF7];
 const UPGRADE = [0xF0, 0x22, 0x24, 0x35, 0x7F, 0xF7];
 const MAXDATA = 512;
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// (LIVEnPERF, 2026-12-24) the waits, on a worker's clock: a browser holds back the timers of a tab that is not in view (once
+// a second, and once a minute after five minutes), so the 10 ms before each answer became 1000 and an install went 90
+// times slower, or stopped. A worker's are not held back. The same times; without workers (node, a page that forbids
+// them), the page's own timers
+let clock;                                                 // the worker, null: none
+const ticks = new Map();                                   // id -> what to do
+let tickId = 0;
+function startClock() {
+  clock = null;
+  if (typeof Worker === "undefined" || typeof Blob === "undefined" || typeof window === "undefined") return;
+  try {
+    const u = URL.createObjectURL(new Blob(["onmessage = (e) => { const [id, ms] = e.data; setTimeout(() => postMessage(id), ms); };"], { type: "text/javascript" }));
+    const w = new Worker(u);
+    w.onmessage = (e) => { const f = ticks.get(e.data); if (f) f(); };
+    w.onerror = () => { clock = null; };                   // (it did not start: the page's timers from now on)
+    clock = w;
+  } catch (_) { clock = null; }
+}
+// f after ms -> a function that calls it off. The page's own timer stays behind the worker's, later: a wait always ends
+export function after(ms, f) {
+  if (clock === undefined) startClock();
+  const id = ++tickId;
+  const off = () => { clearTimeout(tm); ticks.delete(id); };
+  const go = () => { off(); f(); };
+  const tm = setTimeout(go, clock ? ms + 1000 : ms);
+  if (clock) { ticks.set(id, go); clock.postMessage([id, ms]); }
+  return off;
+}
+export const sleep = (ms) => new Promise((r) => after(ms, r));
 const IS_OTA = (id) => /^ota-/i.test(id.model);
 // the update loader of SLOOP / Felucca packages ("ota-FM-1_9XX"). A device left in the update mode of another
 // firmware (the stock updater's loader) is never written: its loader may lay the image out differently.
@@ -98,8 +126,8 @@ class Link {
   async read(ms) {
     if (!this.q.length) {
       let tm;
-      await Promise.race([new Promise((r) => { this.waiter = r; }), new Promise((r) => { tm = setTimeout(r, ms); })]);
-      clearTimeout(tm);
+      await Promise.race([new Promise((r) => { this.waiter = r; }), new Promise((r) => { tm = after(ms, r); })]);
+      tm();
       this.waiter = null;
     }
     return this.q.shift() || null;
