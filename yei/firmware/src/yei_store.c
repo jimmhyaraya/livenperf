@@ -1383,7 +1383,25 @@ int yei_store_apply(uint16_t preset)
  * version of it when there is one, as a complete tone in the engine's memory (je_cz1.c cz_mix_t). The notes to come take
  * it; what sounds keeps the one it has */
 #if FELUCCA_JUNO && defined(YEI_GSIZE)
-static void ymx_fill(track_t *t, uint32_t n)
+/* a place no voice sounds from, the other one than the coming notes' first: 0 1. Both sounding (notes held through two
+ * turns): the older one's voices fade, and 2, not yet (called locked) */
+static uint32_t ymx_free(track_t *t)
+{
+    cz_part_t *z = CZ_MEM(t);
+    uint32_t i, o = z->cur == 1u, used = 0;                 /* (o: the other place) */
+    for (i = 0; i < NVOICE; i++)
+        if (t->v[i].active && z->v[i].mx)
+            used |= 1u << ((z->v[i].mx - 1u) & 1u);
+    if (!(used >> o & 1u))
+        return o;
+    if (!(used >> (o ^ 1u) & 1u))
+        return o ^ 1u;
+    for (i = 0; i < NVOICE; i++)
+        if (t->v[i].active && t->v[i].stage != 4u && z->v[i].mx == o + 1u)
+            voice_kill(&t->v[i]);
+    return 2;
+}
+static int ymx_fill(track_t *t, uint32_t n)             /* 0: no place yet */
 {
     cz_mix_t m;
     cz_part_t *z = CZ_MEM(t);
@@ -1392,6 +1410,11 @@ static void ymx_fill(track_t *t, uint32_t n)
     const preset_t *f = &ENG_PHASE.presets[(n - 1u) % ENG_PHASE.npresets];
     uint32_t i, k;
     int32_t a, b, tr;
+    k = fm1__lock();
+    i = ymx_free(t);
+    fm1__unlock(k);
+    if (i > 1u)
+        return 0;
     for (i = 0; i < P_COUNT; i++)
         m.p[i] = TP[i].def;
     if (ys_get_rec((uint16_t)(YEI_GZ * YEI_GSIZE + n - 1u), &r) && r.engine == ENGI_PHASE) {
@@ -1416,12 +1439,13 @@ static void ymx_fill(track_t *t, uint32_t n)
     m.oct = (int16_t)tr;
     m.ref = (int16_t)n;
     k = fm1__lock();
-    if (t->engine == ENGI_PHASE && eng_mem_owner[(uint32_t)(t - trk) % NPART] == ENGI_PHASE + 1u) {
-        i = z->cur == 1u;                                   /* (the other place) */
-        z->mix[i] = m;
+    i = 2;
+    if (t->engine == ENGI_PHASE && eng_mem_owner[(uint32_t)(t - trk) % NPART] == ENGI_PHASE + 1u && (i = ymx_free(t)) < 2u) {
+        z->mix[i] = m;                                      /* (looked at again: a note may have come meanwhile) */
         z->cur = (uint8_t)(i + 1u);
     }
     fm1__unlock(k);
+    return i < 2u;
 }
 void yei_mix_poll(void)
 {
@@ -1436,8 +1460,9 @@ void yei_mix_poll(void)
               (uint32_t)yei_store_gen << 24;
         if (CZ_MEM(t)->cur && was[i] == key)
             continue;
+        if (!ymx_fill(t, (uint32_t)clamp(t->p[CF_MIX], 1, YEI_GSIZE)))
+            continue;                                       /* (the next pass) */
         was[i] = key;
-        ymx_fill(t, (uint32_t)clamp(t->p[CF_MIX], 1, YEI_GSIZE));
         if (CZ_MEM(t)->cur)
             CZ_MEM(t)->mix[CZ_MEM(t)->cur - 1u].ref = t->p[CF_MIX];
     }
