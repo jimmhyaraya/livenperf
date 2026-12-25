@@ -918,5 +918,6 @@ same function, apply it by hand, add a test that fails without it, and add a lin
   the LED lines in two writes, a port each; one bit shifted where one is enough; the keys and the knobs worked inside
   the dim LEDs' pulse. tests/lnp_scan_test.c: a model of the panel. hal/smk_input.h (LIVEnPERF's own, marked): the keys,
   buttons and knobs looked at only when a row changed or one is counting; the LEDs' words made when one changed.
-- seq.c midi_cc (marked): CC 1, the mod wheel, to lnp_modw; voice.c track_render (marked): that much vibrato at least,
+- seq.c midi_cc (marked): CC 1, the mod wheel, to lnp_modw; its two calls of events_block tell lnp_on_wheel first (a
+  wheel left up on the track chosen before); voice.c track_render (marked): that much vibrato at least,
   AFTERTOUCH's own (SLOOP takes no CC 1).

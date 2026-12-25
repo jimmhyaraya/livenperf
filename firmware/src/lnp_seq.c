@@ -610,8 +610,12 @@ static int lnp_ctlh_any(uint32_t st, uint32_t d1, uint32_t d2)
 {
     uint32_t i;
     if (lnp_pch == LNP_CH_CH + 1u || lnp_cch == LNP_CH_CH + 1u || lnp_mch == LNP_CH_CH + 1u || lnp_rlrn == 1u || LNP_SEQ_UI ||
-        LNP_DR_IN(0x90u, LNP_CH_CH) || (!song.g[G_ROUTE] && midi_track(LNP_CH_CH)))
-        return 0;
+        LNP_DR_IN(0x90u, LNP_CH_CH) || (!song.g[G_ROUTE] && midi_track(LNP_CH_CH))) {
+        if (d1 < 36u || d1 >= 52u || (st != 0x80u && (st != 0x90u || d2)) || !((lnp_ctlh_pd >> (d1 - 36u)) & 1u))
+            return 0;
+        lnp_ctlh_pad(d1 - 36u, 0);                       /* (QA PT-2: pressed before the channel was given: let go) */
+        return 1;
+    }
     if (st == 0xB0u) {
         if (d1 == 120u || d1 == 123u) {                  /* (a panic: its pads let go) */
             for (i = 0; i < 16u; i++)
@@ -960,6 +964,18 @@ static int lnp_on_at_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
     return 1;
 }
 #endif
+/* (QA PT-1) CC 1 on channel ch, now track t's: another track that wheel moved before (the one chosen then) has it down,
+ * or its vibrato would stay with no wheel to end it; the bend's way (ch_bend) */
+static void lnp_on_wheel(uint32_t ch, const track_t *t, uint32_t cc)
+{
+    static uint8_t last[16];
+    uint32_t k = trk_index(t) % NTRK, b = last[ch & 15u];
+    if (cc != 1u)
+        return;
+    if (b && b - 1u != k)
+        lnp_modw[(b - 1u) % NTRK] = 0;
+    last[ch & 15u] = (uint8_t)(k + 1u);
+}
 /* (2.4) CC 121 RESET ALL CONTROLLERS on a channel the unit plays, as MIDI 1.0 asks: the track it plays (the one its
  * notes and wheels go to) back to no bend, the sustain let go, no pressure; seq.c midi_cc then EXPRESSION full. Its
  * notes keep sounding; the sustain let go ends the ones it held only */
@@ -983,5 +999,6 @@ static void lnp_midi_rac(uint32_t ch)
     if (!is_drum(t))
         LNP_AT_SET(trk_index(t) % NTRK, 0u);
 #endif
+    lnp_on_wheel(ch, t, 1u);
     lnp_modw[trk_index(t) % NTRK] = 0;                   /* (CC 1: the wheel down) */
 }

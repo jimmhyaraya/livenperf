@@ -127,6 +127,28 @@ int main(void)
     }
     m3(0xB0u, 1u, 90u), m3(0xB0u, 121u, 0u), frames(1);
     CHECK(!lnp_modw[trk_index(TSEL) % NTRK], "RESET ALL CONTROLLERS: the wheel down");
+    {   /* QA PT-1: the wheel up, another track chosen, the wheel down: no track left with it; CC 121 the same */
+        uint32_t s0 = song.sel, s1 = s0 ? 0u : 1u, r;
+        for (r = 0; r < 2u; r++) {
+            song.sel = (uint8_t)s0;
+            m3(0xB0u, 1u, 90u), frames(1);
+            CHECK(lnp_modw[s0] == 90u, "PT-1: up on track %u", s0 + 1u);
+            song.sel = (uint8_t)s1;
+            if (r)
+                m3(0xB0u, 121u, 0u);
+            else
+                m3(0xB0u, 1u, 0u);
+            frames(1);
+            CHECK(!lnp_modw[s0] && !lnp_modw[s1], "PT-1 (%u): down on both (%u %u)", r, lnp_modw[s0], lnp_modw[s1]);
+        }
+        song.sel = (uint8_t)s0;
+        /* PT-2: a pad held, channel 16 given to PLAY: its release still heard, a note of PLAY's not taken */
+        CHECK(lnp_ctlh_msg(0x90u, 15u, 38u, 100u) && lnp_ctlh_pd == 4u, "PT-2: a pad held");
+        r = lnp_pch, lnp_pch = 16u;
+        CHECK(!lnp_ctlh_msg(0x90u, 15u, 40u, 100u) && !lnp_ctlh_msg(0x80u, 15u, 40u, 0u), "PT-2: PLAY's note");
+        CHECK(lnp_ctlh_msg(0x80u, 15u, 38u, 0u) && !lnp_ctlh_pd, "PT-2: let go (%x)", lnp_ctlh_pd);
+        lnp_pch = (uint8_t)r;
+    }
     printf("lnp_anyctl: %s\n", fails ? "FAILED" : LNP_FADERS ? "ok (pads, faders)" : "ok (the FM-1's)");
     return fails != 0;
 }

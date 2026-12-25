@@ -3642,6 +3642,7 @@ static void events_block(uint32_t n)
                 }
                 if (d1 == 64u)
                     midi_pedal(ch, TSEL, d2);
+                lnp_on_wheel(ch, TSEL, d1);           /* (LIVEnPERF: CC 1 follows the chosen track) */
                 midi_cc(TSEL, d1, d2);
                 continue;
             }
@@ -3674,6 +3675,7 @@ static void events_block(uint32_t n)
                 if (!song.g[G_ROUTE] && (t = midi_track(ch)) != 0) {
                     if (d1 == 64u)
                         midi_pedal(ch, t, d2);
+                    lnp_on_wheel(ch, t, d1);
                     midi_cc(t, d1, d2);
                 }
                 else if (!song.g[G_ROUTE])
