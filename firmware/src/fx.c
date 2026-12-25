@@ -1308,6 +1308,7 @@ static void vs_run(uint32_t n)                          /* the kept voices into 
 /* the part whose voices are shared this block and how many this core keeps: the first part of this core (c1: core 1's
  * units), of an engine with vs_render, with nothing fading (an engine or a preset going out renders with its old values: mix_part), a whole
  * block. 0: none */
+static int pend_any(void);
 static track_t *vs_pick(uint32_t c1, uint32_t n)
 {
     uint32_t k, i, nv = 0, give;
@@ -1319,7 +1320,7 @@ static track_t *vs_pick(uint32_t c1, uint32_t n)
     if (k >= NPART)
         return 0;
     t = &trk[k];
-    if (!ENGINES[t->engine]->vs_render || XF_OLD(t) || t->xf_on || t->pold)
+    if (!ENGINES[t->engine]->vs_render || XF_OLD(t) || t->xf_on || t->pold || pend_any())   /* (QA DN-01) */
         return 0;
     for (i = 0; i < NVOICE; i++)
         nv += t->v[i].active != 0;
@@ -1372,11 +1373,27 @@ static void cpu1_units_job(uint32_t arg)                /* core 1's job: the uni
         cpu1_job_max = t0;
 }
 
+static int pend_any(void)                               /* (LIVEnPERF, QA DN-01: below) */
+{
+    uint32_t k, i;
+    for (k = 0; k < NPART; k++)
+        for (i = 0; i < NVOICE; i++)
+            if ((trk[k].v[i].pend & VP_ON) && !trk[k].v[i].active)
+                return 1;
+    return 0;
+}
 /* the units core 1 renders this block: the last part and the drums (cpu1_units when set: the menu, the tests),
  * less the parts that must stay here (above) */
 static uint32_t units_split(void)
 {
     uint32_t mask = cpu1_units < 0 ? (1u << (NPART - 1u)) | U_DRUMS : (uint32_t)cpu1_units & U_ALL, k, nform = 0;
+    if (!mask)
+        return 0;
+    /* LIVEnPERF (QA DN-01): a note waiting for its part's fade (voice.c track_render, VP_ON) starts inside the render and
+     * may take a voice of ANOTHER part (voice_room) while the other core renders it. On the block one starts, every part
+     * here and no voice lent (vs_pick) (a block of one core's work, once a note of a sample that cut another) */
+    if (pend_any())
+        mask &= U_DRUMS;
     if (!mask)
         return 0;
     for (k = 0; k < NPART; k++)
