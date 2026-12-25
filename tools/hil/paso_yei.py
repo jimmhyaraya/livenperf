@@ -93,7 +93,7 @@ def foto(t):
 
 def poner(t):
     f = forma(t)
-    if " 0." not in f["version"]:
+    if " v0." not in f["version"].replace(" 0.", " v0."):
         raise SystemExit(f"not the Yei Edition: {f}")
     for s, num, k in CASOS:
         # the engine of the synth: the one whose sound its preset takes
