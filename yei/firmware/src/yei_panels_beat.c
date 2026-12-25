@@ -78,13 +78,13 @@ static void ybeat_seq(int which, int held)
 }
 
 /* (UX) the knob pages in the order of the original panel, eight round knobs: sections and names */
-static const yei_psec_t YBEAT_KS_0[] = {{"KIT", 0, 3}, {"SOUND", 4, 7}, {0}};
+static const yei_psec_t YBEAT_KS_0[] = {{"KIT", 0, 3}, {"SOUND", 4, 6}, {0}};
 static const yei_psec_t YBEAT_KS_1[] = {{"LEVEL", 0, 7}, {0}};
-static const yei_psec_t YBEAT_KS_FX[] = {{"TEMPO", 0, 0}, {"SOUND", 1, 1}, {"REVERB", 2, 3}, {"DELAY", 4, 6}, {"OUTPUT", 7, 7}, {0}};
+static const yei_psec_t YBEAT_KS_FX[] = {{"SOUND", 0, 0}, {"REVERB", 1, 2}, {"ECHO", 3, 6}, {"OUTPUT", 7, 7}, {0}};
 static const char *const YBEAT_DIAL[YEI_NPG][8] = {
     {"KIT", "TUNE", "TONE", "DECAY", "SNAP", "ACCENT", "KICK", 0},
     {"KICK", "SNARE", "CLAP", "HAT CL", "HAT OP", "TOM", "RIM", "BELL"},
-    {"BPM", "DRIVE", "TIME", "LEVEL", "TYPE", "TIME", "LEVEL", "LEVEL"}};
+    {"DRIVE", "TIME", "LEVEL", "HEADS", "TIME", "REPEAT", "LEVEL", "LEVEL"}};
 const yei_panel_t YEI_PBEAT = {
     .tint = {{0xD22DB9, 0xFF2E5C}, {0xD22DB9, 0xFF2D8C, 0xFF2E5C}, {0xD22DB9, 0xF02D9B, 0xFF2D7B, 0xFF2E5C}},   /* (0.7, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
     .engi = ENGI_DRUM,
@@ -97,7 +97,7 @@ const yei_panel_t YEI_PBEAT = {
         {"KIT", YR_COL0, {{"KIT", "KIT", P_E0, 1, 0}, {"TUN", "TUNE", P_E1, 0, 0},
             {"TON", "TONE", P_E2, 0, 0}, {"DEC", "DECAY", P_E3, 0, 0},
             {"SNP", "SNAP", P_E4, 0, 0}, {"ACC", "ACCENT", P_E5, 0, 0},
-            {"KCK", "KICK", P_E6, 1, 0}, {"", 0, YEI_K_NONE, 0, 0}}},
+            {"KCK", "KICK", P_E6, 1, 0}, {"", 0, YEI_K_NONE, 0, 0}}},   /* (DRIVE: the FX page's K1) */
         {"MIX", YR_COL1, {{"BD", "KICK LEVEL", P_LN0, 0, 0}, {"SD", "SNARE LEVEL", P_LN1, 0, 0},
             {"CP", "CLAP LEVEL", P_LN2, 0, 0}, {"CH", "HAT CL LEVEL", P_LN3, 0, 0},
             {"OH", "HAT OP LEVEL", P_LN4, 0, 0}, {"TM", "TOM LEVEL", P_LN5, 0, 0},

@@ -283,14 +283,14 @@ static void ychorus(void)
         || printf("yei:   %s\n", ui.msg);
     smk_fbank = 1;
     jr_fbank_say();
-    ok = !strcmp(ui.msg, "FX: VOL REV DLY DRV");
+    ok = !strcmp(ui.msg, "FX: VOL REV ECHO DRV");
     yload(0);
     jr_fbank_say();
-    ok &= !strcmp(ui.msg, "FX: VOL REV DLY CHO");
+    ok &= !strcmp(ui.msg, "FX: VOL REV ECHO CHO");
     smk_fbank = 0;
     jr_fbank_say();
     ok &= !strcmp(ui.msg, "FADER BANK ENV  A D S R");
-    ycheck(ok, "0.6 FADER BANK says what the four faders are: FX: VOL REV DLY CHO (J-BEAT: DRV)");
+    ycheck(ok, "0.6 FADER BANK says what the four faders are: FX: VOL REV ECHO CHO (J-BEAT: DRV)");
     jr_fx_reset();                                      /* QA YEI-F-01: a new bank, the fader at the bottom, CHORUS OFF */
     yload(YEI_GE * 64u);
     t->p[P_CHOR] = 0;
@@ -674,7 +674,7 @@ int main(void)
     for (g=0;g<11;g++) {
         const yei_panel_t *pn; uint32_t own, on=0, rise=0, was=0, other=0, t0;
         yload(YG11[g]*64u); ydraw(); pn=jr_pn();
-        jr_pads=0; jr_pk=0; jr_page=(uint8_t)jr_fxp(); ydraw();
+        jr_pads=0; jr_pk=0; jr_page=(uint8_t)jr_fxp(); jr_arpg=1; ydraw();   /* (the tempo: the ARP page's K1) */
         for (k=0;k<8;k++) if (jr_knob(k) && jr_knob(k)->param==YEI_K_BPM) break;
         if (k==8) { bad++; printf("%u: no BPM knob\n",g); continue; }
         song.g[G_BPM]=120; jr_pad_leds(); own=padled_rgb[15];

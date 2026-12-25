@@ -40,7 +40,7 @@ static res_t scene(uint32_t seed, int mode)
         t->p[P_REV] = t->p[P_DLY] = 0;
     if (mode == 2)
         t->p[P_REV] = 90, t->p[P_DLY] = 70;
-    song.g[G_JDTYPE] = (int16_t)rnd(4);
+    song.g[G_JDTYPE] = (int16_t)rnd(8);
     song.g[G_JDTIME] = (int16_t)rnd(128);
     for (b = 0; b < nb; b++) {
         int quiet = mode == 2 && b > 3000u && b < nb - 3000u;
@@ -57,7 +57,7 @@ static res_t scene(uint32_t seed, int mode)
             switch (rnd(8)) {
             case 0: case 1: t->p[P_REV] = (int16_t)(rnd(2) ? rnd(128) : 0); break;
             case 2: case 3: t->p[P_DLY] = (int16_t)(rnd(2) ? rnd(128) : 0); break;
-            case 4: song.g[G_JDTYPE] = (int16_t)rnd(4); break;
+            case 4: song.g[G_JDTYPE] = (int16_t)rnd(8); break;
             case 5: song.g[G_JDTIME] = (int16_t)rnd(128); break;
             case 6: song.g[G_RSIZE] = (int16_t)rnd(128); break;
             default: song.g[G_RDAMP] = (int16_t)rnd(128); break;
@@ -153,7 +153,7 @@ int main(void)
         double d[3];
         uint32_t fail = 0;
         for (s = 0; s < 3u; s++)
-            d[s] = tail(m, T[s]), fail |= d[s] < 0 || d[s] > 20;
+            d[s] = tail(m, T[s]), fail |= d[s] < 0 || d[s] > (YEI_TAPE ? 24 : 20);   /* (the tape: 1.4 s an echo, INTENSITY 60) */
         printf("yei rest: the delay's tail, type %d: at rest %.1f, %.1f, %.1f s after the keys %s\n", m, d[0], d[1], d[2], fail ? "FAIL" : "ok");
         bad += fail;
     }

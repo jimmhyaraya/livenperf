@@ -210,16 +210,17 @@ static int jr_track(void) { return jr_pn() != 0; }
 static uint32_t jr_npage(const yei_panel_t *pn);
 static const yei_panel_t *jr_pn(void);
 /* (0.7.6, UX) ARP held: the arpeggiator's eight knobs as a page of round knobs in the synth's panel and colour (it was
- * Felucca's ARP and ARP 2 pages): MODE RATE OCT GATE, SWING PROB, HOLD ORDER, the values in the arpeggio's own words.
+ * Felucca's ARP and ARP 2 pages): BPM (from the FX page, JJ), MODE RATE OCT, GATE SWING PROB, ORDER, the values in the
+ * arpeggio's own words. HOLD is the NOTE REPEAT button's alone (jr_hold_btn).
  * Not a preset's: kept across presets, as the ARP button's on / off. KNOB BANK, FX, PATCH or ARP held again: the page
  * as before; a pad shows PADS and a knob turned the arpeggio's again */
 static uint8_t jr_arpg;
-static yei_page_t jr_arp_pg = {"ARP", 0, {{"MOD", "MODE", P_AMODE, 1, 0}, {"RTE", "RATE", P_ARATE, 1, 0},
-                                          {"OCT", "OCTAVES", P_AOCT, 1, 0}, {"GAT", "GATE", P_AGATE, 1, 0},
-                                          {"SWG", "SWING", P_ASWING, 1, 0}, {"PRB", "PROBABILITY", P_APROB, 1, 0},
-                                          {"HLD", "HOLD", P_AHOLD, 1, 0}, {"ORD", "ORDER", P_AORDER, 1, 0}}};
-static const yei_psec_t JR_ARP_KS[] = {{"ARP", 0, 3}, {"FEEL", 4, 5}, {"KEYS", 6, 7}, {0, 0, 0}};
-static const char *const JR_ARP_KD[8] = {"MODE", "RATE", "OCT", "GATE", "SWING", "PROB", "HOLD", "ORDER"};
+static yei_page_t jr_arp_pg = {"ARP", 0, {{"BPM", "TEMPO", YEI_K_BPM, 0, 0}, {"MOD", "MODE", P_AMODE, 1, 0},
+                                          {"RTE", "RATE", P_ARATE, 1, 0}, {"OCT", "OCTAVES", P_AOCT, 1, 0},
+                                          {"GAT", "GATE", P_AGATE, 1, 0}, {"SWG", "SWING", P_ASWING, 1, 0},
+                                          {"PRB", "PROBABILITY", P_APROB, 1, 0}, {"ORD", "ORDER", P_AORDER, 1, 0}}};
+static const yei_psec_t JR_ARP_KS[] = {{"TEMPO", 0, 0}, {"ARP", 1, 3}, {"FEEL", 4, 6}, {"KEYS", 7, 7}, {0, 0, 0}};
+static const char *const JR_ARP_KD[8] = {"BPM", "MODE", "RATE", "OCT", "GATE", "SWING", "PROB", "ORDER"};
 static const yei_page_t *jr_pgp(const yei_panel_t *pn)  /* the page of knobs shown */
 {
     if (!jr_arpg)
@@ -643,7 +644,7 @@ static void jr_turn(uint32_t j, int32_t s)
         ml_knob(t, k->param);                           /* (MIDI LEARN: the knob's parameter picked) */
     else if (YEI_IS_OWN(k->param) && jr_pn() && jr_pn()->kparam)
         ml_knob(t, jr_pn()->kparam(k->param));          /* (QA Y70-08: a panel's own knob, by the parameter it says) */
-    if (jr_arpg) {                                      /* (0.7.6) the arpeggio's: not the preset's (no EDITED), at once */
+    if (jr_arpg && k->param < P_COUNT) {                /* (0.7.6) the arpeggio's: not the preset's (no EDITED), at once */
         const param_desc_t *d = track_desc(t, k->param);
         int32_t r = d->max - d->min;
         yei_put_moment(t, k->param, clamp(t->p[k->param] + (r >= 48 ? jr_kaccel(j, s, r) : s > 0 ? 1 : -1), d->min, d->max));
@@ -670,6 +671,7 @@ static void jr_turn(uint32_t j, int32_t s)
     case YEI_K_REVTIME: jr_gstep(G_RSIZE, s, j); return;
     case YEI_K_DLYTYPE: jr_gstep(G_JDTYPE, s > 0 ? 1 : -1, j); return;
     case YEI_K_DLYTIME: jr_gstep(G_JDTIME, s, j); return;
+    case YEI_K_DLYREP: jr_gstep(G_JDINT, s, j); return;
     case YEI_K_BPM:                                     /* BPM: the tempo; an external clock leads, said so */
         if (song.g[G_CLOCK])
             ui_message("CLOCK IS EXT");
@@ -755,8 +757,9 @@ static int32_t jr_kshow(uint32_t j, char *n, char *v)
     case YEI_K_REVTYPE:
         str_cpy(v, JR_RTN[jr_rtype()], 24);
         return JR_NRT > 1 ? jr_rtype() * 100 / (JR_NRT > 1 ? JR_NRT - 1 : 1) : 0;
-    case YEI_K_DLYTYPE: case YEI_K_DLYTIME: case YEI_K_REVTIME: case YEI_K_TUNE:
-        id = k->param == YEI_K_REVTIME ? G_RSIZE : k->param == YEI_K_DLYTYPE ? G_JDTYPE : k->param == YEI_K_DLYTIME ? G_JDTIME : G_TUNE;
+    case YEI_K_DLYTYPE: case YEI_K_DLYTIME: case YEI_K_DLYREP: case YEI_K_REVTIME: case YEI_K_TUNE:
+        id = k->param == YEI_K_REVTIME ? G_RSIZE : k->param == YEI_K_DLYTYPE ? G_JDTYPE : k->param == YEI_K_DLYTIME ? G_JDTIME :
+             k->param == YEI_K_DLYREP ? G_JDINT : G_TUNE;
         d = &GP[id];
         x = clamp(song.g[id], d->min, d->max);
         if (d->fmt == F_ENUM && d->names) {
@@ -1614,7 +1617,7 @@ static int jr_drums(void) { return eng_idx(TSEL->eng_req) == ENGI_DRUM; }   /* (
 static void jr_fbank_say(void)                  /* FADER BANK (ui_input.c): what the four faders set now */
 {
     if (smk_fbank)
-        ui_say("FX: VOL REV DLY ", jr_drums() ? "DRV" : "CHO");
+        ui_say("FX: VOL REV ECHO ", jr_drums() ? "DRV" : "CHO");
     else if (jr_pn() && jr_pn()->fbank)
         ui_say("FADER BANK ", jr_pn()->fbank);
     else
@@ -1622,7 +1625,7 @@ static void jr_fbank_say(void)                  /* FADER BANK (ui_input.c): what
 }
 static void jr_ffx(uint32_t i, uint32_t v)
 {
-    static const char *const N[4] = {"VOLUME ", "REV LEVEL ", "DLY LEVEL ", "CHORUS "};
+    static const char *const N[4] = {"VOLUME ", "REV LEVEL ", "ECHO LEVEL ", "CHORUS "};
     static const uint8_t ID[4] = {YEI_K_VOLUME, P_REV, P_DLY, P_CHOR};
     track_t *t = TSEL;
     const yei_knob_t *kn;
@@ -2567,7 +2570,8 @@ static void jr_draw_bank(const yei_panel_t *pn)
 static int jr_kglobal(const yei_knob_t *k)
 {
     return k && (k->param == YEI_K_VOLUME || k->param == YEI_K_BPM || k->param == YEI_K_REVTYPE || k->param == YEI_K_DLYTYPE ||
-                 k->param == YEI_K_DLYTIME || k->param == YEI_K_REVTIME || k->param == YEI_K_TUNE || k->param == YEI_K_BEND);
+                 k->param == YEI_K_DLYTIME || k->param == YEI_K_DLYREP || k->param == YEI_K_REVTIME ||
+                 k->param == YEI_K_TUNE || k->param == YEI_K_BEND);
 }
 /* .. its label's colour: teal (a G after the long name when it is the one shown); the preset's own: gray / white hot */
 #define JR_GLOBAL_COL JR_TEAL

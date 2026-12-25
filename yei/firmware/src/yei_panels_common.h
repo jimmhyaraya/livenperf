@@ -9,9 +9,10 @@
  * yei_knob_t.param holds a track parameter (P_*, all below 0xF0); these codes stand for the controls that are not one:
  *   YEI_K_VOLUME  the overall volume (jr106.c smk_master, 0..1023), J-106's FX K1
  *   YEI_K_RTYPE   REV TYPE: ROOM HALL SPRING (G_RTYPE with its size and damping, jr106.c JR_RTG / JR_RSZ / JR_RDP)
- *   YEI_K_DTYPE   DLY TYPE (G_JDTYPE)          YEI_K_DTIME  DLY TIME (G_JDTIME)
+ *   YEI_K_DTYPE   ECHO HEADS (G_JDTYPE)        YEI_K_DTIME  ECHO TIME (G_JDTIME)
  *   YEI_K_TUNE    TUNE (G_TUNE, global, in cents, signed: as J-106's DCO K7)
  *   YEI_K_RTIME   REV TIME: the reverb's length (G_RSIZE; REV TYPE loads its own)
+ *   YEI_K_DREP    ECHO REPEAT: the tape echo's INTENSITY (G_JDINT)
  *   YEI_K_NONE    an empty knob
  * show: 0 = 0.0 .. 10.0 over the parameter's range (LFO depths P_LD_*: from 0, as jr106.c jr_step), 1 = the value as the
  * parameter formats it (param_format: enum names, or a number with its unit: OSC B TUNE "7st"), 2 = signed (P_ED_FLT:
@@ -25,6 +26,7 @@
 #define YEI_K_DTIME 0xF3u
 #define YEI_K_TUNE 0xF4u
 #define YEI_K_RTIME 0xF9u
+#define YEI_K_DREP 0xFAu
 #define YEI_K_NONE 0xFFu
 
 #define YEI_C_FX 0x4D1Fu          /* #4aa3ff: the FX page */
@@ -33,19 +35,16 @@
  * synth, and on no other page */
 #define YEI_FX_PAGE YEI_FX_PAGE_C(YEI_C_FX)
 /* .. in the synth's own colour (Yei 0.1.1: each synth one hue, its FX page a darker shade of it) */
-#define YEI_FX_PAGE_C(col) YEI_FX_PAGE_K1(col, "BPM", "TEMPO", YEI_K_BPM, 0)
-/* .. with INSERT first, for a panel with no knob free for it on its other pages (LEVEL's place up to 0.5; VOLUME, the
- * overall one, stays on the FX faders); the panels with VOLUME first have INSERT where their LEVEL was */
-#define YEI_FX_PAGE_INS(col) YEI_FX_PAGE_K1(col, "BPM", "TEMPO", YEI_K_BPM, 0)
-#define YEI_FX_PAGE_K1(col, lab, name, id, show) YEI_FX_PAGE_K12(col, lab, name, id, show, "VIN", "VINTAGE", P_VINT)
-/* .. K2 is VINTAGE (Jim; REV TYPE's place, that has one type left): the sound's, on the ten synths with voices. J-BEAT
- * has none: its K2 is empty */
-#define YEI_FX_PAGE_DRUM(col) YEI_FX_PAGE_K12(col, "BPM", "TEMPO", YEI_K_BPM, 0, "DRV", "DRIVE", P_E7)
-#define YEI_FX_PAGE_K12(col, lab, name, id, show, lab2, name2, id2)                                    \
-    {"FX", col, {{lab, name, id, show, 0}, {lab2, name2, id2, 0, 0},                                 \
-                      {"RTM", "REV TIME", YEI_K_RTIME, 0, 0}, {"REV", "REV LEVEL", P_REV, 0, 0},     \
-                      {"DTY", "DLY TYPE", YEI_K_DTYPE, 1, 0}, {"DTM", "DLY TIME", YEI_K_DTIME, 0, 0}, \
-                      {"DLY", "DLY LEVEL", P_DLY, 0, 0}, {"LVL", "LEVEL", P_LEVEL, 0, 0}}}
+#define YEI_FX_PAGE_C(col) YEI_FX_PAGE_K1(col, "VIN", "VINTAGE", P_VINT)
+#define YEI_FX_PAGE_INS(col) YEI_FX_PAGE_C(col)
+/* K1 is VINTAGE (Jim), the sound's, on the ten synths with voices; on J-BEAT, that has none, its DRIVE. (JJ, 25-Dec) the
+ * tape echo's four knobs together, HEADS TIME REPEAT LEVEL; the tempo is the ARP page's K1 (jr106.c jr_arp_pg) */
+#define YEI_FX_PAGE_DRUM(col) YEI_FX_PAGE_K1(col, "DRV", "DRIVE", P_E7)
+#define YEI_FX_PAGE_K1(col, lab, name, id)                                                            \
+    {"FX", col, {{lab, name, id, 0, 0}, {"RTM", "REV TIME", YEI_K_RTIME, 0, 0},                      \
+                      {"REV", "REV LEVEL", P_REV, 0, 0}, {"HDS", "ECHO HEADS", YEI_K_DTYPE, 1, 0},   \
+                      {"ETM", "ECHO TIME", YEI_K_DTIME, 0, 0}, {"REP", "ECHO REPEAT", YEI_K_DREP, 0, 0}, \
+                      {"ECH", "ECHO LEVEL", P_DLY, 0, 0}, {"LVL", "LEVEL", P_LEVEL, 0, 0}}}
 
 /* the framework's (the panel framework that replaces jr106.c): a track parameter set as a knob or a pad sets it (jr106.c
  * jr_put: the value, motion_capture, the patch marked changed, the screen redrawn) */
