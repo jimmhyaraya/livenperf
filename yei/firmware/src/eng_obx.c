@@ -34,7 +34,7 @@
 #define OBX_HW P_FM4_DEC
 #define OBX_MEM(t) ENG_MEM((t) >= &trk[0] && (t) < &trk[NPART] ? (t) - trk : 0)
 static int32_t *obx_side(const track_t *t);          /* voice.c: SPREAD's left buffer for the places, 0: not this sound */
-#if FELUCCA_CPU2                                        /* (two cores: the left buffer of the core that renders the voice) */
+#if YEI && FELUCCA_CPU2                                 /* (two cores: the left buffer of the core that renders the voice) */
 static int32_t *obx_side_o(const track_t *t, const int32_t *out);
 #define OBX_LEFT(t) obx_side_o(t, out)
 #else

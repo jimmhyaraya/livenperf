@@ -98,7 +98,7 @@ static int32_t yei_pro_pmodc(const track_t *t)
       /* (QA Y70-29: only over a CUTOFF at its top: a CC that brings it down drops the steps more) */
 #define PRO_CUTX(p) (PRO_CUTN(p) << 8)
 #define PRO_WM P_FM4_LEVEL            /* WHEEL-MOD (voice.c): 127, every store's: none (the wheel a vibrato); else bit 0 FREQ, 1 PW, 2 FILTER */
-#if FELUCCA_CPU2                        /* (two cores: voices render at once, each its own; voice.c) */
+#if YEI && FELUCCA_CPU2                 /* (two cores: voices render at once, each its own; voice.c) */
 extern int32_t yei_pro_l16[NVOICE];
 #define PRO_LFO16 yei_pro_l16[(uint32_t)(v - t->v) % NVOICE]
 #else
