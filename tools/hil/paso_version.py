@@ -7,7 +7,10 @@ version is installed (tools/fm1_install.py, apart), and they are read again.
   paso_version.py --poner  marca.json --idioma es.lnplang    WRITES in the unit: song bank 1's first name, USER 42, TUNE,
                                                              the language. What it had there is not kept
   paso_version.py --comprobar marca.json                     only reads; exit code 1 if anything differs
-  paso_version.py --limpiar                                  after it: TUNE to 0 (the takes' pitch) and English again
+  paso_version.py --limpiar [marca.json]                     after it: TUNE to 0 (the takes' pitch), English again and,
+                                                             with the file, what was loaded before (object 0): --poner's
+                                                             song has next to no drums, and every load measured after it
+                                                             would come out low
   ... --emulador FILE.wasm [--nor-de FILE] [--nor-a FILE]    the same in the emulator, its flash read from / left in a file
 """
 import argparse
@@ -66,6 +69,7 @@ def poner(t, o):
         print(f"object {obj}: {len(data)} B written")
     if not it.get(SONGS, {}).get("len"):
         raise SystemExit("object 41: no song bank stored")
+    vivo = bytes(t.bk_read(it[0]))                         # (what is loaded: the song bank's PUT loads its song)
     b = bytearray(t.bk_read(it[SONGS]))
     at = next((i for i in range(len(b) - 4) if all(65 <= c <= 90 for c in b[i:i + 3])), None)
     if at is None:
@@ -82,16 +86,21 @@ def poner(t, o):
     escribe(GLO, b)
     lang_put(t, Path(o.idioma).read_bytes())
     t.wait(4000)                                           # (the settings' own save)
+    return vivo
 
 
-def limpiar(t):
+def limpiar(t, vivo=None):
+    r0 = t.bk_write(0, vivo) if vivo else 0
+    if vivo:
+        t.wait(2000)
+        print("what was loaded before:", "back" if not r0 else f"NOT back, rc {r0}")
     b = bytearray(t.bk_read(objetos(t)[GLO]))
     b[6] = b[7] = 0
     rc = t.bk_write(GLO, bytes(b)) or lang(t, 4)[0]
     t.wait(4000)
     b = t.bk_read(objetos(t)[GLO])
     print("TUNE", b[6], "| language", lang_info(t), "| rc", rc)
-    return 1 if rc or b[6] or b[7] else 0
+    return 1 if r0 or rc or b[6] or b[7] else 0
 
 
 def foto(t):
@@ -106,24 +115,24 @@ def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("--poner")
     a.add_argument("--comprobar")
-    a.add_argument("--limpiar", action="store_true")
+    a.add_argument("--limpiar", nargs="?", const=True)
     a.add_argument("--idioma")
     a.add_argument("--port")
     a.add_argument("--emulador")
     a.add_argument("--nor-de")
     a.add_argument("--nor-a")
     o = a.parse_args()
-    if bool(o.poner) + bool(o.comprobar) + o.limpiar != 1 or (o.poner and not o.idioma):
+    if bool(o.poner) + bool(o.comprobar) + bool(o.limpiar) != 1 or (o.poner and not o.idioma):
         a.error("--poner with --idioma, or --comprobar, or --limpiar")
     nor = Path(o.nor_de).read_text() if o.nor_de else None
     t = EmuTarget(o.emulador, nor=nor) if o.emulador else FM1Target(o.port)
     mal = 0
     try:
         if o.limpiar:
-            mal = limpiar(t)
+            mal = limpiar(t, None if o.limpiar is True else base64.b64decode(json.loads(Path(o.limpiar).read_text())["vivo"]))
         elif o.poner:
-            poner(t, o)
-            f = foto(t)
+            vivo = poner(t, o)
+            f = dict(foto(t), vivo=base64.b64encode(vivo).decode())
             if f["idioma"]["estado"] != 1 or f["idioma"]["elegido"] != 1:
                 raise SystemExit(f"the language is not in: {f['idioma']}")
             Path(o.poner).write_text(json.dumps(f, indent=1))
