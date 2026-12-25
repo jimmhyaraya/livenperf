@@ -138,8 +138,9 @@ static void noise_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
     int32_t drift = (int32_t)v->ph[2], d16 = 0, gain = 32767, gq, colr, cut, k, a1, a2, a3, g, bpg, mix, cf, thr = 0;
     uint32_t inc = 0, taps = NOISE_TAPS[sel];
     uint64_t inc64 = 0;                               /* (after 2.8.3) LFSR: its clock, Q32, past the sample rate too */
-    int32_t was[4] = {-1, 0, 0, 0};                   /* (LIVEnPERF 2.2) cf, bpg, mix, gq of the last block's values */
+    int32_t was[4];                                   /* (LIVEnPERF 2.2) cf, bpg, mix, gq of the last block's values */
     pe_rmp_t rl[4];
+    int mv = 0;                                       /* LIVEnPERF (CPU): at rest no ramp is run */
     /* drift: a new random target every 0.7..3 s, followed with a 0.7 s lag */
     if (drft) {
         int32_t tg = v->s[3] >> 16, cnt = v->s[3] & 0xFFFF;
@@ -164,6 +165,7 @@ static void noise_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
         int32_t u0 = clamp((pe_was(t, P_E2) << 8) + m->cut0 + (((m->pitch16 - 60 * 16) * pe_was(t, P_E4) * 151) >> 10) +
                            ((e0 * 4785) >> 8), 0, 127 << 8);
         noise_lvl(mode, c0, u0, r0, g0, was);
+        mv = 1;
     }
     /* COLR (+ SHP), 0..127 << 8: white -> pink -> brown */
     colr = clamp((p[P_E1] << 8) + m->shape - (64 << 8), 0, 127 << 8);
@@ -182,10 +184,7 @@ static void noise_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
         int32_t now[4];
         noise_lvl(mode, colr, cut, res, gain, now);
         cf = now[0], bpg = now[1], mix = now[2], gq = now[3];
-        if (was[0] < 0)                               /* (LIVEnPERF 2.2: nothing moved) */
-            for (i = 0; i < 4u; i++)
-                was[i] = now[i];
-        for (i = 0; i < 4u; i++)
+        for (i = 0; mv && i < 4u; i++)
             pe_rmp(&rl[i], was[i], now[i]);
     }
     if (mode <= NZ_DUST && p[P_E5]) {                 /* impulses: 1 .. 2000 a second */
@@ -237,7 +236,8 @@ static void noise_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
         }
         }
         x = w;
-        cf = pe_rmp_next(&rl[0]), bpg = pe_rmp_next(&rl[1]), mix = pe_rmp_next(&rl[2]), gq = pe_rmp_next(&rl[3]);
+        if (mv)
+            cf = pe_rmp_next(&rl[0]), bpg = pe_rmp_next(&rl[1]), mix = pe_rmp_next(&rl[2]), gq = pe_rmp_next(&rl[3]);
         if (colr | cf) {                                   /* pink: three leaky poles (Kellet), brown: a leaky integrator */
             int32_t pk;
             b0 = clamp(((b0 * 32690) >> 15) + ((w * 3245) >> 15), -65535, 65535);   /* (after 2.8.3: bounded: a held */
