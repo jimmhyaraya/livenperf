@@ -58,7 +58,6 @@ h1.big { font-size: 34px; margin: 6px 0 2px; }
 .lyrics .ch { color: var(--amber); font-weight: 600; font-size: 18px; white-space: pre; } .lyrics .ly { white-space: pre-wrap; }
 .nx { display: flex; flex-direction: column; gap: 2px; margin: 10px 0; position: relative; } .nx b { font-size: 22px; color: var(--amber); } .nx .m { font-size: 12px; letter-spacing: .08em; color: var(--dim); }
 .nx .b { position: absolute; right: 16px; bottom: 14px; color: var(--dim); font-size: 20px; }
-.snd .b { top: 14px; bottom: auto; font-size: 15px; } .snd .ring { color: #6cbe8c; font-size: 14px; margin-top: 4px; } .snd .drums { margin-top: 6px; font-weight: 600; font-size: 13px; letter-spacing: .08em; color: var(--dim); } .snd .drums.muted { color: #e6654a; }
 .demo .m { font-size: 12px; color: var(--dim); }
 .pfhd { display: flex; align-items: center; } .pfhd h1 { flex: 1; } .snap { color: var(--dim); font-size: 14px; } .snap input { width: auto; min-height: 0; }
 .xy { position: relative; height: 44vh; min-height: 240px; border-radius: var(--r); background: radial-gradient(circle at 50% 50%, #2a2520, var(--card)); touch-action: none; overflow: hidden; user-select: none; -webkit-user-select: none; }

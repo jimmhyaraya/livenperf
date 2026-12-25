@@ -23,17 +23,7 @@ static uint32_t vage;                                   /* voice ages: one clock
 #define SMK_VIB_K (SMK_VIB_HZ * 179u)          /* phase per TIMER4 tick: 2^32 / 24e6 = 178.96 */
 static volatile int32_t perf_bend;
 static volatile int32_t perf_modw;
-#endif
-#if LNP_AT
-#ifndef SMK_VIB_K
-#define SMK_VIB_HZ 6u
-#define SMK_VIB_K (SMK_VIB_HZ * 179u)          /* (AFTERTOUCH's VIBRATO, as the SMK's mod wheel's) */
-#endif
-static volatile uint8_t perf_at[NTRK];         /* LIVEnPERF 0.6: each track's pressure now, 0..127 (lnp_smk.c: the pads;
-                                                * 2.0-A, not the SMK: a MIDI keyboard's pressure, lnp_seq.c lnp_on_at_msg) */
-#if !BOARD_SMK37
-static uint32_t at_vph[NTRK];                   /* (the vibrato's phase per track: 2^32/44100 a Hz-sample) */
-#endif
+static volatile uint8_t perf_at[NTRK];         /* LIVEnPERF 0.6: each track's pressure now, 0..127 (lnp_smk.c: the pads) */
 #endif
 /* engines that play recorded material (a position, not a phase): no phases kept or spread */
 #if FELUCCA_SLICE
@@ -354,11 +344,17 @@ static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int
         if (e == &ENG_ANALOG) {
             v->s[0] = s0;
             v->s[1] = s1;
-        } else if (e == &ENG_CHIP) {                    /* (LIVEnPERF 1.1: LOFI, TRIO; DIGITAL retired) */
-            v->s[0] = s0;                               /* LOFI: the held sample; TRIO: the filter */
-            if (chip_sid(t))
-                v->s[1] = s1;
-            v->s[4] = s4;                               /* LOFI: the low-pass; TRIO: the sample waiting for its steps */
+        } else if (e == &ENG_DIGITAL) {
+            v->s[5] = s5;
+            v->s[6] = s6;
+            v->s[7] = s7;                               /* op 4 phase; the modulator envelope restarts */
+        } else if (e == &ENG_LOFI) {
+            v->s[0] = s0;
+            v->s[4] = s4;
+        } else if (e == &ENG_TRIO) {
+            v->s[0] = s0;                               /* filter */
+            v->s[1] = s1;
+            v->s[4] = s4;                               /* the sample waiting for its step corrections */
         } else if (e == &ENG_PHASE) {
             v->s[0] = s0;                               /* the WAVE / WAVE2 toggles go with the phases kept */
             v->s[1] = s1;
@@ -382,6 +378,8 @@ static void unison_spread(track_t *t, voice_t *v, uint32_t r)
      * phase (ANALOG's osc 2, TRIO's 2 and 3, DIGITAL's and FM6's operators, the subs, SAMPLE's start...) */
     if (e == &ENG_ANALOG)
         analog_spread(t, v, r);
+    else if (e == &ENG_DIGITAL)
+        digital_spread(t, v, r);
     else if (e == &ENG_PHASE)
         phase_spread(t, v, r);
     else if (e == &ENG_LOFI)
@@ -394,10 +392,6 @@ static void unison_spread(track_t *t, voice_t *v, uint32_t r)
         fm6_spread(t, v, r);
     else if (e == &ENG_SAMPLE)
         sample_spread(t, v, r);
-    else if (e == &ENG_LADDER)                        /* (LIVEnPERF 1.1) */
-        ladder_spread(t, v, r);
-    else if (e->spread)                               /* (LIVEnPERF 1.1: the other classic engines) */
-        e->spread(t, v, r);
 #if FELUCCA_SLICE
     else if (e == &ENG_SLICE)
         ;                                            /* (slices: as played) */
@@ -411,7 +405,6 @@ static void unison_spread(track_t *t, voice_t *v, uint32_t r)
 static void mono_play(track_t *t, uint32_t note, uint32_t vel, int retrig, int glide)
 {
     uint32_t mode = (uint32_t)t->p[P_VOICE], nv = mode == V_UNISON ? trk_nvoice(t) : 1u, i;
-    int32_t fx = 32767, fy = 0;                     /* (LIVEnPERF) the voices' fundamentals summed, Q15 (voice 0 at 0) */
     for (i = 0; i < nv; i++) {
         voice_t *v = &t->v[i];
         int32_t k = 2 * (int32_t)i - (int32_t)(nv - 1u);   /* -7 .. 7 */
@@ -426,18 +419,8 @@ static void mono_play(track_t *t, uint32_t note, uint32_t vel, int retrig, int g
             voice_start(t, v, note, nv >= NVOICE ? vel * 36u / 100u : nv > 1u ? vel / 2u : vel, glide);
             if (nv > 1u && i && !was_sounding) {   /* random start phases (SAMPLE: its start; not SLICE): */
                 static uint32_t seed = 0x1234567u;          /* in phase they stack, evenly spread they cancel */
-                uint32_t r, a;
-                int32_t c, sn;
                 seed = seed * 1664525u + 1013904223u;
-                /* (LIVEnPERF after 1.2.3) random phases sometimes stacked the fundamentals (+8 dB over POLY on a few
-                 * presets): a phase that would take their sum over twice its expected power (i + 1 voices) is turned
-                 * half a turn, which keeps it under (the usual draws as they were) */
-                r = seed, a = r >> 22;
-                c = SINE[(a + 256u) & 1023u], sn = SINE[a];
-                if ((int64_t)(fx + c) * (fx + c) + (int64_t)(fy + sn) * (fy + sn) > (int64_t)(2u * (i + 1u)) * 32767 * 32767)
-                    r += 0x80000000u, c = -c, sn = -sn;
-                fx += c, fy += sn;
-                unison_spread(t, v, r);
+                unison_spread(t, v, seed);
             } else if (nv > 1u && i && (v->pend & VP_ON))
                 v->pend |= VP_UNI;                          /* (a sample's, after its fade: spread as it starts) */
         } else {                                            /* legato: new pitch, same envelope */
@@ -831,11 +814,8 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     int32_t tune_fine = (song.g[G_TUNE] * 16 - tune * 100) * 2367 / 16000;   /* rest, in 1/4096 (1 ct = 2.367) */
     uint32_t nr = 0, fade = t->xf_on && t->xf;
     int32_t bendq;
-#if LNP_AT
+#if BOARD_SMK37
     int32_t at_q, at_c, at_s, at_v;                     /* (LIVEnPERF: AFTERTOUCH's pitch, cutoff, shape, vibrato) */
-#if !BOARD_SMK37
-    uint32_t at_ph;                                     /* (2.0-A) the vibrato's phase this block, once per track */
-#endif
 #endif
     int16_t pe_new[8];
     for (i = 0; i < n; i++)
@@ -852,7 +832,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
                                                                          * gliding (a quarter of the way a block) */
     if (e->block)                                       /* the engine's per-part work (DRAWBAR: bars, rotor) */
         e->block(t);
-#if LNP_AT
+#if BOARD_SMK37
     {   /* LIVEnPERF 0.6 AFTERTOUCH (the sound's P_AT, lnp_core.h): the track's pressure by SENS, to PITCH, CUT, SHAPE or
          * a vibrato of its own, AMOUNT either way; this block's */
         uint32_t ti = (uint32_t)(t - trk), a = ti < NTRK ? perf_at[ti] : 0u, s = LNP_AT_SENS(p[P_AT]);
@@ -868,9 +848,6 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             default: break;
             }
         }
-#if !BOARD_SMK37
-        at_ph = (at_vph[ti % NTRK] += n * (SMK_VIB_HZ * 97391u));   /* (one step a block, whatever the voices) */
-#endif
     }
 #endif
     for (i = 0; i < NVOICE; i++) {
@@ -952,15 +929,6 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
                 q += (tri * at_v) >> 10;
             }
             q += at_q;
-#elif LNP_AT
-            if (at_v) {                                 /* (2.0-A) AFTERTOUCH's vibrato, as the SMK's: a phase of the
-                                                         * track's own, by samples (no TIMER4 on a host) */
-                uint32_t ph = at_ph;
-                int32_t tri = (int32_t)((ph >> 15) & 0xFFFFu);
-                tri = (ph & 0x80000000u ? 0xFFFF - tri : tri) - 32768;
-                q += (tri * at_v) >> 10;
-            }
-            q += at_q;
 #endif
             pitch = (q >> 8) + tune;
             m.pitch16 = clamp(pitch, 0, 2047);
@@ -981,18 +949,16 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         if (v->vel > 110)                               /* accent opens the filter with the env */
             m.cutoff += (m.envq15 * 24) >> 7;
 #endif
-#if LNP_AT
+#if BOARD_SMK37
         m.cutoff += at_c;                               /* LIVEnPERF: AFTERTOUCH */
 #endif
         m.shape = (64 << 8) + ((lfo * p[P_LD_SHP]) >> 7) + ((m.envq15 * p[P_ED_SHP]) >> 7);
-#if LNP_AT
+#if BOARD_SMK37
         m.shape += at_s;                                /* LIVEnPERF: AFTERTOUCH */
 #endif
         e->render(t, v, out, n, &m);
         nr++;
     }
-    if (e->post && nr)                                  /* (LIVEnPERF 1.1) the DCO's chorus, the STRINGS' ensemble */
-        e->post(t, out, n);
     if (fade) {
         for (i = 0; i < 8u; i++)
             t->p[P_E0 + i] = pe_new[i];

@@ -28,7 +28,6 @@
  * 0xC0000..0xC1FFF, USR 0xF4000.., key_mac 0xFF000 (FL_APP / FL_REC, fm1_flash_map.h; the RAM driver also
  * refuses every protected range on its own, FL_GUARD) */
 #define FL_RANGE_OK(off, n) FL_LDR_RANGE_OK(off, n)
-#define FL_LDR_NET 1          /* (1.4) the RAM driver's net keeps USR too: the app's sample slot USR2 lies over it */
 #else
 #define FL_RANGE_OK(off, n) (FL_IN(off, n, 0x4000u, 0x93000u) || FL_IN(off, n, 0x93000u, 0xFC000u))
 #endif

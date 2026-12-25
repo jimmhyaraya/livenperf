@@ -60,18 +60,6 @@ static volatile uint8_t arp_prec, arp_pgen;
 static inline uint32_t pat_dur(uint32_t b);
 static uint32_t arp_psteps(uint32_t ti);
 static int arp_pat_ev(uint32_t kind);
-/* (2.0, editor's request) a bank pattern's NEXT (lnp_patrec_t next, 1 + slot, 0: none): at its end PAT plays that one,
- * then its next, back to the head at the chain's end. Only the head is the track's own (arp_pat, saved with the
- * sound); the rest read from the bank. Each pattern once (a loop ends it), LNP_PCH at most; ties cut at the border */
-#define LNP_PCH 24u
-static volatile uint8_t lnp_pbgen;       /* (the bank read again: lnp_pbank_find) */
-static struct {
-    uint8_t ok, gen, pg, pref, n, slot[LNP_PCH], st[LNP_PCH];
-    uint16_t head, tot;
-} lnp_pchn[NPART];
-static const uint8_t *volatile lnp_pbank_raw;   /* (the bank's patterns, 80 B each: used 0, len 1, next 10, ev 16;
-                                                  * lnp_song.c lnp_pbank_find, 0: none) */
-static uint32_t lnp_pch_tot(uint32_t ti);
 
 /* (phase 4): the Show channel (GLO > MIDI 4 > SHOW CH, kept with the setlist): Program Change n the set's song n + 1
  * (PC: OFF leaves Program Change to the tracks); the CCs and NOTEs mapped on GLO > MIDI 5 (phase 8; by default
@@ -98,39 +86,20 @@ static volatile uint8_t lnp_mq_w, lnp_mq_r;
  * show): the pedal map's messages wait until LNP_BURST ms pass with none; two codes or more in that time, or two CCs
  * / NOTEs of the Show channel the map does not use (two numbers: an expression pedal is one), and the lot is dropped
  * (lnp_midi.c). The ms of the first one waiting,
- * of the last one, of the last CC / NOTE the map does not use; the TAP pedal's press, its ms (taken on the message) */
+ * of the last one, of the last CC / NOTE the map does not use; TAP's beat taken at its press (1), applied (2) */
 #define LNP_BURST 20u
 static volatile uint32_t lnp_mfirst, lnp_mlast, lnp_munm = 0x80000000u, lnp_mun_t = 0x80000000u;
 static volatile uint16_t lnp_mun_c = 0xFFFFu;           /* (the last CC / NOTE not mapped, its ms: two numbers, a burst) */
-static volatile uint32_t lnp_tq_ms;
+static volatile uint8_t lnp_tq;
+static volatile uint32_t lnp_tq_beat, lnp_tq_pos;
 /* phase 8 (the pedalboard, GLO > MIDI 5): which CCs (codes 0..127) and NOTEs (128 + n) of the Show channel are mapped
- * (lnp_midi.c lnp_ped_sync), LEARN taking any, the TAP's code (its ms taken on the message: no UI frame late), the
- * latch's note on / off for the audio side (lnp_lreq: 0x8000 | on << 14 | track << 8 | note) */
+ * (lnp_midi.c lnp_ped_sync), LEARN taking any, the TAP's code (resynced here, on the message: no UI frame late), the
+ * REC button's tap (lnp_rsq), the latch's note on / off for the audio side (lnp_lreq: 0x8000 | on << 14 | track << 8 |
+ * note) */
 static volatile uint32_t lnp_pmap[8];
-static volatile uint8_t lnp_plearn;
+static volatile uint8_t lnp_plearn, lnp_rsq;
 static volatile uint16_t lnp_ptap = 0xFFFFu, lnp_lreq;
-/* (1.4.2, Jim 2026-12-15) LATCH armed: the track it holds for plays as HOLD TGL (a key latches its note, the same key
- * again lets it go; with the arp, it joins / leaves the arpeggio) whatever its HOLD; nothing sounds until a key is
- * played. lnp_lat_p the track (0: none, the main loop's), lnp_lat_rel its notes let go at LATCH off (track + 1) */
-static track_t *volatile lnp_lat_p;
-static volatile uint8_t lnp_lat_rel;
-#define LNP_AHOLD(t) ((t) == lnp_lat_p ? 2 : (t)->p[P_AHOLD])
-/* (1.0.1, Jim 2026-12-10) TAP and the background clock (lnp_seq.c, lnp_ui.c lnp_tap): lnp_bg the clock runs stopped
- * too; lnp_w1 PLAY waits for the next 1; the song's bar in eighths and the tap's figure in sixteenths (lnp_poll); the
- * UI's ask (lnp_tpq: 1 the pulse onto the nearest tap, 2 the bar onto lnp_tph units into it, 3 the same, the clock
- * started; lnp_tpu the tap's units); lnp_bgx the clock off (a song loaded); lnp_bgev for the UI (1 WAIT 1, 2 CLOCK
- * OFF) */
-static volatile uint8_t lnp_bg, lnp_w1, lnp_tpq, lnp_bgx, lnp_bgev, lnp_bar_e = 8, lnp_tapu = 4;
-static uint8_t lnp_smp_fb_on = 1;              /* (1.1) lnp_parts.c lnp_smp_fb: on (the host tests: off, tests/hostsim.c) */
-static volatile uint32_t lnp_tph, lnp_tpu;
-static void lnp_bg_block(uint32_t n);
-/* (1.2.3, Jim on the Elite) PLAY's light from the clock, each audio block (lnp_seq.c lnp_pled_blk): lnp_pled 0 not
- * this (the UI's own), 1 dark, then Jim's three levels: 2 low, 3 mid, 4 full; where the light is (the UI sets it,
- * lnp_stage.c lnp_on_leds): fm1_led's byte (the FM-1: fm1_led_dim's, fm1_led_bg's too, and the bit); dark between
- * the beats, LIGHTS too; after a TAP's move, no beat till the next one (lnp_pled_hold) */
-#define LNP_BG_IDLE 30000u                               /* (1.2.3) the background clock on: flash written only so long untouched */
-static volatile uint8_t lnp_pled, lnp_pled_bit, lnp_pled_hold;
-static uint8_t *volatile lnp_pled_p, *volatile lnp_pled_dp, *volatile lnp_pled_bp;
+static void lnp_resync(void);
 /* the MIDI remote (Jim 2026-12-05, lnp_rmt.c, GLO > REMOTE): 25 controls, the 14 buttons in panel.c's order, KNOB
  * 1..4, SELECT, PRESETS, ALGORITHM (steps, as the FM-1's knobs), then FILTER, SPACE, DUST and PUNCH's effect (a value,
  * whatever the screen). Each a code as the pedal's (0..127 a CC, 0x81.. a NOTE, 0x80 OFF) and a channel (0: CONTROL's,
@@ -192,21 +161,13 @@ static void lnp_t_plat(uint32_t p);
 #endif
 static int lnp_on_rmt_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2);
 static int32_t lnp_on_enc(uint32_t role);
-static uint8_t lnp_turned;                                      /* (1.4.3) a knob turned (panel.c panel_enc), lnp_arm_poll */
-#define LNP_RMT_ON() (lnp_ron != 0u || lnp_ctlh_on)     /* (ui_input.c remote_poll: the buttons kept; 2.0 an SMK-37
-                                                          * controller's too, REMOTE off) */
+#define LNP_RMT_ON() (lnp_ron != 0u)                    /* (ui_input.c remote_poll: the buttons kept) */
 /* the CCs a keyboard sends as music (modulation, breath, foot, volume, pan, expression, the pedals): never a burst */
 #define LNP_STDCC(c) ((c) < 12u ? (0xC96u >> (c)) & 1u : (c) >= 64u && (c) <= 67u)
 
 /* the hooks: one call each in seq.c (UPSTREAM.txt lists where) */
 static uint32_t lnp_on_arp_list(const track_t *t, uint32_t *list, uint32_t *cnt);
 static int lnp_on_arp_tick(track_t *t, uint32_t slen);
-static void lnp_on_arp_new(const track_t *t);
-/* (1.2, Jim 2026-12-12) ENTRY ON THE 1: tracks 1..3 whose sound has it (bit t; lnp_midi.c lnp_qpoll keeps it); a chord
- * on one while playing starts its arp / PAT on the bar's next 1 (within an eighth after a 1: on that one, now) */
-static volatile uint8_t lnp_arp_bar;
-static uint32_t lnp_arp_at[3];
-#define LNP_ARP_GRACE 2u                                /* (sixteenths after the 1: an eighth, Jim) */
 static int lnp_on_input(track_t *t, uint32_t note, uint32_t vel);
 static void lnp_on_key_down(uint32_t k, uint32_t sel);
 static void lnp_on_key_up(uint32_t k);
@@ -214,56 +175,7 @@ static void lnp_on_mel_tick(track_t *t);
 static void lnp_grid_block(void);
 static void lnp_count_in(uint32_t n);
 static int lnp_on_show_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2);
-#if LNP_AT && !BOARD_SMK37
-static int lnp_on_at_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2);   /* (2.0-A) a keyboard's pressure */
-#endif
 static void lnp_on_ui_req(void);
-/* (2.0) an SMK-37 controller heard, any board (lnp_ctlh.c): its channel 16 (lnp_on_show_msg's first), its pads played
- * as the white keys here with the keys' own (keyboard_block), its SysEx (editor.c ed_service), the lights (lnp_on_leds) */
-static volatile uint32_t lnp_ctlh_kb;
-static volatile uint8_t lnp_ctlh_on;                 /* (hosted now: lnp_ctlh_input's; 1 USB, 2 the TRS jack) */
-static volatile uint16_t lnp_ctlh_bt, lnp_ctlh_pd;    /* its buttons (B_* order) and pads (number) held: let go when it
-                                                       * goes (Auditor M1) */
-#define LNP_CH_EXIT() (lnp_ctlh_on && (lnp_ctlh_bt & (1u << B_HOME | 1u << B_SAVE)) == (1u << B_HOME | 1u << B_SAVE))
-                                                      /* its HOME + SAVE: held 2 s there, back to SYNTH; no SAVE here */
-#define LNP_CH_CH 15u                                 /* (channel 16) */
-#define LNP_CH_REL(v) ((v) < 64u ? (int32_t)(v) : (int32_t)(v) - 128)
-static const uint8_t LNP_CH_WHITE[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26};   /* F3.. (FM-1 keys) */
-static volatile uint8_t lnp_ctlh_ev;                  /* the audio side's for the main loop: 1 <, 2 >, 4 the pads' mode,
-                                                       * 8 the pedal down, 16 up */
-static volatile int16_t lnp_ctlh_mst;                 /* MASTER's steps */
-static volatile uint8_t lnp_ctlh_fad[8];              /* a fader's value | 0x80: new */
-static volatile uint32_t lnp_ctlh_touch;              /* a knob, MASTER or a fader moved: fm1_ms's low 24 bits | 1, its
-                                                       * role << 24 (panel.c EN_*; 0xFF MASTER, 0xFE a fader) */
-#if defined(LNP_PADS) && LNP_PADS
-static int lnp_pad_in(uint32_t n, uint32_t v);        /* (lnp_pads.c) */
-static void lnp_pad_press(uint32_t n, uint32_t v);
-#endif
-static int lnp_ctlh_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2);
-static int lnp_ctlh_frame(const uint8_t *p, uint32_t n);
-static void lnp_ctlh_input(void);
-static void lnp_ctlh_out(void);
-static void lnp_ctlh_leds(const uint8_t *nl, const uint8_t *dl, const uint8_t *bl);
-static void lnp_rmt_btn(uint32_t i, uint32_t v);
-static void lnp_rmt_steps(uint32_t r, int32_t n);
 #if BOARD_SMK37
-static void lnp_on_ext_pad(uint32_t k, uint32_t v);   /* seq.c ext_keys_block: a pad in PLAY (lnp_pads.c) */
-/* (2.0) the SMK-37 as a MIDI controller (lnp_ctl.c): on, the keys' octave there; keyboard_block's first, the SysEx */
-static volatile uint8_t lnp_ctl;
-static volatile int8_t lnp_ctl_oct;
-static uint8_t lnp_ctl_want;                          /* (the setlist's rmt[54] bit 2, BUTTON MAP > MODE) */
-static void lnp_ctl_input(void);
-static void lnp_ctl_set(uint32_t on);
-static void lnp_ctl_draw(void);
-static void lnp_ctl_poll(void);
-static void lnp_ctl_leds(void);
-static int lnp_ctl_keys(void);
-static int lnp_ctl_frame(const uint8_t *p, uint32_t n);
-#define LNP_CTL_ON() (lnp_ctl != 0u)
-#define LNP_CTL_WANT (lnp_ctl_want != 0u)
-#define LNP_CTL_FRAME lnp_ctl_frame                   /* (the SMK's own first: CONTROL's lights; SYNTH, lnp_ctlh_frame) */
-#else
-#define LNP_CTL_FRAME lnp_ctlh_frame
-#define LNP_CTL_ON() 0
-#define LNP_CTL_WANT 0u
+static void lnp_on_ext_pad(uint32_t k, uint32_t v);   /* seq.c ext_keys_block: a pad in PLAY (lnp_smk.c) */
 #endif

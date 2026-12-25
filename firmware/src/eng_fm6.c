@@ -306,8 +306,7 @@ static void fm6_note_on(track_t *t, voice_t *v)
     fm6_sync(t);
     p = fm6_eff[tr].p;
     fm6_note_init(n, p, (int32_t)v->note + p[FP_TRNSP] - 24, v->vel,
-                  (!v->env && !v->env_out) || !n->live,     /* from silence: phases and gains from 0 */
-                  fm6_carriers(fm6_eff[tr].alg));           /* (LIVEnPERF 1.2: a carrier follows the velocity) */
+                  (!v->env && !v->env_out) || !n->live);    /* from silence: phases and gains from 0 */
     fm6_lfo_key(&fm6_lfo[tr]);
 }
 
