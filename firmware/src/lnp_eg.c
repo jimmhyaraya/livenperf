@@ -319,14 +319,32 @@ UI_SMALL static int lnp_eg_lit(const track_t *t, const lnp_egt_t *g, uint32_t p)
 }
 /* the loudness: FILTER open and VOL ENV flat are louder, by what they changed; the sound's trim (1/2 dB) gives it back.
  * Measured on the 347 factory presets (the loudest 100 ms, BS.1770's weighting) */
+/* .. and more for the factory presets the rule leaves 3 dB or more louder (UX: no pad may): {engine, preset, pad 9's,
+ * pad 11's}, 1/2 dB */
+static const uint8_t EG_LOUD[][4] = {
+    {ENGI_LADDER, 4, 7, 0}, {ENGI_DCO, 12, 4, 14}, {ENGI_DCO, 15, 4, 0}, {ENGI_POLYMOD, 16, 4, 4}, {ENGI_BLADE, 9, 0, 6},
+    {ENGI_BLADE, 11, 0, 9}, {ENGI_PHASE, 15, 0, 6}, {ENGI_LA, 3, 0, 4}, {ENGI_LA, 7, 4, 0}, {ENGI_LA, 8, 4, 0},
+    {ENGI_DRAWBAR, 7, 0, 21}, {ENGI_NOISE, 8, 5, 15}, {ENGI_SUPERSAW, 1, 0, 23}, {ENGI_SUPERSAW, 4, 0, 22},
+    {ENGI_CLAV, 3, 0, 9},
+#if LNP_JU8
+    {ENGI_JU8, 4, 9, 0}, {ENGI_JU8, 9, 0, 4}, {ENGI_JU8, 15, 11, 0},
+#endif
+#if LNP_FISA
+    {ENGI_FISA, 2, 0, 6},
+#endif
+};
 UI_SMALL static void lnp_eg_trim(track_t *t, const lnp_egt_t *g)
 {
-    int32_t x = lnp_eg_was(t, P_ED_FX);
+    int32_t x = lnp_eg_was(t, P_ED_FX), f = 0, v = 0;
+    uint32_t i;
+    for (i = 0; i < NELEM(EG_LOUD); i++)
+        if (EG_LOUD[i][0] == g->eng && EG_LOUD[i][1] == t->preset)
+            f = EG_LOUD[i][2], v = EG_LOUD[i][3];
     if (g->cut != EG_NO && lnp_eg_was(t, g->cut) != t->p[g->cut] && t->p[g->cut] == 127)
-        x -= g->trim;
+        x -= g->trim + f;
     if (lnp_eg_was(t, P_SUS) != t->p[P_SUS] && t->p[P_SUS] == 127)
-        x -= ((127 - lnp_eg_was(t, P_SUS)) * (12 + ((127 - lnp_eg_was(t, P_DEC)) * 24 >> 7)) +
-              clamp(lnp_eg_was(t, P_ATK) - 64, 0, 63) * 72) >> 8;
+        x -= v + (((127 - lnp_eg_was(t, P_SUS)) * (12 + ((127 - lnp_eg_was(t, P_DEC)) * 24 >> 7)) +
+                   clamp(lnp_eg_was(t, P_ATK) - 64, 0, 63) * 72) >> 8);
     lnp_eg_set(t, P_ED_FX, x);
 }
 UI_SMALL static void lnp_eg_leds(void)

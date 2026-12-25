@@ -123,6 +123,11 @@ int main(void)
     CHECK(t->p[P_E5] == 80, "FILTER back: inverted's (%d)", t->p[P_E5]);
     lnp_eg_tap(5);
     CHECK(t->p[P_ED_FLT] == 20 && t->p[P_E5] == 40 && !lnp_eg.n, "ENV INV off: as it was (%d)", t->p[P_E5]);
+    set_engine_of(t, ENGI_SUPERSAW), apply_preset_to(t, 4), frames(1), snap(t);   /* (a preset with more of its own) */
+    lnp_eg_tap(10);
+    CHECK(t->p[P_ED_FX] <= a[P_ED_FX] - 22, "SAW STAB, VOL ENV off: the level down (%d, was %d)", t->p[P_ED_FX], a[P_ED_FX]);
+    lnp_eg_tap(10);
+    CHECK(!diff(t) && !lnp_eg.n, "and back");
     /* a knob after a pad: that value the knob's, an edit; RESET leaves it */
     set_engine_of(t, ENGI_DCO), apply_preset_to(t, 0), frames(2);
     snap(t);
