@@ -129,6 +129,9 @@
 
 /* --------------------------------------------- storage, update, editor --- */
 #if FELUCCA_FLASH
+#if BOARD_SMK37
+#include "yei_flash_leds.h"      /* the buttons' lights while the flash is busy: fm1_flash.h FL_WAIT_IDLE */
+#endif
 #include "fm1_flash.h"
 #include "storage_hw.c"
 #include "storage.c"

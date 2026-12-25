@@ -155,8 +155,10 @@ static uint32_t fad_gap, fad_jump;   /* (measuring, main.c smk_faders: the longe
 static volatile uint16_t smk_extq[SMK_EXTQ];
 static volatile uint8_t smk_extq_w, smk_extq_r;
 
-static uint8_t fm1_led[SMK_NLED];     /* 1 = lit (button LED i = button i) */
+static uint8_t fm1_led[SMK_NLED];     /* 1 = lit (button LED i = button i), 2 = its courtesy light (from LIVEnPERF 1.0.1) */
 static volatile uint32_t smk_ledw[2]; /* per LED group: 0xFFFF0000 | low half (LED lines active low) */
+static volatile uint32_t smk_ledg[2]; /* the same with the courtesy lights too: the first smk_glow of a frame's 16 ticks */
+static volatile uint8_t smk_glow = 1; /* LIGHTS OFF 0; LOW 1, a sixteenth of a lit one's time; HIGH 4, a quarter (ui_input.c) */
 static volatile uint32_t smk_muxw = 0xFFFFFFC7u;  /* AND masks over the whole 32-bit word: only the low half */
 static uint8_t smk_col, smk_grp, smk_slot, smk_adc_slot = 0xFF;
 
@@ -206,7 +208,7 @@ FM1_INLINE uint32_t smk__rows(void)             /* 1 = closed */
 FM1_INLINE void smk__shift(uint32_t col)        /* start the DMA of column col's word (needs a static buffer) */
 {
     static uint32_t w;
-    w = SMK_COLW(col) & smk_ledw[smk_grp] & smk_muxw;
+    w = SMK_COLW(col) & (col < smk_glow ? smk_ledg : smk_ledw)[smk_grp] & smk_muxw;
     SMK_SPI2_CON |= 0x4000u;
     SMK_SPI2_ADR = (uint32_t)(uintptr_t)&w;
     SMK_SPI2_CNT = 4u;
@@ -422,12 +424,17 @@ static void smk__encoders(void)                    /* stock decoder: 3-state win
 
 static void smk__leds(void)                        /* the next frame shows the other group */
 {
-    uint32_t g, i, w[2] = {0xFFFFu, 0xFFFFu};
-    for (i = 0; i < SMK_NLED; i++)
-        if (fm1_led[i])
+    uint32_t g, i, w[2] = {0xFFFFu, 0xFFFFu}, d[2] = {0xFFFFu, 0xFFFFu};
+    for (i = 0; i < SMK_NLED; i++) {
+        if (fm1_led[i] == 1u)
             w[SMK_LEDC[i] >> 4] &= ~(1u << (SMK_LEDC[i] & 15u));
+        if (fm1_led[i])
+            d[SMK_LEDC[i] >> 4] &= ~(1u << (SMK_LEDC[i] & 15u));
+    }
     smk_ledw[0] = 0xFFFF0000u | w[0] | 0x38u;       /* (bits 3..5: the mux address, ANDed in) */
     smk_ledw[1] = 0xFFFF0000u | w[1] | 0x38u;
+    smk_ledg[0] = 0xFFFF0000u | d[0] | 0x38u;
+    smk_ledg[1] = 0xFFFF0000u | d[1] | 0x38u;
     g = smk_grp ^ 1u;
     smk_grp = (uint8_t)g;
 }

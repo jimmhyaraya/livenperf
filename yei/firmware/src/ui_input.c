@@ -430,16 +430,27 @@ static int smk_btn_free(uint32_t id)
 #if BOARD_SMK37 && FELUCCA_JUNO
 static void jr_pad_leds(void);                          /* (jr106.c) */
 #endif
+/* (0.9.6, JJ, as LIVEnPERF's) the courtesy lights: a button that is not lit glows, to be found in the dark, by MENU >
+ * LIGHTS: OFF none, LOW a sixteenth of a lit one's light, HIGH a quarter. Each level is four times the one before, so LOW, HIGH
+ * and lit are told apart at a glance. Dark all the same, as the pads: a button with no function (SEQ), and PLAY and REC
+ * between their blinks */
+static uint8_t smk_dark;                                /* bit 0 SEQ (no function on the synths, jr106.c JR_SEQ_FN), bit 1 PLAY and REC blink (ui_leds) */
+static void smk_led_put(uint32_t b, int on)
+{
+    int off = ((smk_dark & 1u) && b == panel.btn[B_SEQ]) || ((smk_dark & 2u) && (b == panel.btn[B_PLAY] || b == panel.btn[B_REC]));
+    fm1_led[b] = on ? 1u : off ? 0u : 2u;
+}
 static void smk_leds(const uint8_t *nl, const uint8_t *nb, const uint8_t *nm, const uint8_t *og, const uint8_t *sg)
 {
     uint32_t c, th = T_THEME, br = (fm1_ms >> 2) & 0xFFu;
     uint32_t r = (th >> 11) << 3 | (th >> 13), g = ((th >> 5) & 0x3Fu) << 2 | ((th >> 9) & 3u), b = (th & 0x1Fu) << 3 | ((th >> 2) & 7u);
     br = br < 128u ? br * 2u : (255u - br) * 2u;        /* the breath: 0..254 over ~1 s */
     for (c = 0; c < SMK_NLED; c++)
-        fm1_led[c] = (uint8_t)(nl[c] | nb[c]);
-    fm1_led[SMK_BTN_FADER_BANK] = smk_fbank != 0u;      /* FADER BANK lit off bank A (Yei: lit on FX) */
+        smk_led_put(c, nl[c] | nb[c]);
+    smk_glow = settings_leds == LEDS_DIM_LO ? 1u : settings_leds == LEDS_DIM ? 4u : 0u;
+    smk_led_put(SMK_BTN_FADER_BANK, smk_fbank != 0u);   /* FADER BANK lit off bank A (Yei: lit on FX) */
     if (smk_btn_free(SMK_BTN_KNOB_BANK))
-        fm1_led[SMK_BTN_KNOB_BANK] = ui.menu != 0;      /* KNOB BANK lit while the menu is up */
+        smk_led_put(SMK_BTN_KNOB_BANK, ui.menu != 0);   /* KNOB BANK lit while the menu is up */
     if ((int32_t)(fm1_ms - padled_hold_until) < 0)      /* (console padtest has them) */
         return;
     for (c = 0; c < SMK_NPAD; c++) {                    /* white key c on its pad (the top row first) */
@@ -552,6 +563,7 @@ static void ui_leds(void)
         led_clear(nl, panel.btn[B_PLAY]), led_clear(nl, panel.btn[B_REC]);
         led_clear(nb, panel.btn[B_PLAY]), led_clear(nb, panel.btn[B_REC]);
         led_put(nl, panel.btn[B_PLAY], on), led_put(nl, panel.btn[B_REC], on);
+        smk_dark = busy ? 3u : 1u;
     }
 #endif
     smk_leds(nl, nb, nm, og, sg);

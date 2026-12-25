@@ -348,6 +348,24 @@ int main(void)
         check("TAP: a finger that rested 240 ms on the pad: the press's time", smk_tap_n == 1u && smk_tap_ms[0] >= 1236u && smk_tap_ms[0] <= 1243u);
         smk_pad_tap = 0;
     }
+    {   /* (0.9.6) the buttons' lights: the part of the time each is lit, by LIGHTS: off, a courtesy light, lit */
+        static const uint8_t GLOW[3] = {0, 1, 4};
+        uint32_t g, i, col, k, ok = 1;
+        for (g = 0; g < 3u; g++) {
+            uint32_t on[SMK_NLED] = {0};
+            for (i = 0; i < SMK_NLED; i++)
+                fm1_led[i] = (uint8_t)(i % 3u);
+            smk_glow = GLOW[g];
+            for (k = 0; k < 2u; k++)                    /* (two frames, a group each) */
+                for (smk__leds(), col = 0; col < 16u; col++)
+                    for (i = 0; i < SMK_NLED; i++)      /* (smk__shift's word) */
+                        if ((SMK_LEDC[i] >> 4) == smk_grp)
+                            on[i] += !((SMK_COLW(col) & (col < smk_glow ? smk_ledg : smk_ledw)[smk_grp]) >> (SMK_LEDC[i] & 15u) & 1u);
+            for (i = 0; i < SMK_NLED; i++)
+                ok &= on[i] == (i % 3u == 0 ? 0u : i % 3u == 1u ? 16u : GLOW[g]);
+        }
+        check("the buttons' lights: LIGHTS OFF none, LOW 1/16, HIGH 1/4 of a lit one's time; a dark one dark", ok);
+    }
     printf("yei pads: %s (%d FAIL)\n", bad ? "FAILED" : "all ok", bad);
     return bad != 0;
 }

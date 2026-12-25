@@ -115,10 +115,14 @@ RAMINL void fl_inval(uint32_t off, uint32_t len)
         fl_cache_idle();
     }
 }
+#ifndef FL_WAIT_IDLE                /* the includer's work while the part is busy (yei_flash_leds.h): RAM-resident, as the loop */
+#define FL_WAIT_IDLE() ((void)0)
+#endif
 RAMINL int fl_wait_ready(uint32_t max_us, uint32_t *took_us)
 {
     uint32_t t0 = T4_CNT, dt;
     for (;;) {
+        FL_WAIT_IDLE();
         dt = (T4_CNT - t0) / 24u;
         if (!(fl_rdsr(0x05) & 1u)) { *took_us = dt; return 0; }
         if (dt > max_us) { *took_us = dt; return -4; }
