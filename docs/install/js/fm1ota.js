@@ -19,7 +19,7 @@ export const OUR_LOADER = (id) => /^ota-(FM-1|SMK-37 (Pro|Elite))_9\d\d$/i.test(
 // CLIPPER ("Clipper", its sister firmware), under a firmware named after itself ("SLOOP"), the update loaders, and
 // the names Windows / macOS give the stock firmware
 // LIVEnPERF: and the SMK-37 ("SMK-37 Pro", "SMK-37 Elite")
-export const FM1_PORT = /fm-1|smk|felucca|sloop|clipper|ota|composite|sinco|usb-midi/i;
+export const FM1_PORT = /livenperf|fm-1|smk|felucca|sloop|clipper|ota|composite|sinco|usb-midi/i;   // (1.1: "LIVEnPERF FM-1"…)
 // the SMK-37 Pro and Elite: one keyboard under two names (an Elite with an older firmware reports a Pro)
 const SMK = /^SMK-37 (Pro|Elite)$/i;
 export const sameKeyboard = (a, b) => a === b || (SMK.test(a) && SMK.test(b));
@@ -234,13 +234,20 @@ export class Updater {
     if (!s1.finished) throw fail(s1.lost ? "lost" : "stopped", `the device ${s1.lost ? "was disconnected" : "stopped"} after ${s1.served} requests: nothing was written`);
     step("loader");
     await sleep(3000);
-    const ota = await this.waitFor(IS_OTA, 60000, true);
+    const ota = await this.waitFor(IS_OTA, opts.loaderMs || 60000, true);
+    // (Auditor 3 M1) only our loader, and the one of the model of this package: a factory loader, or another model's, in
+    // update mode at the same time is never written
+    if (ota && (!OUR_LOADER(ota.id) || ota.id.text.replace(/^ota-/i, "").split("_")[0].toLowerCase() !== model.toLowerCase())) {
+      ota.link.close();
+      throw fail("foreign", `an update loader that is not this package's appeared (${ota.id.text}): nothing was written to it`, ota.id.text);
+    }
     if (!ota) throw fail("noloader", "the update loader did not appear. Replug the USB cable and press Install again: the device stays in update mode until it is finished.", this.seen());
     const s2 = await this.write(ota, image, step);
     if (!s2.finished) throw fail(s2.lost ? "lost" : "stopped", `the loader ${s2.lost ? "was disconnected" : "stopped"} after ${s2.served} requests. Replug and press Install again to resume.`);
     step("reboot");
     await sleep(3000);
-    const back = await this.waitFor((id) => !IS_OTA(id), 60000);
+    // (opts.backMs: macOS may hold a unit with a new USB name until "Allow the accessory to connect?" is answered)
+    const back = await this.waitFor((id) => !IS_OTA(id), opts.backMs || 60000);
     if (!back) throw fail("noreturn", "the device did not come back: power-cycle it");
     back.link.close();
     if (back.id.text !== product) throw fail("mismatch", `installed, but the device reports ${back.id.text}`, back.id.text);
@@ -264,6 +271,11 @@ export class Updater {
   async resume(image, onStep, opts = {}) {
     const ota = await this.find(IS_OTA, true);
     if (!ota) return false;
+    // (Auditor 3 M2) opts.model: the model of this package; the loader of another one is not written (OUR_LOADER takes the SMK-37's too)
+    if (!opts.product && opts.model && ota.id.text.replace(/^ota-/i, "").split("_")[0].toLowerCase() !== opts.model.toLowerCase()) {
+      ota.link.close();
+      throw fail("foreign", `the update loader is another model's (${ota.id.text}): nothing was written to it`, ota.id.text);
+    }
     if (!OUR_LOADER(ota.id) && !opts.product) {
       ota.link.close();
       throw fail("foreign", `the FM-1 is in the update mode of another firmware (${ota.id.text}): finish that update with its own updater`, ota.id.text);
@@ -273,7 +285,7 @@ export class Updater {
     if (opts.product) {
       step("reboot");
       await sleep(3000);
-      const back = await this.waitFor((id) => !IS_OTA(id), 60000);
+      const back = await this.waitFor((id) => !IS_OTA(id), opts.backMs || 60000);
       if (!back) throw fail("noreturn", "the FM-1 did not come back after the write: power-cycle it");
       back.link.close();
       if (back.id.text !== opts.product) throw fail("mismatch", `written, but the FM-1 reports ${back.id.text}`, back.id.text);
