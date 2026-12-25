@@ -263,6 +263,8 @@ for b in fm1: "smk:-DBOARD_SMK37=1"; do
     $CC -O2 -w ${b#*:} -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_fx25_${b%%:*}" tests/lnp_fx25_test.c -lm
     run "LIVEnPERF 2.5: no click in LOWCUT, MONO, INSERT's knobs, MUTE, a hot FILTER, PUNCH ECHO as the BPM moves, an effect after a loop (${b%%:*})" "$OUT/lnp_fx25_${b%%:*}"
 done
+$CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_eff_test" tests/lnp_eff_test.c -lm
+run "LIVEnPERF: what is silent is not computed: 480 random scenes, bit for bit as before (tests/lnp_eff_golden.txt)" "$OUT/lnp_eff_test" tests/lnp_eff_golden.txt
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_rotary25_test" tests/lnp_rotary25_test.c -lm
 run "LIVEnPERF 2.5: WHEEL's rotary: left and right, OFF a brake (not over another sound), no click" "$OUT/lnp_rotary25_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/shared_organ_test" tests/shared_organ_test.c -lm
