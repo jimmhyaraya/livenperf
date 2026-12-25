@@ -5,10 +5,11 @@
 REED KEYS (J-106), the notes 48 52 55 59 62 65 69 72 struck every 700 ms at velocity 100, the live song's drums playing.
 
   audio_usb.py --jim-dijo-si --salida usb-elite [--pasadas 3] [--segundos 60]      about 25 minutes, only that build
+  audio_usb.py --jim-dijo-si --eventos --salida ev-elite    about 20 minutes, only ee3086c5's build: where "events" goes
   audio_usb.py --emulador livenperf.wasm --segundos 5 --pasadas 1                   tries the script
 
 R0 not recorded; R1 recorded; R2 recorded, no service in the render; R3 recorded, no copy; R4 both; D0 not recorded and no
-drums; D1 the same with them (as R0). The cases go round in each pass, each time starting at another one.
+drums; D1 the same with them (as R0). --eventos: D0, D1, H0 and H1 (HARD STAB), S0 and S1 (nothing struck), not recorded. The cases go round in each pass, each time starting at another one.
 It SOUNDS and changes the live sound; it stores nothing, and what it records is thrown away. At 44.1 kHz: it asks the
 computer for it and stops if it does not get it. At the end of every pass the switches are 0 again, and it checks it."""
 import argparse
@@ -23,11 +24,13 @@ from targets import FS, PORT_RE, EmuTarget, FM1Target, TargetError  # noqa: E402
 
 #        recorded, switches, drums
 CASOS = {"R0": (0, 0, 1), "R1": (1, 0, 1), "R2": (1, 1, 1), "R3": (1, 2, 1), "R4": (1, 3, 1), "D0": (0, 0, 0), "D1": (0, 0, 1)}
-MIRA = ("uac", "tap", "t5_in", "t5_half", "wait", "drums", "units0", "block")
+EVENTOS = {"D0": (0, 0, 0), "D1": (0, 0, 1), "H0": (0, 0, 0), "H1": (0, 0, 1), "S0": (0, 0, 0), "S1": (0, 0, 1)}
+SON = {"H": "HARD STAB", "S": None}
+MIRA = ("events", "ev_head", "ev_seq", "uac", "tap", "t5_in", "t5_half", "wait", "drums", "units0", "block")
 
 
 class Usb(C.Cargas):
-    emu = False
+    emu, casos = False, CASOS
 
     def usb(self, on):
         """as cargas.py's, the keyboard's own rate set to 44.1 kHz and looked at"""
@@ -63,18 +66,20 @@ class Usb(C.Cargas):
             raise TargetError("switches: asked %d, %s" % (n, s and s.get("usb_sw", "this is not the measuring build")))
 
     def corre(self, pasadas, seg):
-        orden = list(CASOS)
+        orden = list(self.casos)
         try:
             for v in range(pasadas):
-                for que in orden[v * 2 % 7:] + orden[:v * 2 % 7]:
-                    graba, sw, bateria = CASOS[que]
+                for que in orden[v * 2 % len(orden):] + orden[:v * 2 % len(orden)]:
+                    graba, sw, bateria = self.casos[que]
                     self.m.play(bool(bateria))
                     self.llaves(sw)
                     self.usb(graba)
-                    self.golpes(que, "pass %d" % (v + 1), graba, seg * 1000)
+                    self.golpes(que, "pass %d" % (v + 1), graba, seg * 1000, SON.get(que[0], "REED KEYS"))
                     self.usb(False)
                     s, f = self.t.stats(), self.filas[-1]
                     f.update(given_up=s.get("given_up"), c1_wait_q8=s.get("c1_wait_q8"), usb_sw=s.get("usb_sw"))
+                    if self.casos is EVENTOS and "ev_seq" not in f and not self.emu:
+                        raise TargetError("no EV_HEAD nor EV_SEQ in STATS: this is not ee3086c5's build")
                     w = (s.get("prof") or {}).get("wait")
                     f["wait_mean_us"] = round(w[0] / max(w[2], 1) / 24, 2) if w else None
                     print("%s %s  late %d  shed %d  given_up %s  peak %.1f  load %.1f  core 2 %.1f | %s" % (
@@ -87,10 +92,10 @@ class Usb(C.Cargas):
             self.llaves(0)
             self.m.q.carga(14, 0)
         print("\ncase  shed          late          (each pass)")
-        for que in CASOS:
+        for que in self.casos:
             f = [x for x in self.filas if x["que"] == que]
             print("%-4s  %-12s  %s" % (que, " ".join(str(x["shed"]) for x in f), " ".join(str(x["late"]) for x in f)))
-        b = [x["c1"] for x in self.filas if CASOS[x["que"]][2]]
+        b = [x["c1"] for x in self.filas if self.casos[x["que"]][2]]
         if b and not self.emu and sum(b) / len(b) < 10:
             print("CAREFUL: core 2 at %.1f %%: this song's drums hardly play; choose one with drums and do it again" % (sum(b) / len(b)))
 
@@ -101,6 +106,7 @@ def main():
     a.add_argument("--emulador")
     a.add_argument("--port")
     a.add_argument("--canal", type=int, default=1)
+    a.add_argument("--eventos", action="store_true")
     a.add_argument("--pasadas", type=int, default=3)
     a.add_argument("--segundos", type=int, default=60)
     a.add_argument("--salida", default="audio-usb")
@@ -111,6 +117,7 @@ def main():
     print("INFO", t.info()["text"])
     c = Usb(t, o.canal, 1)
     c.emu = bool(o.emulador)
+    c.casos = EVENTOS if o.eventos else CASOS
     try:
         c.corre(o.pasadas, o.segundos)
         s = t.stats()

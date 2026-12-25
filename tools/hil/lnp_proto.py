@@ -107,6 +107,7 @@ def parse_info(f):
 PROF = ["events", "units0", "wait", "buses", "dust", "punch", "tail", "block", "click", "drums", "t5_in", "t5_half",
         "uac", "usb", "uart", "t5_out", "leds", "pads", "draw", "input"]
 PROF_USB = PROF + ["tap"]                          # (claude/v262-usb-medida: one more, and the USB audio's switches last)
+PROF_EV = PROF_USB + ["ev_head", "ev_seq"]          # (ee3086c5: inside events, up to the tracks' loop and the four seq_tick)
 PROF_AT = 46                                       # (claude/v262-contadores: STATS' own values there)
 
 
@@ -118,8 +119,8 @@ def parse_stats(f):
     if n == PROF_AT + 3 * len(PROF):
         d["prof"] = {k: tuple(vals[PROF_AT + 3 * i:PROF_AT + 3 * i + 3]) for i, k in enumerate(PROF)}
         vals = vals[:PROF_AT]
-    elif n == PROF_AT + 3 * len(PROF_USB) + 1:
-        d["prof"] = {k: tuple(vals[PROF_AT + 3 * i:PROF_AT + 3 * i + 3]) for i, k in enumerate(PROF_USB)}
+    elif n in (PROF_AT + 3 * len(PROF_USB) + 1, PROF_AT + 3 * len(PROF_EV) + 1):
+        d["prof"] = {k: tuple(vals[PROF_AT + 3 * i:PROF_AT + 3 * i + 3]) for i, k in enumerate(PROF_EV) if PROF_AT + 3 * i + 3 < n}
         d["usb_sw"] = vals[-1]
         vals = vals[:PROF_AT]
     for i, v in enumerate(vals):

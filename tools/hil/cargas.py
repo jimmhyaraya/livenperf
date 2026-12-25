@@ -69,15 +69,16 @@ class Cargas:
         self.m.pantalla("EDIT" if on else "STAGE")
         self.usb(on)
 
-    def golpes(self, que, caso, on, ms=4200):
+    def golpes(self, que, caso, on, ms=4200, son="REED KEYS"):
         """the attack counted: the chord struck again and again"""
-        self.m.q.carga(*(self.m.busca("REED KEYS", 14) or (14, 0)))  # (of the heaviest with 8 notes)
+        self.m.q.carga(*(self.m.busca(son or "REED KEYS", 14) or (14, 0)))  # (of the heaviest with 8 notes)
         self.param(AMODE, 1 if que == "arp" and on else 0)
         self.t.wait(1700)                                  # (a button's notice on the screen lasts 1.5 s)
         self.t.stats(clear=True)
         x = []
         for k in range(ms // 700):
-            self.m.notas(OCHO, 100)
+            if son:                                        # (None: nothing struck)
+                self.m.notas(OCHO, 100)
             for _ in range(5):
                 self.t.wait(100)
                 x.append(self.lee())
