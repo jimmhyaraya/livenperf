@@ -196,9 +196,9 @@ static void ychorus(void)
     track_t *t = TSEL;
     uint32_t v, k, flips, ok;
     int32_t was, d0;
-    static const uint8_t SEND[9] = {YEI_GM, YEI_GP, YEI_GO, YEI_GE, YEI_GZ, YEI_GH, YEI_GJ, YEI_GX, YEI_GQ};
+    static const uint8_t SEND[8] = {YEI_GM, YEI_GP, YEI_GO, YEI_GZ, YEI_GH, YEI_GJ, YEI_GX, YEI_GQ};
     /* the sends: picked up, then followed, the asterisk, DRIVE left alone */
-    for (k = 0, ok = 1; k < 9u; k++) {
+    for (k = 0, ok = 1; k < 8u; k++) {
         yload(SEND[k] * 64u + 1u);
         t->p[P_CHOR] = 50;
         d0 = t->p[P_DIST];
@@ -215,7 +215,7 @@ static void ychorus(void)
         jr_glide_flush(t);
         ok &= t->p[P_CHOR] == 0;
     }
-    ycheck(ok, "0.6 FX bank: fader 4 CHORUS on nine synths: picked up at its value, 0 .. 10.0, the asterisk; DRIVE untouched");
+    ycheck(ok, "0.6 FX bank: fader 4 CHORUS on eight synths: picked up at its value, 0 .. 10.0, the asterisk; DRIVE untouched");
     /* no page has a CHORUS knob since 0.6.3 (the fader is it): the lit knob stays where it was */
     ok = 1;
     for (k = 0; k < 4u; k++) {
@@ -257,8 +257,8 @@ static void ychorus(void)
     }
     ycheck(flips == 3u && was == 3, "0.6 FX bank: J-106: up the whole travel with a shaking hand: three changes, no flutter")
         || printf("yei:   %u changes\n", flips);
-    /* the value a send had is not a mode's: fader 4 left at 2 on J-C80, then J-106 with II (2 too): no jump */
-    yload(YEI_GE * 64u);
+    /* the value a send had is not a mode's: fader 4 left at 2 on J-OBX, then J-106 with II (2 too): no jump */
+    yload(YEI_GX * 64u);
     t->p[P_CHOR] = 2;
     jr_ffx(3, 0);
     jr_ffx(3, 2);
@@ -267,7 +267,7 @@ static void ychorus(void)
     t->p[P_CHOR] = 2;
     jr_dirty = 0;
     jr_ffx(3, 3);
-    ycheck(t->p[P_CHOR] == 2 && !jr_dirty, "0.6 FX bank: J-C80's CHORUS 2 of 127, then J-106 on II: the fader waits");
+    ycheck(t->p[P_CHOR] == 2 && !jr_dirty, "0.6 FX bank: J-OBX's CHORUS 2 of 127, then J-106 on II: the fader waits");
     smk_fbank = 1;
     jr_fbank_say();
     ok = !strcmp(ui.msg, "FADERS: FX");
@@ -279,24 +279,31 @@ static void ychorus(void)
     ok &= !strcmp(ui.msg, "FADERS: ENV");
     ycheck(ok, "0.6 FADER BANK says which bank the four faders are");
     jr_fx_reset();                                      /* QA YEI-F-01: a new bank, the fader at the bottom, CHORUS OFF */
-    yload(YEI_GE * 64u);
+    yload(YEI_GX * 64u);
     t->p[P_CHOR] = 0;
     jr_fseed(3, 0);
     jr_ffx(3, 3);                                       /* (a fast push: its first reading already 3) */
     jr_ffx(3, 60);
     jr_glide_flush(t);
     ycheck(t->p[P_CHOR] == 60, "FX bank: a fast first push from the bottom past CHORUS 0 takes it over (YEI-F-01)");
-    yload(YEI_GE * 64u);
+    yload(YEI_GX * 64u);
     t->p[P_CHOR] = 40;
     jr_draw();
-    smk_fbank = 1;                                      /* (the FX faders' view: J-C80's CHORUS moved) */
+    smk_fbank = 1;                                      /* (the FX faders' view: J-OBX's CHORUS moved) */
     jr_fx_reset();
     jr_ffx(3, 40);
     jr_ffx(3, 82);
     jr_glide_flush(t);
     ui.force = 1;
     ui_draw();
-    yshot("j80_fx_fader_chorus");
+    yshot("jobx_fx_fader_chorus");
+    yload(YEI_GE * 64u);                                /* (J-C80: the fourth fader is its ensemble's DEPTH) */
+    t->p[C8_CDP] = 40;
+    jr_fx_reset();
+    jr_ffx(3, 40);
+    jr_ffx(3, 82);
+    jr_glide_flush(t);
+    ycheck(t->p[C8_CDP] == 82 && t->p[C8_CHO] == 0, "FX bank: J-C80's fourth fader: the DEPTH of its chorus, CHORUS itself its pad's");
     yload(3u);
     jr_draw();
     jr_fbank_say();
@@ -393,7 +400,7 @@ static void ypad3(void)
             int d3;
             yload(YG11[g] * 64u + pi);
             pn = jr_pn();
-            if (pn == &YEI_PCZ || pn == &YEI_PB3 || pn == &YEI_POBX)   /* (their pads are the original's; tests/yei_czpanel_test.c,
+            if (pn == &YEI_PCZ || pn == &YEI_PB3 || pn == &YEI_POBX || pn == &YEI_P80)   /* (their pads are the original's; tests/yei_czpanel_test.c,
                                                          * yei_b3panel_test.c, yei_obxpanel_test.c) */
                 break;
             memcpy(p0, t->p, sizeof p0);
@@ -461,21 +468,59 @@ static void ypad3(void)
         velo_set(0, VELO_OFF);
         velo_import((const uint8_t (*)[32])memset(favorites.factory, 0, sizeof favorites.factory));
     }
-    /* J-C80's LAYER: the preset's balance, I alone, II alone, the preset's again */
+    /* J-C80's pads: Ch II, the tones of each channel, PANEL by a knob and back by its pad; a load: channel I again */
     {
-        uint32_t ok = 1;
-        for (pi = 0; pi < yg_count(YEI_GE); pi++) {
-            int32_t b;
-            yload(YEI_GE * 64u + pi);
-            b = t->p[P_E3];
-            jr_pad(2);
-            ok &= t->p[P_E3] == 0 && !strcmp(ui.msg, "LAYER I") && jr_pn()->pad_lit(2) == 39;
-            jr_pad(2);
-            ok &= t->p[P_E3] == 127 && !strcmp(ui.msg, "LAYER II") && jr_pn()->pad_lit(2) == 1;
-            jr_pad(2);
-            ok &= t->p[P_E3] == b && !strcmp(ui.msg, "LAYER I+II") && jr_pn()->pad_lit(2) == 10;
+        const yei_panel_t *pn;
+        uint32_t ok = 1, k, n;
+        yload(YEI_GE * 64u);
+        pn = jr_pn();
+        for (k = 0; k < 2u; k++) {
+            ok &= pn->pad_lit(14) == (int)k && pn->pad_lit(30) == (int)k;
+            for (n = 0; n < 11u; n++) {
+                pn->pad_press((int)(16u + n));
+                ok &= c8_tone_of(t->p, k) == (int32_t)n && pn->pad_lit((int)(16u + n)) == 1 && !pn->pad_lit(27);
+            }
+            yei_put(t, C8_V(k, C8_LPF), 33);
+            jr_glide_flush(t);
+            ok &= pn->pad_lit(27) == 1 && pn->pad_lit(26) == 0;
+            pn->pad_press(18);
+            jr_glide_flush(t);
+            ok &= c8_tone_of(t->p, k) == 2;
+            pn->pad_press(27);
+            jr_glide_flush(t);
+            ok &= pn->pad_lit(27) == 1 && t->p[C8_V(k, C8_LPF)] == 33;
+            pn->pad_press(14);
         }
-        ycheck(ok, "0.6 J-C80's LAYER: I, II, then the preset's own balance, on its 24 presets");
+        pn->pad_press(14);
+        yload(YEI_GE * 64u + 1u);
+        ok &= !pn->pad_lit(14);
+        ycheck(ok, "J-C80: Ch II, the 22 tones, PANEL lit by a knob and back by its pad, a load: channel I");
+        ok = 1;
+        for (k = 0; k < 2u; k++) {                      /* the pages' knobs and the faders: the channel's own */
+            int16_t b[P_COUNT];
+            uint32_t pg, q, d = 0, o = 0;
+            for (pg = 1; pg < 3u; pg++)
+                for (q = 0; q < 8u; q++) {
+                    uint32_t id = pn->pg[pg].k[q].param, w = pn->kparam(id);
+                    memcpy(b, t->p, sizeof b);
+                    pn->kturn(t, id, t->p[w] > 60 ? -5 : 5);
+                    jr_glide_flush(t);
+                    for (n = 0; n < C8_NV; n++)
+                        d += t->p[C8_V(k, n)] != b[C8_V(k, n)], o += t->p[C8_V(!k, n)] != b[C8_V(!k, n)];
+                }
+            ok &= d == 16u && !o;
+            memcpy(b, t->p, sizeof b);
+            if (k)
+                for (n = 0; n < 4u; n++)
+                    ok &= pn->adsr(t, n, 50 + (int32_t)n) >= 0;
+            jr_glide_flush(t);
+            for (n = 0; k && n < 4u; n++)
+                ok &= t->p[C8_V(1, C8_A + n)] == 50 + (int32_t)n && t->p[P_ATK + n] == b[P_ATK + n];
+            pn->pad_press(14);
+        }
+        jr_page = jr_pads = 0;
+        yload(0);
+        ycheck(ok, "J-C80: the pages VCO and VCF and the faders move the channel shown alone");
     }
     {   /* MENU > VELO SYNTH: the ten synths in order, J-BEAT's empty place passed over */
         uint32_t i, ok = menu_n(MI_VSYN) == VELO_NSYN - 1u;
@@ -1263,9 +1308,9 @@ int main(int argc, char **argv)
             }
             ok = ok && (jr_pn()->pad[2].name || jr_pn() == &YEI_PCZ || jr_pn() == &YEI_PB3) && !jr_pn()->pad[15].name == (jr_pn() != &YEI_PB3) && jr_pn()->pad[0].name &&
                  strcmp(jr_pn()->pad[0].name, "KNOBS") && nf == (YG11[g] == YEI_GA ? 2u : YG11[g] == YEI_GP ? 5u :
-                        jr_pn() == &YEI_PB3 ? 7u : jr_pn() == &YEI_PCOMBO || jr_pn() == &YEI_POBX ? 2u : jr_pn() == &YEI_PCZ ? 3u : 1u);   /* (0.7.9, JJ: no ROT pad, the wheel) */
+                        jr_pn() == &YEI_PB3 ? 7u : jr_pn() == &YEI_PCOMBO || jr_pn() == &YEI_POBX || jr_pn() == &YEI_P80 ? 2u : jr_pn() == &YEI_PCZ ? 3u : 1u);   /* (0.7.9, JJ: no ROT pad, the wheel) */
         }
-        ycheck(ok, "Yei 0.7: pad 16 free but for J-B3's, 1 and 3 the synth's, one colour; free pads: J-106's 14, J-PRO's 4, 5, 14, 15, J-B3's 3, 8 .. 13, J-FISA's 6, J-CZ1's 3, 4, J-OBX's 15");
+        ycheck(ok, "Yei 0.7: pad 16 free but for J-B3's, 1 and 3 the synth's, one colour; free pads: J-106's 14, J-PRO's 4, 5, 14, 15, J-B3's 3, 8 .. 13, J-FISA's 6, J-CZ1's 3, 4, J-OBX's 15, J-C80's 14");
         ysetup();
         TSEL->p[P_AMODE] = 0;
         yui_button(B_ARP, 100);
@@ -1422,7 +1467,7 @@ int main(int argc, char **argv)
             }
         }
         ysetup();
-        ycheck(ok && n == 4u, "P-03: RANGE pad lit 10 / 26 / 55 / 100 % on the four synths that have it");
+        ycheck(ok && n == 3u, "P-03: RANGE pad lit 10 / 26 / 55 / 100 % on the three synths that have it");
     }
 
     /* YEI-P-04: the faders pick the value up again after the same preset is loaded again (A12 Brass Swell: A11's
@@ -2018,7 +2063,7 @@ int main(int argc, char **argv)
                         ok &= (kn->param >= YEI_K_VOLUME && kn->param <= YEI_K_TUNE) || kn->param == YEI_K_DLYREP || kn->param == YEI_K_REVTIME;
                     } else {
                         ok &= kn->param < P_COUNT || kn->param == YEI_K_ENV || kn->param == YEI_K_PWM ||
-                              kn->param == YEI_K_W2 || (kn->param >= YEI_K_OWN && kn->param < YEI_K_OWN + 16u) || !kn->lab || !kn->lab[0];
+                              kn->param == YEI_K_W2 || YEI_IS_OWN(kn->param) || !kn->lab || !kn->lab[0];
                     }
                 }
             if (n != NG[y])
@@ -2143,15 +2188,15 @@ int main(int argc, char **argv)
     ydraw();
     yshot("jfive");
     jr_page = 0;
-    yload(YEI_GE * YEI_GSIZE);                          /* J-C80: E11 (Dual Brass), its LAYERS page */
+    yload(YEI_GE * YEI_GSIZE);                          /* J-C80: E11, its MAIN page */
     ycheck(eng_idx(TSEL->eng_req) == ENGI_DUAL && jr_pn() == &YEI_P80 && jr_cur(TSEL) == YEI_GE * YEI_GSIZE,
            "E11: DUAL, the J-C80 panel");
     ydraw();
-    yshot("j80_layers");
+    yshot("j80_main");
     jr_page = 1;
     jr_hot = 0;
     ydraw();
-    yshot("j80_filter");
+    yshot("j80_vco");
     jr_page = 0;
     {                                                   /* (0.4, JJ) PARA: every parameter at once */
         uint32_t pressed = 1u << panel.btn[B_EDIT], g;

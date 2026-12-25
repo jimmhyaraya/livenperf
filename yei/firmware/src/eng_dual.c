@@ -120,75 +120,82 @@ static const preset_t DUAL_PRESETS[] = {
     {"Brass+String", {64, 7, 64, 64, 6, 0, 36, 70}, {0, 0, 0, 0}, 0, 0, FX(0, 0, 12, 54)},
     {"Flute+String", {60, 7, 64, 64, 9, 0, 36, 70}, {0, 0, 0, 0}, 0, 0, FX(0, 0, 16, 60)},
     {"Bass", {127, 0, 64, 64, 0, 0, 40, 64}, {0, 0, 0, 0}, 0, 1, FX(0, 0, 0, 8)},
-    {"Organ+String", {56, 6, 64, 64, 7, 0, 36, 70}, {0, 0, 0, 0}, 0, 0, FX(0, 0, 10, 54)},
+    {"Sine Lead", {0, 0, 64, 64, 7, 0, 40, 64}, {0, 0, 0, 0}, 0, 1, FX(0, 0, 34, 44)},
     {"Flute+Guitar", {60, 5, 64, 64, 7, 0, 40, 64}, {0, 0, 0, 0}, 0, 0, FX(0, 0, 24, 56)},
     {"Ring Bells", {64, 5, 64, 64, 19, 0, 40, 64}, {0, 0, 0, 0}, 0, 0, FX(0, 0, 20, 60)},
     {"Trem. Piano", {56, 4, 64, 64, 7, 0, 72, 80}, {0, 0, 0, 0}, 0, 0, FX(0, 0, 10, 40)},
     {"Slow Dawn", {58, 9, 58, 64, 1, 0, 36, 70}, {0, 0, 0, 0}, 0, 0, FX(0, 0, 20, 72)},
     {"Init", {0, 0, 64, 64, 7, 0, 40, 64}, {0, 0, 0, 0}, 0, 0, FX(0, 0, 0, 0)},
 };
-typedef struct { uint8_t t1, t2, rel, cho, ring, vel; } c8_y_t;   /* the tones; both RELEASEs (the original's SUSTAIN lever) */
+typedef struct { uint8_t t1, t2, rel, cho, x; } c8_y_t;   /* the tones; both RELEASEs (the original's SUSTAIN lever); 1 the ring
+                                                                  * modulator, 2 channel I its sine alone */
 static const c8_y_t C8_Y[NELEM(DUAL_PRESETS)] = {
-    {2, 2, 60, 0, 0, 100}, /* Brass 16+8 */
-    {2, 2, 66, 0, 0, 100}, /* Night Brass */
-    {1, 1, 76, 0, 0, 100}, /* Night String */
-    {8, 8, 50, 0, 0, 100}, /* Soft Guitar */
-    {8, 4, 44, 0, 0, 100}, /* Guitar Bass */
-    {8, 8, 56, 0, 0, 100}, /* Two Guitars */
-    {3, 9, 56, 0, 0, 100}, /* Air Flute */
-    {0, 0, 70, 1, 0, 100}, /* Strings 1+2 */
-    {4, 5, 46, 2, 0, 100}, /* E.Piano */
-    {5, 5, 24, 0, 0, 100}, /* Clavi 1+2 */
-    {6, 6, 34, 0, 0, 100}, /* Harpsi 1+2 */
-    {7, 7, 20, 2, 0, 100}, /* Organ 1+2 */
-    {9, 9, 36, 0, 0, 100}, /* Funky 1+2 */
-    {10, 10, 30, 0, 0, 100}, /* Funky 3+4 */
-    {2, 3, 50, 0, 0, 100}, /* Brass 1+3 */
-    {2, 0, 66, 1, 0, 100}, /* Brass+String */
-    {3, 1, 70, 1, 0, 100}, /* Flute+String */
-    {8, 4, 24, 0, 0, 100}, /* Bass */
-    {7, 0, 60, 1, 0, 100}, /* Organ+String */
-    {3, 8, 60, 0, 0, 100}, /* Flute+Guitar */
-    {4, 6, 76, 0, 1, 100}, /* Ring Bells */
-    {4, 8, 50, 2, 0, 100}, /* Trem. Piano */
-    {1, 2, 90, 1, 0, 100}, /* Slow Dawn */
-    {1, 1, 30, 0, 0, 100}, /* Init */
+    {2, 2, 60, 0, 0}, /* Brass 16+8 */
+    {2, 2, 66, 0, 0}, /* Night Brass */
+    {1, 1, 76, 0, 0}, /* Night String */
+    {8, 8, 50, 0, 0}, /* Soft Guitar */
+    {8, 4, 44, 0, 0}, /* Guitar Bass */
+    {8, 8, 56, 0, 0}, /* Two Guitars */
+    {3, 9, 56, 0, 0}, /* Air Flute */
+    {0, 0, 70, 1, 0}, /* Strings 1+2 */
+    {4, 5, 46, 2, 0}, /* E.Piano */
+    {5, 5, 24, 0, 0}, /* Clavi 1+2 */
+    {6, 6, 34, 0, 0}, /* Harpsi 1+2 */
+    {7, 7, 20, 2, 0}, /* Organ 1+2 */
+    {9, 9, 36, 0, 0}, /* Funky 1+2 */
+    {10, 10, 30, 0, 0}, /* Funky 3+4 */
+    {2, 3, 50, 0, 0}, /* Brass 1+3 */
+    {2, 0, 66, 1, 0}, /* Brass+String */
+    {3, 1, 70, 1, 0}, /* Flute+String */
+    {8, 4, 24, 0, 0}, /* Bass */
+    {3, 3, 34, 0, 2}, /* Sine Lead */
+    {3, 8, 60, 0, 0}, /* Flute+Guitar */
+    {4, 6, 76, 0, 1}, /* Ring Bells */
+    {4, 8, 50, 2, 0}, /* Trem. Piano */
+    {1, 2, 90, 1, 0}, /* Slow Dawn */
+    {1, 1, 30, 0, 0}, /* Init */
 };
 #define DUAL_LV(trim) (104 + (trim))
 static const uint8_t DUAL_LVL[NELEM(DUAL_PRESETS)] = {   /* (tools/yei_levels.py) */
-    DUAL_LV(-30),   /* Brass 16+8 */
-    DUAL_LV(-30),   /* Night Brass */
-    DUAL_LV(-30),   /* Night String */
-    DUAL_LV(-30),   /* Soft Guitar */
-    DUAL_LV(-30),   /* Guitar Bass */
-    DUAL_LV(-30),   /* Two Guitars */
-    DUAL_LV(-30),   /* Air Flute */
-    DUAL_LV(-30),   /* Strings 1+2 */
-    DUAL_LV(-30),   /* E.Piano */
-    DUAL_LV(-30),   /* Clavi 1+2 */
-    DUAL_LV(-30),   /* Harpsi 1+2 */
-    DUAL_LV(-30),   /* Organ 1+2 */
-    DUAL_LV(-30),   /* Funky 1+2 */
-    DUAL_LV(-30),   /* Funky 3+4 */
-    DUAL_LV(-30),   /* Brass 1+3 */
-    DUAL_LV(-30),   /* Brass+String */
-    DUAL_LV(-30),   /* Flute+String */
-    DUAL_LV(-30),   /* Bass */
-    DUAL_LV(-30),   /* Organ+String */
-    DUAL_LV(-30),   /* Flute+Guitar */
-    DUAL_LV(-30),   /* Ring Bells */
-    DUAL_LV(-30),   /* Trem. Piano */
+    DUAL_LV(-31),   /* Brass 16+8 */
+    DUAL_LV(-32),   /* Night Brass */
+    DUAL_LV(-31),   /* Night String */
+    DUAL_LV(-22),   /* Soft Guitar */
+    DUAL_LV(-22),   /* Guitar Bass */
+    DUAL_LV(-24),   /* Two Guitars */
+    DUAL_LV(-32),   /* Air Flute */
+    DUAL_LV(-22),   /* Strings 1+2 */
+    DUAL_LV(-12),   /* E.Piano */
+    DUAL_LV(-14),   /* Clavi 1+2 */
+    DUAL_LV(7),   /* Harpsi 1+2 */
+    DUAL_LV(-34),   /* Organ 1+2 */
+    DUAL_LV(-18),   /* Funky 1+2 */
+    DUAL_LV(-32),   /* Funky 3+4 */
+    DUAL_LV(-29),   /* Brass 1+3 */
+    DUAL_LV(-25),   /* Brass+String */
+    DUAL_LV(-32),   /* Flute+String */
+    DUAL_LV(-22),   /* Bass */
+    DUAL_LV(-30),   /* Sine Lead */
+    DUAL_LV(-35),   /* Flute+Guitar */
+    DUAL_LV(-6),   /* Ring Bells */
+    DUAL_LV(-23),   /* Trem. Piano */
     DUAL_LV(-30),   /* Slow Dawn */
-    DUAL_LV(-30),   /* Init */
+    DUAL_LV(-27),   /* Init */
 };
 static void dual_preset_x(int16_t *p, uint32_t pi)     /* engines.c yei_preset_x */
 {
     const c8_y_t *y = &C8_Y[pi % NELEM(C8_Y)];
+    uint32_t i;
     p[C8_LAW] = 3;
     c8_tone(p, 0, y->t1), c8_tone(p, 1, y->t2);
     p[C8_V(0, C8_R)] = p[C8_V(1, C8_R)] = y->rel;
     p[C8_CHO] = y->cho;
-    p[C8_RM] = y->ring ? 90 : 0, p[C8_RS] = 104, p[C8_RD] = 20, p[C8_RA] = 0, p[C8_RE] = 90;
+    if (y->x == 2u) {
+        for (i = 0; i < C8_NV; i++)
+            p[C8_V(0, i)] = i == C8_SIN || i == C8_S || i == C8_LEV ? 127 : i == C8_LPF ? 90 : i == C8_A || i == C8_WAV ? 4 : i == C8_R ? 44 : 0;
+        p[P_LD_PIT] = 3;                               /* (a little vibrato) */
+    }
+    p[C8_RM] = y->x == 1u ? 90 : 0, p[C8_RS] = 104, p[C8_RD] = 20, p[C8_RA] = 0, p[C8_RE] = 90;
     p[P_LEVEL] = DUAL_LVL[pi % NELEM(DUAL_LVL)];
     p[P_LRATE] = 76;                                   /* (the SUB OSCILLATOR, its depths at 0) */
 }

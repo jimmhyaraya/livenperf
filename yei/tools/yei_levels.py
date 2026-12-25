@@ -161,15 +161,19 @@ def juno_write(new):
 
 
 def apply(rows):
+    """every synth measured: LISTS=4 (yei_level_test.c) measures and writes J-C80's alone"""
     def lv(eng, p0=0):
         q = sorted((r for r in rows if r["eng"] == eng), key=lambda r: r["pi"])
         assert [r["pi"] for r in q] == list(range(p0, p0 + len(q))), eng
         return [r["new"] for r in q]
     trim = lambda v: str(v - 104)               # (the *_LV macros: LEVEL's default + the trim)
+    if lv(16):
+        sub_rows(SRC / "eng_dual.c", "DUAL_LVL[", r"DUAL_LV\((-?\d+)\)", lv(16), trim)
+    if not lv(13):
+        return
     juno_write(lv(13))
     sub_rows(SRC / "eng_ladder.c", "LADDER_X[", r"LADDER_LV\((-?\d+)\)", lv(14), trim)
     sub_rows(SRC / "eng_polymod.c", "POLYMOD_X[", r"POLYMOD_LV\((-?\d+)\)", lv(15), trim)
-    sub_rows(SRC / "eng_dual.c", "DUAL_X[", r"DUAL_LV\((-?\d+)\)", lv(16), trim)
     sub_rows(ROOT / "firmware/engines/src/eng_wheel.c", "WHEEL_X[]", r"YLVL\((\d+)\)", lv(7, WHEEL_P0))
     sub_list(SRC / "engines.c", "TONE_LV[NELEM(TONE_PRESETS)] = {", lv(17))
     sub_list(SRC / "engines.c", "DRUM_LV[NELEM(DRUM_PRESETS)] = {", lv(10))

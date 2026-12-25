@@ -420,7 +420,7 @@ static void accent(void)
 {
     static const struct { uint32_t e; const char *n, *syn; } P[] = {
         {ENGI_JU8, "Warm Pad", "J-8"}, {ENGI_JU8, "Dark Pad", "J-8"}, {ENGI_JU8, "Sync Bass", "J-8"},
-        {ENGI_DUAL, "Rising Tide", "J-C80"}, {ENGI_DUAL, "Warm Pad", "J-C80"}, {ENGI_LADDER, "Whistle Ld", "J-MINI"},
+        {ENGI_DUAL, "Brass 16+8", "J-C80"}, {ENGI_DUAL, "Night String", "J-C80"}, {ENGI_LADDER, "Whistle Ld", "J-MINI"},
         {ENGI_POLYMOD, "Poly Pad", "J-PRO"}, {ENGI_OBX, "Uni Bass", "J-OBX"}};
     uint32_t i, pi, vl;
     char s[400] = "";

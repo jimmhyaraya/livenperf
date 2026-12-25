@@ -42,7 +42,7 @@ typedef struct {
     c8_ch_t v[NVOICE][2];
     int32_t at[NVOICE], pb[NVOICE];    /* the touch (Q8), the bend still to go (Q8 of 1/16 semitone) */
     int32_t lp[2], hp[2], rl[2], rh[2], pw[2], pd[2];   /* the knobs' glides (Q8) */
-    int32_t g[2], gs[2], gn[2];        /* the channels' gains (LEVEL and MIX), the sines', the noises' */
+    int32_t g[2], gs[2], gn[2], gs0[2];    /* the channels' gains (LEVEL and MIX), the sines' (and at the block's start), the noises' */
     uint32_t pph[2], w[2];             /* the width's sine, and the width now */
     int32_t re, rm, rm1;               /* the ring modulator's envelope (Q24), its share at the block's start and end */
     uint32_t rph, rinc, rng;
@@ -144,6 +144,7 @@ static void c8_block(track_t *t)
             ps->lp[k] = lp, ps->hp[k] = hp;
         }
         c8_to(&ps->rl[k], rl, st), c8_to(&ps->rh[k], rh, st), c8_to(&ps->pw[k], pw, st), c8_to(&ps->pd[k], pd, st);
+        ps->gs0[k] = ps->on ? ps->gs[k] : gs;
         c8_to(&ps->g[k], g, st * 2), c8_to(&ps->gs[k], gs, st * 2), c8_to(&ps->gn[k], gn, st * 2);
         nz |= (uint32_t)ps->gn[k];
         /* the width: 50 .. 90 %, turned by its sine */
@@ -235,14 +236,14 @@ static void c8_filt(c8_ch_t *c, int32_t *x, uint32_t n, const c8_f_t *hp, const 
 
 static void c8_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
-    static const uint8_t FT[6] = {0, 192, 192 + 112, 384, 384 + 112, 576};      /* 1/16 semitones over 16' */
+    static const uint16_t FT[6] = {0, 192, 192 + 112, 384, 384 + 112, 576};      /* 1/16 semitones over 16' */
     c8_part_t *ps = c8_part(t);
     const int16_t *p = t->p;
     uint32_t vi = (uint32_t)(v - t->v) % NVOICE, k, i, sb, nsb;
     int32_t at = ps->at[vi], key = je_key16(t, v) - 60 * 16, kv = (key * 299) >> 4, pit, fin, mv, bri = p[C8_BRI] - 64, vel;
     int32_t x[CTL];
     at = ps->at[vi] = at + ((C8_TOUCH(t) << 8) - at) / 138;         /* (100 ms; / : it lands within half a step) */
-    ps->pb[vi] -= ps->pb[vi] / 48;                                  /* (~35 ms, E) */
+    ps->pb[vi] += (47 - ps->pb[vi]) / 48;                              /* (~35 ms, E) */
     pit = m->pitch16 + (ps->pb[vi] >> 8) - 192;
     fin = m->fine + (at ? mulq15((t->lfo_val * (at >> 4)) >> 11, 120) : 0) + (((ps->pb[vi] & 255) * 948) >> 14);
     vel = mulq15(v->vel * 258, VOICE_FS);
@@ -280,7 +281,7 @@ static void c8_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
         a1 = mulq15(mulq15(ev > 0xFFFFFF ? 32767 : ev >> 9, ps->g[k]), vel);
         if (b & 4u)
             a1 += mulq15(a1, (at >> 8) * 106);    /* (+ 3 dB at full touch, E) */
-        c->a = a1 = mulq15(a1, m->amp1);
+        c->a = a1 = mulq15(a1 > 32767 ? 32767 : a1, m->amp1);
         v->ph[k] = ph + inc * n;
         /* what moves both filters: the key as far as the note; 3.08 to 1 the LFO and the host's, the velocity (from 84, the
          * middle of what the keys give), the touch; BRILLIANCE 22.5 steps and 7.3 either way */
@@ -307,10 +308,10 @@ static void c8_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
         }
         da = (a1 - a0) * (65536 / (int32_t)CTL);
         a0 = a0 * 65536;
-        if (ps->gs[k]) {                               /* the sine, past the filters */
-            int32_t gs = ps->gs[k];
-            for (i = 0; i < n; i++, ph += inc)
-                x[i] += mulq15(sine_i(ph), gs) * 64;
+        if (ps->gs[k] | ps->gs0[k]) {                  /* the sine, past the filters */
+            int32_t gs = ps->gs0[k] << 5, dg = ps->gs[k] - ps->gs0[k];
+            for (i = 0; i < n; i++, ph += inc, gs += dg)
+                x[i] += mulq15(sine_i(ph), gs >> 5) * 64;
         }
         for (s = x, e = x + n, o = out; s < e; s++, a0 += da)
             *o++ += c8_hi(*s, a0) >> 5;

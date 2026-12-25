@@ -325,7 +325,7 @@ static double bright(uint32_t nb)                       /* the slope's energy ov
 static void t_filter(void)
 {
     static const struct { uint8_t e, cut, trk; } F[6] = {{ENGI_JUNO, P_E4, P_E7}, {ENGI_LADDER, P_E5, 0}, {ENGI_POLYMOD, P_E6, 0},
-        {ENGI_DUAL, P_E4, 0}, {ENGI_JU8, P_E4, J8_FKEY}, {ENGI_OBX, P_E4, OBX_TRK}};
+        {ENGI_DUAL, P_LN5, 0}, {ENGI_JU8, P_E4, J8_FKEY}, {ENGI_OBX, P_E4, OBX_TRK}};
     uint32_t i;
     double w = 0;
     char b[120] = "";
@@ -339,6 +339,8 @@ static void t_filter(void)
             T->p[F[i].trk] = 127;
         if (F[i].e == ENGI_LADDER)
             T->p[MINI_SW] = 1;                          /* (.. one oscillator: none either) */
+        if (F[i].e == ENGI_DUAL)
+            c8_tone(T->p, 0, 7), T->p[C8_MIX] = 0, T->p[C8_V(0, C8_LPF)] = 60;    /* (one channel, its filter still) */
         if (F[i].e == ENGI_OBX)
             T->p[P_E3] = T->p[OBX_DRIFT] = 0;           /* (no beating) */
         on(84), run(3000);
@@ -393,7 +395,7 @@ static void t_pads(void)
             }
     }
     m = octave(YPN_GLIDE_DEF, V_MONO, 0, 12);
-    CHK(n >= 3u && !bad && m >= 150 && m <= 200, "PADS GLIDE on %u synths: %d, an octave in %.0f ms (150 .. 200)", n, g0, m);
+    CHK(n >= 2u && !bad && m >= 150 && m <= 200, "PADS GLIDE on %u synths: %d, an octave in %.0f ms (150 .. 200)", n, g0, m);
     f = octave(YJ8_GLI[1], V_MONO, 0, 12), m = octave(YJ8_GLI[2], V_MONO, 0, 12), l = octave(YJ8_GLI[3], V_MONO, 0, 12);
     CHK(f >= 60 && f <= 110 && m >= 150 && m <= 220 && l >= 400 && l <= 700, "PADS J-8's FAST MID SLOW: an octave in %.0f, %.0f, %.0f ms", f, m, l);
 }

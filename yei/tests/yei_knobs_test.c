@@ -35,6 +35,7 @@ static void yrender(uint32_t e, uint32_t pi, const pset_t *ps, float *l, float *
     mg_q8 = -1;
     memset(organ_mem, 0, sizeof organ_mem);   /* (WHEEL's free-running wheels: the same start) */
     memset(B3_MEM(t), 0, sizeof(b3_part_t));            /* (.. and J-B3's cabinet: its rotors wander) */
+    memset(C8_MEM(t), 0, sizeof(c8_part_t));            /* (.. J-C80's ensemble) */
     rng_state = 0x1234567u;
     vage = 0;                                           /* (J-MINI's free-running phases go by it) */
     memset(t->v, 0, sizeof t->v);
@@ -127,10 +128,10 @@ static const struct {
     {"J-PRO   MOD K8  F-RELEASE", ENGI_POLYMOD, "Init", {{P_ED_FLT, 30}, {P_REL, 100}, END}, PM_FREL, 0, 110},
     {"J-PRO   pad 5   KEY TRACK", ENGI_POLYMOD, "Init", {{P_E6, 50}, END}, PM_TRK, 1, 2},
     {"J-FISA  VOI K1  SPREAD", ENGI_WHEEL, "", {END}, P_SPRD, 0, 100, 1},
-    {"J-C80   LAY K1  SINE LEVEL", ENGI_DUAL, "Soft Horns", {END}, C80_SIN, 20, 100},
-    {"J-C80   FLT K6  F-ATTACK", ENGI_DUAL, "", {END}, C80_FA, 20, 100},
-    {"J-C80   FLT K7  F-DECAY", ENGI_DUAL, "", {END}, C80_FD, 20, 100},
-    {"J-C80   pad 1   RING MOD", ENGI_DUAL, "", {{C80_RS, 100}, END}, C80_RM, 0, 100},
+    {"J-C80   VCF K6  SINE LEVEL", ENGI_DUAL, "", {END}, P_FM2_DEC, 20, 100},
+    {"J-C80   VCF K3  F-ATTACK", ENGI_DUAL, "", {END}, P_FM1_DEC, 20, 100},
+    {"J-C80   VCF K4  F-DECAY", ENGI_DUAL, "", {END}, P_FM1_SUS, 20, 100},
+    {"J-C80   MOD K5  RING MOD", ENGI_DUAL, "", {{C8_RS, 100}, END}, C8_RM, 0, 100},
     /* the pads */
     {"J-106   pad 15  UNISON", ENGI_JUNO, "", {END}, P_VOICE, V_POLY, V_UNISON},
     {"J-106   pad 14  GLIDE", ENGI_JUNO, "", {{P_VOICE, V_MONO}, END}, P_GLIDE, 0, 60},
@@ -141,9 +142,15 @@ static const struct {
     {"J-MINI  pad 14  TRACK", ENGI_LADDER, "INIT", {END}, MINI_TRK, 1, 4},
     {"J-PRO   pad 15  LFO WAVE", ENGI_POLYMOD, "Init", {{P_LD_PIT, 40}, END}, P_LWAVE, 0, 3},
     {"J-PRO   pad 14  GLIDE", ENGI_POLYMOD, "Init", {{P_VOICE, V_MONO}, END}, P_GLIDE, 0, 60},
+    {"J-C80   MAIN K1 MIX", ENGI_DUAL, "", {END}, C8_MIX, 0, 127},
+    {"J-C80   MAIN K4 PITCH BEND", ENGI_DUAL, "", {END}, C8_IPB, 0, 100},
+    {"J-C80   MOD K6  DETUNE II", ENGI_DUAL, "", {END}, C8_DET, 0, 30},
+    {"J-C80   FEET", ENGI_DUAL, "", {END}, C8_FEET, 7, 9},
+    {"J-C80   CHORUS", ENGI_DUAL, "", {END}, C8_CHO, 0, 1, 1},
+    {"J-C80   TREMOLO", ENGI_DUAL, "", {END}, C8_CHO, 0, 2, 1},
     {"J-C80   pad 12  VOICE UNISON", ENGI_DUAL, "", {END}, P_VOICE, V_POLY, V_UNISON},
     {"J-C80   pad 12  VOICE MONO", ENGI_DUAL, "", {END}, P_VOICE, V_POLY, V_LEGATO},
-    {"J-C80   pad 10  VIBRATO", ENGI_DUAL, "", {{P_LRATE, 60}, END}, P_LD_PIT, 0, 3},
+    {"J-C80   MAIN K6 SUB > VCO", ENGI_DUAL, "", {{P_LRATE, 60}, END}, P_LD_PIT, 0, 3},
     {"J-PRO   pad 1   POLY MOD", ENGI_POLYMOD, "Init", {END}, P_E4, 0, 40},
     {"J-CZ1   DCO K8  GLIDE", ENGI_PHASE, "", {{P_VOICE, V_MONO}, END}, P_GLIDE, 0, 60},
     {"J-DX7   LFO K1  TREMOLO", ENGI_FM6, "", {END}, P_LD_AMP, 0, 64},
@@ -156,8 +163,8 @@ static const struct {
     {"J-B3    VIB K4  VIB DELAY", ENGI_TONE, "", {{P_LD_PIT, 40}, END}, P_LFADE, 0, 100},
     {"J-B3    VIB K5  GLIDE", ENGI_TONE, "", {{P_VOICE, V_MONO}, END}, P_GLIDE, 0, 60},
     {"J-C80   pad 13  LFO TRIG", ENGI_DUAL, "", {{P_LD_PIT, 40}, {P_LRATE, 40}, END}, P_LTRIG, 0, 1},
-    {"J-C80   pad 15  LFO WAVE", ENGI_DUAL, "", {{P_LD_PIT, 40}, END}, P_LWAVE, 0, 3},
-    {"J-C80   pad 14  GLIDE", ENGI_DUAL, "", {{P_VOICE, V_MONO}, END}, P_GLIDE, 0, 60},
+    {"J-C80   pad 11  SUB OSC WAVE", ENGI_DUAL, "", {{P_LD_PIT, 40}, END}, P_LWAVE, 0, 3},
+    {"J-C80   MOD K7  PORTAMENTO", ENGI_DUAL, "", {{P_VOICE, V_MONO}, END}, P_GLIDE, 0, 60},
 };
 
 int main(void)

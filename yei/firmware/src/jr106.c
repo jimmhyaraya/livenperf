@@ -907,7 +907,7 @@ enum { JR_KNONE, JR_KOSC, JR_KFLT, JR_KMOD, JR_KMIX, JR_KFX };
 static uint8_t jr_kind, jr_kat = 0xFF;                  /* .. and the page it was taken from (0xFF: none yet) */
 static uint8_t jr_kind_of(const yei_panel_t *pn, uint32_t pg)
 {
-    static const char K[] = "\1DCO\1OSC\1VCO\1LINES\1FM\1VOICES\1BARS\1KIT\2VCF\2FILTER\3CTRL\3MOD\3VIB\3EFFECT\3LFO\4MIXER\4MIX\5FX\6";
+    static const char K[] = "\1DCO\1OSC\1VCO\1LINES\1FM\1VOICES\1BARS\1KIT\2VCF\2FILTER\3CTRL\3MOD\3VIB\3EFFECT\3LFO\4MIXER\4MIX\4MAIN\5FX\6";
     const char *n = pn->pg[pg % YEI_NPG].name, *k = K;
     uint32_t i;
     while (n && *k < 6) {
@@ -2992,7 +2992,15 @@ static void jr_center_pads(const yei_panel_t *pn)
         for (e = pn->psec; e->name; e++)
             if ((e->a >= 16u) == (jr_pp2 != 0)) {
                 int32_t a = e->a & 15, y0 = 22 + (a / 8) * JR_PADS_PITCH, x0 = (a % 8) * 30 + 2, x1 = ((e->b & 15) % 8) * 30 + 28;
-                cv_text_in((x0 + x1) / 2 - 40, y0 - (int32_t)AF_S_CAP_Y, 80, &AF_S, e->name, pn->pg[0].col, JR_BLACK);
+                const char *en = e->name;
+                char eb[24], ea[24];
+                if (en[0] == 2 && pn->phead) {          /* (J-C80: of the channel the pads edit, I or II) */
+                    en = pn->phead(ea, eb) ? " II" : " I";
+                    str_cpy(eb, e->name + 1, sizeof eb);
+                    str_cpy(eb + str_len(eb), en, 4);
+                    en = eb;
+                }
+                cv_text_in((x0 + x1) / 2 - 50, y0 - (int32_t)AF_S_CAP_Y, 100, &AF_S, en, pn->pg[0].col, JR_BLACK);
                 cv_rect(x0, y0 + 10, x1 - x0, 1, pn->pg[0].col);
             }
     }

@@ -11,7 +11,7 @@
  *                     (the velocity) and AFTER
  *            MOD:     RING MODULATOR: ATTACK DECAY DEPTH SPEED MODULATION | DETUNE II, PORTAMENTO, the ensemble's SPEED
  *            FX:      as every synth's; the faders' fourth there the ensemble's DEPTH
- *   PADS 1   FEET (six) | pulse, saw (each on / off) | SUB OSCILLATOR's wave: sine, saw, saw down, square, noise
+ *   PADS 1   FEET (six) | pulse, saw (each on / off) | SUB OSCILLATOR's wave: sine, saw down, saw up, square, noise
  *   PADS 2   the TONE SELECTOR, the channel's 11 tones and PANEL: lit by itself once a value of the channel is moved, pressed
  *            it brings back what the channel had before a tone was taken | TREMOLO, CHORUS
  *   SEQ      TOUCH, a switch: full pressure */
@@ -41,7 +41,7 @@ static int y80_lit(int p)
     if (p < Y8_PLS)
         return y80_feet(t, k) == p;
     if (p >= Y8_L0 && p < Y8_L0 + 5) {
-        static const uint8_t W[5] = {0, 2, 1, 3, 4};   /* (N_LWAVE; 1, the triangle's place: J-C80's saw down, voice.c lfo_wave) */
+        static const uint8_t W[5] = {0, 1, 2, 3, 4};   /* (N_LWAVE; 1, the triangle's place: J-C80's saw down, voice.c lfo_wave) */
         return t->p[P_LWAVE] == W[p - Y8_L0];
     }
     if (p >= Y8_T0 && p <= Y8_PNL) {
@@ -61,8 +61,8 @@ static int y80_lit(int p)
 static void y80_press(int p)
 {
     static const char *const FN[6] = {"16'", "8'", "5 1/3'", "4'", "2 2/3'", "2'"},
-        *const LN[5] = {"SINE", "SAW", "SAW DOWN", "SQUARE", "NOISE"};
-    static const uint8_t W[5] = {0, 2, 1, 3, 4};
+        *const LN[5] = {"SINE", "SAW DOWN", "SAW UP", "SQUARE", "NOISE"};
+    static const uint8_t W[5] = {0, 1, 2, 3, 4};
     track_t *t = TSEL;
     uint32_t k = y80_ch(), i;
     int32_t a = y80_feet(t, 0), b = y80_feet(t, 1);
@@ -172,8 +172,8 @@ static const yei_psec_t Y80_KS_1[] = {{"VCO", 0, 3}, {"VCF", 4, 7}, {0}};
 static const yei_psec_t Y80_KS_2[] = {{"VCF ENV", 0, 4}, {"VCA", 5, 5}, {"TOUCH", 6, 7}, {0}};
 static const yei_psec_t Y80_KS_3[] = {{"RING MODULATOR", 0, 3}, {"RING", 4, 4}, {"CH II", 5, 5}, {"PORTA", 6, 6}, {"CHORUS", 7, 7}, {0}};
 static const yei_psec_t Y80_KS_FX[] = {{"SOUND", 0, 0}, {"REVERB", 1, 2}, {"ECHO", 3, 6}, {"OUTPUT", 7, 7}, {0}};
-static const yei_psec_t Y80_PSEC[] = {{"FEET", 0, 5}, {"VCO", 6, 7}, {"SUB OSC", 8, 12},
-                                      {"TONE SELECTOR", 16, 23}, {"TONE", 24, 27}, {"EFFECT", 28, 29}, {0}};
+static const yei_psec_t Y80_PSEC[] = {{"\2FEET", 0, 5}, {"\2VCO", 6, 7}, {"SUB OSC", 8, 12},
+                                      {"\2TONE SELECTOR", 16, 23}, {"\2TONE", 24, 27}, {"EFFECT", 28, 29}, {0}};
 static const char *const Y80_DIAL[YEI_NPG][8] = {
     {"I - II", "BRILL", "RESO", "BEND", "SPEED", "VCO", "VCF", "VCA"},
     {"SPEED", "PWM", "PW", "NOISE", "HPF", "RES H", "LPF", "RES L"},
@@ -218,8 +218,8 @@ const yei_panel_t YEI_P80 = {
     },
     .pad = {
         {"16'", Y80_PA, "16'"}, {"8'", Y80_PA, "8'"}, {"5 1/3'", Y80_PA, "5 1/3'"}, {"4'", Y80_PA, "4'"},
-        {"2 2/3'", Y80_PA, "2 2/3'"}, {"2'", Y80_PA, "2'"}, {"PULSE", Y80_PA, "SQR"}, {"SAW", Y80_PA, "SAW"},
-        {"SUB SINE", Y80_PA, "SINE"}, {"SUB SAW", Y80_PA, "SAW"}, {"SUB DOWN", Y80_PA, "INV"}, {"SUB SQR", Y80_PA, "SQR"},
+        {"2 2/3'", Y80_PA, "2 2/3'"}, {"2'", Y80_PA, "2'"}, {"PULSE", Y80_PA, "SQR"}, {"SAW", Y80_PA, "INV"},
+        {"SUB SINE", Y80_PA, "SINE"}, {"SUB DOWN", Y80_PA, "INV"}, {"SUB UP", Y80_PA, "SAW"}, {"SUB SQR", Y80_PA, "SQR"},
         {"SUB NOISE", Y80_PA, "Noi"}, YEI_PAD_FREE, {"CHANNEL", Y80_PA, "Ch II"}, YEI_PAD_FREE,
     },
     .pad2 = Y80_PAD2,
