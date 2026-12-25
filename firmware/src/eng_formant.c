@@ -98,51 +98,29 @@ static void formant_note_on(track_t *t, voice_t *v)
     }
 }
 
-/* LIVEnPERF 2.5 (Auditor: a pop): TALK to 0 took a held vowel from VOWL2 back to VOWL in a block, a big VOWL jump the
- * same, while the resonators still rang at the old ones. Per part, once a block: the vowels go at most 2 steps a block
- * (~15 ms for 40; a knob's own steps as ever), TALK's share in or out over ~15 ms; no voice sounding: as set */
-static struct { int16_t v0, v1, r; int32_t w; } fmt_gl[NTRK];   /* VOWL, VOWL2, RAND << 8; TALK's share, Q15 */
-static void formant_block(track_t *t)
-{
-    int32_t i, sv = 127 << 8, sw = 32768, x0, x1;
-    uint32_t k = (uint32_t)(t - trk) % NTRK;
-    for (i = 0; i < (int32_t)NVOICE; i++)
-        if (t->v[i].active && t->v[i].env_out)
-            sv = 2 << 8, sw = 1560;
-    x0 = fmt_gl[k].v0, x1 = fmt_gl[k].v1;
-    fmt_gl[k].v0 = (int16_t)(x0 + clamp((t->p[P_E0] << 8) - x0, -sv, sv));
-    fmt_gl[k].v1 = (int16_t)(x1 + clamp((t->p[P_E1] << 8) - x1, -sv, sv));
-    fmt_gl[k].r = (int16_t)(fmt_gl[k].r + clamp((t->p[P_E7] << 8) - fmt_gl[k].r, -sv, sv));   /* (RAND moves them too) */
-    fmt_gl[k].w += clamp((t->p[P_E2] ? 32768 : 0) - fmt_gl[k].w, -sw, sw);
-}
-
 static void formant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     const int16_t *p = t->p;
     fres_t r1, r2, r3, r4;
     int32_t fa[3], ba[3], fb[3], bb[3], k, j, buzz, oq, tilt, gv, gn, og, ogk;
-    pe_rmp_t rg[4];
     uint32_t inc = m->inc, i, te, tp, rp, rn, ratio, bws, f0;
     uint32_t ph = v->ph[0];
     int32_t y1 = v->s[0], y2 = v->s[1], y3 = v->s[2], y4 = v->s[3], y5 = v->s[4], y6 = v->s[5];
     int32_t y7 = (int32_t)v->ph[1], y8 = (int32_t)v->ph[2], lp = v->s[6], nst = formant_nz;
-    uint32_t gl = (uint32_t)(t - trk) % NTRK;           /* (2.5: fmt_gl) */
 
     /* vowel: VOWEL -> VOWL2 over TALK after note-on; ENV / LFO -> FLT move both */
     k = 0;
-    if (p[P_E2] || fmt_gl[gl].w) {
-        uint32_t g = ((uint32_t)v->s[7] & FMT_TALK_MASK) + (p[P_E2] ? ENV_LIN[p[P_E2] & 127] : 0u);
+    if (p[P_E2]) {
+        uint32_t g = ((uint32_t)v->s[7] & FMT_TALK_MASK) + ENV_LIN[p[P_E2] & 127];
         g = g > (1u << 24) ? 1u << 24 : g;
         v->s[7] = (int32_t)(((uint32_t)v->s[7] & ~(uint32_t)FMT_TALK_MASK) | g);
         k = (int32_t)(g >> 9);                          /* Q15 */
         k = (k * (65536 - k)) >> 15;                    /* ease out: the mouth opens fast, then settles */
-        k = (k * fmt_gl[gl].w) >> 15;
     }
     {   /* RAND: both vowels move towards this note's random vowel (0 = off, 127 = fully random) */
-        int32_t rv = (int32_t)(((uint32_t)v->s[7] >> 25) << 8), v0 = fmt_gl[gl].v0, v1 = fmt_gl[gl].v1;
-        int32_t ra = (fmt_gl[gl].r * 258) >> 8;         /* (Q15; at rest RAND * 258, as it was) */
-        v0 += ((rv - v0) * ra) >> 15;
-        v1 += ((rv - v1) * ra) >> 15;
+        int32_t rv = (int32_t)(((uint32_t)v->s[7] >> 25) << 8), v0 = p[P_E0] << 8, v1 = p[P_E1] << 8;
+        v0 += ((rv - v0) * p[P_E7] * 258) >> 15;
+        v1 += ((rv - v1) * p[P_E7] * 258) >> 15;
         vowel_at(v0 + m->cutoff, fa, ba);
         vowel_at(v1 + m->cutoff, fb, bb);
     }
@@ -180,17 +158,6 @@ static void formant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     og = 13000 - ((p[P_E6] - 64) * 50);                 /* output: narrower bands ring louder */
     og = (int32_t)(((int64_t)og * fmt_ratio((60 * 16 - v->pitch_cur) / 4)) >> 16);   /* 1.5 dB / oct: low notes are sparse pulses */
     ogk = (og >> 2) * (4 + (buzz >> 10));               /* presence k = 1 .. 4.9 */
-    if (pe_moved(t, P_E4) | pe_moved(t, P_E5) | pe_moved(t, P_E6) | (m->shp0 != m->shape)) {   /* LIVEnPERF 2.2: BUZZ,
-         * BRTH, Q or an ENV / LFO amount on SHP moved: the
-         * voicing, the noise and the output's gains from the last block's to this one's over the block (they stepped:
-         * up to 3 times the voice's slope, tests/lnp_ramp_test.c); at rest as they were */
-        int32_t b0 = clamp((pe_was(t, P_E4) << 8) + m->shp0 - (64 << 8) + (v->vel - 96) * 40, 0, 127 << 8), q0 = pe_was(t, P_E6);
-        int32_t o0 = (int32_t)(((int64_t)(13000 - ((q0 - 64) * 50)) * fmt_ratio((60 * 16 - v->pitch_cur) / 4)) >> 16);
-        pe_rmp(&rg[0], 32767 - pe_was(t, P_E5) * pe_was(t, P_E5) * 2, gv), pe_rmp(&rg[1], pe_was(t, P_E5) * 258, gn);
-        pe_rmp(&rg[2], o0, og), pe_rmp(&rg[3], (o0 >> 2) * (4 + (b0 >> 10)), ogk);
-        gn |= pe_was(t, P_E5);
-    } else
-        pe_rmp(&rg[0], gv, gv), pe_rmp(&rg[1], gn, gn), pe_rmp(&rg[2], og, og), pe_rmp(&rg[3], ogk, ogk);
 
     for (i = 0; i < n; i++) {
         int32_t e, x, a, s;
@@ -202,10 +169,9 @@ static void formant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
             e = 0;
         e += blep(ph - te, inc) >> 1;                   /* the closure step, band-limited */
         lp += ((e - lp) * tilt) >> 14;
-        x = (lp * pe_rmp_next(&rg[0])) >> 15;
-        og = pe_rmp_next(&rg[2]), ogk = pe_rmp_next(&rg[3]);
+        x = (lp * gv) >> 15;
         if (gn) {
-            int32_t nz = (((int32_t)(noise32(&nst) >> 16) - 32768) * pe_rmp_next(&rg[1])) >> 15;
+            int32_t nz = (((int32_t)(noise32(&nst) >> 16) - 32768) * gn) >> 15;
             x += ph < te ? nz : nz >> 1;                /* aspiration follows the glottal opening */
         }
         /* F1 -> F2 -> F3 -> F4, Q30, rounded; the signal x 64 inside: the rounding
@@ -246,17 +212,16 @@ static void formant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
 
 static const preset_t FORMANT_PRESETS[] = {
     /* VOWEL VOWL2 TALK SHIFT | BUZZ BREATH Q RAND ; vowels A E I O U over 0..127 */
-    {"CHOIR AAH", {0, 0, 0, 0, 40, 22, 60, 0}, {85, 90, 115, 95}, 0, 0, FX(0, 60, 0, 20)},
-    {"SOUL OOH", {110, 0, 0, 0, 30, 30, 55, 0}, {70, 90, 115, 90}, 0, 0, FX(0, 60, 0, 20)},
-    {"TALKBOX", {32, 95, 60, 0, 100, 4, 75, 0}, {4, 70, 110, 40}, 0, 1, FX(10, 15, 0, 5),
+    {"CHOIR AAH", {0, 0, 0, 0, 40, 22, 60, 0}, {85, 90, 115, 95}, 0, 0, FX(0, 60, 10, 70)},
+    {"SOUL OOH", {110, 0, 0, 0, 30, 30, 55, 0}, {70, 90, 115, 90}, 0, 0, FX(0, 60, 10, 70)},
+    {"TALKBOX", {32, 95, 60, 0, 100, 4, 75, 0}, {4, 70, 110, 40}, 0, 1, FX(10, 15, 20, 25),
      XP(P_GLIDE + 1, 60, P_LD_PIT + 1, 2, P_LRATE + 1, 89)},
-    {"WOW BASS", {95, 0, 68, 0, 100, 0, 80, 0}, {0, 70, 70, 30}, 0, 1, FX(10, 0, 0, 0), XP(P_TRANS + 1, -12)},
+    {"WOW BASS", {95, 0, 68, 0, 100, 0, 80, 0}, {0, 70, 70, 30}, 0, 1, FX(10, 0, 0, 6), XP(P_TRANS + 1, -12)},
     /* SLOOP 2.5: a reedy harmonica, a hand tremolo that comes in on long notes */
-    {"HARMONICA", {64, 0, 0, 0, 127, 20, 70, 0}, {4, 70, 115, 25}, 0, 1, FX(10, 10, 0, 5),
+    {"HARMONICA", {64, 0, 0, 0, 127, 20, 70, 0}, {4, 70, 115, 25}, 0, 1, FX(10, 10, 10, 22),
      XP(P_LD_AMP + 1, 18, P_LRATE + 1, 80, P_LFADE + 1, 60)},
-    {"ROBOT", {40, 40, 0, 0, 127, 0, 110, 0}, {0, 60, 110, 20}, 0, 1, FX(10, 0, 0, 0), XP(P_GLIDE + 1, 20)},
-    {"VOX PAD", {20, 100, 110, 0, 50, 30, 60, 10}, {80, 90, 118, 90}, 0, 0, FX(0, 60, 0, 20)},
-    {"INIT", {0, 64, 0, 0, 64, 10, 64, 0}, {0, 64, 127, 16}, 0, 0, FX(0, 0, 0, 0)},   /* (LIVEnPERF 1.1, Jim: INIT, the engine as it starts) */
+    {"ROBOT", {40, 40, 0, 0, 127, 0, 110, 0}, {0, 60, 110, 20}, 0, 1, FX(10, 0, 20, 15), XP(P_GLIDE + 1, 20)},
+    {"VOX PAD", {20, 100, 110, 0, 50, 30, 60, 10}, {80, 90, 118, 90}, 0, 0, FX(0, 60, 15, 70)},
 };
 
 static const engine_t ENG_FORMANT = {
@@ -272,5 +237,5 @@ static const engine_t ENG_FORMANT = {
         {"RAND", F_PCT, 0, 127, 0, 0, 0},
     },
     FORMANT_PRESETS, sizeof(FORMANT_PRESETS) / sizeof(FORMANT_PRESETS[0]), 0, formant_note_on, formant_render,
-    0xF81F, {P_E0, P_E4, P_E5, P_E2}, 4, 0, 0, formant_block,
+    0xF81F, {P_E0, P_E4, P_E5, P_E2}, 4,
 };

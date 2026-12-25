@@ -415,7 +415,7 @@ static __attribute__((noinline)) void px_memb_block(px_modal_blk_t *B, px_modal_
 
 /* n (<= 32) samples: out[i] = the resonator (Q20), aux[i] = the exciter (Q20). The exciter first (skipped
  * once a strike has rung out), then the modes */
-static void px_modal_run(px_modal_blk_t *B, px_modal_t *M, int32_t *out, int32_t *aux, uint32_t n, const int32_t *da)
+static void px_modal_run(const px_modal_blk_t *B, px_modal_t *M, int32_t *out, int32_t *aux, uint32_t n)
 {
     uint32_t i, k, nm = B->n;
     int32_t x[32];
@@ -466,9 +466,6 @@ static void px_modal_run(px_modal_blk_t *B, px_modal_t *M, int32_t *out, int32_t
             acc += (int64_t)c->a * v;
         }
         out[i] = (int32_t)(acc >> 30);                   /* Q28 * Q22 -> Q20 */
-        if (da)                                          /* (LIVEnPERF 2.2: the gains ramped, eng_phys.c) */
-            for (k = 0; k < nm; k++)
-                B->m[k].a += da[k];
     }
 }
 
