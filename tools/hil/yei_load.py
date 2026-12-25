@@ -153,11 +153,42 @@ def case(u, w, synth, p, n, rep, hold, c1v=None):
     return row
 
 
+def sueltos(u, ps, veces, hold):
+    """each preset chosen again and again, another one in between (a preset is kept in the flash only when it changes): the
+    late blocks from its choice to the chord, and from the chord to its release"""
+    antes = despues = 0
+    for p in ps:
+        a = d = 0
+        for _ in range(veces):
+            if not u.load(p ^ 1):
+                sys.exit("preset %d does not load" % (p ^ 1))
+            time.sleep(1.5)
+            u.stat(True)
+            if not u.load(p):
+                sys.exit("preset %d does not load" % p)
+            if SENDS is not None:
+                for cc in (91, 94):
+                    u.o.send(u.mido.Message("control_change", control=cc, value=SENDS))
+            time.sleep(0.8)
+            a += u.stat(True)["late"]
+            u.notes(8, True)
+            time.sleep(hold)
+            s = u.stat(False)
+            u.notes(8, False)
+            d += s["late"]
+            time.sleep(1.2)
+        print("preset %4d, %d times: late before the chord %d, with it %d" % (p, veces, a, d), flush=True)
+        antes, despues = antes + a, despues + d
+    print("in all: before the chord %d, with it %d" % (antes, despues))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--list", action="store_true")
     ap.add_argument("--port", default="")
     ap.add_argument("--quick", action="store_true")
+    ap.add_argument("--again", default="", metavar="77,197", help="only these presets, --times each, late blocks before and in the chord")
+    ap.add_argument("--times", type=int, default=10)
     ap.add_argument("--synth", default="")
     ap.add_argument("--hold", type=float, default=3.0)
     ap.add_argument("--reps", type=int, default=2)
@@ -180,6 +211,13 @@ def main():
     sets = a.c1v or [None]
     now = u.ask(YEI_NOW)
     back = (now[0] | now[1] << 7) if now and len(now) >= 2 else 16383
+    if a.again:
+        try:
+            return sueltos(u, [int(p) for p in a.again.split(",")], a.times, min(a.hold, 2.0))
+        finally:
+            u.notes(8, False)
+            if back != 16383:
+                u.load(back)
     f = open(a.out, "w", newline="")
     w = csv.DictWriter(f, fieldnames=FIELDS)
     w.writeheader()
