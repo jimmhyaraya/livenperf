@@ -316,6 +316,27 @@ static inline __attribute__((always_inline)) void juno_vcf(juno_vcf_t *f, int32_
     f->s0 = s0, f->s1 = s1, f->s2 = s2, f->s3 = s3, f->nst = nst;
 }
 
+/* the 106's HPF: y less (2, 3) or plus (0: + 1.88 x, + 9 dB) its low band, hs: that and its step's remainder (kept: a rounded one-pole
+ * this slow stopped moving under |y - hl| < 119, a dead zone: grit on quiet notes, an offset after them). YEI-A-10: the products in
+ * unsigned, wrapping as the int32 ones did (same output), defined */
+static __attribute__((noinline)) void juno_hpf(int32_t *hs, int32_t *x, uint32_t n, int32_t ha, int32_t hq, int fx2)
+{
+    int32_t hl = hs[0], he = hs[1], g = hq >> 5, up = hq > 0 && fx2 ? hq * 3 : 0;
+    do {
+        int32_t y = *x, e = (int32_t)((uint32_t)(y - hl) * (uint32_t)ha + (uint32_t)he);
+        hl += e >> 15;
+        he = e & 32767;
+        if (up)                                        /* 0: the summer's direct path too, + 1.4 dB (service manual) */
+            y += (int32_t)(((int64_t)y * up) >> 20);
+        *x++ = y + ((int32_t)((uint32_t)hl * (uint32_t)g) >> 10);
+    } while (--n);
+    hs[0] = hl, hs[1] = he;
+}
+
+/* (each a call of its own: inside juno_render its variables took registers from the loop) */
+static __attribute__((noinline)) void juno_vcf_lo(juno_vcf_t *f, int32_t *x, uint32_t n) { juno_vcf(f, x, n, 0); }
+static __attribute__((noinline)) void juno_vcf_hi(juno_vcf_t *f, int32_t *x, uint32_t n) { juno_vcf(f, x, n, 1); }
+
 static void juno_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     const int16_t *p = t->p;
@@ -350,7 +371,7 @@ static void juno_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
 #endif
     uint32_t pw = 0x80000000u + (uint32_t)pwq * 59440u;      /* 50 % .. 95 % */
     uint32_t ph0 = v->ph[0], ph1 = v->ph[1], inc = m->inc, inc2 = m->inc >> 1;
-    int32_t hl = v->s[6], he = v->s[3] & 32767;
+    int32_t hs[2] = {v->s[6], v->s[3] & 32767};
     /* the HPF's switch moved on a sounding note: the low band's gain (Q10: + 1.88 x, 0, - 1) goes there in ~12 ms, 1/16 a
      * block, no step (a click of up to the note's own level) */
     int32_t hg = v->s[3] >> 16 ? (v->s[3] >> 16) - 2048 : 9999, hq, hd, ht = hpf == 0u ? 1925 : hpf == 1u ? 0 : -1024;
@@ -386,7 +407,7 @@ static void juno_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     f.kfb = (clamp(k - 10240, 1229, 4096) * 17203) >> 12;   /* Q12 */
     f.ikfb = (int32_t)((1u << 24) / (uint32_t)f.kfb);      /* 1 / kFbScale, Q12 */
     if (!hg && ht)
-        hl = 0;                                        /* (from flat: what it held is old) */
+        hs[0] = 0;                                     /* (from flat: what it held is old) */
     hd = hg == 9999 ? 0 : clamp(ht - hg, -64, 64);     /* .. sample by sample (QA Y06-05), from hq / 32 */
     hg = hg == 9999 ? ht : hg + hd;
     hq = (hg - hd) * 32;
@@ -451,22 +472,14 @@ static void juno_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     }
     f.lim = 128 * f.ikfb - 8;
     if (g1 < 1 << 23)
-        juno_vcf(&f, x, n, 0);
+        juno_vcf_lo(&f, x, n);
     else
-        juno_vcf(&f, x, n, 1);
-    if (ha)                                            /* the 106's HPF */
-        for (i = 0; i < n; i++) {
-            /* (the step's remainder kept: a rounded one-pole this slow stopped moving under |y - hl| < 119, a dead
-             * zone: grit on quiet notes, an offset after them). YEI-A-10: the products in unsigned, wrapping as the
-             * int32 ones did (same output), defined */
-            int32_t y = x[i], e = (int32_t)((uint32_t)(y - hl) * (uint32_t)ha + (uint32_t)he);
-            hl += e >> 15;
-            he = e & 32767;
-            hq += hd;                                  /* (n = 32) */
-            if (hq > 0 && fx2)                         /* 0: the summer's direct path too, + 1.4 dB (service manual) */
-                y += (int32_t)(((int64_t)y * (hq * 3)) >> 20);
-            x[i] = y + ((int32_t)((uint32_t)hl * (uint32_t)(hq >> 5)) >> 10);   /* 0: + 1.88 x the bass (+9 dB); 2, 3: - it */
-        }
+        juno_vcf_hi(&f, x, n);
+    if (ha && !hd)                                     /* the 106's HPF */
+        juno_hpf(hs, x, n, ha, hq, fx2);
+    else if (ha)                                       /* (its switch moving: the gain's step a sample; n = 32) */
+        for (i = 0; i < n; i++)
+            juno_hpf(hs, x + i, 1, ha, hq += hd, fx2);
     {   /* the VCA: amp_at's ramp by its step, not a multiply a sample (the bias: its rounding toward amp0) */
         int32_t da = m->amp1 - m->amp0, am = m->amp0 * CTL + (da < 0 ? CTL - 1 : 0);
         for (i = 0; i < n; i++, am += da)
@@ -478,8 +491,8 @@ static void juno_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     v->s[1] = f.s1;
     v->s[4] = f.s2;
     v->s[5] = f.s3;
-    v->s[6] = hl;
-    v->s[3] = he | (hg + 2048) << 16;
+    v->s[6] = hs[0];
+    v->s[3] = hs[1] | (hg + 2048) << 16;
     v->s[2] = f.nst;
     *nfp = nf;
 }
