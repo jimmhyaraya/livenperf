@@ -1,0 +1,25 @@
+Known findings (open, reported 2026-12-16) and where each script keeps them. When Core marks a QF id fixed:
+re-test, then take its entries out of the script's known list, so the check becomes required.
+Report: /mnt/project-files/livenperf/qa/firmware-fm1-smk/consolidado-fallas-firmware-es.txt (project files).
+
+QF id  | report id        | known list
+QF-01  | SMK-1 (VB-06)    | smk_known.txt SMK-FD-*
+QF-02  | NAV-4            | nav_fm1_known.txt NAV-4
+QF-03  | NAV-5            | nav_fm1_known.txt NAV-5
+QF-04  | SHOW-2, SMK-4    | show_test.c KNOWN[] SHOW-2; smk_known.txt
+QF-05  | SMK-6            | smk_known.txt SMK-SH-*
+QF-06  | SHOW-1           | show_test.c KNOWN[] SHOW-1
+QF-07  | FUZZ-3           | fuzz_test.c (counted apart)
+QF-08  | FUZZ-4           | fuzz_test.c (counted apart)
+QF-09  | FUZZ-2           | fuzz_test.c (counted apart)
+QF-10  | FUZZ-1, SMK-2    | fuzz_test.c; smk_known.txt
+QF-11  | NAV-1            | nav_fm1_known.txt
+QF-12  | NAV-3            | nav_fm1_known.txt
+QF-13  | NAV-6            | nav_fm1_known.txt
+QF-14..20 | SHOW-3..9     | show_test.c KNOWN[]
+QF-21  | SMK-5            | smk_known.txt
+QF-22, 23, 35 | REZO-1..4 | rezo_test.c KNOWN
+QF-25  | SMK-3            | smk_known.txt
+QF-26..31 | NAV-2,7,8,9,11,13 | nav_fm1_known.txt
+QF-32, 33 | SHOW-10..12, 14 | show_test.c KNOWN[]
+QF-36  | NAV-12, SMK-X1   | sanitizer flags in the scripts (shift-base off)
