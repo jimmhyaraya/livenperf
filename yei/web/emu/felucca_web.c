@@ -296,6 +296,12 @@ static void web_power_on(void)
     audio_init();
     boot_leds();                          /* main.c: the power-on LED sweep, from the scan's start */
     autosave_boot(boot_clean);            /* main.c: the last session's music (1.2, project.c) */
+#if YEI_FM1                                               /* (main.c's, Yei Edition) */
+    yei_store_init();
+    jr_last_on = (uint16_t)last_boot();
+    master_boot();
+    jr_boot();
+#endif
     web_boot_ms = fm1_ms + 430u;         /* main.c: 30 + 400 ms before the first frame */
     web_booted = 1;
 }
@@ -312,6 +318,11 @@ static void web_frame(void)
     settings_poll();
     autosave_poll();
     ui_leds();
+#if YEI_FM1                                               /* (main.c's, Yei Edition) */
+    jr_surface();
+    last_poll();
+    yei_idle_poll();
+#endif
     ui_draw();
 }
 

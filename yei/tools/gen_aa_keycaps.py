@@ -23,6 +23,7 @@ are its mirrors (src/ui_graph.c knob_arc), so no trigonometry runs in the firmwa
 
 Prints the byte cost of the set.
 """
+import os
 import math
 import sys
 from pathlib import Path
@@ -48,7 +49,8 @@ LABELS = [("PRESETS", "PRESETS"), ("SELECT", "SELECT"), ("ALGO", "ALGO"), ("OCTD
 SMK = {"PRESETS": "K4", "SELECT": "K2", "ALGO": "K3", "PLAY": "SEQ PLAY", "REC": "SEQ REC", "SAVE": "BT", "EDIT": "PARA",
        "GLO": "GLOBE", "HOME": "PATCH", "SCL": "SCALE", "LFO": "NOTE REPEAT", "ENV": "CHORD",
        "K1": "K5", "K2": "K6", "K3": "K7", "K4": "K8", "K14": "K5-8"}
-LABELS = [(c, SMK.get(c, s)) for c, s in LABELS]
+if os.environ.get("BOARD") != "fm1":       # (the FM-1's own names there)
+    LABELS = [(c, SMK.get(c, s)) for c, s in LABELS]
 
 KNOBS = [("BIG", 17), ("SMALL", 10)]   # outer radius; the ring is 2 px
 

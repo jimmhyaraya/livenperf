@@ -1877,7 +1877,7 @@ static void jr_para_btn(uint32_t *pressed, int ok)
     *pressed &= ~bit;
     jr_plv = !jr_plv;
     jr_pads = jr_pk = 0;
-    ui_message(jr_plv ? "PARA: ALL PARAMETERS" : "PARA: OFF");
+    ui_message(YEI_FM1 ? jr_plv ? "EDIT: ALL PARAMETERS" : "EDIT: OFF" : jr_plv ? "PARA: ALL PARAMETERS" : "PARA: OFF");
     ui.force = 1;
 }
 
@@ -2432,6 +2432,20 @@ static void jr_draw_name(const yei_panel_t *pn)
 static uint16_t jr_fb_col(const yei_panel_t *pn) { return ux_mix(pn->pg[0].col, JR_WHITE, 15); }   /* the synth's tone, as a page's name */
 static void jr_draw_fbank(const yei_panel_t *pn)       /* (JJ, 25-Dec) as the knobs' page at the left: its letter and colour, no pill */
 {
+#if YEI_FM1
+    {   /* "KNOBS: ADSR" on two lines */
+        const char *f = fm1y_foot();
+        char b[12];
+        uint32_t i;
+        for (i = 0; f && f[i] && f[i] != ':' && i < sizeof b - 1u; i++)
+            b[i] = f[i];
+        b[i] = 0;
+        cv_text_r(231, 9, &AF_S, b, ux_mix(pn->band2, JR_WHITE, 65), pn->band2);
+        if (f && f[i])
+            cv_text_r(231, 25, &AF_S, f + i + 2, jr_fb_col(pn), pn->band2);
+        return;
+    }
+#endif
     cv_text_r(231, 2, &AF_S, "FADERS", ux_mix(pn->band2, JR_WHITE, 65), pn->band2);
     cv_text_r(231, 41 - (int32_t)AF_P.asc, &AF_P, smk_fbank ? "FX" : "ENV", jr_fb_col(pn), pn->band2);
 }
@@ -2535,6 +2549,9 @@ static void jr_draw_bank(const yei_panel_t *pn)
         fmt_int(num, (int32_t)jr_lin(cur) + 1);
     h = jr_hs(jr_hs(jr_hs(jr_h(jr_h(jr_h(2166136261u, l), (uint32_t)(uintptr_t)pn), (uint32_t)ed), pgn), num), sub);
     h = jr_h(jr_h(jr_h(h, smk_fbank), pc), (uint32_t)jr_cmp());
+#if YEI_FM1
+    h = jr_h(h, (uint32_t)(uintptr_t)fm1y_foot());
+#endif
     if (h == last && !ui.force)
         return;
     last = h;
@@ -2546,6 +2563,12 @@ static void jr_draw_bank(const yei_panel_t *pn)
         cv_text(9, CAP_IN(J, JR_FOOT_HC), &AF_J, pgn, pc);
         cv_text(10, CAP_IN(J, JR_FOOT_HC), &AF_J, pgn, pc);
         jr_lim_text(JR_LIMC_X, JR_LIMC_Y, pn->band2);
+#if YEI_FM1
+        if (fm1y_foot())                                /* (no faders: what the knobs or ENV / SEQ have, jr_fm1.c) */
+            cv_text_r(231, JR_LIMC_Y, &AF_S, fm1y_foot(), jr_fb_col(pn), pn->band2);
+        cv_blit(0, 240 - JR_FOOT_HC);
+        return;
+#endif
         cv_text(231 - fw, CAP_IN(J, JR_FOOT_HC), &AF_J, fs, jr_fb_col(pn));   /* (twice, a pixel apart: as the page's name) */
         cv_text(232 - fw, CAP_IN(J, JR_FOOT_HC), &AF_J, fs, jr_fb_col(pn));
         cv_text_r(231 - fw - 5, JR_LIMC_Y, &AF_S, "FADERS", ux_mix(pn->band2, JR_WHITE, 65), pn->band2);

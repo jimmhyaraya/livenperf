@@ -16,6 +16,17 @@ static uint8_t fm1y_hot = 0xFF;                 /* the pad the last click was fo
 static uint32_t fm1y_hot_ms;
 #define FM1Y_ARM 1500u
 
+/* the footer's right side: what the knobs do now, 0 nothing special (jr106.c, where the SMK-37 names its faders) */
+static const char *fm1y_foot(void)
+{
+    if (jr_write)
+        return "SAVE: WRITE";
+    if (jr_patch)
+        return "ALGO: SYNTH";
+    if (jr_pads)
+        return fm1y_k1 ? fm1y_row ? "SELECT: 9" : "SELECT: 1" : fm1y_row ? "KNOBS: 9-16" : "KNOBS: 1-8";
+    return fm1y_env ? "KNOBS: ADSR" : fm1y_k1 ? "SELECT: 1" : 0;
+}
 static void fm1y_pad_say(uint32_t p)
 {
     const yei_panel_t *pn = jr_pn();
