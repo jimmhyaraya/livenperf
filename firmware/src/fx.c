@@ -1696,7 +1696,7 @@ static LNP_MIX_FN void mix_block(int32_t *out, uint32_t n)
     duck_block(n * (uint32_t)song.g[G_BPM]);
     c1 = cpu1_on() ? units_split() : 0;                 /* core 1's units this block */
     if (LNP_FXLATE && fxq.n && !(lnp_pf_sw & LNP_PF_SW_FX0) && cpu1_units && cpu1_on())   /* (cpu1_units 0: 2ND CORE OFF) */
-        b1 = fx_lean >= 0 ? U_BUSES : 0u, b0 = !b1;
+        b1 = fx_lean >= 0 || (lnp_pf_sw & LNP_PF_SW_LEAN) ? U_BUSES : 0u, b0 = !b1;
     if (c1)
         for (i = 0; i < n; i++)
             acc[1].l[i] = acc[1].r[i] = acc[1].sc[i] = acc[1].sd[i] = acc[1].sr[i] = 0;

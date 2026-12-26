@@ -119,8 +119,10 @@ UI_SMALL static int lnp_on_ed_cmd(uint32_t cmd, const uint8_t *a, uint32_t na)  
         shed_count = 0, voice_kills = 0, lnp_flash_max = 0, usb.max_gap = 0, lnp_loop_max = 0;
 #if LNP_PROF
         memset(lnp_pf, 0, sizeof lnp_pf);
+#endif
+#if LNP_PROF || LNP_SWITCH
         if (na >= 1u)                                    /* (STATS_CLR n: the USB audio's switches, cpu1.h; 0 as 2.6.2) */
-            lnp_pf_sw = a[0] & 31u;
+            lnp_pf_sw = a[0] & 127u;
 #endif
 #if LNP_HW
         lnp_er_max = 0;

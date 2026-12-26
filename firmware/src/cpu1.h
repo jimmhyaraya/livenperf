@@ -28,6 +28,9 @@ static uint32_t cpu1_ticks(void);
 #ifndef LNP_PROF
 #define LNP_PROF 0
 #endif
+#ifndef LNP_SWITCH
+#define LNP_SWITCH 0
+#endif
 enum { PF_EVENTS, PF_UNITS0, PF_WAIT, PF_BUSES, PF_DUST, PF_PUNCH, PF_TAIL, PF_BLOCK, PF_CLICK, PF_DRUMS,
        PF_T5_IN, PF_T5_HALF, PF_UAC, PF_USB, PF_UART, PF_T5_OUT, PF_LEDS, PF_PADS, PF_DRAW, PF_INPUT,
        PF_TAP,                                           /* (the USB audio's copy of a block, usb.c uac_tap) */
@@ -43,8 +46,14 @@ enum { PF_EVENTS, PF_UNITS0, PF_WAIT, PF_BUSES, PF_DUST, PF_PUNCH, PF_TAIL, PF_B
 #define LNP_PF_SW_FX0 4u                                 /* (fx.c: the buses on core 0) */
 #define LNP_PF_SW_PUNCH 8u                               /* (punch.c: the idle recorder sample by sample) */
 #define LNP_PF_SW_EV 16u                                 /* (seq.c: the tracks' clock worked out every block) */
-#if LNP_PROF
+#define LNP_PF_SW_LEAN 64u                               /* (fx.c: the buses always core 1's, not the freer core's) */
+/* LNP_SWITCH=1 (a measuring build, never a release): the switches alone, no counter: the same image on and off */
+#if LNP_PROF || LNP_SWITCH
 static uint8_t lnp_pf_sw;
+#else
+#define lnp_pf_sw 0u
+#endif
+#if LNP_PROF
 static struct { uint32_t sum, max, n; } lnp_pf[PF_N];
 #define PF_T(x) uint32_t x = cpu1_ticks()
 #define PF_ADD(id, t0) do { uint32_t pf_dt_ = cpu1_ticks() - (t0); lnp_pf[id].sum += pf_dt_, lnp_pf[id].n++; \
@@ -52,7 +61,6 @@ static struct { uint32_t sum, max, n; } lnp_pf[PF_N];
 #define PF_VAL(id, d) do { uint32_t pf_dt_ = (d); lnp_pf[id].sum += pf_dt_, lnp_pf[id].n++; \
                            if (pf_dt_ > lnp_pf[id].max) lnp_pf[id].max = pf_dt_; } while (0)
 #else
-#define lnp_pf_sw 0u
 #define PF_T(x) do { } while (0)
 #define PF_ADD(id, t0) do { } while (0)
 #define PF_VAL(id, d) do { } while (0)
