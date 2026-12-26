@@ -38,7 +38,7 @@ def nucleo1(s):
 class Medidor:
     def __init__(self, t, canal, salida):
         self.t, self.q, self.filas, self.salida = t, Equipo(t, canal, 8), [], salida
-        self.obj40, self.filtrado, self.ajustes = None, False, None
+        self.obj40, self.obj0, self.filtrado, self.ajustes = None, None, False, None
         self.tabla = {e: [n.strip().upper() for n in ns] for e, ns in self.q.motores() if ns}
 
     def busca(self, nombre, motor):
@@ -61,9 +61,18 @@ class Medidor:
             f.write(d)
         n = bytearray(d)
         n[i + 54] |= 1
+        self.obj0 = self.objeto(0)
         rc = self.t.bk_write(40, bytes(n))
         self.obj40 = d
         self.t.wait(2000)
+        return rc == 0 and self.trabajo()
+
+    def trabajo(self):
+        """escribir el objeto 40 carga la cancion guardada: el patron de bateria sin guardar se pierde, y todo lo que se mide
+        despues sale sin bateria. Se repone el estado de trabajo (objeto 0), que no toca los bancos"""
+        rc = self.t.bk_write(0, self.obj0)
+        self.t.wait(4000)
+        print("estado de trabajo repuesto: rc %d" % rc, flush=True)
         return rc == 0
 
     def notas(self, ns, v, ch=None):
@@ -384,6 +393,7 @@ class Medidor:
             self.t.wait(1500)
             it = [x for x in self.t.bk_list()[1] if x["id"] == 40][0]
             print("objeto 40 repuesto: rc %d, igual al de antes: %s" % (rc, self.t.bk_read(it) == self.obj40))
+            self.trabajo()
         if self.ajustes:
             rc = self.t.bk_write(1, self.ajustes)
             self.t.wait(2500)
