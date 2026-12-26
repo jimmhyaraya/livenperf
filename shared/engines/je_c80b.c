@@ -82,14 +82,13 @@ static const int8_t C8_OWN[2][8] = {{-14, 24, -30, 40, 10, -38, 6, -4}, {15, -26
 /* INITIAL BRILLIANCE is heard twice: all the note as bright as the blow, and over it, from a firm key on, a short spike
  * (a recorded one's solo: 17 dB of its 5 to 8 kHz gone in 10 ms, and none of it in the soft keys; the shares E) */
 #if defined JR_HOST || defined C8_TEST
-static int32_t c8_apart = 1;           /* (0: all in tune, and no breath, for a test) */
+static int32_t c8_apart = 1;           /* (0: all in tune, for a test) */
 #else
 #define c8_apart 1
 #endif
 #define C8_KV 84
-#define C8_KICK 130
+#define C8_KICK 50
 #define C8_KT 11
-#define C8_HISS 300                                     /* every channel's own breath, into its filters, of 32767 (JJ, by ear on a recorded one: E) */
 #define C8_Q 1205                                       /* .. and what its resonance starts from (E) */
 /* a time's value to the tables': ATTACK 1 ms .. 1 s, DECAY and RELEASE 10 ms .. 10 s */
 #define C8_AT(x) (((x) * 95 + 63) / 127)
@@ -233,7 +232,7 @@ static void c8_block(track_t *t)
         if (!ps->on)
             ps->vl[k] = x;
         c8_to(&ps->vl[k], x, 1024);
-        c8_to(&ps->g[k], g, st * 2), c8_to(&ps->gs[k], gs, st * 2), c8_to(&ps->gn[k], gn + C8_HISS * c8_apart, st * 2);
+        c8_to(&ps->g[k], g, st * 2), c8_to(&ps->gs[k], gs, st * 2), c8_to(&ps->gn[k], gn, st * 2);
         nz |= (uint32_t)ps->gn[k];
         /* the width: 50 .. 90 %, turned by its sine */
         ps->pph[k] += pitch_inc((uint32_t)C8_P(t, k, C8_PSPD) * 13u) >> 1;                     /* (0.13 .. 40 Hz) */
@@ -477,8 +476,9 @@ static void c8_ens(track_t *t, const int32_t *b, int32_t *l, int32_t *r, uint32_
             y[k] = p + (((q - p) >> 2) * ((d0[k] & 4095) >> 2) >> 8);
             d0[k] += dd[k];
         }
-        g = (y[0] - y[1]) / 2, g -= (g >> 6) * (int32_t)((8192 + (t0 * 3 >> 2)) >> 9);  /* as CHORUS nearly one, in the */
-        y[0] -= g, y[1] += g;                          /* middle: a quarter as wide (JJ); as TREMOLO whole */
+        g = (y[1] - y[0]) >> 6;                        /* as CHORUS one line for both sides, the other a quarter in it on the */
+        g = g * (int32_t)((8192 + (t0 * 3 >> 2)) >> 9);        /* right (JJ: nearly one, in the middle; and one line cancels */
+        y[1] = y[0] + g;                               /* deeper than the sum of two); as TREMOLO a line a side */
         g = mulq15(m0, t0);
         l[i] = b[i] + (((y[0] * 3 >> 4) * (w0 >> 3)) >> 9) - (((x >> 3) * (w0 >> 3)) >> 9);
         r[i] = b[i] + (((y[1] * 3 >> 4) * (w0 >> 3)) >> 9) - (((x >> 3) * (w0 >> 3)) >> 9);
