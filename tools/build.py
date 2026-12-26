@@ -290,6 +290,7 @@ def build_app(pad=0, fill=0, front=None, eng=0):
 # lnp_place.py. A build that does not fit with them is built without, and says so.
 PIN_WAY = 4096
 PIN_NEAR = 2                        # (an instruction's half: the same cache lines but for what straddles two)
+PIN_PAST = 8                        # (bytes past the place that are not worth another way's 4 KB)
 
 
 def pin_sym(syms, name):
@@ -320,9 +321,10 @@ def pin_plan(syms, refs, pads):
 def pin_fill(size, want, n, size0):
     """how many of fx.c's filling instructions bring mix_part_run (size, with n of them; size0 with none) to want
     bytes: one is taken for 2 bytes until a build says otherwise. 0: it is as long or longer, or it cannot"""
-    unit = (size - size0) // n if n and size > size0 else 2
-    need = want - size0
-    return need // unit if need > 0 and unit > 0 and need % unit == 0 and need // unit <= 32 else 0
+    unit = max(2, (size - size0) // n) if n and size > size0 else 2
+    # (a jump over them can grow too, 2 bytes past what they take: the 2.6.3's FM-1, eleven made 24 bytes of 22)
+    need = want - size0 - (max(size - size0 - unit * n, 0) if n else 0)
+    return need // unit if need > 0 and need % unit == 0 and need // unit <= 32 else 0
 
 
 def pin_ref(key, path=None):
@@ -359,6 +361,9 @@ def pin_app(built, j106=False):
         off = (pin_sym(b[1], "mix_block")[0] - refs[-1][1] + PIN_WAY // 2) % PIN_WAY - PIN_WAY // 2
         seen.append((off, pads[-1], fill))
         return b
+    at0 = pin_sym(built[1], "mix_block")
+    if at0 and not j106:            # (the build without any is one of them)
+        seen.append(((at0[0] - refs[-1][1] + PIN_WAY // 2) % PIN_WAY - PIN_WAY // 2, 0, 0))
     try:
         if j106:                    # the script that puts the J-106's renders first, before anything is counted
             built = make()
@@ -379,6 +384,8 @@ def pin_app(built, j106=False):
                 print(f"pin: mix_part_run {size} bytes" + (f", the measured build's {want}" if want else "") +
                       f", {fill} filling instructions")
                 return built
+            if not j106 and nf == fill and new[-1] >= PIN_WAY - PIN_PAST and seen:
+                break               # (a few bytes past its place: no whole way more for them, the nearest build below)
             pads, fill = new, nf
             built = make()
         # (DevOps 2026-12-25, the 2.6.3's FM-1 and Elite) the linker makes calls and jumps longer or shorter with the
@@ -601,6 +608,10 @@ def main():
         VERSION = a.release.upper()   # (1.0.1, Jim 2026-12-11: a stable release; " BETA" only when its --release says
                                       # so, X.Y-beta; up to 1.0.1 every release had it)
         LNP_VER = a.release.upper()
+        if z and os.environ.get("LNP_PIN") == "1":
+            # (2.6.3) the measured build's version was X.Y.Z: with X.Y both strings are 2 bytes shorter and every table
+            # after them lay 2 to 4 bytes before (DevOps 2026-12-26). It shows its Z, 5..9
+            VERSION = LNP_VER = f"{m[1]}.{m[2]}.{z}"
         LNP_REL = int(m[1]) * 10 + int(m[2])   # (2.1: INFO's last byte, lnp_bk.c; X.Y one digit each: up to 99)
         name = f"{stem}-{a.release}.fwsc"
         if BOARD == "fm1" and (int(m[1]), int(m[2])) >= (2, 1):   # (2.1, The Firmware Hub: livenperf-fm1-X.Y.fwsc;

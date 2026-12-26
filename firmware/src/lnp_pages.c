@@ -3666,7 +3666,7 @@ UI_SMALL static void lnp_pon_save(void)
  * that plays it changes): other banks play it too, so the question names it and the banks, "STORE U12: IN 3 BANKS"
  * (this one counted; ERASE's count, lnp_user_in). Only here: the question as it was. The sound asked about is the
  * track's own, the one heard given back first (as STORE does) */
-UI_SMALL static void lnp_store_qtxt(char *b, const char *l, uint32_t o)   /* "STORE U12: IN 3 BANKS": b holds 28 */
+UI_SMALL static LNP_LATE void lnp_store_qtxt(char *b, const char *l, uint32_t o)   /* "STORE U12: IN 3 BANKS": b holds 28 */
 {
     char c[4];
     fmt_int(c, (int32_t)o + 1);

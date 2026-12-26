@@ -59,6 +59,7 @@ check(build.pin_fill(0x17F2, 0x17EA, 4, 0x17E2) == 2, "four made it 16 bytes lon
 check(build.pin_fill(0x17A8, 0x179E, 0, 0x17A8) == 0, "longer than the measured one: none")
 check(build.pin_fill(0x17E2, 0x17E5, 0, 0x17E2) == 0, "an odd number of bytes: none")
 check(build.pin_fill(0x1700, 0x17EA, 0, 0x1700) == 0, "more than sixteen: none")
+check(build.pin_fill(0x17A0, 0x179E, 11, 0x1788) == 10, "eleven made 24 bytes of 22, a jump longer: ten")
 check(build.pin_ref("smk37:mix_part_run_size") == 0x17EA, "mix_part_run's measured size")
 # (the coordinator 2026-12-25) the bytes do not fit: a release stops; a measuring build, a -test package and a build
 # that is no release go on without them, and say so
@@ -160,6 +161,10 @@ check(off == 0, f"landed on by a neighbour: found {off} {calls}")
 off, calls = jumpy(lambda p: p - 10 if p <= 542 else p + 10)
 check(off is None, f"far from it whatever the bytes: a release stops {off} {calls}")
 
+# (DevOps 2026-12-26, the 2.6.3's FM-1) 2 bytes past its place with every filling: no 4094 bytes more for them
+off, calls = jumpy(lambda p: 544 + p)
+check(off == 2 and max(calls) <= 8, f"2 bytes past it: built so, not a way further {off} {calls}")
+
 # (2.6.3) the engines, with instructions in lnp_poll
 def eng(at0, unit, rel=27, jump=0, mixes=0):
     er, mr, calls = build.pin_ref("smk37:ju8_render"), build.pin_ref("smk37"), []
@@ -189,6 +194,30 @@ for a in (-2, -14, -56, -100):
 check(eng(36, 2) is None, "36 bytes further, nothing to take off: a release stops")
 check(eng(36, 2, rel=None) == 36, "no release: said, as it is")
 check(eng(-20, 2, mixes=2) is None, "mix_block moved with them: a release stops")
+
+# (DevOps 2026-12-26) the FM-1 whole: 22 bytes short, eleven instructions make 24, ten make 22 with the jump grown
+def fm1():
+    calls, er = [], build.pin_ref("fm1:ju8_render")
+
+    def fake(pad=0, fill=0, front=None, eng=0):
+        calls.append((pad, fill, eng))
+        grown = 2 * fill + (2 if fill else 0)
+        return (b"", f"0200aeb6 l     F .text\t\t {0x1788 + grown:08x} mix_part_run\n{0x0200FB80 + pad + grown:08x} l     F .text\t\t"
+                f" 00002ad0 mix_block\n{er - 22 - 128 + pad + grown + 2 * eng:08x} l     F .text\t\t 00000b3a ju8_render\n", "", "")
+    keep, board, r = build.build_app, build.BOARD, build.LNP_REL
+    build.build_app, build.BOARD, build.LNP_REL = fake, "fm1", 26
+    try:
+        out = build.pin_app(fake())
+        build.PIN_LAST = (*calls[-1][:2], None)
+        out = build.pin_eng(out)
+    finally:
+        build.build_app, build.BOARD, build.LNP_REL = keep, board, r
+    return [build.pin_sym(out[1], n) for n in ("mix_part_run", "mix_block", "ju8_render")], calls
+
+
+got, calls = fm1()
+check(got[0][1] == 0x179E and got[1][0] == 0x0200FB96 and got[2][0] == 0x02056A8A and calls[-1] == (0, 10, 64),
+      f"the FM-1's three at their places {got} {calls}")
 
 print("lnp_pin:", "FAILED" if fails else "ok")
 sys.exit(1 if fails else 0)
