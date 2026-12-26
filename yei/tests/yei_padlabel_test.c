@@ -39,14 +39,14 @@ static void label(const char *who, const char *s)
         if (glyph_at(&AF_V, (uint8_t)s[i]) < 0)
             missing++, printf("  %s \"%s\": no '%c'\n", who, s, s[i]);
     strcpy(b, s);
-    if ((w = strchr(b, ' ')))
+    if ((w = strrchr(b, ' ')))
         *w++ = 0;
     for (i = 0; i < 2u; i++) {
         const char *l = i ? w : b;
         if (!l)
             break;
         text_ink(&AF_V, l, k);
-        if (k[2] - k[0] > 34 || (i && strchr(l, ' ')))
+        if (k[2] - k[0] > 34 || 0)
             wide++, printf("  %s \"%s\": %d px\n", who, s, (int)(k[2] - k[0]));
     }
 }

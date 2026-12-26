@@ -427,9 +427,9 @@ static void check_manual(uint32_t u, cres_t *res)
     for (k = 0, i = 1; i < ENG_OBX.npresets; i++) {
         track_t *q = &trk[0];
         load(q, i);
-        k += q->p[OBX_HW] != 3;
+        k += q->p[OBX_HW] != 4;
     }
-    CHK(!k && !TP[OBX_HW].def, "every preset has the original's controls (OBX_HW 3); a sound without the mark has 0.6.3's laws");
+    CHK(!k && !TP[OBX_HW].def, "every preset has the original's controls (OBX_HW 4); a sound without the mark has 0.6.3's laws");
     /* the filter envelope: tanh(2 e) / tanh(2), read off the voice's cutoff at the sustain */
     for (k = 0; k < 4u; k++) {
         static const uint8_t S[4] = {32, 64, 95, 127};
@@ -708,15 +708,46 @@ static void check_lfo(uint32_t u, cres_t *res)
     render(t, buf, FS);
     f = pitch_of(buf, FS, 440.0);
     CHK(fabs(cents(f, 440.0)) < 25.0, "the vibrato heard: the strongest line %+.1f cents from A4", cents(f, 440.0));
-    /* the MOD wheel: +-50 cents at 127 on both oscillators, nothing at 0 */
-    t = plain();
-    trk_note_on(t, 69, 100);
-    render(t, buf, FS / 2u);
-    t = plain();
-    t->mw = 127;
-    trk_note_on(t, 69, 100);
-    render(t, buf2, FS / 2u);
-    CHK(same(buf, buf2, FS / 2u) > 1000.0 && obx_part(t)->mwq != 0, "the MOD wheel: vibrato (5.5 Hz, the engine's own)");
+    /* the modulation panel (service manual [54]), read off the oscillators' steps, block by block */
+    {
+        static const struct { const char *n; int16_t mw, sw, dep, bend; double lo1, hi1, lo2, hi2, hz; } M[] = {
+            {"the lever half way", 64, 12, 0, 0, -442, 442, -442, 442, 5.55},
+            {"the lever up", 127, 12, 0, 0, -878, 878, -878, 878, 5.55},
+            {".. OSC 1 alone", 127, 4, 0, 0, -878, 878, 0, 0, 5.55},
+            {".. a saw: up, twice the rate", 127, 13, 0, 0, 46, 873, 46, 873, 11.1},
+            {"DEPTH up, the lever down, PULL ON off", 0, 12, 127, 0, 0, 0, 0, 0, 0},
+            {".. PULL ON", 0, 14, 127, 0, -184, 184, -184, 184, 5.55},
+            {"the bender up: an octave", 0, 12, 0, 3072, 1200, 1200, 1200, 1200, 0},
+            {".. down, NARROW: two semitones", 0, 12 | 32, 0, -3072, -200, -200, -200, -200, 0},
+            {".. OSC 2 ONLY", 0, 12 | 16, 0, 3072, 0, 0, 1200, 1200, 0}};
+        uint32_t m, k, b, cr;
+        for (m = 0; m < NELEM(M); m++) {
+            double l[2] = {9e9, 9e9}, h[2] = {-9e9, -9e9}, last = 0, c;
+            voice_t *v = 0;
+            t = plain();
+            t->p[OBX_DRIFT] = t->p[OBX_DET] = t->p[P_LD_PIT] = 0, t->p[OBX_FRQ1] = 60, t->p[OBX_FRQ2] = 0;
+            t->p[OBX_MSW] = M[m].sw, t->p[OBX_MDEP] = M[m].dep, t->p[OBX_MRATE] = 42;
+            t->mw = (uint8_t)M[m].mw;
+            midi_bend_target[t - trk] = midi_bend_q8[t - trk] = M[m].bend;
+            trk_note_on(t, 57, 100);
+            for (k = 0; k < NVOICE; k++)
+                v = t->v[k].active ? &t->v[k] : v;
+            render(t, buf, CTL * 4u);
+            for (b = cr = 0; b < 4u * FS / CTL; b++) {
+                uint32_t p0 = v->ph[0], p1 = v->ph[1];
+                render(t, buf, CTL);
+                for (k = 0; k < 2u; k++) {
+                    c = 1200.0 * log2((uint32_t)(v->ph[k] - (k ? p1 : p0)) / (double)CTL / 4294967296.0 * FS / 220.0);
+                    l[k] = c < l[k] ? c : l[k], h[k] = c > h[k] ? c : h[k];
+                    if (!k)
+                        cr += b && last <= 100 && c > 100, last = c;
+                }
+            }
+            midi_bend_target[t - trk] = midi_bend_q8[t - trk] = 0;
+            CHK(fabs(l[0] - M[m].lo1) < 12 && fabs(h[0] - M[m].hi1) < 12 && fabs(l[1] - M[m].lo2) < 12 && fabs(h[1] - M[m].hi2) < 12 &&
+                fabs(cr / 4.0 - M[m].hz) < 0.4, "%s: OSC 1 %+.0f .. %+.0f, OSC 2 %+.0f .. %+.0f cents, %.2f Hz", M[m].n, l[0], h[0], l[1], h[1], cr / 4.0);
+        }
+    }
 }
 
 static void check_voices(uint32_t u, cres_t *res)

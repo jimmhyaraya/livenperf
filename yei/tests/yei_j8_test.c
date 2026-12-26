@@ -488,6 +488,7 @@ static void check_attack(uint32_t e, uint32_t pi, cres_t *res)
     voice_t *v = 0;
     uint32_t b, k, pass;
     (void)pi, (void)res;
+    yei_vhi[8] = 127;                           /* (its keys at the top) */
     for (pass = 0; pass < 2u; pass++) {
         int32_t last = 0, big = 0, top = 0;
         raw_begin(t, e, 8);

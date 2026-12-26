@@ -28,16 +28,22 @@ static int in_range(const track_t *t)
     for (i = 0; i < P_COUNT; i++)
         if (t->p[i] < param_desc_of(ENGI_OBX, i)->min || t->p[i] > param_desc_of(ENGI_OBX, i)->max)
             return 0;
-    return t->p[OBX_HW] == 3 && t->p[OBX_SW] < 16 && t->p[OBX_LDST] < 16;
+    return t->p[OBX_HW] == 4 && t->p[OBX_MSW] < 64 && t->p[OBX_SW] < 16 && t->p[OBX_LDST] < 16;
 }
-static void look(char s[15][24], uint32_t *l)
+/* the knobs: their page, their place and what they show at each end */
+#define NK 19u
+static const struct { uint8_t pg, k; const char *lo, *hi; } KN[NK] = {
+    {0, 1, "0.0", "10.0"}, {0, 2, "0.0", "10.0"}, {0, 4, "0.0", "10.0"}, {0, 5, "0.0", "10.0"}, {0, 6, "OFF", "ON"}, {0, 7, "OFF", "ON"},
+    {1, 0, "0.0", "10.0"}, {1, 1, "0.0", "10.0"}, {1, 2, "0.0", "10.0"}, {1, 4, "-24", "+36"}, {1, 5, "0.0", "10.0"}, {1, 6, "-24", "+36"},
+    {2, 0, "0.0", "10.0"}, {2, 1, "0.0", "10.0"}, {2, 2, "0.0", "10.0"}, {2, 4, "0.0", "10.0"}, {2, 5, "0.0", "10.0"}, {2, 6, "0.0", "10.0"}, {2, 7, "0.0", "10.0"}};
+static void look(char s[NK][24], uint32_t *l)
 {
     uint32_t k;
     char n[JR_KN];
-    memset(s, 0, 15u * 24u);
-    for (k = 0; k < 15u; k++)
-        page(k < 7u ? 0 : 1), jr_kshow(k < 7u ? k : k - 7u, n, s[k]);
-    for (*l = 0, k = 0; k < 31u; k++)
+    memset(s, 0, NK * 24u);
+    for (k = 0; k < NK; k++)
+        page(KN[k].pg), jr_kshow(KN[k].k, n, s[k]);
+    for (*l = 0, k = 0; k < 32u; k++)
         *l |= (uint32_t)(jr_pn()->pad_lit((int)k) != 0) << k;
 }
 static int32_t ob[2 * CTL];
@@ -78,7 +84,7 @@ static int are(const char *w)                           /* the notes held are th
 int main(void)
 {
     static const uint32_t G2[4][3] = {{2, 3, 99}, {6, 7, 99}, {16, 17, 18}, {9, 10, 99}};
-    static char a[15][24], c[15][24];
+    static char a[NK][24], c[NK][24];
     uint32_t pr, k, i, n, bad, l0, l1, j;
     track_t *t;
     ydir = ".";
@@ -92,32 +98,31 @@ int main(void)
     }
     CK(!bad, "O-0 every factory sound: a saw or a pulse on each oscillator (%u bad)", bad);
     for (pr = bad = 0; pr < NS; pr++)                   /* O-1 */
-        for (k = 0; k < 15u; k++) {
-            static const char *const LO[15] = {"0.0", "0.0", "0.0", "0.0", "-24", "0.0", "-24", "0.0", "0.0", "0.0", "0.0", "0.0", "0.0", "0.0", "0.0"};
+        for (k = 0; k < NK; k++) {
             char v[24], nn[JR_KN];
             load(pr);
             look(a, &l0);
-            page(k < 7u ? 0 : 1);
-            j = k < 7u ? k : k - 7u;
+            page(KN[k].pg);
+            j = KN[k].k;
             for (i = 0; i < 90u; i++)
                 kturn(j, -8);
             jr_glide_flush(t), jr_kshow(j, nn, v);
-            bad += strcmp(v, LO[k]) != 0 || !in_range(t);
+            bad += strcmp(v, KN[k].lo) != 0 || !in_range(t);
             for (i = 0; i < 90u; i++)
                 kturn(j, 8), bad += !in_range(t);
             jr_glide_flush(t), jr_kshow(j, nn, v);
-            bad += strcmp(v, k == 4u || k == 6u ? "+36" : "10.0") != 0;
+            bad += strcmp(v, KN[k].hi) != 0;
             look(c, &l1);
-            for (i = 0; i < 15u; i++)
+            for (i = 0; i < NK; i++)
                 bad += i != k && strcmp(a[i], c[i]) != 0;
             bad += l0 != l1 || !jr_dirty;
         }
-    CK(!bad, "O-1 the fifteen knobs from end to end, %u sounds (%u bad)", NS, bad);
+    CK(!bad, "O-1 the nineteen knobs from end to end, %u sounds (%u bad)", NS, bad);
     for (pr = bad = 0; pr < NS; pr++)                   /* O-2 */
-        for (k = 0; k < 31u; k++) {
+        for (k = 0; k < 32u; k++) {
             const uint32_t *grp = 0;
-            int has = k < 14u || (k >= 16u && k < 24u);
-            if (k == 1u || k == 15u)
+            int has = k < 24u || k >= 30u;
+            if (k == 0u || k == 24u || k == 25u)      /* (CHORD: O-3; SPLIT and DOUBLE: O-7) */
                 continue;
             for (i = 0; i < 4u; i++)
                 for (j = 0; j < 3u; j++)
@@ -140,33 +145,33 @@ int main(void)
         }
     CK(!bad, "O-2 the pads of both pages, their lights (%u bad)", bad);
     load(1), bad = 0;                                   /* O-3 */
-    xpad(1), bad += jr_pn()->pad_lit(1) || strcmp(ui.msg, "HOLD A CHORD");
-    key(60, 1), key(64, 1), key(67, 1), key(71, 1), xpad(1);
-    bad += !jr_pn()->pad_lit(1);
+    xpad(0), bad += jr_pn()->pad_lit(0) || strcmp(ui.msg, "HOLD A CHORD");
+    key(60, 1), key(64, 1), key(67, 1), key(71, 1), xpad(0);
+    bad += !jr_pn()->pad_lit(0);
     key(60, 0), key(64, 0), key(67, 0), key(71, 0), bad += !are("");
     key(50, 1), bad += !are("50 54 57 61");
     key(48, 1), bad += !are("48 50 52 54 55 57 59 61");
     key(50, 0), bad += !are("48 52 55 59");
-    xpad(1), bad += jr_pn()->pad_lit(1), key(48, 0), bad += !are("");
+    xpad(0), bad += jr_pn()->pad_lit(0), key(48, 0), bad += !are("");
     key(48, 1), bad += !are("48"), key(48, 0);
-    xpad(1), bad += !jr_pn()->pad_lit(1), key(40, 1), bad += !are("40 44 47 51"), key(40, 0);
-    load(32), run(400), bad += jr_pn()->pad_lit(1), key(40, 1), bad += !are("40"), key(40, 0);     /* (Fat Bass: MONO) */
-    xpad(1), bad += !jr_pn()->pad_lit(1) || t->p[P_VOICE] != V_POLY, key(40, 1), bad += !are("40 44 47 51"), key(40, 0);
+    xpad(0), bad += !jr_pn()->pad_lit(0), key(40, 1), bad += !are("40 44 47 51"), key(40, 0);
+    load(32), run(400), bad += jr_pn()->pad_lit(0), key(40, 1), bad += !are("40"), key(40, 0);     /* (Fat Bass: MONO) */
+    xpad(0), bad += !jr_pn()->pad_lit(0) || t->p[P_VOICE] != V_POLY, key(40, 1), bad += !are("40 44 47 51"), key(40, 0);
     yload(YEI_GP * YEI_GSIZE), t->p[P_VOICE] = V_POLY, run(400), key(40, 1), bad += !are("40"), key(40, 0);
-    load(1), xpad(1), bad += jr_pn()->pad_lit(1);
+    load(1), xpad(0), bad += jr_pn()->pad_lit(0);
     for (i = 0; i < 8u; i++)
         key(40u + 3u * i, 1);
-    xpad(1);
+    xpad(0);
     for (i = 0; i < 8u; i++)
         key(40u + 3u * i, 0);
-    key(50, 1), bad += !are("50 53 56 59 62 65"), key(50, 0), xpad(1);
+    key(50, 1), bad += !are("50 53 56 59 62 65"), key(50, 0), xpad(0);
     CK(!bad, "O-3 CHRD: the chord held kept, one key plays it, let go whole; POLY; J-OBX alone (%u bad)", bad);
     {   /* O-4 */
         double q[5];
         int32_t f[2];
         load(47);
         t->p[OBX_DRIFT] = t->p[OBX_DET] = 0;
-        page(0);
+        page(1);
         for (i = 0; i < 7u; i++)
             kturn(4, 1);
         for (i = 0; i < 12u; i++)
@@ -216,10 +221,10 @@ int main(void)
             for (i = 30; i < 100u; i++)
                 key(i, 0);
         if (n % 10u == 0u)
-            page(rnd(3u));
+            page(rnd(4u));
         switch (rnd(3u)) {
         case 0: kturn(rnd(8u), (int32_t)rnd(41u) - 20); break;
-        case 1: k = rnd(30u), xpad(k >= 15u ? k + 1u : k); break;
+        case 1: xpad(rnd(32u)), t = TSEL; break;
         default: jr_fader(rnd(4u), rnd(128u));
         }
         bad += !in_range(t);

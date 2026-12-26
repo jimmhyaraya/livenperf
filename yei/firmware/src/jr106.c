@@ -1447,11 +1447,11 @@ static void jr_tap(uint32_t now)
     }
 }
 static struct { uint32_t gen; int16_t v; } jr_ins;                       /* the INSERT pad 16 put out, until the next load */
-static int jr_ins_on(void) { return eng_idx(TSEL->eng_req) != ENGI_DUAL && (TSEL->p[P_ITYPE] || (jr_ins.gen == jr_load_gen && jr_ins.v)); }
+static int jr_ins_on(void) { return eng_idx(TSEL->eng_req) != ENGI_DUAL && eng_idx(TSEL->eng_req) != ENGI_OBX && (TSEL->p[P_ITYPE] || (jr_ins.gen == jr_load_gen && jr_ins.v)); }
 static yei_pad_t JR_PAD_FW;
 /* INSERT's pad: 16, on a synth that has one of its own there (J-B3: LESLIE) 13, free on its panel */
 #define JR_PAD_INS2 12u
-static int jr_pad_ins(const yei_panel_t *pn, uint32_t p) { return !(pn && (pn->engi == ENGI_DUAL || (pn->npad2 && jr_pp2))) && p == (pn && pn->pad[JR_PAD_TAP].name ? JR_PAD_INS2 : JR_PAD_TAP); }
+static int jr_pad_ins(const yei_panel_t *pn, uint32_t p) { return !(pn && (pn->engi == ENGI_DUAL || pn->engi == ENGI_OBX || (pn->npad2 && jr_pp2))) && p == (pn && pn->pad[JR_PAD_TAP].name ? JR_PAD_INS2 : JR_PAD_TAP); }
 static const yei_pad_t *jr_pad_def(const yei_panel_t *pn, uint32_t p)
 {
     if (jr_pad_ins(pn, p)) {                            /* (0.7.3, JJ: TAP gone) pad 16: free and dark, but for a sound stored with
@@ -2143,7 +2143,7 @@ static int jr_poll(uint32_t *kb, uint32_t *home, uint32_t *pressed, int32_t *lr)
     ypn_poll();                                         /* (0.5: the switches: glide, let go when edited) */
 #ifdef JU8_SVC
 #if BOARD_SMK37
-    pair_poll(jr_pp2 && !jr_patch && !jr_write && (fm1_in.fn_st[9] & 0x80u));   /* (pad 10 of PADS 2: Spl) */
+    pair_poll(jr_pp2 && !jr_patch && !jr_write && (fm1_in.fn_st[eng_idx(trk[0].eng_req) == ENGI_OBX ? 8 : 9] & 0x80u));   /* (SPLIT's pad of PADS 2) */
 #else
     pair_poll(0);
 #endif
@@ -2514,7 +2514,8 @@ static uint16_t jr_fb_col(const yei_panel_t *pn) { return ux_mix(pn->pg[0].col, 
  * JR_LIM_MS and drawn, only that number, when it changes */
 #define JR_LIM_MS 125u
 #define JR_LIM_HOLD 1000u
-#define JR_LIMC_X (jr_pn() && jr_pn()->fbank ? 72 : 84)                   /* in the footer: after the page's name */
+static uint8_t jr_limx = 84;           /* in the footer: after the page's name (jr_draw_bank) */
+#define JR_LIMC_X ((int32_t)jr_limx)
 #define JR_LIMC_Y (11 - (int32_t)AF_S_CAP_Y)
 #define JR_LIMC_W 52                   /* ("LIM 26.9" whole: 18 + 2 + 31 (QA Y79-4: clear of PADS 1), up to FADERS at 136 with the ENV pill) */
 static struct { uint32_t t, hold; uint16_t db, pk, drawn; } jr_lm;   /* the number shown (tenths of a dB), the peak since t */
@@ -2568,7 +2569,7 @@ static void jr_draw_lim(const yei_panel_t *pn)          /* the number alone, whe
 {
     if (jr_patch || jr_write || jr_ename(pn) || jr_lm.db == jr_lm.drawn)   /* (their footer has no LIM) */
         return;
-    cv_begin(JR_LIMC_W, AF_S.h, pn->band2);
+    cv_begin(JR_LIMC_X + JR_LIMC_W > 136 ? 136 - JR_LIMC_X : JR_LIMC_W, AF_S.h, pn->band2);
     jr_lim_text(0, 0, pn->band2);
     cv_blit(JR_LIMC_X, 240 - JR_FOOT_HC + JR_LIMC_Y);
 }
@@ -2609,6 +2610,8 @@ static void jr_draw_bank(const yei_panel_t *pn)
             cv_text(x, CAP_IN(M, JR_FOOT_HC), &AF_M, sub, ux_mix(pn->band2, JR_WHITE, 65));
             cv_text(x + w1 + 8, CAP_IN(M, JR_FOOT_HC), &AF_M, num, JR_WHITE);
         } else {
+            int32_t lx = 15 + text_w(&AF_J, pgn);       /* (J-OBX: FILTER U) */
+            jr_limx = (uint8_t)(pn->fbank ? 72 : lx > 104 ? 104 : lx > 90 ? lx : 84);
             jr_lim_text(JR_LIMC_X, JR_LIMC_Y, pn->band2);
             cv_text_r(231 - fw - 5, JR_LIMC_Y, &AF_S, "FADERS", ux_mix(pn->band2, JR_WHITE, 65), pn->band2);
         }
@@ -2752,6 +2755,8 @@ enum { JR_GC_OWN, JR_GC_TEAL, JR_GC_YEL, JR_GC_WHITE };
 static const uint16_t JR_GC[4] = {0, RGB(79, 209, 197), RGB(220, 188, 86), RGB(220, 220, 226)};
 static const struct { uint8_t engi, c; } JR_GC_NEAR[] = {
     {ENGI_POLYMOD, JR_GC_YEL}, {ENGI_TONE, JR_GC_YEL}, {ENGI_LADDER, JR_GC_TEAL}, {ENGI_PHASE, JR_GC_TEAL}, {ENGI_FM6, JR_GC_TEAL}};
+/* the number inside a knob: its section's colour with this much white (JJ, 26-Dec: 0, exact, to be seen on the keyboard; 100: white) */
+#define JR_NUM_WHITE 0
 static uint16_t jr_gcol(const yei_panel_t *pn, uint32_t c)
 {
     uint32_t i;
@@ -2821,10 +2826,10 @@ static void jr_center_dials(const yei_panel_t *pn)
             cv_rrect(x - 2, y + 14, 5, 5, 2, JR_GC[JR_GC_WHITE], JR_BLACK);
         ic = pn->kicon && !jr_arpg ? pn->kicon(TSEL, jr_knob(k)->param) : 0;
         for (; ic && ic[2] != YEI_ICON_END; ic += 2)
-            cv_line_t(x + ic[0], y + ic[1], x + ic[2], y + ic[3], hot ? JR_BLACK : JR_WHITE, 2);
+            cv_line_t(x + ic[0], y + ic[1], x + ic[2], y + ic[3], hot ? JR_BLACK : ux_mix(gc, JR_WHITE, JR_NUM_WHITE), 2);
         if (!ic)
             cv_text_in(x - 20, y - (word ? 4 + (int32_t)AF_S_CAP_Y : 5 + (int32_t)AF_M_CAP_Y), 40, word ? &AF_S : &AF_M, v,
-                   hot ? JR_BLACK : JR_WHITE, in);
+                   hot ? JR_BLACK : ux_mix(gc, JR_WHITE, JR_NUM_WHITE), in);
         if (!wide)
             f = text_w(&AF_U, nm) > 58 ? &AF_V : &AF_U;
         w = (uint32_t)text_w(f, nm);
@@ -3050,9 +3055,9 @@ static void jr_pad_text(int32_t x, int32_t y, const char *s, uint16_t fg, uint16
     if (jr_wave(x + 4, y + JR_PAD_H / 2 - 5, s, fg))
         return;
     str_cpy(b, s, sizeof b);
-    for (i = 0; b[i] && n == 1; i++)
-        if (b[i] == ' ')
-            b[i] = 0, n = 2;
+    for (i = str_len(b); i > 0 && n == 1; i--)
+        if (b[i - 1] == ' ')
+            b[i - 1] = 0, n = 2, i++;
     y += JR_PAD_H / 2 + 4 - (n - 1) * (JR_PAD_LH / 2) - (int32_t)AF_V.asc;
     jr_pad_line(x, y, b, fg, bg);
     if (n == 2)

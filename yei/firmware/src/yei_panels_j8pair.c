@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya */
-/* Yei Edition: J-8's KEY MODE, the panel's side (0.9.8; JJ's yes of 26-Dec: the original's DUAL and SPLIT). What plays and
+/* Yei Edition: J-8's KEY MODE (and J-OBX's KEYBOARD, the same with its own names), the panel's side (0.9.8; JJ's yes of 26-Dec: the original's DUAL and SPLIT). What plays and
  * what is stored: eng_ju8.c J8_KEYM ..; the notes: voice.c trk_note_on, seq.c pair_block.
  *   UPPER is track 1, the sound chosen, and LOWER track 2. PADS 2's PANEL picks the layer the knobs, the faders, PADS 1, a
  * sound change, WRITE and SAVE are for: the selected track, so everything that reads TSEL follows. The keys, MIDI IN, the
@@ -12,6 +12,7 @@
 #ifdef JU8_SVC
 
 static struct {
+    uint8_t eng;                    /* the synth: J-8's DUAL and SPLIT, J-OBX's DOUBLE and SPLIT */
     uint8_t mode;                   /* 0 WHOLE, 1 DUAL, 2 SPLIT, as the panel has it */
     uint8_t hand;                   /* made by hand since the last sound with a pair of its own */
     uint8_t arp;                    /* the arpeggio was on, the pass before */
@@ -59,14 +60,15 @@ static void pair_show(uint32_t k)
     ui.force = 1;
 }
 
-/* preset idx is a J-8 sound */
-static int pair_is_j8(uint32_t idx)
+#define PAIR_ENG(e) ((e) == ENGI_JU8 || (e) == ENGI_OBX)
+/* preset idx is a sound of the pair's synth */
+static int pair_is(uint32_t idx)
 {
     char n[17];
     uint32_t g = idx / YEI_GSIZE;
     if (idx >= YEI_NPRESET || !jr_name_of(idx, n))
         return 0;
-    return (g == YEI_GU ? jr_user_engi(idx % YEI_GSIZE) : YEI_GROUPS[g].engi) == ENGI_JU8;
+    return (g == YEI_GU ? jr_user_engi(idx % YEI_GSIZE) : YEI_GROUPS[g].engi) == pair.eng;
 }
 
 static const uint8_t PAIR_FX[4] = {P_REV, P_DLY, P_VINT, P_PAN};
@@ -83,13 +85,13 @@ static void pair_same(uint32_t from)                    /* the arpeggio's values
             trk[1].p[PAIR_FX[i]] = trk[0].p[PAIR_FX[i]];
 }
 
-/* LOWER's sound, whatever the panel shows. 0: there is no such J-8 sound */
+/* LOWER's sound, whatever the panel shows. 0: there is no such sound of that synth */
 static int pair_low(uint32_t idx)
 {
     track_t *t = &trk[1];
     uint8_t sel = song.sel;
     int ok = 1;
-    if (!pair_is_j8(idx))
+    if (!pair_is(idx))
         return 0;
     snd_hold(t);
     undo_depth++;                                       /* (SAVE held brings UPPER's last sound back, not this) */
@@ -126,7 +128,7 @@ static void pair_off(void)
 static void pair_before(uint32_t idx)
 {
     uint32_t i;
-    if (pair.mode && !pair_is_j8(idx))
+    if (pair.mode && !pair_is(idx))
         pair_off();
     for (i = 0; i < 5u; i++)
         pair.kept[i] = trk[0].p[J8_KEYM + i];
@@ -140,8 +142,11 @@ static void pair_after(void)
         pair_same(0);
         return;
     }
-    if (eng_idx(trk[0].eng_req) != ENGI_JU8)
+    m = eng_idx(trk[0].eng_req);
+    if (!PAIR_ENG(m))
         return;
+    if (!pair.mode && pair.eng != m)
+        pair.low = 0, pair.eng = (uint8_t)m;
     m = (uint32_t)ju8_keym(p) & 3u;
     if (m == 1u || m == 2u) {
         pair.hand = 0;
@@ -168,11 +173,16 @@ static void pair_press(uint32_t m)
 {
     int16_t *p = trk[0].p;
     int32_t up = ju8_keym(p) & 4;
+    uint32_t e = eng_idx(trk[0].eng_req);
+    if (!PAIR_ENG(e))
+        return;
+    if (!pair.mode && pair.eng != e)
+        pair.low = 0, pair.eng = (uint8_t)e;
     if (m && !pair.mode) {
         uint32_t c = jr_cur(&trk[0]);
         if (!(p[J8_KEYM] <= 7 && (p[J8_KEYM] & 3)))     /* (its first: BALANCE and the split point in the middle) */
             yei_put(&trk[0], J8_BAL, 64), yei_put(&trk[0], J8_SPLT, 60);
-        if (!(pair.low && pair_low(pair.low - 1u)) && !pair_low(c != YEI_NONE ? c : YEI_GJ * YEI_GSIZE))
+        if (!(pair.low && pair_low(pair.low - 1u)) && !pair_low(c != YEI_NONE ? c : (e == ENGI_OBX ? YEI_GX : YEI_GJ) * YEI_GSIZE))
             return;
         c = jr_cur(&trk[1]);
         yei_put(&trk[0], J8_LOWL, (int32_t)(c & 127u));

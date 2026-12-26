@@ -88,7 +88,7 @@ static uint32_t whole(const track_t *t, uint32_t e, const int16_t *was)   /* wha
                                     OBX_SYNC, OBX_NOISE, OBX_POLE, OBX_DRIFT, P_LRATE, P_LWAVE, P_LFADE, P_LD_SHP, P_SPRD};
         for (i = 0; i < sizeof K; i++)
             bad += t->p[K[i]] != was[K[i]];
-        bad += t->p[OBX_HW] != 3 || t->p[P_TRANS] || t->p[OBX_FRQ1] - 60 != was[P_TRANS] ||
+        bad += t->p[OBX_HW] != 4 || t->p[OBX_MRATE] != 42 || t->p[OBX_MSW] != OBX_MSW_DEF || t->p[P_TRANS] || t->p[OBX_FRQ1] - 60 != was[P_TRANS] ||
                t->p[OBX_FRQ2] != was[P_TRANS] + was[OBX_FRQ2] || (t->p[OBX_TRK] != 0) != (was[OBX_TRK] != 0) ||
                (t->p[OBX_PENV] != 0) != (was[OBX_PENV] != 0) || !(t->p[OBX_SW] & 3) ||
                (t->p[P_LD_PIT] != 0) != (was[P_LD_PIT] || was[P_LD_FLT]) || t->p[OBX_LDST] >> 2 != (was[OBX_LDST] ? was[OBX_LDST] : 3);
@@ -120,7 +120,7 @@ static void rec_of(up_rec_t *r, const int16_t *p, uint32_t e)
 int main(void)
 {
     static const uint8_t E[3] = {ENGI_TONE, ENGI_LADDER, ENGI_OBX}, G[3] = {YEI_GH, YEI_GM, YEI_GX}, MK[3] = {TONE_LAW, MINI_LAW, OBX_HW},
-        NOW[3] = {2, 4, 3};
+        NOW[3] = {2, 4, 4};
     uint32_t k, pi, i, bad[5] = {0}, n = 0;
     int32_t law;
     double lo = 99, hi = -99;

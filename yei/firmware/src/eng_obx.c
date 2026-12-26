@@ -7,7 +7,7 @@
  * values, 0..127 each, kept by every store: core.h P_FM1_ATK ..; and ANALOG's filter TYPE). PW is P_ED_FX, as J-MINI's,
  * J-PRO's and J-C80's.
  *   OBX_PENV  F-ENV: the filter envelope to oscillator 2's pitch, 2/7 semitone a step (42 an octave, 126 three)
- *   OBX_HW    3: the original's own controls and circuit (je_obx.c OBX_MAN; every factory preset, and what was saved before as it
+ *   OBX_HW    3, 4 (with its modulation panel: BEND, MOD, the levers): the original's own controls and circuit (je_obx.c OBX_MAN; every factory preset, and what was saved before as it
  *             loads: obx_up); 2: the original's laws, each voice at its own place; 1: those laws, SPREAD's places;
  *             0: 0.6.3's, for what was saved before (no store and no knob of 0.6.3 reaches this value)
  * The amplitude envelope, the LFO, glide, UNISON with its detune, SPREAD are the track's. The MOD wheel's vibrato is made
@@ -35,7 +35,32 @@
 #define OBX_HW P_FM4_DEC
 #define OBX_SW P_FM3_SUS
 #define OBX_FRQ1 P_FM2_SUS
-#define OBX_MAN(p) ((p)[OBX_HW] == 3)
+#define OBX_MAN(p) ((p)[OBX_HW] >= 3)
+#define OBX_MRATE P_FM3_REL        /* the modulation panel's (OBX_HW 4): MOD's RATE and DEPTH */
+#define OBX_MDEP P_FM4_SUS
+#define OBX_MSW P_FM4_REL          /* .. and its switches: je_obx.c */
+#define OBX_MSW_DEF (4 | 8)
+#define OBX_LEVS P_LN5             /* LEVERS: 1 LOWER, 2 UPPER have them (a SPLIT's; else both, as the original's circuit) */
+#define OBX_LP(t) (JU8_LAYER(t) ? trk[0].p : (t)->p)    /* (one modulation panel: UPPER's sound's) */
+#define OBX_LEVER(t) (OBX_LP(t)[OBX_HW] >= 4)
+static int obx_lev(const track_t *t)                    /* the levers reach this layer */
+{
+    return ju8_pair != 2u || !JU8_LAYER(t) || (trk[0].p[OBX_LEVS] >> (t == trk) & 1);
+}
+static int32_t obx_bend[NPART];    /* the bender, +-3072 (voice.c, before the part's block) */
+static uint32_t obx_mph[NPART];
+#define OBX_BEND(t) (obx_lev(t) ? obx_bend[(uint32_t)((t) - trk) % NPART] : 0)
+#define OBX_MWL(t) (obx_lev(t) ? (int32_t)(t)->mw : 0)
+#define OBX_MPH(t) (&obx_mph[JU8_LAYER(t) ? 0u : (uint32_t)((t) - trk) % NPART])
+static int obx_mown(const track_t *t)                   /* (LOWER's part moves the pair's while UPPER sounds nothing) */
+{
+    uint32_t i;
+    for (i = 0; t == &trk[1] && ju8_pair && i < NVOICE; i++)
+        if (trk[0].v[i].active)
+            return 0;
+    return 1;
+}
+#define OBX_MOWN(t) obx_mown(t)
 #define OBX_MEM(t) ENG_MEM((t) >= &trk[0] && (t) < &trk[NPART] ? (t) - trk : 0)
 static int32_t *obx_side(const track_t *t);          /* voice.c: SPREAD's left buffer for the places, 0: not this sound */
 #if YEI && FELUCCA_CPU2                                 /* (two cores: the left buffer of the core that renders the voice) */
@@ -216,6 +241,12 @@ static const obx_x_t OBX_X[NELEM(OBX_PRESETS)] = {
  *   the larger one's where they differ; F-ENV on: its octave; TRACK on or off */
 static void obx_up(int16_t *p)
 {
+    if (p[OBX_HW] == 3) {                               /* (0.9.9: before the modulation panel, whose rate was 5.5 Hz) */
+        p[OBX_MRATE] = 42, p[OBX_MDEP] = 32, p[OBX_MSW] = OBX_MSW_DEF;
+        p[P_ITYPE] = 0;
+        p[OBX_HW] = 4;
+        return;
+    }
     int32_t m = clamp(p[OBX_MIX], 0, 127), a = 127 - m, tr = p[P_TRANS], d = clamp(p[OBX_LDST], 0, 2), k;
     int32_t v = p[P_LD_PIT] < 0 ? -p[P_LD_PIT] : p[P_LD_PIT], f = p[P_LD_FLT] < 0 ? -p[P_LD_FLT] : p[P_LD_FLT];
     a = a > 63 ? 63 : a, m = m > 63 ? 63 : m;           /* (each full from the middle on) */
@@ -237,6 +268,7 @@ static void obx_up(int16_t *p)
     p[OBX_PENV] = p[OBX_PENV] > 0 ? 42 : 0;
     p[OBX_TRK] = p[OBX_TRK] >= 32 ? 127 : 0;
     p[OBX_HW] = 3;
+    obx_up(p);
 }
 static void obx_preset_was(int16_t *p, uint32_t pi)     /* the table's, OBX_HW 2 */
 {

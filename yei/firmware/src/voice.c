@@ -1485,6 +1485,8 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 #ifdef JU8_SVC
     if (t->engine == ENGI_JU8)                          /* J-8: the engine's, to each of its VCOs and its VCF by its own depth */
         ju8_bend[ti % NPART] = bend, bend = 0;
+    if (t->engine == ENGI_OBX)                          /* J-OBX: to each of its oscillators (OSC 2 ONLY) */
+        obx_bend[ti % NPART] = bend, bend = 0;
 #endif
 #ifdef YEI_PRO_BLOCK
     if (t->engine == ENGI_POLYMOD) {                    /* (0.7.3: J-PRO's ENV AMOUNT glides, eng_polymod.c) */

@@ -87,6 +87,27 @@
 #ifndef OBX_MW
 #define OBX_MW(t) (t)->mw
 #endif
+/* OBX_LEVER(t) 1: the original's modulation panel (service manual [54]) in place of that vibrato, and the bender. The host gives
+ *   OBX_BEND(t)    the bender, +-3072 (1/256 semitone: an octave, trimmed at 1.000 V), 0 on a layer LEVERS leaves out
+ *   OBX_MWL(t)     the MOD lever, 0 .. 127, linear; OBX_MRATE, OBX_MDEP, OBX_MSW: the parameters, of OBX_LP(t)
+ *   OBX_MSW        bits: 1 PULL FOR SAW, 2 PULL ON, 4 8 MOD to oscillator 1 and 2, 16 BEND's OSC 2 ONLY, 32 NARROW (0.167 V: two)
+ *   OBX_MPH(t)     where its phase is kept, OBX_MOWN(t) 1: this part moves it (one oscillator for the two layers)
+ * Its oscillator: an integrator (1.5M, .1 uF) between thresholds of 10K / 100K: 16.7 Hz with RATE up, 0.1 Hz down (50K and 300
+ * ohms), whatever the supply. SAW: the triangle and its inverse by turns, so twice the rate, all on one side: the pitch up
+ * and back at once. The lever's 82K against 100K and 390K, times 11: 8.8 semitones each way; DEPTH's 390K is another way in,
+ * 1.85, that PULL ON connects: with it off DEPTH does nothing. Both by the bend's gain, whose resistors have no value on the
+ * drawing (*): 51.1K, a tenth of the 511K of MOD's, is taken. All to be heard */
+#ifndef OBX_LEVER
+#define OBX_LEVER(t) 0
+#define OBX_BEND(t) 0
+#define OBX_MWL(t) 0
+#define OBX_LP(t) (t)->p
+#define OBX_MRATE OBX_LDST
+#define OBX_MDEP OBX_LDST
+#define OBX_MSW OBX_LDST
+#define OBX_MPH(t) (&obx_part(t)->vib)
+#define OBX_MOWN(t) 1
+#endif
 #ifndef OBX_SOFT
 #define OBX_SOFT 0
 #endif
@@ -134,7 +155,6 @@ typedef struct {
     int32_t lfo, lfo_used;             /* the LFO as voice.c takes it next block, and as it did this one (Q15) */
     uint32_t tick;                     /* blocks: the drift's clock */
     uint32_t vib;                      /* the MOD wheel's vibrato: its sine's phase */
-    int32_t mwq;                       /* .. its depth now (1/256 semitone) */
     int32_t nz;                        /* the noise: one generator a part, its voices draw from it one after the other */
     int32_t oz[2][2];                  /* obx_out's: the sum's and the left buffer's last in and out */
     int32_t nzv[NVOICE];               /* .. where each voice's draws start this block (OBX_SPLIT) */
@@ -308,7 +328,7 @@ static void obx_block(track_t *t)
     obx_part_t *ps = obx_part(t);
     const int16_t *p = t->p;
     int32_t bal = clamp(p[OBX_MIX], 0, 127), dst = p[OBX_LDST], det = clamp(p[OBX_DET], 0, 60) * 16;
-    int32_t res, lv, lp, lq, ls, sq = 0, pe, man = OBX_MAN(p), fl = 0, sw = p[OBX_SW];
+    int32_t res, lv, lp, lq, ls, sq = 0, pe, man = OBX_MAN(p), fl = 0, sw = p[OBX_SW], m1, m2;
     uint32_t k;
     for (k = 0; k < 2u; k++) {
         uint32_t r = (uint32_t)p[k ? OBX_WAV2 : OBX_WAV1] & 3u;
@@ -354,8 +374,22 @@ static void obx_block(track_t *t)
     ps->tick++;
     ps->lfo_used = ps->lfo;
     ps->lfo = mulq15(t->lfo_val, t->lfo_fade);
-    ps->vib += OBX_VIB;
-    ps->mwq = (sine_i(ps->vib) * (int32_t)OBX_MW(t)) >> 15;
+    if (OBX_LEVER(t)) {
+        const int16_t *q = OBX_LP(t);
+        int32_t ms = q[OBX_MSW], bd = OBX_BEND(t), w;
+        uint32_t *ph = OBX_MPH(t);
+        if (OBX_MOWN(t))
+            *ph += ((uint32_t)clamp(q[OBX_MRATE], 0, 127) * 394u + 300u) * 1033u;
+        w = ms & 1 ? 1704 + (int32_t)(((*ph << 1) >> 17) * 30835u >> 15) : osc_tri(*ph);
+        w = mulq15(w, (OBX_MWL(t) * 2247 + (ms & 2 ? clamp(q[OBX_MDEP], 0, 127) * 472 : 0)) / 127);
+        if (ms & 32)
+            bd /= 6;
+        m1 = (ms & 4 ? w : 0) + (ms & 16 ? 0 : bd);
+        m2 = (ms & 8 ? w : 0) + bd;
+    } else {
+        ps->vib += OBX_VIB;
+        m1 = m2 = (sine_i(ps->vib) * (int32_t)OBX_MW(t)) >> 15;
+    }
 
     /* the pitches (1/256 semitone over voice.c's, less its own LFO part: 1/16 semitone steps there): the LFO's vibrato
      * (lq: LFO > PITCH squared, 63 an octave, 8 a fifth of a semitone) on the oscillators it reaches, the MOD wheel's on
@@ -374,8 +408,8 @@ static void obx_block(track_t *t)
         lq = (lq * 529) >> 10;
         dst = (dst & 3) == 1 ? 1 : (dst & 3) == 2 ? 2 : dst & 3 ? 0 : 3;
     }
-    pe = ps->mwq + (dst >= 2 ? 0 : lq);
-    ps->pe2 = ps->mwq + (dst & 1 ? 0 : lq);
+    pe = m1 + (dst >= 2 ? 0 : lq);
+    ps->pe2 = m2 + (dst & 1 ? 0 : lq);
     ps->pit[0] = (pe >> 4) - (lp >> 8) + (man ? (p[OBX_FRQ1] - 60) * 16 : 0);
     ps->fin[0] = (((pe & 15) * 15) >> 4) - (((lp & 255) * 3792) >> 16);
     ps->pit[1] = p[OBX_FRQ2] * 16 + det / 100 - (lp >> 8);
