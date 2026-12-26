@@ -14,10 +14,11 @@
 //   99 (2.5) the banks' drum tunings and 100 the user drum kits (kits.js), with the songs. The order matters: 100 before the banks;
 //   99 after them all (every write of the settings frees the rows no stored bank names) and before anything else of the settings
 // Not in it: 0 (the working project: the FM-1 builds it from the song it loads) and 35 (USR4's flash holds the songs).
-import { LNP, SONG5, encodeSetobj, decodeSetobj, keepUnitMaps, SONG_LAY, isSongId, songLayOf, convertSongs, checkSongLens } from "./format.js?v=caefe607";
-import { readInfo, bkList, bkRead, bkWrite, bkWriteSet, setLeftOut, smpWrite, crc32, DeviceError, SMP } from "./proto.js?v=caefe607";
-import { UP2, UP3, isUserBank2, userLayout, decodeUpBank, encodeUpBank, encodeUpBank3, anyUserBank, userBanksFor, uLabel, withoutNewer, withoutVint, newerLost } from "./soundfile.js?v=caefe607";
-import { KITS, TUNES, kitSlots, kitLabel, carryDrums, isUserKit, tuneRows, tuningAt } from "./kits.js?v=caefe607";
+import { LNP, SONG5, encodeSetobj, decodeSetobj, keepUnitMaps, SONG_LAY, isSongId, songLayOf, convertSongs, checkSongLens } from "./format.js?v=f7d56fa0";
+import { readInfo, bkList, bkRead, bkWrite, bkWriteSet, setLeftOut, smpWrite, crc32, DeviceError, SMP } from "./proto.js?v=f7d56fa0";
+import { UP2, UP3, isUserBank2, userLayout, decodeUpBank, encodeUpBank, encodeUpBank3, anyUserBank, userBanksFor, uLabel, czRecords, putCzRecords, czPlace, czRef, withoutNewer, withoutVint, newerLost, usersGone, userNow } from "./soundfile.js?v=f7d56fa0";
+import { parseDump } from "./sound.js?v=f7d56fa0";
+import { KITS, TUNES, kitSlots, kitLabel, carryDrums, isUserKit, tuneRows, tuningAt } from "./kits.js?v=f7d56fa0";
 
 // does the file's (or move's) songs need a newer unit than songVer? (v4: 1.4.1's, v5: 2.0's; older songs go to any)
 export const songsNewer = (m, songVer) => { const F = songLayOf(m); return F.v >= 4 && (songVer || 0) < F.v; };
@@ -190,9 +191,10 @@ export async function restore(rq, m, keys, progress = () => {}, opt = {}) {
     if (!want.has(11)) want.set(11, new Uint8Array(0));
   }
   if (want.has(51) && !want.get(51).length) want.delete(51);   // (no bank in the backup: the unit's stays)
-  const out = { written: [], skipped: [...newer], failed: [], usersNewer: [], vintLeft: [], ...drums };
-  if (keys.includes("gSounds")) await usersFor(rq, want, out);
+  const out = { written: [], skipped: [...newer], failed: [], usersNewer: [], usersOld: [], vintLeft: [], ...drums };
+  if (keys.includes("gSounds")) await usersFor(rq, want, out, opt);
   const ids = ORDER.filter((k) => keys.includes(k)).flatMap((k) => GROUPS.find((g) => g.key === k).ids).filter((id) => want.has(id));
+  if (out.czFirst !== undefined && ids.includes(out.czFirst)) { ids.splice(ids.indexOf(out.czFirst), 1); ids.unshift(out.czFirst); }
   const total = ids.reduce((s, id) => s + Math.max(0, want.get(id).length - (isSample(id) ? SMP.DATA_OFF : 0)), 0) || 1;
   let done = 0;
   for (const id of ids) {
@@ -223,7 +225,7 @@ async function userWrite(rq, id, d, progress, out) {
   const left = async (x) => { await bkWrite(rq, id, x.b); out.usersNewer.push(...x.left); };
   if (newerLost(d, 0) && newerLost(d, (await readInfo(rq)).nengines)) return left(withoutNewer(d, id - UP3.OBJ0));
   try { await bkWrite(rq, id, d, progress); } catch (e) {
-    const x = e.key === "invalid" && d.length === UP3.BANK ? withoutNewer(d, id - UP3.OBJ0) : null; if (!x || !x.left.length) throw e;
+    const x = e.key === "invalid" && d.length === UP3.BANK ? withoutNewer(d, id - UP3.OBJ0, await readInfo(rq)) : null; if (!x || !x.left.length) throw e;
     await left(x);
   }
 }
@@ -234,11 +236,11 @@ async function userWrite(rq, id, d, progress, out) {
 // unit lacks (an SMK-37's 58..61 on an FM-1) skipped. 0.9 (Core, same commit): a 1.0 file's banks 52/53 brought back to 6/7
 // (U01-U32, ver 1, no pattern); a bank holding U33.. said ("noSlot"); a 1.0 file with no USER sound leaves 0.9's USER as it is
 // (its 6/7 are empty: never sent).
-async function usersFor(rq, want, out) {
+async function usersFor(rq, want, out, opt = {}) {
   const has = (id) => want.has(id) && want.get(id).length;
   if (![6, 7].some((id) => want.has(id)) && ![...want.keys()].some(isUserBank2)) return;
   const items = await bkList(rq);
-  let lay = userLayout(items);
+  let lay = userLayout(items, null, !!opt.cz);
   if (lay.v === 1) {                                           // (a 0.9 unit: banks 6 / 7, 32 slots)
     const v2 = [...want.keys()].filter(isUserBank2).sort((a, b) => a - b);
     if (!v2.length) return;
@@ -264,13 +266,34 @@ async function usersFor(rq, want, out) {
   want.delete(6); want.delete(7);
   for (const id of fileIds) want.delete(id);
   if (!recs) return;
-  if (lay.unsure) lay = await userLayoutOf(rq, items);
-  const { m, over } = userBanksFor(lay, recs), fper = fileIds.map((id) => anyUserBank(want0.get(id)).per).find(Boolean) || lay.per;
+  if (lay.unsure) lay = await userLayoutOf(rq, items, !!opt.cz);
+  let cz = null;
+  if (lay.czId !== undefined) {                                // (2.7) J-CZ1's envelopes go with their sounds
+    const from = czRecords(fileIds.map((id) => want0.get(id))), end = lay.ids.length * lay.per;
+    const mine = [];
+    for (const id of lay.ids) { const it = items.find((x) => x.id === id); mine.push(it && it.len ? await bkRead(rq, it) : new Uint8Array(0)); }
+    const busy = new Set();                                    // (places that stay as they are: parts playing, sounds not written over, old sounds)
+    for (let t = 0; t < 4; t++) try { const d = parseDump(await rq([29, [t]], { timeout: 800, retries: 1 })); const k = czRef({ engine: d.engine, p: d.p }); if (k >= 0) busy.add(k); } catch (_) {}
+    mine.forEach((b, i) => { if (i * lay.per >= recs.length) anyUserBank(b).recs.forEach((r, j) => { if (i === lay.ids.length - 1) { if (r) busy.add(j); return; } const k = czRef(r); if (k >= 0) busy.add(k); }); });
+    for (let k = lay.slots; k < end; k++) if (recs[k]) busy.add(k - lay.slots);
+    // (and, while there is room, the places of the sounds about to be replaced: a cut half way leaves no sound with another's envelopes)
+    const all = new Set(busy), unit = czRecords([mine[mine.length - 1]]);
+    mine.forEach((b) => { for (const r of anyUserBank(b).recs) { const k = czRef(r); if (k >= 0) all.add(k); } });
+    let placed = czPlace(recs.slice(0, lay.slots), from, unit, all);
+    if (placed.full.length) placed = czPlace(recs.slice(0, lay.slots), from, unit, busy);
+    if (placed.full.length) { const e = new Error("czFull"); e.key = "czFull"; e.n = placed.full.length; throw e; }
+    placed.recs.forEach((r, k) => { recs[k] = r; });
+    cz = { store: placed.store, unit: mine[mine.length - 1] };
+  }
+  const { m, over, old } = userBanksFor(lay, recs), fper = fileIds.map((id) => anyUserBank(want0.get(id)).per).find(Boolean) || lay.per;
   const said = new Set();
   for (const k of over) { if (k < lay.slots) { out.usersNewer.push(`${uLabel(k)} ${recs[k].name}`); continue; } const id = UP2.OBJ0 + Math.floor(k / fper); if (!said.has(id)) { said.add(id); out.skipped.push({ id, why: "noSlot" }); } }
   for (const id of fileIds) if (!said.has(id) && !lay.ids.includes(id) && want0.get(id).length) { said.add(id); out.skipped.push({ id, why: "noSlot" }); }
   out.skipped.sort((a, b) => a.id - b.id);
+  for (const k of old || []) out.usersOld.push(`${uLabel(k)} ${recs[k].name}`);
   for (const [id, d] of m) if (lay.ids.indexOf(id) * lay.per < recs.length) want.set(id, d);   // (banks past the file's slots: as the unit has them)
+  if (cz && cz.store.size) out.czFirst = lay.czId;                // (the envelopes are written before the sounds that name them)
+  if (cz && (cz.store.size || want.has(lay.czId))) want.set(lay.czId, putCzRecords(want.has(lay.czId) ? want.get(lay.czId) : cz.unit, cz.store));
 }
 // a file's USER banks -> [slot, record] (full: an array by slot, empty banks as empty slots)
 function fileUsers(want, ids, full = false) {
@@ -282,6 +305,25 @@ function fileUsers(want, ids, full = false) {
 }
 // (1.4) this unit's USER layout; when every bank is empty (lengths say nothing) an empty 1.4 bank is written to the first:
 // taken, it is 1.4's; refused (rc 2), 1.0..1.3's. Only before a write (the bank was empty: nothing lost)
+// (2.7) a file's or move's USER sounds this unit would play as a plain one (its engine retired, soundfile.js userNow) and does not
+// have as they are: [{slot, name, engine}], for the question before writing. The unit's own USER is read only when there are some
+export async function usersGoneIn(rq, m, info) {
+  const v2 = [...m.keys()].filter(isUserBank2).sort((a, b) => a - b), has = (id) => m.has(id) && m.get(id).length;
+  const recs = v2.some(has) ? fileUsers(m, v2) : [6, 7].flatMap((id, b) => (has(id) ? decodeUpBank(m.get(id)).map((r, k) => [b * 16 + k, r]) : []));
+  if (!recs.some(([, r]) => r && !r.newer && userNow(info, r.engine))) return [];
+  const items = await bkList(rq), lay = userLayout(items), mine = [];
+  for (const id of lay.ids) { const it = items.find((x) => x.id === id); if (it && it.len) mine.push(...anyUserBank(await bkRead(rq, it)).recs); }
+  return usersGone(info, recs.filter(([k]) => k < lay.slots), mine);
+}
+// does the unit have nothing of what the file (objectsOf) holds of the person's? By its USER sounds; without any, by its banks and setlist
+export async function noneLeft(rq, m) {
+  const items = await bkList(rq), read = async (id) => { const it = items.find((x) => x.id === id); return it && it.len ? await bkRead(rq, it) : new Uint8Array(0); }, v2 = [...m.keys()].filter(isUserBank2).sort((a, b) => a - b), one = (r) => JSON.stringify([r.name, r.engine, [...(r.p || [])]]);
+  const recs = fileUsers(m, v2).map(([, r]) => one(r));
+  if (recs.length) { const mine = new Set(); for (const id of userLayout(items).ids) { const b = await read(id); if (b.length) for (const r of anyUserBank(b).recs) if (r) mine.add(one(r)); } return !recs.some((r) => mine.has(r)); }
+  const ids = [...m.keys()].filter((id) => (isSongId(id) || id === LNP.OBJ_SETLIST) && m.get(id).length); if (!ids.length) return false;
+  for (const id of ids) if (String(await read(id)) === String(m.get(id))) return false;
+  return true;
+}
 // USER slots a file or move would bring that this unit has no room for (1-based, as "U601"): so the question can list them BEFORE writing
 export async function userOver(rq, m) {
   const ids = [...m.keys()].filter(isUserBank2).sort((a, b) => a - b);
@@ -292,10 +334,10 @@ export async function userOver(rq, m) {
   fileUsers(m, ids, true).forEach((r, k) => { if (r && k >= lay.slots) out.push(k + 1); });
   return out;
 }
-export async function userLayoutOf(rq, items) {
-  const lay = userLayout(items);
+export async function userLayoutOf(rq, items, cz = false) {
+  const lay = userLayout(items, null, cz);
   if (!lay.unsure) return lay;
-  try { await bkWrite(rq, UP3.OBJ0, encodeUpBank3([])); return userLayout(items, true); }
+  try { await bkWrite(rq, UP3.OBJ0, encodeUpBank3([])); return userLayout(items, true, cz); }
   catch (e) { if (e.key !== "write" && e.key !== "invalid") throw e; return userLayout(items, false); }
 }
 

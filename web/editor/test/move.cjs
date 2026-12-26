@@ -24,7 +24,7 @@ const assert = require("node:assert/strict");
   assert.match(await p.textContent("#msg"), /Done: the SMK-37 has it/);
   // the same as a file, for a friend: saved, opened in a fresh page, sent to their SMK-37 Elite (demo board 1)
   await p.click('#tabs button[data-tab="backup"]');
-  const [dl] = await Promise.all([p.waitForEvent("download"), p.click('button:has-text("Save as a file")')]);
+  const [dl] = await Promise.all([p.waitForEvent("download"), p.click('button:has-text("Download as a file")')]);
   const file = await dl.path();
   const q = await b.newPage(); q.on("pageerror", (e) => errs.push(e.message)); q.on("dialog", (d) => { dialogs.push(d.message()); d.accept(); });
   await q.goto("http://localhost:8766/editor/?demo&fw=0.9&board=1"); await q.waitForTimeout(1500);

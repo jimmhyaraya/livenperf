@@ -14,7 +14,8 @@
 //            x?: [24 values] (2.6: the engine's own values past its eight, ids 72..95; none: a sound of before 2.6),
 //            vint?: 1..10 (VINTAGE, id 96, any engine's; none: 0) }
 // A value the target firmware lacks takes its default; one it has more of is left out (said in the warnings).
-import { LNP, P_AT, P_AT_DEF } from "./format.js?v=caefe607";
+import { LNP, P_AT, P_AT_DEF } from "./format.js?v=f7d56fa0";
+import { XPK } from "./xpack.js?v=f7d56fa0";
 
 export const SOUND_FORMAT = "livenperf-sound", SOUND_VERSION = 1;
 export const UP = { MAGIC: 0x31425055, RSIZE: 192, NSLOT: 16, BANK: 8 + 16 * 192, SLOTS: 32, USED: 0xA5, VER: 1, PMAX: 72, OBJ0: 6 };
@@ -30,16 +31,36 @@ const PRIO = 42;
 export const vintOf = (b) => (b < 0 ? Math.ceil(-b / 4) : 0);
 export const vintByte = (prio, v) => prio - 4 * v;
 const XAT0 = [25, 26, 27, 29, 30, 31, 32, 49, 50, 51, 52, 40], X12 = (a, z) => [...XAT0, ...a, ...new Array(12 - a.length).fill(z)];
-const XAT = { 2: X12([30, 31, 32, 49, 0, 39, 58, 15, 7], 7), 9: X12([30, 31, 32, 49, 50, 51, 52, 40, 58], 58), 12: XAT0, 13: XAT0, 14: XAT0,
+// (2.7) J-OBX is engine 0: its P_X12 (the switches, 16..31) in FTYPE, the other places of the 12 in PAN (eng_obx.c OBX_XAT). A record of
+// it has own values only with that X12: before 2.7 engine 0 had none, and FTYPE and PAN are its own
+const OBX_SW = 16;
+const XAT = { 0: X12([58], 39), 2: X12([30, 31, 32, 49, 0, 39, 58, 15, 7], 7), 9: X12([30, 31, 32, 49, 50, 51, 52, 40, 58], 58), 12: XAT0, 13: XAT0, 14: XAT0,
   25: X12([58, 39], 0), 27: XAT0, 28: XAT0 };
 const XDEF = { 0: 104, 29: 16, 30: 2, 32: 64 };                   // (those places' defaults, params.c; the others' is 0)
+// (2.7, Core lnp_xpack.h) an engine with more of them than those places hold has them packed: the kind's bit 6 with the top one, a stream of
+// bits, each value less its least, the first one's lowest bit first, over the 15 places a sound never brings. 2.6 does not know the mark
+const PK = { BIT: 0x40, AT: [25, 26, 27, 29, 30, 31, 32, 49, 50, 51, 52, 40, 0, 39, 58], E: { 2: XPK["J-CZ1"], 13: XPK["J-PRO"] } };
+// which of them 2.6 did not have (the others go in its places): J-PRO all but PW A, the KEYBOARD and the filter's envelope; J-CZ1 the complete tone's
+const NEW27 = { 2: (k) => k >= 4 && k <= 6, 13: (k) => ![0, 1, 8, 9, 10, 11].includes(k) };
+function unpack27(e, b, o) {
+  const x = new Array(OWN.N).fill(0); let at = 0;
+  for (const [k, bits, min, max, , y, ymax] of PK.E[e]) { let v = 0; for (let i = 0; i < bits; i++, at++) v |= (b[o + 18 + PK.AT[at >> 3]] >> (at & 7) & 1) << i; x[k] = Math.min(max, min + v); if (y !== undefined) x[y] = Math.max(0, Math.min(ymax, min + v - max)); }
+  return x;
+}
+function pack27(e, x, b, o) {
+  for (const id of PK.AT) b[o + 18 + id] = 0; let at = 0;
+  for (const [k, bits, min, max, , y, ymax] of PK.E[e]) { const v = Math.max(min, Math.min(max, x[k] | 0)) - min + (y !== undefined && x[k] >= max ? Math.max(0, Math.min(ymax, x[y] | 0)) : 0); for (let i = 0; i < bits; i++, at++) b[o + 18 + PK.AT[at >> 3]] |= (v >> i & 1) << (at & 7); }
+}
+// does this sound need the packed form? (the same sound without: 2.6 reads it too)
+const needs27 = (e, p) => !!PK.E[e] && PK.E[e].some(([k, , , max, def, y]) => (NEW27[e](k) && (p[OWN.ID0 + k] | 0) !== def) || (y !== undefined && p[OWN.ID0 + k] >= max && p[OWN.ID0 + y] > 0));
+export const is27u = (info) => !!info && is26u(info) && (info.engines || [])[3] === "-";
 export const hasOwn = (p) => !!p && p.length > OWN.ID0;
 export const cutP = (p, np) => [...p.slice(0, np), ...p.slice(OWN.ID0)];   // (p's np values, and its engine's own when it has them)
 // J-FISA (29) is stored as engine 7 (WHEEL, now J-B3) with REG 16..23, as 2.5 plays it
 const ORGAN = 7, FISA = 29, REG = 64;
 export const is26u = (info) => !!info && info.nengines >= 30;
 // the records of a USER as this unit has them: one with own values is a newer firmware's on a unit of before 2.6; on 2.6 the combos are J-FISA's
-export const recsFor = (info, recs) => recs.map((r) => (!r ? r : r.own && !is26u(info) ? { ...r, newer: true }
+export const recsFor = (info, recs) => recs.map((r) => (!r ? r : r.own && (!is26u(info) || (r.pk && !is27u(info))) ? { ...r, newer: true }
   : is26u(info) && !r.newer && r.engine === ORGAN && r.np === 72 && r.p[REG] >= 16 ? { ...r, engine: FISA, p: r.p.map((v, i) => (i === REG ? v - 16 : v)) } : r));
 
 // p (np values, by count) -> np2 values: the first np - 8 stay where they are, the engine's 8 go last, the rest defaults
@@ -97,20 +118,55 @@ export const isUserBank2 = (id) => id >= UP2.OBJ0 && id < UP2.OBJ0 + UP2.MAXB;
 // how this unit keeps USER, from its BK_LIST: {v: 2, ids: [52..], per: 24, slots} (1.0) or {v: 1, ids: [6, 7], per: 16, slots: 32}
 // (1.4) the banks' length says the layout: 3784 B is 1.4's, 3840 B 1.0..1.3's. All empty: v3 (hint true), else 2 (the
 // write tries the other on rc 2: unsure)
-export function userLayout(items, v3hint = null) {
+// (2.7) cz: the unit keeps J-CZ1's envelopes in its last bank (lnp_czt.c): one bank of sounds less. czId: that bank
+export function userLayout(items, v3hint = null, cz = false) {
   const its = items.filter((x) => isUserBank2(x.id)), ids = its.map((x) => x.id).sort((a, b) => a - b);
   if (!ids.length) return { v: 1, ids: [UP.OBJ0, UP.OBJ0 + 1], per: UP.NSLOT, slots: UP.SLOTS };
   const v3 = its.some((x) => x.len === UP3.BANK) ? true : its.some((x) => x.len === UP2.BANK) ? false : v3hint;
   const per = v3 === false ? UP2.NSLOT : UP3.NSLOT;
-  return v3 === false ? { v: 2, ids, per, slots: ids.length * per } : { v: 3, ids, per, slots: ids.length * per, unsure: v3 == null };
+  return v3 === false ? { v: 2, ids, per, slots: ids.length * per } : { v: 3, ids, per, slots: (ids.length - (cz ? 1 : 0)) * per, ...(cz ? { czId: ids[ids.length - 1] } : {}), unsure: v3 == null };
+}
+// J-CZ1's envelopes in USER banks: a record marked 0xC5 (89 B of them), its place k of the last bank being TREF 41 + k
+export const CZT = { USED: 0xC5, REF0: 41, RSIZE: 90 };
+export function czRecords(banks) {                                    // -> Map place -> the record's 90 bytes
+  const m = new Map();
+  for (const b of banks) if (b && b.length === UP3.BANK) for (let k = 0; k < UP3.NSLOT; k++) { const o = 4 + k * UP3.RSIZE; if (b[o] === CZT.USED) m.set(k, b.slice(o, o + UP3.RSIZE)); }
+  return m;
+}
+export function putCzRecords(bank, m) {                               // the envelopes of m into bank (a copy), at their places
+  const out = bank && bank.length === UP3.BANK ? Uint8Array.from(bank) : encodeUpBank3([], null);
+  for (const [k, r] of m) out.set(r, 4 + k * UP3.RSIZE);
+  return out;
+}
+// a complete J-CZ1 tone's envelopes: TREF 1..40 the factory's, 41.. a record of the store; 0 and 127 none (127: the unit would take
+// the picked track's: never written)
+export const czRef = (r) => (r && r.engine === 2 && hasOwn(r.p) && r.p[OWN.ID0 + 4] && r.p[OWN.ID0 + 6] >= CZT.REF0 && r.p[OWN.ID0 + 6] < CZT.REF0 + UP3.NSLOT ? r.p[OWN.ID0 + 6] - CZT.REF0 : -1);
+const sameBytes = (a, b) => !!a && !!b && a.length === b.length && a.every((x, i) => x === b[i]);
+// incoming sounds (by slot) find places for their envelopes in this unit's store. from: the envelopes they come with (place -> record);
+// unit: the unit's now; busy: places that may not change (a sound that stays, a part playing, an old sound).
+// -> {recs (TREF moved where needed), store (place -> record to write), full: [slots with no place]}. Equal envelopes share a place
+export function czPlace(recs, from, unit, busy) {
+  const store = new Map([...unit].filter(([k]) => busy.has(k))), full = [], out = recs.slice();
+  recs.forEach((r, slot) => {
+    const at = czRef(r); if (at < 0) return;
+    const env = from.get(at); if (!env) return;             // (no envelopes came with it: its TREF as it is)
+    let k = [...store].find(([, v]) => sameBytes(v, env))?.[0];
+    if (k === undefined) k = !busy.has(at) && !store.has(at) ? at : Array.from({ length: UP3.NSLOT }, (_, i) => i).find((i) => !busy.has(i) && !store.has(i));
+    if (k === undefined) { full.push(slot); return; }
+    store.set(k, env);
+    if (k !== at) { const p = r.p.slice(); p[OWN.ID0 + 6] = CZT.REF0 + k; out[slot] = { ...r, p }; }
+  });
+  return { recs: out, store, full };
 }
 // the same USER in this unit's layout: records by slot (any layout) -> Map id -> bank bytes (a slot past it: in over)
 export function userBanksFor(lay, recs) {
   const m = new Map(), over = [];
   if (lay.v !== 3) recs = recs.map((r, k) => (r && (r.newer || r.own) ? (k < lay.slots && over.push(k), null) : r));   // (no such record in an older layout: said, not written wrong)
   lay.ids.forEach((id, b) => m.set(id, encodeUserBank(lay, recs.slice(b * lay.per, (b + 1) * lay.per).concat(new Array(lay.per).fill(null)).slice(0, lay.per), null)));
-  recs.forEach((r, k) => { if (r && k >= lay.slots) over.push(k); });
-  return { m, over };
+  // (2.7) a sound in the envelopes' bank is written where it was (the unit keeps it, unlisted) and said by the caller (old)
+  const end = lay.ids.length * lay.per, old = [];
+  recs.forEach((r, k) => { if (r && k >= end) over.push(k); else if (r && k >= lay.slots) old.push(k); });
+  return { m, over, old };
 }
 export function decodeUpBank2(b) {
   const out = Array.from({ length: UP2.NSLOT }, () => null);
@@ -148,7 +204,7 @@ export const UP3 = { MAGIC: 0x33425055, RSIZE: 90, NSLOT: 42, BANK: 4 + 42 * 90,
 // {newer: true, raw: its bytes}: its place is taken, it goes back byte for byte (Send, a restore, a move, a copy), and nothing else is done with it
 const LAST_ENG = 26;                                               // (the last engine number a record of before 2.6 can have: REZO, a 2.1 prototype's)
 // (2.6's own values, OWN, are known: {own: true}; what a unit of before does with them, recsFor)
-const known3 = (b, o) => b[o + 1] === UP3.VER && b[o + 3] === UP3.NP && b[o + 4] && (b[o + 16] <= 8 ? b[o + 2] <= LAST_ENG : (b[o + 16] & 127) <= 8 && !!XAT[b[o + 2]]);
+const known3 = (b, o) => b[o + 1] === UP3.VER && b[o + 3] === UP3.NP && b[o + 4] && (b[o + 16] <= 8 ? b[o + 2] <= LAST_ENG : (b[o + 16] & 63) <= 8 && !!(b[o + 16] & OWN.BIT) && !!(b[o + 16] & PK.BIT ? PK.E : XAT)[b[o + 2]]);
 export const USER_KINDS = ["BASS", "KEYS", "ORGN", "PAD", "LEAD", "PLCK", "STAB", "FX"];
 export function decodeUpBank3(b) {
   const out = Array.from({ length: UP3.NSLOT }, () => null);
@@ -162,11 +218,11 @@ export function decodeUpBank3(b) {
     out[k] = { engine: b[o + 2], np: UP3.NP, name: asc(b, o + 4, 12), kind: b[o + 16], p };
     const vt = vintOf(p[PRIO]), last = (x) => { if (vt) { p[PRIO] += 4 * vt; out[k].p = [...p, ...x, vt]; } };
     if (known3(b, o) && b[o + 16] & OWN.BIT) {
-      const at = XAT[b[o + 2]], x = Array.from({ length: OWN.N }, (_, i) => (at.lastIndexOf(at[i]) === i && i < at.length ? v.getInt8(o + 18 + at[i]) : 0));
+      const pk = !!(b[o + 16] & PK.BIT), at = pk ? PK.AT : XAT[b[o + 2]], x = pk ? unpack27(b[o + 2], b, o) : Array.from({ length: OWN.N }, (_, i) => (at.lastIndexOf(at[i]) === i && i < at.length ? v.getInt8(o + 18 + at[i]) : 0));
       for (const i of at) p[i] = XDEF[i] || 0;
-      Object.assign(out[k], { own: true, raw: b.slice(o, o + UP3.RSIZE), kind: b[o + 16] & 127, p: [...p, ...x] }); last(x);
+      Object.assign(out[k], { own: true, ...(pk ? { pk } : {}), raw: b.slice(o, o + UP3.RSIZE), kind: b[o + 16] & 63, p: [...p, ...x] }); last(x);
     } else if (!known3(b, o)) Object.assign(out[k], { newer: true, raw: b.slice(o, o + UP3.RSIZE), name: upName(out[k].name || "?"), kind: (b[o + 16] & 15) <= 8 ? b[o + 16] & 15 : 0 });
-    else if (!XAT[b[o + 2]]) last(new Array(OWN.N).fill(0));   // (an engine with no own values: its record has no mark)
+    else if (!XAT[b[o + 2]] || b[o + 2] === 0) last(new Array(OWN.N).fill(0));   // (an engine with no own values: its record has no mark)
   }
   return out;
 }
@@ -182,7 +238,7 @@ export function encodeUpBank3(recs, raw) {
     if (!r) return;
     if (r.newer) { b.set(r.raw, o); return; }
     const p = r.np === UP3.NP ? r.p : mapByCount(r.p, r.np || UP3.NP, UP3.NP);
-    const fisa = r.engine === FISA, at = hasOwn(p) ? XAT[r.engine] : null;
+    const fisa = r.engine === FISA, at = hasOwn(p) && (r.engine !== 0 || p[OWN.ID0 + 12] >= OBX_SW) ? XAT[r.engine] : null;
     b[o] = UP.USED; b[o + 1] = UP3.VER; b[o + 2] = fisa ? ORGAN : r.engine; b[o + 3] = UP3.NP;
     const name = upName(r.name);
     for (let i = 0; i < name.length; i++) b[o + 4 + i] = name.charCodeAt(i);
@@ -191,14 +247,15 @@ export function encodeUpBank3(recs, raw) {
       if (i === P_AT) { const a = Math.max(-32768, Math.min(32767, p[i] | 0)); v.setInt8(o + 17, a >> 8); b[o + 18 + i] = a & 255; }
       else v.setInt8(o + 18 + i, Math.max(-128, Math.min(127, (i === PRIO ? vintByte(p[i] | 0, vt) : p[i] | 0) + (fisa && i === REG ? 16 : 0))));
     }
-    if (at) { b[o + 16] |= OWN.BIT; at.forEach((id, i) => v.setInt8(o + 18 + id, Math.max(-128, Math.min(127, p[OWN.ID0 + i] | 0)))); }
+    if (at && needs27(r.engine, p)) { b[o + 16] |= OWN.BIT | PK.BIT; pack27(r.engine, p.slice(OWN.ID0), b, o); }
+    else if (at) { b[o + 16] |= OWN.BIT; at.forEach((id, i) => v.setInt8(o + 18 + id, Math.max(-128, Math.min(127, p[OWN.ID0 + i] | 0)))); }
   });
   return b;
 }
 // a bank with no record of a newer firmware: a unit of before refuses the whole bank for one of them (lnp_bk.c). -> {b, left: ["U02 NAME"]}
-export function withoutNewer(b, bank) {
+export function withoutNewer(b, bank, info = null) {                  // (info: the unit's, one that knows some of them: 2.6 the own values, 2.7 the packed too)
   const left = [], recs = anyUserBank(b).recs, out = Uint8Array.from(b);
-  recs.forEach((r, k) => { if (r && (r.newer || r.own)) { left.push(`${uLabel(bank * UP3.NSLOT + k)} ${r.name}`); out.fill(0, 4 + k * UP3.RSIZE, 4 + (k + 1) * UP3.RSIZE); } });
+  recs.forEach((r, k) => { if (r && (r.newer || (r.own && !is26u(info)) || (r.pk && !is27u(info)))) { left.push(`${uLabel(bank * UP3.NSLOT + k)} ${r.name}`); out.fill(0, 4 + k * UP3.RSIZE, 4 + (k + 1) * UP3.RSIZE); } });
   return { b: out, left };
 }
 // a bank for a unit without VINTAGE: it would play PRIO as LAST. PRIO as it was, and which presets had it -> {b, left}
@@ -236,8 +293,22 @@ export const upName = (s) => {
 
 // ---- engines retired in 1.1 (Core 3a0eb69): their places stay, named "-" (DIGITAL 1, TRIO 6, GRAIN 8); LOFI's place 3
 // is CHIP (LOFI + TRIO). The unit turns a sound of a retired engine into a factory one when it loads it (lnp_retired)
-export const RETIRED = { 1: "DIGITAL", 3: "LOFI", 6: "TRIO", 8: "GRAIN" };
+// 2.7 (Core df63738b, 5db1fd81; Jim 2026-12-23) retires CHIP, with the TRIO it played, and OPS4, the same way
+export const RETIRED = { 1: "DIGITAL", 3: "CHIP", 6: "TRIO", 8: "GRAIN", 19: "OPS4", 21: "WAVE" };   // (after 2.7, Jim 2026-12-24: WAVE too, on the FM-1 and the SMK-37)
 const isRetired = (info, i) => (info.engines || [])[i] === "-";
+// their factory presets, as the unit plays them now, by name (lnp_parts.c LNP_NEAR_CHIP, LNP_NEAR_OPS4) CHIP's 23, TRIO's from 8 on, and OPS4's 11; a number past them: the last
+const near = (e, l) => l.split("|").map((x) => (x.includes(":") ? x.split(":") : [e, x]));
+export const NEAR_CHIP = near("ANALOG", "PWM LEAD|PLUGG BASS|TRAP PLUCK|SUB BASS|SYN BRASS|G-FUNK LD|FAT LEAD|NOISE:NZ ARCADE|SAW BASS|SUPERSAW:SAW STAB|SUPERSAW:SAW STAB|SUPERSAW:SAW STAB|SUPERSAW:SAW STAB|SUPERSAW:WARM SAWS|HARD SYNC|SUPERSAW:DETUNE LD|REED:MASTER ACC|SUPERSAW:HYPER PAD|SYN BRASS|PWM LEAD|SUPERSAW:SAW STAB|ATMOS PAD|INIT");
+export const NEAR_OPS4 = near("FM6", "ROUND BASS|ROUND BASS|FM SLAP|TINE EP|CRYSTAL EP|FM VIBES|BRASS SECT|GLASS BELL|GLASS BELL|WOOD BARS|TINE EP");
+export const NEAR_WAVE = near("PHASE", "PHASE PAD|LA:DREAM BELL|RESO LEAD|LA:VOX PAD|RESO PAD|DIGI BASS|LA:GLASS KEYS|DCO:SLOW DAWN|ICE BELL|INIT");   // (LNP_NEAR_WAVE)
+// a USER sound of an engine 2.7 retired stays in the unit as it is and plays as a plain sound, without its values (engines.c
+// LNP_LIVE_P): {eng, name}; null: the unit plays it. Told by the unit's own list, not its version: 2.6 has CHIP and OPS4
+const USER_NOW = { 3: { eng: "ANALOG", name: "INIT" }, 6: { eng: "ANALOG", name: "INIT" }, 19: { eng: "J-DX7", name: "TINE EP" }, 21: { eng: "J-CZ1", name: "INIT" } };
+export const userNow = (info, e) => (info && isRetired(info, e) && isRetired(info, e === 6 ? 3 : e) && USER_NOW[e]) || null;
+// of these USER records ([slot, record]), the ones the unit would play so and does not have already (mine: its records by slot)
+const sameRec = (a, b) => !!a && !!b && a.engine === b.engine && a.p.length === b.p.length && a.p.every((v, i) => v === b.p[i]);
+export const usersGone = (info, recs, mine = []) => recs.filter(([, r]) => r && !r.newer && userNow(info, r.engine) && !mine.some((m) => sameRec(m, r)))
+  .map(([slot, r]) => ({ slot, name: r.name, engine: RETIRED[r.engine] }));
 // the name to show and to write in a file: a "-" place by its old name
 export const engineLabel = (info, i) => { const n = (info.engines || [])[i]; return n === "-" ? RETIRED[i] || "-" : n; };
 // (2.6, Jim 2026-12-22) the engines the J Edition has take its names: a file or a table with the other name is the same place. WHEEL is
@@ -272,8 +343,7 @@ export function engineIndex(info, name) {
   if (j >= 0) return j;
   for (const [k, old] of Object.entries(RETIRED)) {
     const j = Number(k);
-    if (old === n && (e[j] === "-" || (n === "LOFI" && e[j] === "CHIP"))) return j;
-    if (n === "CHIP" && old === "LOFI" && e[j] === "LOFI") return j;
+    if (old === (n === "LOFI" ? "CHIP" : n) && (e[j] === "-" || (j === 3 && (e[j] === "CHIP" || e[j] === "LOFI")))) return j;
   }
   return -1;
 }
@@ -284,6 +354,8 @@ const before26 = (name, e) => (name === "J-106" ? { 0: e[0] === 1 || e[0] === 2 
   : name === "J-DX7" ? { 0: 0, 1: 0 }                              // (0: the voice's own algorithm and feedback)
   : name === "J-CZ1" ? { 5: e[5] > 1 ? 0 : e[5] } : {});
 
+// a J-PRO sound as this unit can have it: of before 2.7, with 2.6's own values only
+export const fit26 = (e, p, info) => { if (is27u(info) || !PK.E[e] || !hasOwn(p)) return p; const q = p.slice(); PK.E[e].forEach(([k, , , , def, y]) => { if (NEW27[e](k)) q[OWN.ID0 + k] = def; if (y !== undefined) q[OWN.ID0 + y] = 0; }); return q; };
 // ---- the file
 // sounds: [{name, kind, engine (index), np, p, pat?, seq?, needs?, credit?, license?}] (credit: who made it and where it
 // comes from, as its license asks, e.g. "Matt Tytel - Helm factory preset 'X' - adapted"; license: an SPDX id, none = CC-BY-4.0); info: the unit's INFO (engine names)
@@ -291,7 +363,7 @@ export function soundFile(sounds, info) {
   const eng = (d) => (d.kind === 2 ? "DRUM" : engineLabel(info, d.engine) || "E" + d.engine);
   return { format: SOUND_FORMAT, version: SOUND_VERSION,
     from: { firmware: info.version || "", board: info.board || 0, pcount: info.pcount, pe0: info.pe0 },
-    sounds: sounds.map((d) => ({ name: d.name || "", kind: d.kind, ...(USER_KINDS.includes(d.cat) ? { cat: d.cat } : {}), engine: eng(d), np: d.np, p: d.p.slice(0, d.np), ...(hasOwn(d.p) ? { x: d.p.slice(OWN.ID0, OWN.ID0 + OWN.N) } : {}), ...(d.kind === 1 && d.p[OWN.VINT] > 0 ? { vint: d.p[OWN.VINT] } : {}),
+    sounds: sounds.map((d) => ({ name: d.name || "", kind: d.kind, ...(USER_KINDS.includes(d.cat) ? { cat: d.cat } : {}), engine: eng(d), np: d.np, p: d.p.slice(0, d.np), ...(hasOwn(d.p) ? { x: fit26(d.kind === 1 ? d.engine : -1, d.p, info).slice(OWN.ID0, OWN.ID0 + OWN.N) } : {}), ...(d.kind === 1 && d.p[OWN.VINT] > 0 ? { vint: d.p[OWN.VINT] } : {}),
       ...(d.pat && d.pat.length ? { pat: d.pat.slice() } : {}), ...(d.seq ? { seq: d.seq } : {}),
       ...(d.needs && d.needs.length ? { needs: d.needs } : {}), ...(d.attach && d.attach.length ? { attach: d.attach } : {}),
       ...(d.credit ? { credit: String(d.credit).slice(0, 200) } : {}), ...(d.license ? { license: String(d.license).slice(0, 32) } : {}) })) };
@@ -314,7 +386,10 @@ export function readSoundFile(f, info) {
     const p1 = mapByCount(x.p, np, np2), oe = String(x.engine);
     if (oe === "J-FISA" && info.engines[engine] === "WHEEL") p1[np2 - 8] += 16;           // (as 2.5 has them)
     if (info.engines[engine] === "J-B3" && p1[np2 - 8] >= 16) { engine = info.engines.indexOf("J-FISA"); p1[np2 - 8] -= 16; }
-    if (own && is26u(info)) p1.push(...x.x);
+    if (own && is26u(info)) {
+      p1.push(...x.x);
+      if (!is27u(info) && needs27(engine, p1)) { p1.splice(0, p1.length, ...fit26(engine, p1, info)); warnings.push(["soundNewerParams", { name: x.name || "?" }]); }
+    }
     if (own && !is26u(info)) Object.entries(before26(oe, p1.slice(np2 - 8))).forEach(([k, v]) => { p1[np2 - 8 + +k] = v; });
     if (np > np2) warnings.push(["soundNewerParams", { name: x.name || "?" }]);
     const byte = kind === 1 && p1[PRIO] < 0 ? vintOf(p1[PRIO]) : 0; if (byte) p1[PRIO] += 4 * byte;   // (a file by an editor of before 0.43: the record's byte as it was, PRIO and VINTAGE in one)
@@ -327,8 +402,9 @@ export function readSoundFile(f, info) {
     const attach = Array.isArray(x.attach) ? x.attach.filter((a) => a && (a.type === "sample" ? /^USR\d$/.test(a.from) : a.type === "fm6" && /^B\d+$/.test(a.from))
       && Number.isInteger(a.id) && a.id >= np - 8 && a.id < np && Number.isInteger(a.value) && typeof a.data === "string").map((a) => ({ ...a, id: a.id - np + np2 })) : [];
     sounds.push({ name: String(x.name || "").slice(0, 12), kind, cat: USER_KINDS.includes(x.cat) ? x.cat : "", engine, np: np2, p: p1, pat, seq, needs, attach,
-      engineName: kind === 2 ? "DRUM" : engineLabel(info, engine),
-      ...(typeof x.credit === "string" && x.credit ? { credit: x.credit.slice(0, 200) } : {}), ...(typeof x.license === "string" && x.license ? { license: x.license.slice(0, 32) } : {}) });
+      engineName: kind === 2 ? "DRUM" : engineLabel(info, engine), ...(kind === 1 && x.ye && typeof x.ye === "object" ? { ye: x.ye } : {}), ...(kind === 1 && Array.isArray(x.p28) ? { p28: x.p28 } : {}),   // (what it is on the Yei Edition; after 2.7, J-PRO's with the original's laws: js/ye.js)
+      ...(typeof x.credit === "string" && x.credit ? { credit: x.credit.slice(0, 200) } : {}), ...(typeof x.license === "string" && x.license ? { license: x.license.slice(0, 32) } : {}),
+      ...(kind === 1 && typeof x.cze === "string" && x.cze.length <= 124 ? { cze: x.cze } : {}) });
   }
   if (f.from && f.from.board === 1 && !info.board && sounds.some((d) => d.kind === 1 && d.p[P_AT] !== P_AT_DEF && np2 > P_AT))
     warnings.push(["soundPressure", {}]);

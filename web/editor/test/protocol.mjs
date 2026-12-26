@@ -84,7 +84,7 @@ await t("QA 0.1: counts, blank names, accents, reconnect keeps changes", async (
   const { rq } = connect(); const st = new Store(); await st.read(rq);
   st.songs[1].bpm = 99; st.songs[2].bpm = 98; st.setobj.quant = 1; st.setobj.ped[0] = 40; st.setobj.showCh = 3;
   st.setobj.scn[1][0].drum = 0; st.setobj.ugr[0].len = 8;
-  assert.equal(st.changeCount(), 5);                       // 2 songs, pedals+play, 1 song's parts, 1 groove
+  assert.equal(st.changeCount(), 4);                       // 2 songs (one with its parts), pedals+play, 1 groove
   assert.equal(cleanName("Quédate ñu", 12), "QUEDATE NU");
   const s = st.songs[22]; Object.assign(s, { used: true, ver: 2, np: 71, name: "" }); st.setobj.set.slot.push(22);
   await st.send(rq);

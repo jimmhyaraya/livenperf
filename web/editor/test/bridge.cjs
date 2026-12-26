@@ -16,7 +16,7 @@ const assert = require("node:assert/strict");
   const add = p.locator('button:has-text("Add to set"):visible:enabled'); if (await add.count()) await add.first().click(); await p.waitForTimeout(300);
   assert.equal(await p.$eval("#bSend", (x) => x.disabled), false, "Send enabled after a new song");
   await p.click("#bSend"); await p.waitForTimeout(2000);
-  assert.match(await p.textContent("#msg"), /^Sent:/, "sent");
+  assert.match(await p.textContent("#msg"), /^Saved to/, "sent");
   await emu.reload(); await emu.click("#go"); await p.waitForTimeout(5000);
   assert.match(await p.textContent("#msg"), /started again/, "the restart said");
   // the Companion app's PERFORM: {lnp: "midi"} (2-3 bytes, 0x80..0xEF); ready says midi: true

@@ -28,7 +28,7 @@ export function knob(q, v, onChange) {
     const n = range ? clamp((cur - q.min) / range, 0, 1) : 0;
     if (bip) { const z = clamp((mid - q.min) / range, 0, 1); fill.style.left = Math.min(n, z) * 100 + "%"; fill.style.width = Math.abs(n - z) * 100 + "%"; }
     else { fill.style.left = "0"; fill.style.width = n * 100 + "%"; }
-    val.textContent = text();
+    val.textContent = text(); if (q.onDraw) q.onDraw(n);      // (js/panel.js: a knob drawn over the cell)
     el.setAttribute("aria-valuenow", cur); el.setAttribute("aria-valuetext", text());
   };
   const set = (x) => { x = clamp(Math.round(x), q.min, q.max); if (x === cur) return; cur = x; draw(); onChange(x); };
@@ -203,7 +203,7 @@ export function oscViz(g) {
       const u = (i / 240) * 2 * k;
       const y = /SYNC/.test(name) ? waveAt("SAW", (u % 1) * 2.6) : /^SUB$/.test(name) ? 0.6 * waveAt("SAW", u) + 0.4 * waveAt("SQR", u / 2) : oscSample(name, u, pw ? 0.05 + pw.n * 0.9 : 0.5, morph && k === 1 ? wv.n : null);
       p.push([8 + (i / 240) * (W - 16), mid - y * amp * (n2 ? 0.92 : 1)]); } return pts(p); };
-    const tb = g("TUNB"), k2 = tb ? Math.pow(2, tb.v / 12) : 1;
+    const tb = g("FRQB") || g("TUNB"), k2 = tb ? Math.pow(2, tb.v / 12) : 1;
     const mainP = line(nm, 1);
     frame(s, `<path class="vg" d="M8 ${mid} H${W - 8}"/><path class="vf" d="${mainP} L${W - 8} ${mid} L8 ${mid} Z"/>` + (n2 ? `<path class="va" d="${line(n2, k2)}"/>` : "") + `<path class="vl" d="${mainP}"/>`,
       txt(W - 8, 12, nm + (n2 ? " + " + n2 : "") + (pw && /SQ|PUL|PLS|PWM/.test(nm) ? ` · PW ${pw.v}` : ""), "vt dim", "end"));

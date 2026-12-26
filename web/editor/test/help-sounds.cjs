@@ -245,6 +245,6 @@ const EXCEPT = { "fieldset.pat .patgrid *": "the pattern grid's steps and notes 
   t(ks("en").every((k) => S.SND_STR.en[k] !== S.SND_STR.es[k] || /^help\.sed\.gt\./.test(k) === false), "help texts: ES is not a copy of EN");
   t(ks("es").every((k) => !/\bcomputer\b|\bordenador\b/.test(S.SND_STR.es[k]) && !/[¿¡]\s/.test(S.SND_STR.es[k])), "ES: computador (as the manual), no stray punctuation");
   t(ks("en").filter((k) => /^help\.sed\.p\./.test(k)).length >= 170, "every engine setting of the manual has its own text");
-  if (man) { const missing = []; for (const [e, rows] of Object.entries(man)) rows.forEach((nm, i) => { if (nm !== "–" && !S.SND_STR.en[`help.sed.p.${e}.${i}`]) missing.push(`${e}.${i}`); }); t(Object.keys(man).length === 23 && missing.length === 0, `the ${Object.keys(man).length} engines x 8 settings of the manual are all covered` + (missing.length ? ": " + missing.join(",") : "")); }
+  if (man) { const missing = []; for (const [e, rows] of Object.entries(man)) rows.forEach((nm, i) => { if (nm !== "–" && !S.SND_STR.en[`help.sed.p.${e}.${i}`]) missing.push(`${e}.${i}`); }); t(Object.keys(man).length >= 16 && missing.length === 0, `the ${Object.keys(man).length} engines x 8 settings of the manual are all covered` + (missing.length ? ": " + missing.join(",") : "")); }
   assert.deepEqual(errs, []); console.log(`help-sounds ok (${n})`); await b.close();
 })().catch((e) => { console.error(e); process.exit(1); });

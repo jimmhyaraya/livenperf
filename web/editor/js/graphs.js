@@ -115,7 +115,7 @@ export function picture(kind, engine, p0, opts = {}) {
     if (ctx.vals.pw) for (const x of [m.rest, m.peak]) x.shape += Math.round(ctx.vals.pw * 131072);   // (131072: a whole cycle, pwOf)
     const own = eng && fnOf(eng, kind);
     if (kind === "env" && !own) return (eng && eng.env && eng.env(p, ctx)) || envPicture(p, ctx);
-    if (kind === "lfo" && !own) return (eng && eng.lfo && eng.lfo(p, ctx)) || lfoPicture(p, ctx);
+    if (kind === "lfo" && !own) return (eng && eng.lfo && eng.lfo(p, ctx)) || lfoPicture(p, ctx);   // (ctx.vals.lfoMix: J-PRO's shapes)
     if (!own) return null;
     const pic = own(e, m.rest, ctx);
     if (!pic) return null;

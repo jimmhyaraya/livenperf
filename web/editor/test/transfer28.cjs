@@ -1,0 +1,39 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// J-PRO between the Yei Edition, a LIVEnPERF after 2.7 and a 2.7, by the page over USB-MIDI against the real firmwares: the original's laws
+// and RELEASE's switch.   NODE_PATH=$(npm root -g) BASE=http://localhost:PORT/editor/ (/ysx.wasm, /lnp28.wasm and /lnp27.wasm next to it) [SHOTS=dir] node test/transfer28.cjs
+const { chromium } = require("playwright"), assert = require("node:assert/strict"), path = require("node:path"), fs = require("node:fs"); const BASE = process.env.BASE || "http://localhost:8766/editor/", SHOTS = process.env.SHOTS; let n = 0, yes = true; const asked = []; const ok = (w) => { n++; console.log("ok -", w); };
+(async () => {
+  const Y = await import("../js/ye.js"), { v14dec } = await import("../js/proto.js"), ALL = JSON.parse(fs.readFileSync(path.join(__dirname, "ye-jpro.json"), "utf8")).map((r) => ({ ...r, p: Y.yeAll(r.p) })), b = await chromium.launch(), errs = [];
+  const unit = async (wasm, id) => { const p = await (await b.newContext({ viewport: { width: 1360, height: 900 } })).newPage(); p.setDefaultTimeout(60000); p.on("pageerror", (e) => errs.push(e.message)); p.on("dialog", (d) => { asked.push(d.message()); yes || !/WAVE\)/.test(d.message()) ? d.accept() : d.dismiss(); }); await p.addInitScript(([w, i]) => { window.__wasm = w; window.__yeId = i; localStorage.setItem("lnp-ed-lang", "en"); }, [wasm, id]); await p.addInitScript({ path: path.join(__dirname, "ye-midi.js") });
+    await p.goto(BASE); await p.waitForTimeout(300); await p.click("#bUsb"); await p.waitForFunction(() => !document.querySelector("#msg.wait") && document.querySelector("#status.on")); await p.waitForTimeout(1500); await p.click('#tabs button[data-tab="sounds"]'); await p.waitForTimeout(1500); return p; };
+  const said = (p, re) => p.waitForFunction((s) => new RegExp(s).test(document.querySelector("#msg").textContent), re), hush = (p) => p.evaluate(() => { const m = document.querySelector("#msg"); if (!m.hidden) m.click(); }), up = (o) => ({ name: "x.lnpsound", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(o)) });
+  const idle = (l) => l.waitForFunction(() => { const e = document.querySelector("#sb input[type=file]"); return e && !e.disabled && !document.querySelector("#sb .btn.off, #sb label.dis"); });
+  const bring = async (l, f) => { await idle(l); await l.waitForTimeout(400); await l.locator("#sb input[type=file]").first().setInputFiles(up(f)); await said(l, "USER"); await l.waitForTimeout(800); const m = await l.textContent("#msg"); await hush(l); return m; };
+  const card = async (l, nm) => { await l.fill("#sb input[type=text], #sb input[type=search]", nm); await l.waitForTimeout(400); return l.locator("#sb .card5, #sb .scard, #sb [data-hk]", { hasText: /U\d\d/ }).last(); };
+  const out = async (l, nm) => { await (await card(l, nm)).click(); const [d] = await Promise.all([l.waitForEvent("download"), l.locator("button", { hasText: /Export selected/ }).click()]); await hush(l); return JSON.parse(fs.readFileSync(await d.path(), "utf8")); };
+  const track = (l) => l.evaluate(() => { const e = window.__ye, f = [0xF0, 0x7D, 0x46, 0x4C, 29, 0, 0xF7]; new Uint8Array(e.memory.buffer, e.web_sysex_buf(), f.length).set(f); const k = e.web_sysex(f.length); return Array.from(new Uint8Array(e.memory.buffer, e.web_sysex_out(), k)); }), dump = async (l) => { const f = (await track(l)).slice(8, -1), v = []; for (let i = 0; i + 1 < f.length; i += 2) v.push(v14dec(f[i], f[i + 1])); return v; };
+  const leave = async (l) => { await l.locator(".sed button", { hasText: /^Discard/ }).first().click(); await l.waitForSelector("#sb input[type=file]", { state: "attached" }); await l.waitForTimeout(1200); };
+  const open = async (l, nm) => { await (await card(l, nm)).dblclick(); await l.waitForSelector(".sed .sedgrid"); await l.waitForTimeout(1200); };
+  try {
+    const l = await unit("/lnp28.wasm", "FM-1_567280"), o7 = await unit("/lnp27.wasm", "FM-1_567270");
+    const x = ALL.filter((r) => { const o = Y.yeNamed(r.p); return o.P_FM2_ATK === 3 && o.P_FM1_LEVEL !== 127; }), off = x.find((r) => (Y.yeNamed(r.p).P_FM3_REL & 72) === 72), on = x.find((r) => r !== off && Y.yeNamed(r.p).P_DEC > 60 && (Y.yeNamed(r.p).P_FM3_REL & 72) !== 72);
+    for (const r of [on, off]) {
+      const o = Y.yeNamed(r.p), f = Y.FILE([Y.fileFromYe(r)]), m = await bring(l, f); assert.doesNotMatch(m, /DECAY|pulse|RELEASE/i, m); await open(l, r.name.trim()); const p = await dump(l);
+      assert.deepEqual([p[2], p[4], p[81], p[83], p[5], p[78], p[91]], [o.P_DEC, o.P_REL, o.P_FM1_DEC, o.P_FM1_REL, o.P_ED_FLT, o.P_FM4_ATK, r === off ? 3 : 1], r.name);
+      const sw = l.locator("[data-jp=rel] .opb"); assert.equal(await sw.getAttribute("aria-pressed"), r === off ? "false" : "true"); if (SHOTS) await l.screenshot({ path: path.join(SHOTS, `t28-${r === off ? "off" : "on"}.png`), fullPage: true });
+      await l.locator(".sed .pview button", { hasText: /panel/i }).click(); await l.waitForTimeout(500); assert.equal(await l.locator(".panel .psec[aria-label=GLIDE] .psws").count(), 2); if (SHOTS) await l.screenshot({ path: path.join(SHOTS, "t28-panel.png"), fullPage: true }); await l.locator(".sed .pview button").last().click(); await l.waitForTimeout(400);
+      if (r === on) { await sw.click(); await l.waitForTimeout(600); assert.equal((await dump(l))[91], 3); await l.locator("[data-jp=rel] .opb").click(); await l.waitForTimeout(600); assert.equal((await dump(l))[91], 1); }
+      await leave(l);
+      const g = await out(l, r.name.trim()); assert.deepEqual([g.sounds[0].p, g.sounds[0].x], [f.sounds[0].p, f.sounds[0].x], "in the file, as 2.7 plays it"); assert.equal(g.sounds[0].p28.length, 8); assert.deepEqual(Y.yeOfFile(Y.soundOf(g.sounds[0])).p, r.p, "and the YE's own, whole");
+      await bring(o7, g); await open(o7, r.name.trim()); const q = await dump(o7); assert.deepEqual([q[2], q[4], q[78], q[91]], [f.sounds[0].p[2], f.sounds[0].p[4], f.sounds[0].x[6], 0]); assert.equal(await o7.locator("[data-jp=rel]").count(), 0); await leave(o7);
+      const h = await out(o7, r.name.trim()); assert.ok(!h.sounds[0].p28); assert.deepEqual(Y.yeOfFile(Y.soundOf(h.sounds[0])).p, r.p, "by a 2.7 too"); ok(`${r.name.trim()}: the YE's numbers after 2.7, 2.7's on a 2.7, and back in the YE as it was`);
+    }
+    // WAVE, which an FM-1 after 2.7 has not: said before it is written; kept if the person wants it so; a 2.7 has it
+    const w = { ...Y.FILE([]), sounds: [{ name: "MY WAVE", kind: 1, engine: "WAVE", np: 72, p: Array.from({ length: 72 }, (_, i) => (i === 0 ? 100 : i === 63 ? 2085 : i >= 64 ? i - 60 : 0)), x: Array(24).fill(0) }] };
+    await idle(l); yes = false; asked.length = 0; await l.locator("#sb input[type=file]").first().setInputFiles(up(w)); await said(l, "Nothing was saved"); assert.match(asked.at(-1), /MY WAVE \(WAVE\)[\s\S]*2\.7 or earlier/); await hush(l); assert.equal(await l.locator("#sb .scard, #sb [data-hk]", { hasText: "MY WAVE" }).count(), 0);
+    yes = true; await bring(l, w); await (await card(l, "MY WAVE")).dblclick(); await said(l, "2.7 or earlier is needed"); await hush(l); assert.equal(await l.locator(".sed").count(), 0); const back = await out(l, "MY WAVE"); assert.deepEqual([back.sounds[0].engine, back.sounds[0].p.slice(64)], ["WAVE", w.sounds[0].p.slice(64)]);
+    assert.ok(!(await l.locator("#sb select option").allInnerTexts()).includes("WAVE")); ok("WAVE on an FM-1 after 2.7: asked, kept whole, not opened over");
+    asked.length = 0; await bring(o7, back); assert.ok(!asked.some((t) => /WAVE\)/.test(t))); await open(o7, "MY WAVE"); assert.deepEqual((await dump(o7)).slice(64, 72), w.sounds[0].p.slice(64)); ok("and on a unit that has WAVE as it was, nothing asked");
+    assert.deepEqual(errs, []); console.log(`transfer28: ${n} OK`);
+  } finally { await b.close(); }
+})().catch((e) => { console.error(e); process.exit(1); });

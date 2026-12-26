@@ -9,7 +9,7 @@
 
 import { CMD, req, parse, smpWrite } from "./proto.js";
 
-export const DEFAULT_ON = ["PIANO"];                   // (PO: the set Jim's 16 songs use: first and ticked)
+export const DEFAULT_ON = ["PIANO", "BREAK"];          // (PO: PIANO, the set Jim's 16 songs use; 2.7: BREAK, the loop SLICE plays: ticked, first)
 
 export const boardKey = (board) => (board === 1 ? "smk" : "fm1");
 

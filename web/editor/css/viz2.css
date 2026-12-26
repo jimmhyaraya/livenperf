@@ -27,3 +27,8 @@ svg.vz .vmod{fill:#14110d;stroke:var(--sc,#ffb54a)}
 svg.vz .vt.vcart{fill:#0a0806}
 svg.vz .vl,svg.vz .vf{transition:opacity 120ms ease-out}
 @media (prefers-reduced-motion:reduce){.vc,.vcbar i,svg.vz .vl,svg.vz .vf{transition:none}}
+
+/* a number box and what the unit shows for it */
+.unum { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.usay { white-space: nowrap; min-width: 4.6em; color: #ffe2b0; font-variant-numeric: tabular-nums; }
+td .unum { flex-direction: column; align-items: flex-start; gap: 2px; }

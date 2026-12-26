@@ -42,10 +42,6 @@ table.dr button.hear.wait { animation: ktwait 700ms ease-in-out infinite alterna
 .ktpage .stp output { white-space: nowrap; min-width: 3.4em; text-align: center; font: 16px LNP, monospace; color: var(--dim); }
 .ktpage .stp output.set { color: var(--text); }
 .ktpage .stp:focus-within { border-color: var(--amber); }
-.ktbar { position: sticky; bottom: 0; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 16px -16px 0; padding: 10px 16px; background: var(--panel2); border-top: 2px solid var(--red); }
-.ktbar[hidden] { display: none; } .ktbar .what { flex: 1; min-width: 12em; }
-.ktbar b { font: 400 16px LNP, monospace; text-transform: uppercase; display: block; white-space: pre-wrap; }
-body[data-tab=kits] #msg.toast { bottom: 84px; }
 dialog.ktdlg { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-left: 4px solid var(--amber); border-radius: 10px; padding: 18px; width: min(520px, calc(100vw - 24px)); max-height: calc(100vh - 32px); overflow: auto; }
 dialog.ktdlg.bad { border-left-color: var(--red); } dialog.ktdlg::backdrop { background: rgba(0, 0, 0, .7); }
 .ktdlg h2 { margin: 0 0 8px; font: 400 32px/1.1 LNPBig, monospace; text-transform: uppercase; color: var(--amber2); }
@@ -60,7 +56,7 @@ dialog.ktdlg.bad { border-left-color: var(--red); } dialog.ktdlg::backdrop { bac
   .top { position: static; }                               /* (UX: on a phone the fixed header took a quarter of the screen; it scrolls away) */
   .kitcols { grid-template-columns: minmax(0, 1fr); }
   .ktpage.one .kitlist, .ktpage:not(.one) .card.edit { display: none; }
-  .ktpage .acts2 button, .ktpage .back, .ktbar button { min-height: 44px; }
+  .ktpage .acts2 button, .ktpage .back { min-height: 44px; }
   table.dr, table.dr tbody { display: block; } table.dr thead { display: none; }
   table.dr tr { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px 8px; border-top: 1px solid var(--line); padding: 4px 0; }
   table.dr td { border: 0; padding: 0; display: none; }
@@ -73,8 +69,6 @@ dialog.ktdlg.bad { border-left-color: var(--red); } dialog.ktdlg::backdrop { bac
   table.dr tr.op td.fr { grid-column: 1 / -1; } table.dr tr.op select { width: 100%; min-height: 44px; }
   table.dr tr.op td[data-l]::before { content: attr(data-l); display: block; font: 16px LNP, monospace; color: var(--label); margin-bottom: 3px; }
   .ktpage .stp { display: flex; } .ktpage .stp button { width: 30px; height: 44px; flex: none; } .ktpage .stp output { flex: 1; min-width: 0; }
-  .ktbar { margin: 16px -10px 0; padding: 10px; } .ktbar .what { flex: 1 0 100%; } .ktbar button { flex: 1; }
-  body[data-tab=kits] #msg.toast { bottom: 132px; }
 }
 /* the Device tab's Language card */
 #langcard .acts2 { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; } #langcard select { max-width: 320px; }

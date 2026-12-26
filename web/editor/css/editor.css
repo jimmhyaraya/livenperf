@@ -305,6 +305,7 @@ svg.vz .vt.vcart { fill: #1a1206; font-weight: 600; }
 .orig.fac { color: #9fb6d9; }
 .orig.user { color: #f2b544; }
 .orig.own, .orig.kit { color: #a9a39a; }
+.orig.cvfar { color: #f2b544; margin-left: 6px; }
 h3 .orig { vertical-align: middle; margin-left: 6px; }
 /* (0.21.9) the sound heard, ↑ ↓ */
 tr.hearing > td, .cmRow.hearing { background: rgba(242, 181, 68, .16); }
@@ -360,3 +361,12 @@ svg.vz .vf { fill: rgba(255, 181, 74, .14); }
 .play .pstat { margin: 0; flex: 1 1 100%; font-size: 13px; }
 .play .pframe iframe { width: 100%; height: 160px; border: 1px solid #555; border-radius: 6px; }
 .play .pframe.on iframe { height: 0; border: 0; }
+/* (2.7) USER sounds of retired engines: what fits and the buttons stay in sight under a long list; on a phone each one in two lines */
+#cv .cvbar { position: sticky; bottom: 0; z-index: 2; background: var(--panel); padding: 6px 0; border-top: 1px solid var(--line, #33291d); }
+#cv .cvbar .row { gap: 6px; flex-wrap: wrap; }
+@media (max-width: 700px) {
+  #cv tbody tr { display: grid; grid-template-columns: 34px 52px minmax(0, 1fr) auto; align-items: center; padding: 6px 0; }
+  #cv tbody td { border: 0; padding: 2px 4px; }
+  #cv tbody td.note { grid-column: 3; grid-row: 2; } #cv tbody td.m { grid-column: 4; grid-row: 2; } #cv tbody td.r { grid-column: 4; grid-row: 1; }
+  #cv tbody tr { border-bottom: 1px solid var(--line, #33291d); }
+}

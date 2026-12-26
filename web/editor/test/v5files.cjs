@@ -5,7 +5,7 @@
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const BASE = process.env.BASE || "http://localhost:8766";
+const BASE = (process.env.BASE || "http://localhost:8766").replace(/\/editor\/?$/, "");
 let n = 0;
 const t = (c, m) => { assert.ok(c, m); n++; console.log("ok - " + m); };
 const snd = (name, kind) => ({ name, kind, engine: kind === 2 ? "DRUM" : "ANALOG", np: 71, p: Array.from({ length: 71 }, (_, i) => (i === 0 ? 100 : i === 39 ? 0 : 0)), cat: "PAD", pat: kind === 1 && name === "IMPA" ? [60, 64, 67] : [] });
