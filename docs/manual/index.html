@@ -621,8 +621,16 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
     <li><b>CHIP (with TRIO) and OPS4 are retired too</b>, leaving 23 engines. A stored sound of any of them loads a near preset on another engine, and the screen says which, for example <b>PWM LEAD (WAS CHIP)</b> or <b>FM SLAP (WAS OPS4)</b>. A USER preset made with CHIP loads as ANALOG INIT. One made with OPS4 loads as J-DX7's TINE EP, unless the web editor has converted it first. The web editor converts USER presets made with CHIP or OPS4, not those made with WAVE. Banks are not rewritten. CHIP's arpeggio, RAM waves, noise and one-key chords have no replacement.</li>
     <li><b>Factory banks of a new installation.</b> The presets that used those engines are now HARD SYNC, POLY PAD and TRAP PLUCK (MYATUN), ROUND BASS and GLASS BELL (MYGIRLS), CRYSTAL EP and FM SLAP (MYMILA). Banks already stored on a unit keep their places.</li>
     <li><b>Going back to 2.6.</b> J-PRO and J-CZ1 USER presets saved in 2.7 look like empty places there. They are not erased: they come back on 2.7, unless they are saved over in 2.6. J-OBX presets load there but may sound different. A full backup before updating is recommended.</li>
-    <li><b>Starting a USB recording at maximum load (SMK-37).</b> With a very heavy sound, eight notes, the drums and KILL MID at once, the sound may cut out for an instant in the first second of the recording, and one or two notes may drop. In tests it happened in about 1 of 10 starts, and in none at a normal load.</li>
     <li><b>MIDI LEARN on J-PRO.</b> CUTOFF can be learned; some of the new J-PRO values cannot.</li>
+  </ul>
+  <h3 id="known-problems">Known problems in 2.7</h3>
+  <p>On the <span class="nw">FM-1</span> and the <span class="nw">SMK-37</span>, to be fixed in a later version. <a href="https://github.com/jimmhyaraya/livenperf/releases/tag/v2.7">2.7 release notes</a>.</p>
+  <ul>
+    <li><b>Starting a USB recording at maximum load (SMK-37).</b> With a very heavy sound, eight notes, the drums and KILL MID at once, the sound may cut out for an instant in the first second of the recording, and one or two notes may drop. In tests it happened in about 1 of 10 starts, and in none at a normal load.</li>
+    <li><b>USB recording at 48 kHz.</b> At 48 kHz, a very heavy sound with drums and a PUNCH effect may record with dropouts.</li>
+    <li><b>SMK-37, ENGINE pads on J-PRO.</b> With SAW and PULSE both on in OSC A, pads 1 and 2 light up but do not change the sound. Pad 8 (POLY MOD) does nothing audible on a sound with no POLY MOD destination on, such as POLY BRASS or POLY PAD.</li>
+    <li><b>SAVE light in SHOW.</b> The SAVE light stays off in SHOW although the button works.</li>
+    <li><b>J-PRO, LFO page.</b> After a shape is set on the J-PRO panel, WAVE on the LFO page shows -- and has no effect on that sound.</li>
   </ul>
   <p><b>Coming from 2.5.</b> Seven engines of 2.5 were replaced and have new names: LADDER is now J-MINI, POLYMOD is J-PRO, DCO is J-106, PHASE is J-CZ1, BLADE is J-C80, FM6 is J-DX7, and WHEEL is J-B3, with its combo registrations in a new engine, J-FISA. J-8 and J-OBX are new.</p>
   <ul>
@@ -1504,6 +1512,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 
 <section id="install">
   <h2>10. Installing and updating</h2>
+  <p><a href="#known-problems">Known problems in 2.7</a>.</p>
   <div class="note" id="beta-install"><b>Beta firmware: compatibility may break.</b> LIVEnPERF and Yei Edition are in beta testing. We are making major changes to the sound engines, and some updates may not keep the sounds, songs or settings you saved with earlier versions. We need this freedom now so that old limits don't hold back future versions. Before you update, back up anything you want to keep, and note that older backups may not load in newer versions. We will clearly announce the first release that guarantees backward compatibility.</div>
   <div class="note" id="user-places"><b>USER has 42 fewer places: 504 on the <span class="nw">FM-1</span> (546 before), 672 on the <span class="nw">SMK-37</span> (714 before).</b> The last 42 now keep the envelopes edited on J-CZ1. If you have presets in USER 505-546 (FM-1) or 673-714 (SMK-37), <b>before updating</b> copy each one to a lower free place, and put that copy in the banks that use it. After updating they are not erased, but they are not listed and cannot be played: a bank that uses one shows EMPTY in that place and plays an INIT sound. The unit says USER 505-546 NOT LISTED (or 673-714) at power-on. Each one also leaves one place less for J-CZ1 envelopes.</div>
   <div class="note" id="rename-26"><b>If you come from 2.6.</b> In 2.6, changing the name or the TYPE (USER &gt; NAME) of a USER sound made with a J engine changed the sound permanently. 2.7 fixes it. A sound already renamed with 2.6 is not repaired; it can be recovered from a backup made before. On VIBE FM, which stays on 2.6, do not rename or change the TYPE of USER sounds made with a J engine or with SAMPLE.</div>
