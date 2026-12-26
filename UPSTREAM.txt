@@ -968,3 +968,5 @@ same function, apply it by hand, add a test that fails without it, and add a lin
   2 48, 3 AUTO; 0 (any older settings) reads 44.1. usb.c as it was. The page GLO > USB: params.c, lnp_pages.c, lnp_rmt.c.
 - smk_wheel.h smk_mw_val, main.c smk_wheels (LIVEnPERF 2.7, from the Yei Edition): the mod wheel's ends move only to a reading that stays.
   main.c smk_mod_wheel in app.ld's .lnp_tail and .bss.lnp_tail: nothing else changes place.
+  audio.c SHED_NOW and UAC_START, usb.c uac.rec / rec_n (marked; the SMK-37): the recording's limit from the moment the host
+  reads, the ring fed two halves under it later (own file lnp_uacrec.h, in .lnp_tail). The FM-1 as it was.

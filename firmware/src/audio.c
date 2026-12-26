@@ -123,12 +123,22 @@ static void audio_block(int32_t *out, uint32_t n)       /* mix (fx.c), then Q15 
  * drums and a PUNCH with no late half); 85 while the computer records: the USB audio takes its share between halves too */
 #define SHED_T(pct) (HALF_FRAMES * 1000000u / FS * (pct) / 100u * FM1_TICKS_PER_US)   /* ticks */
 #if FELUCCA_UAC
+#if BOARD_SMK37                                /* (from the moment the host reads, before the ring is fed: lnp_uacrec.h) */
+#define SHED_NOW() (uac.rec ? SHED_T(85u) : SHED_T(92u))
+#else
 #define SHED_NOW() (uac.feed ? SHED_T(85u) : SHED_T(92u))
+#endif
 #else
 #define SHED_NOW() SHED_T(92u)
 #endif
 static volatile uint8_t shed_req;
 static uint8_t shed_over;                      /* bit k: the half k halves ago was over that */
+#if FELUCCA_UAC && BOARD_SMK37
+#include "lnp_uacrec.h"
+#define UAC_START() uac_rec_start()
+#else
+#define UAC_START() uac_render_start()
+#endif
 
 void fm1_alnk0_irq(void)                       /* via isr_alnk0 (hal/fm1_isr.S) */
 {
@@ -147,7 +157,7 @@ void fm1_alnk0_irq(void)                       /* via isr_alnk0 (hal/fm1_isr.S) 
             shed_voice();
         }
 #if FELUCCA_UAC
-        uac_render_start();
+        UAC_START();
         usb_full_now = (uint8_t)(usb_full && uac.feed);  /* menu USB AUDIO = FULL, while the computer records */
 #endif
         for (b = 0; b < HALF_FRAMES; b += CTL)

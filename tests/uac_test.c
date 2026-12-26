@@ -323,6 +323,52 @@ static void run(uint32_t ms, uint64_t rend_ns, int produce, int consume)
     }
 }
 
+/* LIVEnPERF 2.7 (lnp_uacrec.h, the SMK-37): the ring waits for two halves under the recording's limit */
+static uint8_t shed_over;
+#define LNP_TAIL unused
+#include "lnp_uacrec.h"
+static uint32_t rec_halves(uint32_t busy)               /* halves until it is fed, the first `busy` of them over the limit */
+{
+    uint32_t k;
+    shed_over = 3;
+    for (k = 1; k < 40u; k++) {
+        uac_rec_start();
+        if (uac.feed)
+            return k;
+        shed_over = (uint8_t)(shed_over << 1 | (k <= busy));
+        if (!uac.rec || uac.go)
+            return 99;
+    }
+    return 98;
+}
+static void test_rec(void)
+{
+    usb.config = 1;
+    memset(&uac, 0, sizeof uac);
+    uac_stream(1);
+    shed_over = 0;
+    uac_rec_start();
+    check("recording: before the host reads, the limit is the keyboard's", !uac.rec && !uac.feed);
+    uac.flowing = 1;
+    check("recording, a normal load: fed from the third half (12 ms)", rec_halves(0) == 3u);
+    shed_over = 3;
+    uac_rec_start();
+    check("recording: a busy half later does not stop it", uac.feed && uac.go);
+    uac.flowing = 0;
+    uac_rec_start();
+    uac.flowing = 1;
+    check("recording, stopped and started over the limit: it waits for two halves under it", rec_halves(5) == 8u);
+    uac.flowing = 0;
+    uac_rec_start();
+    uac.flowing = 1;
+    check("recording, always over it: fed after REC_MAX halves (93 ms)", rec_halves(99) == REC_MAX);
+    uac_stream(0);
+    uac_rec_start();
+    check("recording over: the keyboard's limit again", !uac.rec && !uac.rec_n && !uac.feed);
+    memset(&uac, 0, sizeof uac);
+    ua_w = ua_r = 0;
+}
+
 static void test_ring(void)
 {
     uint32_t i, sum, base_n, base_p;
@@ -539,6 +585,7 @@ int main(void)
 #if FELUCCA_UAC_48K
     usb_rate_mode = 0;                                 /* (the rest: AUTO, the rates the host picks) */
 #endif
+    test_rec();
     test_ring();
     test_rate();
 #if FELUCCA_UAC_48K

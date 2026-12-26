@@ -101,6 +101,8 @@ static struct {
     uint8_t feed;                /* this render feeds the ring (sampled when it starts) */
     uint8_t wait;                /* polls the queued packet has waited */
     uint8_t e0_rx;               /* SET_CUR sampling frequency: data stage pending */
+    uint8_t rec, rec_n;          /* LIVEnPERF 2.7: the host takes our packets, sampled as a half starts; the halves since, until
+                                  * the ring is fed (lnp_uacrec.h; in bytes that were empty: nothing moves) */
     volatile uint32_t fill_min;  /* ring fill when the last render started */
     uint32_t acc;                /* 44.1 frames per ms: 0.1 frame steps */
     uint32_t last;               /* the last frame sent, repeated on an underrun */
