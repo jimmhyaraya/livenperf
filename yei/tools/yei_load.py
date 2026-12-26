@@ -50,7 +50,8 @@ SYNTHS = [("J-106", 0, 256), ("J-MINI", 256, 64), ("J-PRO", 320, 64), ("J-FISA",
           ("J-DX7", 960, 64)]
 CHORD = [48, 55, 60, 64, 67, 72, 76, 79]            # the notes of a case, in this order (C3 G3 C4 E4 G4 C5 E5 G5)
 C1 = ["c1_on", "c1_why", "c1_peak_us", "c1_wait_us", "c1_blocks", "c1_lost"]    # (a two-core build's)
-FIELDS = ["synth", "preset", "notes", "rep", "cpu", "peak", "peak_us", "late", "shed", "given_up", "c1v"] + C1 + ["no_reply"]
+PK = ["pk_voices", "pk_let_go", "pk_fading", "pk_bits"]  # what the longest buffer held; bits: 1 a flash write, 2 a sound change, 4 a new voice
+FIELDS = ["synth", "preset", "notes", "rep", "cpu", "peak", "peak_us", "late", "shed", "given_up", "c1v"] + C1 + PK + ["no_reply"]
 C1V_AUTO = 127                                      # the second core's own share (YEI_LOADSTAT's second byte)
 
 
@@ -125,6 +126,8 @@ class Unit:
              "shed": v[3], "given_up": v[4]}
         if len(r) >= 22:                             # (two cores: two flags, then four numbers more)
             s.update(zip(C1, [r[12], r[13]] + [r[14 + 2 * k] | r[15 + 2 * k] << 7 for k in range(4)]))
+        if len(r) >= 26:
+            s.update(zip(PK, r[22:26]))
         return s
 
     def notes(self, n, on):

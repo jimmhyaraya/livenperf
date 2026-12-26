@@ -22,6 +22,32 @@ struct felucca_dbg {
 } felucca_dbg __attribute__((section(".noinit")));
 static volatile uint32_t audio_halves, audio_max_us;
 static volatile uint32_t t5_nested_ticks;              /* TIMER4 ticks TIMER5 spent nested in this ISR (main.c) */
+#if YEI
+/* the longest half, what it held (measuring: editor_yei.c YEI_LOADSTAT): the voices sounding, of them those let go and those
+ * fading, and bits: 1 a duck for a flash write in it or the 50 ms before, 2 a sound change, the same; 4 a voice more than
+ * the half before */
+static volatile uint8_t pk_what[4];
+static __attribute__((noinline)) void pk_look(int more)  /* a half's end; more: it is the longest so far */
+{
+    static uint32_t duck, chg, had;
+    uint32_t p, i, n = 0, r = 0, f = 0;
+    if (hush_req || hush_g != 32768)
+        duck = fm1_ms + 1u;
+    for (p = 0; p < 2u; p++) {
+        const track_t *t = &trk[p];
+        if (t->xf_on)
+            chg = fm1_ms + 1u;
+        for (i = 0; i < NVOICE; i++)
+            if (t->v[i].active)
+                n++, r += !t->v[i].gate, f += t->v[i].stage == 4u;
+    }
+    if (more) {
+        pk_what[0] = (uint8_t)n, pk_what[1] = (uint8_t)r, pk_what[2] = (uint8_t)f;
+        pk_what[3] = (uint8_t)((duck && fm1_ms - duck + 1u <= 50u) | (chg && fm1_ms - chg + 1u <= 50u) << 1 | (n > had) << 2);
+    }
+    had = n;
+}
+#endif
 static uint32_t audio_cpu_rem;                         /* keep the fractional IIR step: no low-load bias */
 
 static void audio_block(int32_t *out, uint32_t n)       /* mix (fx.c), then Q15 -> 24 bit */
@@ -127,6 +153,9 @@ void fm1_alnk0_irq(void)                       /* via isr_alnk0 (hal/fm1_isr.S) 
         fm1_audio_ack_half();
         audio_halves++;
         us = shed_check(fm1_ticks() - t0);
+#if YEI
+        pk_look(us > felucca_dbg.max_us);
+#endif
         if (us > audio_max_us)
             audio_max_us = us;
         {

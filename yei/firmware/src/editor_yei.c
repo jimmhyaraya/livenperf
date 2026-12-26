@@ -324,6 +324,8 @@ static int ed_yei_handle(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 1 = h
         ed_yei_b14(c1v_wait_max / 24u > 16383u ? 16383u : c1v_wait_max / 24u);
         ed_yei_b14(c1v_blocks & 16383u);
         ed_yei_b14(c1v_lost > 16383u ? 16383u : c1v_lost);
+        for (k = 0; k < sizeof pk_what; k++)                /* .. and what the longest buffer held (audio.c pk_what) */
+            ed_b(pk_what[k]);
         if (a[0])
             c1v_job_max = c1v_wait_max = 0, c1v_blocks = 0;
 #endif
