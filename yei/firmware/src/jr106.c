@@ -1582,6 +1582,8 @@ static void jr_catch_check(const track_t *t)
     }
 }
 
+/* the faders are the FX bank's: FADER BANK's, or a synth with no envelope (yei_panel.h fxonly); the bank chosen is kept */
+static int jr_fbfx(void) { return smk_fbank || (jr_pn() && jr_pn()->fxonly); }
 static int32_t jr_adsr(track_t *t, uint32_t i)         /* the patch's A D S R as the faders have it */
 {
     int32_t v = jr_pn() && jr_pn()->adsr ? jr_pn()->adsr(t, i, -1) : -1;
@@ -1651,7 +1653,7 @@ static void jr_fseed(uint32_t i, uint32_t v)
 }
 static void jr_fbank_say(void)                  /* FADER BANK (ui_input.c): what the four faders set now */
 {
-    if (smk_fbank)
+    if (jr_fbfx())
         ui_message("FADERS: FX");
     else if (jr_pn() && jr_pn()->fbank)
         ui_say("FADERS: ", jr_pn()->fbank);
@@ -2575,12 +2577,12 @@ static void jr_draw_bank(const yei_panel_t *pn)
         jr_range(num, jr_ppage, jr_list_len(l));
     }
     h = jr_hs(jr_hs(jr_hs(jr_h(jr_h(2166136261u, l), (uint32_t)(uintptr_t)pn), pgn), num), sub);
-    h = jr_h(jr_h(h, smk_fbank), pc);
+    h = jr_h(jr_h(h, (uint32_t)jr_fbfx()), pc);
     if (h == last && !ui.force)
         return;
     last = h;
     {
-        const char *fs = smk_fbank ? "FX" : jr_fbn();
+        const char *fs = jr_fbfx() ? "FX" : jr_fbn();
         int32_t fw = text_w(&AF_J, fs) + 1;
         cv_begin(240, JR_FOOT_HC, pn->band2);
         cv_text(9, CAP_IN(J, JR_FOOT_HC), &AF_J, pgn, pc);

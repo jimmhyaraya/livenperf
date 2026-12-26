@@ -10,6 +10,9 @@
  * take LED_KEY0 + k: ui_leds shows the white keys F3..G5 on the 16 RGB pads (smk_input.h SMK_WHITE_NOTE) */
 #define LED_BUF 64u
 #define LED_KEY0 32u
+#if FELUCCA_JUNO
+static int jr_fbfx(void);                         /* (jr106.c) */
+#endif
 static uint8_t smk_fbank, smk_fbank_new;           /* FADER BANK: 0 LEVEL, 1 PAN, 2 REV, 3 DLY; Yei: 0 ENV, 1 FX (main.c smk_faders) */
 static void led_pos_init(void) {}
 static void led_put(uint8_t *nl, uint32_t id, int on)
@@ -448,7 +451,11 @@ static void smk_leds(const uint8_t *nl, const uint8_t *nb, const uint8_t *nm, co
     for (c = 0; c < SMK_NLED; c++)
         smk_led_put(c, nl[c] | nb[c]);
     smk_glow = settings_leds == LEDS_DIM_LO ? 1u : settings_leds == LEDS_DIM ? 4u : 0u;
-    smk_led_put(SMK_BTN_FADER_BANK, smk_fbank != 0u);   /* FADER BANK lit off bank A (Yei: lit on FX) */
+#if FELUCCA_JUNO
+    smk_led_put(SMK_BTN_FADER_BANK, jr_fbfx());   /* FADER BANK lit on FX */
+#else
+    smk_led_put(SMK_BTN_FADER_BANK, smk_fbank != 0u);   /* .. off bank A */
+#endif
     if (smk_btn_free(SMK_BTN_KNOB_BANK))
         smk_led_put(SMK_BTN_KNOB_BANK, ui.menu != 0);   /* KNOB BANK lit while the menu is up */
     if ((int32_t)(fm1_ms - padled_hold_until) < 0)      /* (console padtest has them) */
@@ -1655,7 +1662,8 @@ static void ui_input(void)
                      ((pressed >> SMK_BTN_LEFT) & 1u) && smk_btn_free(SMK_BTN_LEFT) ? -1 : 0;
     if (pressed & 1u << SMK_BTN_FADER_BANK) {           /* SMK-37 Pro FADER BANK: what the four faders set */
 #if FELUCCA_JUNO
-        smk_fbank ^= 1u;                                /* Yei: ENV <-> FX (main.c smk_faders, jr106.c jr_ffx) */
+        if (!(jr_pn() && jr_pn()->fxonly))
+            smk_fbank ^= 1u;                            /* Yei: ENV <-> FX (main.c smk_faders, jr106.c jr_ffx) */
         jr_fbank_say();
 #else
         static const char *const FB[4] = {"A  LEVEL", "B  PAN", "C  REV", "D  DLY"};

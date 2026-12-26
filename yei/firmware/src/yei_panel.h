@@ -112,6 +112,7 @@ typedef struct yei_panel {
     const char *fname[4];
     /* ename   (JJ) the original's own name for the envelope the faders are ("LOUDNESS CONTOUR"): the envelope view's title */
     const char *ename;
+    uint8_t fxonly;                                    /* 1: (J-FISA) no envelope: the faders are the FX bank's, always */
     uint8_t norel;                                     /* 1: .. and it has no RELEASE of its own */
     /* phead   (J-C80) what the PADS pages' line says instead of the last knob: a left, b right (24 each); 1 the right
      *         is the one the pads edit */

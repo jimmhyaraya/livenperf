@@ -128,7 +128,7 @@ static void smk_faders(void)
 #endif
         last[i] = (uint8_t)v;
 #if FELUCCA_JUNO
-        if (smk_fbank == 0)                               /* Yei: the ENV bank, the selected track's ADSR */
+        if (!jr_fbfx())                                   /* Yei: the ENV bank, the selected track's ADSR */
             jr_fader(i, v);
         else                                              /* .. the FX bank */
             jr_ffx(i, v);

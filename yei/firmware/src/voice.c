@@ -1135,6 +1135,8 @@ static __attribute__((noinline)) void esync_coef(track_t *t)   /* (not inlined: 
             T_ESYNC(t)[1] = yei_pro_k(p, P_DEC, 0);
             T_ESYNC(t)[2] = yei_pro_k(p, P_REL, 1);
         }
+        if (t->engine == ENGI_WHEEL)                    /* J-FISA: a contact, whatever a CC says (eng_wheel.c fisa_only) */
+            T_ESYNC(t)[0] = ENV_LIN[0], T_ESYNC(t)[2] = ENV_EXP[8];
         if (t->engine == ENGI_LADDER)                   /* J-MINI: no release of its own, the DECAY switch's */
             T_ESYNC(t)[2] = MINI_DECAY(p) ? T_ESYNC(t)[1] : ENV_EXP[4];
 #endif

@@ -47,7 +47,8 @@ static void *organ_mem_of(const track_t *t) { return &organ_mem[(uint32_t)(t - t
 #define B3_MEM(t) ((b3_part_t *)ENG_MEM((uint32_t)((t) - trk) % NPART))
 #include JE_SRC(je_b3.c)
 ENG_MEM_FITS("J-B3", sizeof(b3_part_t));
-/* J-FISA wired as the original (TONE_LAW 2, je_fisa.c), its tabs in the same values */
+/* J-FISA wired as the original (TONE_LAW 3, je_fisa.c; 2: still with what the original has not, fisa_only), its tabs in the
+ * same values */
 #define FS_TAB P_FM1_ATK
 #define FS_TAB2 P_FM1_DEC
 #define FS_BOO P_FM1_SUS
@@ -89,13 +90,13 @@ static const preset_t WHEEL_PRESETS[] = {
     {"Psych Org", {22, 0, 0, 0, 0, 30, 30, 0}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 20, 30)},
     {"60s Combo", {16, 0, 0, 0, 0, 10, 0, 0}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 12, 24)},
     {"Combo Org", {17, 0, 0, 0, 0, 20, 0, 0}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 10, 20)},
-    {"Combo Bass", {21, 0, 0, 0, 0, 30, 20, 0}, {0, 64, 127, 8}, 0, 1, FX(0, 0, 0, 8)},
+    {"Combo Bass", {21, 0, 0, 0, 0, 30, 20, 0}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 0, 8)},
     {"Mellow Tab", {23, 0, 0, 0, 0, 10, 0, 0}, {0, 64, 127, 8}, 0, 0, FX(0, 10, 10, 40)},
     {"Full Combo", {20, 0, 1, 1, 0, 30, 20, 0}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 10, 24)},           /* O21 */
-    {"Solo Reed", {19, 0, 0, 2, 0, 20, 30, 0}, {0, 64, 127, 8}, 0, 1, FX(0, 0, 24, 22)},
+    {"Solo Reed", {19, 0, 0, 2, 0, 20, 30, 0}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 24, 22)},
     {"Bright Tab", {17, 0, 0, 2, 0, 40, 0, 0}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 12, 20)},
     {"Perc Combo", {18, 0, 0, 0, 1, 30, 0, 0}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 10, 20)},
-    {"Tremolo Org", {16, 0, 1, 0, 0, 10, 0, 0}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 16, 30)},
+    {"Oboe Flute", {16, 0, 1, 0, 0, 10, 0, 0}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 16, 30)},
     {"Big Combo", {20, 0, 0, 0, 0, 30, 30, 0}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 8, 22)},
     {"Fuzz Organ", {22, 0, 1, 0, 0, 40, 110, 0}, {0, 64, 127, 8}, 0, 0, FX(40, 0, 8, 16)},
     {"Spy Theme", {19, 0, 0, 0, 0, 20, 10, 0}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 40, 50)},
@@ -104,9 +105,9 @@ static const preset_t WHEEL_PRESETS[] = {
     {"Dub Skank", {18, 0, 0, 0, 0, 40, 20, 0}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 30, 20)},
     {"Mod Organ", {16, 0, 0, 3, 0, 30, 20, 0}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 14, 26)},
     {"Carnival", {17, 0, 0, 1, 0, 20, 0, 0}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 10, 30)},
-    {"Drive Solo", {22, 0, 0, 0, 0, 50, 90, 0}, {0, 64, 127, 8}, 0, 1, FX(20, 0, 20, 20)},
-    {"Psych Lead", {19, 0, 0, 2, 0, 30, 60, 0}, {0, 64, 127, 8}, 0, 1, FX(0, 0, 30, 40)},
-    {"Lo Bass", {21, 2, 0, 0, 0, 40, 0, 0}, {0, 64, 127, 8}, 0, 1, FX(0, 0, 0, 6)},
+    {"Drive Solo", {22, 0, 0, 0, 0, 50, 90, 0}, {0, 64, 127, 8}, 0, 0, FX(20, 0, 20, 20)},
+    {"Psych Lead", {19, 0, 0, 2, 0, 30, 60, 0}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 30, 40)},
+    {"Lo Bass", {21, 2, 0, 0, 0, 40, 0, 0}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 0, 6)},
 };
 #define WHEEL_COMBO_P0 5u        /* (Yei Edition) the first COMBO preset: J-FISA's group O is WHEEL_PRESETS[5..28] */
 #ifdef YEI_PX
@@ -123,13 +124,13 @@ static const yei_px_t WHEEL_X[] = {
     [WHEEL_COMBO_P0 + 3] = {{YVIB(3, 94), YLVL(98)}},                       /* PSYCH ORG */
     [WHEEL_COMBO_P0 + 4] = {{YVIB(2, 90), YLVL(102)}},                      /* 60S COMBO */
     [WHEEL_COMBO_P0 + 5] = {{YVIB(2, 90), YLVL(103)}},                       /* COMBO ORG */
-    [WHEEL_COMBO_P0 + 6] = {{P_TRANS + 1, -12, YLVL(110)}},                 /* COMBO BASS */
+    [WHEEL_COMBO_P0 + 6] = {{P_TRANS + 1, -12, YLVL(93)}},                 /* COMBO BASS */
     [WHEEL_COMBO_P0 + 7] = {{YVIB(1, 88), YLVL(108)}},                      /* MELLOW TAB */
     [WHEEL_COMBO_P0 + 8] = {{YVIB(2, 90), YLVL(95)}},                      /* FULL COMBO */
-    [WHEEL_COMBO_P0 + 9] = {{YVIB(3, 92), YLVL(120)}},                      /* SOLO REED */
+    [WHEEL_COMBO_P0 + 9] = {{YVIB(3, 92), YLVL(117)}},                      /* SOLO REED */
     [WHEEL_COMBO_P0 + 10] = {{YLVL(99)}},                                  /* BRIGHT TAB */
     [WHEEL_COMBO_P0 + 11] = {{YLVL(95)}},                                  /* PERC COMBO */
-    [WHEEL_COMBO_P0 + 12] = {{P_LD_AMP + 1, 50, P_LRATE + 1, 88, YLVL(109)}},   /* TREMOLO OR */
+    [WHEEL_COMBO_P0 + 12] = {{YLVL(109)}},                                 /* OBOE FLUTE */
     [WHEEL_COMBO_P0 + 13] = {{YLVL(96)}},                                  /* BIG COMBO */
     [WHEEL_COMBO_P0 + 14] = {{YVIB(2, 90), YLVL(84)}},                      /* FUZZ ORGAN */
     [WHEEL_COMBO_P0 + 15] = {{YVIB(3, 86), YLVL(109)}},                      /* SPY THEME */
@@ -138,9 +139,9 @@ static const yei_px_t WHEEL_X[] = {
     [WHEEL_COMBO_P0 + 18] = {{YLVL(88)}},                                  /* DUB SKANK */
     [WHEEL_COMBO_P0 + 19] = {{YLVL(92)}},                                  /* MOD ORGAN */
     [WHEEL_COMBO_P0 + 20] = {{YVIB(5, 96), YLVL(96)}},                     /* CARNIVAL */
-    [WHEEL_COMBO_P0 + 21] = {{YVIB(2, 92), YLVL(95)}},                      /* DRIVE SOLO */
-    [WHEEL_COMBO_P0 + 22] = {{YVIB(3, 94), YLVL(103)}},                      /* PSYCH LEAD */
-    [WHEEL_COMBO_P0 + 23] = {{P_TRANS + 1, -12, YLVL(93)}},                /* LO BASS */
+    [WHEEL_COMBO_P0 + 21] = {{YVIB(2, 92), YLVL(85)}},                      /* DRIVE SOLO */
+    [WHEEL_COMBO_P0 + 22] = {{YVIB(3, 94), YLVL(100)}},                      /* PSYCH LEAD */
+    [WHEEL_COMBO_P0 + 23] = {{P_TRANS + 1, -12, YLVL(86)}},                /* LO BASS */
 };
 #undef YVIB
 #undef YLVL
@@ -149,13 +150,26 @@ static const yei_px_t WHEEL_X[] = {
 #if FELUCCA_JUNO
 /* a sound of before to the organ's own tabs: the registration as the voices nearest to it, its bars added as they say, its
  * vibrato and its percussion as the switches; its level and its effects stay; no rotary (JJ, 26-Dec) */
+/* only what the original has (JJ, 26-Dec): a key is a contact, on and off at once (no envelope; the 8 of RELEASE is a cut
+ * with no click), every key sounds, nothing moves the volume or glides */
+static void fisa_only(int16_t *p)
+{
+    p[P_ATK] = 0, p[P_DEC] = 64, p[P_SUS] = 127, p[P_REL] = 8;
+    p[P_VOICE] = V_POLY;
+    p[P_LD_AMP] = p[P_LD_PIT] = p[P_GLIDE] = p[P_SPRD] = p[P_E7] = 0;
+    p[TONE_LAW] = 3;
+}
 static void fisa_up(int16_t *p)
 {
     enum { B16 = 1, S16 = 2, F8 = 4, O8 = 8, T8 = 16, S8 = 32, F4 = 64, S4 = 128, Q = 256, BR = 512 };
     static const uint16_t REG[8] = {F8, F8 | F4 | Q, S8 | F4, O8 | T8, B16 | F8 | T8 | S8 | F4 | Q, B16 | F8, F8 | O8 | S8 | Q, B16 | F8 | F4};
     uint32_t r = (uint32_t)p[P_E0], x;
-    if (p[TONE_LAW] == 2)
+    if (p[TONE_LAW] == 3)
         return;
+    if (p[TONE_LAW] == 2) {
+        fisa_only(p);
+        return;
+    }
     x = REG[r >= DRW_COMBO && r < DRW_NREG ? r - DRW_COMBO : r % 8u];
     x |= (p[P_E1] > 0 ? B16 : 0) | (p[P_E2] > 0 ? F4 : 0) | (p[P_E3] > 0 ? Q | BR : 0);
     p[FS_TAB] = (int16_t)(x & 127u), p[FS_TAB2] = (int16_t)(x >> 7);
@@ -163,9 +177,8 @@ static void fisa_up(int16_t *p)
     p[FS_VIB] = (int16_t)(p[P_LD_PIT] ? 4 | (p[P_LRATE] >= 92) | (p[P_LD_PIT] > 2) << 1 : 1);
     p[FS_PER] = (int16_t)(p[P_E4] ? 3 : 0);
     p[FS_BAS] = 2, p[FS_BVOL] = 90, p[FS_VSPD] = 64, p[FS_PLEV] = 80;
-    p[P_LD_PIT] = 0, p[P_E4] = 0;
-    p[P_E7] = p[P_E6] = p[P_E5] = 0;
-    p[TONE_LAW] = 2;
+    p[P_E4] = p[P_E5] = p[P_E6] = 0;
+    fisa_only(p);
 }
 /* the factory sounds' own tabs, each unlike the others (fisa_up's eight registrations left 18 pairs of them alike, JJ):
  * the VOICES (B16 S16 F8 O8 T8 S8 F4 S4 Q BR, bit 0 on), the BOOSTERS, VIBRATO, PERCUSSION, BASS (FS_*) */
@@ -182,7 +195,7 @@ static const struct { uint16_t tab; uint8_t boo, vib, per, bas; } FISA_F[24] = {
     {8, 0, 6, 0, 0},              /* SOLO REED */
     {896, 0, 0, 0, 0},            /* BRIGHT TAB */
     {68, 0, 0, 3, 0},             /* PERC COMBO */
-    {6, 0, 0, 0, 0},              /* TREMOLO ORG */
+    {6, 0, 0, 0, 0},              /* OBOE FLUTE */
     {85, 0, 0, 0, 0},             /* BIG COMBO */
     {48, 16, 5, 0, 0},            /* FUZZ ORGAN */
     {10, 0, 6, 0, 0},             /* SPY THEME */

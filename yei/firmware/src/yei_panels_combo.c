@@ -70,6 +70,7 @@ const yei_panel_t YEI_PCOMBO = {
     .engi = ENGI_WHEEL,
     .logo = "J-FISA",
     .model = "FISA",
+    .fxonly = 1,
     .band = 0x91A4u,   /* #943420 */
     .band2 = 0x2881u,   /* #2a100b: the band at 22 % */
     .seg = 0xE329u,   /* #e0664a: the preset number, the bars' colour */
