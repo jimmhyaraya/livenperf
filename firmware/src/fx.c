@@ -1460,6 +1460,7 @@ CV_FAR static uint32_t cv_plan(uint32_t c1, uint32_t bus)   /* core 1's units, U
         cv.t = &trk[best];
         cv.q = q;
         cv.st = CV_DUE;
+        CV_ON(cv.t) = 1;
     }
     return c1;
 }
@@ -1736,6 +1737,8 @@ static void mix_block(int32_t *out, uint32_t n)
         b1 = U_BUSES;
 #if LNP_VSPLIT
     cv.st = CV_OFF;
+    for (i = 0; i < NTRK; i++)
+        CV_ON(&trk[i]) = 0;
     if (cpu1_units && !(lnp_pf_sw & LNP_PF_SW_CV) && cpu1_on()) {
         c1 = cv_plan(c1, b1);
         b1 = c1 & U_BUSES;

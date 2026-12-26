@@ -4,14 +4,15 @@
  * again (voices released, stolen and reused), the filter, the wheel and the sends moved, another preset under the
  * sounding notes, the drums and the reverb and the delay beside; with no voice lent, then with 1, 3, 7 and the plan's
  * own share. In every mode of the host double of core 1 (tests/cpu1_host.c: CORES, CHAOS, CPU1_TIMEOUT_AT), and under
- * ThreadSanitizer. Says how many blocks lent a voice: an engine none of whose blocks did is a failure.
+ * ThreadSanitizer. Says how many blocks lent a voice: an engine with chords none of whose blocks did is a failure
+ * (ACID is monophonic: it never does).
  *   lnp_vsplit_test [QUICK] [engine]      QUICK: two presets an engine, the shares 0, 3 and -1 */
 #define SPLIT_LIB 1
 #include "mix_split_test.c"
 
 #define VS_BLOCKS 700u
 static uint64_t vs_hash;
-static uint32_t vs_lent;
+static uint32_t vs_lent, vs_most;                       /* blocks that lent; the most voices at once */
 
 static void vs_render(uint32_t e, uint32_t pr, int32_t share, uint32_t part)
 {
@@ -57,6 +58,9 @@ static void vs_render(uint32_t e, uint32_t pr, int32_t share, uint32_t part)
             for (k = 0; k < 128u; k++)
                 trk_note_off(t, k);
         mix_block(o, CTL);
+        for (i = k = 0; i < NVOICE; i++)
+            k += t->v[i].active != 0;
+        vs_most = k > vs_most ? k : vs_most;
         vs_lent += cv.st == CV_RUN && cv.b > cv.a;
         for (i = 0; i < 2u * CTL; i++)
             for (k = 0; k < 4u; k++)
@@ -64,7 +68,7 @@ static void vs_render(uint32_t e, uint32_t pr, int32_t share, uint32_t part)
     }
 }
 
-typedef struct { uint64_t h; uint32_t lent; } vs_t;
+typedef struct { uint64_t h; uint32_t lent, most; } vs_t;
 static int vs_child(uint32_t e, uint32_t pr, int32_t share, uint32_t part, vs_t *r)
 {
     int p[2], st = 0;
@@ -75,7 +79,7 @@ static int vs_child(uint32_t e, uint32_t pr, int32_t share, uint32_t part, vs_t 
     fflush(stdout);
     if (!(pid = fork())) {
         vs_render(e, pr, share, part);
-        r->h = vs_hash, r->lent = vs_lent;
+        r->h = vs_hash, r->lent = vs_lent, r->most = vs_most;
         _exit(write(p[1], r, sizeof *r) != (ssize_t)sizeof *r);
     }
     close(p[1]);
@@ -92,7 +96,7 @@ int main(int argc, char **argv)
     const int32_t *sh = quick ? QUICK : FULL;
     uint32_t ns = quick ? 2u : 4u, e, pr, s, fails = 0, engines = 0, renders = 0;
     for (e = 0; e < NENGINES; e++) {
-        uint32_t bad = 0, lent = 0, done = 0, np = ENGINES[e]->npresets;
+        uint32_t bad = 0, lent = 0, most = 0, done = 0, np = ENGINES[e]->npresets;
         if (!(CV_ENGINES >> e & 1u) || !np || eng_live(e) != e || ENGINES[e] == &ENG_RETIRED || (only >= 0 && e != (uint32_t)only))
             continue;
         for (pr = 0; pr < np; pr += quick ? (np + 1u) / 2u : 1u) {
@@ -109,12 +113,13 @@ int main(int argc, char **argv)
                     continue;
                 }
                 lent += r.lent;
+                most = r.most > most ? r.most : most;
             }
         }
         engines++, renders += done;
         printf("vsplit: engine %2u %-9s %3u renders, %6u blocks lent, %u differ%s\n", e, ENGINES[e]->name, done, lent, bad,
-               bad || !lent ? "  FAIL" : "");
-        fails += bad || !lent;
+               bad || (!lent && most > 2u) ? "  FAIL" : "");
+        fails += bad || (!lent && most > 2u);
     }
     printf("voices on both cores: %u engines, %u renders, CORES=%d: %s\n", engines, renders, cpu1_host_mode(), fails ? "FAIL" : "PASS");
     return fails != 0;

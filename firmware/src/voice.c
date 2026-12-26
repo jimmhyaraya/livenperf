@@ -998,8 +998,14 @@ static __attribute__((noinline)) void pad_gl_out(track_t *t)
 #define LNP_VSPLIT 1
 #endif
 #include "cpu1.h"
-#ifndef CV_ENGINES
-#define CV_ENGINES 0xFFFFFFFFu
+#ifndef CV_ENGINES                                      /* (all but VOICE: one breath noise for all its voices) */
+#define CV_ENGINES (~(1u << 5u))
+#endif
+/* what an engine's voices take one after the other from the part (J-OBX: its noise), taken before, in their order */
+#if LNP_OBX
+#define CV_PREP(t, v, n) do { if ((t)->engine == ENGI_OBX) obx_prep(t, v, n); } while (0)
+#else
+#define CV_PREP(t, v, n) do { } while (0)
 #endif
 enum { CV_OFF, CV_DUE, CV_RUN, CV_LATE };               /* core 1's job this block: not here (fx.c hands it over), to be
                                                          * handed over by track_render(cv.t), handed over, not finished */
@@ -1010,8 +1016,6 @@ static struct {
     uint8_t st;
 } cv;
 static struct { voice_t *v; vmod_t m; } cv_q[NVOICE];
-static int32_t cv_buf[CTL];
-static int32_t cv_set = -1;                             /* voices to lend at most: -1 the plan's (the tests; cpu1_units 0: none) */
 static void cpu1_units_job(uint32_t arg);               /* fx.c */
 #define U_LENT 0x10000u                                 /* (in its arg: the voices lent first) */
 #if defined(__linux__) || defined(__APPLE__) || defined(__wasm__)
@@ -1030,7 +1034,7 @@ CV_FAR static void cv_lent(void)                        /* core 1's, first in it
 {
     uint32_t i;
     for (i = 0; i < cv.n; i++)
-        cv_buf[i] = 0;
+        cv_buf[i] = cv_aux[0][i] = 0;
     cv_do(cv.a, cv.b, cv_buf);
 }
 CV_FAR static void cv_go(int32_t *out, uint32_t n, uint32_t nr)   /* the part's nr voices are in cv_q */
@@ -1052,6 +1056,13 @@ CV_FAR static void cv_go(int32_t *out, uint32_t n, uint32_t nr)   /* the part's 
         PF_ADD(PF_WAIT, pf_w);
         for (i = 0; i < n; i++)
             out[i] += cv_buf[i];
+#if LNP_OBX_SIDE
+        if (cv.t->engine == ENGI_OBX && OBX_SIDE(cv.t)) {
+            int32_t *sd = OBX_SIDE(cv.t);
+            for (i = 0; i < n; i++)
+                sd[i] += cv_aux[0][i];
+        }
+#endif
     }
 }
 
@@ -1277,10 +1288,12 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             m.cut0 += ((lfo * (pm[2] - p[P_LD_FLT])) >> 7) + ((m.envq15 * (pm[0] - p[P_ED_FLT])) >> 7);
             m.shp0 += ((lfo * (pm[3] - p[P_LD_SHP])) >> 7) + ((m.envq15 * (pm[1] - p[P_ED_SHP])) >> 7);
         }
-        if (LNP_VSPLIT && lend)                         /* (LIVEnPERF 2.7: rendered below, on both cores) */
+        if (LNP_VSPLIT && lend) {                       /* (LIVEnPERF 2.7: rendered below, on both cores) */
+            CV_PREP(t, v, n);
             cv_q[nr].v = v, cv_q[nr].m = m;
-        else
+        } else {
             e->render(t, v, out, n, &m);
+        }
         nr++;
     }
     if (LNP_VSPLIT && lend)
