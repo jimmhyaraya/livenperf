@@ -11,6 +11,7 @@ sounds   the drums and eight notes held, the sound changed under them (RAIN PLUC
 hold     RAIN PLUCK, the drums, KILL MID held 3 s of every 4, the chord struck again every 12 s: --minutos, half of them with
          the USB audio being recorded (thrown away). Meanwhile STATS is asked for again and again: how long the answer takes
 rec      the USB audio's recording started twenty times, each measured alone, under eight notes, the drums and KILL MID
+rates    the hold not recorded, recorded at 48 kHz and at 44.1, in turns (only with --solo rates)
 A case fails with late halves in 2 or more of its 5 blocks. It SOUNDS and changes the live sound; it stores no song and no
 preset. MULTI is switched on for the jumps through object 40, put back at the end as medicion_26.py does, and compared."""
 import argparse
@@ -123,14 +124,31 @@ class Corte(Modos):
             print("USB audio: the keyboard sends %s Hz" % self.tasa_real(sd.query_devices(dev[0])["name"]), flush=True)
         self.t.wait(1000)
 
-    def sostenido(self, minutos, con_usb, n):
+    def bateria_sola(self):
+        """what the load starts from: with the drums alone core 1 is 13 to 16 % busy on the Pro; under it, no drums play"""
+        t = self.t
+        self.m.play(True)
+        t.wait(1000)
+        t.stats(clear=True)
+        t.wait(2000)
+        s = t.stats()
+        print("drums alone: core 1 %.1f %% busy, peak %.1f" % (s.get("c1_busy_q8", 0) / 2.56, 100 * s["audio_max_us"] / BLOQUE_US), flush=True)
+
+    def tasas(self, minutos, n):
+        """not recorded, recorded at 48 and at 44.1 kHz, one after another in the same state: only these three compare"""
+        for v in range(n):
+            for tasa in (0, 48000, 44100):
+                self.tasa = tasa
+                self.sostenido(minutos, bool(tasa), 1, "%d Hz" % tasa if tasa else "not recorded")
+
+    def sostenido(self, minutos, con_usb, n, nombre=None):
         t, m = self.t, self.m
         m.q.carga(*m.busca("RAIN PLUCK", 14))
         m.q.cc(CC_EFECTO, (PUNCH["KILL MID"] * 128 + NFX - 1) // NFX)
         m.play(True)
         if con_usb:
             self.usb(True)
-        nombre, ida = "hold, USB audio" if con_usb else "hold", []
+        nombre, ida = nombre or ("hold, USB audio" if con_usb else "hold"), []
         try:
             for b in range(n):
                 t.stats(clear=True)
@@ -190,6 +208,10 @@ class Corte(Modos):
     def todo(self, bloques, minutos, usb, solo):
         self.res, self.rec, lista = [], None, self.lista()
         try:
+            self.m.estado()
+            self.bateria_sola()
+            if "rates" in solo:
+                self.tasas(minutos / 10, bloques)
             if "sounds" in solo:
                 self.sonidos_apretados(bloques)
             if "hold" in solo:
