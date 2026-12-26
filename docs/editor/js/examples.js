@@ -7,9 +7,9 @@
 // Rules: only into an empty slot; a set already on the unit is not written again; nothing is replaced here
 // (the person frees a slot in Library first). Used by the editor's Library and by the web installer.
 
-import { CMD, req, parse, smpWrite } from "./proto.js?v=aaffc7b2";
+import { CMD, req, parse, smpWrite } from "./proto.js?v=f7d56fa0";
 
-export const DEFAULT_ON = ["PIANO"];                   // (PO: the set Jim's 16 songs use: first and ticked)
+export const DEFAULT_ON = ["PIANO", "BREAK"];          // (PO: PIANO, the set Jim's 16 songs use; 2.7: BREAK, the loop SLICE plays: ticked, first)
 
 export const boardKey = (board) => (board === 1 ? "smk" : "fm1");
 

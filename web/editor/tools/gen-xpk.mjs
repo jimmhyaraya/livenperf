@@ -8,7 +8,12 @@ const H = src("lnp_xpack.h").replace(/\\\n/g, " "), files = git("ls-tree", "--fu
 for (const [, name, body] of H.matchAll(/#define LNP_XPK_([A-Z0-9]+)\(XPK\)([^\n]*)/g)) {
   const f = files.map(src).find((s) => s.includes(`LNP_XPK_${name}(LNP_XPK_ROW)`)); if (!f) throw new Error(`no engine uses LNP_XPK_${name}`);
   const engine = f.match(/static const engine_t ENG_\w+ = \{\s*"([^"]+)"/)[1], x = f.match(/static const param_desc_t \w+_X(?:EDIT)?\[[^\]]*\] = \{([\s\S]*?)\n\};/)[1];
-  const D = Object.fromEntries([...x.matchAll(/\[(\d+)\] = \{"[^"]*", \w+, (-?\d+), (-?\d+), (-?\d+)/g)].map((m) => m.slice(1).map(Number)).map(([k, ...v]) => [k, v]));
+  // the table's entries in order: {"N", F, min, max, def ..}, DP("N", F, min, max, def) (eng_phase.c), {0} (a place not used), or [k] = ..
+  let at = 0; const D = {};
+  for (const [, k, row] of x.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/(?:\[(\d+)\]\s*=\s*)?((?:DP\(|\{)[^{}()]*[})])/g)) {
+    if (k !== undefined) at = Number(k);
+    const m = row.match(/^(?:DP\(|\{)\s*"[^"]*",\s*\w+,\s*(-?\d+),\s*(-?\d+),\s*(-?\d+)/); if (m) D[at] = m.slice(1).map(Number); at++;
+  }
   const all = [...body.matchAll(/XPK\((\d+), (\d+), (?:(-?\d+)|LNP_XPK_OVER\((\d+)\))\)/g)]; if (all.length !== (body.match(/XPK\(/g) || []).length) throw new Error(engine + ": a line this does not read");
   const rows = all.map((m) => m.slice(1).map((v) => (v === undefined ? null : Number(v)))).map(([k, bits, min, y]) => {
     if (y !== null) { if (!D[k] || !D[y] || D[k][0] || D[y][0] || D[y][2] || D[k][1] !== 127 || 127 + D[y][1] >= 1 << bits) throw new Error(`${engine} P_X${k} over P_X${y}: ${D[k]}; ${D[y]}`); return [k, bits, 0, 127, D[k][2], y, D[y][1]]; }

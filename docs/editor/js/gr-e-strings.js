@@ -10,7 +10,7 @@
 //   SWELL    (replaces ENV) the amplitude: the ADSR times CRSC's linear swell (0 .. 4 s, from the note on, on through
 //            the release); its ghost the ADSR alone
 // The common LFO stays (FLT moves TONE, PIT and AMP act; SHP does nothing here).
-import { P, FS, clamp, frac, timeMs, esyncMs, noteHz, NOTE16_C4 } from "./gr-core.js?v=aaffc7b2";
+import { P, FS, clamp, frac, timeMs, esyncMs, noteHz, NOTE16_C4 } from "./gr-core.js?v=f7d56fa0";
 
 const F0 = noteHz(NOTE16_C4), FB = F0 / 2;                       // the 8' at C4, the 16' an octave down
 const pct = (v) => Math.round((clamp(v, 0, 127) * 100) / 127);

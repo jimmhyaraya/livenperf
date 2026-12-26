@@ -11,7 +11,7 @@
 //           Q narrows the humps, BUZZ lifts the top, BRTH a noise floor (ghost)
 // Modelled: the vowel table and its interpolation, SHIFT / Q / F1-above-F0, the resonators (exact z-domain), the pulse
 // shape, tilt and presence. Simplified: the band-limiting of the closure, the soft knee, key tracking (C4 only).
-import { P, FS, clamp, frac, noise, timeMs, NOTE16_C4, noteHz } from "./gr-core.js?v=aaffc7b2";
+import { P, FS, clamp, frac, noise, timeMs, NOTE16_C4, noteHz } from "./gr-core.js?v=f7d56fa0";
 
 const F0 = noteHz(NOTE16_C4);
 const VOWEL_F = [[768, 1333, 2522], [580, 1799, 2605], [342, 2322, 3000], [497, 910, 2459], [378, 997, 2343]];

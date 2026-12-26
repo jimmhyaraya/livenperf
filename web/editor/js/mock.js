@@ -206,7 +206,7 @@ export function validObject(id, d, s3 = false, kindX = false) {
     if (d.length !== UP3.BANK || v.getUint32(0, true) !== UP3.MAGIC) return "user bank";
     // (lnp_bk_gone_user, before the check: an engine this firmware has not is made PHYS with the factory's values, and said on the screen only)
     for (let k = 0; !kindX && k < UP3.NSLOT; k++) { const o = 4 + k * UP3.RSIZE; if (d[o] === 0xA5 && d[o + 1] === 3 && d[o + 2] >= NENGF) { d[o + 2] = 10; d[o + 3] = PCOUNT; d[o + 16] &= 0x7F; if (d[o + 16] > 8) d[o + 16] = 0; d.fill(0, o + 17, o + UP3.RSIZE); } }
-    for (let k = 0; k < UP3.NSLOT; k++) { const o = 4 + k * UP3.RSIZE; if (d[o] && (d[o] !== 0xA5 || d[o + 1] !== 3 || d[o + 3] !== PCOUNT || !d[o + 4] || (d[o + 16] & (kindX === 27 ? 63 : kindX ? 127 : 255)) > 8)) return "user record"; }
+    for (let k = 0; k < UP3.NSLOT; k++) { const o = 4 + k * UP3.RSIZE; if (d[o] && !(d[o] === 0xC5 && kindX === 27 && (id === 64 || id === 68)) && (d[o] !== 0xA5 || d[o + 1] !== 3 || d[o + 3] !== PCOUNT || !d[o + 4] || (d[o + 16] & (kindX === 27 ? 63 : kindX ? 127 : 255)) > 8)) return "user record"; }
     return null;
   }
   if (id >= 52 && id < 62) {                                   // (1.0 lnp_bk.c: 24 records of 160 B, each empty or whole)

@@ -71,7 +71,7 @@ const t = (c, m) => { assert.ok(c, m); n++; console.log("ok - " + m); };
   const pl = await p.evaluate(async () => { const { plan, forBoard } = await import("./js/examples.js"), ix = forBoard(await (await fetch("../samples/examples/index.json?real")).json(), 1), all = new Set(ix.map((x) => x.id));
     const one = (slots) => plan(ix, slots, new Set(["piano"])).map((o) => [o.k, o.why]).join();
     return [ix.every((x) => x.slots.join() === "0,1") && all.size, one([{ k: 0, name: "MINE", cap: 81920 }, { k: 1, name: null, cap: 77824 }]), one([{ k: 0, name: "MINE", cap: 81920 }])]; });
-  t(pl.join("/") === "7/1,ok/,noSlot", "SMK-37, USR1 taken: PIANO to USR2 where there is one: " + pl.join("/"));
+  t(pl.join("/") === "8/1,ok/,noSlot", "SMK-37, USR1 taken: PIANO to USR2 where there is one: " + pl.join("/"));
   const p3 = await b.newPage(); await p3.route("**/samples/examples/**", (r) => r.fulfill({ status: 404, body: "" }));
   await p3.goto("http://localhost:8766/editor/?demo&fw=0.9"); await p3.waitForTimeout(1200);
   await p3.click('button[data-tab="users"]'); await p3.waitForTimeout(1500);

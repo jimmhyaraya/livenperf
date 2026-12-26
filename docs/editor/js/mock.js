@@ -3,13 +3,13 @@
 // LIVEnPERF editor: a simulated FM-1 that answers the contract v1 (INFO, PING, BK_LIST / GET / PUT of objects 40..49) with
 // the firmware's structural checks (Developer's reply to the contract, 7a). For the DEMO mode and the tests; the real
 // check is the emulator (docs/emu), which runs the firmware itself.
-import { XPK } from "./xpack.js?v=aaffc7b2";
-import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js?v=aaffc7b2";
-import { UP3, encodeUpBank3 } from "./soundfile.js?v=aaffc7b2";
-import { KITS, TUNES, kitBytes, tuneSig, tuneRows, tuneBytes, tuningAt } from "./kits.js?v=aaffc7b2";
-import { encodeVel, decodeVel } from "./glo.js?v=aaffc7b2";
-import { ENGINE_LABELS, ENGINE_NAMES } from "./gr-labels.js?v=aaffc7b2";
-import { LNP, OFF, PBANK, PBANK_L, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong, SONG_LAY, SONG4, SONG5, songUnpack, song4to5, decodeBank } from "./format.js?v=aaffc7b2";
+import { XPK } from "./xpack.js?v=f7d56fa0";
+import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js?v=f7d56fa0";
+import { UP3, encodeUpBank3 } from "./soundfile.js?v=f7d56fa0";
+import { KITS, TUNES, kitBytes, tuneSig, tuneRows, tuneBytes, tuningAt } from "./kits.js?v=f7d56fa0";
+import { encodeVel, decodeVel } from "./glo.js?v=f7d56fa0";
+import { ENGINE_LABELS, ENGINE_NAMES } from "./gr-labels.js?v=f7d56fa0";
+import { LNP, OFF, PBANK, PBANK_L, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong, SONG_LAY, SONG4, SONG5, songUnpack, song4to5, decodeBank } from "./format.js?v=f7d56fa0";
 
 const PCOUNT = 72, PE0 = 64;                    // (0.6: P_AT 63, before P_E0; NENG: the demo's engines in INFO)
 const DEMO_ENGS = ["ANALOG", "FM", "WAVE", "PLUCK", "SAMPLE", "GRAIN", "FM6", "LOFI", "PHYS", "CHIP", "ORGAN", "STRING"];   // (the demo's engines in INFO)
@@ -206,7 +206,7 @@ export function validObject(id, d, s3 = false, kindX = false) {
     if (d.length !== UP3.BANK || v.getUint32(0, true) !== UP3.MAGIC) return "user bank";
     // (lnp_bk_gone_user, before the check: an engine this firmware has not is made PHYS with the factory's values, and said on the screen only)
     for (let k = 0; !kindX && k < UP3.NSLOT; k++) { const o = 4 + k * UP3.RSIZE; if (d[o] === 0xA5 && d[o + 1] === 3 && d[o + 2] >= NENGF) { d[o + 2] = 10; d[o + 3] = PCOUNT; d[o + 16] &= 0x7F; if (d[o + 16] > 8) d[o + 16] = 0; d.fill(0, o + 17, o + UP3.RSIZE); } }
-    for (let k = 0; k < UP3.NSLOT; k++) { const o = 4 + k * UP3.RSIZE; if (d[o] && (d[o] !== 0xA5 || d[o + 1] !== 3 || d[o + 3] !== PCOUNT || !d[o + 4] || (d[o + 16] & (kindX === 27 ? 63 : kindX ? 127 : 255)) > 8)) return "user record"; }
+    for (let k = 0; k < UP3.NSLOT; k++) { const o = 4 + k * UP3.RSIZE; if (d[o] && !(d[o] === 0xC5 && kindX === 27 && (id === 64 || id === 68)) && (d[o] !== 0xA5 || d[o + 1] !== 3 || d[o + 3] !== PCOUNT || !d[o + 4] || (d[o + 16] & (kindX === 27 ? 63 : kindX ? 127 : 255)) > 8)) return "user record"; }
     return null;
   }
   if (id >= 52 && id < 62) {                                   // (1.0 lnp_bk.c: 24 records of 160 B, each empty or whole)

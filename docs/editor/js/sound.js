@@ -6,8 +6,8 @@
 // FM-1 took it, so the song gets exactly what the FM-1 would have stored. Closing puts back what that track had.
 // Commands (web/EDITOR_PROTOCOL.md): INFO, TRACK 27, TRACK_DUMP 29, TRACK_PARAM 31, PRESET 8, DESC 5, NAMES 10,
 // STATS 96 (LIVEnPERF, read only: index 31 SHOW, 34 playing).
-import { OWN, hasOwn, is26u } from "./soundfile.js?v=aaffc7b2";
-import { Reader, v14enc, v14dec, u35dec, DeviceError } from "./proto.js?v=aaffc7b2";
+import { OWN, hasOwn, is26u } from "./soundfile.js?v=f7d56fa0";
+import { Reader, v14enc, v14dec, u35dec, DeviceError } from "./proto.js?v=f7d56fa0";
 
 const C = { PRESET: 8, DESC: 5, NAMES: 10, TRACK: 27, TRACK_DUMP: 29, TRACK_PARAM: 31, FM6_PUT: 69, STATS: 96, TRACK_PUT: 101 };
 export const DRUM_TRACK = 3;
@@ -45,7 +45,7 @@ export function parseDesc(a) {
   while (r.more) d.names.push(r.s());
   return d;
 }
-const parseDump = (a) => { const r = new Reader(a); const t = r.b(), engine = r.b(), preset = r.b(), p = []; while (r.more) p.push(r.v()); return { t, engine, preset, p }; };
+export const parseDump = (a) => { const r = new Reader(a); const t = r.b(), engine = r.b(), preset = r.b(), p = []; while (r.more) p.push(r.v()); return { t, engine, preset, p }; };
 
 export class SoundEditor {
   constructor(rq, info) { this.rq = rq; this.info = info; this.descs = new Map(); this.names = new Map(); this.t = null; }
