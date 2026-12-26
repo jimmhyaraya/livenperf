@@ -11,7 +11,6 @@
  *   K-7  PORTAMENTO: On both, Upp the UPPER of a SPLIT alone; never both lit
  *   K-8  Spl held: the next key is the split point and does not sound, MIDI IN's too
  *   K-9  the wheels, MIDI IN and the pedal reach both; a fuzz of all of it: at the end nothing sounds
- *   K-0  -DYEI_PAIR=0, 1 or 2, a synth left out: nothing puts it in two sounds, a sound kept as a pair plays alone, eight voices
  *   cc -O1 -w -pthread -DFELUCCA_JUNO=1 -Ibuild/gen -Ifirmware/src -Itests -o build/host/yei_pair_test tests/yei_pair_test.c -lm */
 #define YEI_RENDER_LIB 1
 #include "yei_render.c"
@@ -77,20 +76,6 @@ int main(void)
     ydir = ".";
     fm1_in.notes = 0;
     kb_boot_hold = 0;
-    if (!(YEI_PAIR >> X & 1)) {                         /* K-0 */
-        whole(8), TSEL->p[P_VOICE] = V_POLY;
-        for (bad = i = 0; i < 6u; i++) {
-            if (i < 3u)
-                trk[0].p[J8_KEYM] = (int16_t)(i + (i == 0u ? 4u : 0u)), trk[0].p[J8_LOWL] = 1, trk[0].p[J8_LOWH] = 0, pair_after(), run(3);
-            else
-                ppress(i == 3u ? YJ8_DUAL : i == 4u ? YJ8_SPL : YJ8_PLOW), run(3);
-            for (k = 0; k < 8u; k++) key(2u * k, 1);
-            bad += pair_mode() || ju8_pair || pg(0) != 8u || pg(1) || TSEL != &trk[0] || plit(YJ8_DUAL) || plit(YJ8_SPL) || plit(YJ8_PLOW) || plit(YJ8_PUPP);
-            up_all(), bad += pg(0) != 0;
-        }
-        CK(!bad, "%s K-0 left out of two sounds (%u bad)", X ? "J-OBX" : "J-8", bad);
-        goto next;
-    }
     whole(8);                                           /* K-1 */
     TSEL->p[P_VOICE] = V_POLY;
     for (k = 0; k < 8u; k++) key(2u * k, 1);
@@ -221,7 +206,6 @@ int main(void)
         midi_note_event(0, k, 0);
     ped_set(0), run(10), TSEL->p[P_AMODE] = 0, run(600);
     CK(!pg(0) && !pg(1) && !bad, "%s K-9 %u random moves: nothing left (%u %u voices, %u bad)", X ? "J-OBX" : "J-8", i, pg(0), pg(1), bad);
-next:
     if (!X++) {
         whole(8);
         return main();

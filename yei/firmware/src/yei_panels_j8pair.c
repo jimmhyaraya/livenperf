@@ -60,7 +60,7 @@ static void pair_show(uint32_t k)
     ui.force = 1;
 }
 
-#define PAIR_ENG(e) (((e) == ENGI_JU8 && (YEI_PAIR & 1)) || ((e) == ENGI_OBX && (YEI_PAIR & 2)))
+#define PAIR_ENG(e) ((e) == ENGI_JU8 || (e) == ENGI_OBX)
 /* preset idx is a sound of the pair's synth */
 static int pair_is(uint32_t idx)
 {

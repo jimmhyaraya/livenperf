@@ -41,8 +41,6 @@ static int yj8_on(int p)
     const int16_t *q = TSEL->p;
     uint32_t dest = (uint32_t)(q[J8_DEST] & 3) % 3u, pw = (uint32_t)q[J8_PWMD] % 3u;
     int32_t v = q[P_VOICE];
-    if (!(YEI_PAIR & 1) && p >= YJ8_PUP && p <= YJ8_PUPP)      /* (left out: free pads) */
-        return 0;
     switch (p) {
     case YJ8_D1: return dest == 1u;
     case YJ8_D12: return dest == 0u;
@@ -236,25 +234,18 @@ static const yei_psec_t YJ8_KS_2[] = {{"HPF", 0, 0, 1}, {"VCF", 1, 5}, {"VCA", 6
 static const yei_psec_t YJ8_KS_3[] = {{"ENV-1", 0, 3, 1}, {"BENDER", 4, 5, 2}, {"", 6, 6}, {"", 7, 7, 2}, {0}};
 static const yei_psec_t YJ8_KS_FX[] = {{"SOUND", 0, 0}, {"REVERB", 1, 2, 2}, {"ECHO", 3, 6, 1}, {"OUTPUT", 7, 7}, {0}};
 static const yei_psec_t YJ8_PSEC[] = {{"FREQ MOD", 0, 2, 2}, {"PULSE WIDTH MOD", 3, 5}, {"VCO-2", 6, 7, 1}, {"VCF", 8, 9},
-    {"ENVELOPES", 10, 12, 1}, {"ASSIGN MODE", 16, 19, 2}, {"MOD", 20, 21, 1}, {"BENDER", 29, 31, 2}, {"", 22, 23},
-#if YEI_PAIR & 1
-    {"KEY MODE", 24, 26, 1}, {"PANEL", 27, 28},
-#endif
-    {0}};
+    {"ENVELOPES", 10, 12, 1}, {"ASSIGN MODE", 16, 19, 2}, {"MOD", 20, 21, 1}, {"KEY MODE", 24, 26, 1}, {"PANEL", 27, 28},
+    {"BENDER", 29, 31, 2}, {"", 22, 23}, {0}};
 static const char *const YJ8_DIAL[YEI_NPG][8] = {
     {"RATE", "DELAY TIME", "WAVE FORM", "LFO MOD", "ENV MOD", "MOD", 0, 0},
     {"CROSS MOD", "RANGE", "WAVEFORM", "RANGE", "FINE TUNE", "WAVEFORM", "SOURCE MIX", 0},
     {"CUT OFF", "CUT OFF FREQ", "RES", "ENV MOD", "LFO MOD", "KEY FOLLOW", "LEVEL", "LFO MOD"},
-    {"ATTACK", "DECAY", "SUSTAIN", "RELEASE", "VCO", "VCF", "PORTAMENTO", YEI_PAIR & 1 ? "BALANCE" : 0},
+    {"ATTACK", "DECAY", "SUSTAIN", "RELEASE", "VCO", "VCF", "PORTAMENTO", "BALANCE"},
     {"VINTAGE", "TIME", "LEVEL", "HEADS", "TIME", "REPEAT", "LEVEL", "LEVEL"}};
 static const yei_pad_t YJ8_PAD2[16] = {
     {"SOLO", "SOLO"}, {"UNISON", "UNISON"}, {"POLY 1", "POLY|1"}, {"POLY 2", "POLY|2"},
-    {"MOD VCO", "VCO"}, {"MOD VCF", "VCF"}, {"PORTA ON", "PORTA|ON"},
-#if YEI_PAIR & 1
-    {"PORTA UPPER", "PORTA|UPPER"}, {"DUAL", "DUAL"}, {"SPLIT", "SPLIT"}, {"WHOLE", "WHOLE"}, {"LOWER", "LOWER"}, {"UPPER", "UPPER"},
-#else
-    YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE,
-#endif
+    {"MOD VCO", "VCO"}, {"MOD VCF", "VCF"}, {"PORTA ON", "PORTA|ON"}, {"PORTA UPPER", "PORTA|UPPER"},
+    {"DUAL", "DUAL"}, {"SPLIT", "SPLIT"}, {"WHOLE", "WHOLE"}, {"LOWER", "LOWER"}, {"UPPER", "UPPER"},
     {"BEND VCO 1", "VCO-1"}, {"BEND VCO 2", "VCO-2"}, {"BEND VCF", "VCF"}};
 #define YJ8_NONE {"", 0, YEI_K_NONE, 0, 0}
 const yei_panel_t YEI_PJ8 = {
@@ -277,12 +268,7 @@ const yei_panel_t YEI_PJ8 = {
             {"LVL", "VCA LEVEL", P_LEVEL, 0, 0}, {"VLF", "VCA LFO MOD", YJ8_VL, 0, 0}}},
         {"ENV-1", YJ8_COL0, {{"A1", "ENV-1 ATTACK", J8_E1A, 0, 0}, {"D1", "ENV-1 DECAY", J8_E1D, 0, 0},
             {"S1", "ENV-1 SUSTAIN", J8_E1S, 0, 0}, {"R1", "ENV-1 RELEASE", J8_E1R, 0, 0}, {"BVO", "BEND VCO", J8_BVCO, 0, 0},
-            {"BVF", "BEND VCF", J8_BVCF, 0, 0}, {"PRT", "PORTAMENTO TIME", P_GLIDE, 0, 0}, 
-#if YEI_PAIR & 1
-            {"BAL", "BALANCE", YJ8_BAL, 0, 0}}},
-#else
-            YJ8_NONE}},
-#endif
+            {"BVF", "BEND VCF", J8_BVCF, 0, 0}, {"PRT", "PORTAMENTO TIME", P_GLIDE, 0, 0}, {"BAL", "BALANCE", YJ8_BAL, 0, 0}}},
         YEI_FX_PAGE_INS(YJ8_COLFX),
     },
     .pad = {

@@ -38,11 +38,6 @@ typedef struct { const char *name;
 /* a free pad (pad 16 in the tables: the framework's TAP): no name, dark, pad_press never called */
 #define YEI_PAD_FREE {0, 0}
 #define YEI_NPG 7u
-/* which synths play two sounds at once (yei_panels_j8pair.c): 1 J-8 (DUAL, SPLIT), 2 J-OBX (SPLIT, DOUBLE). One left out has
- * those pads and BALANCE free: for a build whose load on the keyboard does not allow it (build.py YEI_PAIR) */
-#ifndef YEI_PAIR
-#define YEI_PAIR 3
-#endif
 /* a pad's light at option k of n as pad_lit gives it (yei_panels_common.h ypn_step): the last one 1 (full), the others
  * a step of light, 2 .. 99 %; ypn_step leaves which option of how many here for the framework (jr106.c jr_pad_col), which
  * shows a shade instead where the panel has them (yei_panel_t.tint) */
