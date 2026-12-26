@@ -256,6 +256,7 @@ static int child(uint32_t s, int32_t mask, res_t *out)  /* the render in a fresh
     return got == sizeof *out && WIFEXITED(st) && WEXITSTATUS(st) == 0 ? 0 : -1;
 }
 
+#ifndef SPLIT_LIB                                        /* (tests/lnp_fxlate_test.c takes the scenes alone) */
 int main(int argc, char **argv)
 {
     int quick = argc > 1 && !strcmp(argv[1], "QUICK"), fails = 0;
@@ -290,7 +291,22 @@ int main(int argc, char **argv)
                 fails++;
         }
     }
+    {   /* LIVEnPERF (QA DN-01): a note waiting for its part's fade starts inside the render and may take another part's
+         * voice: on that block no part goes to the second core (last: the children above start from a fresh state) */
+        uint32_t m0, m1;
+        host_tracks_init();
+        cpu1_units = -1;
+        m0 = units_split();
+        trk[1].v[2].active = 0, trk[1].v[2].pend = VP_ON;
+        m1 = units_split();
+        trk[1].v[2].pend = 0;
+        if (!(m0 & ((1u << NPART) - 1u)) || (m1 & ((1u << NPART) - 1u))) {
+            printf("split: a pending note: core 1's units %x, with it %x: FAIL (a part goes while a note may take its voice)\n", m0, m1);
+            fails++;
+        }
+    }
     printf("render split: %u scenes x %u splits, CORES=%d CHAOS=%s CPU1_TIMEOUT_AT=%u: %s\n", NSCENE, nm, cpu1_host_mode(),
            getenv("CHAOS") ? getenv("CHAOS") : "0", lost, fails ? "FAIL" : "PASS");
     return fails ? 1 : 0;
 }
+#endif
