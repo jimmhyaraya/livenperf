@@ -24,11 +24,13 @@
  *   - amplifier: one for the whole organ, so a chord growls and a note does not. Its curve (E). DRIVE 0: not there at all
  *   - cabinet: the horn 1.2 turns a second and the drum 0.67, both 6.25 on FAST (SLOW apart on purpose: JJ, by
  *     ear; 122s measured 0.67 to 0.81), the horn 90 % there in 1.55 s and back in 0.9, the drum in 6.75
- *     and 4.8 (two 122s, measured on their videos); 800 Hz at 12 dB an octave (a 147, measured). The horn's circle (0.18 m), how much louder and brighter it is when it points at
- *     the microphone, and the drum's swell (E); three microphones close to the box, 0.38 m
- *     from the axes (E): two on the horn, 45 degrees from each other, and one on the drum, in the middle of the picture (JJ). The two never lock: each motor's belt lets
+ *     and 4.8 (two 122s, measured on their videos); 800 Hz at 12 dB an octave (a 147, measured). The horn's circle (0.18 m), the
+ *     drum's swell (E); three microphones close to the box, 0.38 m from the axes (E): two on the horn, 45 degrees from each other,
+ *     and one on the drum, in the middle of the picture (JJ). (0.9.9.5, JJ by ear against a 122's video: less tremolo, more
+ *     phasing) the horn's own loudness stays still as it turns, what swells is the horn against its echoes, five of them; and it
+ *     gives up over ~3 kHz (that video's treble, bands measured). The two never lock: each motor's belt lets
  *     its rotor's speed wander by itself, ~4 % at SLOW, 1.5 at FAST (E), and they come to rest facing front. Inside the box the horn is heard
- *     again off the wall across and off the back (a 147 is 74 by 52 cm; how much comes back, E): when it points away from a
+ *     again off the walls and off the back (a 147 is 74 by 52 cm; how much comes back, E): when it points away from a
  *     microphone it moves off from it and, in the wall, towards it. The horn moves the air: a breath as it turns, by its speed,
  *     only while the organ sounds (E)
  *
@@ -52,10 +54,10 @@
 #define B3_WALL (95 << 12)                               /* the wall across: 0.74 m more; the back: 0.52 */
 #define B3_BACK (67 << 12)
 #ifndef B3_DRUM_D
-#define B3_DRUM 34479                                   /* the drum, at its microphone: the gain, and how much less when it points away: */
-#define B3_DRUM_D 19998                                 /* 200 .. 400 Hz go up and down 6 dB a turn (5 on a 122's video, in mono) */
-#define B3_LOW 31000                                    /* .. and under ~110 Hz (E) */
-#define B3_LOW_D 12400
+#define B3_DRUM 27800                                   /* the drum, at its microphone: the gain, and how much less when it points away: */
+#define B3_DRUM_D 6640                                  /* 160 .. 700 Hz go up and down 2 dB a turn (JJ, by ear; 6 until 0.9.9.4) */
+#define B3_LOW 26858                                    /* .. and under ~110 Hz (E) */
+#define B3_LOW_D 4117
 #endif
 #ifndef B3_AIR
 #define B3_AIR 122                                      /* the breath's gain at FAST, Q15; SLOW an eighth of it */
@@ -80,10 +82,11 @@ typedef struct {
     int32_t ln[B3_LN];                                  /* the scanner's line */
     int32_t hn[B3_HN], dn[B3_LN];                       /* the horn's air, and the drum's: as far as the horn's middle */
     int32_t lp[4], hl[5];                               /* the crossover and the drum's low end, the horn's dull side, L R, its echoes: across L R, the back */
+    int32_t hz[5], he[2], ht[2];                        /* .. the echoes' dull sides; the two walls at its side; the horn's top */
     uint32_t w, vph;
     int32_t vd, vg, vt;                                 /* the scan's width; direct and scanned gains, Q15, at the block's end */
-    int32_t tap, hd[3], hg[3], dg[2];                   /* .. the taps and the rotors' gains there */
-    int32_t el, er;                                     /* the echoes, held */
+    int32_t tap, hd[5], dg[2];                          /* .. the taps and the drum's gains there */
+    int32_t eh[2][4];                                   /* the echoes, L and R: the last four (one every other sample) */
     int32_t wob[2];                                     /* how far each rotor's speed is off, Q27 */
     int32_t air, ag;                                    /* .. the breath's share by the keys, Q15; its gain at the block's end */
     uint32_t rng;
@@ -91,7 +94,7 @@ typedef struct {
     int32_t sg;                                         /* .. VOLUME SOFT's gain, Q15 */
     int32_t pg;                                         /* .. the percussion's */
     int32_t wd;                                         /* .. the two sides' width, Q14, and 1 */
-    int32_t nr[2], dw, lo;                              /* .. how near the horn is to each microphone; the drum's way, its middle, held */
+    int32_t dw, lo;                                     /* .. the drum's way, its middle, held */
     int32_t ex, xl;                                     /* .. the pedal's place, Q8; the bass it keeps */
     uint8_t up;                                         /* the above are of the block before */
     struct {
@@ -396,16 +399,11 @@ static void b3_amp(track_t *t, int32_t *b, uint32_t n)
 static int b3_airs(const track_t *t) { return B3_MEM(t)->ag >> 8 != 0; }
 
 /* A microphone 0.38 m from a rotor's axis, close to the box, and the 0.18 m circle that sounds: the true distance by the
- * cosine of the angle between them, -1 .. 1 in 32 steps. The way, samples Q8 (from 2: b3_tap's own), and 1 / distance, Q14,
- * one turn's power at 1. 0.38 m is an estimate (E) */
+ * cosine of the angle between them, -1 .. 1 in 32 steps. The way, samples Q8 (from 2: b3_tap's own). 0.38 m is an estimate (E) */
 static const int16_t B3_WAY[33] = {
     12361, 12108, 11852, 11591, 11327, 11059, 10786, 10509, 10228, 9941, 9649,
     9352, 9048, 8739, 8423, 8099, 7769, 7430, 7083, 6726, 6358, 5980,
     5589, 5185, 4766, 4330, 3874, 3397, 2895, 2363, 1794, 1181, 512};
-static const int16_t B3_NEAR[33] = {
-    9791, 9928, 10070, 10218, 10373, 10536, 10706, 10885, 11073, 11271, 11481,
-    11702, 11937, 12186, 12452, 12736, 13040, 13368, 13721, 14103, 14520, 14976,
-    15478, 16034, 16654, 17352, 18147, 19061, 20129, 21400, 22946, 24885, 27416};
 static int32_t b3_near(const int16_t *q, int32_t m)
 {
     uint32_t x = (uint32_t)(m + 32768), k = x >> 11;
@@ -417,32 +415,38 @@ static int32_t b3_near(const int16_t *q, int32_t m)
 static int32_t b3_mid(int32_t w) { return 16384 + mulq15(2700, 32767 - (w * w >> 13)); }
 static int32_t b3_side(int32_t w) { return (w >> 2) * (b3_mid(w) >> 2) >> 10; }
 
+/* an echo of the horn: k from its line, a little dull (e), its middle as loud again and what is under ~2 kHz (z) half given back */
+static inline int32_t b3_echo(int32_t *e, int32_t *z, int32_t k)
+{
+    *e += (k - *e) * 5 >> 3;
+    *z += (*e - *z) * 15 >> 5;
+    return ((*e >> 4) * 6144 >> 8) - ((*z >> 4) * 2918 >> 8);
+}
+
 /* .. and its cabinet: x in, l and r out */
 static void b3_cab(track_t *t, const int32_t *x, int32_t *l, int32_t *r, uint32_t n)
 {
+    static const uint32_t AT[5] = {0x10000000u, 0xF0000000u, 0x80000000u, 0x60000000u, 0x60000000u};   /* L, R, the back, the sides */
     organ_trk_t *T = &ORGAN_MEM(t)->t;
     b3_part_t *B = B3_MEM(t);
     uint32_t i, w = B->w - n, s, z = B->rng;
-    int32_t d[3], dd[3], g[3], dg[3], q[2], dq[2], nr[2], dnr[2], dy, ddy, lb = B->lp[3], lo0 = B->lo,
-            lp0 = B->lp[0], lp1 = B->lp[1], h0 = B->lp[2];
-    int32_t hl0 = B->hl[0], hl1 = B->hl[1], e0 = B->hl[2], e1 = B->hl[3], e2 = B->hl[4], ag = B->ag, dag, el = B->el, er = B->er;
-    const int32_t c = sine_i(T->rph[0] + 0x10000000u), cr = sine_i(T->rph[0] - 0x10000000u), c1 = sine_i(T->rph[0] - 0x80000000u), a1 = sine_i(T->rph[1]);
-    for (s = 0; s < 3u; s++) {                          /* this block's end: the horn's way and its aim, L, R and the back */
-        int32_t m = s == 0u ? c : s == 1u ? cr : c1;
-        int32_t e = s < 2u ? b3_near(B3_WAY, m) : 512 + B3_HORN - ((m * (B3_HORN >> 4)) >> 11), f = (32767 + m) >> 1;     /* nearer when it points here */
-        e *= 16;
+    int32_t d[5], dd[5], q[2], dq[2], dy, ddy, lb = B->lp[3], lo0 = B->lo, lp0 = B->lp[0], lp1 = B->lp[1], h0 = B->lp[2];
+    int32_t hl0 = B->hl[0], hl1 = B->hl[1], t0 = B->ht[0], t1 = B->ht[1], ag = B->ag, dag;
+    const int32_t a1 = sine_i(T->rph[1]);
+    for (s = 0; s < 5u; s++) {                          /* this block's end: the horn's ways. A half more than 0.18 m asks for: */
+        int32_t m = sine_i(T->rph[0] + AT[s]);          /* so the pitch moves as on the video (JJ, by ear) */
+        int32_t e = (s < 2u ? b3_near(B3_WAY, m) : 512 + B3_HORN - ((m * (B3_HORN >> 4)) >> 11)) * 22;
+        e += s == 3u ? 120 << 12 : s == 4u ? 151 << 12 : 0;
         if (!B->hd[s])                                  /* (the first block) */
-            B->hd[s] = e, B->hg[s] = f;
+            B->hd[s] = e;
         d[s] = B->hd[s], dd[s] = (e - d[s]) >> CTL_LOG2, B->hd[s] = e;
-        g[s] = B->hg[s], dg[s] = (f - g[s]) >> CTL_LOG2, B->hg[s] = f;
     }
     for (s = 0; s < 2u; s++) {                          /* the drum's, one microphone in the middle: its own band, its low end */
-        int32_t u = (32767 - a1) >> 1, f = b3_near(B3_NEAR, s ? cr : c);
+        int32_t u = (32767 - a1) >> 1;
         u = s ? B3_LOW - mulq15(u, B3_LOW_D) : B3_DRUM - mulq15(u, B3_DRUM_D);
         if (!B->dg[s])
-            B->dg[s] = u, B->nr[s] = f;
+            B->dg[s] = u;
         q[s] = B->dg[s], dq[s] = (u - q[s]) >> CTL_LOG2, B->dg[s] = u;
-        nr[s] = B->nr[s], dnr[s] = (f - nr[s]) >> CTL_LOG2, B->nr[s] = f;       /* how near the horn is to each of its two */
     }
     ddy = b3_near(B3_WAY, a1) * 16;
     if (!B->dw)
@@ -462,27 +466,34 @@ static void b3_cab(track_t *t, const int32_t *x, int32_t *l, int32_t *r, uint32_
         z = z * 1664525u + 1013904223u;
         ag += dag;
         hi += ((int32_t)(z >> 16) - 32768) * (ag >> 5) >> 18;
-        B->hn[w % B3_HN] = hi, B->dn[w % B3_LN] = lo;
-        dy += ddy, nr[0] += dnr[0], nr[1] += dnr[1];
+        t0 += ((hi - t0) >> 4) * 110 >> 4, t1 += ((t0 - t1) >> 4) * 110 >> 4;   /* the horn's driver: 5 dB less at 3.4 kHz, 7 at 4.8 */
+        B->hn[w % B3_HN] = t1, B->dn[w % B3_LN] = lo;
+        dy += ddy;
         if (!(w & 1u))                                  /* the drum, below 800 Hz: every other sample, not the walls' */
             lo0 = b3_tap(B->dn, B3_LN, w + 1u, dy), lb += (lo0 - lb) >> 5, lo0 -= lb;
-        d[0] += dd[0], d[1] += dd[1], g[0] += dg[0], g[1] += dg[1], q[0] += dq[0], q[1] += dq[1];
-        d[2] += dd[2], g[2] += dg[2];
+        for (s = 0; s < 5u; s++)
+            d[s] += dd[s];
+        q[0] += dq[0], q[1] += dq[1];
         a = b3_tap(B->hn, B3_HN, w + 1u, d[0]), b = b3_tap(B->hn, B3_HN, w + 1u, d[1]);
-        hl0 += (a - hl0) >> 2, hl1 += (b - hl1) >> 2;   /* ~2 kHz: what is left when it points away, and 6 dB down */
-        a = (hl0 >> 1) + (((a - (hl0 >> 1)) >> 4) * (g[0] >> 3) >> 8);
-        b = (hl1 >> 1) + (((b - (hl1 >> 1)) >> 4) * (g[1] >> 3) >> 8);
-        a = (a >> 4) * (nr[0] >> 3) >> 7, b = (b >> 4) * (nr[1] >> 3) >> 7;
-        if (w & 1u) {                                   /* the walls: ~3 kHz, so every other sample does */
-            k = b3_tap(B->hn, B3_HN, w + 1u, d[1] + B3_WALL), e0 += (k - e0) * 5 >> 3;
-            k = b3_tap(B->hn, B3_HN, w + 1u, d[0] + B3_WALL), e1 += (k - e1) * 5 >> 3;
-            k = b3_tap(B->hn, B3_HN, w + 1u, d[2] + B3_BACK), e2 += (k - e2) * 5 >> 3;
-            k = (e2 >> 4) * ((g[2] >> 3) + 1024) >> 10;
-            el = (k + ((e0 >> 4) * ((g[1] >> 3) + 1024) >> 10)) >> 1;      /* (half: the microphones are close) */
-            er = (k + ((e1 >> 4) * ((g[0] >> 3) + 1024) >> 10)) >> 1;
-        }
+        hl0 += (a - hl0) >> 2, hl1 += (b - hl1) >> 2;   /* ~2 kHz */
+        a = (a >> 1) + ((hl0 >> 4) * 1318 >> 8), b = (b >> 1) + ((hl1 >> 4) * 1318 >> 8);
         k = ((lo0 >> 4) * (q[0] >> 3) >> 8) + ((lb >> 4) * (q[1] >> 3) >> 8);
-        l[i] = a + el + k, r[i] = b + er + k;
+        a = ((a >> 4) * 1937 >> 7) + k, b = ((b >> 4) * 1937 >> 7) + k;
+        if (w & 1u) {                                   /* the walls, every other sample .. */
+            int32_t y0 = b3_echo(&B->hl[2], &B->hz[0], b3_tap(B->hn, B3_HN, w + 1u, d[1] + B3_WALL));
+            int32_t y1 = b3_echo(&B->hl[3], &B->hz[1], b3_tap(B->hn, B3_HN, w + 1u, d[0] + B3_WALL));
+            int32_t y2 = b3_echo(&B->hl[4], &B->hz[2], b3_tap(B->hn, B3_HN, w + 1u, d[2] + B3_BACK));
+            int32_t y3 = b3_echo(&B->he[0], &B->hz[3], b3_tap(B->hn, B3_HN, w + 1u, d[3]));
+            int32_t y4 = b3_echo(&B->he[1], &B->hz[4], b3_tap(B->hn, B3_HN, w + 1u, d[4]));
+            int32_t *g = B->eh[0], *h = B->eh[1];
+            y3 = (y3 - y4) >> 1;                        /* the two at its side: one to the left, the other to the right */
+            g[3] = g[2], g[2] = g[1], g[1] = g[0], g[0] = (((y2 + y0 + (y1 * 11 >> 4)) >> 1) + y3) >> 4;
+            h[3] = h[2], h[2] = h[1], h[1] = h[0], h[0] = (((y2 + y1 + (y0 * 11 >> 4)) >> 1) - y3) >> 4;
+            l[i] = a + (g[1] + g[2]) * 9 - g[0] - g[3];             /* .. and the one between two from four: held, */
+            r[i] = b + (h[1] + h[2]) * 9 - h[0] - h[3];             /* they rang over 14 kHz (until 0.9.9.4 too) */
+        } else {
+            l[i] = a + (B->eh[0][1] << 4), r[i] = b + (B->eh[1][1] << 4);
+        }
     }
     s = (uint32_t)clamp(B3_WIDTH(t), 0, 127) * 129u + (B3_WIDTH(t) >= 127);      /* the two sides closer, to one: Q14 */
     if (!B->wd)
@@ -502,5 +513,5 @@ static void b3_cab(track_t *t, const int32_t *x, int32_t *l, int32_t *r, uint32_
     }
     B->lo = lo0;
     B->lp[0] = lp0, B->lp[1] = lp1, B->lp[2] = h0, B->lp[3] = lb, B->rng = z;
-    B->hl[0] = hl0, B->hl[1] = hl1, B->hl[2] = e0, B->hl[3] = e1, B->hl[4] = e2, B->el = el, B->er = er;
+    B->hl[0] = hl0, B->hl[1] = hl1, B->ht[0] = t0, B->ht[1] = t1;
 }
