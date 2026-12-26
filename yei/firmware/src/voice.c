@@ -1496,7 +1496,8 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     /* Yei 0.3: the mod wheel is vibrato on J-MINI, J-PRO, J-FISA and J-C80 too (J-106's comes from its LFO, below): a
      * sine of its own at 5.5 Hz, +-50 cents at 127, added to the bend (q8 semitones: the fine part goes through the
      * voices' fine factor, no 1/16 semitone steps). The wheel at 0: nothing, the sound as before */
-#if YEI     /* (0.7.9, JJ) the organs' wheel is the rotary's lever (jr106.c jr_rot_wheel): no vibrato from it there */
+#if YEI     /* the organs' wheel makes no vibrato: J-B3's is the expression pedal (seq.c b3_pedal), J-FISA's
+             * original has none (JJ, 26-Dec: and no rotary) */
 #define VO_ROT_WHEEL(e) ((e) == ENGI_WHEEL || (e) == ENGI_TONE)
 #else
 #define VO_ROT_WHEEL(e) 0

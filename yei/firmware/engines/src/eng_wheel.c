@@ -22,7 +22,6 @@
 #if FELUCCA_JUNO
 static uint32_t trk_vmode(const track_t *t);            /* voice.c */
 #define ORG_UNISON(t) (trk_vmode(t) == V_UNISON)
-#define ORGAN_ROT_PAN 1                                 /* fx.c mix_part */
 #define TONE_LAW P_FM2_ATK       /* J-B3's mark. 0: a sound saved before 0.6.5, as it was; 1: the original's one generator */
 #define ORG_LAW(t) 0              /* (J-B3 plays by je_b3.c alone, 0.9.4) */
 #else
@@ -36,7 +35,6 @@ static void *organ_mem_of(const track_t *t);
 #include JE_SRC(je_organ.c)
 static organ_part_t organ_mem[NPART];
 static void *organ_mem_of(const track_t *t) { return &organ_mem[(uint32_t)(t - trk) % NPART]; }
-#define wheel_rot_pan organ_rot_pan
 #if FELUCCA_JUNO
 /* J-B3 wired as the original (TONE_LAW 2, je_b3.c): its nine bars and its tablets in values the organ has no other use for */
 #define ORG_B3(t) ((t)->engine == ENGI_TONE)
@@ -87,8 +85,8 @@ static const preset_t WHEEL_PRESETS[] = {
      * COMBO presets (eng_drawbar.c, after 1.2.3), on the organ's own tabs (fisa_up) and with its keys: on and off at once; their vibrato, transpose and level trim: WHEEL_X */
     {"Garage Org", {20, 0, 0, 0, 0, 40, 60, 0}, {0, 64, 127, 8}, 0, 0, FX(20, 0, 6, 16)},           /* O11 */
     {"Ska Organ", {18, 0, 0, 0, 0, 30, 10, 0}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 14, 16)},
-    {"Surf Organ", {19, 0, 0, 0, 0, 20, 0, 1}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 30, 40)},
-    {"Psych Org", {22, 0, 0, 0, 0, 30, 30, 2}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 20, 30)},
+    {"Surf Organ", {19, 0, 0, 0, 0, 20, 0, 0}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 30, 40)},
+    {"Psych Org", {22, 0, 0, 0, 0, 30, 30, 0}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 20, 30)},
     {"60s Combo", {16, 0, 0, 0, 0, 10, 0, 0}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 12, 24)},
     {"Combo Org", {17, 0, 0, 0, 0, 20, 0, 0}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 10, 20)},
     {"Combo Bass", {21, 0, 0, 0, 0, 30, 20, 0}, {0, 64, 127, 8}, 0, 1, FX(0, 0, 0, 8)},
@@ -98,16 +96,16 @@ static const preset_t WHEEL_PRESETS[] = {
     {"Bright Tab", {17, 0, 0, 2, 0, 40, 0, 0}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 12, 20)},
     {"Perc Combo", {18, 0, 0, 0, 1, 30, 0, 0}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 10, 20)},
     {"Tremolo Org", {16, 0, 1, 0, 0, 10, 0, 0}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 16, 30)},
-    {"Rotary Cmb", {20, 0, 0, 0, 0, 30, 30, 1}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 8, 22)},
+    {"Big Combo", {20, 0, 0, 0, 0, 30, 30, 0}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 8, 22)},
     {"Fuzz Organ", {22, 0, 1, 0, 0, 40, 110, 0}, {0, 64, 127, 8}, 0, 0, FX(40, 0, 8, 16)},
     {"Spy Theme", {19, 0, 0, 0, 0, 20, 10, 0}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 40, 50)},
     {"Tex Mex", {20, 0, 0, 1, 0, 40, 40, 0}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 6, 14)},               /* O31 */
-    {"Ballad Org", {23, 0, 1, 0, 0, 5, 0, 1}, {0, 64, 127, 8}, 0, 0, FX(0, 30, 10, 50)},
+    {"Ballad Org", {23, 0, 1, 0, 0, 5, 0, 0}, {0, 64, 127, 8}, 0, 0, FX(0, 30, 10, 50)},
     {"Dub Skank", {18, 0, 0, 0, 0, 40, 20, 0}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 30, 20)},
-    {"Mod Organ", {16, 0, 0, 3, 0, 30, 20, 2}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 14, 26)},
+    {"Mod Organ", {16, 0, 0, 3, 0, 30, 20, 0}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 14, 26)},
     {"Carnival", {17, 0, 0, 1, 0, 20, 0, 0}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 10, 30)},
-    {"Drive Solo", {22, 0, 0, 0, 0, 50, 90, 2}, {0, 64, 127, 8}, 0, 1, FX(20, 0, 20, 20)},
-    {"Psych Lead", {19, 0, 0, 2, 0, 30, 60, 2}, {0, 64, 127, 8}, 0, 1, FX(0, 0, 30, 40)},
+    {"Drive Solo", {22, 0, 0, 0, 0, 50, 90, 0}, {0, 64, 127, 8}, 0, 1, FX(20, 0, 20, 20)},
+    {"Psych Lead", {19, 0, 0, 2, 0, 30, 60, 0}, {0, 64, 127, 8}, 0, 1, FX(0, 0, 30, 40)},
     {"Lo Bass", {21, 2, 0, 0, 0, 40, 0, 0}, {0, 64, 127, 8}, 0, 1, FX(0, 0, 0, 6)},
 };
 #define WHEEL_COMBO_P0 5u        /* (Yei Edition) the first COMBO preset: J-FISA's group O is WHEEL_PRESETS[5..28] */
@@ -121,8 +119,8 @@ static const preset_t WHEEL_PRESETS[] = {
 static const yei_px_t WHEEL_X[] = {
     [WHEEL_COMBO_P0 + 0] = {{YVIB(2, 90), YLVL(100)}},                       /* GARAGE ORG */
     [WHEEL_COMBO_P0 + 1] = {{YLVL(105)}},                                   /* SKA ORGAN */
-    [WHEEL_COMBO_P0 + 2] = {{YLVL(102)}},                                    /* SURF ORGAN */
-    [WHEEL_COMBO_P0 + 3] = {{YVIB(3, 94), YLVL(96)}},                       /* PSYCH ORG */
+    [WHEEL_COMBO_P0 + 2] = {{YLVL(106)}},                                    /* SURF ORGAN */
+    [WHEEL_COMBO_P0 + 3] = {{YVIB(3, 94), YLVL(98)}},                       /* PSYCH ORG */
     [WHEEL_COMBO_P0 + 4] = {{YVIB(2, 90), YLVL(102)}},                      /* 60S COMBO */
     [WHEEL_COMBO_P0 + 5] = {{YVIB(2, 90), YLVL(103)}},                       /* COMBO ORG */
     [WHEEL_COMBO_P0 + 6] = {{P_TRANS + 1, -12, YLVL(110)}},                 /* COMBO BASS */
@@ -132,13 +130,13 @@ static const yei_px_t WHEEL_X[] = {
     [WHEEL_COMBO_P0 + 10] = {{YLVL(99)}},                                  /* BRIGHT TAB */
     [WHEEL_COMBO_P0 + 11] = {{YLVL(95)}},                                  /* PERC COMBO */
     [WHEEL_COMBO_P0 + 12] = {{P_LD_AMP + 1, 50, P_LRATE + 1, 88, YLVL(109)}},   /* TREMOLO OR */
-    [WHEEL_COMBO_P0 + 13] = {{YLVL(96)}},                                  /* ROTARY CMB */
+    [WHEEL_COMBO_P0 + 13] = {{YLVL(96)}},                                  /* BIG COMBO */
     [WHEEL_COMBO_P0 + 14] = {{YVIB(2, 90), YLVL(84)}},                      /* FUZZ ORGAN */
     [WHEEL_COMBO_P0 + 15] = {{YVIB(3, 86), YLVL(109)}},                      /* SPY THEME */
     [WHEEL_COMBO_P0 + 16] = {{YVIB(2, 92), YLVL(99)}},                     /* TEX MEX */
-    [WHEEL_COMBO_P0 + 17] = {{YVIB(1, 86), YLVL(101)}},                     /* BALLAD ORG */
+    [WHEEL_COMBO_P0 + 17] = {{YVIB(1, 86), YLVL(103)}},                     /* BALLAD ORG */
     [WHEEL_COMBO_P0 + 18] = {{YLVL(88)}},                                  /* DUB SKANK */
-    [WHEEL_COMBO_P0 + 19] = {{YLVL(85)}},                                  /* MOD ORGAN */
+    [WHEEL_COMBO_P0 + 19] = {{YLVL(92)}},                                  /* MOD ORGAN */
     [WHEEL_COMBO_P0 + 20] = {{YVIB(5, 96), YLVL(96)}},                     /* CARNIVAL */
     [WHEEL_COMBO_P0 + 21] = {{YVIB(2, 92), YLVL(95)}},                      /* DRIVE SOLO */
     [WHEEL_COMBO_P0 + 22] = {{YVIB(3, 94), YLVL(103)}},                      /* PSYCH LEAD */
@@ -150,7 +148,7 @@ static const yei_px_t WHEEL_X[] = {
 
 #if FELUCCA_JUNO
 /* a sound of before to the organ's own tabs: the registration as the voices nearest to it, its bars added as they say, its
- * vibrato and its percussion as the switches; its rotary (the wheel), its level and its effects stay */
+ * vibrato and its percussion as the switches; its level and its effects stay; no rotary (JJ, 26-Dec) */
 static void fisa_up(int16_t *p)
 {
     enum { B16 = 1, S16 = 2, F8 = 4, O8 = 8, T8 = 16, S8 = 32, F4 = 64, S4 = 128, Q = 256, BR = 512 };
@@ -166,7 +164,7 @@ static void fisa_up(int16_t *p)
     p[FS_PER] = (int16_t)(p[P_E4] ? 3 : 0);
     p[FS_BAS] = 2, p[FS_BVOL] = 90, p[FS_VSPD] = 64, p[FS_PLEV] = 80;
     p[P_LD_PIT] = 0, p[P_E4] = 0;
-    p[P_E6] = p[P_E5] = 0;
+    p[P_E7] = p[P_E6] = p[P_E5] = 0;
     p[TONE_LAW] = 2;
 }
 /* the factory sounds' own tabs, each unlike the others (fisa_up's eight registrations left 18 pairs of them alike, JJ):
@@ -185,7 +183,7 @@ static const struct { uint16_t tab; uint8_t boo, vib, per, bas; } FISA_F[24] = {
     {896, 0, 0, 0, 0},            /* BRIGHT TAB */
     {68, 0, 0, 3, 0},             /* PERC COMBO */
     {6, 0, 0, 0, 0},              /* TREMOLO ORG */
-    {85, 0, 0, 0, 0},             /* ROTARY CMB */
+    {85, 0, 0, 0, 0},             /* BIG COMBO */
     {48, 16, 5, 0, 0},            /* FUZZ ORGAN */
     {10, 0, 6, 0, 0},             /* SPY THEME */
     {404, 0, 5, 0, 0},            /* TEX MEX */
@@ -205,6 +203,7 @@ static void fisa_factory(int16_t *p, uint32_t pi)
     p[FS_TAB] = (int16_t)(FISA_F[pi].tab & 127u), p[FS_TAB2] = (int16_t)(FISA_F[pi].tab >> 7);
     p[FS_BOO] = FISA_F[pi].boo, p[FS_VIB] = FISA_F[pi].vib, p[FS_PER] = FISA_F[pi].per;
     p[FS_BAS] = (int16_t)(FISA_F[pi].bas ? FISA_F[pi].bas : 2);
+    p[P_CHOR] = 0;                      /* (JJ: nothing that moves from side to side, as the original) */
 }
 #endif
 
@@ -231,6 +230,6 @@ static const engine_t ENG_WHEEL = {
 #else
     .note_on = organ_note_on,
     .render = organ_render,
-#endif
     .block = organ_block,
+#endif
 };

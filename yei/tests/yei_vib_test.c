@@ -88,6 +88,8 @@ static double yswing(uint32_t s, uint32_t mw)
     yei_preset_x(t->p, SYN[s].e, preset_of(SYN[s].e, SYN[s].preset));
     t->p[P_DLY] = t->p[P_REV] = t->p[P_DIST] = t->p[P_CHOR] = 0;
     t->p[P_PAN] = t->p[P_LD_PIT] = 0;
+    if (SYN[s].e == ENGI_WHEEL)
+        t->p[FS_TAB] = 4, t->p[FS_TAB2] = t->p[FS_VIB] = 0;                               /* (J-FISA: one flute, its VIBRATO off) */
     if (SYN[s].e == ENGI_POLYMOD)
         t->p[P_E0 + 3] = 0;                             /* (J-PRO: MIXB 0, no fifth for the tracker to read) */
     t->mw = (uint8_t)mw;
@@ -116,8 +118,8 @@ int main(void)
     host_tracks_init();
     for (s = 0; s < 5u; s++) {
         double on = yswing(s, 127), off = yswing(s, 0);
-        int has = !strcmp(SYN[s].name, "J-FISA") ? on < 0.01     /* (0.7.9, JJ: the organs' wheel is the rotary's lever, */
-                : s ? on > 0.04 && on < 0.075 : on > 0.01;         /* jr106.c jr_rot_wheel: no vibrato from it there) */
+        int has = !strcmp(SYN[s].name, "J-FISA") ? on < 0.01     /* (JJ: the original has no wheel, */
+                : s ? on > 0.04 && on < 0.075 : on > 0.01;         /* voice.c VO_ROT_WHEEL: no vibrato from it) */
         CHK(has, "VIB-1 %-7s the wheel at 127: the pitch swings %.2f %% peak to peak", SYN[s].name, on * 100);
         CHK(off >= 0 && off < 0.005, "VIB-2 %-7s the wheel at 0: steady (%.2f %%)", SYN[s].name, off * 100);
     }

@@ -704,30 +704,6 @@ int main(int argc, char **argv)
             bad += memcmp(was, t->p, sizeof was) != 0 || t->at || t->mw || ypn_seq_lit(0) || jr_dirty;
         }
         ycheck(!bad, "0.7.9 (JJ): SEQ has no function on any synth: nothing moves, its light off, no asterisk");
-        {                               /* (0.7.9, JJ) J-FISA (6): the mod wheel is the rotary's lever; J-B3's: yei_b3panel_test P-8 */
-            track_t *t;
-            int ok;
-            TSEL->mw = 0;
-            yload(0);
-            jr_rot_wheel();
-            yload(6u * YEI_GSIZE);
-            t = TSEL;
-            t->p[P_E7] = 2;                                 /* a sound with FAST, the wheel down */
-            jr_rot_wheel();
-            t->mw = 20, jr_rot_wheel();                     /* brushed inside its third: still FAST */
-            ok = t->p[P_E7] == 2;
-            t->mw = 60, jr_rot_wheel();
-            ok &= t->p[P_E7] == 1 && !strcmp(ui.msg, "ROTARY SLOW");
-            t->mw = 86, jr_rot_wheel();                     /* inside the margin: no change */
-            ok &= t->p[P_E7] == 1;
-            t->mw = 127, jr_rot_wheel();
-            ok &= t->p[P_E7] == 2 && !strcmp(ui.msg, "ROTARY FAST");
-            t->mw = 82, jr_rot_wheel();
-            ok &= t->p[P_E7] == 2;
-            t->mw = 0, jr_rot_wheel();
-            ok &= t->p[P_E7] == 0 && !strcmp(ui.msg, "ROTARY OFF");
-            ycheck(ok, "0.7.9 (JJ): J-FISA's mod wheel: OFF, SLOW, FAST by thirds, only when it crosses, the margins hold");
-        }
         TSEL->mw = 0;
         yload(0);
         jr_seq_fn = 1;                  /* (the panels keep their seq_btn: what follows still tests it) */

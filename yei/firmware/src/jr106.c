@@ -177,7 +177,7 @@ static const uint8_t JR_RTG[JR_NRT] = {0, 2, 1, 2, 2, 0, 0, 3}, JR_RSZ[JR_NRT] =
 static uint8_t jr_caught, jr_fpos[4] = {0xFF, 0xFF, 0xFF, 0xFF};   /* the faders that took over the ADSR; where they stand */
 static uint16_t jr_caught_of = 0xFFFF;                           /* .. for this patch (another one: none) */
 #ifndef JR_SEQ_FN                       /* (0.7.9, JJ) SEQ does nothing for now, on every synth, its light off: what it did is
-                                        * on the pads where the original had it (ROTARY, GLIDE) or on the mod wheel (the
+                                        * on the pads where the original had it (J-B3's ROTARY, GLIDE) or on the mod wheel (the
                                         * vibrato). The panels keep their seq_btn for the day it gets a function again */
 #ifdef JR_HOST
 static uint8_t jr_seq_fn;               /* (a host test may turn the panels' SEQ on: tests/yei_render.c keeps them tested) */
@@ -858,41 +858,6 @@ static int32_t jr_kshow(uint32_t j, char *n, char *v)
 }
 
 /* the 8 knobs: K1 (the HAL's virtual MASTER pot, free while the Jr-106 is active) and K2..K8 by their roles */
-/* (0.7.9, JJ) J-FISA: the mod wheel is the rotary's lever (0.9.5, JJ: J-B3's too before, whose wheel is now the
- * expression pedal, seq.c b3_pedal, and its rotary the last three pads): down OFF, the middle SLOW, up FAST, a third of its
- * travel each with a margin between them. It sets the rotary only when it crosses into another third (a sound loaded
- * with FAST and the wheel down stays FAST until the wheel is moved up a third); there is no ROT pad. The wheel makes no vibrato there (voice.c VO_ROT_WHEEL) */
-static void jr_rot_wheel(void)
-{
-    static const char *const ROT[3] = {"OFF", "SLOW", "FAST"};
-    static const uint8_t UP[2] = {48, 90}, DN[2] = {38, 80};
-    static track_t *of;
-    static uint8_t zone;
-    const yei_panel_t *pn = jr_pn();
-    track_t *t = TSEL;
-    uint32_t m = t->mw, z;
-    if (pn != &YEI_PCOMBO) {
-        of = 0;
-        return;
-    }
-    if (of != t) {                                      /* (come to the organ: where the wheel stands, nothing set) */
-        of = t;
-        zone = (uint8_t)(m < 43u ? 0 : m < 85u ? 1 : 2);
-        return;
-    }
-    z = zone;
-    while (z < 2u && m > UP[z])
-        z++;
-    while (z > 0u && m < DN[z - 1u])
-        z--;
-    if (z == zone)
-        return;
-    zone = (uint8_t)z;
-    if (t->p[P_E7] != (int32_t)z) {
-        yei_put(t, P_E7, (int32_t)z);
-        ui_say("ROTARY ", ROT[z]);
-    }
-}
 static void jr_knobs(void)
 {
     static const uint8_t ROLE[8] = {EN_SELECT, EN_SELECT, EN_ALGO, EN_PRESET, EN_K1, EN_K2, EN_K3, EN_K4};
@@ -2160,7 +2125,6 @@ static int jr_poll(uint32_t *kb, uint32_t *home, uint32_t *pressed, int32_t *lr)
     jr_glide_run();                                     /* (the knobs' values on their way) */
     jr_today();
     ypn_poll();                                         /* (0.5: the switches: glide, let go when edited) */
-    jr_rot_wheel();
 #ifdef JU8_SVC
 #if BOARD_SMK37
     pair_poll(jr_pp2 && !jr_patch && !jr_write && (fm1_in.fn_st[9] & 0x80u));   /* (pad 10 of PADS 2: Spl) */

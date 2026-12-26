@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya */
-/* Yei 0.6.3 (JJ: ROTARY from FAST to OFF was cut dead): J-B3 and J-FISA, a chord held, the rotary FAST and then OFF:
+/* Yei 0.6.3 (JJ: ROTARY from FAST to OFF was cut dead): J-B3, a chord held, the rotary FAST and then OFF:
  * the sound still turns between left and right, slower and less, until it stands still in the middle; no step in the
  * output; another preset with no rotary comes in still, at once; OFF from the start is as mono as ever.
+ * J-FISA (JJ, 26-Dec: its original has none): in the middle, whatever its old value and the mod wheel say.
  *   cc -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o build/host/yei_rotary_test tests/yei_rotary_test.c -lm */
 #define YEI_LEVEL_LIB 1
 #include "yei_level_test.c"
@@ -48,7 +49,21 @@ int main(void)
     jr_force = 0, jr_patch = jr_write = 0, ui.home = 1;
     fm1_in.notes = fm1_in.buttons = 0;
     song.master_q12 = MASTER_FULL;
-    for (k = 0; k < 2u; k++)
+    for (k = 0; k < 24u; k++) {                         /* (J-FISA: every factory sound, dry) */
+        jr_load_q(S[1].idx + k, 1);
+        TSEL->p[P_E7] = 2, TSEL->mw = 127, TSEL->p[P_REV] = TSEL->p[P_DLY] = 0;
+        play(0.3);
+        for (i = 0; i < 4u; i++)
+            midi_in_q[mi_w++ % MQ] = 0x9009u | (uint32_t)N[i] << 16 | 100u << 24;
+        play(1.5);
+        sprintf(m, "J-FISA %u: nothing moves from side to side (%.3f)", (unsigned)k + 1u, wid);
+        ck(wid < 0.002, m);
+        for (i = 0; i < 4u; i++)
+            midi_in_q[mi_w++ % MQ] = 0x8008u | (uint32_t)N[i] << 16;
+        TSEL->mw = 0;
+        play(0.3);
+    }
+    for (k = 0; k < 1u; k++)
         for (from = 2; from; from--) {
             double w[9], own, st = 0;
             uint32_t t[9], ok;

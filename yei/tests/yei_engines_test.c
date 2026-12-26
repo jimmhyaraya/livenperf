@@ -263,7 +263,7 @@ static void check_mix(uint32_t e, uint32_t pi, cres_t *res)
 }
 
 
-/* 5 (0.5, JJ): the rotary is stereo: J-FISA (WHEEL) and J-B3 (TONE) with ROTR on, a chord held: left and right differ
+/* 5 (0.5, JJ): the rotary is stereo: J-B3 (TONE; J-FISA, WHEEL, has none) with ROTR on, a chord held: left and right differ
  * (the rotors' pan), ROTR off: the same (mono as before); no FX so the difference is the rotary's alone */
 static void check_rot(uint32_t e, uint32_t pi, cres_t *res)
 {
@@ -295,7 +295,9 @@ static void check_rot(uint32_t e, uint32_t pi, cres_t *res)
     }
     if (d[0] > 0.01)
         FAIL("%s/%u: ROTR OFF, left and right differ (%.3f)", ENGINES[e]->name, pi, d[0]);
-    if (d[1] < 0.05 || d[2] < 0.05)
+    if (e == ENGI_WHEEL && (d[1] > 0.01 || d[2] > 0.01))    /* (JJ, 26-Dec: J-FISA has no rotary, as its original) */
+        FAIL("%s/%u: it moves from side to side (%.3f slow, %.3f fast)", ENGINES[e]->name, pi, d[1], d[2]);
+    if (e != ENGI_WHEEL && (d[1] < 0.05 || d[2] < 0.05))
         FAIL("%s/%u: ROTR on, mono (L-R / L+R %.3f slow, %.3f fast)", ENGINES[e]->name, pi, d[1], d[2]);
     res->db = d[2];
 }
@@ -394,7 +396,7 @@ int main(void)
                 w = r.db;
             printf("yei: rotary stereo, %s: ROTR FAST L-R / L+R %.3f\n", ENGINES[RE[i]]->name, r.db);
         }
-        printf("yei: rotary (J-FISA, J-B3): stereo with ROTR on, mono off: %s\n", fails > f0 ? "FAIL" : "ok");
+        printf("yei: rotary: J-B3 stereo with ROTR on, mono off; J-FISA always in the middle: %s\n", fails > f0 ? "FAIL" : "ok");
     }
     if (!cpu)
         return fails != 0;

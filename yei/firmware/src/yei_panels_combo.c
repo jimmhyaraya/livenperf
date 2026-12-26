@@ -8,7 +8,7 @@
  *            them, they add up | VIBRATO: FAST, HEAVY, ON | PERCUSSION: SHORT, ON
  *   PADS 2   BOOSTER: 16' 8' 4' 2 2/3' ALL, MULTI-TONE (they open with the pedal) | BASS: ON (the grey keys play the
  *            bass), SHARP, PERCUSSION
- *   WHEEL    the rotary's lever, as before (jr106.c)
+ *   WHEEL    nothing: the original has none, and no rotary (JJ, 26-Dec; it was the rotary's lever)
  *   Not here yet: BRUSH CYMBAL and DRUM (last, JJ). Gone, and brought to the tabs in the sounds that had them (eng_wheel.c
  *   fisa_up): the registrations, SUB BODY TOP, CLICK, DRIVE, the LFO's WAVE and DELAY. GLIDE, TREMOLO, SPREAD, RANGE
  *   and CHORUS stay in those sounds; TUNE is MENU's */
