@@ -69,7 +69,7 @@ jobs:
           [ "$LNP_ID_Z" = 9 ] && export LNP_PROF=1
           # the two that are measured first, and they must build; a -test image that does not fit is said and is not
           # the run's failure (40a3d6cf: the SMK-37's -test was 1,216 B over, and nothing came out of that run)
-          LNP_DIS=fm1_alnk0_irq,mix_units,mix_part_run,events_block,obx_blk,obx_render,obx_run,post_out BOARD=smk37 sh ./build.sh --release "$M" && syms smk37 &&
+          LNP_DIS=organ_render,organ_note_on,fm1_alnk0_irq,mix_units,mix_part_run,events_block,obx_blk,obx_render,obx_run,post_out BOARD=smk37 sh ./build.sh --release "$M" && syms smk37 &&
           sh ./build.sh --release "$M" && syms fm1 || exit 1
           for b in smk37 fm1; do
             if LNP_TEST=1 BOARD=$b sh ./build.sh --release "$M" > /tmp/lnp_mt.log 2>&1; then syms $b-test
