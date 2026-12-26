@@ -70,10 +70,10 @@ static int32_t yb3_bar(track_t *t, uint32_t i, int32_t v)
 
 /* the pads: B3_PERC's bit, 0: VIBRATO's */
 static const struct { uint8_t bit; const char *say, *on, *off; } YB_SW[7] = {
-    {16, "VOLUME ", "SOFT", "NORMAL"}, {0, "VIBRATO ", "ON", "OFF"}, {0, 0, 0, 0}, {1, "PERCUSSION ", "ON", "OFF"},
-    {2, "PercVol ", "SOFT", "NORMAL"}, {4, "PercDec ", "FAST", "SLOW"}, {8, "Perc ", "THIRD", "SECOND"}};
+    {16, "VOL ", "SOFT", "NORMAL"}, {0, "VIBRATO ", "ON", "OFF"}, {0, 0, 0, 0}, {1, "PERCUSSION ", "ON", "OFF"},
+    {2, "PERC ", "SOFT", "NORMAL"}, {4, "PERC ", "FAST", "SLOW"}, {8, "PERC ", "3RD", "2ND"}};
 static const struct { uint8_t rot; const char *say; } YB_ROT[3] = {{1, "SLOW"}, {0, "STOP"}, {2, "FAST"}};   /* pads 14 15 16 */
-static int yb3_lit(int p)
+static int yb3_on(int p)
 {
     const int16_t *q = TSEL->p;
     if (p >= 13 && p < 16)
@@ -82,6 +82,10 @@ static int yb3_lit(int p)
         return 0;
     return p == 1 ? q[B3_VON] > 0 : (q[B3_PERC] & YB_SW[p].bit) != 0;
 }
+/* the switches between two that have a name each (JJ): always lit, a shade each, the pad says the one chosen */
+static const yei_opt_t YB3_OPT[] = {{"VOL SOFT", {"Vol N", "Vol S"}}, {"PERC SOFT", {"Nrm", "Soft"}}, {"PERC FAST", {"Slow", "Fast"}},
+                                   {"PERC 3RD", {"2nd", "3rd"}}, {0}};
+static int yb3_lit(int p) { return p == 0 || (p >= 4 && p <= 6) ? ypn_step(yb3_on(p) != 0, 2) : yb3_on(p); }
 static void yb3_press(int p)
 {
     track_t *t = TSEL;
@@ -96,7 +100,10 @@ static void yb3_press(int p)
         yei_put(t, B3_VON, t->p[B3_VON] <= 0);
     else
         yei_put(t, B3_PERC, t->p[B3_PERC] ^ YB_SW[p].bit);
-    ui_say(YB_SW[p].say, yb3_lit(p) ? YB_SW[p].on : YB_SW[p].off);
+    if (YB_SW[p].on[0] == 'O')
+        ui_say(YB_SW[p].say, yb3_on(p) ? "ON" : "OFF");
+    else
+        ui_two(YB_SW[p].say, YB_SW[p].off, YB_SW[p].on, yb3_on(p));
 }
 
 static const yei_psec_t YB3_PSEC[] = {{"PERCUSSION", 3, 6}, {"LESLIE", 13, 15}, {0}};
@@ -109,6 +116,7 @@ static const char *const YB3_DIAL[YEI_NPG][8] = {
     {"VINTAGE", "TIME", "LEVEL", "HEADS", "TIME", "REPEAT", "LEVEL", "LEVEL"}};
 #define YB_NO {"", 0, YEI_K_NONE, 0, 0}
 const yei_panel_t YEI_PB3 = {
+    .opt = YB3_OPT,
     .tint = {{0xFFB51E, 0xFF5D1E}, {0xFFB51E, 0xFF8C1E, 0xFF5D1E}, {0xFFB51E, 0xFF991E, 0xFF7B1E, 0xFF5D1E}},   /* (0.7, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
     .engi = ENGI_TONE,
     .logo = "J-B3",

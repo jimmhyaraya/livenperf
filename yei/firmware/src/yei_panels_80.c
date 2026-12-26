@@ -54,11 +54,12 @@ static int y80_lit(int p)
     switch (p) {
     case Y8_PLS: return t->p[C8_V(k, C8_WAV)] >> 1 & 1;
     case Y8_SAW: return t->p[C8_V(k, C8_WAV)] & 1;
-    case Y8_CH: case Y8_CH2: return k != 0;
+    /* (a channel, a lever's two ends: a name each, always lit, the pad says the one chosen: JJ) */
+    case Y8_CH: case Y8_CH2: return ypn_step(k != 0, 2);
     case Y8_TRM: return (t->p[C8_CHO] & 3) == 2;
     case Y8_CHO: return (t->p[C8_CHO] & 3) == 1;
-    case Y8_GLS: return t->p[C8_CHO] >> 2 & 1;
-    case Y8_SUS: return t->p[C8_CHO] >> 3 & 1;
+    case Y8_GLS: return ypn_step(t->p[C8_CHO] >> 2 & 1, 2);
+    case Y8_SUS: return ypn_step(t->p[C8_CHO] >> 3 & 1, 2);
     default: return 0;
     }
 }
@@ -83,13 +84,16 @@ static void y80_press(int p)
         ui_say("SUB OSC ", LN[p - Y8_L0]);
     } else if (p == Y8_CH || p == Y8_CH2) {
         y80_c = !k, y80_gen = jr_load_gen + 1u;
-        ui_say("CHANNEL ", k ? "I" : "II");
+        ui_two("CHANNEL ", "I", "II", !k);
     } else if (p == Y8_TRM || p == Y8_CHO) {
         yei_put(t, C8_CHO, (t->p[C8_CHO] & 12) | (y80_lit(p) ? 0 : p == Y8_CHO ? 1 : 2));
         ui_say(p == Y8_CHO ? "CHORUS " : "TREMOLO ", y80_lit(p) ? "ON" : "OFF");
     } else if (p == Y8_GLS || p == Y8_SUS) {
         yei_put(t, C8_CHO, t->p[C8_CHO] ^ (p == Y8_GLS ? 4 : 8));
-        ui_say(p == Y8_GLS ? "" : "SUSTAIN ", p == Y8_GLS ? (y80_lit(p) ? "GLISSANDO" : "PORTAMENTO") : y80_lit(p) ? "II" : "I");
+        if (p == Y8_GLS)
+            ui_two("", "PORTAM", "GLISS", t->p[C8_CHO] >> 2 & 1);
+        else
+            ui_two("SUSTAIN ", "I", "II", t->p[C8_CHO] >> 3 & 1);
     } else if (p == Y8_PNL) {
         if (c8_tone_of(t->p, k) < 0)
             return;
@@ -207,9 +211,16 @@ static const yei_pad_t Y80_PAD2[15] = {
     {"TONE 5", Y80_PA, "EP"}, {"TONE 6", Y80_PA, "Clv 1"}, {"TONE 7", Y80_PA, "Hrp 1"}, {"TONE 8", Y80_PA, "Org 1"},
     {"TONE 9", Y80_PA, "Gtr 1"}, {"TONE 10", Y80_PA, "Fnk 1"}, {"TONE 11", Y80_PA, "Fnk 3"}, {"PANEL", Y80_PA, "Pnl"},
     {"TREMOLO", Y80_PA, "Trm"}, {"CHORUS", Y80_PA, "Cho"}, {"CHANNEL", Y80_PA, "Ch II"}};
-static const char *y80_label(int i)                    /* (channel II's tones) */
+static const char *y80_label(int i)                    /* (channel II's tones; the switches of two names) */
 {
     static const char *const L[11] = {"Str 2", "Str 4", "Brs 2", "Brs 3", "Bas", "Clv 2", "Hrp 2", "Org 2", "Gtr 2", "Fnk 2", "Fnk 4"};
+    int32_t c = TSEL->p[C8_CHO];
+    if (i == Y8_CH || i == Y8_CH2)
+        return y80_ch() ? "Ch II" : "Ch I";
+    if (i == Y8_GLS)
+        return c & 4 ? "Gls" : "Por";
+    if (i == Y8_SUS)
+        return c & 8 ? "Sus II" : "Sus I";
     return i >= Y8_T0 && i < Y8_PNL && y80_ch() ? L[i - Y8_T0] : 0;
 }
 const yei_panel_t YEI_P80 = {

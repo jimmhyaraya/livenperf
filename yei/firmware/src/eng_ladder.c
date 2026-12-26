@@ -7,8 +7,9 @@
  *   DTN   oscillator 2 above 1, cents         OSC2 OSC3  their levels
  *   CUT EMPH DRV  the ladder's cutoff, its resonance, the mixer's drive
  *   P_ED_FX  PW, the pulse's width: 0 the square, 38 28.6 %, 63 14.3 %
- *   MINI_LAW which panel and laws the sound was saved with: 0 before 0.6.4, 1 before 0.7, 2 before 0.9.1; 3 today's. One
- *            engine plays them all (0.9.4): mini_up() brings a sound of before to 3 as it is loaded (engines.c yei_today)
+ *   MINI_LAW which panel and laws the sound was saved with: 0 before 0.6.4, 1 before 0.7, 2 before 0.9.1, 3 before its
+ *            TUNE and its DECAY switch; 4 today's. One
+ *            engine plays them all (0.9.4): mini_up() brings a sound of before to 4 as it is loaded (engines.c yei_today)
  *   MINI_FATK FDEC FSUS  the filter's own contour (0 0 127: the volume's ADSR, on a sound without the mark)
  *   MINI_TRK the filter's keyboard tracking: 0 as before 0.6.4 (21 %), 1 none, 2 1/3, 3 2/3, 4 full
  *   MINI_O3  oscillator 3: 0 as before 0.6.4 (2's wave, an octave down), else 1 + its wave + 4 x its interval (MINI_IV3) */
@@ -39,7 +40,10 @@
 #define MINI_NL P_FM4_ATK
 #define MINI_SW P_FM4_DEC
 #define MINI_SW2 P_FM4_SUS             /* bit 0 OSC. 3 CONTROL; voice.c: bit 1 the modulation's first source the filter's
-                                        * contour (off: oscillator 3), bit 2 its second the LFO (off: the noise) */
+                                        * contour (off: oscillator 3), bit 2 its second the LFO (off: the noise); bit 3 the
+                                        * DECAY switch (0.9.10) */
+#define MINI_DECAY(p) ((p)[MINI_SW2] & 8)
+#define MINI_TUNE P_FM1_LEVEL          /* TUNE: 4 cents a step from 64, 2.5 semitones either way (voice.c) */
 #define MINI_MMIX P_FM4_REL            /* MODULATION MIX: 0 the first source .. 127 the second (voice.c) */
 #define MINI_MAMT P_FM4_LEVEL          /* the modulation's amount, added to the wheel's (voice.c) */
 #undef JE_OLD_LAW                       /* (one engine, 0.9.4: no sound of before's) */
@@ -124,7 +128,7 @@ static const ladder_x_t LADDER_X[NELEM(LADDER_PRESETS)] = {
 #undef LADDER_LV
 #undef O3
 /* (0.9.4, JJ: one engine, saved sounds too) a sound of before (MINI_LAW 0, 1, 2) to the original's panel and calibration,
- * MINI_LAW 3: its waves, its intervals as RANGE and FREQUENCY, everything in the mixer on at its level, no noise, no
+ * MINI_LAW 4: its waves, its intervals as RANGE and FREQUENCY, everything in the mixer on at its level, no noise, no
  * modulation (the wheel stays a vibrato while both of its switches are off). One of before 0.6.4 (0) had no contour of its
  * own, the volume's, and a CONTOUR of 4.5 octaves, not 8.3; its other values are as they were */
 static void mini_up(int16_t *p)
@@ -134,9 +138,9 @@ static void mini_up(int16_t *p)
     static const uint8_t R3[4] = {2, 3, 3, 4}, F3[4] = {64, 64, 120, 64};                   /* MINI_IV3: -12 0 +7 +12 */
     uint32_t i2 = ((uint32_t)p[MINI_WAV2] >> 2) % 6u, o3 = p[MINI_O3] > 0 ? (uint32_t)(p[MINI_O3] - 1) & 15u : (uint32_t)p[MINI_WAV2] & 3u;
     int32_t was = p[MINI_LAW];
-    p[MINI_LAW] = 3;
+    p[MINI_LAW] = 4;
     if (was >= 2)
-        return;
+        goto sw;
     if (!was) {
         if (!p[MINI_FATK] && !p[MINI_FDEC] && p[MINI_FSUS] == 127)
             p[MINI_FATK] = p[P_ATK], p[MINI_FDEC] = p[P_DEC], p[MINI_FSUS] = p[P_SUS];
@@ -155,6 +159,12 @@ static void mini_up(int16_t *p)
     p[MINI_SW2] = 1 | 4;
     p[MINI_MMIX] = 127;
     p[MINI_MAMT] = 0;
+sw:
+    /* the original's DECAY switch in RELEASE's place: on when the release was nearer to the decay than to a cut. Its LFO is a
+     * triangle, or a square */
+    p[MINI_SW2] = (int16_t)((p[MINI_SW2] & 7) | (p[P_REL] - 4 > p[P_DEC] - p[P_REL] ? 8 : 0));
+    p[P_LWAVE] = p[P_LWAVE] == 3 ? 3 : 1;
+    p[MINI_TUNE] = 64;
 }
 static void ladder_preset_x(int16_t *p, uint32_t pi)
 {

@@ -100,7 +100,7 @@ static uint32_t whole(const track_t *t, uint32_t e, const int16_t *was)   /* wha
             bad += t->p[B3_BAR(i)] != drw_level(was, i);
         bad += (t->p[B3_VON] != 0) != (was[P_LD_PIT] != 0) || (t->p[B3_PERC] & 1) != (was[P_E4] != 0);
     } else {
-        bad += t->p[MINI_LAW] != 3 || t->p[P_E2] != was[P_E2] || t->p[P_E3] != was[P_E3] || t->p[P_E4] != was[P_E4] ||
+        bad += t->p[MINI_LAW] != 4 || t->p[P_E2] != was[P_E2] || t->p[P_E3] != was[P_E3] || t->p[P_E4] != was[P_E4] ||
                t->p[P_E5] != was[P_E5] || t->p[P_E6] != was[P_E6] || t->p[P_E7] != was[P_E7];
         for (i = 0; i < 2u; i++)                        /* (1 and 2: their wave and octave on the knobs) */
             bad += (uint32_t)(t->p[i ? MINI_S2 : MINI_S1] % 7) != (uint32_t)"\2\0\3\6"[was[i ? P_E1 : P_E0] & 3];
@@ -120,7 +120,7 @@ static void rec_of(up_rec_t *r, const int16_t *p, uint32_t e)
 int main(void)
 {
     static const uint8_t E[3] = {ENGI_TONE, ENGI_LADDER, ENGI_OBX}, G[3] = {YEI_GH, YEI_GM, YEI_GX}, MK[3] = {TONE_LAW, MINI_LAW, OBX_HW},
-        NOW[3] = {2, 3, 3};
+        NOW[3] = {2, 4, 3};
     uint32_t k, pi, i, bad[5] = {0}, n = 0;
     int32_t law;
     double lo = 99, hi = -99;

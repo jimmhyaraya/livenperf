@@ -6,7 +6,7 @@
  *   G-3  every three: a synth without that page on the way does not lose it; a page chosen there does count
  *   G-4  PADS, PARA's list and the arpeggio's page stay; no page past a synth's last
  *   G-5  the knobs have the new sound's values and changing page or synth changes none
- *   G-6  J-PRO's and J-MINI's KEYBOARD, a knob and pads: whichever moves, both read the same; every sound
+ *   G-6  J-PRO's KEYBOARD, a knob and pads: whichever moves, both read the same; every sound
  *   cc -O1 -w -pthread -DFELUCCA_JUNO=1 -Ibuild/gen -Ifirmware/src -Itests -o build/host/yei_page_test tests/yei_page_test.c -lm */
 #define YEI_RENDER_LIB 1
 #include "yei_render.c"
@@ -96,7 +96,7 @@ int main(void)
             bad += memcmp(v, TSEL->p, sizeof v) != 0;
         }
     CK(!bad, "G-5 the new sound's values, none changed (%u bad)", bad);
-    for (a = bad = n = 0; a < 2u; a++)
+    for (a = bad = n = 0; a < 1u; a++)     /* (0.9.10: J-MINI has the pads alone, as the original) */
         for (i = 0; i < yg_count(a ? YEI_GM : YEI_GP); i++)
             for (p = 0; p < 24u; p++) {
                 char nm[16], s1[24];

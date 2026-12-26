@@ -101,7 +101,7 @@ static int ypn_common_pad(track_t *t, int p, int trig)
         ypn_range_next(t);
     } else if (p == trig) {
         yei_put(t, P_LTRIG, !t->p[P_LTRIG]);
-        ui_say("LFO TRIG ", N_LTRIG[t->p[P_LTRIG] ? 1 : 0]);
+        ui_two("TRIG ", N_LTRIG[0], N_LTRIG[1], t->p[P_LTRIG] != 0);
     } else {
         return 0;
     }

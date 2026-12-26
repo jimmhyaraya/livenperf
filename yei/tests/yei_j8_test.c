@@ -49,6 +49,9 @@ static int jr_name_of(uint32_t i, char *b) { (void)i; b[0] = 0; return 1; }
 static uint32_t jr_cur(const track_t *t) { (void)t; return 0; }
 static char said[64];
 static void ui_say(const char *a, const char *b) { snprintf(said, sizeof said, "%s%s", a, b); }
+#define UI_DIM 2
+#define UI_LIT 3
+static void ui_two(const char *pre, const char *a, const char *b, int second) { snprintf(said, sizeof said, "%s%s / %s: %s", pre, a, b, second ? b : a); }
 #include "../firmware/src/yei_panel.h"
 #include "../firmware/src/yei_panels_j8.c"
 static uint32_t pair_mode(void) { return pair_mode_; }
@@ -454,7 +457,10 @@ static void check_panel(uint32_t e, uint32_t pi0, cres_t *res)
                     FAIL("panel: pad %d on %s: nothing (%u writes, says \"%s\")", p + 1, en->presets[pi].name, puts_n, said);
                 if (!in_range(t, pd->name))
                     break;
-                if (pn->pad_lit(p) != (one ? 1 : k ? l0 : !l0))
+                if (p == YJ8_LOW || p == YJ8_24 || p == YJ8_FE || p == YJ8_INV) {   /* (two names: always lit, neither said OFF) */
+                    if (!pn->pad_lit(p) || (k ? pn->pad_lit(p) != l0 : pn->pad_lit(p) == l0) || strstr(said, "OFF"))
+                        FAIL("panel: pad %d (%s): its light %d, says \"%s\"", p + 1, pd->name, pn->pad_lit(p), said);
+                } else if (pn->pad_lit(p) != (one ? 1 : k ? l0 : !l0))
                     FAIL("panel: pad %d (%s) on %s, press %u: its light %d", p + 1, pd->name, en->presets[pi].name, k + 1u, pn->pad_lit(p));
                 engine_block(t);
                 track_render(t, o, CTL);

@@ -58,7 +58,7 @@ static void j6_pad(int p)
             yei_put(t, P_LD_SHP, own[0]), yei_put(t, P_E1, own[1]);
             own[0] = put[0], own[1] = put[1];
             put[0] = t->p[P_LD_SHP], put[1] = t->p[P_E1];
-            ui_say("PWM ", lfo ? "MAN" : "LFO");
+            ui_two("PWM ", "LFO", "MAN", lfo);
             break;
         }
         gen = jr_load_gen + 1u, own[0] = t->p[P_LD_SHP], own[1] = t->p[P_E1];
@@ -67,7 +67,7 @@ static void j6_pad(int p)
         yei_put(t, P_LD_SHP, lfo ? 0 : clamp(v, 0, 63));
         yei_put(t, P_E1, lfo ? clamp(v, 0, 127) : 0);
         put[0] = t->p[P_LD_SHP], put[1] = t->p[P_E1];
-        ui_say("PWM ", lfo ? "MAN" : "LFO");
+        ui_two("PWM ", "LFO", "MAN", lfo);
         break;
     }
     case 6:
@@ -89,12 +89,12 @@ static void j6_pad(int p)
             yei_put(t, P_ED_FLT, e == 0 ? -1 : e == -1 ? 0 : clamp(-e, -64, 63));
         }
         put = t->p[P_ED_FLT];
-        ui_say("VCF Env ", t->p[P_ED_FLT] < 0 ? "INV" : "NORMAL");
+        ui_two("VCF ", "NORMAL", "INV", t->p[P_ED_FLT] < 0);
         break;
     }
     case 9:
         yei_put(t, P_FTYPE, !t->p[P_FTYPE]);
-        ui_say("VCA ", t->p[P_FTYPE] ? "GATE" : "ENV");
+        ui_two("VCA ", "ENV", "GATE", t->p[P_FTYPE] != 0);
         break;
     case 10:
         yei_put(t, P_CHOR, 0);
@@ -112,6 +112,8 @@ static void j6_pad(int p)
     }
 }
 
+/* the switches between two that have a name each (JJ): always lit, a shade each, the pad says the one chosen */
+static const yei_opt_t J6_OPT[] = {{"PWM LFO", {"Man", "LFO"}}, {"VCF INV", {"Nrm", "Inv"}}, {"VCA ENV", {"Gat", "Env"}}, {0}};
 static int j6_lit(int p)
 {
     const track_t *t = TSEL;
@@ -120,11 +122,11 @@ static int j6_lit(int p)
     case 0: return t->p[P_VOICE] == V_POLY || t->p[P_VOICE] == V_UNISON;
     case 1: return t->p[P_VOICE] != V_POLY;
     case 2: case 3: case 4: return j6_range(t) == p - 2;
-    case 5: return jr_pwm_lfo(t) != 0;
+    case 5: return ypn_step(jr_pwm_lfo(t) != 0, 2);
     case 6: return w == 1 || w == 2;
     case 7: return w == 0 || w == 2;
-    case 8: return t->p[P_ED_FLT] < 0;
-    case 9: return !t->p[P_FTYPE];
+    case 8: return ypn_step(t->p[P_ED_FLT] < 0, 2);
+    case 9: return ypn_step(!t->p[P_FTYPE], 2);
     case 10: return !(t->p[P_CHOR] & 3);
     case 11: case 12: return ((t->p[P_CHOR] & 3) & (p - 10)) != 0;
     case 14: return t->p[P_GLIDE] != 0;
@@ -177,6 +179,7 @@ const yei_panel_t YEI_P106 = {
      {"CHORUS OFF", J6_PA, "Off"}, {"CHORUS I", J6_PA, "I"}, {"CHORUS II", J6_PA, "II"}, YEI_PAD_FREE,
      {"PORTA", J6_PA, "Port"}, YEI_PAD_FREE},
     j6_pad, j6_lit, j6_seq, j6_status, {"VIBRATO"},
+    .opt = J6_OPT,
     .tint = {{0x0095FF, 0x2756FF}, {0x0095FF, 0x0065FF, 0x2756FF}, {0x0095FF, 0x0074FF, 0x0D60FF, 0x2756FF}},   /* (0.7, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
     .psec = J6_PSEC,
     .ksec = {J6_KS_0, J6_KS_1, J6_KS_FX},

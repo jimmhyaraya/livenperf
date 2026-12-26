@@ -42,6 +42,7 @@ static void fresh(int law)
     T->p[P_LD_PIT] = T->p[P_LD_FLT] = 0;
     T->p[MINI_LAW] = (int16_t)law;
     T->p[MINI_TRK] = law ? 1 : 0;
+    T->p[MINI_TUNE] = 64;
     T->mw = 0;
 }
 static void run(uint32_t b0, uint32_t n)

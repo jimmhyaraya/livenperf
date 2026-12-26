@@ -475,7 +475,7 @@ static void ypad3(void)
         yload(YEI_GE * 64u);
         pn = jr_pn();
         for (k = 0; k < 2u; k++) {
-            ok &= pn->pad_lit(14) == (int)k && pn->pad_lit(30) == (int)k;
+            ok &= pn->pad_lit(14) && pn->pad_lit(30) && str_eq(pn->pad_label(14), k ? "Ch II" : "Ch I") && str_eq(pn->pad_label(30), pn->pad_label(14));
             for (n = 0; n < 11u; n++) {
                 pn->pad_press((int)(16u + n));
                 ok &= c8_tone_of(t->p, k) == (int32_t)n && pn->pad_lit((int)(16u + n)) == 1 && !pn->pad_lit(27);
@@ -493,7 +493,7 @@ static void ypad3(void)
         }
         pn->pad_press(14);
         yload(YEI_GE * 64u + 1u);
-        ok &= !pn->pad_lit(14);
+        ok &= str_eq(pn->pad_label(14), "Ch I");
         ycheck(ok, "J-C80: Ch II, the 22 tones, PANEL lit by a knob and back by its pad, a load: channel I");
         ok = 1;
         for (k = 0; k < 2u; k++) {                      /* the pages' knobs and the faders: the channel's own */
@@ -1657,6 +1657,18 @@ int main(int argc, char **argv)
         ycheck(ok && TSEL->p[P_VOICE] == V_POLY && YEI_PMONO.pad_lit(14), "J-MINI POLY: on, chords, its light");
         jr_pad(14);
         ycheck(TSEL->p[P_VOICE] == V_LEGATO && !YEI_PMONO.pad_lit(14), "J-MINI POLY: off, one note, dark");
+        /* (0.9.10, JJ) its switches between two names say both, the one chosen marked, never OFF, and stay lit */
+        {
+            static const struct { uint8_t p; const char *a, *b; } T2[3] = {{0, "Osc 3", "Flt EG"}, {1, "Noi", "LFO"}, {10, "Wht", "Pink"}};
+            for (ok = 1, k = 0; k < 6u; k++) {
+                const char *was = YEI_PMONO.pad_label(T2[k / 2u].p), *now;
+                jr_pad(T2[k / 2u].p);
+                now = YEI_PMONO.pad_label(T2[k / 2u].p);
+                ok &= was != now && (str_eq(now, T2[k / 2u].a) || str_eq(now, T2[k / 2u].b)) && YEI_PMONO.pad_lit(T2[k / 2u].p) != 0 &&
+                      !strstr(ui.msg, "OFF") && strchr(ui.msg, UI_LIT) && strchr(ui.msg, UI_DIM);
+            }
+            ycheck(ok, "J-MINI: OSC 3 / FILTER EG, NOISE / LFO, WHITE / PINK: the pad and the message name the side, never OFF");
+        }
     }
 
     /* YEI-P-08: WRITE asks before it replaces an occupied U slot */
@@ -2058,8 +2070,8 @@ int main(int argc, char **argv)
     }
     {   /* YEI-P-14: the global knobs (not the preset's) are marked: FX RTM HDS ETM REP, J-106 / J-FISA TUNE */
         static const yei_panel_t *const PN[5] = {&YEI_P106, &YEI_PMONO, &YEI_PFIVE, &YEI_PCOMBO, &YEI_P80};
-        /* (TUNE on J-106's DCO, J-MINI's CTRL and J-FISA's) */
-        static const uint32_t NG[5] = {5, 5, 4, 5, 4};
+        /* (TUNE on J-106's DCO and J-FISA's; J-MINI's is its own, saved with the sound) */
+        static const uint32_t NG[5] = {5, 4, 4, 5, 4};
         uint32_t y, pg, k, n;
         int ok = 1;
         for (y = 0; y < 5u; y++) {

@@ -7,7 +7,8 @@
  *   3. CONTOUR: 8.3 octaves at 63, its own ADS beside the volume's, F-DECAY after the key; TRACK 0, 1/3, 2/3, 1;
  *      the whistle plays its keys in tune; oscillator 3's interval and wave;
  *   4. the oscillators run free: no two notes alike, none much softer;
- *   5. every factory preset is marked, its values in range.
+ *   5. every factory preset is marked, its values in range;
+ *   6. the DECAY switch (on: DECAY's time, off: gone at once), TUNE.
  *   cc -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o build/host/yei_mini_test tests/yei_mini_test.c -lm */
 #define JR_HOST 1
 #define main hostsim_main
@@ -310,9 +311,43 @@ static void t_old(void)
         for (i = 0; i < P_COUNT; i++)
             bad += T->p[i] < (i < P_E0 ? TP[i].min : ENG_LADDER.edit[i - P_E0].min) ||
                    T->p[i] > (i < P_E0 ? TP[i].max : ENG_LADDER.edit[i - P_E0].max);
-        bad += T->p[MINI_LAW] != 3 || T->p[MINI_TRK] < 1 || T->p[MINI_TRK] > 4 || T->p[MINI_O3] < 1 || T->p[MINI_O3] > 16;
+        bad += T->p[MINI_LAW] != 4 || T->p[MINI_TRK] < 1 || T->p[MINI_TRK] > 4 || T->p[MINI_O3] < 1 || T->p[MINI_O3] > 16;
     }
     CHK(!bad, "%u factory presets: marked, every value in its range", (unsigned)NELEM(LADDER_PRESETS));
+}
+static double t60(void)                 /* ms from the key's end to 40 dB down */
+{
+    uint32_t b;
+    double r0;
+    trk_note_on(T, 45, 100);
+    run(0, 700);
+    r0 = rms(600 * CTL, 100 * CTL);
+    trk_note_off(T, 45);
+    run(700, NB - 700);
+    for (b = 700; b < NB && rms(b * CTL, CTL) > r0 / 100; b++)
+        ;
+    return (b - 700) * CTL / 44.1;
+}
+static void t_panel(void)
+{
+    double off, on, on2, f0, f1;
+    uint32_t k;
+    vage = 0, fresh(1), mini_up(T->p), T->p[P_VOICE] = V_LEGATO, T->p[P_DEC] = 70, T->p[P_REL] = 100, T->p[MINI_SW2] = 1 | 4;
+    off = t60();
+    vage = 0, fresh(1), mini_up(T->p), T->p[P_VOICE] = V_LEGATO, T->p[P_DEC] = 70, T->p[P_REL] = 0, T->p[MINI_SW2] = 1 | 4 | 8;
+    on = t60();
+    vage = 0, fresh(1), mini_up(T->p), T->p[P_VOICE] = V_LEGATO, T->p[P_DEC] = 70, T->p[P_REL] = 100, T->p[MINI_SW2] = 1 | 4 | 8;
+    on2 = t60();
+    CHK(off < 40 && on > 5 * off && on == on2, "6 DECAY off: %.0f ms to -40 dB; on: %.0f ms, whatever RELEASE says", off, on);
+    for (k = 0, f0 = f1 = 0; k < 2u; k++) {
+        vage = 0, fresh(1), mini_up(T->p), T->p[MINI_TUNE] = k ? 126 : 2;
+        trk_note_on(T, 69, 100);
+        run(0, 64);
+        *(k ? &f1 : &f0) = T->v[0].ph[0];
+        run(64, 1);
+        *(k ? &f1 : &f0) = 1200 * log2((uint32_t)(T->v[0].ph[0] - (uint32_t)(k ? f1 : f0)) / 32.0 / 4294967296.0 * 44100 / 440);
+    }
+    CHK(fabs(f0 + 248) < 2 && fabs(f1 - 248) < 2, "6 TUNE: %.1f .. %+.1f cents", f0, f1);
 }
 int main(void)
 {
@@ -323,6 +358,7 @@ int main(void)
     t_osc3();
     t_free();
     t_old();
+    t_panel();
     printf("yei mini: %s (%d FAIL)\n", fails ? "FAILED" : "all ok", fails);
     return fails != 0;
 }
