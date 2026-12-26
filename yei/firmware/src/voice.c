@@ -209,6 +209,10 @@ static int cz_mix_on(const track_t *t)                  /* TONE MIX sounds in tr
 static uint32_t trk_npoly(const track_t *t)
 {
     uint32_t n = trk_nvoice(t);
+#ifdef JU8_SVC
+    if (JU8_LAYER(t))                                   /* J-8's DUAL and SPLIT: four and four */
+        return NVOICE / 2u;
+#endif
     if (cz_mix_on(t))                                   /* J-CZ1's TONE MIX: a note is two voices */
         return NVOICE / 2u;
     if (YEI_POLY2())
@@ -216,7 +220,7 @@ static uint32_t trk_npoly(const track_t *t)
     return YEI_ONE6(t) && n > 6u ? 6u : n;
 }
 #elif CZ_FULL
-static uint32_t trk_npoly(const track_t *t) { return cz_mix_on(t) ? NVOICE / 2u : trk_nvoice(t); }
+static uint32_t trk_npoly(const track_t *t) { return cz_mix_on(t) || JU8_LAYER(t) ? NVOICE / 2u : trk_nvoice(t); }
 #else
 #define trk_npoly(t) trk_nvoice(t)
 #endif
@@ -360,7 +364,7 @@ static voice_t *voice_reuse(track_t *t, voice_t *v)
 #ifdef JU8_SVC                                          /* J-8: its PORTAMENTO switch */
 #undef T_GLIDE
 #define T_GLIDE(t) (((t)->engine == ENGI_POLYMOD && (t)->p[P_FM2_ATK] >= 2 && (t)->p[P_VOICE] != V_UNISON) || \
-                    ((t)->engine == ENGI_JU8 && !(ju8_sw((t)->p) & 8)) ? 0 : (t)->p[P_GLIDE])
+                    ((t)->engine == ENGI_JU8 && !ju8_porta(t)) ? 0 : (t)->p[P_GLIDE])
 #endif
 /* POLY allocation (within the engine's voice cap). DRUM: reuse its lane; other engines: the same note.
  * Else a free voice: ROTATE takes
@@ -703,7 +707,7 @@ static void mono_remove(track_t *t, uint32_t note)
  * down before the load (its key-up only drops it: it sounded already). Then: xp_len bit 7: the blocks left to its key-up;
  * without it: how much longer a key-up would still come too early by the blocks it waited (xp_vel) */
 static uint8_t xp_go[NTRK];
-static void trk_note_off(track_t *t, uint32_t note);
+static void ly_note_off(track_t *t, uint32_t note);
 static void xp_put(track_t *t, uint32_t note, uint32_t vel)
 {
     uint32_t i, k = (uint32_t)(t - trk) % NTRK, n = t->xp_n;
@@ -712,7 +716,7 @@ static void xp_put(track_t *t, uint32_t note, uint32_t vel)
         t->xp_n = 0;
         for (i = 0; i < n; i++)
             if (t->xp_len[i] & 0x80u)
-                trk_note_off(t, t->xp_note[i]);
+                ly_note_off(t, t->xp_note[i]);
     }
     for (i = 0; i < t->xp_n && t->xp_note[i] != note; i++)
         ;
@@ -732,7 +736,7 @@ static void xp_drop(track_t *t, uint32_t i)
     }
 }
 
-static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
+static void ly_note_on(track_t *t, uint32_t note, uint32_t vel)
 {
     uint32_t any = 0, i, mode = trk_vmode(t);
     if (t->p[P_MUTE])
@@ -810,7 +814,7 @@ static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
     }
 }
 
-static void trk_note_off(track_t *t, uint32_t note)
+static void ly_note_off(track_t *t, uint32_t note)
 {
     uint32_t i, mode = trk_vmode(t);
     for (i = 0; i < t->xp_n; i++)                       /* (xp_put: it waited, or still does) */
@@ -855,6 +859,44 @@ static void trk_note_off(track_t *t, uint32_t note)
 #endif
             t->v[i].stage = 3;
         }
+}
+
+/* a note of track t, wherever it comes from. J-8's pair: track 1's notes go to UPPER, LOWER or both, by KEY MODE; pair_at:
+ * the notes each layer has from here, so a key ends where it began when the split point moved meanwhile */
+#ifdef JU8_SVC
+static uint32_t pair_at[2][4];
+#define PAIR_BIT(k, note) (pair_at[k][(note) >> 5 & 3u] >> ((note) & 31u) & 1u)
+#define ju8_upper(note) ((int32_t)(note) >= trk[0].p[J8_SPLT])
+#endif
+static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
+{
+#ifdef JU8_SVC
+    if (ju8_pair && t == trk) {
+        uint32_t k, up = ju8_upper(note);
+        for (k = 0; k < 2u; k++)
+            if (ju8_pair == 1u || up == (k == 0u)) {
+                pair_at[k][note >> 5 & 3u] |= 1u << (note & 31u);
+                ly_note_on(&trk[k], note, vel);
+            }
+        return;
+    }
+#endif
+    ly_note_on(t, note, vel);
+}
+static void trk_note_off(track_t *t, uint32_t note)
+{
+#ifdef JU8_SVC
+    if (ju8_pair && t == trk) {
+        uint32_t k, any = PAIR_BIT(0, note) | PAIR_BIT(1, note);
+        for (k = 0; k < 2u; k++)
+            if (!any || PAIR_BIT(k, note)) {            /* (none: from before the pair) */
+                pair_at[k][note >> 5 & 3u] &= ~(1u << (note & 31u));
+                ly_note_off(&trk[k], note);
+            }
+        return;
+    }
+#endif
+    ly_note_off(t, note);
 }
 
 static void trk_all_off(track_t *t)
@@ -978,7 +1020,7 @@ static void engine_block(track_t *t)
             j = t->xp_len[i];
             xp_drop(t, i--);
             if (j)                                      /* a note let go while it waited, or soon after: its key-up */
-                trk_note_off(t, n);
+                ly_note_off(t, n);
         }
     if (t->eng_req != t->engine)
         trk_fade_out(t);
@@ -1017,7 +1059,7 @@ static void engine_block(track_t *t)
     t->xp_n = 0;
     for (i = j = 0; i < n; i++) {
         uint32_t note = t->xp_note[i], len = t->xp_len[i], vel = t->xp_vel[i];
-        trk_note_on(t, note, vel & 0x7Fu);
+        ly_note_on(t, note, vel & 0x7Fu);
         if (!(vel & 0x80u) && len) {
             t->xp_note[j] = (uint8_t)note;
             t->xp_vel[j] = len & 0x7Fu;
@@ -1640,9 +1682,15 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         c1v_t = t, c1v_n = n, c1v_placed = (uint8_t)placed;
         c1v_r[0][0] = c1v_r[0][1] = c1v_r[1][0] = c1v_r[1][1] = 0;
         if (nr && !c1fx_busy && C1_ON()) {              /* (busy: another part's job has the effects still) */
-            uint32_t fxj = c1fx_due;
+            uint32_t fxj = c1fx_due, pair = 0;
+#ifdef JU8_SVC
+            for (i = 0; i < NVOICE && ju8_pair && ti == 0u; i++)   /* (J-8's pair: the effects go with LOWER's voices, so */
+                pair |= trk[1].v[i].active;                        /* both layers are shared) */
+            if (pair)
+                fxj = 0;
+#endif
             if (nr >= 2u && (C1V_ENGINES >> (t->engine & 31u) & 1u) && !c1v_noise(t, nr))
-                k1 = fxj ? C1FX_SHARE(nr) : C1V_SHARE(nr);
+                k1 = fxj || pair ? C1FX_SHARE(nr) : C1V_SHARE(nr);
             k1 = k1 >= nr ? nr - 1u : k1;
             arg = (nr - k1) | nr << 8 | fxj << 16;
             c1v_step[0] = c1v_step[1] = 0;              /* (before the job: it writes d->next) */

@@ -48,6 +48,38 @@ static int32_t ju8_bend[NPART];   /* the bender, +-3072 (voice.c, before the par
 #include JE_SRC(je_j8.c)
 ENG_MEM_FITS("JU8", sizeof(ju8_part_t));
 
+/* KEY MODE (0.9.8): the original's two layers of four voices. UPPER is track 1, the sound chosen, LOWER track 2: a whole
+ * sound each (its knobs, pads, LFO, effects' sends). UPPER's sound keeps the pair, in the drum lanes' values, which no
+ * other synth's J-8 sound uses: the mode, LOWER's preset number (that preset, not a copy), the split point, BALANCE.
+ * Untouched (127, their default) they say WHOLE. The panel's side: yei_panels_j8pair.c */
+#define J8_KEYM P_LN0             /* 0 WHOLE, 1 DUAL, 2 SPLIT; + 4: PORTAMENTO's UPPER (a SPLIT's UPPER alone glides) */
+#define J8_LOWL P_LN1             /* LOWER's preset number, its low seven bits */
+#define J8_LOWH P_LN2             /* .. and the others */
+#define J8_SPLT P_LN3             /* UPPER's lowest note */
+#define J8_BAL P_LN4              /* 0 LOWER alone .. 64 both whole .. 127 UPPER alone */
+#define ju8_keym(p) ((p)[J8_KEYM] > 7 ? 0 : (p)[J8_KEYM])
+static volatile uint8_t ju8_pair;       /* the mode as it plays: 1 DUAL, 2 SPLIT (audio ISR, events_block) */
+static volatile uint8_t ju8_pair_rq;    /* the panel's: 8 | the mode to play from the next block on */
+static volatile uint8_t ju8_learn;      /* pad Spl is held: the next note is the split point (its pad's say, not played) */
+static volatile uint8_t ju8_learned;    /* .. 1 + that note, for the panel */
+#define JU8_LAYER(t) (ju8_pair && (t) <= &trk[1])       /* the track is one of the pair's */
+static int ju8_porta(const track_t *t)  /* the track glides. PORTAMENTO is the instrument's: UPPER's sound has it for both */
+{
+    const int16_t *p = JU8_LAYER(t) ? trk[0].p : t->p;
+    int up = ju8_keym(p) & 4;
+    return up ? ju8_pair == 2 && t == trk : ju8_sw(p) >> 3 & 1;
+}
+/* BALANCE on a level: the layer it leans away from comes down in a straight line, the other stays */
+static int32_t ju8_bal(const track_t *t, int32_t lvl)
+{
+    int32_t b;
+    if (!JU8_LAYER(t))
+        return lvl;
+    b = clamp(trk[0].p[J8_BAL], 0, 127) - 64;
+    b = t == trk ? b + 64 : 63 - b;
+    return b >= (t == trk ? 64 : 63) ? lvl : lvl * b / (t == trk ? 64 : 63);
+}
+
 /* the patches: Mini-Ju08's 64 (ju_presets.h, by Stephane Schmitz), converted to the Yei's parameters by
  * tools/gen_j8_presets.py. preset_t holds what Felucca loads (ui.c apply_preset_to: the engine's eight, ENV-2, the
  * sends); ju8_x_t the rest, set by ju8_preset_x at the end of the load (engines.c yei_preset_x) */

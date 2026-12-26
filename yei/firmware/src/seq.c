@@ -253,6 +253,30 @@ static void arp_forget(track_t *t)               /* (its notes ended otherwise: 
 
 /* CHORD's notes. Not inlined: they run once an arp step, and kept out of the audio ISR's loop over the tracks
  * (tests/target_budget.py) */
+/* the arpeggio's notes: J-8's SPLIT arpeggiates LOWER, whatever octave it reaches */
+#ifdef JU8_SVC
+#define PAIR_SPL(t) (ju8_pair == 2u && (t) == trk)
+#define PAIR_UP(t, note) (PAIR_SPL(t) && ju8_upper(note))   /* a key the arpeggio leaves alone */
+#define KB_SEL (ju8_pair ? 0u : song.sel)                   /* the keys' track: PANEL's layer is for the eyes and hands */
+#else
+#define PAIR_SPL(t) 0
+#define PAIR_UP(t, note) 0
+#define KB_SEL song.sel
+#endif
+static void arp_nt_on(track_t *t, uint32_t note, uint32_t vel)
+{
+    if (PAIR_SPL(t))
+        ly_note_on(&trk[1], note, vel);
+    else
+        trk_note_on(t, note, vel);
+}
+static void arp_nt_off(track_t *t, uint32_t note)
+{
+    if (PAIR_SPL(t))
+        ly_note_off(&trk[1], note);
+    else
+        trk_note_off(t, note);
+}
 static __attribute__((noinline)) void arp_chord_off(track_t *t, int rec)   /* the other notes end */
 {
     uint32_t i;
@@ -260,7 +284,7 @@ static __attribute__((noinline)) void arp_chord_off(track_t *t, int rec)   /* th
         if (t->arp_ch[i]) {
             if (rec)
                 rec_release(t, t->arp_ch[i]);
-            trk_note_off(t, t->arp_ch[i]);
+            arp_nt_off(t, t->arp_ch[i]);
             t->arp_ch[i] = 0;
         }
 }
@@ -280,7 +304,7 @@ static __attribute__((noinline)) void arp_chord(track_t *t, const uint32_t *list
             t->arp_ch[i - 1u] = (uint8_t)nt;
         if (rec_on(t))
             rec_note(t, nt, 100);
-        trk_note_on(t, nt, 100);
+        arp_nt_on(t, nt, 100);
     }
 }
 
@@ -288,7 +312,7 @@ static void arp_silence(track_t *t)              /* the sounding arp note(s) end
 {
     if (t->arp_ch[0] | t->arp_ch[1] | t->arp_ch[2])
         arp_chord_off(t, 0);
-    trk_note_off(t, t->arp_note);
+    arp_nt_off(t, t->arp_note);
     t->arp_note = 0;
 }
 
@@ -296,7 +320,7 @@ static void arp_off(track_t *t)                  /* the sounding arp note(s) end
 {
     if (t->arp_ch[0] | t->arp_ch[1] | t->arp_ch[2])
         arp_chord_off(t, rec_on(t));
-    trk_note_off(t, t->arp_note);
+    arp_nt_off(t, t->arp_note);
     if (rec_on(t))
         rec_release(t, t->arp_note);
     t->arp_note = 0;
@@ -435,7 +459,7 @@ static __attribute__((noinline)) void arp_fire(track_t *t, uint32_t period)
         t->arp_note = (uint8_t)list[j];
         if (rec_on(t))
             rec_note(t, t->arp_note, 100);           /* recording: what the arp plays */
-        trk_note_on(t, t->arp_note, 100);
+        arp_nt_on(t, t->arp_note, 100);
     }
 }
 
@@ -734,6 +758,12 @@ static void input_off(track_t *t, uint32_t note);
 #endif
 static void input_on(track_t *t, uint32_t note, uint32_t vel)
 {
+#ifdef JU8_SVC
+    if (ju8_learn && t == trk) {                    /* J-8: Spl held, a key or MIDI IN: the split point, not a note */
+        ju8_learned = (uint8_t)(note + 1u);
+        return;
+    }
+#endif
 #if YEI
     if (ped_has(trk_index(t), note)) {              /* the pedal has it: it ends, and starts again */
         uint8_t dn = ped_dn;
@@ -747,7 +777,7 @@ static void input_on(track_t *t, uint32_t note, uint32_t vel)
         cin_keep(t, note, vel);
     if (rec_on(t) && !t->p[P_AMODE])               /* (ARP on: arp_tick records its notes) */
         rec_note(t, note, vel);
-    if (t->p[P_AMODE])
+    if (t->p[P_AMODE] && !PAIR_UP(t, note))
         arp_add(t, note);
     else if (YEI_HOLD_SOLO && t->p[P_AHOLD])
         hold_on(t, note, vel);                      /* Yei 0.2: HOLD without the ARP */
@@ -773,7 +803,8 @@ static void input_off(track_t *t, uint32_t note)
                 cin_up[i] |= (uint8_t)(1u << k);
     }
     rec_release(t, note);
-    arp_remove(t, note);                            /* both: the note may have started in the */
+    if (!PAIR_UP(t, note) || hold_has(t, note))
+        arp_remove(t, note);                        /* both: the note may have started in the */
     if (YEI_HOLD_SOLO && t->p[P_AHOLD] && !t->p[P_AMODE] && hold_has(t, note))
         return;                                     /* (Yei 0.2: HOLD without the ARP keeps it sounding) */
     trk_note_off(t, note);                          /* other mode (ARP switched while held) */
@@ -910,7 +941,7 @@ static void ext_keys_block(void)
 {
     int32_t e;
     while ((e = smk_extkey_take()) >= 0) {
-        uint32_t k = (uint32_t)e >> 8, v = (uint32_t)e & 0x7Fu, sel = song.sel % NTRK, n, mc;
+        uint32_t k = (uint32_t)e >> 8, v = (uint32_t)e & 0x7Fu, sel = KB_SEL % NTRK, n, mc;
         if (k >= FM1_NKEY)
             continue;
         if (!v) {
@@ -963,7 +994,7 @@ static void keyboard_block(void)
         if (!((ch >> k) & 1u))
             continue;
         if ((cur >> k) & 1u) {                    /* the selected track; the key-up goes to the same one */
-            kb_trk[k] = song.sel;
+            kb_trk[k] = KB_SEL;
             if (kb_asleep) {                      /* (SCREEN OFF: the wake press is swallowed) */
                 kb_note[k] = KB_SILENT;
                 continue;
@@ -1402,7 +1433,7 @@ static int midi_in_block(uint32_t ch) { return midi_slot(ch) >= 0; }   /* ch is 
 static track_t *midi_track(uint32_t ch)
 {
     int32_t k = midi_slot(ch);
-    return k >= 0 ? &trk[k] : TSEL;
+    return k >= 0 ? &trk[k] : &trk[KB_SEL];
 }
 
 #include "midi_control.c"
@@ -1518,7 +1549,7 @@ static void smk_wheels_block(void)
 {
     static uint8_t prev = 0xFF, lm = 0xFF;
     static int32_t lb = 0x7FFFFFFF;
-    uint32_t sel = song.sel % NTRK, mc = trk_midi_ch(sel), m = smk_modw;
+    uint32_t sel = KB_SEL % NTRK, mc = trk_midi_ch(sel), m = smk_modw;
     int32_t b = smk_bend14;
     if (sel != prev) {
         if (prev < NTRK) {
@@ -1562,7 +1593,7 @@ static void ped_set(uint32_t dn)
     if (dn == ped_dn)
         return;
     ped_dn = (uint8_t)dn;
-    midi_out_event(0x0Bu | (0xB0u | trk_midi_ch(song.sel % NTRK)) << 8 | 64u << 16 | (dn ? 127u : 0u) << 24);
+    midi_out_event(0x0Bu | (0xB0u | trk_midi_ch(KB_SEL % NTRK)) << 8 | 64u << 16 | (dn ? 127u : 0u) << 24);
     if (dn)
         return;
     for (ti = 0; ti < NTRK; ti++)
@@ -1633,7 +1664,7 @@ static __attribute__((noinline)) void arp_keys(track_t *t, int on)   /* (on 2: i
         t->nheld = t->arp_phys = 0;                 /* (the chord again from the notes held now) */
     keys_down(t, key, vel);
     for (x = 0; x < 128u; x++) {
-        if (!key[x])
+        if (!key[x] || PAIR_UP(t, x))                /* (J-8's UPPER keys sound on by themselves) */
             continue;
         if (on) {
             if (on == 1)
@@ -1649,6 +1680,65 @@ static __attribute__((noinline)) void arp_keys(track_t *t, int on)   /* (on 2: i
         t->arp_idx = idx;
     }
 }
+
+#ifdef JU8_SVC
+/* J-8's KEY MODE changes here, between two blocks: what UPPER plays goes on, four voices of it, LOWER leaving is let go */
+static __attribute__((noinline)) void pair_block(void)
+{
+    uint32_t i, rq = ju8_pair_rq;
+    if (!rq)
+        return;
+    ju8_pair_rq = 0;
+    rq &= 3u;
+    if (rq == ju8_pair)
+        return;
+    if (trk[0].arp_note)
+        arp_off(&trk[0]);
+    if (!rq || !ju8_pair)
+        memset(pair_at, 0, sizeof pair_at);
+    if (!rq)
+        trk_all_off(&trk[1]);
+    else if (!ju8_pair)                             /* (UPPER keeps four of its eight) */
+        for (i = NVOICE / 2u; i < NVOICE; i++)
+            if (trk[0].v[i].active)
+                voice_kill(&trk[0].v[i]);
+    if (rq && !ju8_pair) {                          /* .. its notes held are UPPER's to end */
+        for (i = 0; i < NVOICE; i++)
+            if (trk[0].v[i].gate)
+                pair_at[0][trk[0].v[i].note >> 5 & 3u] |= 1u << (trk[0].v[i].note & 31u);
+        for (i = 0; i < trk[0].nmono; i++)
+            pair_at[0][trk[0].mono_stack[i] >> 5 & 3u] |= 1u << (trk[0].mono_stack[i] & 31u);
+    }
+    ju8_pair = (uint8_t)rq;
+    if (trk[0].p[P_AMODE] && trk[0].armp) {         /* the arpeggio's keys: UPPER's out of it, or in it again */
+        uint8_t key[128], vel[128];
+        keys_down(&trk[0], key, vel);
+        for (i = 0; i < 128u; i++)
+            if (key[i] && PAIR_UP(&trk[0], i)) {
+                if (hold_has(&trk[0], i))
+                    arp_remove(&trk[0], i), trk_note_on(&trk[0], i, vel[i]);
+            } else if (key[i] && !hold_has(&trk[0], i)) {
+                trk_note_off(&trk[0], i);
+                arp_add(&trk[0], i);
+            }
+    }
+}
+/* one layer's sound changed: the keys down sound on it, on that layer only (LOWER has no keys of its own) */
+static __attribute__((noinline)) void pair_again(uint32_t i)
+{
+    uint8_t key[128], vel[128];
+    uint32_t x;
+    memset(pair_at[i], 0, sizeof pair_at[i]);
+    keys_down(&trk[0], key, vel);
+    for (x = 0; x < 128u; x++) {
+        if (!key[x] || (trk[0].p[P_AMODE] && !PAIR_UP(&trk[0], x)) || (ju8_pair == 2u && ju8_upper(x) != (i == 0u)))
+            continue;
+        pair_at[i][x >> 5] |= 1u << (x & 31u);
+        ly_note_on(&trk[i], x, vel[x]);
+    }
+    trk_load_held(&trk[i]);
+}
+#endif
 
 static void events_block(uint32_t n)
 {
@@ -1687,6 +1777,9 @@ static void events_block(uint32_t n)
         if (midi_route != ROUTE_SEL)
             midi_route_block();
     }
+#ifdef JU8_SVC
+    pair_block();
+#endif
     pr = panic_req;
     panic_req = 0;
     lr = load_req;
@@ -1717,6 +1810,14 @@ static void events_block(uint32_t n)
         }
     }
 #endif
+#ifdef JU8_SVC
+    if (ju8_pair && ((pr | lr) & 1u) && trk[0].arp_note)
+        arp_off(&trk[0]);                             /* (LOWER's of it too) */
+    if (ju8_pair && (pr & 1u)) {                      /* (nobody holds LOWER's notes any more either) */
+        pr |= 2u;
+        memset(pair_at, 0, sizeof pair_at);
+    }
+#endif
     for (i = 0; i < NTRK; i++) {
         track_t *t = &trk[i];
         if ((pr | lr) >> i & 1u)
@@ -1730,6 +1831,11 @@ static void events_block(uint32_t n)
         } else if ((lr >> i) & 1u) {                  /* a preset load (Yei): the old sound's notes end; the keys and */
             trk_load_off(t);                          /* the ARP's chord stay (the arp's next step on the new sound, */
             arp_forget(t);                            /* in time), a key held without the ARP sounds on the new one */
+#ifdef JU8_SVC
+            if (JU8_LAYER(t))
+                pair_again(i);
+            else
+#endif
             if (!t->p[P_AMODE] && !t->armp) {
                 if (YEI_HOLD_SOLO && t->p[P_AHOLD] && t->aholdp)
                     hold_sound(t);                    /* Yei 0.2: HOLD's notes (the keys down among them) go on */
@@ -1802,6 +1908,12 @@ static void events_block(uint32_t n)
         } else
             midi_event(st, ch, d1, d2);
     }
+#ifdef JU8_SVC
+    if (ju8_pair) {                                   /* the wheels, the pressure and the expression: both layers' */
+        midi_bend_target[1] = midi_bend_target[0];
+        trk[1].mw = trk[0].mw, trk[1].at = trk[0].at, trk[1].ex_off = trk[0].ex_off;
+    }
+#endif
     if (clock_mode) {
         seq_n = 0;
         if (song.playing) {

@@ -43,11 +43,19 @@ static void yei_put(track_t *t, uint32_t id, int32_t v)
 static void yei_put_moment(track_t *t, uint32_t id, int32_t v) { t->p[id] = (int16_t)v; }
 static uint8_t ypn_which;
 static uint32_t jr_load_gen = 1;
+static uint32_t pair_mode_;       /* (yei_panels_j8pair.c, tests/yei_pair_test.c) */
+static void ui_message(const char *a) { (void)a; }
+static int jr_name_of(uint32_t i, char *b) { (void)i; b[0] = 0; return 1; }
 static uint32_t jr_cur(const track_t *t) { (void)t; return 0; }
 static char said[64];
 static void ui_say(const char *a, const char *b) { snprintf(said, sizeof said, "%s%s", a, b); }
 #include "../firmware/src/yei_panel.h"
 #include "../firmware/src/yei_panels_j8.c"
+static uint32_t pair_mode(void) { return pair_mode_; }
+static void pair_press(uint32_t m) { pair_mode_ = m; }
+static void pair_porta(uint32_t up) { if (!up) yei_put(TSEL, J8_SW, TSEL->p[J8_SW] ^ 8); }
+static void pair_show(uint32_t k) { (void)k; }
+static void pair_put(uint32_t id, int32_t v) { yei_put(TSEL, id, v); }
 
 #define J8_CPU_MAX 1.6            /* a J-8 voice: at most this many JUNO voices (JUNO's heaviest patch) */
 #define LIM_RAW (8 * 32768)       /* one voice into track_render: at most 8x full scale (yei_engines_test.c) */
@@ -398,6 +406,7 @@ static void check_panel(uint32_t e, uint32_t pi0, cres_t *res)
                 char v[24], w[24];
                 int a, z;
                 load(t, E, 0);
+                pair_mode_ = 1;
                 for (n = 0; n < 200u; n++)
                     pn->kturn(t, kn->param, -1);
                 a = pn->kshow(t, kn->param, v);
@@ -406,6 +415,7 @@ static void check_panel(uint32_t e, uint32_t pi0, cres_t *res)
                 z = pn->kshow(t, kn->param, w);
                 if (a != 0 || z != 100 || !strcmp(v, w))
                     FAIL("panel: page %u knob %u: from %d (%s) to %d (%s)", g, k + 1u, a, v, z, w);
+                pair_mode_ = 0;
                 in_range(t, kn->name);
             } else if (kn->param < 0xF0u || g != YEI_NPG - 1u) {
                 FAIL("panel: page %u knob %u: no parameter", g, k + 1u);
@@ -427,7 +437,7 @@ static void check_panel(uint32_t e, uint32_t pi0, cres_t *res)
             int one = p < 6 || (p >= 16 && p < 20), l0;
             int16_t was[P_COUNT];
             int32_t o[CTL];
-            if (!pd->name)
+            if (!pd->name || (p >= YJ8_PUP && p <= YJ8_PUPP))              /* (KEY MODE, PANEL: tests/yei_pair_test.c) */
                 continue;
             if (!pi && (strlen(pd->name) > 10u || tm(pd->name) || !pd->col))
                 FAIL("panel: pad %d: name / colour", p + 1);
