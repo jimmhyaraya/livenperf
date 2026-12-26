@@ -167,6 +167,7 @@ static const char *const LNP_GLO_TI[] = {"CLICK + SYNC", "LIVE PLAY" /* (2.7, UX
                                          "FADERS",                       /* (the SMK-37's; 2.0 a port's, lnp_pads.c) */
 #endif
                                          "DEVICE SETUP", "LIGHTS + AUDIO",   /* (1.0: SETUP 2, no menu) */
+                                         "USB RECORDING",                /* (2.7) */
 #if BOARD_SMK37
                                          "BUTTON MAP",
 #endif
