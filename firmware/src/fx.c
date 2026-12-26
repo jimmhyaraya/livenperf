@@ -1356,10 +1356,16 @@ static void fx_due(void)
     PF_ADD(PF_BUSES, pf_x);
     fxq.n = 0;
 }
+/* LIVEnPERF 2.7 (CPU): the buses go to the core whose units took less in the blocks before: fx_lean, core 0's time less
+ * core 1's, smoothed over 8 blocks. Core 1 full (three parts and the drums): they are this core's, BEFORE the wait, in
+ * the time it stood idle. The same sound on either */
+static uint32_t fx_t1;                                  /* core 1's units, ticks (written in its job, read after the wait) */
+static int32_t fx_lean;
 static void cpu1_units_job(uint32_t arg)                /* core 1's job: the units of arg & U_ALL, U_BUSES, n = arg >> 8 */
 {
     uint32_t t0 = cpu1_ticks();
     mix_units(arg & U_ALL, arg >> 8, &acc[1], part_buf[1]);
+    fx_t1 = cpu1_ticks() - t0;
     if (arg & U_BUSES)
         fx_due();
     cpu1_job_ticks += cpu1_ticks() - t0;
@@ -1666,7 +1672,7 @@ static void texture_mix(int32_t *l, int32_t *r, uint32_t n)
  * the compiler took it in (c8f43d56, measured by DevOps: no symbol, so not pinned) */
 static __attribute__((noinline)) void mix_block(int32_t *out, uint32_t n)
 {
-    uint32_t i, c1, b1 = 0;                             /* core 1's units; U_BUSES: it has the buses too */
+    uint32_t i, c1, b0 = 0, b1 = 0, u0t;                             /* core 1's units; U_BUSES: it has the buses too */
     int32_t m0, m1, u0, u1, *mix_l = acc[0].l, *mix_r = acc[0].r;
     uint8_t mute;                                       /* (LIVEnPERF 2.2) lnp_mute, read once */
     static int16_t mute_g = 4096;                       /* LIVEnPERF 2.5: the MUTE's gain at the block's end */
@@ -1685,22 +1691,28 @@ static __attribute__((noinline)) void mix_block(int32_t *out, uint32_t n)
     duck_block(n * (uint32_t)song.g[G_BPM]);
     c1 = cpu1_on() ? units_split() : 0;                 /* core 1's units this block */
     if (LNP_FXLATE && fxq.n && !(lnp_pf_sw & LNP_PF_SW_FX0) && cpu1_units && cpu1_on())   /* (cpu1_units 0: 2ND CORE OFF) */
-        b1 = U_BUSES;
+        b1 = fx_lean >= 0 ? U_BUSES : 0u, b0 = !b1;
     if (c1)
         for (i = 0; i < n; i++)
             acc[1].l[i] = acc[1].r[i] = acc[1].sc[i] = acc[1].sd[i] = acc[1].sr[i] = 0;
+    fx_t1 = 0;
     if ((c1 | b1) && !cpu1_run(cpu1_units_job, c1 | b1 | n << 8))
         c1 = b1 = 0;
     {
         PF_T(pf_u);
+        u0t = cpu1_ticks();
         mix_units(U_ALL & ~c1, n, &acc[0], part_buf[0]);    /* this core's units, meanwhile */
+        u0t = cpu1_ticks() - u0t;
         PF_ADD(PF_UNITS0, pf_u);
+        if (LNP_FXLATE && b0)                           /* (and the buses, when core 1 has more to do) */
+            fx_due();
     }
     if (c1 | b1) {
         uint32_t w0 = cpu1_ticks();
         int late = cpu1_wait();
         cpu1_wait_ticks += cpu1_ticks() - w0;
         PF_VAL(PF_WAIT, cpu1_ticks() - w0);
+        fx_lean += ((int32_t)(u0t - fx_t1) - fx_lean) / 8;
         if (late) {                                     /* core 1 did not finish in time: held from now on (cpu1.h);
                                                          * its units here, once (what it half did is this block's glitch) */
             for (i = 0; i < n; i++)
