@@ -13,6 +13,7 @@ hold     RAIN PLUCK, the drums, KILL MID held 3 s of every 4, the chord struck a
 rec      the USB audio's recording started twenty times, each measured alone, under eight notes, the drums and KILL MID
 rates    the hold not recorded, recorded at 48 kHz and at 44.1, in turns (only with --solo rates)
 switches a measuring build's switches in turns, with the same hold (only with --solo switches; --llaves)
+normal   four notes, five sounds, the drums, no PUNCH: not recorded, at 48 kHz and at 44.1 (only with --solo normal)
 A case fails with late halves in 2 or more of its 5 blocks. It SOUNDS and changes the live sound; it stores no song and no
 preset. MULTI is switched on for the jumps through object 40, put back at the end as medicion_26.py does, and compared."""
 import argparse
@@ -175,6 +176,33 @@ class Corte(Modos):
                 self.tasa = tasa
                 self.sostenido(minutos, bool(tasa), 1, "%d Hz" % tasa if tasa else "not recorded")
 
+    def normales(self, minutos, n):
+        """what is played: four notes every 700 ms with the drums and no PUNCH, a sound after another, not recorded and at each rate"""
+        t, m = self.t, self.m
+        sonidos = [(x, m.busca(*x)) for x in (("RAIN PLUCK", 14), ("REED KEYS", 14), ("HARD STAB", 14), ("E-PIANO", 27), ("OPEN SWEEP", 28))]
+        sonidos = [x for x in sonidos if x[1]]
+        m.play(True)
+        for v in range(n):
+            for tasa in (0, 48000, 44100):
+                self.tasa = tasa
+                if tasa:
+                    self.usb(True)
+                try:
+                    for (nombre, _), x in sonidos:
+                        m.q.carga(*x)
+                        t.wait(1000)
+                        t.stats(clear=True)
+                        for _ in range(max(1, round(minutos * 60 / .7 / len(sonidos)))):
+                            m.notas(OCHO[:4], 100)
+                            t.wait(500)
+                            m.notas(OCHO[:4], 0)
+                            t.wait(200)
+                        self.bloque("normal, %s" % ("%d Hz" % tasa if tasa else "not recorded"), "%d %s" % (v + 1, nombre))
+                finally:
+                    m.notas(OCHO[:4], 0)
+                    if tasa:
+                        self.usb(False)
+
     def llaves(self, casos, minutos, n):
         """a measuring build's switches (llaves.py), in turns: 48:32 = recorded at 48 kHz with 32, 0:0 = not recorded with 0"""
         def pone(v):
@@ -264,6 +292,8 @@ class Corte(Modos):
             self.bateria_sola()
             if "rates" in solo:
                 self.tasas(minutos / 10, bloques)
+            if "normal" in solo:
+                self.normales(minutos / 10, bloques)
             if "switches" in solo:
                 self.llaves(self.casos_llaves, self.minutos_llaves, bloques)
             if "sounds" in solo:
