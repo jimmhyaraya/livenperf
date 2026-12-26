@@ -12,6 +12,7 @@ measures, and empties the place again. It writes the USER sounds' flash, nothing
 Eight notes, four on each side of the split point (60), so both layers play in SPLIT."""
 import argparse
 import csv
+import os
 import sys
 import time
 
@@ -103,6 +104,8 @@ def main():
         r = u.ask(UP_ERASE, [lugar], wait=5.0, tries=1)
         print("USER place %d emptied: %s" % (lugar + 1, "yes" if r and not r[1] else r))
         f.close()
+        sys.stdout.flush()
+        os._exit(0)                                      # (rtmidi's close may hang on the Mac, and nothing is left to do)
 
 
 if __name__ == "__main__":
