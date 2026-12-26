@@ -475,7 +475,7 @@ static void ypad3(void)
         yload(YEI_GE * 64u);
         pn = jr_pn();
         for (k = 0; k < 2u; k++) {
-            ok &= pn->pad_lit(14) && pn->pad_lit(30) && str_eq(pn->pad_label(14), k ? "Ch II" : "Ch I") && str_eq(pn->pad_label(30), pn->pad_label(14));
+            ok &= pn->pad_lit(14) && pn->pad_lit(30) && str_eq(pn->pad_label(14), k ? "CH II" : "CH I") && str_eq(pn->pad_label(30), pn->pad_label(14));
             for (n = 0; n < 11u; n++) {
                 pn->pad_press((int)(16u + n));
                 ok &= c8_tone_of(t->p, k) == (int32_t)n && pn->pad_lit((int)(16u + n)) == 1 && !pn->pad_lit(27);
@@ -493,7 +493,7 @@ static void ypad3(void)
         }
         pn->pad_press(14);
         yload(YEI_GE * 64u + 1u);
-        ok &= str_eq(pn->pad_label(14), "Ch I");
+        ok &= str_eq(pn->pad_label(14), "CH I");
         ycheck(ok, "J-C80: Ch II, the 22 tones, PANEL lit by a knob and back by its pad, a load: channel I");
         ok = 1;
         for (k = 0; k < 2u; k++) {                      /* the pages' knobs and the faders: the channel's own */
@@ -927,9 +927,9 @@ int main(int argc, char **argv)
             jr_pad(15);
             fm1_ms += 400u;
             jr_pad(15);
-            ok &= song.g[G_BPM] == 120 && (!jr_dirty || jr_pn() == &YEI_PB3 || jr_pn() == &YEI_P80);     /* (0.7.3, JJ: no TAP: four presses, the tempo and the sound as they were) */
+            ok &= song.g[G_BPM] == 120 && (!jr_dirty || jr_pn() == &YEI_PB3 || jr_pn() == &YEI_P80 || jr_pn() == &YEI_POBX);     /* (0.7.3, JJ: no TAP: four presses, the tempo and the sound as they were) */
             (void)jr_pad_col(jr_pn(), 15u, &lit);
-            if (jr_pn() == &YEI_PB3 || jr_pn() == &YEI_P80) {   /* (J-B3's is LESLIE FAST: tests/yei_b3panel_test.c; J-C80's SUSTAIN II) */
+            if (jr_pn() == &YEI_PB3 || jr_pn() == &YEI_P80 || jr_pn() == &YEI_POBX) {   /* (LESLIE FAST, SUSTAIN II, BEND NARROW) */
                 ok &= song.g[G_BPM] == 120;
                 continue;
             }
@@ -1286,16 +1286,16 @@ int main(int argc, char **argv)
                 nf += !jr_pn()->pad[q].name;
                 ok = ok && (!jr_pn()->pad[q].name || jr_pn()->pad[q].col == jr_pn()->pad[0].col);
             }
-            ok = ok && (jr_pn()->pad[2].name || jr_pn() == &YEI_PCZ || jr_pn() == &YEI_PB3) && !jr_pn()->pad[15].name == (jr_pn() != &YEI_PB3 && jr_pn() != &YEI_P80) && jr_pn()->pad[0].name &&
+            ok = ok && (jr_pn()->pad[2].name || jr_pn() == &YEI_PCZ || jr_pn() == &YEI_PB3) && !jr_pn()->pad[15].name == (jr_pn() != &YEI_PB3 && jr_pn() != &YEI_P80 && jr_pn() != &YEI_POBX) && jr_pn()->pad[0].name &&
                  strcmp(jr_pn()->pad[0].name, "KNOBS") && nf == (YG11[g] == YEI_GA ? 2u : YG11[g] == YEI_GP ? 5u :
-                        jr_pn() == &YEI_PB3 ? 7u : jr_pn() == &YEI_POBX ? 2u : jr_pn() == &YEI_P80 ? 0u : jr_pn() == &YEI_PCZ || jr_pn() == &YEI_PJ8 ? 3u : 1u);   /* (0.7.9, JJ: no ROT pad, the wheel) */
+                        jr_pn() == &YEI_PB3 ? 7u : jr_pn() == &YEI_POBX || jr_pn() == &YEI_P80 ? 0u : jr_pn() == &YEI_PCZ || jr_pn() == &YEI_PJ8 ? 3u : 1u);   /* (0.7.9, JJ: no ROT pad, the wheel) */
         }
         if (!ok)
             for (g = 0; g < 11u; g++)
                 for (yload(YG11[g] * YEI_GSIZE), q = 0; q < 16u; q++)
                     if (!jr_pn()->pad[q].name || (q == 15u))
                         printf("yei:   %s pad %u %s\n", jr_pn()->logo, (unsigned)q + 1u, jr_pn()->pad[q].name ? jr_pn()->pad[q].name : "free");
-        ycheck(ok, "Yei 0.7: pad 16 free but for J-B3's and J-C80's, 1 and 3 the synth's, one colour; free pads: J-106's 14, J-PRO's 4, 5, 14, 15, J-B3's 3, 8 .. 13, J-CZ1's 3, 4, J-OBX's 15");
+        ycheck(ok, "Yei 0.7: pad 16 free but for J-B3's, J-C80's and J-OBX's, 1 and 3 the synth's, one colour; free pads: J-106's 14, J-PRO's 4, 5, 14, 15, J-B3's 3, 8 .. 13, J-CZ1's 3, 4");
         ysetup();
         TSEL->p[P_AMODE] = 0;
         yui_button(B_ARP, 100);
@@ -1636,7 +1636,7 @@ int main(int argc, char **argv)
         ycheck(TSEL->p[P_VOICE] == V_LEGATO && !YEI_PMONO.pad_lit(14), "J-MINI POLY: off, one note, dark");
         /* (0.9.10, JJ) its switches between two names say both, the one chosen marked, never OFF, and stay lit */
         {
-            static const struct { uint8_t p; const char *a, *b; } T2[3] = {{0, "Osc 3", "Flt EG"}, {1, "Noi", "LFO"}, {10, "Wht", "Pink"}};
+            static const struct { uint8_t p; const char *a, *b; } T2[3] = {{0, "OSC 3", "FILTER EG"}, {1, "NOISE", "LFO"}, {10, "WHITE", "PINK"}};
             for (ok = 1, k = 0; k < 6u; k++) {
                 const char *was = YEI_PMONO.pad_label(T2[k / 2u].p), *now;
                 jr_pad(T2[k / 2u].p);
@@ -2439,8 +2439,8 @@ int main(int argc, char **argv)
     memset(yei_velo, 0, sizeof yei_velo);
     memset(yei_vlo, 0, sizeof yei_vlo);
     memset(yei_vhi, 0, sizeof yei_vhi);
-    ycheck(menu_get(MI_VSYN) < VELO_NSYN && velo_get(0) == VELO_OFF && velo_get(1) == VELO_HARD,
-           "VELO: the defaults (J-106 OFF, the others HARD)");
+    ycheck(menu_get(MI_VSYN) < VELO_NSYN && velo_get(0) == VELO_OFF && velo_get(1) == VELO_OFF && velo_get(4) == VELO_HARD && velo_get(9) == VELO_HARD,
+           "VELO: the defaults (J-C80, J-DX7 HARD, the others OFF, as their originals)");
     menu_put(MI_VSYN, 1);
     menu_put(MI_VCRV, velo_crv_pos(VELO_SOFT));   /* (0.4: the row's order, softest to hardest) */
     menu_put(MI_VMIN, 19u);

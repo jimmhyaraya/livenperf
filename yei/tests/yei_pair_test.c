@@ -157,9 +157,9 @@ int main(void)
     whole(8), ppress(YJ8_SPL), run(3);               /* K-6 */
     trk[0].p[P_REV] = trk[0].p[P_DLY] = 0, run(100);
     pair_put(J8_BAL, 0), key(12, 1), yblocks(400), x = loud(0), key(12, 0), run(2500);
-    key(3, 1), yblocks(400), y = loud(1);
+    key(3, 1), yblocks(400), y = loud(1);          /* (J-OBX: its slow LFO is free, 5 dB by itself) */
     key(3, 0), run(2500), pair_put(J8_BAL, 64), key(3, 1), yblocks(400), z = loud(1), key(3, 0), run(2500);
-    bad = x > y / 1e6 || y < z * .5 || y > z * 2 || z <= 0;
+    bad = x > y / 1e6 || y < z * (X ? .25 : .5) || y > z * (X ? 4 : 2) || z <= 0;
     pair_put(J8_BAL, 127), key(3, 1), yblocks(400), bad += loud(1) > z / 1e6, key(3, 0), run(3);
     CK(!bad, "%s K-6 BALANCE (%u bad; %.3g %.3g %.3g)", X ? "J-OBX" : "J-8", bad, x, y, z);
     if (!X) {

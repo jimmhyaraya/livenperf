@@ -31,7 +31,7 @@ static const struct { uint8_t list; int8_t off, n; uint8_t p[12]; } GROUP[] = {
     {6, 0, 3, {13, 14, 15}},                                 /* J-B3's LESLIE */
     {4, 0, 6, {0, 1, 2, 3, 4, 5}}, {4, 0, 5, {8, 9, 10, 11, 12}}, {4, 0, 12, {16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27}},   /* J-C80 FEET, SUB OSC, TONE */
     {5, 0, 4, {4, 5, 6, 7}},                                /* J-CZ1 LINE SELECT */
-    {10, 0, 2, {2, 3}}, {10, 0, 2, {6, 7}}, {10, 1, 2, {9, 10}}, {10, 0, 3, {16, 17, 18}},   /* J-OBX SAW / PULSE, OSC 2, LFO */
+    {10, 0, 2, {2, 3}}, {10, 0, 2, {6, 7}}, {10, 1, 2, {9, 10}}, {10, 0, 3, {16, 17, 18}}, {10, 1, 2, {24, 25}},   /* J-OBX SAW / PULSE, OSC 2, LFO, SPLIT / DOUBLE */
 };
 static uint32_t top(uint32_t c) { uint32_t r = c >> 16 & 255u, g = c >> 8 & 255u, b = c & 255u; return r > g ? (r > b ? r : b) : g > b ? g : b; }
 static uint32_t lvl(uint32_t p)                              /* % of the synth's colour */
@@ -110,8 +110,8 @@ int main(void)
         }
         for (k = 0; k < np; k++)
             for (bank = 0; bank < nb; bank++) {
-#define LOAD() (jr_load_q(jr_list_at(l, k), 1), ypn_gl_land(), fm1_ms += 1000u, jr_pads = 1, jr_pp2 = (uint8_t)bank)
-                for (p = 0; p < 15u; p++) {
+#define LOAD() (pair_mode() ? pair_press(0) : (void)0, (jr_load_q(jr_list_at(l, k), 1), ypn_gl_land(), fm1_ms += 1000u, jr_pads = 1, jr_pp2 = (uint8_t)bank))
+                for (p = 0; p < 16u; p++) {
                     const yei_pad_t *d;
                     uint32_t v, w, n, id = bank * 16u + p, off = 0, grp = 0;
                     char nm[16];
@@ -121,6 +121,8 @@ int main(void)
                     snap(&s0), first[p] = s0;
                     v = lvl(p);
                     done[2]++;
+                    if (p == 15u && !d->name)
+                        continue;                       /* (the framework's: tests/yei_render.c) */
                     if (!d->name) {
                         pad_press_(p), snap(&s1);
                         if (v || !same(&s0, &s1) || ui.msg[0])
@@ -158,7 +160,7 @@ int main(void)
                     if (!ui.msg[0])
                         FAIL(3, "%s %u pad %u (%s): says nothing", pn->logo, k + 1u, id + 1u, d->name);
                     if (same(&s0, &s1) && !(grp && v == 100u) && !(!l && (p == 10u || !p) && v == 100u) && !strstr(ui.msg, "ONE STAYS") && strcmp(ui.msg, "WHOLE") &&
-                        !strstr(ui.msg, "HOLD A CHORD") && !strstr(ui.msg, "DEPTH IS 0") && strncmp(ui.msg, "USE ", 4))
+                        !strstr(ui.msg, "HOLD A CHORD") && strncmp(ui.msg, "SPLIT", 5) && !strstr(ui.msg, "DEPTH IS 0") && strncmp(ui.msg, "USE ", 4))
                         FAIL(3, "%s %u pad %u (%s): nothing changed, light %u to %u, '%s'", pn->logo, k + 1u, id + 1u, d->name, v, w, ui.msg);
                     done[4]++;
                     if (!same(&s0, &s1) && !grp && v == w && !strcmp(nm, name_(p)) && l != 7u)   /* (J-BEAT's RANGE has no names) */
@@ -195,7 +197,7 @@ int main(void)
                     }
                 }
                 LOAD(), snap(&s0);
-                for (p = 0; p < 15u; p++)                   /* L-8 */
+                for (p = 0; p < 16u; p++)                   /* L-8 */
                     for (q = 0; q < p; q++)
                         if (jr_pad_def(pn, p)->name && jr_pad_def(pn, q)->name && !same(&first[p], &s0)) {
                             done[8]++;
