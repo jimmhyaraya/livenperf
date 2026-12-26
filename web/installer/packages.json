@@ -1,42 +1,44 @@
 {
- "version": "0.9",
- "source": "release/v0.9 c06b6ad, CI run 48126628615 (normal packages, never -test)",
+ "version": "1.4.4",
+ "source": "release/v1.4.4 e7ce137, CI 49917005188 (normal packages, never -test)",
  "models": {
   "fm1": {
    "name": "FM-1",
-   "product": "FM-1_909",
+   "product": "FM-1_567144",
    "board": "fm1",
-   "file": "livenperf-fm1-0.9.fwsc",
-   "src": "felucca-0.9.fwsc",
-   "size": 610542,
-   "sha256": "9bce212cdf807222de2259fcf9e0a3e6fa4d28332d12d56941681f8d8c2c7774",
+   "file": "livenperf-fm1-1.4.4.fwsc",
+   "src": "felucca-1.4.4.fwsc",
+   "size": 610607,
+   "sha256": "7e9ba4db419cd9e37a455d7ee813e0715706c4cfb68b8b4a79e157717e46644a",
    "enabled": true,
-   "note": "usr3Note"
+   "note": "v141Note"
   },
   "pro": {
    "name": "SMK-37 Pro",
-   "product": "SMK-37 Pro_909",
+   "product": "SMK-37 Pro_567144",
    "board": "smk",
-   "file": "livenperf-smk37-pro-0.9.fwsc",
-   "src": "livenperf-smk37-0.9.fwsc",
-   "size": 651864,
-   "sha256": "9f3562d99db2a93b108ca3ba6267ff7cf1643c0596c1e2783f5e04ebca54d855",
+   "file": "livenperf-smk37-pro-1.4.4.fwsc",
+   "src": "livenperf-smk37-1.4.4.fwsc",
+   "size": 651972,
+   "sha256": "a1d935d488d67e8497971278275ee3044f66a090bb0ff5dc05076ccd785a44b8",
    "enabled": true,
-   "warn": "resume"
+   "warn": "resume",
+   "note": "v141Note"
   },
   "elite": {
    "name": "SMK-37 Elite",
-   "product": "SMK-37 Elite_909",
+   "product": "SMK-37 Elite_567144",
    "board": "smk",
-   "file": "livenperf-smk37-elite-0.9.fwsc",
-   "src": "livenperf-smk37-elite-0.9.fwsc",
-   "size": 651864,
-   "sha256": "81f71ae9bfe197c31943d14348bd340e1f0e53497e5024ff8f352511a628c66b",
+   "file": "livenperf-smk37-elite-1.4.4.fwsc",
+   "src": "livenperf-smk37-elite-1.4.4.fwsc",
+   "size": 651972,
+   "sha256": "00fbac860a1c176dc2bbcb45bf9933f70eb2ba584f9d3c3d8c6be1957f1717d6",
    "enabled": true,
-   "warn": "resume"
+   "warn": "resume",
+   "note": "v141Note"
   }
  },
- "beta": true,
+ "beta": false,
  "recovery": {
   "en": "../manual/#recovery",
   "es": "../manual/es/#recovery"
