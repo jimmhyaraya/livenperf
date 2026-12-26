@@ -79,7 +79,7 @@ int main(void)
     song.g[G_DRREV] = 0;                                 /* (no reverb tail between the checks) */
     slot_build(0, notes, lens, 4);
     check(usr_nz[0] == 4u && !usr_nz[1], "USR1 read by smp_user_scan: 4 zones; USR2 empty");
-    check(DRUM_SYN == DRUM_USR + 5u && DRUM_UKT == DRUM_SYN + 4u && !strcmp(DRUM_KIT_NAMES[DRUM_USR], "USR1") && !strcmp(DRUM_KIT_NAMES[DRUM_USR + 3u], "USR4") &&
+    check(DRUM_SYN == DRUM_USR + 5u && DRUM_KITS == DRUM_SYN + 4u && !strcmp(DRUM_KIT_NAMES[DRUM_USR], "USR1") && !strcmp(DRUM_KIT_NAMES[DRUM_USR + 3u], "USR4") &&
           !strcmp(DRUM_KIT_NAMES[DRUM_PAIR], "USR3+4") && DRUM_PAIR == DRUM_SYN - 1u && !strcmp(DRUM_KIT_NAMES[DRUM_SAMPLED], "808"),
           "KIT: USR1..USR4, USR3+4 after the synthesised kits (the old kit numbers kept)");
     check(SMP_USER_OFF(0u) == 0xA0000u && SMP_USER_OFF(2u) == 0xC8000u && SMP_USER_OFF(3u) == 0xE7000u &&
@@ -173,13 +173,13 @@ int main(void)
         for (i = 0; i < NDRUM; i++) syn += drums.v[i].active && drums.synth[i];
         check(syn == 1u, "808 (a synthesised kit) as before");
     }
-    TDRUM->p[P_E0] = 0;                                  /* ACOUSTIC: (1.1) no GM sample set, its synthesised kit */
+    TDRUM->p[P_E0] = 0;                                  /* ACOUSTIC: the GM sample set */
     quiet();
     drum_on(38, 110);
     {
         uint32_t i, gm = 0;
-        for (i = 0; i < NDRUM; i++) gm += drums.v[i].active && drums.synth[i];
-        check(gm == 1u && run_peak(40) > 2000, "ACOUSTIC (1.1: the GM sample set out) plays JAZZ, synthesised");
+        for (i = 0; i < NDRUM; i++) gm += drums.v[i].active && !drums.synth[i] && drums.v[i].s[4] < DZ_USR;
+        check(gm == 1u && run_peak(40) > 2000, "ACOUSTIC (the GM sample set) as before");
     }
     {   /* 2.4.1: the click (GLO > GLOBAL > CLICK = ON) is its own voice: heard with a user kit (it has no wood
          * block: in 2.4 it was silent), with the drum track muted, at the level of GLO > DRUMS > LVL */

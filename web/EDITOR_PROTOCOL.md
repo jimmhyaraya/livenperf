@@ -48,7 +48,7 @@ after an engine change.
 
 | cmd | Request args | Reply args |
 | --- | --- | --- |
-| 1 INFO | — | version string, NENGINES, P_COUNT, G_COUNT, NSTEP, P_E0, then NENGINES engine-name strings, then (v3) NTRK (4), then (v5) the protocol version (5); older firmware ends after the names / NTRK. LIVEnPERF appends (web/editor/PROTOCOL.txt, 1): lnp_proto, song_ver, set_ver, board, rel; rel (from 2.1) = LIVEnPERF's version, major × 10 + minor (21 for 2.1); from 2.2 a development build (no `--release`) says 100 + major × 10 + minor (122 while 2.2 is made): rel ≥ 100 is a development build. LIVEnPERF's backup object 96 (NAMES, 4 B) is always read `4E 01 00 00` from 2.1 (BANKS; a `BK_PUT` of `4E 00` or `4E 01` is rc 0 and changes nothing): a CRC check after restoring a 2.0.x backup must tolerate it (web/editor/PROTOCOL.txt, 2) |
+| 1 INFO | — | version string, NENGINES, P_COUNT, G_COUNT, NSTEP, P_E0, then NENGINES engine-name strings, then (v3) NTRK (4), then (v5) the protocol version (5); older firmware ends after the names / NTRK |
 | 2 GET | scope, id | scope, id, v14 |
 | 3 SET | scope, id, v14 | scope, id, v14 (the value after clamping). Setting global `G_ENGSEL` (id from DESC label "ENG") changes the engine with its defaults |
 | 4 DUMP | — | engine, preset, then P_COUNT × v14 (the selected track), then G_COUNT × v14 (globals) |
@@ -66,7 +66,7 @@ An absent status byte retains the original reply format.
 | 12 SMP_WRITE | slot, offset (3 × 7 bit, LSB first), pack7 data (≤ 256 bytes) | slot, offset, rc: 0 ok, 1 arguments, 2 erase, 3 write, 4 slot in use (send SMP_BEGIN first). Offset ≥ 512 and a multiple of 256; writes go in increasing order (a write at a 4 KiB boundary erases that sector) |
 | 13 SMP_END | slot, pack7 header (480 bytes) | slot, rc: 0 ok, 1 size, 2 header, 3 data CRC, 4 flash, 5 zones |
 | 14 SMP_ERASE | slot | slot, rc (erases the whole slot, ~1 s) |
-| 15 SMP_INFO | — | slots, slot KiB, then per slot: zone count (0 = empty), name string, data KiB; then (LIVEnPERF 1.1) per slot its room in KiB (0: the unit has no such slot) |
+| 15 SMP_INFO | — | slots, slot KiB, then per slot: zone count (0 = empty), name string, data KiB |
 | 16 UP_LIST | start, count (1..16) | start, count, total slots, then per slot: used (0/1), engine, name string ("" if unused) |
 | 17 UP_GET | slot | slot, used, engine, name, P_COUNT × v14, 16 × (note, flags) |
 | 18 UP_PUT | slot, engine, name, P_COUNT × v14, 16 × (note, flags) | slot, rc (0 ok, 1 args, 2 flash, 3 stop the song first). Writes flash: allow 1 s |
@@ -83,7 +83,7 @@ An absent status byte retains the original reply format.
 | --- | --- | --- |
 | 27 TRACK | — (query), or track (select it) | selected track, NTRK, then per track: engine byte, preset, level v14, mute (0/1), armed (0/1, live recording) |
 | 28 TRACK_MIX | track (get), or track, level v14 (0..127), mute (set) | track, level v14, mute. The drum track's level is global `G_DRLVL` (GLO > DRUMS LEVEL); mute is the track's `P_MUTE` |
-| 29 TRACK_DUMP | track | track, engine byte, preset, P_COUNT × v14 (that track's parameters; no globals); LIVEnPERF 2.6: then the engine's own values, ids 72..95 (24 × v14); GET, SET, DESC, CHANGED and TRACK_PARAM take those ids too (scope 0), DUMP ends with them |
+| 29 TRACK_DUMP | track | track, engine byte, preset, P_COUNT × v14 (that track's parameters; no globals) |
 | 30 TRACK_STEP | track, index (get), or track, index, n, note0..3, time, flags, vel [, lvl, hi, rat] (set) | track, index, n, note0..3, time, flags, vel, then (v5) lvl, hi, rat |
 
 | cmd (v4) | Request args | Reply args |
@@ -142,12 +142,9 @@ All little endian.
 | 3 | TIME | 8 | ENUM | 13 | STEPS |
 | 4 | LFOHZ | 9 | BPM | 14 | SWING |
 | | | | | 15 | FILT |
-| | | | | 16 | PW (2.6) |
 
 v5 formats: **SWING** 0..100 shown as the MPC swing, 50 % (straight) + value / 4 (so 75 % at 100);
 **FILT** −64..63: 0 OFF, below 0 a low-pass closing (LP 1..100 %), above 0 a high-pass (HP 1..100 %).
-**PW** (2.6): a pulse's width in %, 50 (square) at 0; `unit` is one byte, not text: the width at max (it may be below
-50). Shown: 50 + value × (unit − 50) / max, kept within 4..96.
 **PCT** is the share of the range: value × 100 / max (rounded).
 
 The editor should show the value with the unit; formatting it exactly like the device does
@@ -489,7 +486,3 @@ before 2.7 does not answer `LIVE`: the page keeps its mixer and keys (TRACK_MIX,
   Felucca's own storage; never the app or the update area. Since SLOOP 2.4 every one of them, and
   `BK_PUT` of a preset bank, answers rc 3 while the song plays (as the panel refuses to save then): a
   flash erase silences the audio for about 50 ms.
-- **LIVEnPERF's screen names** (LIVEnPERF 2.2). STATE (cmd 99) sub 3 answers the name of the screen the unit shows
-  (web/editor/PROTOCOL.txt, 10). In 2.2 these were renamed: `PRESETS` is `ALL PRESETS` (every preset of the unit),
-  `PLACES` is `BANK PRESETS` (the bank's 16 places, now on level 1), `BANK LIST` is `BANK ORDER`, `SHOW BANK LIST` is
-  `SHOW BANK ORDER`. Match the names as text and keep the 2.1 ones for older units.
