@@ -10,7 +10,7 @@ jumps    three parts of OPEN SWEEP held with the drums, the first one's chord le
 sounds   the drums and eight notes held, the sound changed under them (RAIN PLUCK, E-PIANO), 20 times a block
 hold     RAIN PLUCK, the drums, KILL MID held 3 s of every 4, the chord struck again every 12 s: --minutos, half of them with
          the USB audio being recorded (thrown away). Meanwhile STATS is asked for again and again: how long the answer takes
-rec      the USB audio's recording started and stopped four times a block, under eight notes, the drums and KILL MID
+rec      the USB audio's recording started twenty times, each measured alone, under eight notes, the drums and KILL MID
 A case fails with late halves in 2 or more of its 5 blocks. It SOUNDS and changes the live sound; it stores no song and no
 preset. MULTI is switched on for the jumps through object 40, put back at the end as medicion_26.py does, and compared."""
 import argparse
@@ -151,19 +151,22 @@ class Corte(Modos):
         m.q.cc(CC_EFECTO, (PUNCH["KILL MID"] * 128 + NFX - 1) // NFX)
         m.play(True)
         try:
-            for b in range(n):
-                t.stats(clear=True)
+            for b in range(4 * n):                  # (each start by itself: the voices it takes and its late halves)
                 m.notas(OCHO, 110)
-                t.wait(500)
+                t.wait(300)
                 m.q.cc(CC_PUNCH, 127)
-                for _ in range(4):
-                    self.usb(True)
-                    t.wait(1000)
-                    self.usb(False)
+                t.stats(clear=True)
+                t.wait(500)
+                antes = t.stats(clear=True) or {"audio_max_us": 0, "shed": 0}
+                self.usb(True)
+                self.bloque("rec starts", b + 1)
+                print("   before: peak %.1f shed %d" % (100 * antes["audio_max_us"] / BLOQUE_US, antes["shed"]), flush=True)
+                self.usb(False)
                 m.q.cc(CC_PUNCH, 0)
                 m.notas(OCHO, 0)
-                self.bloque("rec on / off", b + 1)
-                t.wait(1000)
+                t.wait(500)
+            x = [f["shed"] for f in self.res if f["caso"] == "rec starts"]
+            print("rec starts: %.1f voices taken a start, %d the most" % (sum(x) / len(x), max(x)))
         finally:
             m.q.cc(CC_PUNCH, 0)
             m.notas(OCHO, 0)
