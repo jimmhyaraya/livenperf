@@ -1,0 +1,663 @@
+# zh: 简体中文 (Simplified Chinese)
+SAVE AGAIN: STORE %s	再按 {SAVE}: 保存 %s	
+SAVE AGAIN: NEW %s	再按 {SAVE}: 新建 %s	
+SAVE AGAIN: LOAD %s	再按 {SAVE}: 载入 %s	
+SAVE AGAIN: ERASE %s	再按 {SAVE}: 擦除 %s	
+SAVE AGAIN: DELETE %s	再按 {SAVE}: 删除 %s	
+SAVE AGAIN: CLEAR %s	再按 {SAVE}: 清除 %s	
+SAVE AGAIN: REMOVE %s	再按 {SAVE}: 移除 %s	
+SAVE AGAIN: REPLACE %s	再按 {SAVE}: 替换 %s	
+SAVE AGAIN: PLACE %d	再按 {SAVE}: 位置 %d	
+SAVE AGAIN: STORE PLACE %d	再按 {SAVE}: 保存到位置 %d	
+SAVE AGAIN: CLEAR PLACE %d	再按 {SAVE}: 清除位置 %d	
+SAVE AGAIN: INIT PRESET %d	再按 {SAVE}: 初始化预设 %d	
+SAVE AGAIN: FACTORY MAP	再按 {SAVE}: 恢复出厂映射	
+SAVE AGAIN: CALIB	再按 {SAVE}: 校准	
+SAVE AGAIN: CLEAR PAT	再按 {SAVE}: 清除 PAT	
+SAVE AGAIN: ERASE PART %d	再按 {SAVE}: 擦除段落 %d	
+AGAIN: NEW %s PRESET %d	再按一次: 新建 %s 预设 %d	
+AGAIN: STORE PLACE %d	再按一次: 保存到位置 %d	
+AGAIN: CLEAR PLACE %d	再按一次: 清除位置 %d	
+AGAIN: INIT PRESET %d	再按一次: 初始化预设 %d	
+AGAIN: STORE USER %d	再按一次: 保存到用户 %d	
+AGAIN: CLEAR USER %d	再按一次: 清除用户 %d	
+AGAIN: CLEAR PAT PRESET %d	再按一次: 清除预设 %d 的 PAT	
+BANK SAVED	音色组已保存	
+GRV USER %d + BANK SAVED	用户律动 %d + 音色组已保存	
+AUTO SAVED: GRV USER %d	已自动保存: 用户律动 %d	
+AUTO SAVED	已自动保存	
+NOT SAVED: AGAIN TO GO	未保存: 再按一次离开	
+SAVED: PRESET UNSTORED	音色组已保存: 预设未保存	
+SHOW: PRESET NOT STORED	SHOW: 预设未保存	
+LOST: PRESET UNSTORED	已丢失: 预设未保存	
+NOT SAVED: SHARED USER	未保存: 用户预设被共用	?
+SAVED %s	已保存 %s	
+SAVED AS %s	已另存为 %s	
+STORED IN %s	已保存到 %s	
+STORED IN USER %d	已保存到用户 %d	
+PRESET SAVED AS %s	预设已另存为 %s	
+%s SAVED	%s 已保存	
+%s STORED, NOT PLACED	%s 已保存, 未放入位置	
+REPLACED %s	已替换 %s	
+LOADED %s	已载入 %s	
+ERASED %s	已擦除 %s	
+%s DELETED	%s 已删除	
+STORE FAILED	保存失败	
+STORE FAILED: %s	保存失败: %s	
+SAVE FAILED	保存失败	
+SAVE ERROR	保存出错	
+ERASE FAILED	擦除失败	
+DELETE FAILED	删除失败	
+CLEAR FAILED	清除失败	
+PRESET STORED	预设已保存	
+PRESET NOT STORED	预设未保存	
+STORED AS ITS PRESET	已存为所属预设	?
+PRESET AS SAVED	预设已恢复到保存状态	
+PRESET INIT	预设已初始化	
+NOT STORED	未保存	
+NOT SAVED YET	尚未保存	
+NOTHING TO SAVE	没有可保存的内容	
+NAME SAVED	名称已保存	
+NAME NOT SAVED	名称未保存	
+NAME IS EMPTY	名称为空	
+NAME: SAVED AT STOP	名称: 停止后保存	
+NEW BANK: NAME IT	新音色组: 请命名	
+ENTER LOADS IT, THEN NAME	按 {ENTER} 载入后再命名	
+ADDED TO THE LIST	已加入列表	
+REMOVED FROM THE LIST	已从列表移除	
+LIST FULL	列表已满	
+THE LIST IS EMPTY	列表为空	
+BANK LOADED	音色组已载入	
+BANK ERASED	音色组已擦除	
+NO BANK HERE	此处没有音色组	
+NO BANK LOADED	未载入音色组	
+NO BANK: BANKS > SAVE	没有音色组: 音色组 > 保存	
+NO SUCH BANK	没有该音色组	
+NO SUCH PRESET	没有该预设	
+NO SUCH PART	没有该段落	
+NO OTHER PRESET	没有其他预设	
+NO OTHER DRUM SOUND	没有其他鼓音色	
+NO FREE SLOT	没有空闲槽位	
+NO FREE USER PRESET	没有空闲的用户预设	
+FREE ONE IN ALL PRESETS	请在全部预设中腾出一个	
+NO FREE USER GROOVE	没有空闲的用户律动	
+USER FULL	用户区已满	
+EMPTY SLOT	空槽位	
+EMPTY PLACE	空位置	
+THE SAME SLOT	同一个槽位	
+PLACE CLEARED	位置已清除	
+IN USE: PLAYING NOW	使用中: 正在播放	
+NOT PUT IN BANK	未放入音色组	
+NOT SENT	未发送	
+NO NEW PRESET	没有新预设	
+NO PLACE	没有位置	
+NO DRUMS IN 8-16	位置 8-16 不能放鼓	?
+NO ENGINE	没有引擎	
+NO PRESETS YET	还没有预设	
+NO BANKS	没有音色组	
+NEW PRESET %s	新预设 %s	
+STOP FIRST	请先停止播放	
+STOP TO SAVE	停止后才能保存	
+STOP TO STORE	停止后才能保存	
+STOP TO CLEAR	停止后才能清除	
+STOPPED	已停止	
+RESUMED	已继续	
+CANCELLED	已取消	
+NOTHING TO UNDO	没有可撤销的操作	
+NOTHING TO REDO	没有可重做的操作	
+NOTHING RINGING	没有正在发声的音	
+FIRST BANK	第一个音色组	
+LAST BANK	最后一个音色组	
+FIRST PRESET	第一个预设	
+LAST PRESET	最后一个预设	
+FIRST PART	第一个段落	
+LAST PART	最后一个段落	
+BANK %s	音色组 %s | 组 %s | %s	?
+CUED: %s	待播: %s	
+NEXT: %s	下一个: %s	
+END: NOT PLAYING	结束: 未在播放	
+END CANCELLED	已取消结束	
+END ON THE NEXT ONE	在下一个第一拍结束	
+WAIT 1	等待第一拍	
+CLOCK OFF	时钟已关闭	
+EXT CLOCK	外部时钟	
+SHOW LOCK	SHOW 已锁定	
+LET GO: SHOW	松开: SHOW	
+LET GO: REHEARSAL	松开: 排练	
+HOLD RETURN 3 S: SHOW	按住 {RETURN} 3 秒: SHOW	
+HOLD DATA PUSH: SAVE	按住 {DATA PUSH}: 保存	
+NOT IN SHOW	SHOW 中不可用	
+GLO SAVES ITSELF	{GLO} 自动保存	
+DRUMS MUTED	鼓已静音	
+DRUMS ON	鼓已开启	
+ALL MUTED	全部静音	
+SOUND ON	声音已恢复	
+MUTED	已静音	
+LATCH ON	LATCH 开	
+LATCH OFF	LATCH 关	
+PADS: STAGE	打击垫: STAGE	
+PADS: PLAY	打击垫: 演奏	
+PADS: PRESETS	打击垫: 预设	
+PADS: BANKS	打击垫: 音色组	
+PADS: ENGINE	打击垫: 引擎	
+PAD 16 AGAIN: RESET	再按打击垫 16: 重置	
+FILTER OPEN	滤波器全开	
+FADER %s: UP TO %s	推子 %s: 推高到 %s	
+FADER %s: DOWN TO %s	推子 %s: 拉低到 %s	
+LEFT DARK, RIGHT THIN	向左变暗, 向右变薄	
+CUTS THE SOUND IN TIME	按节拍切断声音	
+SHARED BY ALL PRESETS	所有预设共用	
+NOT ON DRUMS	鼓不可用	
+DRUMS: NO PRESET	鼓: 没有预设	
+DRUM SOUND: DATA TO DR	鼓音色: {DATA} 转到 DR	
+DATA: T1, T2 OR T3	{DATA}: T1, T2 或 T3	
+THE DRUMS: KIT PAGE	鼓: 见鼓组页面	
+THE DRUMS: LAST	鼓: 已是最后一项	?
+SAMPLES NOT INSTALLED	采样未安装	
+%s NOT INSTALLED	%s 未安装	
+EMPTY GROOVE	空律动	
+EMPTY GRID NOT SAVED	空的 GRID 未保存	
+NO GROOVE	没有律动	
+NO DRUM HITS	没有鼓点	
+GROOVES FULL: CLEAR ONE	律动已满: 请清除一个	
+GROOVE NOT SAVED	律动未保存	
+GROOVE CLEARED	律动已清除	
+TUNINGS FULL: RESET ONE	鼓组调音已满: 请重置一个	
+ALL DRUMS RESET	已重置所有鼓	
+REC ON: PRESS PLAY	录音就绪: 按 {PLAY}	
+REC: PLAY THE KIT	{REC}: 请演奏鼓组	
+REC OFF	录音关闭	
+RECORDING	正在录音	
+LEN %d PAGES	长度 %d 页	
+LEN %d PAGE	长度 %d 页	
+NO HIT	没有鼓点	
+HIT DELETED	鼓点已删除	
+PAT EMPTY	PAT 为空	
+PAT CLEARED	PAT 已清除	
+PAT FULL: UNDO / CLEAR	PAT 已满: 撤销 / 清除	
+PATTERN NOT SAVED	音型未保存	
+PATTERNS FULL: NOT KEPT	音型已满: 未保留	
+PATTERN %s	音型 %s	
+SHARED: NEW %s	共用中: 新建 %s	
+ENTRY: ARP ON THE 1	起奏: ARP 从第一拍开始	?
+ENTRY: NOW	起奏: 立即	?
+CHOOSE A PRESET	请选择预设	
+TIMED OUT: PICK AGAIN	已超时: 请重新选择	
+LEARN OFF	学习已关闭	
+LEARNED	已学习	
+MOVE OR PRESS IT	请转动或按下控件	
+PRESS A PEDAL	请踩下踏板	
+USED BY %s	已被 %s 使用	
+USED BY PEDAL %d	已被踏板 %d 使用	
+RESERVED: NOT ALLOWED	已保留: 不可使用	
+FACTORY MAP	出厂映射	
+PEDAL CH OFF	踏板通道关闭	
+REMOTE OFF	遥控关闭	
+CTRL CH OFF: %s	控制通道关闭: %s	
+PEDAL CH: %s	踏板通道: %s	
+CTRL CHANNEL: %s	控制通道: %s	
+SET IT IN %s	请在 %s 中设置	
+MIDI BURST IGNORED	MIDI 数据过密: 已忽略	?
+UNKNOWN FLASH: NO SAVES	无法识别闪存: 不能保存	
+ERASING: KEEP POWER ON	正在擦除: 请勿断电	
+HOLD SAVE 3S: ERASE ALL	按住 {SAVE} 3 秒: 全部擦除	
+SMK CONTROLLER	SMK 控制器	
+SMK CONTROLLER GONE	SMK 控制器已断开	
+RETURN: OUT  DATA: SAVE	{RETURN}: 退出  {DATA}: 保存	
+SAVE: BANK PRESETS	{SAVE}: 音色组预设	
+PARTS SHOWN	段落已显示	
+PARTS HIDDEN	段落已隐藏	
+%s IS FOR T1, T2 AND T3	%s 仅用于 T1, T2 和 T3	
+FAV ADDED	已加入收藏	
+FAV REMOVED	已取消收藏	
+FAV: ALREADY	已在收藏中	
+FAVS FULL (16)	收藏已满 (16)	
++ NEW PRESET	+ 新建预设	
++ NEW PRESET, EDITED	+ 新建预设, 已编辑	
+NO FAVOURITES YET	还没有收藏	
+NO PRESETS OF THESE	没有这类预设	
+NO PRESETS IN THIS BANK: ENTER, PRESETS	此音色组没有预设: 按 {ENTER}, 预设	
+NO PATTERNS YET	还没有音型	
+%d OF %d	%d / %d	
+%d OF %d PATTERNS	%d / %d 个音型	
+%d-%d OF %d: MORE UP, DOWN	%d-%d / %d: 上下还有	
+%d-%d OF %d: MORE UP	%d-%d / %d: 上面还有	
+%d-%d OF %d: MORE DOWN	%d-%d / %d: 下面还有	
+1 BANK IN THE LIST	列表中有 1 个音色组	
+%d BANKS IN THE LIST	列表中有 %d 个音色组	
+THE ORDER OF BANKS FOR A SHOW	演出时的音色组顺序	
+THE BANK ORDER IS EMPTY	音色组顺序为空	
+RETURN: BANK ORDER	{RETURN}: 音色组顺序	
+ENTER: BANK PRESETS	{ENTER}: 音色组预设	
+ENTER: PUT IT HERE	{ENTER}: 放在这里	
+ENTER: SEND TO	{ENTER}: 发送到	
+ENTER: REPLACE WHAT IT HOLDS	{ENTER}: 替换其中内容	
+ALREADY HERE	已在此处	
+BANK ORDER	音色组顺序	
+BANK PRESETS	音色组预设	
+ALL PRESETS	全部预设	
+ADD BANK	添加音色组	
+NEW BANK	新建音色组	
+IN LIST	在列表中	
+IN BANK %d	在音色组 %d 中	
+LOADED	已载入	
+FACTORY	出厂	
+EMPTY	空	
+FREE	空闲	
+%s  EDITED	%s  已编辑	
+EDITED	已编辑	
+BANK %d/%d	音色组 %d/%d | 组 %d/%d	
+PRESET %d	预设 %d	
+PART %d	段落 %d	
+> END	> 结束	
++ LAYER %s	+ 叠加 %s	
++ LAYER	+ 叠加	
+▶ RINGING	▶ 发声中	
+DRUMS OFF	鼓关闭	
+DRUMS  DR	鼓	
+KEYS: NO GROOVE PLAYS	键盘: 不播放律动	
+EMPTY: SEQ OPENS GRID,	空: {SEQ} 打开 GRID,	
+EDIT IT, HOLD DATA PUSH	编辑后按住 {DATA PUSH}	
+KNOB 1: PICK A GROOVE	{KNOB 1}: 选择律动	
+GROOVE'S KNOB 1: PICK ONE	律动页 {KNOB 1}: 选择一个	
+TUNE, DECAY: THIS KIT	调音, 衰减: 仅此鼓组	
+KIT %d  %s	鼓组 %d  %s	
+%d PRESETS	%d 个预设	
+%d PAGES	%d 页	
+1 PRESET	1 个预设	
+PUT %s IN BANK	将 %s 放入音色组	
+PICK A PRESET FOR	选择预设, 用于	
+NEW PRESET IN %s	在 %s 中新建预设	
+NEW PRESET IN %s: PICK AN ENGINE	在 %s 中新建预设: 选择引擎	
+SEND %s TO	将 %s 发送到	
+ENTER AGAIN: REPLACE %s IN %s %d	再按 {ENTER}: 替换 %s (%s %d) | {ENTER}: 替换 %s (%s %d) | 替换 %s (%s %d)	?
+ENTER AGAIN: REPLACE %s IN %s	再按 {ENTER}: 替换 %s (%s) | {ENTER}: 替换 %s (%s) | 替换 %s (%s)	?
+PRESET NAME	预设名称	
+NAME OF	命名	
+%d/64 EVENTS   %d/128 STEPS   %s BARS	%d/64 事件   %d/128 步   %s 小节	
+%d EV	%d 事件	
+%d ST	%d 步	
+USED %d	使用 %d 次	
+PATTERN EDITOR	音型编辑器	
+PATTERN BANK	音型库	
+OCT- REST  OCT+ TIE	{OCT-} 休止  {OCT+} 延音	
+CHOOSE %s: KEYS PLAY BOTH	选择 %s: 琴键同时弹奏两者	
+KNOB 2: ADD A PRESET	{KNOB 2}: 添加一个预设	
+TO PLAY WITH IT	与它一起演奏	
+REC ON (KNOB 1), PLAY NOTES	打开录音 ({KNOB 1}), 弹奏音符	
+SAVED WITH THE BANK	随音色组一起保存	
+LOAD OR SAVE A BANK	载入或保存音色组	
+FOR ITS PRESETS	才能使用其预设	
+GOING TO SHOW	即将进入 SHOW	
+NOT SAVED	未保存	
+%s HAS CHANGES	%s 有改动	
+THE BANK HAS CHANGES	音色组有改动	
+SHOW NEVER SAVES. CHOOSE FIRST:	SHOW 不会保存任何内容. 请先选择:	
+THEN SHOW	然后进入 SHOW	
+STAY HERE	留在这里	
+RESTARTING...	正在重启...	
+ERASED	已擦除	
+(IF IT STAYS HERE: LOAD LIVENPERF AGAIN)	(若停在此画面: 请重新安装 LIVEnPERF)	
+BANK	音色组 | 组	
+BANKS	音色组	
+BANK...	音色组...	
+USER...	用户...	
+<BANK	<音色组	
+BANK>	音色组>	
+<BAR	<小节	
+BAR>	小节>	
+<MORE	<更多	
+MORE>	更多>	
+< BANK	< 音色组	
+BANK >	音色组 >	
+OTHER	其他	
+SEND TO	发送到	
+STORE	保存	
+NAME	名称	
+NEW	新建	
+DEL	删除	
+EXIT	退出	
+SAVE	保存	
+DISCARD	放弃	
+CANCEL	取消	
+CHOOSE	选择	
+REPLACE	替换	
+CLEAR	清除	
+UNDO	撤销	
+LAYER	叠加	
+DRUMS	鼓	
+DRUM	DRUM	
+LAST	LAST	
+NOW	现在	?
+SOUNDS	音色	
+HEAR	试听	
+TOUCH	触摸	
+REMOVE	移除	
+NEXT	下一个	
+SPACE@KEY	空格	
+BANK@KEY1	音色组	
+PRESETS@KEY2	预设	
+PRESET	预设	
+PRESETS	预设	
+ENGINE	引擎	
+TYPE	类型	
+LEVEL	音量	
+KEY	调性	
+SCALE	音阶	
+SIG	拍号	
+CHAR	字符	
+POS	位置	
+MOVE	移动	
+PLACE	位置	
+TO	目标	
+WHERE	存放到	
+USED	使用次数	
+EVENTS	事件	
+SOUND	音色	
+STEP	步进	
+HIT	鼓点	
+MODE	模式	
+COLOR	颜色	
+CURVE	曲线	
+MIN	最小	
+MAX	最大	
+VALUE	数值	
+COUNT	预备拍	
+QUANT	量化	
+CLOCK	时钟	
+CLICK	节拍器 | 节拍	
+TUNE	调音	
+TUNED	已调音	
+ACT	功能	
+CODE	代码	
+OUT	输出	?
+OUTPUT	输出	
+OPEN	打开	
+ADD	添加	
+ENTER	{ENTER}	
+LOAD	载入	
+ERASE	擦除	
+EDIT	编辑	
+SEND	发送	
+PUT	放入	
+RESET	重置	
+LEARN	学习	
+CHANGE	更改	
+DONE	完成	
+USE IT	使用	
+SAME	相同	
+ALL	全部	
+USER	用户	
+KEYS	键盘	
+YES	是	
+DRY	干声	
+LOW	低	
+MID	中	
+HIGH	高	
+SOFT	轻	
+HARD	重	
+FIXED	固定	
+LINEAR	线性	
+FAST	快	
+SLOW	慢	
+BLUE	蓝色	
+GREEN	绿色	
+YELLW	黄色	
+ORANG	橙色	
+RED	红色	
+PINK	粉色	
+CYAN	青色	
+WHITE	白色	
+BEAT	拍	
+1 BAR	1 小节	
+2 BARS	2 小节	
+4 BARS	4 小节	
+%d FREE	%d 空闲	
+%d FULL	%d 已满	
+KNOBS	旋钮	
+PEDALS	踏板	
+PARTS	段落	
+PART	段落	
+PRESSURE	压感	
+TIPS	提示	
+LIGHTS	灯光	
+STOP	停止	
+END	结束	
+ALL MUTE	全部静音	
+DR MUTE	DR MUTE	
+BANK-	音色组-	
+BANK+	音色组+	
+BANK#	音色组#	
+PART-	段落-	
+PART+	段落+	
+IGNORED	已忽略	
+REH	排练	
+MUTE	MUTE	
+NXT	下个	
+CLICK + SYNC	节拍器 + 同步	
+LIVE TIMING	现场时序	?
+KEY VELOCITY	键盘力度	
+MIDI CHANNELS	MIDI 通道	
+MIDI OPTIONS	MIDI 选项	
+PLAYER CH	声部通道	
+PEDAL MAP	踏板映射	
+REMOTE MAP	遥控映射	
+FADERS	推子	
+DEVICE SETUP	设备设置	
+LIGHTS + AUDIO	灯光 + 音频	
+INFO	信息	
+FILES	文件	
+AUDIO	音频	
+A BANK ASKED FOR COMES ON THE BAR	所选音色组在小节处切换	
+A BAR OF CLICKS BEFORE PLAY	播放前先响一小节节拍器	
+KICK DIPS THE SYNTHS	底鼓响时压低合成器	
+METRONOME	节拍器	
+WHOLE UNIT, IN CENTS	整机调音, 单位音分	
+INTERNAL OR MIDI CLOCK	内部时钟或 MIDI 时钟	
+SENDS THE MIDI CLOCK	发送 MIDI 时钟	
+SOFT, HARD, S, FIXED	轻, 重, S, 固定	
+THE SOFTEST NOTE GIVEN	输出的最轻力度	
+THE HARDEST NOTE GIVEN	输出的最重力度	
+EACH HAS ITS CURVE	各引擎有自己的曲线	
+KEYS PLAY THE PRESET IN USE	琴键弹奏当前预设	
+REMOTE KNOBS, BUTTONS	遥控的旋钮和按键	
+FOOT SWITCHES AND PC	脚踏开关和 PC	
+PC n ON PEDAL CH: BANK n+1	踏板通道 PC n: 音色组 n+1	
+THE KEYS, OR SEQ TOO	仅琴键, 或包括 SEQ	
+PITCH BEND RANGE	弯音范围	
+THE DRUMS' NOTES	鼓的音符	
+THE 3 PRESET PLAYERS	3 个预设声部	
+EACH PLAYER'S CH	各声部的通道	
+TEACH THE CONTROLS	校准本机控件	
+NEXT PAGE	下一页	
+REMOTE ABS OR REL	遥控: 绝对值或相对值	
+STAGE'S HINTS	STAGE 的提示	
+GRID, BPM, NAME	GRID, BPM, 名称	
+THE BUTTONS' LEDS	按键的 LED	
+STEREO OR MONO	立体声或单声道	
+LESS LOW END	减少低频	
+THE MIX OR EACH PLAYER (FULL)	混音或各声部 (FULL)	
+THE MIX OR	混音或	
+EACH PLAYER (FULL)	各声部 (FULL)	
+PLAYER CH, %s	声部通道, %s	
+ALL OTHER CHANNELS: IGNORED	其他通道: 全部忽略	
+CH %d DRUMS, OTHERS IGNORED	通道 %d 为鼓, 其他忽略	
+MULTI ON: EACH PLAYER ALSO	MULTI 开: 各声部还可	
+MULTI OFF: KEYS ON PLAY ONLY	MULTI 关: 琴键仅用演奏通道	?
+PLAYS FROM ITS CHANNEL	由各自的通道演奏	
+CH %d = PLAY CH: NO OWN INPUT	通道 %d = 演奏通道: 无独立输入	
+CH %d = CTRL CH: NO OWN INPUT	通道 %d = 控制通道: 无独立输入	
+CH %d = PEDAL CH: NO OWN INPUT	通道 %d = 踏板通道: 无独立输入	
+LAST IN: %s	最近输入: %s	
+BY JIMMHY ARAYA	作者 JIMMHY ARAYA	
+THANKS TO FELUCCA, SLOOP	感谢 FELUCCA, SLOOP	
+AND SNOOP37	和 SNOOP37	
+TESTERS: %s	测试人员: %s	
+the preset · in lists: the rows	预设 · 列表中: 选择行	
+the preset · lists: rows · else pages	预设 · 列表: 选择行 · 其他: 翻页	
+on STAGE: bank presets, banks, all presets	在 STAGE: 音色组预设, 音色组, 全部预设	
+STAGE: bank presets · else down (held: store)	STAGE: 音色组预设 · 其他: 向下 (按住: 保存)	
+the bank · in lists: the tabs	音色组 · 列表中: 切换标签页	
+back (held 3 s: SHOW / REH)	返回 (按住 3 秒: SHOW / 排练)	
+tempo on STAGE · elsewhere: KNOB 1	STAGE 中调速度 · 其他页面: {KNOB 1}	
+SEL ENV LFO ARP FX: edit the preset · SEQ: drums	{SEL} {ENV} {LFO} {ARP} {FX}: 编辑预设 · {SEQ}: 鼓	
+the bank plays	播放音色组	
+store the bank	保存音色组	
+the row on screen	屏幕上的一排按键	
+the row on screen, rows and tabs	屏幕上的一排按键, 列表行和标签页	
+the page's knobs 1-4	当前页面的旋钮 1-4	
+FOCUS: DATA walks, ENTER presses	FOCUS: {DATA} 移动, {ENTER} 按下	
+transport; REC: TAP; OCT: octave	走带控制; {REC}: TAP; {OCT}: 八度	
+rows, tabs, tracks; pick: up; ENTER value: ENTER	列表行, 标签页, 轨道; 选定后返回; 点 ENTER 值: {ENTER}	?
+every control, any time	随时查看所有控件的说明	
+ANY BUTTON OR KNOB: START	按任意键或转任意旋钮: 开始	
+CONTROLS	操作	
+LIVEnPERF QUICK START	LIVEnPERF 快速入门	
+HOME / ↩ back	{HOME} / ↩ 返回	
+DATA PUSH held	按住 {DATA PUSH}	
+ENTER held	按住 {ENTER}	
+F1-F6 / TOUCH	{F1-F6} / 触摸	
+ENCODERS 1-4	编码旋钮 1-4	
+NO MEDIA HERE	此处没有存储设备	
+NOWHERE TO WRITE	没有可写入的位置	
+FILE OR STICK GONE	文件或 U 盘已不在	
+NOT A VALID FILE	文件无效	
+STOP THE BANK FIRST	请先停止音色组播放	
+LEAVE SHOW FIRST	请先退出 SHOW	
+REFUSED: OTHER VERSION	已拒绝: 版本不同	
+FLASH ERROR	闪存错误	
+NO SUCH SLOT	没有该槽位	
+NO AUDIO	没有音频	
+CHANGED WHILE READING	读取时内容已改变	
+BUSY	忙碌中	
+NOT READY	未就绪	
+BACKUP DAMAGED: NOTHING WRITTEN	备份已损坏: 未写入任何内容	
+STOP THE MUSIC FIRST	请先停止音乐	
+NO CARD OR DRIVE FOUND	未找到存储卡或 U 盘	
+NO ROOM ON THE CARD	存储卡空间不足	
+WRITE FAILED: CARD FULL OR GONE	写入失败: 存储卡已满或已拔出	
+DRIVE REMOVED: NOTHING CHANGED	U 盘已拔出: 未作任何更改	
+NEWER BACKUP: USE THE WEB EDITOR	备份版本较新: 请用网页编辑器	
+REFUSED BY THE UNIT	被设备拒绝	
+NOT A WAV OR AIFF FILE	不是 WAV 或 AIFF 文件	
+NOT A DX7 FILE	不是 DX7 文件	
+NOT A LIVENPERF BACKUP	不是 LIVEnPERF 备份	
+NO PRESET IN THIS FILE	此文件中没有预设	
+NOTHING TO LOAD HERE	此处没有可载入的内容	
+NOTHING TO RESTORE	没有可恢复的内容	
+STOPPED: NOTHING CHANGED	已停止: 未作任何更改	
+DRIVE REMOVED AT %t: AUTO BACKUP KEPT	U 盘在处理%t时拔出: 自动备份已保留	
+STOPPED AT %t: AUTO BACKUP KEPT	在处理%t时停止: 自动备份已保留	
+%s LOADED: %s	%s 已载入: %s	
+%s LOADED: %s, THE END CUT	%s 已载入: %s, 结尾被截断	
+%d VOICES LOADED	已载入 %d 个音色	
+%d VOICES LOADED, %d USER	已载入 %d 个音色, %d 个到用户	?
+SAVED: %s	已保存: %s	
+RESTORE DONE	恢复完成	
+RESTORE DONE, SKIPPED %d	恢复完成, 跳过 %d 项	
+RESTORE DONE, REFUSED %d	恢复完成, 拒绝 %d 项	
+RESTORE DONE, SKIPPED %d, REFUSED %d	恢复完成, 跳过 %d 项, 拒绝 %d 项	
+RESTORE DONE; SOME NEED THE WEB EDITOR	恢复完成; 部分内容需用网页编辑器	
+RESTORE DONE; SOME NEED THE WEB EDITOR, REFUSED %d	恢复完成; 部分内容需用网页编辑器, 拒绝 %d 项	
+ENTER AGAIN: REPLACE %s	再按 {ENTER}: 替换 %s	
+ENTER AGAIN: REPLACE %s (USED BY %d PRESET)	再按 {ENTER}: 替换 %s (%d 个预设在用)	
+ENTER AGAIN: REPLACE %s (USED BY %d PRESETS)	再按 {ENTER}: 替换 %s (%d 个预设在用)	
+ENTER AGAIN: RESTORE (A BACKUP OF THIS VIBE COMES FIRST)	再按 {ENTER}: 恢复 (会先备份此 VIBE)	
+THE END IS CUT: %s OF %s S FIT	结尾会被截断: 可容纳 %1 / %2 秒	
+IT ALL FITS: %s S	可完整容纳: %s 秒	
+ALL: THE FIRST 27 VOICES TO B1-B27	全部: 前 27 个音色载入 B1-B27	
+KEEP THE DRIVE IN.  BACK: STOP AFTER THIS ONE	请勿拔出 U 盘.  返回: 完成此项后停止	
+KEEP THE DRIVE IN.	请勿拔出 U 盘.	
+BACKUP TO FILE	备份到文件	
+RESTORE FROM FILE	从文件恢复	
+LOAD SAMPLE	载入采样	
+LOAD DX7 BANK	载入 DX7 音色库	
+EVERYTHING ON THIS VIBE, IN ONE FILE	此 VIBE 的全部内容, 存为一个文件	
+BANKS, PRESETS OR SAMPLES FROM A BACKUP	从备份恢复音色组, 预设或采样	
+A WAV OR AIFF INTO USR1, USR2 OR USR3	将 WAV 或 AIFF 载入 USR1, USR2 或 USR3	
+VOICES FROM A .SYX BANK INTO FM6	将 .SYX 音色库中的音色载入 FM6	
+BANKS, BANK LIST AND PATTERNS	音色组, 音色组列表和音型	
+USER PRESETS, FM6 VOICES, KITS	用户预设, FM6 音色, 鼓组	
+MIDI, PEDAL AND REMOTE MAPS OF THAT UNIT	来源设备的 MIDI, 踏板和遥控映射	
+NOT IN THIS FILE	此文件中没有	
+BACKUP	正在备份	
+BACKUP FIRST	正在先行备份	
+READING	正在读取	
+CHECKING	正在检查	
+WRITING	正在写入	
+WRITING %s	正在写入 %s	
+WRITING FM6 BANK	正在写入 FM6 音色库	
+WORKING	正在处理	
+DO	任务	
+CARD	存储卡	
+FILE	文件	
+FROM	来源	
+USE	使用	
+ROOT	根音	
+SLOT	槽位	
+ONCE	单次	
+ONE	单个	
+GROUP	类别	
+TAKE	包含	
+RESTORE	恢复	
+SAMPLES	采样	
+SETTINGS	设置	
+BACK	返回	
+BACK TO USB	返回 USB	
+%d VOICES	%d 个音色	
+TO B%d	到 B%d	
+B%d NOW: %s	B%d 现为: %s | B%d: %s	
+USED BY	使用者	
+%d PRESET	%d 个预设	
+<PAGE	<	
+PAGE>	>	
+ON@KEYS	ON	
+PRESET VOL	预设音量	
+DRUMS VOL	鼓音量	
+HOME: back	{HOME}: 返回	
+RETURN: OUT  DATA PUSH: STORE	{RETURN}: 退出  {DATA PUSH}: 保存	?
+IN SHOW	SHOW 中	
+the bank · in lists: the tabs · else: the pages	音色组 · 列表中: 标签 · 其他: 页面	?
+the four values on screen	屏幕上的四个数值	?
+the preset's volume · the drums' volume	预设音量 · 鼓音量	?
+the preset, as SEL ENV LFO ARP FX · again: next page	预设: {SEL} {ENV} {LFO} {ARP} {FX} · 再按: 下一页	?
+the drums · again: next page	鼓 · 再按: 下一页	?
+play, stop · tap the tempo	播放, 停止 · 敲击定速度	?
+store the bank · on a preset's page: the preset	保存音色组 · 在预设页面: 保存预设	?
+master · select · preset volume · drums volume	主音量 · 选择 · 预设音量 · 鼓音量	?
+STAGE, SHOW: the preset · lists: the rows	STAGE, SHOW: 预设 · 列表: 行	?
+the bank · lists: the tabs · else: the pages	音色组 · 列表: 标签 · 其他: 页面	?
+the unit's settings · again: next page	设备设置 · 再按: 下一页	?
+play, stop · tap the tempo · what the pads do	播放, 停止 · 敲击定速度 · 打击垫功能	?
+EDIT GLO: bank · FX: PUNCH · SEL: DROP · ARP: LATCH	{EDIT} {GLO}: 音色组 · {FX}: PUNCH · {SEL}: DROP · {ARP}: LATCH	?
+HELP	帮助	
+SAVE held	按住 {SAVE}	
+RECORD SAMPLE	录制采样	
+FROM THE AUDIO INPUT INTO USR1, USR2 OR USR3	从音频输入录到 USR1, USR2 或 USR3	?
+TAKE THROWN AWAY	录音已丢弃	?
+SAVING THE LAST TAKE	正在保存上次录音	?
+SAVING THE TAKE	正在保存录音	
+TOO LONG: FEWER BARS OR FASTER	太长: 减少小节或加快速度	?
+TOO SHORT: NOTHING KEPT	太短: 未保存	?
+TAKE NOT ON DRIVE: SAVE TO USR	不在磁盘上: 请保存到 USR	?
+WAITING FOR A SOUND	等待声音	?
+REC OR DATA PUSH: RECORD	{REC} 或 {DATA PUSH}: 录音	?
+REC: RECORD	{REC}: 录音	
+NO INPUT	无输入	
+CONNECT OR ALLOW IT	请连接或允许	?
+STOPS BY ITSELF AT THE LAST BAR	在最后一小节自动停止	?
+MON ON: THE INPUT IS HEARD	MON 开: 可听到输入	?
+START	开始	
+LENGTH	长度	
+MANUAL	手动	
+HOLD HOME 3 S: SHOW	按住 {HOME} 3 秒: SHOW	
+HOME: BANK ORDER	{HOME}: 音色组顺序	
+HOME: OUT  SAVE: STORE	{HOME}: 退出  {SAVE}: 保存	?
+HOLD SAVE TO SAVE	按住 {SAVE}: 保存	
+DRUM SOUND: SELECT DR	鼓音色: 请选择 DR	?
+SELECT T1, T2 OR T3	请选择 T1, T2 或 T3	?
+PEDAL@KEY	踏板	?
+SUSTAIN@KEY	延音	?
+NEXT BANK	下一音色组	?
+COPIED TO USB	已复制到 USB	?
+USB COPY FAILED, CARD OK	USB 复制失败, 存储卡正常	?
