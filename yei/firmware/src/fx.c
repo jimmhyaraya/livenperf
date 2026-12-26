@@ -1475,6 +1475,9 @@ static void c1fx_bus(const int32_t *dly_in, const int32_t *rev_in, int32_t *wet,
         c1fx_busy = 0;
         c1fx_fail = C1_WAIT() != 0;
         w0 = C1V_TICKS() - w0;
+        c1b_wait += w0;
+        if (!c1fx_fail)
+            c1b_to(&c1b_fx, (int32_t)c1b_tf);
         if (w0 > c1v_wait_max)
             c1v_wait_max = w0;
     } else if (c1fx_due && !c1fx_fail) {                /* (nobody took it) */
@@ -2522,6 +2525,9 @@ static void mix_block(int32_t *out, uint32_t n)
     for (i = 0; i < n; i++)
         send_c[i] = send_d[i] = send_r[i] = mix_l[i] = mix_r[i] = 0;
     events_block(n);
+#ifdef YEI_C1V
+    c1b_end = 0;                                        /* (voice.c c1b_share: this block's times) */
+#endif
     perf = !YEI && perf_begin(n);                       /* the FX hold layer at work (perform.c) */
 #if FELUCCA_CPU2
     uint32_t m = C1_ON() ? C1_SPLIT() & ((1u << NPART) - 1u) : 0u;
@@ -2594,4 +2600,8 @@ static void mix_block(int32_t *out, uint32_t n)
         out[2u * i] = l;
         out[2u * i + 1u] = r;
     }
+#ifdef YEI_C1V
+    if (c1b_end)
+        c1b_to(&c1b_post, (int32_t)(C1V_TICKS() - c1b_end - c1b_wait));
+#endif
 }
