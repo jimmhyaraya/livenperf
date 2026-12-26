@@ -184,10 +184,16 @@ static int32_t smk_pw_bend(smk_pw_t *w, const smk_wcal_t *c, int32_t p, uint32_t
 
 typedef struct {
     int32_t lo, hi, dead;         /* full up, the bottom (raw), dead band (hi 0: not started yet) */
+    int32_t at;                   /* (LIVEnPERF 2.7) the reading past an end, and since when it stays there */
+    uint32_t at_ms;
 } smk_mw_t;
+#define SMK_MW_STAY 3             /* counts: a reading that stays */
+#define SMK_MW_REST_MS 1000u      /* the bottom moves to one that stayed this long, */
+#define SMK_MW_TOP_MS 60u         /* the top this long */
 
-/* the mod wheel for reading m: 0..127 */
-static int32_t smk_mw_val(smk_mw_t *w, const smk_wcal_t *c, int32_t m)
+/* the mod wheel for reading m: 0..127. LIVEnPERF 2.7 (from the Yei Edition, a vibrato that stayed): an end moves only to a
+ * reading that stays; taken at once, one false reading moved the bottom for good and the wheel at rest was no longer 0 */
+static int32_t smk_mw_val(smk_mw_t *w, const smk_wcal_t *c, int32_t m, uint32_t now_ms)
 {
     int32_t v, span;
     if (!w->hi) {
@@ -201,9 +207,11 @@ static int32_t smk_mw_val(smk_mw_t *w, const smk_wcal_t *c, int32_t m)
             w->dead = SMK_MW_DEAD;
         }
     }
-    if (m < w->lo)
+    if (m - w->at > SMK_MW_STAY || w->at - m > SMK_MW_STAY)
+        w->at = m, w->at_ms = now_ms;
+    if (m < w->lo && now_ms - w->at_ms >= SMK_MW_TOP_MS)
         w->lo = m;
-    if (m > w->hi)
+    if (m > w->hi && now_ms - w->at_ms >= SMK_MW_REST_MS)
         w->hi = m;
     span = w->hi - w->lo - w->dead;
     v = w->hi - m <= w->dead ? 0 : (w->hi - m - w->dead) * 127 / (span > 1 ? span : 1);
