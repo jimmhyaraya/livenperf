@@ -72,7 +72,7 @@ UI_SMALL static int32_t czt_put(uint32_t k, const cz_tone_t *q)
 {
     uint64_t busy = 0, own = 0;
     up_crec_t c;
-    uint32_t i, r, at = UP_PER_BANK;
+    uint32_t i, r, at = UP_PER_BANK, old = 0;
     czt_pack(&c, q);
     for (i = 0; i < UP_PER_BANK; i++)
         if (!memcmp(up_crec(UP_SLOTS + i), &c, sizeof c))
@@ -90,11 +90,13 @@ UI_SMALL static int32_t czt_put(uint32_t k, const cz_tone_t *q)
             r = (uint32_t)trk[i].p[CZ_TREF];
             busy |= CZT_BIT(r);
         }
+    for (i = 0; i < UP_PER_BANK; i++)
+        old |= (uint32_t)up_used_at(UP_SLOTS + i);
     for (i = 0; i < UP_PER_BANK; i++)                    /* (its own of before last: a cut between the two writes) */
         if (!(busy >> i & 1u) && !up_used_at(UP_SLOTS + i) && (at == UP_PER_BANK || (own >> at & 1u)))
             at = i;
     if (at == UP_PER_BANK) {
-        cz_say = "NO ROOM: 42 J-CZ1 ENVS";
+        cz_say = old ? "NO ROOM: USE WEB EDITOR" : "NO ROOM: 42 J-CZ1 ENVS";   /* (old: sounds of before there, not listed) */
         return 0;
     }
     if (up_putc(UP_SLOTS + at, &c))

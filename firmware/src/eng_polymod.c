@@ -114,6 +114,7 @@ static inline uint32_t lnp_pro_envk(const int16_t *p, uint32_t id, uint32_t ti, 
 #define PRO_EXPK(p, id, rel) lnp_pro_envk(p, id, PRO_TI, rel)
 #define PRO_FENV(e, p) (LNP_PRO_ORIG(p) ? JE_PRO_FENV(e, lnp_pro_g[PRO_TI][0]) : (int32_t)(((int64_t)(e) * lnp_pro_g[PRO_TI][0]) >> 15))
 #define LNP_PRO_WM(p) ((p)[P_X16] >= 8)
+#define LNP_PRO_WMD(p) ((p)[P_X16] > 8)          /* (with a destination: the wheel is no vibrato) */
 #define PRO_NOISE P_X2
 #define PRO_WMORE P_X3
 #define PRO_PWB P_X4

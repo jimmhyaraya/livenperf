@@ -38,10 +38,12 @@ static inline int32_t blep(uint32_t ph, uint32_t inc)
         return 0;
     if (ph < inc) {
         x = (int32_t)(ph / d);                       /* 0..32767 */
+        x = x > 32767 ? 32767 : x;                   /* (LIVEnPERF: a rate under 0.7 Hz, the division short: past it) */
         return x + x - ((x * x) >> 15) - 32768;
     }
     if (ph > 0xFFFFFFFFu - inc) {
         x = -(int32_t)((0xFFFFFFFFu - ph) / d);       /* -32767..0 */
+        x = x < -32767 ? -32767 : x;
         return ((x * x) >> 15) + x + x + 32768;
     }
     return 0;
