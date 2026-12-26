@@ -1706,6 +1706,8 @@ static __attribute__((noinline)) void pair_block(void)
         for (i = 0; i < NVOICE; i++)
             if (trk[0].v[i].gate)
                 pair_at[0][trk[0].v[i].note >> 5 & 3u] |= 1u << (trk[0].v[i].note & 31u);
+        for (i = 0; i < trk[0].xp_n; i++)           /* (those that wait for a sound's fade: QA Y98-1) */
+            pair_at[0][trk[0].xp_note[i] >> 5 & 3u] |= 1u << (trk[0].xp_note[i] & 31u);
         for (i = 0; i < trk[0].nmono; i++)
             pair_at[0][trk[0].mono_stack[i] >> 5 & 3u] |= 1u << (trk[0].mono_stack[i] & 31u);
     }
