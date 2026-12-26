@@ -160,7 +160,7 @@ static const char *const J6_DIAL[YEI_NPG][8] = {
     {"HPF", "FREQ", "RESO", "ENV", "LFO", "KYBD", 0, 0},
     {"VINTAGE", "TIME", "LEVEL", "HEADS", "TIME", "REPEAT", "LEVEL", "LEVEL"}};
 const yei_panel_t YEI_P106 = {
-    ENGI_JUNO, "J-106", "106", RGB(63, 109, 184), RGB(14, 24, 40), J6_COL0,   /* band #3f6db8, bottom #0e1828 */
+    ENGI_JUNO, "J-106", "106", 0x32B1u, RGB(14, 24, 40), J6_COL0,   /* band #31558c, bottom #0e1828 */
     {
         {"DCO", J6_COL0, {{"RTE", "LFO RATE", P_LRATE, 0, J6_COLLFO}, {"DLY", "LFO DELAY", P_LFADE, 0, J6_COLLFO},
             {"LFO", "DCO LFO", P_LD_PIT, 0, 0}, {"PWM", "PWM", YEI_K_PWM, 0, 0},

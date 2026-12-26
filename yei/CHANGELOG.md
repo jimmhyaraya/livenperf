@@ -2,6 +2,7 @@
 
 ## Next 
 
+- The strip behind the preset's name is darker on every synth, in its same colour (JJ, UX): the white name reads better.
 - J-C80 is a new instrument (JJ): two whole channels, each with its oscillator, two resonant filters and two envelopes, and the original's 22 tones from its service manual on the TONE SELECTOR pads; ring modulator, tremolo and chorus as in the original. Its 24 sounds are new, and one you stored plays on the new engine, not as before.
 - J-CZ1, as the original's manual (JJ: the buttons and what they do as the original's): SOLO and TONE MIX put each other out; TONE MIX plays one note; with either, the portamento comes only from a key still held; VIBRATO does not come on at DEPTH 0.
 - J-MINI's one-note sounds play the lowest key held, as the original (they played the last one).

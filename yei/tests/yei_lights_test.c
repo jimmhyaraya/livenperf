@@ -158,7 +158,7 @@ int main(void)
                     if (!ui.msg[0])
                         FAIL(3, "%s %u pad %u (%s): says nothing", pn->logo, k + 1u, id + 1u, d->name);
                     if (same(&s0, &s1) && !(grp && v == 100u) && !(!l && (p == 10u || !p) && v == 100u) && !strstr(ui.msg, "ONE STAYS") &&
-                        !strstr(ui.msg, "HOLD A CHORD") && strncmp(ui.msg, "USE ", 4))
+                        !strstr(ui.msg, "HOLD A CHORD") && !strstr(ui.msg, "DEPTH IS 0") && strncmp(ui.msg, "USE ", 4))
                         FAIL(3, "%s %u pad %u (%s): nothing changed, light %u to %u, '%s'", pn->logo, k + 1u, id + 1u, d->name, v, w, ui.msg);
                     done[4]++;
                     if (!same(&s0, &s1) && !grp && v == w && !strcmp(nm, name_(p)) && l != 7u)   /* (J-BEAT's RANGE has no names) */

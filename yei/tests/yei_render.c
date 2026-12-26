@@ -2260,7 +2260,7 @@ int main(int argc, char **argv)
             }
             jr_pads = 0;
             jr_page = 0;
-            jr_pad(1);                                  /* RANGE (0.7.9: J-B3's pad 5, ROTARY, is free) */
+            jr_pad(k ? 1 : 10);                         /* (J-CZ1: SOLO; J-B3's pad 5, ROTARY, is free) */
             bad |= !jr_dirty;
             yload(N[k].g * YEI_GSIZE + 23u);
             {

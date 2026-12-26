@@ -2217,7 +2217,11 @@ static void jr_pad_leds(void)
         uint32_t on = beat_pos < (beat / 4u > q ? beat / 4u : q) && !(song.g[G_CLOCK] && !song.playing);
         padled_set(JR_PAD_TAP, on ? 255u : 0u, 0u, 0u);
     }
+#if BOARD_SMK37
     smk_led_put(SMK_BTN_KNOB_BANK, jr_page != 0u || (jr_pads && !jr_pk));   /* KNOB BANK lit: a page other than the first */
+#else
+    fm1_led[SMK_BTN_KNOB_BANK] = jr_page != 0u || (jr_pads && !jr_pk);
+#endif
 }
 
 /* ------------------------------------------------------------------ the screen --- */
