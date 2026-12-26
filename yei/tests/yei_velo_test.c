@@ -10,6 +10,7 @@
  * The settings round trip (settings_persist.c: import / export, older settings, unknown bytes, DIGITAL's favourites):
  *   cc -O1 -w -DVELO_PERSIST -Ibuild/gen -Ifirmware/src -o build/host/yei_velo_persist tests/yei_velo_test.c */
 #ifndef VELO_PERSIST
+#define JR_HOST 1                              /* (YEI 1: core.h; J-FISA's organ sounds only there) */
 #define YEI_CHO_MONO 1                         /* (0.3.1: the stereo chorus off: the levels as 0.1.1) */
 #define main hostsim_main
 #include "hostsim.c"
@@ -45,8 +46,8 @@ static void fresh(uint32_t e)
     host_tracks_init();
     for (i = 0; i < NTRK; i++)
         tr_on[i] = 0;
-    host_preset(t, e, 0);
-    yei_preset_x(t->p, e, 0);
+    host_preset(t, e, e == ENGI_WHEEL ? 5u : 0u);      /* (J-FISA's first: WHEEL_COMBO_P0) */
+    yei_preset_x(t->p, e, e == ENGI_WHEEL ? 5u : 0u);
     {   /* (0.6: the presets levelled again, tools/yei_levels.py: LEVEL as 0.1.1 had it, for its numbers) */
         static const uint8_t LV[3][2] = {{ENGI_LADDER, 114}, {ENGI_POLYMOD, 114}, {ENGI_DUAL, 90}};
         for (i = 0; i < 3u; i++)
@@ -153,8 +154,8 @@ int main(void)
         memset(yei_vlo, 0, sizeof yei_vlo);
         memset(yei_vhi, 0, sizeof yei_vhi);
         CHK(velo_get(0) == VELO_OFF && velo_get(1) == VELO_HARD && velo_get(2) == VELO_HARD &&
-            velo_get(3) == VELO_HARD && velo_get(4) == VELO_HARD && velo_lo(1) == 63u && velo_hi(1) == 127u,
-            "defaults (0.3): J-106 OFF, the other four HARD from LIVEnPERF's SMK MIN, MAX 127");
+            velo_get(3) == VELO_OFF && velo_get(4) == VELO_HARD && velo_lo(1) == 63u && velo_hi(1) == 127u,
+            "defaults (0.3): J-106 and J-FISA OFF, the other three HARD from LIVEnPERF's SMK MIN, MAX 127");
         {   /* 0.3: MIN / MAX: the range, every curve inside it and never falling; OFF = MAX */
             uint32_t c2, v2, ok = 1;
             for (c2 = 0; c2 < VELO_N; c2++)
@@ -183,7 +184,7 @@ int main(void)
         int same = 1;
         for (k = 0; k < 3u; k++) {
             lvl_t r = render(SYN[s], VEL[k]);
-            same &= SYN[s] == ENGI_LADDER || SYN[s] == ENGI_DUAL || (r.peak == BASE[s][k].peak && r.hash == BASE[s][k].hash);   /* (J-MINI: another engine since 0.9.4) */
+            same &= SYN[s] == ENGI_LADDER || SYN[s] == ENGI_POLYMOD || SYN[s] == ENGI_DUAL || SYN[s] == ENGI_WHEEL || (r.peak == BASE[s][k].peak && r.hash == BASE[s][k].hash);   /* (another engine since: J-MINI 0.9.4, J-PRO, J-C80, J-FISA) */
         }
         CHK(same, "%-6s LINEAR: peaks %6d %6d %6d at vel 32 64 127, every sample as 0.1.1", SYN_N[s],
             (int)BASE[s][0].peak, (int)BASE[s][1].peak, (int)BASE[s][2].peak);

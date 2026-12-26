@@ -1675,7 +1675,7 @@ int main(int argc, char **argv)
     /* YEI-P-09: ENV at its full positive travel reads 10.0; YEI-P-11: DLY TYPE's names whole */
     ysetup();
     {
-        char nm[16], v[24];
+        char nm[JR_KN], v[24];
         uint32_t k;
         jr_page = 1;
         TSEL->p[P_ED_FLT] = 63;
@@ -1864,7 +1864,7 @@ int main(int argc, char **argv)
     yshot("jcombo");
     {   /* (0.7, the Minimoog's panel) J-MINI's OSC page: K5 is OSC-2's wave alone, the original's six (TRI SHARK SAW SQR
          * WIDE NARR), its RANGE (K3) and FREQUENCY (K4) kept */
-        char n[16], v[24], r0[24], f0[24], r1[24], f1[24];
+        char n[JR_KN], v[24], r0[24], f0[24], r1[24], f1[24];
         int ok = 1, i;
         static const char *const W[6] = {"TRI", "SHARK", "SAW", "SQR", "WIDE", "NARR"};
         yload(YEI_GM * YEI_GSIZE);
@@ -1880,7 +1880,7 @@ int main(int argc, char **argv)
         for (i = 0; i < 6; i++) {
             jr_kshow(4, n, v);
             jr_kshow(2, r1, r1), jr_kshow(3, f1, f1);
-            ok &= !strcmp(n, "OSC-2 WAVE") && !strcmp(v, W[i]) && !strcmp(r0, r1) && !strcmp(f0, f1);
+            ok &= !strcmp(n, "OSC-2 WAVEFORM") && !strcmp(v, W[i]) && !strcmp(r0, r1) && !strcmp(f0, f1);
             jr_turn(4, 1);
             jr_glide_flush(TSEL);
         }
@@ -1952,7 +1952,7 @@ int main(int argc, char **argv)
         ycheck(!bad && n64 == 10u, "YEI-P-10: the 256 J-106 patches saved unchanged come back the same (the ten at 64)");
         yload(64u + 8u + 6u);                           /* B27: K5 VCF LFO 10.0 at 64 */
         {
-            char n[16], v[24];
+            char n[JR_KN], v[24];
             const yei_knob_t *k;
             jr_page = 1;
             for (i = 0; i < 8u; i++)
@@ -2019,14 +2019,14 @@ int main(int argc, char **argv)
             uint32_t n = yg_count(YEI_GP), bad = 0, own = 0, w;
             for (i = 0; i < n; i++)
                 for (w = 0; w < 2u; w++) {
-                    char nm[16], a0[24], b0[24], a1[24], b1[24];
+                    char nm[JR_KN], a0[24], b0[24], a1[24], b1[24];
                     yload(YEI_GP * YEI_GSIZE + i);
                     jr_page = 0;
                     jr_kshow(0, nm, a0);
-                    if (strcmp(nm, "PM FILT ENV"))
+                    if (strcmp(nm, "POLY-MOD FILT ENV"))
                         bad++;
                     jr_kshow(1, nm, b0);
-                    if (strcmp(nm, "PM OSC B"))
+                    if (strcmp(nm, "POLY-MOD OSC B"))
                         bad++;
                     own += !w && !TSEL->p[PRO_PMDST] && strcmp(b0, "0.0");
                     fm1_ms += 500u;
@@ -2118,7 +2118,7 @@ int main(int argc, char **argv)
         }
         ycheck(ok, "VINTAGE is the FX page's K1 on the ten synths, the sound's");
         for (ok = 1, y = 0; y < 11u; y++) {
-            char n[16], v[24];
+            char n[JR_KN], v[24];
             uint32_t i;
             if (y == 7u)                                /* (J-BEAT's list, empty) */
                 continue;
@@ -2139,7 +2139,7 @@ int main(int argc, char **argv)
         ycheck(ok, "VINTAGE's knob: 0.0 in every factory preset, up to 10.0 and back to 0.0");
     }
     {   /* (JJ) the echo's four knobs: HEADS eight words, REPEAT to its ends, all global; shots of each */
-        char n[16], v[24], nm[24];
+        char n[JR_KN], v[24], nm[24];
         uint32_t i, k;
         int ok = 1;
         yload(0);

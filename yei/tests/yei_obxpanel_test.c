@@ -33,7 +33,7 @@ static int in_range(const track_t *t)
 static void look(char s[15][24], uint32_t *l)
 {
     uint32_t k;
-    char n[16];
+    char n[JR_KN];
     memset(s, 0, 15u * 24u);
     for (k = 0; k < 15u; k++)
         page(k < 7u ? 0 : 1), jr_kshow(k < 7u ? k : k - 7u, n, s[k]);
@@ -94,7 +94,7 @@ int main(void)
     for (pr = bad = 0; pr < NS; pr++)                   /* O-1 */
         for (k = 0; k < 15u; k++) {
             static const char *const LO[15] = {"0.0", "0.0", "0.0", "0.0", "-24", "0.0", "-24", "0.0", "0.0", "0.0", "0.0", "0.0", "0.0", "0.0", "0.0"};
-            char v[24], nn[16];
+            char v[24], nn[JR_KN];
             load(pr);
             look(a, &l0);
             page(k < 7u ? 0 : 1);

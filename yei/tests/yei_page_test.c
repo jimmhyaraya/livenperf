@@ -99,7 +99,7 @@ int main(void)
     for (a = bad = n = 0; a < 1u; a++)     /* (0.9.10: J-MINI has the pads alone, as the original) */
         for (i = 0; i < yg_count(a ? YEI_GM : YEI_GP); i++)
             for (p = 0; p < 24u; p++) {
-                char nm[16], s1[24];
+                char nm[JR_KN], s1[24];
                 uint32_t k = 3, x, y;
                 static uint32_t kb;                         /* J-PRO's pad */
                 if (!p)

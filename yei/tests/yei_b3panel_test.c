@@ -23,7 +23,7 @@ static uint32_t R = 12345;
 static uint32_t rnd(uint32_t n) { R = R * 1664525u + 1013904223u; return (R >> 8) % n; }
 static void kturn(uint32_t k, int32_t s) { fm1_ms += 200; jr_turn(k, s); jr_glide_run(); }
 static void page(uint32_t pg) { jr_page = (uint8_t)pg; jr_pads = jr_pk = jr_arpg = jr_plv = 0; jr_view_t = 0; jr_pshown = jr_pn(); }
-static int32_t shown(uint32_t k, char *v) { char n[16]; return jr_kshow(k, n, v); }
+static int32_t shown(uint32_t k, char *v) { char n[JR_KN]; return jr_kshow(k, n, v); }
 static void load(uint32_t pr) { yload(YEI_GH * YEI_GSIZE + pr); jr_dirty = 0; }
 static int in_range(const track_t *t)
 {

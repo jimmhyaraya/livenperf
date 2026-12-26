@@ -673,7 +673,7 @@ int main(void)
     uint32_t g, bad = 0, k, i, shots = 0;
     ysetup();
     for (g = 0; g < 11; g++) {
-        track_t *t; int16_t snap[P_COUNT]; int dirty0 = 0, dirty1 = 0; uint8_t pg0; char n[16], v[24];
+        track_t *t; int16_t snap[P_COUNT]; int dirty0 = 0, dirty1 = 0; uint8_t pg0; char n[JR_KN], v[24];
         yload(YG11[g] * 64u); ydraw(); t = TSEL;
         jr_pads = 0; jr_pk = 0; jr_page = 0; ydraw(); pg0 = jr_page;
         jr_ed_now(&dirty0);

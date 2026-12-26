@@ -38,7 +38,7 @@ static int in_range(const track_t *t)
 }
 static void kturn(uint32_t k, int32_t s) { fm1_ms += 200; jr_turn(k, s); jr_glide_run(); }
 static void page(uint32_t pg) { jr_page = (uint8_t)pg; jr_pads = jr_pk = jr_arpg = jr_plv = 0; jr_view_t = 0; jr_pshown = jr_pn(); }
-static int32_t shown(uint32_t k, char *v) { char n[16]; return jr_kshow(k, n, v); }
+static int32_t shown(uint32_t k, char *v) { char n[JR_KN]; return jr_kshow(k, n, v); }
 
 int main(int argc, char **argv)
 {
@@ -329,7 +329,7 @@ int main(int argc, char **argv)
     if (argc > 1) {                                             /* the screens */
         yload(YEI_GZ * YEI_GSIZE + 1u);
         for (pg = 0; pg < 5u; pg++) {
-            char nm[16];
+            char nm[JR_KN];
             page(pg);
             ycz_env = CZE_DCA, ycz_step = 1;
             jr_hot = pg == 0u ? 4 : 0;

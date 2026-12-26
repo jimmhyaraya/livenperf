@@ -37,7 +37,7 @@ static uint32_t velo_syn(uint32_t e)                    /* the engine's synth, V
 static uint32_t velo_get(uint32_t s)                    /* synth s's curve */
 {
     uint32_t c = yei_velo[s % VELO_NSYN] - 1u;
-    return c < VELO_N ? c : s % VELO_NSYN ? VELO_HARD : VELO_OFF;
+    return c < VELO_N ? c : s % VELO_NSYN && s % VELO_NSYN != 3u ? VELO_HARD : VELO_OFF;   /* (J-106; J-FISA: its keys are contacts) */
 }
 static uint32_t velo_lo(uint32_t s);
 static void velo_set(uint32_t s, uint32_t c)
