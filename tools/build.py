@@ -419,7 +419,7 @@ PIN_ENG = "supersaw_note_on"        # the first function of the engines that fol
 
 
 def pin_eng(built):
-    """(2.7, LNP_PIN=3, measure X.Y.6) after pin_app: those engines too a whole number of ways from the measured build,
+    """(2.7, LNP_PIN=3, measure X.Y.5) after pin_app: those engines too a whole number of ways from the measured build,
     with instructions of eng_slice.c lnp_pade. The FM-1, 2026-12-26: J-8 and J-OBX, the same instructions as the 2.6.2's
     but 2036 bytes further, took a note more off with the drums. Not there, or mix_block moved: built without, and said"""
     key = BOARD + ("-test" if os.environ.get("LNP_TEST") == "1" else "")

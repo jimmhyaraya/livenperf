@@ -63,8 +63,8 @@ jobs:
           [ "$LNP_ID_Z" = 8 ] && export LNP_PIN=1
           # Z = 7: the same, and the J-106's two renders first in the image, each where the 2.6.2 has it (LNP_PIN=2)
           [ "$LNP_ID_Z" = 7 ] && export LNP_PIN=2
-          # Z = 6: the mixing code and the engines from SUPERSAW to J-OBX where the 2.6.2 has them (LNP_PIN=3)
-          [ "$LNP_ID_Z" = 6 ] && export LNP_PIN=3
+          # Z = 5: the mixing code and the engines from SUPERSAW to J-OBX where the 2.6.2 has them (LNP_PIN=3)
+          [ "$LNP_ID_Z" = 5 ] && export LNP_PIN=3
           # the two that are measured first, and they must build; a -test image that does not fit is said and is not
           # the run's failure (40a3d6cf: the SMK-37's -test was 1,216 B over, and nothing came out of that run)
           BOARD=smk37 sh ./build.sh --release "$M" && syms smk37 &&
