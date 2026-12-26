@@ -98,6 +98,8 @@ class FakeFM1:
             if link.gen == self.gen and not link.closed:
                 link.q.put(bytes(pkt))
 
+    loader_name, app_name = "Felucca Update", "Felucca"    # the MIDI ports' names (macOS may keep another device's)
+
     stats_flash = None                                  # (jedec id, flash_ok): answers LIVEnPERF's STATS (cmd 96)
 
     def rx(self, d):
@@ -132,9 +134,9 @@ class FakeFM1:
             if self.stall_after and self.served >= self.stall_after:
                 return
             if addr == I.FINISH_CHECK:
-                threading.Timer(0.05, self.boot, (self.loader, "Felucca Update")).start()
+                threading.Timer(0.05, self.boot, (self.loader, self.loader_name)).start()
             elif addr == I.FINISH_WRITE:
-                threading.Timer(0.05, self.boot, (self.after_write, "Felucca")).start()
+                threading.Timer(0.05, self.boot, (self.after_write, self.app_name)).start()
             else:
                 self.next()
 
@@ -225,6 +227,20 @@ def installs():
     rc, out, err = cli([p, "--yes"], dev)
     ok(rc == 0 and dev.bad == 0 and "done: the FM-1 runs FM-1_900" in out,
        "install: an FM-1 under CLIPPER (port 'Clipper') -> found, SLOOP installed")
+
+    # (DevOps, the Elite on a Mac mini) the loader and the app under names nobody knows: found by their answers, and a port
+    # that was there before the update is never opened
+    dev = FakeFM1(image)
+    dev.loader_name, dev.app_name = "Odd-7", "Odd-7"
+    names, opened, op = dev.input_names, [], dev.open
+    dev.input_names = dev.output_names = lambda: ["Other gear"] + names()
+    dev.open = lambda i, o: (opened.append(i), op(i, o))[1]
+    rc, out, err = cli([p, "--yes"], dev)
+    ok(rc == 0 and dev.bad == 0 and "done: the FM-1 runs" in out and "Other gear" not in opened,
+       "install: the loader and the app under odd port names -> found by their answers, no other gear probed")
+    dev = FakeFM1(image, identity="ota-FM-1_900", name="FMini-1 Update")
+    rc, out, err = cli([p, "--yes"], dev)
+    ok(rc == 0 and dev.bad == 0 and dev.upgrades == 1, "install: in update mode under 'FMini-1 Update' -> found, finishes")
 
     dev = FakeFM1(image, identity="ota-FM-1_900", name="Felucca Update")
     rc, out, err = cli([p, "--yes"], dev)

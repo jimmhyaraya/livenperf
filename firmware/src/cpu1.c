@@ -26,15 +26,6 @@ static int cpu1_wait(void)
     cpu1_state = CPU1_FAILED;
     return -1;
 }
-static void cpu1_mark(void) { fm1_cpu1_mark(); }
-static int cpu1_wait_mark(void)
-{
-    if (fm1_cpu1_wait_mark() == 0)
-        return 0;
-    cpu1_timeouts++;
-    cpu1_state = CPU1_FAILED;
-    return -1;
-}
 
 static uint32_t cpu1_lcg(uint32_t x)                     /* 64 steps of an LCG: the self-test's work */
 {
@@ -104,7 +95,5 @@ static const char *cpu1_label(void) { return "1 CORE"; }
 static int cpu1_on(void) { return 0; }
 static int cpu1_run(cpu1_job_t fn, uint32_t arg) { (void)fn; (void)arg; return 0; }
 static int cpu1_wait(void) { return 0; }
-static void cpu1_mark(void) {}
-static int cpu1_wait_mark(void) { return 0; }
 static uint32_t cpu1_ticks(void) { return 0; }
 #endif

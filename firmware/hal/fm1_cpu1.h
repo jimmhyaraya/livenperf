@@ -40,8 +40,6 @@
 #define FM1_C1_CLK (*(volatile uint32_t *)0x00010008u)
 #define FM1_C1_T4 (*(volatile uint32_t *)0x10804u)       /* TIMER4, 24 MHz */
 #define FM1_C1_SYNC() __asm__ volatile("csync" ::: "memory")
-/* the same for src/ (tools/build.py: no inline asm nor register macro there); LNP_FILL1 (fx.c), a measuring build */
-static inline __attribute__((always_inline)) void fm1_c1_sync(void) { FM1_C1_SYNC(); }
 
 extern void fm1_c1_entry(void);
 extern uint32_t _c1_ustack[], _c1_sstack_top[];
@@ -54,8 +52,7 @@ typedef struct {
     uint32_t pad0[12];
     volatile uint32_t alive, done;              /* core 1: started; the last job it finished */
     volatile uint32_t bad, bad_job, bad_done, bad_fn;   /* jobs it would not run: how many, the last one */
-    volatile uint32_t mark;                     /* .. the last job whose first part it finished (fm1_cpu1_mark) */
-    uint32_t pad1[9];
+    uint32_t pad1[10];
 } fm1_c1_mb_t;
 static fm1_c1_mb_t fm1_c1_mb __attribute__((aligned(64)));
 volatile uint32_t fm1_c1_trace;                 /* breadcrumbs (fm1_cpu1.S, fm1_c1_main) */
@@ -194,37 +191,6 @@ static inline int fm1_cpu1_wait(void)
         if (fm1_c1_mb.done == fm1_c1_mb.job)
             return 0;
         if (FM1_C1_T4 - t0 > 24000u * 8u) {     /* 8 ms: far past any stretch (or it faulted) */
-            fm1_cpu1_hold();
-            fm1_cpu1_bar();
-            fm1_c1_gave_up = 2;
-            return -1;
-        }
-    }
-}
-
-/* a job in two parts (after the Yei Edition): core 1, in the job, marks the first one done; core 0 may then touch what
- * that part worked on and go on beside the second one (fm1_cpu1_wait still comes before the next job) */
-static inline void fm1_cpu1_mark(void)
-{
-    FM1_C1_SYNC();
-    fm1_c1_mb.mark = fm1_c1_mb.job;             /* (core 0 leaves job alone until fm1_cpu1_wait) */
-    FM1_C1_SYNC();
-}
-/* fm1_cpu1_wait for the mark: 0 = there; -1 = core 1 is held from now on */
-static inline int fm1_cpu1_wait_mark(void)
-{
-    uint32_t t0 = FM1_C1_T4;
-    for (;;) {
-        FM1_C1_SYNC();
-        if (fm1_c1_mb.bad) {
-            fm1_cpu1_hold();
-            fm1_cpu1_bar();
-            fm1_c1_gave_up = 1;
-            return -1;
-        }
-        if (fm1_c1_mb.mark == fm1_c1_mb.job)
-            return 0;
-        if (FM1_C1_T4 - t0 > 24000u * 8u) {
             fm1_cpu1_hold();
             fm1_cpu1_bar();
             fm1_c1_gave_up = 2;
