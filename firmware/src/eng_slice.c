@@ -101,7 +101,7 @@ static inline int32_t slc_dec_next(const slc_src_t *s, slc_dec_t *d)
         d->pred = 0;
         d->idx = 0;
     }
-    b = smp_mem[g->off + (rel >> 1)];
+    b = SMP_DATA[g->off + (rel >> 1)];
     code = (rel & 1u) ? (b >> 4) : (b & 15u);
     step = IMA_STEP[d->idx];
     vd = step >> 3;
@@ -195,7 +195,7 @@ static void slc_scan(slc_src_t *s, uint32_t len)
 }
 
 /* smp_user_scan (eng_sample.c): valid 0 = the slot changes (SLICE voices on it stop), 1 = it is valid */
-UI_SMALL static void slc_user_scan(uint32_t k, int valid)
+static void slc_user_scan(uint32_t k, int valid)
 {
     slc_src_t *s = &slc_usr[k];
     uint32_t i, j, at = 0;
@@ -394,53 +394,12 @@ static void slice_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
 
 /* PATTERNS (ui.c): 9 CHOP (16 slices re-ordered), 10 STUTTER (8 slices, repeats), 11 SLICES (0..15 in order) */
 static const preset_t SLICE_PRESETS[] = {
-    {"BREAK 16", {0, 2, 0, 0, SLC_ONE, 0, 127, 127}, {0, 127, 127, 30}, 0, 0, FX(0, 0, 0, 0), PAT(9)},
-    {"CHOP 8", {0, 1, 0, 0, SLC_GATE, 0, 90, 110}, {0, 127, 127, 12}, 0, 0, FX(10, 0, 0, 0), PAT(10)},
-    {"REVERSE", {0, 2, 0, -2, SLC_ONE, 1, 127, 100}, {0, 127, 127, 30}, 0, 0, FX(0, 0, 9, 5), PAT(11)},
-    {"USR SLICE", {1, SLC_DIV_AUTO, 0, 0, SLC_ONE, 0, 127, 127}, {0, 127, 127, 30}, 0, 0, FX(0, 0, 0, 0), PAT(11)},
-    /* (LIVEnPERF after 1.2.3, Jim 2026-12-13: SLICE built, more sounds and its INIT, last; the PATTERNS above are
-     * SLOOP's, read by no LIVEnPERF build) */
-    {"BREAK KIT", {0, SLC_DIV_AUTO, 0, 0, SLC_ONE, 0, 70, 127}, {0, 127, 127, 20}, 0, 0, FX(0, 0, 0, 0)},
-    {"HALF TIME", {0, 2, 0, -12, SLC_ONE, 0, 127, 110}, {0, 127, 127, 30}, 0, 0, FX(0, 0, 0, 0)},
-    {"JUNGLE", {0, 3, 0, 5, SLC_ONE, 0, 127, 127}, {0, 127, 127, 20}, 0, 0, FX(0, 0, 0, 0)},
-    {"STUTTER", {0, 3, 0, 0, SLC_LOOP, 0, 127, 127}, {0, 127, 127, 8}, 0, 0, FX(0, 0, 0, 0)},
-    {"LOFI BREAK", {0, 2, 0, -2, SLC_ONE, 0, 127, 64}, {0, 127, 127, 30}, 0, 0, FX(24, 0, 0, 0)},
-    {"DUB BREAK", {0, 1, 0, 0, SLC_GATE, 0, 100, 96}, {0, 127, 127, 24}, 0, 0, FX(0, 0, 28, 12)},
-    {"INIT", {0, 2, 0, 0, SLC_ONE, 0, 127, 127}, {0, 64, 127, 16}, 0, 0, FX(0, 0, 0, 0)},
+    {"BREAK 16", {0, 2, 0, 0, SLC_ONE, 0, 127, 127}, {0, 127, 127, 30}, 0, 0, FX(0, 0, 0, 12), PAT(9)},
+    {"CHOP 8", {0, 1, 0, 0, SLC_GATE, 0, 90, 110}, {0, 127, 127, 12}, 0, 0, FX(10, 0, 20, 10), PAT(10)},
+    {"REVERSE", {0, 2, 0, -2, SLC_ONE, 1, 127, 100}, {0, 127, 127, 30}, 0, 0, FX(0, 0, 30, 30), PAT(11)},
+    {"USR SLICE", {1, SLC_DIV_AUTO, 0, 0, SLC_ONE, 0, 127, 127}, {0, 127, 127, 30}, 0, 0, FX(0, 0, 0, 12), PAT(11)},
 };
 
-/* (LIVEnPERF after 1.2.3) UNISON: each extra voice starts up to 255 source samples (~12 ms) into its slice, as SAMPLE's
- * start later (eng_sample.c sample_spread); in phase, eight stacked +9 dB over POLY */
-static void slice_spread(track_t *t, voice_t *v, uint32_t r)
-{
-    uint32_t pk = (uint32_t)v->s[4], k = r >> 24;   /* (127 left +4.5 dB on average) */
-    const slc_src_t *s = v->s[6] ? 0 : slc_get(pk & 3u);
-    slc_dec_t d;
-    (void)t;
-    if (!s)
-        return;
-    if ((pk >> 6) & 1u) {                               /* REV: from k samples below its end */
-        if (v->ph[0] > v->ph[2] + k)
-            v->ph[0] -= k;
-        return;
-    }
-    if (v->ph[0] + k >= v->ph[2])
-        return;
-    d.pos = v->ph[0], d.pred = v->s[0], d.idx = v->s[1], d.seg = (pk >> 2) & 15u;
-    while (k--)
-        slc_dec_next(s, &d);
-    v->ph[0] = d.pos, v->s[0] = d.pred, v->s[1] = d.idx;
-    v->s[4] = (int32_t)((pk & ~(15u << 2)) | d.seg << 2);
-}
-
-/* LIVEnPERF 2.7 (tools/build.py pin_eng, a measuring build): bytes that put the engines after this one, SUPERSAW to
- * J-OBX, where the measured build has them. In .done, which no engine without its own envelope is asked (voice.c .ownenv):
- * the compiler lays the functions in the order the engines name them, and these come just before SUPERSAW's */
-#if defined(LNP_PADE) && LNP_PADE > 0
-static int lnp_pade(track_t *t, voice_t *v) { (void)t; (void)v; fm1_c1_fill(); return 1; }
-#else
-#define lnp_pade 0
-#endif
 static const engine_t ENG_SLICE = {
     "SLICE", {"SLCE", "PLAY"},
     {
@@ -455,5 +414,4 @@ static const engine_t ENG_SLICE = {
     },
     SLICE_PRESETS, sizeof(SLICE_PRESETS) / sizeof(SLICE_PRESETS[0]), -1, slice_note_on, slice_render,
     0xFB2C, {P_E0, P_E1, P_E3, P_E6}, 0, slice_amp,
-    0, 0, 0, lnp_pade, slice_spread,                    /* (LIVEnPERF after 1.2.3: UNISON's spread) */
 };
