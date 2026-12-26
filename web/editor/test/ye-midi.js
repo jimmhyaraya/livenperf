@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // In the page, before its scripts: a Yei Edition on USB-MIDI, its real SysEx code (ye-sysex.c's wasm, served at /ysx.wasm); or another unit (window.__wasm, __yeId).
 (() => {
+  if (!window.__yeiOff) localStorage.setItem("lnp-ed-yei", "1");   // (0.43.4: the Yei page is off for the public)
   const pack7 = (b) => { const o = []; let a = 0, n = 0; for (const x of b) { a |= x << n; n += 8; while (n >= 7) { o.push(a & 127); a >>>= 7; n -= 7; } } if (n) o.push(a & 127); return o; };
   const idFrame = (t) => { const d = new Uint8Array(34); d[1] = 0x59; d[2] = 0x11; for (let i = 0; i < t.length; i++) d[6 + i] = t.charCodeAt(i); return Uint8Array.from([0xF0, ...pack7(d), 0xF7]); };
   const input = { id: "i", name: "SMK-37 Elite", type: "input", state: "connected", onmidimessage: null, addEventListener() {}, removeEventListener() {}, open: async () => input };
