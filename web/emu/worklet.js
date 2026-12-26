@@ -8,7 +8,8 @@
 // The flash the page keeps (SLOOP's map): projects, sections, autosave A, user samples and user presets
 // 0x97000..0xDFFFF; the FM6 bank, the free area, settings and autosave B 0xE5000..0xFFFFF. Only the sectors that
 // hold something (an erased sector is all 0xFF). {offset: bytes}
-export const STORE_AREAS = [[0x97000, 0xE0000], [0xE5000, 0x100000]];
+// LIVEnPERF 2.5: the language pack too, 0x8B000..0x92FFF (fm1_flash_map.h FL_LNG).
+export const STORE_AREAS = [[0x8B000, 0x93000], [0x97000, 0xE0000], [0xE5000, 0x100000]];
 export function storeSectors(nor) {
   const out = {};
   for (const [a, b] of STORE_AREAS)
