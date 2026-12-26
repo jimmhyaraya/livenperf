@@ -933,12 +933,20 @@ static uint8_t tone_left[NTRK];                         /* the fade's blocks lef
 #define LNP_FILL_I(k) if (LNP_PAD1 > (k)) fm1_c1_sync()
 #define LNP_FILL1() do { LNP_FILL_I(0); LNP_FILL_I(1); LNP_FILL_I(2); LNP_FILL_I(3); LNP_FILL_I(4); LNP_FILL_I(5); \
                          LNP_FILL_I(6); LNP_FILL_I(7); LNP_FILL_I(8); LNP_FILL_I(9); LNP_FILL_I(10); LNP_FILL_I(11); \
-                         LNP_FILL_I(12); LNP_FILL_I(13); LNP_FILL_I(14); LNP_FILL_I(15); } while (0)
+                         LNP_FILL_I(12); LNP_FILL_I(13); LNP_FILL_I(14); LNP_FILL_I(15); LNP_FILL_I(16); LNP_FILL_I(17); \
+                         LNP_FILL_I(18); LNP_FILL_I(19); LNP_FILL_I(20); LNP_FILL_I(21); LNP_FILL_I(22); LNP_FILL_I(23); \
+                         LNP_FILL_I(24); LNP_FILL_I(25); LNP_FILL_I(26); LNP_FILL_I(27); LNP_FILL_I(28); LNP_FILL_I(29); \
+                         LNP_FILL_I(30); LNP_FILL_I(31); } while (0)
 #else
 #define LNP_FILL1() do { } while (0)
 #endif
-static LNP_LATE void lnp_mute_rest(track_t *t, int hold)
+static LNP_LATE void lnp_mute_rest(track_t *t, int hold, int tone)
 {
+    if (tone && !hold) {                                /* (LIVEnPERF 2.6, SV26-07: TONE's tail runs out unheard too; 2.6.3:
+                                                         * here, so that mix_part_run is no longer than the 2.6.2's) */
+        memset(tflt[(uint32_t)(t - trk) % NTRK].z, 0, sizeof tflt[0].z);
+        tone_left[(uint32_t)(t - trk) % NTRK] = t->tail ? t->tail : 1u;
+    }
     if (t->p[P_TFLT] < 0 && !hold)
         memset(tflt[(uint32_t)(t - trk) % NTRK].z, 0, sizeof tflt[0].z);
     t->dist_hp = t->dist_lp1 = t->dist_lp2 = 0;
@@ -982,11 +990,7 @@ static void mix_part_run(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b)
         slicer_track(t, 0, n);
         if (t->ins_run)
             ins_rest(t);                                /* (LIVEnPERF 2.4: back from MUTE without what it held before) */
-        if (tone && !hold) {                            /* (LIVEnPERF 2.6, SV26-07: TONE's tail runs out unheard too) */
-            memset(tflt[(uint32_t)(t - trk) % NTRK].z, 0, sizeof tflt[0].z);
-            *tl = t->tail ? t->tail : 1u;
-        }
-        lnp_mute_rest(t, hold);                         /* (2.7, SV26-08; out of this function: its size the 2.6.2's) */
+        lnp_mute_rest(t, hold, tone);                       /* (2.7, SV26-08; out of this function: its size the 2.6.2's) */
         LNP_FILL1();                                    /* (a measuring build: bytes that bring it to that size) */
         snd_rest[(uint32_t)(t - trk) % NPART] = 1;
         *quiet = hold ? 2u : *quiet;

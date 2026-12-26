@@ -262,6 +262,33 @@ UI_SMALL static void lnp_end_tgl(void)                   /* (v0.3) END: a crash 
     }
     lnp_gen++;
 }
+/* lnp_poll's, once in a unit's life. LIVEnPERF 2.6.3: out of it, so that what this version added there leaves the engines
+ * and the constants, all after it, where the 2.6.2 has them; LNP_PAD2 instructions that do nothing fill the rest */
+#if defined(LNP_PAD2) && LNP_PAD2 > 0
+#define LNP_FILL2() fm1_c1_fill()
+#else
+#define LNP_FILL2() do { } while (0)
+#endif
+UI_SMALL static LNP_LATE void lnp_poll_once(void)
+{
+    if (!(lnp_set.rsv[0] & LNP_R0_LT11)) {               /* (1.1, Jim 2026-12-11: once, LIGHTS OFF to LOW, the factory's
+                                                          * since 1.0.1: OFF was never a choice before; OFF after it kept) */
+        lnp_set.rsv[0] = (uint8_t)(LNP_R0_UP(lnp_set.rsv[0]) | LNP_R0_LT11);
+        if (lights_lvl == LIGHTS_OFF)
+            lights_lvl = LIGHTS_LOW, settings_later = 1;
+        lnp_set_touch();
+    }
+    if (!(lnp_set.rsv[2] & 0x80u)) {                     /* (once, after the boot's settings: the AMBER identity over a
+                                                          * palette kept from before; COLOR picks another after, kept) */
+        lnp_set.rsv[2] |= 0x80u;
+        theme_on = 0;
+        settings.palette = 1;
+        palette_set(1);
+        settings_later = 1;
+        lnp_set_touch();
+        ui.force = 1;
+    }
+}
 #ifndef LNP_BL   /* (1.0) the battery log (-test): the SMK-37's only, its sector 0xBA000 (the FM-1 has none left: the user
                   * presets took SLOOP's; its curve from 0.9.2 -test). The host test asks for it (its flash is RAM) */
 #define LNP_BL (LNP_TEST && FELUCCA_FLASH && BOARD_SMK37)
@@ -348,22 +375,9 @@ UI_SMALL static void lnp_poll(void)
 #endif
     lnp_qpoll();
     lnp_factory_poll();
-    if (!(lnp_set.rsv[0] & LNP_R0_LT11)) {               /* (1.1, Jim 2026-12-11: once, LIGHTS OFF to LOW, the factory's
-                                                          * since 1.0.1: OFF was never a choice before; OFF after it kept) */
-        lnp_set.rsv[0] = (uint8_t)(LNP_R0_UP(lnp_set.rsv[0]) | LNP_R0_LT11);
-        if (lights_lvl == LIGHTS_OFF)
-            lights_lvl = LIGHTS_LOW, settings_later = 1;
-        lnp_set_touch();
-    }
-    if (!(lnp_set.rsv[2] & 0x80u)) {                     /* (once, after the boot's settings: the AMBER identity over a
-                                                          * palette kept from before; COLOR picks another after, kept) */
-        lnp_set.rsv[2] |= 0x80u;
-        theme_on = 0;
-        settings.palette = 1;
-        palette_set(1);
-        settings_later = 1;
-        lnp_set_touch();
-        ui.force = 1;
+    if (!(lnp_set.rsv[0] & LNP_R0_LT11) || !(lnp_set.rsv[2] & 0x80u)) {
+        lnp_poll_once();
+        LNP_FILL2();
     }
     lnp_drlink();
     {                                                    /* (2.5, Jim 2026-12-22) the bank played last, 4 s on it, kept

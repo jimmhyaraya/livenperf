@@ -93,7 +93,7 @@ static const int32_t *lnp_side_of(const track_t *t, const int32_t *b)   /* b: th
     return sd;
 }
 /* (2.7, SV26-08) fx.c mix_part_run, the part MUTEd: the rotary's split is not run, from rest after it */
-static inline void lnp_side_rest(const track_t *t)
+static inline __attribute__((always_inline)) void lnp_side_rest(const track_t *t)
 {
     if (ORG_IS(t->engine))
         ORGAN_MEM(t)->t.xlp = 0;

@@ -160,5 +160,35 @@ check(off == 0, f"landed on by a neighbour: found {off} {calls}")
 off, calls = jumpy(lambda p: p - 10 if p <= 542 else p + 10)
 check(off is None, f"far from it whatever the bytes: a release stops {off} {calls}")
 
+# (2.6.3) the engines, with instructions in lnp_poll
+def eng(at0, unit, rel=27, jump=0, mixes=0):
+    er, mr, calls = build.pin_ref("smk37:ju8_render"), build.pin_ref("smk37"), []
+
+    def fake(pad=0, fill=0, front=None, eng=0):
+        calls.append((pad, fill, eng))
+        at = at0 + unit * eng + (jump if eng else 0)
+        return (b"%d" % eng, f"{er + at:08x} l     F .text\t\t 00000b3a ju8_render\n"
+                f"{mr + (mixes if eng else 0):08x} l     F .text\t\t 00002b4a mix_block\n", "", "")
+    keep, board, last, r = build.build_app, build.BOARD, build.PIN_LAST, build.LNP_REL
+    build.build_app, build.BOARD, build.PIN_LAST, build.LNP_REL = fake, "smk37", (0, 5, None), rel
+    try:
+        out = build.pin_eng(fake())
+    except SystemExit:
+        return None
+    finally:
+        build.build_app, build.BOARD, build.PIN_LAST, build.LNP_REL = keep, board, last, r
+    check(all(c[:2] == (0, 5) for c in calls[1:]), f"mix_block's fillings kept {calls}")
+    check(out[0] == b"%d" % calls[-1][2], "the build given back is the last one built")
+    return build.pin_sym(out[1], "ju8_render")[0] - er
+
+
+check(eng(0, 2) == 0, "the engines there already")
+for a in (-2, -14, -56, -100):
+    check(eng(a, 2) == 0 and abs(eng(a, 4)) <= 2, f"the engines {a} bytes before: at their place {eng(a, 2)} {eng(a, 4)}")
+    check(abs(eng(a, 2, jump=4) or 0) <= 2, f"{a}, a call 4 bytes longer with them {eng(a, 2, jump=4)}")
+check(eng(36, 2) is None, "36 bytes further, nothing to take off: a release stops")
+check(eng(36, 2, rel=None) == 36, "no release: said, as it is")
+check(eng(-20, 2, mixes=2) is None, "mix_block moved with them: a release stops")
+
 print("lnp_pin:", "FAILED" if fails else "ok")
 sys.exit(1 if fails else 0)

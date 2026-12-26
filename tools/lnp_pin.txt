@@ -19,3 +19,8 @@ smk37:dco_render       020569f6
 smk37:dco_post         020579e4
 smk37-test:dco_render  02057a30
 smk37-test:dco_post    02058a1e
+# the engines (pin_eng), J-8's render: after them the constants
+fm1:ju8_render         02056a8a
+fm1-test:ju8_render    02056f36
+smk37:ju8_render       0205e850
+smk37-test:ju8_render  0205f88a

@@ -204,12 +204,19 @@ def build_loader():
 PIN_FRONT = "KEEP(*(.lnp_pada)) *(.text.dco_render) KEEP(*(.lnp_padb)) *(.text.dco_post) "
 
 
-def build_app(pad=0, fill=0, front=None):
+PIN_LAST = (0, 0, None)             # (the last build_app's: pin_eng adds its own to them)
+
+
+def build_app(pad=0, fill=0, front=None, eng=0):
+    global PIN_LAST
+    PIN_LAST = (pad, fill, front)
     flags = [*CFLAGS, *BOARD_DEFS[BOARD], "-Ifirmware/hal", "-Ifirmware/src", "-Ibuild/gen"]
     if pad:                         # LIVEnPERF 2.7: main.c lnp_pad0 (pin_app)
         flags.append(f"-DLNP_PAD0={pad}")
     if fill:                        # fx.c LNP_FILL1
         flags.append(f"-DLNP_PAD1={fill}")
+    if eng:                         # lnp_midi.c LNP_FILL2
+        flags.append(f"-DLNP_PAD2={eng}")
     if front is not None:           # main.c lnp_pada, lnp_padb: the J-106's renders first, each at its place
         flags += [f"-DLNP_PADA={front[0]}", f"-DLNP_PADB={front[1]}"]
     for flag in ("FELUCCA_FLASH", "FELUCCA_OTA", "FELUCCA_OTA_DRYRUN", "FELUCCA_CDC", "FELUCCA_UART",
@@ -315,7 +322,7 @@ def pin_fill(size, want, n, size0):
     bytes: one is taken for 2 bytes until a build says otherwise. 0: it is as long or longer, or it cannot"""
     unit = (size - size0) // n if n and size > size0 else 2
     need = want - size0
-    return need // unit if need > 0 and unit > 0 and need % unit == 0 and need // unit <= 16 else 0
+    return need // unit if need > 0 and unit > 0 and need % unit == 0 and need // unit <= 32 else 0
 
 
 def pin_ref(key, path=None):
@@ -406,6 +413,49 @@ def pin_app(built, j106=False):
         raise SystemExit(f"pin: the code did not come to its place: {seen}")
     print("pin: the code did not come to its place: built without the bytes", seen)
     return build_app()
+
+
+PIN_ENG = "ju8_render"              # the engines lie together after lnp_poll, the constants after them
+
+
+def pin_eng(built):
+    """(2.6.3) after pin_app: the engines where the measured build has them, with instructions of lnp_poll's LNP_FILL2;
+    the constants come after and follow. The 2.6.3 had the 2.6.2's code but for a few bytes, with the engines 30 to 36
+    further and the constants 700, and took 15 notes more off in the Pro's 76 rows (2026-12-26)"""
+    key = BOARD + ("-test" if os.environ.get("LNP_TEST") == "1" else "")
+    ref, last = pin_ref(f"{key}:{PIN_ENG}"), PIN_LAST
+    strict = LNP_REL is not None and not os.environ.get("LNP_ID_Z") and os.environ.get("LNP_TEST") != "1"
+    if ref is None:
+        if strict:
+            raise SystemExit(f"pin: no measured place for {key}:{PIN_ENG} (tools/lnp_pin.txt)")
+        print(f"pin: no measured place for {key}:{PIN_ENG}: the engines as they fall")
+        return built
+    mix = pin_sym(built[1], "mix_block")
+    n, out, seen = 0, built, {}
+    try:
+        for _ in range(7):
+            at = pin_sym(out[1], PIN_ENG)[0] - ref
+            if pin_sym(out[1], "mix_block") == mix:
+                seen[n] = at
+            if not at:
+                break
+            unit = max(2, (at - seen[0]) // n) if n and 0 in seen and at > seen[0] else 2
+            m = max(n - at // unit, 0)
+            if m in seen or m > 256:                # (calls that change length: a step to the side)
+                m = next((k for k in (n + 1, n - 1, n + 2, n - 2) if k >= 0 and k not in seen), n)
+            if m == n:
+                break
+            n, out = m, build_app(*last, eng=m)
+    except SystemExit:
+        pass
+    best = min(seen, key=lambda k: abs(seen[k]))
+    if best != n or n not in seen:
+        out = build_app(*last, eng=best)
+    said = f"{PIN_ENG} {seen[best]:+d} bytes from {ref:#x}, {best} instructions in lnp_poll"
+    if abs(seen[best]) > PIN_NEAR and strict:
+        raise SystemExit(f"pin: the engines did not come to their place: {said}")
+    print("pin:", said if abs(seen[best]) <= PIN_NEAR else "NOT AT THEIR PLACE, " + said)
+    return out
 
 
 def check(img, syms, dis, rt):
@@ -580,6 +630,8 @@ def main():
     # passage's F3 sounds; without, more notes are shed; 2 is worse) every build pins the mixing; LNP_PIN=0: as it falls
     if os.environ.get("LNP_PIN", "1") in ("1", "2"):   # (2: the J-106's renders at their places too)
         img, syms, dis, rt = pin_app((img, syms, dis, rt), os.environ.get("LNP_PIN") == "2")
+    if os.environ.get("LNP_PIN", "1") == "1":
+        img, syms, dis, rt = pin_eng((img, syms, dis, rt))
     errors, notes = check(img, syms, dis, rt)
     hal_err = mmio_check()
     errors += hal_err
