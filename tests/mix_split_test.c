@@ -256,6 +256,7 @@ static int child(uint32_t s, int32_t mask, res_t *out)  /* the render in a fresh
     return got == sizeof *out && WIFEXITED(st) && WEXITSTATUS(st) == 0 ? 0 : -1;
 }
 
+#ifndef SPLIT_LIB                                        /* (tests/lnp_fxlate_test.c takes the scenes alone) */
 int main(int argc, char **argv)
 {
     int quick = argc > 1 && !strcmp(argv[1], "QUICK"), fails = 0;
@@ -308,3 +309,4 @@ int main(int argc, char **argv)
            getenv("CHAOS") ? getenv("CHAOS") : "0", lost, fails ? "FAIL" : "PASS");
     return fails ? 1 : 0;
 }
+#endif

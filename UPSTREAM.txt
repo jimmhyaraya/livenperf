@@ -917,6 +917,10 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   synpanel_t, JE_N_* and engine_t.panel, params.c JE_NAMES and PK_HAS, eng_dco.c DCO_PANEL. The lists and their words:
   shared/engines/je_<engine>_panel.h, je_panel_names.h; lnp_panel.h, lnp_ui.c.
   icons.c ICON_MAP: the engines' EDIT labels only with LNP_SEQ_UI (no icon on the rows).
+- (2.7) J-PRO's new controls, from the Yei Edition (its voice.c 4fecd91a, e4f524f6, 225bbc19). voice.c lfo_wave: the
+  three SHAPE switches summed (marked). track_render: lnp_lp / lnp_lf / lnp_ls, the LFO to pitch, filter and shape, which
+  WHEEL-MOD gates by the wheel and SOURCE MIX mixes with noise (marked; every other sound: the LFO as it was); the SMK's
+  wheel vibrato not with WHEEL-MOD on. The values: eng_polymod.c, packed in a USER record (lnp_xpack.h).
 
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.
@@ -930,9 +934,24 @@ same function, apply it by hand, add a test that fails without it, and add a lin
 - tools/build.py pin_app (PIN_NEAR): the bytes around the nearest build tried, and that one taken up to 2 bytes from its place; the build given back is always the last one built (DevOps, 2.7).
 - firmware/src/voice.c track_render (PAD_GL_IN, PAD_GL_OUT, boards with pads only), eng_drawbar.c and shared/engines/je_organ.c (ORG_TABS: J-FISA's five tabs past REG 7; the Yei does not define it): the pads' ENGINE mode, LIVEnPERF 2.7 (Port).
 - tools/build.py main: LNP_PIN is 1 unless set (2.7, the Pro's and the Elite's measures of 2026-12-25); LNP_PIN=0 builds without the pin.
-- firmware/src/panel.c (LIGHTS_NS): the dim lights' MID and HIGH 1300 and 2600 ns (were 1000, 2000), LIVEnPERF 2.7 (Port).
+- firmware/src/panel.c (LIGHTS_NS): the dim lights' MID and HIGH 1300 and 2600 ns (were 1000, 2000), LIVEnPERF 2.7 (Port); tests/ui_pages_test.c asks for these.
 - tests/target_budget.py, .txt: without CHIP's and TRIO's loops (no longer built), LIVEnPERF 2.7.
 - firmware/src/ui_draw.c (draw_foot): lnp_foot_groups, the footer's row of groups while editing, LIVEnPERF 2.7
 - seq.c midi_cc (marked): CC 1, the mod wheel, to lnp_modw; its two calls of events_block tell lnp_on_wheel first (a
   wheel left up on the track chosen before); voice.c track_render (marked): that much vibrato at least,
   AFTERTOUCH's own (SLOOP takes no CC 1).
+- J-OBX as the Yei Edition's 0.9.7 (LIVEnPERF 2.7): core.h engine_t.older and upreset.c (every loaded sound passes it
+  before its values are clamped), voice.c env_tick (marked: J-OBX's attack), params.c LNP_SW on every board (J-OBX's
+  eight switches, bits of P_X4 and P_X12), shared/engines/je_obx.c OBX_F1 and OBX_KEYB (optional, for this host).
+- firmware/src/fx.c (fxq, fx_take, fx_render, fx_due, cpu1_units_job, mix_block; marked), punch.c (fpend; marked): the three
+  buses rendered by the second core, one block late (LNP_FXLATE, 1; 0: as SLOOP), after the Yei Edition's c1fx, LIVEnPERF 2.7
+  firmware/src/cpu1.h LNP_PROF (a measuring build's counters, off: nothing compiled): fx.c mix_block, mix_units, mix_drums; main.c fm1_timer5_irq and the loop; audio.c; lnp_stats.c (after STATS' values); tools/build.py; release.yml measure Z = 9.
+  firmware/src/seq.c events_block (LNP_PROF only): PF_EV_HEAD, PF_EV_SEQ, two counters inside PF_EVENTS; off: nothing compiled.
+  firmware/src/usb.c uac_tap and main.c fm1_timer5_irq (LNP_PROF only): PF_TAP and the USB audio's two switches of a measuring build (cpu1.h LNP_PF_SW_*, STATS_CLR's byte); off: nothing compiled.
+- firmware/src/punch.c punch_process (marked): the ring at rest written with one store a sample (CPU, f27b9fcb), LIVEnPERF 2.7;
+  cpu1.h LNP_PF_SW_FX0, _PUNCH, _EV: the 2.7's savings off one by one in a measuring build (STATS_CLR's byte), LIVEnPERF 2.7
+- SLICE's BREAK out of the program (LIVEnPERF 2.7, Jim 2026-12-26): tools/gen_samples.py (docs/samples/examples/break.bin,
+  no SLC_BREAK_INIT, SMP_DATA 4 B), eng_slice.c slc_src, eng_sample.c smp_named; lnp_parts.c lnp_smp_miss says it.
+- J-PRO as the Yei Edition's a56674de (LIVEnPERF 2.7), marked: voice.c (J-PRO's volume attack, its cutoff and POLY MOD
+  gliding, .older's sounds), upreset.c (a packed record's values past 127, a retired engine's not clamped), engines.c
+  (fm6_track_loaded: lnp_pro_loaded with it), params.c, ui_input.c and core.h (synsw_t: a panel's place over several values).

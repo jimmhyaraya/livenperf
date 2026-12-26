@@ -168,6 +168,7 @@ enum {                          /* per-track parameters */
     P_NALL
 };
 #define NPX 24u
+#include "lnp_xpack.h"
 
 enum {                          /* global parameters */
     G_BPM, G_SWING, G_CLOCK, G_TUNE,
@@ -279,6 +280,16 @@ typedef struct { uint8_t id, s, n; } synknob_t;
 typedef struct synpanel { uint8_t n; synknob_t k[]; } synpanel_t;
 #define P_PK0 0xC0u
 #define P_PKN 48u                /* (UX fm1-interruptores-con-giro: twelve rows, a switch a place) */
+/* (2.7, J-PRO) a place of a panel that is no single value: a switch kept over several (top 1), or a dial 0 .. top over
+ * more than one. Its id on the panel: P_SW0 + its number in the engine's table (engine_t.sw). ml: the value under it for
+ * everything that knows values alone (MIDI LEARN, a fader, the controllers' text), 0: none (params.c page_id) */
+#define P_SW0 0x80u
+#define P_SWN 32u
+typedef struct { uint8_t top, ml; char lab[6]; } synsw_t;   /* lab: a switch's name; the FM-1: a dial's too */
+/* v reads place g of the sound p (set < 0) or sets it to `set`; *old: a word that says what a sound of before has there
+ * and no switch does, until one is set (0: none) */
+typedef struct { int32_t (*v)(int16_t *p, uint32_t g, int32_t set, const char **old); synsw_t sw[]; } synsws_t;
+_Static_assert((uint32_t)P_NALL <= P_SW0 && P_SW0 + P_SWN <= P_PK0, "the panel's own ids");
 typedef struct {
     const char *name;
     int8_t e[8];                 /* P_E0..P_E7 (signed: an interval below the note; every value fits) */
@@ -336,13 +347,19 @@ typedef struct {
     uint8_t xn;
     int32_t (*fenv)(struct track *t, voice_t *v, int32_t env);
     void (*from25)(int16_t *p);
+    void (*older)(int16_t *p);   /* (2.7) every sound that is loaded passes here before its values are clamped: one stored with
+                                  * this engine's values of before is told by the values themselves (J-OBX: OBX_SW_27) */
     const char *xtitle[3];       /* the pages' titles: P_X0..3 EDIT 3, P_X4..7 EDIT 4, P_X8..11 ENV FLT (0: those); a page is
                                   * shown if any of its four has a label; P_X12.. are on no page (the web editor's) */
     /* (LIVEnPERF 2.7; optional) the synth's panel, from the list both firmwares read (shared/engines/je_<engine>_panel.h):
      * its knobs in the original's order, pages of eight, each shown as two rows of four (PAGES' PANEL rows, P_PK0 ..) */
     const struct synpanel *panel;
+    const synsws_t *sw;          /* (2.7) the panel's places over several values */
     const param_desc_t *(*cdesc)(const struct track *t, uint32_t id);   /* a common value (not P_E0..) as this engine means it
                                   * (its label, names, range: P_ED_SHP, P_LD_SHP ...; "--": nothing here), 0: as every engine's */
+    const int8_t *xpk;           /* (2.7) its own values packed in a USER record (lnp_xpack.h): {x, bits, min} each, x < 0
+                                  * the end; 0: a byte each (UP_XAT, xat) */
+    uint8_t xpw;                 /* (2.7) how many of them a row of xpre has (0: xn) */
     const uint8_t *xat;          /* an engine with more than 12 of them: 12 P_* ids it does not use, where a USER record
                                   * keeps P_X12..23 (those read back at their defaults); 0: P_X12.. are not stored */
     uint8_t fltv;                /* (2.6) the P_* value ENV DEST's FLT shows and turns (J-8: EDIT 1's ENV; .cdesc its label,

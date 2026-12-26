@@ -82,6 +82,8 @@ run "LIVEnPERF 2.5: the FM-1's backup into an SMK-37 and back: every bank sounds
     sh -c "'$OUT/lnp_rest25_fm1' make '$OUT/r25f' && '$OUT/lnp_rest25_smk' take '$OUT/r25f' && '$OUT/lnp_rest25_smk' make '$OUT/r25s' && '$OUT/lnp_rest25_fm1' take '$OUT/r25s'"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_bk_test" tests/lnp_bk_test.c -lm
 run "LIVEnPERF: the setlist and the songs through the editor's backup (40..51, 52.. USER, 96 NAMES)" "$OUT/lnp_bk_test"
+$CC -O2 -w -DLNP_PROF=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_prof_test" tests/lnp_prof_test.c -lm
+run "LIVEnPERF, a measuring build (LNP_PROF): the counters after STATS' values, the USB audio's switches by STATS_CLR's byte" "$OUT/lnp_prof_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_rmt_test" tests/lnp_rmt_test.c -lm
 run "LIVEnPERF: the MIDI remote (buttons, knobs, LEARN with its channel, kept with the setlist)" "$OUT/lnp_rmt_test"
 $CC -O2 -w -DLNP_TEST=1 -DLNP_BL=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_test_test" tests/lnp_test_test.c -lm
@@ -200,6 +202,13 @@ run "1.2 GLO > VELO on the SMK-37: HARD from the factory, a MIN per engine" "$OU
 $CC -O1 -g -w -DLNP_CHIP=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_chip_test" tests/lnp_chip_test.c -lm
 run "LIVEnPERF 1.1: CHIP plays TRIO's sounds as they were; retired engines' sounds to the nearest; none offered" \
     "$OUT/lnp_chip_test"
+for b in fm1: "smk:-DBOARD_SMK37=1"; do
+    san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \
+        -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_pro27_${b%%:*}" tests/lnp_pro27_test.c -lm &&
+    run "LIVEnPERF 2.7 (${b%%:*}): J-PRO's new controls through the voice (A's level, NOISE, A's FREQUENCY, CUTOFF past 10, B's KEYBOARD, the LFO's SHAPE switches, WHEEL-MOD by the wheel, SOURCE MIX, the vibrato off A; 300 at random bounded)" "$OUT/lnp_pro27_${b%%:*}"
+done
+$CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -Itests -o "$OUT/lnp_xpack_test" tests/lnp_xpack_test.c -lm
+run "LIVEnPERF 2.7: an engine's own values packed in a USER record (J-PRO: every value at its ends, 20000 at random, the layout by the spec, records of 2.6 as 2.6 read them, damaged records in range)" "$OUT/lnp_xpack_test"
 $CC -O1 -g -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_nochip_test" tests/lnp_nochip_test.c -lm
 run "LIVEnPERF 2.7: CHIP and OPS4 retired: their sounds to the nearest, the bank's numbers kept, offered nowhere" \
     "$OUT/lnp_nochip_test"
@@ -307,6 +316,13 @@ run "LIVEnPERF 2.4: no sum past 32 bits in the render: every preset at full, eve
 run "LIVEnPERF 2.4: an automatic write never while a voice sounds" sh tests/lnp_aq24.sh
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_stuck_test" tests/lnp_stuck_test.c -lm
 run "LIVEnPERF 1.4.3: no note left sounding (LATCH off with a key held, a sound changed under the ARP and the pedal, a note again on another track)" "$OUT/lnp_stuck_test"
+# LIVEnPERF 2.7: GLO > PLAY > NOTES (SAFE / NORMAL / MAX): the limits on 1..3 parts, the page, the setting; MAX sounds as with no limits
+for b in "" "-DBOARD_SMK37=1"; do
+    $CC -O2 -w $b -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_notes_test" tests/lnp_notes_test.c -lm
+    $CC -O2 -w $b -DLNP_LOAD=0 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_notes_off" tests/lnp_notes_test.c -lm
+    run "LIVEnPERF 2.7: SAFE / NORMAL / MAX, the notes at once by engine $b" "$OUT/lnp_notes_test"
+    run "LIVEnPERF 2.7: MAX sounds as the core with no limits $b" sh -c "[ \"\$($OUT/lnp_notes_test hash)\" = \"\$($OUT/lnp_notes_off hash)\" ]"
+done
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -DLNP_TEXTURE=1 -DLNP_SEQ_UI=1 -o "$OUT/fx251_test" tests/fx251_test.c -lm
 run "after Felucca 1.4 / 1.5: INSERT, filter TYPE, ENV SYNC, LFO 2, drum mutes, MIDI LEARN" "$OUT/fx251_test"
 
@@ -462,7 +478,7 @@ $CC -O2 -w -DLNP_SEQ_UI=1 -DLNP_WAVE=1 -Ibuild/gen -Ifirmware/src -o "$OUT/regre
 run "regression with SLOOP's sequencer (LNP_SEQ_UI=1): the same golden file, its 2 song renders too" \
     env -u CPU_VALGRIND SKIP_CPU_VALGRIND=1 "$OUT/regress_seq" tests/golden.txt tests/cpu_baseline.txt
 # SLICE (tests/slice_test.c; LIVEnPERF after 1.2.3: built by default): a user-style loop (tests/slice_loop.py) as a
-# slot image (fm1_sample_upload.py build), the built-in BREAK
+# slot image (fm1_sample_upload.py build), and BREAK, the example docs/samples/examples/break.bin (2.7: no more built in)
 python3 tools/gen_waves.py build/genwav >/dev/null &&   # (a test input only: since 1.3 no package has its sounds)
     python3 tests/slice_loop.py "$OUT/slice_loop" >/dev/null &&
     python3 tools/fm1_sample_upload.py build LOOP "$OUT/slice_loop" "$OUT/slice_loop.wav" >/dev/null || fail=1
@@ -470,7 +486,7 @@ python3 tools/gen_waves.py build/genwav >/dev/null &&   # (a test input only: si
 # reverb's tail of the test before, gone with the presets' REVERB
 $CC -O2 -w -DLNP_SEQ_UI=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/slice_test" tests/slice_test.c -lm
 mkdir -p build/slice_demo
-run "SLICE: BREAK's table, AUTO onsets, REV, keys, ONE / GATE / LOOP, demos" "$OUT/slice_test" "$OUT/slice_loop" build/slice_demo
+run "SLICE: BREAK from its slot, AUTO onsets, REV, keys, ONE / GATE / LOOP, demos" "$OUT/slice_test" "$OUT/slice_loop" build/slice_demo
 # (after 1.3, Jim 2026-12-13) nothing of the Hügelton Sample Pack (gen_waves.py) in a package
 run "samples: CC0 only (no gen_waves.py in the build; the GM kit and BREAK from samples-cc0/KIT)" sh tests/cc0_only.sh
 
@@ -488,6 +504,10 @@ fi
 # the render split over the two cores (fx.c mix_units): the golden renders and tests/mix_split_test.c (three
 # FORMANT, FM6 or PHYS parts, S&H LFOs, mutes, the drums through the SLICER and the FILTER, the metronome: every
 # split of the units against none) under every mode of the host double of core 1, and under ThreadSanitizer
+for k in 0 1; do $CC -O2 -w -Ibuild/gen -Ifirmware/src -DLNP_TEXTURE=1 -DLNP_SEQ_UI=1 -DLNP_FXLATE=$k -o "$OUT/lnp_fxlate$k" tests/lnp_fxlate_test.c -lm; done
+"$OUT/lnp_fxlate0" "$OUT/fxlate0.bin" && "$OUT/lnp_fxlate1" "$OUT/fxlate1.bin" || fail=1
+run "LIVEnPERF 2.7: the buses on the second core: the same wet, one block late; FREEZE in and out with no step" "$OUT/lnp_fxlate1" CMP "$OUT/fxlate0.bin" "$OUT/fxlate1.bin"
+rm -f "$OUT/fxlate0.bin" "$OUT/fxlate1.bin"
 run "the render split over the two cores: every mode of the second core's host double (tests/cpu1_modes.sh)" sh tests/cpu1_modes.sh
 
 run "installer CLI (fm1_install.py) against a simulated FM-1" python3 tests/install_test.py

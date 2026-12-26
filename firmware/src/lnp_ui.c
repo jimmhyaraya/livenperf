@@ -411,11 +411,17 @@ static const char *lnp_panel_name(uint32_t i, const char **sec)
         }
         if (i >= e->panel->n || e->panel->k[i].id == 0xFFu)
             return 0;
+        if (e->sw && e->panel->k[i].id >= P_SW0 && e->panel->k[i].id < P_SW0 + P_SWN &&
+            (LNP_PANEL_SHORT || e->sw->sw[e->panel->k[i].id - P_SW0].top == 1u)) {   /* (core.h synsw_t: its own name) */
+            *sec = JE_NAMES[e->panel->k[i].s & (LNP_PANEL_SHORT ? 63u : 255u)];
+            return e->sw->sw[e->panel->k[i].id - P_SW0].lab;
+        }
 #if LNP_PANEL_SHORT
         *sec = JE_NAMES[e->panel->k[i].s & 63u];
         if (e->panel->k[i].s >> 6)
             return JE_NAMES[e->panel->k[i].s >> 6 == 1u ? JE_N_ENV : e->panel->k[i].s >> 6 == 2u ? JE_N_LFO : JE_N_DEPTH];
-        if (e->panel->k[i].id == P_LD_SHP && TSEL->eng_req % NENGINES != ENGI_JU8 && TSEL->eng_req % NENGINES != ENGI_FM6)
+        if (e->panel->k[i].id == P_LD_SHP && TSEL->eng_req % NENGINES != ENGI_JU8 && TSEL->eng_req % NENGINES != ENGI_FM6 &&
+            TSEL->eng_req % NENGINES != ENGI_OBX)
             return "PWLFO";                              /* (J-8's is which VCO, J-DX7's the vibrato: their own labels) */
         {                                                /* (the FM-1: the value's own short label, core.h) */
             const param_desc_t *d;
@@ -460,6 +466,32 @@ static const lnp_sw_t *lnp_panel_sw(const page_t *pg, uint32_t slot)
     return lnp_panel_row(pg) >= 0 && slot < 4u ? lnp_sw_at(TSEL->eng_req % NENGINES, pg->id[slot] - P_PK0) : 0;
 }
 static uint32_t lnp_sw_on(const lnp_sw_t *w, int32_t v) { return ((uint32_t)(v + w->off) & w->msk) >> w->bit & 1u; }
+/* (2.7) the place over several values a row's is (core.h synsw_t), or 0; and what it has now */
+static const synsw_t *lnp_panel_vp(const page_t *pg, uint32_t slot)
+{
+    const engine_t *e = ENGINES[TSEL->eng_req % NENGINES];
+    uint32_t i;
+    if (lnp_panel_row(pg) < 0 || slot > 3u || !e->sw || (i = pg->id[slot] - P_PK0) >= e->panel->n ||
+        (i = e->panel->k[i].id - P_SW0) >= P_SWN)
+        return 0;
+    return &e->sw->sw[i];
+}
+static int32_t lnp_vp_v(const synsw_t *x, int32_t set, const char **old)
+{
+    const engine_t *e = ENGINES[TSEL->eng_req % NENGINES];
+    return e->sw->v(TSEL->p, (uint32_t)(x - e->sw->sw), set, old);
+}
+/* a row's switch of either kind: 1 on, 0 off, -1 not a switch */
+static int lnp_panel_swv(const page_t *pg, uint32_t slot)
+{
+    const lnp_sw_t *w = lnp_panel_sw(pg, slot);
+    const synsw_t *x = lnp_panel_vp(pg, slot);
+    const char *old;
+    int16_t *vp;
+    if (x)
+        return x->top == 1u ? (int)lnp_vp_v(x, -1, &old) : -1;
+    return w && page_desc(pg, slot, &vp) && vp ? (int)lnp_sw_on(w, *vp) : -1;
+}
 /* the value of a row's knob as the panel shows it: s the short text in the knob (four letters), the arc's part of
  * 1000 returned (-1: none, a switch); full: the whole word (the large line). A synth with a list: 0.0 .. 10, a signed
  * one -10 .. 10 on the same scale; the others 0 .. 100. Words, semitones and short counts as they are; the sound's
@@ -470,15 +502,26 @@ UI_SMALL static int32_t lnp_panel_val(const page_t *pg, uint32_t slot, char *s, 
     char b[12];
     int16_t *vp;
     const param_desc_t *d = page_desc(pg, slot, &vp);
-    int32_t v, t, r, a;
+    const synsw_t *x = lnp_panel_vp(pg, slot);
+    int32_t v, t, r, a = lnp_panel_swv(pg, slot);
     s[0] = 0;
+    if (a >= 0 || x) {
+        const char *old = 0;
+        v = x ? lnp_vp_v(x, -1, &old) : 0;
+        if (a >= 0) {                                    /* (large: a sound of before's word no switch says, "S&H") */
+            str_cpy(s, full && old ? old : a ? "ON" : "OFF", 5);
+            return -1;
+        }
+        a = v * 100 / x->top;                            /* a dial: 0.0 .. 10, a short one (semitones) its number */
+        if (x->top <= 64u || a == 100)
+            fmt_int(s, x->top <= 64u ? v : 10);
+        else
+            s[0] = (char)('0' + a / 10), s[1] = '.', s[2] = (char)('0' + a % 10), s[3] = 0;
+        return v * 1000 / x->top;
+    }
     if (!d || !vp)
         return -1;
     v = *vp, r = d->max - d->min;
-    if (lnp_panel_sw(pg, slot)) {
-        str_cpy(s, lnp_sw_on(lnp_panel_sw(pg, slot), v) ? "ON" : "OFF", 4);
-        return -1;
-    }
     if (page_id(pg, slot) == P_TRANS && (v == 0 || v == 12 || v == -12)) {
         str_cpy(s, v ? v > 0 ? "4'" : "16'" : "8'", 4);
         return -1;
@@ -514,7 +557,7 @@ UI_SMALL static int lnp_panel_pic(void)
     int16_t *vp;
     const param_desc_t *d;
     uint32_t id;
-    if (!ui.hot_t || ui.hot_col > 3u || !(d = page_desc(pg, ui.hot_col, &vp)) || !vp || lnp_panel_sw(pg, ui.hot_col))
+    if (!ui.hot_t || ui.hot_col > 3u || !(d = page_desc(pg, ui.hot_col, &vp)) || !vp || lnp_panel_sw(pg, ui.hot_col) || lnp_panel_vp(pg, ui.hot_col))
         return 0;                                        /* (a switch of the WAVE: no drawing, its box) */
     id = page_id(pg, ui.hot_col);
     if (TSEL->eng_req % NENGINES == ENGI_FM6 && (id == P_E0 || id == P_X0 || id == P_X1))   /* (ALG; OP, ON/OFF) */
@@ -546,8 +589,9 @@ UI_SMALL static void lnp_panel_draw(int row)
     for (i = 0; i < 8u; i++) {                           /* (QA S27-02: what a knob shows, not its value alone: its words */
         int16_t *vp;                                     /* may hang on another's, PHYS's STRC / ROOT, NOISE's DENS) */
         uint32_t h = 0, j;
-        if (page_desc(p0 + i / 4u, i & 3u, &vp) && vp && (nm = lnp_panel_name(pg0 + i, &sec)) != 0) {
-            h = (uint16_t)*vp;
+        if (((page_desc(p0 + i / 4u, i & 3u, &vp) && vp) || lnp_panel_vp(p0 + i / 4u, i & 3u)) &&
+            (nm = lnp_panel_name(pg0 + i, &sec)) != 0) {
+            h = vp ? (uint16_t)*vp : 0u;
             lnp_panel_val(p0 + i / 4u, i & 3u, s, 1);
             for (j = 0; s[j]; j++)
                 h = h * 33u + (uint8_t)s[j];
@@ -566,9 +610,9 @@ UI_SMALL static void lnp_panel_draw(int row)
         if ((nm = lnp_panel_name(pg0 + hot, &sec)) != 0) {
             int32_t w;
             char sn[16];
-            if (lnp_panel_sw(p0 + on, hot & 3u)) {       /* (a switch: whose it is too, "CHORUS II") */
+            if (lnp_panel_swv(p0 + on, hot & 3u) >= 0) {       /* (a switch: whose it is too, "CHORUS II") */
                 uint32_t n = str_len(sec);
-                str_cpy(sn, sec, 11), sn[n < 10u ? n : 10u] = ' ', str_cpy(sn + (n < 10u ? n : 10u) + 1u, nm, 4);
+                str_cpy(sn, sec, 11), sn[n < 10u ? n : 10u] = ' ', str_cpy(sn + (n < 10u ? n : 10u) + 1u, nm, 6);
                 nm = sn;
             }
             lnp_panel_val(p0 + on, hot & 3u, s, 1);
@@ -603,9 +647,8 @@ UI_SMALL static void lnp_panel_draw(int row)
             if (!(ch >> (r * 4u + i) & 1u))
                 continue;
             cv_begin(60, 62, C_BLACK);
-            if ((nm = lnp_panel_name(pg0 + r * 4u + i, &sec)) != 0 && lnp_panel_sw(p0 + r, i)) {
-                int16_t *vp;                             /* a switch: a box, full when it is on; its name under it */
-                uint32_t on1 = page_desc(p0 + r, i, &vp) && vp && lnp_sw_on(lnp_panel_sw(p0 + r, i), *vp);
+            if ((nm = lnp_panel_name(pg0 + r * 4u + i, &sec)) != 0 && lnp_panel_swv(p0 + r, i) >= 0) {
+                uint32_t on1 = lnp_panel_swv(p0 + r, i) > 0;   /* a switch: a box, full when it is on; its name under it */
                 uint16_t bc = lit ? c : on1 ? (r == on ? C_AMB : C_DIM) : C_LINE;
                 lnp_panel_val(p0 + r, i, s, 0);
                 cv_rect(x - 23, cy - 11, 46, 22, bc);
@@ -636,6 +679,15 @@ UI_SMALL static int lnp_panel_range(const page_t *pg, uint32_t slot, int32_t ste
 {
     int32_t v, to;
     const char *say;
+    const synsw_t *x = lnp_panel_vp(pg, slot);
+    if (x && x->top > 1u && steps) {                     /* (a dial over several values) */
+        v = lnp_vp_v(x, -1, &say), to = clamp(v + accel(EN_K1 + slot, steps, x->top), 0, x->top);
+        if (to != v)
+            lnp_vp_v(x, to, &say);
+        if (x->ml)
+            ml_knob(TSEL, x->ml);
+        return 1;
+    }
     if (lnp_panel_row(pg) < 0 || page_id(pg, slot) != P_TRANS || !steps)
         return 0;
     v = TSEL->p[P_TRANS];
@@ -653,15 +705,21 @@ UI_SMALL static int lnp_panel_sw_turn(const page_t *pg, uint32_t slot, int32_t s
 {
     static uint32_t at, ms;
     const lnp_sw_t *w = lnp_panel_sw(pg, slot);
+    const synsw_t *x = lnp_panel_vp(pg, slot);
     const char *say;
     int16_t *vp;
     uint32_t key, go, b, nb;
-    if (!w || !steps)
+    if ((!w && !(x && x->top == 1u)) || !steps)
         return 0;
     key = (uint32_t)(pg->id[slot] - P_PK0) + 1u + (song.sel << 8);
     go = (key == at && fm1_ms - ms < 3000u) || steps > 1 || steps < -1;
     at = key, ms = fm1_ms;
-    if (!go || !page_desc(pg, slot, &vp) || !vp)
+    if (go && x) {
+        if (lnp_vp_v(x, -1, &say) != (steps > 0) || say)   /* (say: a word of before there: either way sets it) */
+            lnp_vp_v(x, steps > 0, &say);
+        return 1;
+    }
+    if (!go || !w || !page_desc(pg, slot, &vp) || !vp)
         return 1;
     b = (uint32_t)(*vp + w->off) & w->msk;
     nb = steps > 0 ? b | 1u << w->bit : b & ~(1u << w->bit);
@@ -1672,10 +1730,10 @@ static const uint8_t LNP_K4_ROW[][3] = {                /* an engine's row of ED
     {12, 2, P_ED_FLT},   /* J-MINI row 3: FLT */
     {12, 3, P_ED_FLT},   /* J-MINI row 4: FLT */
     {13, 0, LNP_K4_LFO},   /* J-PRO row 1: Destino del LFO que esté más alto */
-    {13, 1, P_E0 + 3},   /* J-PRO row 2: MIXB */
-    {13, 2, P_ED_FLT},   /* J-PRO row 3: FLT */
-    {13, 3, P_ED_FLT},   /* J-PRO row 4: FLT */
-    {13, 4, P_E0 + 3},   /* J-PRO row 5: MIXB */
+    {13, 1, P_E0 + 4},   /* J-PRO row 2: POLY-MOD's FENV */
+    {13, 2, LNP_K4_LFO}, {13, 3, LNP_K4_LFO},   /* J-PRO rows 3, 4: the LFO's shapes, WHEEL-MOD */
+    {13, 4, P_E0 + 3}, {13, 5, P_E0 + 3}, {13, 6, P_E0 + 3}, {13, 7, P_E0 + 3},   /* J-PRO rows 5 .. 8, the oscillators and the mixer: MIXB */
+    {13, 8, P_ED_FLT}, {13, 9, P_ED_FLT},   /* J-PRO rows 9, 10, the filter and its envelope: FLT */
     {14, 0, LNP_K4_LFO},   /* J-106 row 1: Destino del LFO que esté más alto */
     {14, 2, P_ED_FLT},   /* J-106 row 3: FLT */
     {14, 3, P_LEVEL},   /* J-106 row 4: LVL */
@@ -1703,12 +1761,13 @@ static const uint8_t LNP_K4_ROW[][3] = {                /* an engine's row of ED
     {27, 5, P_E0 + 3},   /* J-8 row 6: MIX */
     {27, 6, P_E0 + 2},   /* J-8 row 7: ENV */
     {28, 0, LNP_K4_LFO},   /* J-OBX row 1: Destino del LFO que esté más alto */
-    {28, 1, P_E0 + 3},   /* J-OBX row 2: MIX */
+    {28, 1, P_E0 + 7},   /* J-OBX row 2 (2.7: no MIX): DETUNE */
     {28, 2, P_E0 + 2},   /* J-OBX row 3: ENV */
     {28, 3, P_E0 + 2},   /* J-OBX row 4: ENV */
-    {28, 4, P_X0 + 3},   /* J-OBX row 5: NOIS */
-    {28, 5, P_E0 + 3},   /* J-OBX row 6: MIX */
-    {28, 6, P_E0 + 2},   /* J-OBX row 7: ENV */
+    {28, 4, LNP_K4_LFO},   /* J-OBX row 5: the LFO's destination that is the highest */
+    {28, 5, LNP_K4_LFO},   /* J-OBX row 6: the same */
+    {28, 6, P_X0 + 3},   /* J-OBX row 7: NOIS */
+    {28, 7, P_X0 + 3},   /* J-OBX row 8: NOIS */
     {29, 2, LNP_K4_LFO},   /* J-FISA row 3: Destino del LFO que esté más alto */
 };
 UI_SMALL static uint32_t lnp_k4_has(uint32_t id)         /* the selected preset's engine has value id */

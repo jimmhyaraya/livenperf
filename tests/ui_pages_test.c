@@ -1182,9 +1182,9 @@ int main(int argc, char **argv)
         encs[panel.enc[EN_K1 + mi_row(ui.menu_sel)]] = 1; frame();
         check(lights_lvl == LIGHTS_LOW && fm1_led_bg_ns == 500u, "LIGHTS: KNOB 1 right: LOW (a 0.5 us pulse a frame)");
         encs[panel.enc[EN_K1 + mi_row(ui.menu_sel)]] = 1; frame();
-        check(lights_lvl == LIGHTS_MID && fm1_led_bg_ns == 1000u, "LIGHTS: MID (1 us)");
+        check(lights_lvl == LIGHTS_MID && fm1_led_bg_ns == 1300u, "LIGHTS: MID (1.3 us; LIVEnPERF 2.7)");
         encs[panel.enc[EN_K1 + mi_row(ui.menu_sel)]] = 1; frame(); encs[panel.enc[EN_K1 + mi_row(ui.menu_sel)]] = 1; frame();
-        check(lights_lvl == LIGHTS_HIGH && fm1_led_bg_ns == 2000u, "LIGHTS: HIGH (2 us, under the 4 us glow), and it stops there");
+        check(lights_lvl == LIGHTS_HIGH && fm1_led_bg_ns == 2600u, "LIGHTS: HIGH (2.6 us, under the 4 us glow), and it stops there");
         ui.force = 1; frame(); ppm("page-menu-lights");
         encs[panel.enc[EN_K1 + mi_row(ui.menu_sel)]] = -1; frame();
         check(lights_lvl == LIGHTS_MID, "LIGHTS: KNOB 1 left: dimmer");

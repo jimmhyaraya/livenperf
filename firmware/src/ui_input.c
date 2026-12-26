@@ -624,6 +624,8 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
     v = d->fmt == F_INT && d->names && d->names[1] ? names_turn(d, *vp, steps)   /* (a name a detent; QA S262-2: not J-8's Hz, one name that is the value's text) */
                                     : clamp(*vp + accel(EN_K1 + slot, steps, d->names ? 0 : d->max - d->min), d->min, d->max);
     *vp = (int16_t)v;
+    if (pg->scope != SC_GLOBAL && TSEL->engine == ENGI_POLYMOD && id == P_X8)
+        TSEL->p[P_X18] = 0;                               /* (LIVEnPERF 2.7, QA S27-05: J-PRO's ATTACK turned outside its panel: no steps past 127 kept under it) */
     if (pg->scope != SC_GLOBAL && p_lockable(id))
         ui.lock_par = (uint8_t)id;                        /* the SEQ layer's lock parameter: the last one touched */
     if (pg->scope != SC_GLOBAL)
@@ -1400,7 +1402,7 @@ UI_SMALL static void ui_input(void)
             continue;
         if (lnp_on_knob(k, s))
             continue;                                   /* LIVEnPERF: on STAGE, the performance knobs (lnp_ui.c) */
-        if (ui.home || pg->scope == SC_STEP || pg->scope == SC_TRK || page_desc(pg, k, &hv) ||
+        if (ui.home || pg->scope == SC_STEP || pg->scope == SC_TRK || page_desc(pg, k, &hv) || lnp_panel_vp(pg, k) ||
             (pg->graph == GR_USER && k == 0u)) {     /* (not an empty column, nor "DRUM TRACK") */
             ui.hot_col = (uint8_t)k;
             ui.hot_t = 40;

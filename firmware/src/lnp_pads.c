@@ -536,17 +536,22 @@ UI_SMALL static uint32_t lnp_pads_scr(void)
     return !ui.home && g == GR_LSND ? LNP_PS_LSND : LNP_PS_SW;
 }
 /* the switch at slot p of the page: its value, 0 none; *w: a bit of it (params.c LNP_SW, the boards that have them) */
-UI_SMALL static int16_t *lnp_psw_at(uint32_t p, const param_desc_t **d, const lnp_sw_t **w)
+UI_SMALL static int16_t *lnp_psw_at(uint32_t p, const param_desc_t **d, const lnp_sw_t **w, const synsw_t **x)
 {
     const page_t *pg = cur_page();
     int row = lnp_panel_row(pg);
     int16_t *vp;
     uint32_t i = p & 7u;
-    *w = 0;
+    *w = 0, *x = 0;
     if (ui.home || ui.menu || i > 3u || (pg->scope != SC_TRACK && pg->scope != SC_ENGINE) || (row < 0 && p > 3u))
         return 0;
     if (row >= 0)
         pg += (int)(p >> 3) - (row & 1);                 /* (the panel's two rows, both drawn) */
+    if ((*x = lnp_panel_vp(pg, i)) != 0) {               /* (over several values, core.h synsw_t: *x alone) */
+        if ((*x)->top != 1u)
+            *x = 0;
+        return 0;
+    }
     if (page_id(pg, i) == 0xFFu || !(*d = page_desc(pg, i, &vp)) || !vp)
         return 0;
     if ((*w = lnp_panel_sw(pg, i)) != 0)
@@ -562,21 +567,33 @@ UI_SMALL static void lnp_psw_leds(void)
     static const uint8_t AMB[3] = {255, 140, 0};
     const param_desc_t *d;
     const lnp_sw_t *w;
+    const synsw_t *x;
+    const char *old;
     uint32_t p;
     for (p = 0; p < LNP_NPAD; p++) {
-        const int16_t *v = lnp_psw_at(p, &d, &w);
-        lnp_smk_dim(p, AMB, !v ? 8u : lnp_psw_on(v, d, w) ? 0u : 3u);
+        const int16_t *v = lnp_psw_at(p, &d, &w, &x);
+        lnp_smk_dim(p, AMB, !v && !x ? 8u : (x ? lnp_vp_v(x, -1, &old) : lnp_psw_on(v, d, w)) ? 0u : 3u);
     }
 }
 UI_SMALL static void lnp_psw_tap(uint32_t p)             /* an edit, as the knob's */
 {
     const param_desc_t *d;
     const lnp_sw_t *w;
-    int16_t *v = lnp_psw_at(p, &d, &w);
+    const synsw_t *x;
+    int16_t *v = lnp_psw_at(p, &d, &w, &x);
     char b[24], s[8];
     const char *say, *u = "";
     uint32_t id;
     int on;
+    if (x) {
+        on = !lnp_vp_v(x, -1, &say);
+        lnp_vp_v(x, on, &say);
+        str_cpy(b, x->lab, 7);
+        str_cpy(b + str_len(b), on ? " ON" : " OFF", 5);
+        ui.force = 1;
+        ui_message(b);
+        return;
+    }
     if (!v)
         return;
     id = (uint32_t)(v - TSEL->p), on = !lnp_psw_on(v, d, w);

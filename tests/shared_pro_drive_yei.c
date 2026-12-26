@@ -11,7 +11,7 @@ int main(void)
     uint32_t c;
     int32_t pk;
     host_tracks_init();
-    for (c = 0; c < 120u; c++)
+    for (c = 0; c < 200u; c++)
         printf("0x%08Xu,%s", pd_case(c, &pk), c % 8u == 7u ? "\n" : " ");
     return 0;
 }

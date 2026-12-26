@@ -65,9 +65,31 @@ static void count(void)
                 rowpg[rows++] = i;
         }
 }
+/* (2.7) the values the panel's places over several move (core.h synsw_t): each set to its ends from the sound as it is */
+static uint8_t reach[P_NALL];
+static void reached(uint32_t e)
+{
+    const synpanel_t *q = ENGINES[e]->panel;
+    uint32_t i, j;
+    int32_t v;
+    int16_t keep[P_NALL];
+    const char *old;
+    memset(reach, 0, sizeof reach);
+    memcpy(keep, TSEL->p, sizeof keep);
+    for (i = 0; q && ENGINES[e]->sw && i < q->n; i++)
+        if (q->k[i].id >= P_SW0 && q->k[i].id < P_SW0 + P_SWN) {
+            for (v = 0; v < 2; v++) {
+                ENGINES[e]->sw->v(TSEL->p, q->k[i].id - P_SW0, v ? ENGINES[e]->sw->sw[q->k[i].id - P_SW0].top : 0, &old);
+                for (j = 0; j < P_NALL; j++)
+                    reach[j] |= TSEL->p[j] != keep[j];
+            }
+            memcpy(TSEL->p, keep, sizeof keep);
+        }
+}
 static void all_on(uint32_t e)                           /* every value of the engine's EDIT pages is on a row, once */
 {
     uint32_t i, r, k;
+    reached(e);
     for (i = 0; i < 8u + (uint32_t)ENGINES[e]->xn && i < 16u; i++) {   /* (EDIT 1 .. 4; ENV FLT and the like stay) */
         uint32_t id = i < 8u ? P_E0 + i : P_X0 + (i - 8u), on = 0;
         const char *l = i < 8u ? ENGINES[e]->edit[i].label : eng_x(ENGINES[e], i - 8u)->label;
@@ -78,7 +100,8 @@ static void all_on(uint32_t e)                           /* every value of the e
                 on += page_id(&PAGES[rowpg[r]], k) == id;
         for (r = 0, k = 0; r < P_PKN; r++)                 /* (a value with switches: a place each, LNP_SW) */
             k |= lnp_sw_at(e, r) && lnp_sw_at(e, r)->id == id;
-        CHECK(on == 1u || (k && on >= 1u), "%s: its value %s is on the panel once (%u)", ENGINES[e]->name, l, on);
+        CHECK(on == 1u || (k && on >= 1u) || (!on && (reach[id] || (e == ENGI_POLYMOD && id == P_E5))),   /* (J-PRO's ROUT: its destinations' switches) */
+              "%s: its value %s is on the panel once (%u)", ENGINES[e]->name, l, on);
     }
 }
 static const char *shown(uint32_t slot) { static char s[16]; lnp_panel_val(cur_page(), slot, s, 0); return s; }
@@ -300,6 +323,54 @@ int main(void)
                 CHECK(!n1 || !n2 || strcmp(s1, s2) || strcmp(n1, n2), "%s: %s has two %s in a row", ENGINES[e]->name, s1, n1);
             }
     }
+    /* 11 (Jim 2026-12-25: a knob a switch, none grouped) J-PRO: every switch of the original's in a place of its own;
+     * looking changes nothing; the first detent only lights it; one switch moves no other of its group */
+    { static const uint8_t SW[] = {PRO_S_PMA, PRO_S_PMW, PRO_S_PMF, PRO_S_LSAW, PRO_S_LTRI, PRO_S_LSQR, PRO_S_ASAW, PRO_S_APLS, PRO_S_SYNC,
+          PRO_S_BSAW, PRO_S_BTRI, PRO_S_BPLS, PRO_S_BLO, PRO_S_BKBD, PRO_S_FKBD, PRO_S_REL,
+#if BOARD_SMK37
+          PRO_S_WFA, PRO_S_WFB, PRO_S_WPA, PRO_S_WPB, PRO_S_WFL,
+#endif
+      };
+      int16_t *p = TSEL->p;
+      const synsws_t *sw = ENGINES[ENGI_POLYMOD]->sw;
+      const char *old;
+      uint32_t h, j, m0;
+      press(B_HOME); engine(ENGI_POLYMOD); frames(4);
+      h = sum();
+      CHECK(go(0xFEu) == 9u && sum() == h, "J-PRO: its rows looked at, no value changed");
+      for (i = 0; i < sizeof SW; i++) {
+          k = go(SW[i]);
+          CHECK(k < 4u && lnp_panel_swv(cur_page(), k) >= 0, "J-PRO: the switch %u has its place", i);
+          if (k > 3u)
+              continue;
+          for (j = 0, m0 = 0; j < sizeof SW; j++)
+              m0 |= (uint32_t)sw->v(p, SW[j] - P_SW0, -1, &old) << j;
+          h = sum(), fm1_ms += 5000;
+          knob(EN_K1 + k, m0 >> i & 1u ? -1 : 1);
+          CHECK(sum() == h, "switch %u: the first detent changes nothing", i);
+          knob(EN_K1 + k, m0 >> i & 1u ? -1 : 1);
+          for (j = 0; j < sizeof SW; j++)
+              m0 ^= (uint32_t)sw->v(p, SW[j] - P_SW0, -1, &old) << j;
+          /* (the LFO's first shape set: SINE gone; WHEEL-MOD's first: its own only) */
+          CHECK(m0 == 1u << i, "switch %u: it turned, no other (%x)", i, m0);
+          CHECK(!strcmp(shown(k), sw->v(p, SW[i] - P_SW0, -1, &old) ? "ON" : "OFF"), "switch %u: its box says it (%s)", i, shown(k));
+      }
+      k = go(PRO_MIXA); CHECK(k < 4u && p[P_X12] == 0 && !strcmp(shown(k), "10"), "A's level: full, 10 (%s)", k < 4u ? shown(k) : "-");
+      k = go(PRO_FRQAK); CHECK(k < 4u, "A's FREQUENCY has its place");
+      p[P_X13] = 64 | 5; frames(2); CHECK(!strcmp(shown(k), "5"), "A's FREQUENCY: its semitones (%s)", shown(k));
+      for (i = 0; i < 60u; i++) knob(EN_K1 + k, 1);
+      CHECK(p[P_X13] == (64 | 48), "to its end: 48, B's KEYBOARD bit kept (%d)", p[P_X13]);
+      /* a dial whose value goes on in another: page_id says the value (a fader, MIDI LEARN), the knob goes past it */
+      p[P_E6] = 120, p[P_X17] = 0;
+      k = go(P_E6); CHECK(k < 4u && lnp_panel_vp(cur_page(), k), "CUTOFF's place is CUT's");
+      for (i = 0; i < 80u && k < 4u; i++) knob(EN_K1 + k, 1);
+      CHECK(p[P_E6] == 127 && p[P_X17] == 40 && !strcmp(shown(k), "10"), "to its end: 127 and 40 more, 10 (%d, %d, %s)", p[P_E6], p[P_X17], shown(k));
+      for (i = 0; i < 240u; i++) knob(EN_K1 + k, -1);
+      CHECK(p[P_E6] == 0 && p[P_X17] == 80 && !strcmp(shown(k), "0.0"), "to its bottom: 0 and 40 less, 0.0 (%d, %d, %s)", p[P_E6], p[P_X17], shown(k));
+#if !BOARD_SMK37
+      CHECK(go(P_X15) == 9u, "the FM-1: no place of WHEEL-MOD's (no wheel)");
+#endif
+      press(B_HOME); engine(ENGI_DCO); press(B_EDIT); }
     /* 9: a turn draws its knob and the large line, not the screen (the first lights the knob: all of it) */
     engine(ENGI_DCO);
     encs[panel.enc[EN_K1]] += 1; frames(3);

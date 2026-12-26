@@ -4313,6 +4313,39 @@ int main(void)
             sample_note_on(t, &v);
             CHECK(v.s[6] == 1, "1.1: a set not installed: silent");
         }
+        {   /* 2.7 (Jim): SLICE's BREAK out of the program, an example: without it each of its presets plays TINE EP and says
+             * so, a save keeps the SLICE sound, SOUND -/+ passes it; with it in a slot it plays */
+            uint32_t pi, bad = 0;
+            FILE *g = fopen("docs/samples/examples/break.bin", "rb");
+            n = g ? fread(img, 1, sizeof img, g) : 0;
+            if (g)
+                fclose(g);
+            memset(nor + SMP_USER_OFF(1), 0xFF, SMP_USER_LEN(1)), smp_user_scan(1);
+            sg.snd[LNP_SND].engine = ENGI_SLICE;
+            for (pi = 0; pi < ENG_SLICE.npresets; pi++) {
+                lnp_snd_t d;
+                sg.snd[LNP_SND].preset = (uint8_t)pi;
+                ui.msg[0] = 0;
+                lnp_snd_to(t, &sg, LNP_SND, 1);
+                bad += t->eng_req != ENGI_SLICE || !lnp_snd_noset(&sg, LNP_SND);
+                frames(2);
+                bad += t->eng_req != ENGI_FM6 || strncmp(ui.msg, "BREAK NOT INSTALLED", 19) != 0;
+                d = sg.snd[LNP_SND];
+                lnp_smp_cap = 1, lnp_snd_from(&d, (uint32_t)(t - trk)), lnp_smp_cap = 0;
+                bad += d.engine != ENGI_SLICE || d.preset != pi;
+            }
+            CHECK(!bad, "2.7: SLICE without BREAK: TINE EP, BREAK NOT INSTALLED, a save keeps SLICE (%u wrong of %u)", bad, pi);
+            CHECK(n > 512u && n <= SMP_USER_LEN(1), "2.7: the BREAK example fits a slot (%u B)", (unsigned)n);
+            memcpy(nor + SMP_USER_OFF(1), img, n), smp_user_scan(1);
+            for (bad = pi = 0; pi < ENG_SLICE.npresets; pi++) {
+                sg.snd[LNP_SND].preset = (uint8_t)pi;
+                ui.msg[0] = 0;
+                lnp_snd_to(t, &sg, LNP_SND, 1);
+                frames(2);
+                bad += t->eng_req != ENGI_SLICE || ui.msg[0] || lnp_snd_noset(&sg, LNP_SND);
+            }
+            CHECK(!bad, "2.7: with BREAK in USR2 all of SLICE's presets play as SLICE (%u not)", bad);
+        }
         memset(nor + SMP_USER_OFF(1), 0xFF, SMP_USER_LEN(1)), smp_user_scan(1);
         lnp_smp_fb_on = 0;
     }

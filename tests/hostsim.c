@@ -186,6 +186,13 @@ static int host_example_preset(uint32_t k, uint32_t e, uint32_t pi, int load)
 {
     char path[64];
     uint32_t si = (uint32_t)ENGINES[e]->presets[pi % ENGINES[e]->npresets].e[0] % SMP_NALL;
+    if (e == ENGI_SLICE) {                                /* (2.7: its BREAK an example too) */
+        if (access("docs/samples/examples/break.bin", R_OK))
+            return 0;
+        if (load)
+            host_example(k, "docs/samples/examples/break.bin");
+        return 1;
+    }
     if ((e != 4u && e != ENGI_GRAIN) || si >= SMP_NSETS)
         return 1;
     if (!host_example_path(path, sizeof path, si))
