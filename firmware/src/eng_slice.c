@@ -2,16 +2,17 @@
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 /* SLICE: a sample slicer, played from the keys and the sequencer. Felucca's own design.
  *
- * Material (SRC): the built-in BREAK (tools/gen_samples.py: one bar of 16ths at 120 BPM arranged
- * from Felucca's generated drums, stored after the SAMPLE sets) or a user slot USR1..3 (the same
+ * Material (SRC): BREAK (tools/gen_samples.py: one bar of 16ths at 120 BPM arranged from the CC0
+ * KIT's drums; LIVEnPERF 2.7: no more in the program, an example the installer or the editor writes
+ * into a user slot, found by its name as SAMPLE's sets are) or a user slot USR1..3 (the same
  * slots as SAMPLE's, eng_sample.c), whose zones are played one after the other as one recording
- * (a zone that shares its data with an earlier one is skipped). An empty slot plays BREAK.
+ * (a zone that shares its data with an earlier one is skipped). An empty slot plays BREAK; without
+ * BREAK either: silence, and lnp_parts.c lnp_smp_fb says BREAK NOT INSTALLED.
  *
  * Slices (DIV): 4 / 8 / 16 / 32 equal ones, or AUTO: one per onset. IMA ADPCM can only be entered
  * at a known decoder state, so each source keeps a table (slc_src_t): the states at the 128 grid
  * points k * len / 128 (every equal slice starts on one, and they are the reverse checkpoints) and
- * up to 32 AUTO starts with their states. BREAK's table is written at build time (its hits are
- * the AUTO slices); a user slot's is computed by slc_scan when the slot becomes valid
+ * up to 32 AUTO starts with their states. It is computed by slc_scan when the slot becomes valid
  * (smp_user_scan: boot, upload end; main loop, never the audio ISR): two decoding passes; per hop
  * of 32 samples the peak of the first difference (hats, snares, clicks stand out, a kick's tail
  * does not) and the plain peak (low hits); an onset is a hop where either rises 1.75x over its
@@ -53,7 +54,6 @@ typedef struct {
     uint32_t apos[SLC_AUTO], ast[SLC_AUTO];   /* AUTO slice starts (apos[0] = 0) and their states */
 } slc_src_t;
 
-static const slc_src_t SLC_BREAK = SLC_BREAK_INIT;
 static slc_src_t slc_usr[SMP_USER_SLOTS];
 static int16_t slc_rbuf[NPART][NVOICE][SLC_RB];       /* reverse windows, one per part voice */
 static const char *const N_SLC_SRC[] = {"BREAK", "USR1", "USR2", "USR3"};
@@ -63,13 +63,23 @@ static const char *const N_SLC_REV[] = {"OFF", "ON"};
 enum { SLC_ONE, SLC_GATE, SLC_LOOP };
 #define SLC_DIV_AUTO 4u
 
-/* source 0 = BREAK, 1..3 = USR1..3; 0 = no material (an empty or erased slot) */
+/* source 1..3 = USR1..3; 0 = no material (an empty or erased slot) */
 static const slc_src_t *slc_get(uint32_t src)
 {
-    if (!src)
-        return SLC_BREAK.len ? &SLC_BREAK : 0;
     src--;
     return src < SMP_USER_SLOTS && usr_nz[src] && slc_usr[src].len ? &slc_usr[src] : 0;
+}
+
+/* SRC's (0 = BREAK) source 1..3 as it is now: its own slot, else the one named BREAK; 0 = neither */
+#define SLC_BREAK_NAME "BREAK\0\0"
+static uint32_t slc_src(uint32_t src)
+{
+    if (!slc_get(src)) {
+        src = smp_named(SLC_BREAK_NAME) + 1u;
+        if (!slc_get(src))
+            src = 0;
+    }
+    return src;
 }
 
 /* ---- the ADPCM decoder over the material (segments one after the other, each from 0 / 0) */
@@ -101,7 +111,7 @@ static inline int32_t slc_dec_next(const slc_src_t *s, slc_dec_t *d)
         d->pred = 0;
         d->idx = 0;
     }
-    b = SMP_DATA[g->off + (rel >> 1)];
+    b = smp_mem[g->off + (rel >> 1)];
     code = (rel & 1u) ? (b >> 4) : (b & 15u);
     step = IMA_STEP[d->idx];
     vd = step >> 3;
@@ -195,7 +205,7 @@ static void slc_scan(slc_src_t *s, uint32_t len)
 }
 
 /* smp_user_scan (eng_sample.c): valid 0 = the slot changes (SLICE voices on it stop), 1 = it is valid */
-static void slc_user_scan(uint32_t k, int valid)
+UI_SMALL static void slc_user_scan(uint32_t k, int valid)
 {
     slc_src_t *s = &slc_usr[k];
     uint32_t i, j, at = 0;
@@ -233,14 +243,10 @@ static int16_t *slc_rb(track_t *t, voice_t *v)
 static void slice_note_on(track_t *t, voice_t *v)
 {
     const int16_t *p = t->p;
-    uint32_t src = (uint32_t)p[P_E0] & 3u, div = (uint32_t)clamp(p[P_E1], 0, SLC_DIV_AUTO), rev = p[P_E5] != 0;
+    uint32_t src = slc_src((uint32_t)p[P_E0] & 3u), div = (uint32_t)clamp(p[P_E1], 0, SLC_DIV_AUTO), rev = p[P_E5] != 0;
     uint32_t a, b, st, n;
     int32_t j;
     const slc_src_t *s = slc_get(src);
-    if (!s) {                                           /* an empty slot: the built-in BREAK */
-        src = 0;
-        s = slc_get(0);
-    }
     v->ph[1] = 0;
     v->s[2] = v->s[3] = 0;
     v->s[5] = 32767;
@@ -394,11 +400,44 @@ static void slice_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
 
 /* PATTERNS (ui.c): 9 CHOP (16 slices re-ordered), 10 STUTTER (8 slices, repeats), 11 SLICES (0..15 in order) */
 static const preset_t SLICE_PRESETS[] = {
-    {"BREAK 16", {0, 2, 0, 0, SLC_ONE, 0, 127, 127}, {0, 127, 127, 30}, 0, 0, FX(0, 0, 0, 12), PAT(9)},
-    {"CHOP 8", {0, 1, 0, 0, SLC_GATE, 0, 90, 110}, {0, 127, 127, 12}, 0, 0, FX(10, 0, 20, 10), PAT(10)},
-    {"REVERSE", {0, 2, 0, -2, SLC_ONE, 1, 127, 100}, {0, 127, 127, 30}, 0, 0, FX(0, 0, 30, 30), PAT(11)},
-    {"USR SLICE", {1, SLC_DIV_AUTO, 0, 0, SLC_ONE, 0, 127, 127}, {0, 127, 127, 30}, 0, 0, FX(0, 0, 0, 12), PAT(11)},
+    {"BREAK 16", {0, 2, 0, 0, SLC_ONE, 0, 127, 127}, {0, 127, 127, 30}, 0, 0, FX(0, 0, 0, 0), PAT(9)},
+    {"CHOP 8", {0, 1, 0, 0, SLC_GATE, 0, 90, 110}, {0, 127, 127, 12}, 0, 0, FX(10, 0, 0, 0), PAT(10)},
+    {"REVERSE", {0, 2, 0, -2, SLC_ONE, 1, 127, 100}, {0, 127, 127, 30}, 0, 0, FX(0, 0, 9, 5), PAT(11)},
+    {"USR SLICE", {1, SLC_DIV_AUTO, 0, 0, SLC_ONE, 0, 127, 127}, {0, 127, 127, 30}, 0, 0, FX(0, 0, 0, 0), PAT(11)},
+    /* (LIVEnPERF after 1.2.3, Jim 2026-12-13: SLICE built, more sounds and its INIT, last; the PATTERNS above are
+     * SLOOP's, read by no LIVEnPERF build) */
+    {"BREAK KIT", {0, SLC_DIV_AUTO, 0, 0, SLC_ONE, 0, 70, 127}, {0, 127, 127, 20}, 0, 0, FX(0, 0, 0, 0)},
+    {"HALF TIME", {0, 2, 0, -12, SLC_ONE, 0, 127, 110}, {0, 127, 127, 30}, 0, 0, FX(0, 0, 0, 0)},
+    {"JUNGLE", {0, 3, 0, 5, SLC_ONE, 0, 127, 127}, {0, 127, 127, 20}, 0, 0, FX(0, 0, 0, 0)},
+    {"STUTTER", {0, 3, 0, 0, SLC_LOOP, 0, 127, 127}, {0, 127, 127, 8}, 0, 0, FX(0, 0, 0, 0)},
+    {"LOFI BREAK", {0, 2, 0, -2, SLC_ONE, 0, 127, 64}, {0, 127, 127, 30}, 0, 0, FX(24, 0, 0, 0)},
+    {"DUB BREAK", {0, 1, 0, 0, SLC_GATE, 0, 100, 96}, {0, 127, 127, 24}, 0, 0, FX(0, 0, 28, 12)},
+    {"INIT", {0, 2, 0, 0, SLC_ONE, 0, 127, 127}, {0, 64, 127, 16}, 0, 0, FX(0, 0, 0, 0)},
 };
+
+/* (LIVEnPERF after 1.2.3) UNISON: each extra voice starts up to 255 source samples (~12 ms) into its slice, as SAMPLE's
+ * start later (eng_sample.c sample_spread); in phase, eight stacked +9 dB over POLY */
+static void slice_spread(track_t *t, voice_t *v, uint32_t r)
+{
+    uint32_t pk = (uint32_t)v->s[4], k = r >> 24;   /* (127 left +4.5 dB on average) */
+    const slc_src_t *s = v->s[6] ? 0 : slc_get(pk & 3u);
+    slc_dec_t d;
+    (void)t;
+    if (!s)
+        return;
+    if ((pk >> 6) & 1u) {                               /* REV: from k samples below its end */
+        if (v->ph[0] > v->ph[2] + k)
+            v->ph[0] -= k;
+        return;
+    }
+    if (v->ph[0] + k >= v->ph[2])
+        return;
+    d.pos = v->ph[0], d.pred = v->s[0], d.idx = v->s[1], d.seg = (pk >> 2) & 15u;
+    while (k--)
+        slc_dec_next(s, &d);
+    v->ph[0] = d.pos, v->s[0] = d.pred, v->s[1] = d.idx;
+    v->s[4] = (int32_t)((pk & ~(15u << 2)) | d.seg << 2);
+}
 
 static const engine_t ENG_SLICE = {
     "SLICE", {"SLCE", "PLAY"},
@@ -414,4 +453,5 @@ static const engine_t ENG_SLICE = {
     },
     SLICE_PRESETS, sizeof(SLICE_PRESETS) / sizeof(SLICE_PRESETS[0]), -1, slice_note_on, slice_render,
     0xFB2C, {P_E0, P_E1, P_E3, P_E6}, 0, slice_amp,
+    0, 0, 0, 0, slice_spread,                           /* (LIVEnPERF after 1.2.3: UNISON's spread) */
 };
