@@ -1330,7 +1330,7 @@ static void pat_load_ui(track_t *t, uint32_t n)
 static int param_kept(uint32_t i)
 {
 #if FELUCCA_JUNO
-    if (i == P_LEVEL || i == P_TRANS)
+    if (i == P_LEVEL || i == P_TRANS || (i >= P_SLCR && i <= P_SLDEPTH))   /* (no SLICER here: J-C80's own, eng_dual.c) */
         return 0;
 #endif
     return i == P_LEVEL || i == P_PAN || i == P_MUTE || (i >= P_AMODE && i <= P_SGATE) ||

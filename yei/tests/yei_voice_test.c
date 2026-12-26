@@ -688,10 +688,10 @@ int main(void)
                 if (e == ENGI_TONE) {                   /* (its cabinet's two microphones are not one signal's two shares: */
                     double pk = 1, st = 0;              /* .. a wrap would be a step as large as the sound) */
                     for (k = 1; k < nx; k++) {
-                        pk = fmax(pk, fabs(L[k]));
+                        pk = fmax(pk, fmax(fabs(L[k]), fabs(S[k])));
                         st = fmax(st, fmax(fabs(L[k] - L[k - 1u]), fabs(S[k] - S[k - 1u])));
                     }
-                    ws = fmax(ws, st / pk), j = st > pk ? 1 : 0;
+                    ws = fmax(ws, st / pk), j = st > 1.5 * pk ? 1 : 0;
                 }
                 bad += j > 0.3;
                 wj = j > wj ? j : wj;

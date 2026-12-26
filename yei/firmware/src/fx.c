@@ -1947,6 +1947,11 @@ static __attribute__((noinline)) void part_fade(int32_t *b, uint32_t n, uint32_t
         b[i] = mulq16(b[i], g += (uint32_t)d);
 }
 
+#ifdef JU8_SVC
+#define PART_LVL(t) ju8_bal(t, LEVEL_Q12[(t)->p[P_LEVEL] & 127])   /* (J-8's BALANCE) */
+#else
+#define PART_LVL(t) LEVEL_Q12[(t)->p[P_LEVEL] & 127]
+#endif
 /* the part's send to the chorus: J-C80 has its own instead (P_CHOR says which: eng_dual.c C8_CHO) */
 #if YEI
 #define PART_CHO(t) ((t)->engine == ENGI_DUAL ? 0 : (t)->p[P_CHOR])
@@ -1961,7 +1966,7 @@ static __attribute__((noinline)) void mix_spread(track_t *t, int32_t *b, uint32_
 {
     int32_t *d = SPREAD_BUF(t);
     uint32_t i;
-    int32_t lvl = LEVEL_Q12[t->p[P_LEVEL] & 127], pan = t->p[P_PAN], s = (t->p[P_SPRD] + 1) >> 1;
+    int32_t lvl = PART_LVL(t), pan = t->p[P_PAN], s = (t->p[P_SPRD] + 1) >> 1;
 #if YEI
     s = ((spr_v[(uint32_t)(t - trk) % NTRK] + 1) * spr_w[(uint32_t)(t - trk) % NTRK]) / (int32_t)(2u * SPR_WN);
 #endif
@@ -2310,7 +2315,7 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
     if (!T_SPREAD(t)) {
                                                        /* (the mix's values read after the calls: none is held over
                                                          * them, no spill in the loop: the ISR's cost as before 1.5) */
-        int32_t lvl = LEVEL_Q12[t->p[P_LEVEL] & 127], pan = t->p[P_PAN];
+        int32_t lvl = PART_LVL(t), pan = t->p[P_PAN];
         int32_t gl = 4096 - (pan > 0 ? pan * 64 : 0), gr = 4096 + (pan < 0 ? pan * 64 : 0);
         int32_t c = PART_CHO(t) * 258, d = t->p[P_DLY] * 258, r = t->p[P_REV] * 258, pk = t->peak;
         int32_t xmax = c > d ? c : d;

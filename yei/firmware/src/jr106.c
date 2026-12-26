@@ -118,6 +118,12 @@ static const yei_group_t YEI_GROUPS[YEI_NGRP] = {
 static uint8_t jr_page;                /* the knob page: 0 1 2 */
 static uint8_t ypn_which;               /* (yei_panels_common.h, 0.5: the SEQ (0) / SEQ PLAY (1) a seq_btn call is for) */
 static void ypn_drop(void);
+#ifdef JU8_SVC                         /* yei_panels_j8pair.c: J-8's KEY MODE */
+static void pair_before(uint32_t idx);
+static void pair_after(void);
+static void pair_poll(int spl);
+static uint32_t pair_mode(void);
+#endif
 static void ypn_swap(int own);
 static void ypn_poll(void);
 static uint8_t jr_plv;                 /* (Yei 0.4, JJ) PARA: every parameter of the synth at once, its three pages in
@@ -1017,13 +1023,17 @@ static int jr_gone(uint32_t idx)       /* a J-BEAT number, or a favourite that h
 static int jr_load_q(uint32_t idx, int quiet)
 {
     char l[24], n[17];
-    track_t *t = TSEL;
+    track_t *t;
     jr_label(idx, l);
     if (idx >= YEI_NPRESET || !jr_name_of(idx, n)) {
         if (!quiet)
             jr_gone(idx) ? ui_message("NO J-BEAT") : ui_say(l, idx >= YEI_NPRESET ? " -" : " EMPTY");
         return 0;
     }
+#ifdef JU8_SVC
+    pair_before(idx);                                   /* (another synth's: UPPER again, the pair ends) */
+#endif
+    t = TSEL;
     snd_hold(t);                                        /* (voice.c: several loads in a row below, one sound) */
     jr_seq_cancel_all();                                /* (a SEQ function held: back first, on the patch it was for) */
     {
@@ -1055,6 +1065,9 @@ static int jr_load_q(uint32_t idx, int quiet)
         str_cpy(l + str_len(l), " ", 2);
         ui_say(l, n);
     }
+#ifdef JU8_SVC
+    pair_after();
+#endif
     return 1;
 }
 static int jr_load(uint32_t idx) { return jr_load_q(idx, 0); }
@@ -1076,6 +1089,10 @@ static int jr_midi_pc(track_t *t, uint32_t n)
 {
     uint32_t idx;
     char b[17];
+#ifdef JU8_SVC
+    if (pair_mode())                                    /* (J-8's pair: the layer the panel shows) */
+        t = TSEL;
+#endif
     if (t != TSEL || !jr_track())
         return 0;
     if (n > 127u && jr_list_len(jr_list_cur(t)) <= 128u)   /* (QA YEI-D-03) Bank Select on a list of 24 / 32: */
@@ -1438,11 +1455,11 @@ static void jr_tap(uint32_t now)
     }
 }
 static struct { uint32_t gen; int16_t v; } jr_ins;                       /* the INSERT pad 16 put out, until the next load */
-static int jr_ins_on(void) { return TSEL->p[P_ITYPE] != 0 || (jr_ins.gen == jr_load_gen && jr_ins.v); }
+static int jr_ins_on(void) { return eng_idx(TSEL->eng_req) != ENGI_DUAL && (TSEL->p[P_ITYPE] || (jr_ins.gen == jr_load_gen && jr_ins.v)); }
 static yei_pad_t JR_PAD_FW;
 /* INSERT's pad: 16, on a synth that has one of its own there (J-B3: LESLIE) 13, free on its panel */
 #define JR_PAD_INS2 12u
-static int jr_pad_ins(const yei_panel_t *pn, uint32_t p) { return !(pn && pn->npad2 && jr_pp2) && p == (pn && pn->pad[JR_PAD_TAP].name ? JR_PAD_INS2 : JR_PAD_TAP); }
+static int jr_pad_ins(const yei_panel_t *pn, uint32_t p) { return !(pn && (pn->engi == ENGI_DUAL || (pn->npad2 && jr_pp2))) && p == (pn && pn->pad[JR_PAD_TAP].name ? JR_PAD_INS2 : JR_PAD_TAP); }
 static const yei_pad_t *jr_pad_def(const yei_panel_t *pn, uint32_t p)
 {
     if (jr_pad_ins(pn, p)) {                            /* (0.7.3, JJ: TAP gone) pad 16: free and dark, but for a sound stored with
@@ -2129,6 +2146,13 @@ static int jr_poll(uint32_t *kb, uint32_t *home, uint32_t *pressed, int32_t *lr)
     jr_today();
     ypn_poll();                                         /* (0.5: the switches: glide, let go when edited) */
     jr_rot_wheel();
+#ifdef JU8_SVC
+#if BOARD_SMK37
+    pair_poll(jr_pp2 && !jr_patch && !jr_write && (fm1_in.fn_st[9] & 0x80u));   /* (pad 10 of PADS 2: Spl) */
+#else
+    pair_poll(0);
+#endif
+#endif
 #if JR_REV_ONE
     if (song.g[G_RTYPE] != JR_RTG[0])                   /* (a keyboard or a project with a type of before: the plate, */
         song.g[G_RTYPE] = JR_RTG[0], song.g[G_RSIZE] = JR_RSZ[0], song.g[G_RDAMP] = JR_RDP[0];   /* its own length) */
@@ -2710,6 +2734,7 @@ static void jr_center_dials(const yei_panel_t *pn)
         const char *nm = jr_kdp(pn, k);
         int32_t x = 30 + (int32_t)(k % 4u) * 60 - jr_dx, y = 41 + (int32_t)(k / 4u) * 77, nv, hot = k == jr_hot, word;
         uint16_t in = hot ? pg->col : RGB(30, 32, 38);
+        uint32_t w;
         if (!nm || !jr_knob(k) || !(jr_dmask >> k & 1u))
             continue;
         nv = jr_kshow(k, n, v);
@@ -2728,6 +2753,9 @@ static void jr_center_dials(const yei_panel_t *pn)
         if (!ic)
             cv_text_in(x - 20, y - (word ? 4 + (int32_t)AF_S_CAP_Y : 5 + (int32_t)AF_M_CAP_Y), 40, word ? &AF_S : &AF_M, v,
                    hot ? JR_BLACK : JR_WHITE, in);
+        w = (uint32_t)text_w(&AF_M, nm);
+        /* (UX: a name as wide as its cell keeps 2 px from the screen's edge) */
+        x += w <= 56u ? 0 : k % 4u == 0u ? (int32_t)(w - 55u) / 2 : k % 4u == 3u ? -(int32_t)(w - 55u) / 2 : 0;
         cv_text_in(x - 32, y + 21 - (int32_t)AF_M_CAP_Y, 64, &AF_M, nm, jr_kglobal(jr_knob(k)) ? JR_GLOBAL_COL : hot ? JR_WHITE : RGB(216, 216, 216), JR_BLACK);
     }
     if (jr_dmask == 0xFFu && pn->curve && !jr_arpg)
@@ -2969,6 +2997,10 @@ static void jr_center_pads(const yei_panel_t *pn)
     if (!jr_cstrip && pn->phead) {
         char a[24], b[24];
         int r = pn->phead(a, b);                        /* (the one the pads edit white) */
+        if (r < 0) {                                    /* (nothing of its own to say now) */
+            jr_center_knobs(pn);
+            return;
+        }
         cv_text(10, 3, &AF_M, a, r ? JR_GRAY : JR_WHITE);
         cv_text_r(230, 3, &AF_M, b, r ? JR_WHITE : JR_GRAY, JR_BLACK);
         return;
@@ -3128,7 +3160,7 @@ static void jr_draw_center(const yei_panel_t *pn)
             ch |= 1u << k;
             /* (QA Y70-27: a name wider than its cell reaches 2 px into the next ones, and its colour says if its knob
              * was the one moved last: then those cells too) */
-            if (nm && (k == jr_hot) != (k == dhot) && text_w(&AF_M, nm) > 60)
+            if (nm && (k == jr_hot) != (k == dhot) && text_w(&AF_M, nm) > 58)
                 ch |= (k % 4u ? 1u << (k - 1u) : 0u) | (k % 4u != 3u ? 1u << (k + 1u) : 0u);
         }
         dhot = jr_hot;
@@ -3214,6 +3246,10 @@ static void jr_boot(void)
     song.sel = 0;
     for (i = 0; i < NTRK; i++) {
         track_t *t = &trk[i];
+#ifdef JU8_SVC
+        if (i == 1u && pair_mode())                     /* (J-8's LOWER, loaded with UPPER) */
+            continue;
+#endif
         if (!i && (was != YEI_NONE || yei_panel_for((uint8_t)eng_idx(t->eng_req)))) {
             uint32_t c = jr_cur(t);                     /* (a U slot too: the session keeps it, project.c) */
             int ok = (was != YEI_NONE && jr_load_q(was, 1)) || (c != YEI_NONE && jr_load_q(c, 1));

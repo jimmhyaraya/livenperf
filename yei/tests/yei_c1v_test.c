@@ -8,7 +8,7 @@
  * voices of a part share while they render is a race.
  *   cc -O1 -w -pthread -Ibuild/gen -Ifirmware/src -Itests -o build/host/yei_c1v_test tests/yei_c1v_test.c -lm
  *   (FELUCCA_JUNO=1)   env ENG=name: one engine; LIST=1: print every hash; NOISE=1: the synth's noise forced on, off
- *   and on again while it sounds */
+ *   and on again while it sounds; ENG=JU8's PAIR=1, 2: its KEY MODE, DUAL and SPLIT */
 #ifndef ONE
 #define YEI_POLY2() 1                   /* (voice.c: as many voices with one core as with two, to compare) */
 #include "c1_host.h"
@@ -76,6 +76,12 @@ static uint64_t render(uint32_t idx, int dual, uint32_t *taken)
         t->p[P_SPRD] = 100;
     if (pi % 3u == 2u)
         t->p[P_VINT] = 10;                          /* VINTAGE: worked out before the voices are shared */
+    if (getenv("PAIR") && e == ENGI_JU8) {           /* PAIR=1 DUAL, 2 SPLIT: LOWER the sound after, on the second track */
+        host_preset(&trk[1], e, (pi + 1u) % ENGINES[e]->npresets);
+        yei_preset_x(trk[1].p, e, (pi + 1u) % ENGINES[e]->npresets);
+        trk[1].p[P_VINT] = t->p[P_VINT];
+        ju8_pair = (uint8_t)atoi(getenv("PAIR"));
+    }
     for (b = 0; b < 60u; b++)
         mix_block(o, CTL);
     for (b = 0; b < 520u; b++) {                    /* 1.5 s */

@@ -27,7 +27,7 @@ static uint32_t nf, bad[10], done[10];
 /* the interlocked pads, as the panels number them (PADS 2: 16 ..); off: the lit one pressed goes out */
 static const struct { uint8_t list; int8_t off, n; uint8_t p[12]; } GROUP[] = {
     {0, 0, 3, {2, 3, 4}},                                   /* J-106 RANGE */
-    {8, 0, 3, {0, 1, 2}}, {8, 0, 3, {3, 4, 5}}, {8, 0, 4, {16, 17, 18, 19}},   /* J-8 FREQ MOD, PWM, ASSIGN MODE */
+    {8, 0, 3, {0, 1, 2}}, {8, 0, 3, {3, 4, 5}}, {8, 0, 4, {16, 17, 18, 19}}, {8, 0, 3, {24, 25, 26}},   /* J-8 FREQ MOD, PWM, ASSIGN MODE, KEY MODE */
     {6, 0, 3, {13, 14, 15}},                                 /* J-B3's LESLIE */
     {3, 0, 8, {7, 8, 9, 10, 11, 12, 13, 14}},               /* J-FISA's voices */
     {4, 0, 6, {0, 1, 2, 3, 4, 5}}, {4, 0, 5, {8, 9, 10, 11, 12}}, {4, 0, 12, {16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27}},   /* J-C80 FEET, SUB OSC, TONE */
@@ -158,7 +158,7 @@ int main(void)
                         continue;
                     if (!ui.msg[0])
                         FAIL(3, "%s %u pad %u (%s): says nothing", pn->logo, k + 1u, id + 1u, d->name);
-                    if (same(&s0, &s1) && !(grp && v == 100u) && !(!l && (p == 10u || !p) && v == 100u) && !strstr(ui.msg, "ONE STAYS") &&
+                    if (same(&s0, &s1) && !(grp && v == 100u) && !(!l && (p == 10u || !p) && v == 100u) && !strstr(ui.msg, "ONE STAYS") && strcmp(ui.msg, "WHOLE") &&
                         !strstr(ui.msg, "HOLD A CHORD") && !strstr(ui.msg, "DEPTH IS 0") && strncmp(ui.msg, "USE ", 4))
                         FAIL(3, "%s %u pad %u (%s): nothing changed, light %u to %u, '%s'", pn->logo, k + 1u, id + 1u, d->name, v, w, ui.msg);
                     done[4]++;

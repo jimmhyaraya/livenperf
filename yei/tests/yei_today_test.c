@@ -25,7 +25,7 @@ static double loud(void)                                /* a chord of the sound 
         mix_block(ob, CTL);
     for (i = 0; i < n; i++)
         trk_note_on(t, N[i], 100);
-    for (b = 0; b < 700u; b++) {
+    for (b = 0; b < (t->engine == ENGI_TONE ? 4990u : 700u); b++) {   /* (J-B3: three turns of its cabinet) */
         mix_block(ob, CTL);
         for (i = 0; i < 2u * CTL; i++)
             e += (double)ob[i] * ob[i];

@@ -499,7 +499,7 @@ static void ypad3(void)
         for (k = 0; k < 2u; k++) {                      /* the pages' knobs and the faders: the channel's own */
             int16_t b[P_COUNT];
             uint32_t pg, q, d = 0, o = 0;
-            for (pg = 1; pg < 3u; pg++)
+            for (pg = 1; pg < 4u; pg++)
                 for (q = 0; q < 8u; q++) {
                     uint32_t id = pn->pg[pg].k[q].param, w = pn->kparam(id);
                     memcpy(b, t->p, sizeof b);
@@ -508,7 +508,9 @@ static void ypad3(void)
                     for (n = 0; n < C8_NV; n++)
                         d += t->p[C8_V(k, n)] != b[C8_V(k, n)], o += t->p[C8_V(!k, n)] != b[C8_V(!k, n)];
                 }
-            ok &= d == 16u && !o;
+            if (d != 20u || o)
+                printf("yei:   J-C80 channel %u: %u of 20 move, %u of the other\n", (unsigned)k + 1u, (unsigned)d, (unsigned)o);
+            ok &= d == 20u && !o;
             memcpy(b, t->p, sizeof b);
             if (k)
                 for (n = 0; n < 4u; n++)
@@ -520,7 +522,7 @@ static void ypad3(void)
         }
         jr_page = jr_pads = 0;
         yload(0);
-        ycheck(ok, "J-C80: the pages VCO and VCF and the faders move the channel shown alone");
+        ycheck(ok, "J-C80: the pages VCO, VCF and VCA and the faders move the channel shown alone");
     }
     {   /* MENU > VELO SYNTH: the ten synths in order, J-BEAT's empty place passed over */
         uint32_t i, ok = menu_n(MI_VSYN) == VELO_NSYN - 1u;
@@ -948,9 +950,9 @@ int main(int argc, char **argv)
             jr_pad(15);
             fm1_ms += 400u;
             jr_pad(15);
-            ok &= song.g[G_BPM] == 120 && (!jr_dirty || jr_pn() == &YEI_PB3);     /* (0.7.3, JJ: no TAP: four presses, the tempo and the sound as they were) */
+            ok &= song.g[G_BPM] == 120 && (!jr_dirty || jr_pn() == &YEI_PB3 || jr_pn() == &YEI_P80);     /* (0.7.3, JJ: no TAP: four presses, the tempo and the sound as they were) */
             (void)jr_pad_col(jr_pn(), 15u, &lit);
-            if (jr_pn() == &YEI_PB3) {                   /* (J-B3's is LESLIE FAST: tests/yei_b3panel_test.c) */
+            if (jr_pn() == &YEI_PB3 || jr_pn() == &YEI_P80) {   /* (J-B3's is LESLIE FAST: tests/yei_b3panel_test.c; J-C80's SUSTAIN II) */
                 ok &= song.g[G_BPM] == 120;
                 continue;
             }
@@ -1307,11 +1309,16 @@ int main(int argc, char **argv)
                 nf += !jr_pn()->pad[q].name;
                 ok = ok && (!jr_pn()->pad[q].name || jr_pn()->pad[q].col == jr_pn()->pad[0].col);
             }
-            ok = ok && (jr_pn()->pad[2].name || jr_pn() == &YEI_PCZ || jr_pn() == &YEI_PB3) && !jr_pn()->pad[15].name == (jr_pn() != &YEI_PB3) && jr_pn()->pad[0].name &&
+            ok = ok && (jr_pn()->pad[2].name || jr_pn() == &YEI_PCZ || jr_pn() == &YEI_PB3) && !jr_pn()->pad[15].name == (jr_pn() != &YEI_PB3 && jr_pn() != &YEI_P80) && jr_pn()->pad[0].name &&
                  strcmp(jr_pn()->pad[0].name, "KNOBS") && nf == (YG11[g] == YEI_GA ? 2u : YG11[g] == YEI_GP ? 5u :
-                        jr_pn() == &YEI_PB3 ? 7u : jr_pn() == &YEI_PCOMBO || jr_pn() == &YEI_POBX || jr_pn() == &YEI_P80 ? 2u : jr_pn() == &YEI_PCZ || jr_pn() == &YEI_PJ8 ? 3u : 1u);   /* (0.7.9, JJ: no ROT pad, the wheel) */
+                        jr_pn() == &YEI_PB3 ? 7u : jr_pn() == &YEI_PCOMBO || jr_pn() == &YEI_POBX ? 2u : jr_pn() == &YEI_P80 ? 0u : jr_pn() == &YEI_PCZ || jr_pn() == &YEI_PJ8 ? 3u : 1u);   /* (0.7.9, JJ: no ROT pad, the wheel) */
         }
-        ycheck(ok, "Yei 0.7: pad 16 free but for J-B3's, 1 and 3 the synth's, one colour; free pads: J-106's 14, J-PRO's 4, 5, 14, 15, J-B3's 3, 8 .. 13, J-FISA's 6, J-CZ1's 3, 4, J-OBX's 15, J-C80's 14");
+        if (!ok)
+            for (g = 0; g < 11u; g++)
+                for (yload(YG11[g] * YEI_GSIZE), q = 0; q < 16u; q++)
+                    if (!jr_pn()->pad[q].name || (q == 15u))
+                        printf("yei:   %s pad %u %s\n", jr_pn()->logo, (unsigned)q + 1u, jr_pn()->pad[q].name ? jr_pn()->pad[q].name : "free");
+        ycheck(ok, "Yei 0.7: pad 16 free but for J-B3's and J-C80's, 1 and 3 the synth's, one colour; free pads: J-106's 14, J-PRO's 4, 5, 14, 15, J-B3's 3, 8 .. 13, J-FISA's 6, J-CZ1's 3, 4, J-OBX's 15");
         ysetup();
         TSEL->p[P_AMODE] = 0;
         yui_button(B_ARP, 100);

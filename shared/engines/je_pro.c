@@ -382,7 +382,7 @@ static inline int32_t pro_plain(uint32_t pls, uint32_t ph, uint32_t w)
             int32_t a;                                                                                                           \
             ia += (uint32_t)dia;                                                                                                 \
             if (wm | dwm) {                                                                                                      \
-                w = (1u << 31) + ((uint32_t)clamp(pw0 + mulq15(bb[i], wm), -PRO_WLIM(p), PRO_WLIM(p)) << 17);                    \
+                w = (1u << 31) + ((uint32_t)clamp(pw0 + 2 * mulq15(bb[i] >> 1, wm), -PRO_WLIM(p), PRO_WLIM(p)) << 17);                    \
                 pw0 += dw, wm += dwm;                                                                                            \
             } else {                                                                                                             \
                 w += (uint32_t)dw;                                                                                               \
@@ -707,7 +707,7 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
         pb += ib * n;
     } else if (!(sync | (uint32_t)(sb | dia)) && !both && pls) {   /* B on the pulse's width alone: PRO_BEND with nothing else in it */
         for (i = 0; i < n; i++, pa += ia) {
-            w = (1u << 31) + ((uint32_t)clamp(pw0 + mulq15(bb[i], wm), -PRO_WLIM(p), PRO_WLIM(p)) << 17);
+            w = (1u << 31) + ((uint32_t)clamp(pw0 + 2 * mulq15(bb[i] >> 1, wm), -PRO_WLIM(p), PRO_WLIM(p)) << 17);
             pw0 += dw, wm += dwm;
             mix[i + 1u] += pro_pls(pa, ia, w);
         }
@@ -753,7 +753,7 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
                 pro_coef(&q, cc, kk);
         }
         if (seg == 2u)
-            pro_coef(&q, cc + mulq15(bb[i], fm), kk), fm += dfm * 2;
+            pro_coef(&q, cc + 2 * mulq15(bb[i] >> 1, fm), kk), fm += dfm * 2;
         for (; i < end; i++) {
             int32_t x = pro_filter(mix[i], st, &q);
             if (bl) {

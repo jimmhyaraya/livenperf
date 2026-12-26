@@ -10,6 +10,12 @@
  * POLY part that is not its lowest note. A voice taken from another part fades out
  * over VK_BLOCKS blocks (stage 4, voice_soft); one of the part's own is restarted in
  * place, as before. Extra UNISON voices only start when there is room. */
+#if FELUCCA_JUNO
+/* a setting of the track, off on J-C80: it holds values of its own there (eng_dual.c) */
+#define OWN_PAR(t, id) ((t)->engine == ENGI_DUAL ? 0 : (t)->p[id])
+#else
+#define OWN_PAR(t, id) ((t)->p[id])
+#endif
 static uint32_t vage;                                   /* voice ages: one clock for every part */
 static int32_t lfo_wave(track_t *t, uint32_t ph)
 {
@@ -95,6 +101,10 @@ static uint32_t track_lfo_inc(const track_t *t)         /* RATE's step a block *
     if (t->engine == ENGI_PHASE && CZ_ISFULL(t->p))     /* J-CZ1's own scale (je_cz1.c) */
         return cz_vinc(t->p[P_LRATE]);
 #endif
+#if FELUCCA_JUNO
+    if (t->engine == ENGI_DUAL)                         /* J-C80: the touch to the SUB OSCILLATOR's SPEED */
+        return LFO_INC[c8_rate(t, t->p[P_LRATE] & 127)];
+#endif
     return LFO_INC[t->p[P_LRATE] & 127];
 }
 #if FELUCCA_CPU2
@@ -135,8 +145,8 @@ static void track_lfo_end(track_t *t)
     }
 #endif
     if (t->lfo_fade < 32767) {
-        int32_t step = (int32_t)(ENV_LIN[t->p[P_LFADE] & 127] >> 9);
-        t->lfo_fade = t->p[P_LFADE] ? clamp(t->lfo_fade + (step ? step : 1), 0, 32767) : 32767;
+        int32_t step = (int32_t)(ENV_LIN[OWN_PAR(t, P_LFADE) & 127] >> 9);
+        t->lfo_fade = OWN_PAR(t, P_LFADE) ? clamp(t->lfo_fade + (step ? step : 1), 0, 32767) : 32767;
     }
 }
 static void track_lfo_tick(track_t *t)                  /* (both at once: the tests) */
@@ -171,8 +181,8 @@ static void track_lfo_tick(track_t *t)                  /* (one core: the whole 
     }
 #endif
     if (t->lfo_fade < 32767) {
-        int32_t step = (int32_t)(ENV_LIN[t->p[P_LFADE] & 127] >> 9);
-        t->lfo_fade = t->p[P_LFADE] ? clamp(t->lfo_fade + (step ? step : 1), 0, 32767) : 32767;
+        int32_t step = (int32_t)(ENV_LIN[OWN_PAR(t, P_LFADE) & 127] >> 9);
+        t->lfo_fade = OWN_PAR(t, P_LFADE) ? clamp(t->lfo_fade + (step ? step : 1), 0, 32767) : 32767;
     }
 }
 #endif
@@ -209,6 +219,10 @@ static int cz_mix_on(const track_t *t)                  /* TONE MIX sounds in tr
 static uint32_t trk_npoly(const track_t *t)
 {
     uint32_t n = trk_nvoice(t);
+#ifdef JU8_SVC
+    if (JU8_LAYER(t))                                   /* J-8's DUAL and SPLIT: four and four */
+        return NVOICE / 2u;
+#endif
     if (cz_mix_on(t))                                   /* J-CZ1's TONE MIX: a note is two voices */
         return NVOICE / 2u;
     if (YEI_POLY2())
@@ -216,7 +230,7 @@ static uint32_t trk_npoly(const track_t *t)
     return YEI_ONE6(t) && n > 6u ? 6u : n;
 }
 #elif CZ_FULL
-static uint32_t trk_npoly(const track_t *t) { return cz_mix_on(t) ? NVOICE / 2u : trk_nvoice(t); }
+static uint32_t trk_npoly(const track_t *t) { return cz_mix_on(t) || JU8_LAYER(t) ? NVOICE / 2u : trk_nvoice(t); }
 #else
 #define trk_npoly(t) trk_nvoice(t)
 #endif
@@ -360,7 +374,7 @@ static voice_t *voice_reuse(track_t *t, voice_t *v)
 #ifdef JU8_SVC                                          /* J-8: its PORTAMENTO switch */
 #undef T_GLIDE
 #define T_GLIDE(t) (((t)->engine == ENGI_POLYMOD && (t)->p[P_FM2_ATK] >= 2 && (t)->p[P_VOICE] != V_UNISON) || \
-                    ((t)->engine == ENGI_JU8 && !(ju8_sw((t)->p) & 8)) ? 0 : (t)->p[P_GLIDE])
+                    ((t)->engine == ENGI_JU8 && !ju8_porta(t)) ? 0 : (t)->p[P_GLIDE])
 #endif
 /* POLY allocation (within the engine's voice cap). DRUM: reuse its lane; other engines: the same note.
  * Else a free voice: ROTATE takes
@@ -395,7 +409,7 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
         if (k < NVOICE)
             voice_give(&vp->v[k]);
     }
-    if (t->p[P_ALLOC] && !glide) {
+    if (OWN_PAR(t, P_ALLOC) && !glide) {
         for (i = 0; i < np; i++) {
             int32_t d = t->v[i].pitch_cur - (int32_t)note * 16;
             if (t->v[i].active)
@@ -466,7 +480,7 @@ static void glide_set(track_t *t, voice_t *v, int32_t from)   /* from: where it 
     if (from < 0)
         from = v->pitch16 * GL_ONE;
     gl_put(v, from);
-    if (t->p[P_GLMODE])
+    if (OWN_PAR(t, P_GLMODE))
         v->gstep = je_gl_tstep(from, v->pitch16, gl_rate(T_GLIDE(t)));
 }
 static int32_t glide_from(track_t *t, uint32_t note)    /* POLY: a note-on's origin, < 0 none (counts it with GLIDE off too) */
@@ -703,7 +717,7 @@ static void mono_remove(track_t *t, uint32_t note)
  * down before the load (its key-up only drops it: it sounded already). Then: xp_len bit 7: the blocks left to its key-up;
  * without it: how much longer a key-up would still come too early by the blocks it waited (xp_vel) */
 static uint8_t xp_go[NTRK];
-static void trk_note_off(track_t *t, uint32_t note);
+static void ly_note_off(track_t *t, uint32_t note);
 static void xp_put(track_t *t, uint32_t note, uint32_t vel)
 {
     uint32_t i, k = (uint32_t)(t - trk) % NTRK, n = t->xp_n;
@@ -712,7 +726,7 @@ static void xp_put(track_t *t, uint32_t note, uint32_t vel)
         t->xp_n = 0;
         for (i = 0; i < n; i++)
             if (t->xp_len[i] & 0x80u)
-                trk_note_off(t, t->xp_note[i]);
+                ly_note_off(t, t->xp_note[i]);
     }
     for (i = 0; i < t->xp_n && t->xp_note[i] != note; i++)
         ;
@@ -732,7 +746,7 @@ static void xp_drop(track_t *t, uint32_t i)
     }
 }
 
-static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
+static void ly_note_on(track_t *t, uint32_t note, uint32_t vel)
 {
     uint32_t any = 0, i, mode = trk_vmode(t);
     if (t->p[P_MUTE])
@@ -751,8 +765,8 @@ static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
     for (i = 0; i < NVOICE; i++)
         any |= t->v[i].gate;
     if (!any) {                                        /* fresh phrase: LFO retrigger (TRIG NOTE) and fade */
-        if (!t->p[P_LTRIG])
-            t->lfo_ph = (uint32_t)t->p[P_LPHASE] << 25;
+        if (!OWN_PAR(t, P_LTRIG))
+            t->lfo_ph = (uint32_t)OWN_PAR(t, P_LPHASE) << 25;
         t->lfo_fade = 0;
 #if FELUCCA_JUNO
         juno_lfo_rest(t);
@@ -789,9 +803,17 @@ static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
     {
         uint32_t sounding = t->mono_note && t->v[0].active && t->v[0].gate, want;
         mono_remove(t, note);
-        if (t->nmono >= 8u)
-            mono_remove(t, t->mono_stack[0]);
-        t->mono_stack[t->nmono++] = (uint8_t)note;
+        if (t->nmono >= 8u) {                           /* (full: the oldest goes, or the furthest from winning) */
+            uint32_t x = t->mono_stack[0], pr = (uint32_t)t->p[P_PRIO];
+#ifdef JU8_SVC
+            pr = t->engine == ENGI_JU8 ? 1u : pr;
+#endif
+            for (i = 0, x = pr == 1u || pr == 2u ? note : x; i < t->nmono && (pr == 1u || pr == 2u); i++)
+                x = (pr == 1u) == (t->mono_stack[i] > x) ? t->mono_stack[i] : x;
+            mono_remove(t, x);
+        }
+        if (t->nmono < 8u)
+            t->mono_stack[t->nmono++] = (uint8_t)note;
         want = mono_pick(t);
         if (sounding && want == t->mono_note)
             return;                                     /* LOW / HIGH priority: this key does not win */
@@ -802,7 +824,7 @@ static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
     }
 }
 
-static void trk_note_off(track_t *t, uint32_t note)
+static void ly_note_off(track_t *t, uint32_t note)
 {
     uint32_t i, mode = trk_vmode(t);
     for (i = 0; i < t->xp_n; i++)                       /* (xp_put: it waited, or still does) */
@@ -847,6 +869,44 @@ static void trk_note_off(track_t *t, uint32_t note)
 #endif
             t->v[i].stage = 3;
         }
+}
+
+/* a note of track t, wherever it comes from. J-8's pair: track 1's notes go to UPPER, LOWER or both, by KEY MODE; pair_at:
+ * the notes each layer has from here, so a key ends where it began when the split point moved meanwhile */
+#ifdef JU8_SVC
+static uint32_t pair_at[2][4];
+#define PAIR_BIT(k, note) (pair_at[k][(note) >> 5 & 3u] >> ((note) & 31u) & 1u)
+#define ju8_upper(note) ((int32_t)(note) >= trk[0].p[J8_SPLT])
+#endif
+static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
+{
+#ifdef JU8_SVC
+    if (ju8_pair && t == trk) {
+        uint32_t k, up = ju8_upper(note);
+        for (k = 0; k < 2u; k++)
+            if (ju8_pair == 1u || up == (k == 0u)) {
+                pair_at[k][note >> 5 & 3u] |= 1u << (note & 31u);
+                ly_note_on(&trk[k], note, vel);
+            }
+        return;
+    }
+#endif
+    ly_note_on(t, note, vel);
+}
+static void trk_note_off(track_t *t, uint32_t note)
+{
+#ifdef JU8_SVC
+    if (ju8_pair && t == trk) {
+        uint32_t k, any = PAIR_BIT(0, note) | PAIR_BIT(1, note);
+        for (k = 0; k < 2u; k++)
+            if (!any || PAIR_BIT(k, note)) {            /* (none: from before the pair) */
+                pair_at[k][note >> 5 & 3u] &= ~(1u << (note & 31u));
+                ly_note_off(&trk[k], note);
+            }
+        return;
+    }
+#endif
+    ly_note_off(t, note);
 }
 
 static void trk_all_off(track_t *t)
@@ -970,7 +1030,7 @@ static void engine_block(track_t *t)
             j = t->xp_len[i];
             xp_drop(t, i--);
             if (j)                                      /* a note let go while it waited, or soon after: its key-up */
-                trk_note_off(t, n);
+                ly_note_off(t, n);
         }
     if (t->eng_req != t->engine)
         trk_fade_out(t);
@@ -1009,7 +1069,7 @@ static void engine_block(track_t *t)
     t->xp_n = 0;
     for (i = j = 0; i < n; i++) {
         uint32_t note = t->xp_note[i], len = t->xp_len[i], vel = t->xp_vel[i];
-        trk_note_on(t, note, vel & 0x7Fu);
+        ly_note_on(t, note, vel & 0x7Fu);
         if (!(vel & 0x80u) && len) {
             t->xp_note[j] = (uint8_t)note;
             t->xp_vel[j] = len & 0x7Fu;
@@ -1055,7 +1115,7 @@ static __attribute__((noinline)) void esync_coef(track_t *t)   /* (not inlined: 
                                                                     * audio ISR's loop over the voices) */
 {
     const int16_t *p = t->p;
-    if (p[P_ESYNC]) {
+    if (OWN_PAR(t, P_ESYNC)) {
         uint32_t q = beat_samples();
         T_ESYNC(t)[0] = esync_one(q, p[P_ATK], 0);
         T_ESYNC(t)[1] = esync_one(q, p[P_DEC], 1);
@@ -1510,7 +1570,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             m.amp1 = voice_soft(t, v, d, m.amp0, m.amp1, e->oneshot);
             v->env_out = m.amp1;
         }
-        if (v->pitch_cur != v->pitch16 || gl_fr[ti % NTRK][i])
+        if ((v->pitch_cur != v->pitch16 || gl_fr[ti % NTRK][i]) && !(t->engine == ENGI_DUAL && c8_hold(t, v)))
             glide_tick(t, v);
         if (!env && !m.amp0 && v->stage == 2 && !e->sampled)
         {                                               /* held at a silent sustain (SUS 0): nothing to render */
@@ -1518,7 +1578,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             d->re = 0;
             continue;
         }
-        pitch = v->pitch_cur + tune + bend16 + ((wlfo * ld_pit * 3) >> 15) + ((m.envq15 * p[P_ED_PIT] * 3) >> 15);
+        pitch = (t->engine == ENGI_DUAL ? c8_step(t, v->pitch_cur) : v->pitch_cur) + tune + bend16 + ((wlfo * ld_pit * 3) >> 15) + ((m.envq15 * p[P_ED_PIT] * 3) >> 15);
 #if YEI
         int32_t mini_m = 0;
         if (mini_d) {                                   /* J-MINI's modulation: oscillator 3 as it is now, or the filter's contour */
@@ -1567,6 +1627,14 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             lfof = ((lfof & 255) * 948) >> 14;
         }
 #endif
+#if FELUCCA_JUNO
+        if (t->engine == ENGI_DUAL && ld_pit) {          /* J-C80's SUB OSCILLATOR to the VCO: its own law, as smooth (1/16 st, Q8) */
+            pitch -= (wlfo * ld_pit * 3) >> 15;
+            lfof = c8_vib(wlfo, ld_pit);
+            pitch += lfof >> 8;
+            lfof = ((lfof & 255) * 948) >> 14;
+        }
+#endif
 #if CZ_FULL
         if (t->engine == ENGI_PHASE && CZ_ISFULL(p) && ld_pit) {      /* J-CZ1's own VIBRATO depth, as smooth (1/16 st, Q8) */
             pitch -= (wlfo * ld_pit * 3) >> 15;
@@ -1582,7 +1650,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         }
         m.pitch16 = clamp(pitch, 0, 2047);
         m.inc = pitch_inc(m.pitch16);
-        fine = vq + v->fine + tune_fine + bend_fine + lfof + ((gl_fr[ti % NTRK][i] * 237) >> 20);   /* (the glide's: 14.8 = 1/16 st) */
+        fine = vq + v->fine + tune_fine + bend_fine + lfof + (t->engine == ENGI_DUAL && p[C8_CHO] & 4 ? 0 : (gl_fr[ti % NTRK][i] * 237) >> 20);   /* (the glide's: 14.8 = 1/16 st) */
         m.fine = fine;
         if (fine)                                        /* residual below 1/16 semitone */
             m.inc += (uint32_t)((int32_t)(m.inc >> 12) * fine);
@@ -1632,9 +1700,15 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         c1v_t = t, c1v_n = n, c1v_placed = (uint8_t)placed;
         c1v_r[0][0] = c1v_r[0][1] = c1v_r[1][0] = c1v_r[1][1] = 0;
         if (nr && !c1fx_busy && C1_ON()) {              /* (busy: another part's job has the effects still) */
-            uint32_t fxj = c1fx_due;
+            uint32_t fxj = c1fx_due, pair = 0;
+#ifdef JU8_SVC
+            for (i = 0; i < NVOICE && ju8_pair && ti == 0u; i++)   /* (J-8's pair: the effects go with LOWER's voices, so */
+                pair |= trk[1].v[i].active;                        /* both layers are shared) */
+            if (pair)
+                fxj = 0;
+#endif
             if (nr >= 2u && (C1V_ENGINES >> (t->engine & 31u) & 1u) && !c1v_noise(t, nr))
-                k1 = fxj ? C1FX_SHARE(nr) : C1V_SHARE(nr);
+                k1 = fxj || pair ? C1FX_SHARE(nr) : C1V_SHARE(nr);
             k1 = k1 >= nr ? nr - 1u : k1;
             arg = (nr - k1) | nr << 8 | fxj << 16;
             c1v_step[0] = c1v_step[1] = 0;              /* (before the job: it writes d->next) */

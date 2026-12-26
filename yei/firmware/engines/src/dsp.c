@@ -31,10 +31,14 @@ static inline int32_t blep(uint32_t ph, uint32_t inc)
         return 0;
     if (ph < inc) {
         x = (int32_t)(ph / d);                       /* 0..32767 */
+        if (x > 32767)                               /* (a VCO of a few Hz: d has lost its fraction) */
+            x = 32767;
         return x + x - ((x * x) >> 15) - 32768;
     }
     if (ph > 0xFFFFFFFFu - inc) {
         x = -(int32_t)((0xFFFFFFFFu - ph) / d);       /* -32767..0 */
+        if (x < -32767)
+            x = -32767;
         return ((x * x) >> 15) + x + x + 32768;
     }
     return 0;

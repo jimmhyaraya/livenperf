@@ -39,7 +39,7 @@ static void init(void)
         for (i = 0; i < C8_NV; i++)
             T->p[C8_V(k, i)] = 0;
         T->p[C8_V(k, C8_WAV)] = 1, T->p[C8_V(k, C8_LPF)] = 127, T->p[C8_V(k, C8_S)] = 127, T->p[C8_V(k, C8_LEV)] = 127;
-        T->p[C8_V(k, C8_R)] = 127;
+        T->p[C8_V(k, C8_R)] = T->p[C8_V(k, C8_VL)] = T->p[C8_V(k, C8_TI)] = 127;
     }
     T->p[C8_MIX] = 0, T->p[C8_BRI] = T->p[C8_RES] = 64, T->p[C8_FEET] = 7, T->p[C8_DET] = 0, T->p[C8_IPB] = 0;
     T->p[C8_CHO] = T->p[C8_RM] = 0, T->p[P_VOICE] = V_POLY;
@@ -107,7 +107,7 @@ static void sine_path(void)
 }
 
 /* the gain at the cutoff against the open filter, a saw at C1: its harmonics around fc, the highest */
-static double qof(int hp, int res)
+static double qof(int hp, int res, int gen)
 {
     static double y0[FS * 2];
     double f0 = HZ(24), g = 0;
@@ -116,6 +116,7 @@ static double qof(int hp, int res)
     for (d = -1; d < 2; d++) {                          /* (three cutoffs: one falls on a harmonic) */
         for (pass = 0; pass < 2; pass++) {
             init();
+            T->p[C8_RES] = (int16_t)gen;                /* (RESONANCE, half of it) */
             if (pass) {
                 V1(hp ? C8_RH : C8_RL) = (int16_t)res;
                 V1(hp ? C8_HPF : C8_LPF) = (int16_t)(100 + d);
@@ -134,11 +135,13 @@ static double qof(int hp, int res)
     }
     return g;
 }
+#define LW(x) ((x) + ((x) - 114) * 37 / 64.0)          /* (je_c80b.c C8_LAWC) */
 static void res(void)
 {
-    double l0 = qof(0, 0), l1 = qof(0, 127), h0 = qof(1, 0), h1 = qof(1, 127), t = 0;
+    double l0 = qof(0, 0, 0), l1 = qof(0, 127, 127), h0 = qof(1, 0, 0), h1 = qof(1, 127, 127), t = 0, m = qof(0, 127, 64);
     uint32_t i, c;
     CHK(fabs(l1 - 5) < .5, "RES  low-pass at its cutoff, RES L 127: x%.2f (Q 5)", l1);
+    CHK(fabs(m - 3.45) < .2, "RES  .. with RESONANCE in the middle: x%.2f (Q 3.45)", m);
     CHK(fabs(h1 - 5) < .5, "RES  high-pass at its cutoff, RES H 127: x%.2f (Q 5)", h1);
     CHK(h0 < 1.05 && l0 < 1.05, "RES  0: x%.2f, x%.2f around it, no peak (Q 0.5)", l0, h0);
     /* never self-oscillating: both resonances full on the same cutoff, the waves gone */
@@ -171,31 +174,31 @@ static void env(void)
     double c0, c1, h1, c2, h2, t1, t2, t3;
     int k;
     init();
-    V1(C8_LPF) = V1(C8_HPF) = 60, V1(C8_IL) = 40, V1(C8_AL) = 80;     /* (half a step a step) */
+    V1(C8_LPF) = V1(C8_HPF) = 80, V1(C8_IL) = 40, V1(C8_AL) = 80;     /* (0.4 of a lever's step a step; the law 1.5) */
     V1(C8_FA) = V1(C8_FD) = V1(C8_FR) = 84;
     trk_note_on(T, 60, 100);
     run(0, CTL);
     c0 = cutl();
-    t1 = CTL * 1000.0 / FS + reach(100, .05, 8000);
+    t1 = CTL * 1000.0 / FS + reach(LW(112), .1, 8000);
     c1 = cutl(), h1 = cuth();
-    t2 = reach(60, .5, 9000);
-    run(0, FS / CTL * 8 * CTL);
+    t2 = reach(LW(80), .75, 9000);
+    run(0, FS / CTL * 12 * CTL);
     c2 = cutl(), h2 = cuth();
     trk_note_off(T, 60);
-    t3 = reach(40, .3, 9000);
-    CHK(c0 < 43 && fabs(c1 - 100) < .1 && fabs(c2 - 60) < .2 && t3 < 9000 * CTL * 1000.0 / FS,
-        "ENV  LPF 60, INITIAL -20, ATTACK +40: from %.1f to %.1f, held %.1f, let go %.1f", c0, c1, c2, cutl());
+    t3 = reach(LW(64), .45, 9000);
+    CHK(c0 < LW(64) + 6 && fabs(c1 - LW(112)) < .2 && fabs(c2 - LW(80)) < .3 && t3 < 9000 * CTL * 1000.0 / FS,
+        "ENV  LPF 80, INITIAL -16, ATTACK +32: from %.1f to %.1f, held %.1f, let go %.1f", c0, c1, c2, cutl());
     CHK(fabs((c1 - c2) / (h1 - h2) - 2.13) < .05, "ENV  the low-pass moves x%.2f as far as the high-pass (2.13: 100K, 47K)", (c1 - c2) / (h1 - h2));
-    CHK(t2 > 700 && t2 < 1300 && t3 > 700 && t3 < 1300, "ENV  D R at 84: %.0f, %.0f ms (970)  A %.0f", t2, t3, t1);
+    CHK(t2 > 2200 && t2 < 3700 && t3 > 700 && t3 < 1300, "ENV  D R at 84: %.0f, %.0f ms (2900: three times, as a recorded one's; 970)  A %.0f", t2, t3, t1);
     for (k = 0; k < 2; k++) {
         init();
-        V1(C8_LPF) = 60, V1(C8_IL) = 40, V1(C8_AL) = 80;
+        V1(C8_LPF) = 80, V1(C8_IL) = 40, V1(C8_AL) = 80;
         V1(C8_FA) = V1(C8_FD) = V1(C8_FR) = (int16_t)(k * 127);
         trk_note_on(T, 60, 100);
-        t1 = reach(100, .05, 40000), t2 = reach(60, .5, 20000);
+        t1 = reach(LW(112), .1, 40000), t2 = reach(LW(80), .75, 56000);
         trk_note_off(T, 60);
-        t3 = reach(40, .3, 20000);
-        CHK(k ? t1 > 900 && t1 < 5000 && t2 > 7000 && t2 < 12000 && t3 > 7000 && t3 < 12000 : t1 < 6 && t2 < 14 && t3 < 14,
+        t3 = reach(LW(64), .45, 20000);
+        CHK(k ? t1 > 250 && t1 < 5000 && t2 > 21000 && t2 < 36000 && t3 > 7000 && t3 < 12000 : t1 < 6 && t2 < 40 && t3 < 14,
             "ENV  A D R at %d: %.1f, %.0f, %.0f ms", k * 127, t1, t2, t3);
     }
 }
@@ -231,9 +234,9 @@ static void mods(void)
     CHK(c[1] > c[0] + 5 && c[2] < c[0] - 5 && fabs((c[1] - c[0]) / (h[1] - h[0]) - 3.08) < .08 && l[1] > l[0] + 1 && l[2] < l[0] - 2,
         "MOD  velocity 60, 100, 127, INITIAL BRILLIANCE full: %+.1f, 0, %+.1f steps, x%.2f the high-pass's (3.08); the level %+.1f, 0, %+.1f dB",
         c[2] - c[0], c[1] - c[0], (c[1] - c[0]) / (h[1] - h[0]), l[2] - l[0], l[1] - l[0]);
-    for (k = 0; k < 2u; k++) {                          /* (a tone's touch to its LEVEL: C8_WAV 4) */
+    for (k = 0; k < 2u; k++) {                          /* (a tone's touch to its LEVEL) */
         init();
-        V1(C8_WAV) = k ? 4 : 0, V1(C8_SIN) = 127, V1(C8_LPF) = 40, V1(C8_HPF) = 20, V1(C8_AB) = 127;
+        V1(C8_WAV) = 0, V1(C8_TA) = k ? 127 : 0, V1(C8_SIN) = 127, V1(C8_LPF) = 60, V1(C8_HPF) = 75, V1(C8_AB) = 127;
         trk_note_on(T, 69, 100);
         run(0, 8192), run(rec, 8192);
         c[0] = cutl(), h[0] = cuth(), l0 = rms(rec, 8192);
@@ -336,6 +339,13 @@ static void tones(void)
             bad += T->p[n] < d->min || T->p[n] > d->max;
         }
     }
+    {   /* the SUB OSCILLATOR's vibrato: fine at the start (cents are its 1/16 semitones, Q8, x 6.25 / 256), two octaves at the end, rising */
+        int32_t d, a = 0, up = 1;
+        for (d = 1; d < 128; d++, a = c8_vib(32767, d - 1))
+            up &= c8_vib(32767, d) >= a;
+        CHK(up && c8_vib(32767, 5) * 625 / 25600 == 3 && c8_vib(32767, 8) * 625 / 25600 == 9 && c8_vib(32767, 127) > 16 * 256 * 23,
+            "VIB  SUB > VCO: %d and %d cents at 5 and 8, %d at the end", (int)(c8_vib(32767, 5) * 625 / 25600), (int)(c8_vib(32767, 8) * 625 / 25600), (int)(c8_vib(32767, 127) / 256 * 25 / 4));
+    }
     CHK(!bad, "TON  the factory's %u sounds: every value in its range (%u out)", (unsigned)NELEM(DUAL_PRESETS), bad);
 }
 
@@ -416,7 +426,124 @@ static void old(void)
             }
         }
     }
-    CHK(!bad && T->p[C8_LAW] == 3, "OLD  300 sounds of before at random: every value in its range (%u out)", bad);
+    for (r = 0; r < 300u; r++) {                        /* .. and 0.9.5 to 0.9.7's: the same values, fewer */
+        int16_t o[P_COUNT];
+        init();
+        for (i = 0; i < P_COUNT; i++)
+            if (c8_desc(i))
+                T->p[i] = (int16_t)RND(c8_desc(i)->min, c8_desc(i)->max);
+        T->p[C8_CHO] = (int16_t)RND(0, 2), T->p[P_ITYPE] = (int16_t)RND(0, 3), T->p[C8_LAW] = 3;
+        for (i = 0; i < P_COUNT; i++)
+            o[i] = T->p[i];
+        c8_up(T->p);
+        for (i = 0; i < 2u; i++) {
+            uint32_t k;
+            for (k = 0; k < C8_VL; k++)
+                bad += T->p[C8_V(i, k)] != (k == C8_WAV ? o[C8_V(i, k)] & 3 : o[C8_V(i, k)]);
+            bad += T->p[C8_V(i, C8_VL)] != 127 || T->p[C8_V(i, C8_TI)] != 127 || T->p[C8_V(i, C8_TA)] != (o[C8_V(i, C8_WAV)] & 4 ? 127 : 0);
+        }
+        bad += T->p[P_ITYPE] || T->p[C8_CHO] != o[C8_CHO] || T->p[C8_KBL] != 64 || T->p[C8_KBH] != 64 || T->p[C8_KLL] != 64 || T->p[C8_KLH] != 64 ||
+               T->p[C8_ST] || T->p[C8_TS] || T->p[C8_TF] || T->p[C8_TV] != 16;
+    }
+    CHK(!bad && T->p[C8_LAW] == 4, "OLD  300 sounds of before at random: every value in its range (%u out)", bad);
+}
+
+/* the player's levers (0.9.8): KEYBOARD CONTROL, the touch to the SUB OSCILLATOR, SUSTAIN, GLISSANDO, VCF LEVEL, INITIAL LEVEL */
+static double keyrms(uint32_t key, uint32_t vel)
+{
+    trk_note_on(T, key, vel);
+    run(0, 8192), run(rec, 8192);
+    return db(rms(rec, 8192));
+}
+static void levers(void)
+{
+    static const uint8_t KEY[5] = {36, 51, 66, 81, 96};
+    double l[5], c[5], d, e;
+    uint32_t i, k, q;
+    for (k = 0; k < 4u; k++) {                          /* LEVEL and BRILLIANCE, each lever at an end */
+        for (i = 0; i < 5u; i++) {
+            for (q = 0; q < 2u; q++) {
+                init();
+                V1(C8_LPF) = k == 3u ? 60 : 95, V1(C8_LEV) = 40;
+                if (q)
+                    T->p[k == 0u ? C8_KLL : k == 1u ? C8_KLH : k == 2u ? C8_KBL : C8_KBH] = k & 1u ? 127 : 0;
+                d = keyrms(KEY[i], 100), e = cutl();
+                l[i] = q ? d - l[i] : d, c[i] = q ? e - c[i] : e;
+            }
+        }
+        if (k < 2u)
+            CHK(fabs(l[k ? 4 : 0] - (k ? 8.9 : -9)) < .2 && fabs(l[k ? 3 : 1] - (k ? 4.45 : -4.5)) < .2 && !l[2] && !l[k ? 0 : 4] && !l[k ? 1 : 3],
+                "KBD  LEVEL %s: %+.1f %+.1f %+.1f %+.1f %+.1f dB at five keys", k ? "HIGH +5" : "LOW -5", l[0], l[1], l[2], l[3], l[4]);
+        else
+            CHK(fabs(c[k == 3u ? 4 : 0]) > 20 && fabs(c[k == 3u ? 3 : 1]) > 20 && !c[2] && !c[k == 3u ? 0 : 4] && !c[k == 3u ? 1 : 3],
+                "KBD  BRILLIANCE %s: %+.1f %+.1f %+.1f %+.1f %+.1f steps", k == 3u ? "HIGH +5" : "LOW -5", c[0], c[1], c[2], c[3], c[4]);
+    }
+    for (i = 0; i < 3u; i++) {                          /* INITIAL LEVEL 0: every key as loud; VCF LEVEL */
+        static const uint8_t V[3] = {30, 84, 127};
+        init();
+        V1(C8_TI) = 0;
+        l[i] = keyrms(60, V[i]);
+    }
+    CHK(fabs(l[0] - l[1]) < .3 && fabs(l[2] - l[1]) < .1, "TCH  INITIAL LEVEL 0, velocity 30 84 127: %+.2f 0 %+.2f dB", l[0] - l[1], l[2] - l[1]);
+    for (i = 0; i < 3u; i++) {
+        init();
+        V1(C8_VL) = i == 0u ? 127 : i == 1u ? 64 : 0;
+        l[i] = keyrms(60, 100);
+    }
+    CHK(fabs(l[1] - l[0] + 5.95) < .2 && l[2] < -100, "VCA  VCF LEVEL at half %.2f dB, at 0 %.0f", l[1] - l[0], l[2]);
+    init();                                             /* the touch: SPEED and VCF */
+    T->p[P_LRATE] = 40, T->p[C8_TS] = 127, T->p[C8_TF] = 127, T->p[P_LWAVE] = 0, V1(C8_LPF) = 60;
+    trk_note_on(T, 60, 100);
+    run(0, FS / CTL * CTL);
+    for (i = 0, c[0] = 999, c[1] = -999; i < 1500u; i++)
+        run(0, CTL), c[0] = cutl() < c[0] ? cutl() : c[0], c[1] = cutl() > c[1] ? cutl() : c[1];
+    q = track_lfo_inc(T), T->at = 127, k = track_lfo_inc(T);
+    run(0, FS / CTL * CTL);
+    for (i = 0, c[2] = 999, c[3] = -999; i < 1500u; i++)
+        run(0, CTL), c[2] = cutl() < c[2] ? cutl() : c[2], c[3] = cutl() > c[3] ? cutl() : c[3];
+    CHK(q == LFO_INC[40] && k == LFO_INC[127] && c[1] - c[0] < .01 && c[3] - c[2] > 60, "TCH  full touch: the SUB OSCILLATOR x%.0f as fast, the low-pass %.0f steps wide (%.1f without)",
+        (double)k / q, c[3] - c[2], c[1] - c[0]);
+    for (i = 0; i < 2u; i++) {                          /* SUSTAIN's TIME; I and II */
+        init();
+        V1(C8_R) = 40, T->p[C8_ST] = i ? 40 : 0;
+        l[0] = keyrms(60, 100);
+        trk_note_off(T, 60);
+        for (c[i] = 0; c[i] < 9000 && (run(rec, 256), db(rms(rec, 256))) > l[0] - 20; c[i] += 256000. / FS)
+            ;
+    }
+    CHK(c[1] > 3 * c[0], "SUS  RELEASE 40, 20 dB down in %.0f ms; TIME 40 more: %.0f", c[0], c[1]);
+    for (i = 0; i < 2u; i++) {
+        init();
+        V1(C8_R) = 110, T->p[C8_CHO] = (int16_t)(i * 8);
+        (void)keyrms(48, 100);
+        trk_note_off(T, 48);
+        run(0, 2048), run(rec, 4096), l[0] = db(tone(rec, 4096, 130.81));
+        trk_note_on(T, 79, 100);
+        run(0, 8192), run(rec, 16384), l[1 + i] = db(tone(rec, 16384, 130.81)) - l[0];
+    }
+    CHK(l[1] > -12 && l[2] < -40, "SUS  a new key, the one dying: I %+.1f dB, II %+.1f", l[1], l[2]);
+    for (i = 0; i < 4u; i++) {                          /* a portamento let go; GLISSANDO: whole semitones all the way */
+        uint32_t bad = 0, seen = 0, was = 0;
+        int32_t p0;
+        init();
+        T->p[P_GLIDE] = 100, T->p[C8_CHO] = (int16_t)((i & 1u) * 8 + (i >> 1) * 4), V1(C8_R) = 120, V1(C8_WAV) = 0, V1(C8_SIN) = 127;
+        trk_note_on(T, 48, 100);
+        run(0, 8192), trk_note_off(T, 48), run(0, 8192);
+        trk_note_on(T, 60, 100);
+        for (k = 0; k < NVOICE && !(T->v[k].active && T->v[k].note == 60); k++)
+            ;
+        for (q = 0; q < 200u; q++) {
+            run(0, CTL);
+            p0 = c8_step(T, je_key16(T, &T->v[k]));
+            bad += (i >> 1) && p0 % 16;
+            seen += (uint32_t)p0 != was, was = (uint32_t)p0;
+        }
+        trk_note_off(T, 60);
+        p0 = T->v[k].pitch_cur;
+        run(0, 16384);
+        CHK(!bad && (i & 1u ? T->v[k].pitch_cur > p0 + 16 : T->v[k].pitch_cur == p0) && seen >= 2u,
+            "GLS  %s, SUSTAIN %s: let go at %.2f, half a second on %.2f", i >> 1 ? "GLISSANDO" : "PORTAMENTO", i & 1u ? "II" : "I", p0 / 16., T->v[k].pitch_cur / 16.);
+    }
 }
 
 /* any values of the sound, eight loud keys: inside the voice's headroom */
@@ -432,7 +559,7 @@ static void stress(void)
             for (k = 0; k < C8_NV; k++)
                 x |= i == C8_V(0, k) || i == C8_V(1, k);
             if (x || i >= P_E0 || i == P_LD_FLT || i == P_LD_PIT || i == P_LRATE || i == P_LWAVE || i == P_SPRD || i == P_VOICE ||
-                i == C8_RM || i == C8_RS || i == C8_RD || i == C8_RA || i == C8_RE)
+                c8_desc(i))
                 T->p[i] = (int16_t)(RND(0, 2) ? RND(d->min, d->max) : RND(0, 1) ? d->min : d->max);
         }
         T->at = (uint8_t)RND(0, 127);
@@ -465,6 +592,7 @@ int main(void)
     ring();
     ens();
     old();
+    levers();
     stress();
     printf("yei c80: %s (%d FAIL)\n", fails ? "FAILED" : "all ok", fails);
     return fails != 0;

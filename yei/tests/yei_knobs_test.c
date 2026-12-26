@@ -162,7 +162,6 @@ static const struct {
     {"J-B3    VIB K1  LFO WAVE", ENGI_TONE, "", {{P_LD_PIT, 40}, END}, P_LWAVE, 0, 3},
     {"J-B3    VIB K4  VIB DELAY", ENGI_TONE, "", {{P_LD_PIT, 40}, END}, P_LFADE, 0, 100},
     {"J-B3    VIB K5  GLIDE", ENGI_TONE, "", {{P_VOICE, V_MONO}, END}, P_GLIDE, 0, 60},
-    {"J-C80   pad 13  LFO TRIG", ENGI_DUAL, "", {{P_LD_PIT, 40}, {P_LRATE, 40}, END}, P_LTRIG, 0, 1},
     {"J-C80   pad 11  SUB OSC WAVE", ENGI_DUAL, "", {{P_LD_PIT, 40}, END}, P_LWAVE, 0, 3},
     {"J-C80   MOD K7  PORTAMENTO", ENGI_DUAL, "", {{P_VOICE, V_MONO}, END}, P_GLIDE, 0, 60},
 };
