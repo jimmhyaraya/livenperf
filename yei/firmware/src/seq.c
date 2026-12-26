@@ -718,8 +718,30 @@ static __attribute__((noinline)) void hold_on(track_t *t, uint32_t note, uint32_
     trk_note_on(t, note, vel);
 }
 
+#if YEI
+/* The PEDAL jack, a footswitch, its sustain (JJ, 26-Dec): what is let go with it down (keys and MIDI IN) sounds on until
+ * it comes up; played again it starts again. As a MIDI pedal (CC 64, midi_control.c), which has its own. ped_at: the
+ * notes each track keeps, a bit each */
+static uint32_t ped_at[NTRK][4];
+static uint8_t ped_dn;                              /* down now */
+static int ped_has(uint32_t ti, uint32_t note) { return (int)(ped_at[ti][note >> 5 & 3u] >> (note & 31u) & 1u); }
+static void ped_keep(uint32_t ti, uint32_t note, int on)
+{
+    uint32_t *a = &ped_at[ti][note >> 5 & 3u], b = 1u << (note & 31u);
+    *a = on ? *a | b : *a & ~b;
+}
+static void input_off(track_t *t, uint32_t note);
+#endif
 static void input_on(track_t *t, uint32_t note, uint32_t vel)
 {
+#if YEI
+    if (ped_has(trk_index(t), note)) {              /* the pedal has it: it ends, and starts again */
+        uint8_t dn = ped_dn;
+        ped_dn = 0;
+        input_off(t, note);
+        ped_dn = dn;
+    }
+#endif
     last_note = (uint8_t)note;
     if (cin_left)
         cin_keep(t, note, vel);
@@ -739,6 +761,11 @@ static void input_off(track_t *t, uint32_t note)
 {
     if (midi_note_held(t, note))
         return;
+#if YEI
+    ped_keep(trk_index(t), note, ped_dn && !drum_track(t));
+    if (ped_dn && !drum_track(t))
+        return;
+#endif
     if (cin_left) {                                 /* a kept note let go before step 1: recorded, then let go */
         uint32_t i = trk_index(t), k;
         for (k = 0; k < cin_n[i]; k++)
@@ -1524,6 +1551,45 @@ static void smk_wheels_block(void)
 }
 #endif
 
+#if YEI && (BOARD_SMK37 || defined(JR_HOST))
+/* the jack (fm1_in.pedal, 0 .. 1023) each block: its rest is what it read as the splash ended, so a pedal that closes and
+ * one that opens both do; it must be in at power-on. MIDI OUT has it as CC 64. Audio ISR, before the keys */
+#define PED_TH 300u                                 /* this far off its rest: down */
+#define PED_DEB 28u                                 /* blocks a new state must last, 20 ms */
+static void ped_set(uint32_t dn)
+{
+    uint32_t ti, x;
+    if (dn == ped_dn)
+        return;
+    ped_dn = (uint8_t)dn;
+    midi_out_event(0x0Bu | (0xB0u | trk_midi_ch(song.sel % NTRK)) << 8 | 64u << 16 | (dn ? 127u : 0u) << 24);
+    if (dn)
+        return;
+    for (ti = 0; ti < NTRK; ti++)
+        if (ped_at[ti][0] | ped_at[ti][1] | ped_at[ti][2] | ped_at[ti][3])
+            for (x = 0; x < 128u; x++)
+                if (ped_has(ti, x)) {
+                    ped_keep(ti, x, 0);
+                    if (!midi_local_held(&trk[ti], x))
+                        input_off(&trk[ti], x);
+                }
+}
+static void ped_block(uint32_t v)
+{
+    static uint16_t rest;
+    static uint8_t ok, n;
+    if (!ok) {
+        if (!kb_boot_hold)
+            rest = (uint16_t)v, ok = 1;
+        return;
+    }
+    if (((v > rest ? v - rest : rest - v) > PED_TH) == ped_dn)
+        n = 0;
+    else if (++n >= PED_DEB)
+        n = 0, ped_set(!ped_dn);
+}
+#endif
+
 /* the notes held now on track t (keys, the SMK's other keys, MIDI IN, a MIDI pedal's), each once, to the arp (on: as
  * if pressed now, the note they sounded ends) or to the voices (off: they sound again, as pressed now). YEI-A-07: the
  * ARP switched on with keys down arpeggiates them, switched off lets them sound; YEI-A-02: a preset load keeps them.
@@ -1549,7 +1615,11 @@ static void keys_down(const track_t *t, uint8_t *key, uint8_t *vel)
         }
 #endif
     for (x = 0; x < 128u; x++)
-        if (!key[x] && midi_note_held(t, x)) {
+        if (!key[x] && (midi_note_held(t, x)
+#if YEI
+                        || ped_has(ti, x)
+#endif
+                        )) {
             key[x] = 0x80u;
             vel[x] = 100u;
         }
@@ -1708,6 +1778,9 @@ static void events_block(uint32_t n)
     }
 #if BOARD_SMK37
     smk_wheels_block();
+#endif
+#if YEI && BOARD_SMK37
+    ped_block(fm1_in.pedal);
 #endif
 #if YEI
     b3_pedal();

@@ -182,6 +182,9 @@ static void __attribute__((noinline)) midi_forget_track(uint32_t track)
     }
     midi_owners[track] = 0;
     mchord_forget(track);
+#if YEI
+    memset(ped_at[track], 0, sizeof ped_at[track]);
+#endif
     midi_bend_q8[track] = midi_bend_target[track] = 0;
 }
 
