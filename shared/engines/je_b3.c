@@ -22,7 +22,7 @@
  *     a compensating network: down, the bass keeps more than the treble, and it never closes. So a chord growls less with it
  *     down, and the cabinet's tail does not follow it. How far down, 26 dB and 14 for the bass, and where they part (E)
  *   - amplifier: one for the whole organ, so a chord growls and a note does not. Its curve (E). DRIVE 0: not there at all
- *   - cabinet: the horn 1.0 turns a second and the drum 0.67, both 6.25 on FAST (SLOW apart on purpose: JJ, by
+ *   - cabinet: the horn 1.2 turns a second and the drum 0.67, both 6.25 on FAST (SLOW apart on purpose: JJ, by
  *     ear; 122s measured 0.67 to 0.81), the horn 90 % there in 1.55 s and back in 0.9, the drum in 6.75
  *     and 4.8 (two 122s, measured on their videos); 800 Hz at 12 dB an octave (a 147, measured). The horn's circle (0.18 m), how much louder and brighter it is when it points at
  *     the microphone, and the drum's swell (E); three microphones close to the box, 0.38 m
@@ -65,7 +65,7 @@
 #define B3_ROT_T(n) ((n) == 0 ? 1.55 : (n) == 1 ? 0.9 : (n) == 2 ? 6.75 : 4.8)
 #endif
 #ifndef B3_SLOW_H
-#define B3_SLOW_H 1.0                                   /* the horn on SLOW, turns a second */
+#define B3_SLOW_H 1.2                                   /* the horn on SLOW, turns a second */
 #endif
 #define B3_SLOW(k) ((k) ? DRW_HZ(0.67) : DRW_HZ(B3_SLOW_H))
 #define B3_FAST(k) DRW_HZ(6.25)
