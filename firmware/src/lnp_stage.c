@@ -232,7 +232,7 @@ UI_SMALL static void lnp_stage_knobs(int32_t y)
  * band of their own (a bulb; a long one moves); GLO > SETUP KNOB 3 turns them off. The FM-1's 10, the SMK-37's 20 (its buttons by lnp_bw) */
 #include "lnp_tips.h"                                   /* (the table: tests/smk_words_test.c checks each fits) */
 #define LNP_NTIP (sizeof LNP_TIPS / sizeof LNP_TIPS[0])
-#define LNP_TIPS_OFF (LNP_TEST && !BOARD_SMK37)          /* (1.0.1: none in the FM-1's -test, for room; tools/hil checks none) */
+#define LNP_TIPS_OFF ((LNP_TEST && !BOARD_SMK37) || LNP_PROF)          /* (1.0.1: none in the FM-1's -test, for room; tools/hil checks none) */
 static uint8_t lnp_tip_i = LNP_NTIP - 1u, lnp_tip_on;
 static uint32_t lnp_tip_t;
 UI_SMALL static const char *lnp_tip(void)                /* the tip to show now, 0: none */

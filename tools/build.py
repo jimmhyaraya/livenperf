@@ -223,6 +223,14 @@ def build_app(pad=0, fill=0, front=None):
     flags.append(f'-DFELUCCA_ID="{PRODUCT}"')
     flags.append("-DJE_TAB_RAM=1")      # LIVEnPERF 2.6: two tables of the engines rebuilt in RAM at boot (tab_ram.c)
     flags.append("-DUI_MS_TICKS=1")     # LIVEnPERF 1.4.2: the UI's timers in ms (lnp_ui.h), not frames
+    lay = None
+    if (os.environ.get("LNP_MAP") or "1") == "1":   # LIVEnPERF 2.7.1: the image over a measured one's (lnp_map.py; 0: as it falls)
+        lay = SRC / "tools" / f"lnp_map_{BOARD}{'-test' if os.environ.get('LNP_TEST') == '1' else ''}.txt"
+        if lay.exists():
+            flags.append("-fdata-sections")
+        else:
+            print(f"map: no {lay.name}: laid out as it falls")
+            lay = None
     if VERSION:
         flags.append(f'-DFELUCCA_VERSION="{VERSION}"')
     if LNP_VER:                     # LIVEnPERF: the screen's version (splash.c, GLO > INFO) the package's (Jim 2026-12-08)
@@ -246,6 +254,8 @@ def build_app(pad=0, fill=0, front=None):
             txt = txt.replace("KEEP(*(.lnp_pad0))", PIN_FRONT + "KEEP(*(.lnp_pad0))")
         ld = OUT / "app.ld"
         ld.write_text(txt.replace("LENGTH = 0x85FBC", f"LENGTH = {APP_SLOT:#X}".replace("0X", "0x")))
+    if lay:
+        ld = map_app(ld, lay)
     tc("pi32v2/bin/ld", "-T", ld, OUT / "crt0.o", OUT / "fm1_vec.o", OUT / "fm1_isr.o",
        OUT / "fm1_cpu1.o", OUT / "felucca.o", "-o", elf)
     for sect in ("text.bin", "data.bin", "ramtext.bin", "c1text.bin"):
@@ -277,6 +287,28 @@ def build_app(pad=0, fill=0, front=None):
     img += b"\xff" * (-len(img) % 4)
     (OUT / "felucca.bin").write_bytes(img)
     return bytes(img), syms, dis, rt
+
+
+def map_app(ld, ref):
+    """LIVEnPERF 2.7.1: app.ld with every function and table at its address (lnp_map.py)"""
+    import lnp_map
+    secs, rest = lnp_map.sections((OUT / "felucca.o").read_bytes())
+    rest += sum(lnp_map.sections((OUT / f"{o}.o").read_bytes())[1] for o in ("crt0", "fm1_vec", "fm1_isr", "fm1_cpu1"))
+    ref = lnp_map.read_ref(ref)
+    start = ref["fm1_lcd_wait"][0]          # (before it: crt0, the vectors, the interrupts' entries, the second core's)
+    at, say = lnp_map.lay(ref, secs, start, APP_XIP + APP_SLOT - rest)
+    print(f"map: sections, {start:#x} {APP_XIP + APP_SLOT - rest:#x}: " + " ".join(f"{n}:{z}:{a}" for n, (z, a) in secs.items()))
+    print("\n".join(say))
+    if not at:
+        raise SystemExit("map: it does not fit (LNP_MAP=0 to build it as it falls)")
+    txt, body = ld.read_text(), "*(.text*) *(.rodata*)"
+    if txt.count(body) != 1:
+        raise SystemExit("app.ld: the .text line was not found")
+    txt = txt.replace(body, "*fm1_vec.o(.text*) *fm1_isr.o(.text*) *fm1_cpu1.o(.text*)\n        " + lnp_map.script(at) +
+                      "\n        " + body)
+    out = OUT / "app-map.ld"
+    out.write_text(txt)
+    return out
 
 
 # LIVEnPERF 2.7: LNP_PIN=1 puts mix_block where the measured build of tools/lnp_pin.txt has it, whole cache ways
