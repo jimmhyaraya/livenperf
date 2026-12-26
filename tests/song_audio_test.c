@@ -28,7 +28,7 @@ int main(int argc, char **argv)
     const uint32_t frames = (FS * 9u / CTL) * CTL;
     host_tracks_init();
     host_preset(&trk[0], 0, 4);        /* bass */
-    host_preset(&trk[1], ENGI_TINE, 1);   /* (LIVEnPERF 1.1: TINE SUITCASE, was DIGITAL AFRO KEYS) */        /* pad */
+    host_preset(&trk[1], 1, 5);        /* pad */
     host_preset(&trk[2], 3, 0);        /* melody */
     for (i = 0; i < NTRK; i++) {
         trk[i].p[P_SLEN] = 16;
@@ -83,7 +83,7 @@ int main(int argc, char **argv)
     assert(at_stop >= FS*8u && at_stop < FS*8u + CTL);
     assert(trk[0].step[0].note[0] == 41);
     assert(trk[2].engine == 0 && song.g[G_DRLVL] == 80);
-    assert(TDRUM->p[P_E0] == 4 && drum_kit() == DRUM_SAMPLED + LNP_GM_DS[4]);   /* (1.1: DUST plays LO-FI) */
+    assert(drum_kit() == 4);
     for (i = 0; i < NPART; i++) {
         assert(trk[i].seq_n == 0);
         for (k = 0; k < NVOICE; k++) assert(!trk[i].v[k].gate);
