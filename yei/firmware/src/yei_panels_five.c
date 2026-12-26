@@ -172,9 +172,9 @@ static ypn_keep_t yf_kb;                        /* 1 + the KEYBOARD the filter's
 static void yfive_press(int p)
 {
     track_t *t = TSEL;
-    static const char *const SAY[YF_NFN] = {"PMod FrqA ", "PMod PwA ", "PMod Filt ", "LFO SAW ", "LFO Tri ",
-        "LFO SQUARE ", "WMod FrqA ", "WMod FrqB ", "WMod PwA ", "WMod PwB ", "WMod Filt ",
-        "OSC A SAW ", "OSC A PULSE ", "SYNC ", "OSC B SAW ", "OSC B TRI ", "OSC B PULSE ", "OscB LoFq ", "", "RELEASE ", "FltKeyb ", "OscB Keyb "};
+    static const char *const SAY[YF_NFN] = {"P-MOD FREQ A ", "P-MOD PW A ", "P-MOD FILT ", "LFO SAW ", "LFO TRI ",
+        "LFO SQUARE ", "W-MOD FREQ A ", "W-MOD FREQ B ", "W-MOD PW A ", "W-MOD PW B ", "W-MOD FILTER ",
+        "OSC A SAW ", "OSC A PULSE ", "SYNC ", "OSC B SAW ", "OSC B TRI ", "OSC B PULSE ", "B LO FREQ ", "", "RELEASE ", "FILTER KBD ", "OSC B KBD "};
     uint32_t w, f = p >= 0 && p < 31 ? YF_AT[p] : YF_NONE;
     int on = 0;
     switch (f) {
@@ -455,17 +455,17 @@ const yei_panel_t YEI_PFIVE = {
     .band2 = 0x2901u,   /* #282209: the band at 22 % */
     .seg = 0xE66Bu,   /* #e3cf5c: the preset number, the bars' colour */
     .pg = {
-        {"MOD", YF_COL1, {{"ENV", "PM FILT ENV", P_E4, 0, 0}, {"B", "PM OSC B", PRO_PMB, 0, 0},
-                           {"FRQ", "LFO FREQ", P_LRATE, 0, YF_COLLFO},
+        {"MOD", YF_COL1, {{"ENV", "POLY-MOD FILT ENV", P_E4, 0, 0}, {"B", "POLY-MOD OSC B", PRO_PMB, 0, 0},
+                           {"FRQ", "LFO FREQUENCY", P_LRATE, 0, YF_COLLFO},
                            {"MIX", "SOURCE MIX", YF_KMIX, 0, 0}, {"TIM", "GLIDE", P_GLIDE, 0, 0}, YF_NO, YF_NO, YF_NO}},   /* (JJ, UX: four knobs, the top row) */
-        {"OSC", YF_COL0, {{"FRQ", "A FREQUENCY", YF_KFA, 0, 0}, {"PW", "A PULSE W", P_ED_FX, 4, 0},
-                           {"FRQ", "B FREQUENCY", YF_KFB, 0, 0}, {"FIN", "B FINE", PRO_FINEB, 0, 0},
-                           {"PW", "B PULSE W", YF_KPWB, 0, 0}, {"A", "OSC A", PRO_MIXA, 0, YF_COLLFO},
+        {"OSC", YF_COL0, {{"FRQ", "OSC A FREQUENCY", YF_KFA, 0, 0}, {"PW", "OSC A PULSE WIDTH", P_ED_FX, 4, 0},
+                           {"FRQ", "OSC B FREQUENCY", YF_KFB, 0, 0}, {"FIN", "OSC B FINE", PRO_FINEB, 0, 0},
+                           {"PW", "OSC B PULSE WIDTH", YF_KPWB, 0, 0}, {"A", "OSC A", PRO_MIXA, 0, YF_COLLFO},
                            {"B", "OSC B", P_E3, 0, YF_COLLFO}, {"NOI", "NOISE", PRO_NOISE, 0, YF_COLLFO}}},
         {"FILTER", YF_COL1, {{"CUT", "CUTOFF", P_E6, 0, 0}, {"RES", "RESONANCE", P_E7, 0, 0},
-                              {"ENV", "ENVELOPE AMT", P_ED_FLT, 0, 0}, {"KBD", "KEYBOARD", YF_KKBD, 0, 0},
-                              {"ATK", "F-ATTACK", PM_FATK, 0, 0}, {"DEC", "F-DECAY", PM_FDEC, 0, 0},
-                              {"SUS", "F-SUSTAIN", PM_FSUS, 0, 0}, {"REL", "F-RELEASE", PM_FREL, 0, 0}}},
+                              {"ENV", "ENVELOPE AMOUNT", P_ED_FLT, 0, 0}, {"KBD", "KEYBOARD", YF_KKBD, 0, 0},
+                              {"ATK", "FILTER ATTACK", PM_FATK, 0, 0}, {"DEC", "FILTER DECAY", PM_FDEC, 0, 0},
+                              {"SUS", "FILTER SUSTAIN", PM_FSUS, 0, 0}, {"REL", "FILTER RELEASE", PM_FREL, 0, 0}}},
         YEI_FX_PAGE_INS(YF_COLFX),
     },
     .pad = {YF_PADS(YF_ORDER_1), YEI_PAD_FREE},

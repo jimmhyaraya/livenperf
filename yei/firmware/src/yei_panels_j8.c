@@ -238,7 +238,7 @@ static const yei_psec_t YJ8_PSEC[] = {{"FREQ MOD", 0, 2}, {"PWM", 3, 5}, {"VCO-2
 static const char *const YJ8_DIAL[YEI_NPG][8] = {
     {"RATE", "DELAY", "WAVE", "LFO", "ENV-1", "PWM", 0, 0},
     {"X-MOD", "RANGE", "WAVE", "RANGE", "FINE", "WAVE", "1 - 2", 0},
-    {"HPF", "CUTOFF", "RESO", "ENV", "LFO", "KEY", "LEVEL", "LFO"},
+    {"HPF", "CUTOFF", "RES", "ENV", "LFO", "KEY", "LEVEL", "LFO"},
     {"ATTACK", "DECAY", "SUST", "RELEASE", "VCO", "VCF", "TIME", "BAL"},
     {"VINTAGE", "TIME", "LEVEL", "HEADS", "TIME", "REPEAT", "LEVEL", "LEVEL"}};
 static const yei_pad_t YJ8_PAD2[16] = {
@@ -256,18 +256,18 @@ const yei_panel_t YEI_PJ8 = {
     .band2 = 0x2061u,   /* #240c0c: the band at 22 % */
     .seg = 0xDB0Cu,   /* #df6262: the preset number, the bars' colour */
     .pg = {
-        {"LFO", YJ8_COL0, {{"RTE", "LFO RATE", P_LRATE, 0, 0}, {"DLY", "LFO DELAY", P_LFADE, 0, 0}, {"WAV", "LFO WAVE", YJ8_LW, 0, 0},
-            {"LFO", "VCO MOD LFO", J8_VLFO, 0, 0}, {"ENV", "VCO MOD ENV-1", J8_VENV, 0, 0}, {"PWM", "PULSE WIDTH", J8_PW, 0, 0},
+        {"LFO", YJ8_COL0, {{"RTE", "LFO RATE", P_LRATE, 0, 0}, {"DLY", "LFO DELAY TIME", P_LFADE, 0, 0}, {"WAV", "LFO WAVE FORM", YJ8_LW, 0, 0},
+            {"LFO", "VCO LFO MOD", J8_VLFO, 0, 0}, {"ENV", "VCO ENV MOD", J8_VENV, 0, 0}, {"PWM", "PULSE WIDTH MOD", J8_PW, 0, 0},
             YJ8_NONE, YJ8_NONE}},
-        {"VCO", YJ8_COL0, {{"XMD", "CROSS MOD", J8_XMOD, 0, 0}, {"RG1", "VCO-1 RANGE", YJ8_R1, 0, 0}, {"WV1", "VCO-1 WAVE", J8_WAV1, 1, 0},
-            {"RG2", "VCO-2 RANGE", YJ8_R2, 0, 0}, {"FIN", "VCO-2 FINE", J8_FINE, 3, 0}, {"WV2", "VCO-2 WAVE", J8_WAV2, 1, 0},
+        {"VCO", YJ8_COL0, {{"XMD", "CROSS MOD", J8_XMOD, 0, 0}, {"RG1", "VCO-1 RANGE", YJ8_R1, 0, 0}, {"WV1", "VCO-1 WAVEFORM", J8_WAV1, 1, 0},
+            {"RG2", "VCO-2 RANGE", YJ8_R2, 0, 0}, {"FIN", "VCO-2 FINE TUNE", J8_FINE, 3, 0}, {"WV2", "VCO-2 WAVEFORM", J8_WAV2, 1, 0},
             {"MIX", "SOURCE MIX", J8_MIX, 0, 0}, YJ8_NONE}},
-        {"VCF", YJ8_COL0, {{"HPF", "HPF", J8_HPF, 0, 0}, {"CUT", "CUTOFF", J8_CUT, 0, 0}, {"RES", "RESONANCE", J8_RES, 0, 0},
-            {"ENV", "VCF ENV", J8_FENV, 0, 0}, {"LFO", "VCF LFO", J8_FLFO, 0, 0}, {"KEY", "KEY FOLLOW", J8_FKEY, 0, 0},
-            {"LVL", "VCA LEVEL", P_LEVEL, 0, 0}, {"VLF", "VCA LFO", YJ8_VL, 0, 0}}},
+        {"VCF", YJ8_COL0, {{"HPF", "HPF CUT OFF FREQ", J8_HPF, 0, 0}, {"CUT", "VCF CUT OFF FREQ", J8_CUT, 0, 0}, {"RES", "VCF RES", J8_RES, 0, 0},
+            {"ENV", "VCF ENV MOD", J8_FENV, 0, 0}, {"LFO", "VCF LFO MOD", J8_FLFO, 0, 0}, {"KEY", "VCF KEY FOLLOW", J8_FKEY, 0, 0},
+            {"LVL", "VCA LEVEL", P_LEVEL, 0, 0}, {"VLF", "VCA LFO MOD", YJ8_VL, 0, 0}}},
         {"ENV-1", YJ8_COL0, {{"A1", "ENV-1 ATTACK", J8_E1A, 0, 0}, {"D1", "ENV-1 DECAY", J8_E1D, 0, 0},
             {"S1", "ENV-1 SUSTAIN", J8_E1S, 0, 0}, {"R1", "ENV-1 RELEASE", J8_E1R, 0, 0}, {"BVO", "BEND VCO", J8_BVCO, 0, 0},
-            {"BVF", "BEND VCF", J8_BVCF, 0, 0}, {"PRT", "PORTA TIME", P_GLIDE, 0, 0}, {"BAL", "BALANCE", YJ8_BAL, 0, 0}}},
+            {"BVF", "BEND VCF", J8_BVCF, 0, 0}, {"PRT", "PORTAMENTO TIME", P_GLIDE, 0, 0}, {"BAL", "BALANCE", YJ8_BAL, 0, 0}}},
         YEI_FX_PAGE_INS(YJ8_COLFX),
     },
     .pad = {

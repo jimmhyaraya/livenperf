@@ -397,7 +397,7 @@ static void check_panel(uint32_t e, uint32_t pi0, cres_t *res)
                     FAIL("panel: page %u knob %u: a name and no function", g, k + 1u);
                 continue;
             }
-            if (!kn->lab || !kn->lab[0] || strlen(kn->lab) > 3u || !kn->name || strlen(kn->name) > 13u || tm(kn->name) || !pn->kdial[g][k])
+            if (!kn->lab || !kn->lab[0] || strlen(kn->lab) > 3u || !kn->name || strlen(kn->name) > 22u || tm(kn->name) || !pn->kdial[g][k])
                 FAIL("panel: page %u knob %u: label / name", g, k + 1u);
             if (kn->param < P_COUNT) {
                 const param_desc_t *d = desc_of(E, kn->param);

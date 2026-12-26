@@ -79,6 +79,29 @@ int main(void)
         }
         smk_fbank = 0;
     }
+    /* N-4: a knob's name as its original's panel prints it, and its value, in the PADS pages' line (10 .. 230): never one over the other */
+    uint32_t lbad = 0, lmax = 0;
+    for (g = 0; g < (uint32_t)YEI_NPRESET / YEI_GSIZE; g++) {
+        if (g == YEI_GU || !yg_count(g))
+            continue;
+        yload(g * YEI_GSIZE);
+        for (jr_page = 0; jr_page < jr_npage(jr_pn()); jr_page++)
+            for (k = 0; k < 8u; k++)
+                for (r = 0; jr_knob(k) && r < 60u; r++) {
+                    char n[JR_KN], v[24];
+                    uint32_t w;
+                    fm1_ms += 40;
+                    jr_turn(k, r < 20u ? -8 : 8);
+                    jr_kshow(k, n, v);
+                    w = (uint32_t)(text_w(&AF_M, n) + text_w(&AF_M, v)) + (jr_kglobal(jr_knob(k)) ? 14u : 0u);
+                    lmax = w > lmax ? w : lmax;
+                    if (w > 214u || strlen(n) >= JR_KN - 1u)
+                        lbad++, printf("  %s \"%s\" \"%s\" %u\n", jr_pn()->logo, n, v, w), r = 60u;
+                }
+        jr_page = 0;
+    }
+    ui.msg_t = 0, ui.msg[0] = 0;
+    CK(!lbad, "N-4  every knob's name and value fit their line (the longest %u of 214, %u do not)", lmax, lbad);
     CK(!nbad && seen_n > 100u, "N-1  %u notices on every synth: the name stays (%u gone)", seen_n, nbad);
     CK(!wbad, "N-2  .. each whole before the battery (%u in the small font, %u cut)", sbad, wbad);
     yload(0), ui.msg_t = 0, ui.msg[0] = 0;

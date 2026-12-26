@@ -534,15 +534,15 @@ const yei_panel_t YEI_PCZ = {
     .band2 = 0x08E3u,   /* #0e1f1f: the band at 22 % */
     .seg = 0x6DF7u,   /* #6cbebe: the preset number, the bars' colour */
     .pg = {
-        {"EFFECT", YZ_COL0, {{"BND", "BEND RANGE", YZ_BEND, 0, 0}, {"PTM", "PORTA TIME", YZ_PTIME, 0, 0},
-            {"KEY", "KEY TRANS", YZ_KEYT, 0, 0}, {"VWV", "VIB WAVE", YZ_VWAVE, 0, 0},
-            {"VDL", "VIB DELAY", YZ_VDELAY, 0, 0}, {"VRT", "VIB RATE", YZ_VRATE, 0, 0}, {"VDP", "VIB DEPTH", YZ_VDEPTH, 0, 0}, YZ_EMPTY}},
+        {"EFFECT", YZ_COL0, {{"BND", "BEND RANGE", YZ_BEND, 0, 0}, {"PTM", "PORTAMENTO TIME", YZ_PTIME, 0, 0},
+            {"KEY", "KEY TRANSPOSE", YZ_KEYT, 0, 0}, {"VWV", "VIBRATO WAVE", YZ_VWAVE, 0, 0},
+            {"VDL", "VIBRATO DELAY", YZ_VDELAY, 0, 0}, {"VRT", "VIBRATO RATE", YZ_VRATE, 0, 0}, {"VDP", "VIBRATO DEPTH", YZ_VDEPTH, 0, 0}, YZ_EMPTY}},
         {"LINES", YZ_COL0, {{"W1A", "DCO 1 FIRST", YZ_W1A, 0, 0}, {"W1B", "DCO 1 SECOND", YZ_W1B, 0, 0},
-            {"KW1", "DCW 1 KEY", YZ_KW1, 0, 0}, {"KA1", "DCA 1 KEY", YZ_KA1, 0, 0}, {"W2A", "DCO 2 FIRST", YZ_W2A, 0, 0},
-            {"W2B", "DCO 2 SECOND", YZ_W2B, 0, 0}, {"KW2", "DCW 2 KEY", YZ_KW2, 0, 0}, {"KA2", "DCA 2 KEY", YZ_KA2, 0, 0}}},
+            {"KW1", "DCW 1 KEY FOLLOW", YZ_KW1, 0, 0}, {"KA1", "DCA 1 KEY FOLLOW", YZ_KA1, 0, 0}, {"W2A", "DCO 2 FIRST", YZ_W2A, 0, 0},
+            {"W2B", "DCO 2 SECOND", YZ_W2B, 0, 0}, {"KW2", "DCW 2 KEY FOLLOW", YZ_KW2, 0, 0}, {"KA2", "DCA 2 KEY FOLLOW", YZ_KA2, 0, 0}}},
         {"ENV", YZ_COL0, {{"STP", "ENV STEP", YZ_STEP, 0, 0}, {"RTE", "RATE", YZ_RATE, 0, 0}, {"LVL", "LEVEL", YZ_LEVEL, 0, 0},
             {"SUS", "SUSTAIN", YZ_SUS, 0, 0}, {"END", "END", YZ_END, 0, 0}, YZ_EMPTY, YZ_EMPTY, YZ_EMPTY}},
-        {"DET", YZ_COL0, {{"+/-", "DETUNE + / -", YZ_NEG, 0, 0}, {"OCT", "DETUNE OCT", YZ_OCT, 0, 0},
+        {"DET", YZ_COL0, {{"+/-", "DETUNE + / -", YZ_NEG, 0, 0}, {"OCT", "DETUNE OCTAVE", YZ_OCT, 0, 0},
             {"NOT", "DETUNE NOTE", YZ_NOTE, 0, 0}, {"FIN", "DETUNE FINE", YZ_FINE, 0, 0},
             {"TMX", "TONE MIX", YZ_TMIX, 0, 0}, {"TML", "TONE MIX LEVEL", YZ_TMLV, 0, 0}, YZ_EMPTY, YZ_EMPTY}},
         YEI_FX_PAGE_INS(YZ_COLFX),

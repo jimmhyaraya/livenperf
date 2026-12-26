@@ -836,7 +836,7 @@ static void check_panel(void)
             const yei_knob_t *K = &P->pg[g].k[k];
             uint32_t id = K->param;
             const param_desc_t *d;
-            if (!K->lab || !K->lab[0] || strlen(K->lab) > 3u || !K->name || strlen(K->name) > 12u) {
+            if (!K->lab || !K->lab[0] || strlen(K->lab) > 3u || !K->name || strlen(K->name) > 22u) {
                 FAIL("%s K%u: label / name", P->pg[g].name, k + 1u);
                 continue;
             }

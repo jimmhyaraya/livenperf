@@ -73,7 +73,7 @@ static void ydx_press(int p)
             ypn_keep(&ydx_mtm, (int16_t)(t->p[P_E4] + 100));
         k = (k + 1u) % 3u;
         yei_put(t, P_E4, k == 0u ? -64 : k == 2u ? 63 : ypn_kept(&ydx_mtm, 100) - 100);
-        ui_say("ModT ", MT[k]);
+        ui_say("MOD TIME ", MT[k]);
         break;
     }
     case 2: ypn_switch(t, P_LD_SHP, &ydx_vib, YDX_VIB, "VIBRATO "); break;
@@ -133,7 +133,7 @@ static int ydx_kshow(const track_t *t, uint32_t id, char *v)
 }
 static const char *const YDX_DIAL[YEI_NPG][8] = {
     {"NUM", "FEEDBK", "RATIO", "DETUNE", "LEVEL", "TIME", "VELOC", "TIME"},
-    {"SPEED", "DELAY", "PITCH", "AMP", "TIMBRE", "UNISON", "SPREAD", "TUNE"},
+    {"SPEED", "DELAY", "PMD", "AMD", "TIMBRE", "UNISON", "SPREAD", "TUNE"},
     {"VINTAGE", "TIME", "LEVEL", "HEADS", "TIME", "REPEAT", "LEVEL", "LEVEL"}};
 const yei_panel_t YEI_PDX7 = {
     .tint = {{0x00D9C6, 0x24FF63}, {0x00D9C6, 0x00FFA0, 0x24FF63}, {0x00D9C6, 0x00F2AD, 0x0DFF8B, 0x24FF63}},   /* (0.7, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
@@ -148,9 +148,9 @@ const yei_panel_t YEI_PDX7 = {
         {"FM", YDX_COL0, {{"ALG", "ALGORITHM", P_E0, 1, 0}, {"FB", "FEEDBACK", P_E1, 1, 0},
             {"RAT", "MOD RATIO", P_E3, 3, 0}, {"DTN", "DETUNE", P_E6, 0, 0},
             {"TMB", "TIMBRE", P_E2, 2, 0}, {"MTM", "MOD TIME", P_E4, 2, 0},
-            {"VEL", "VEL SENS", P_E5, 3, 0}, {"GLI", "GLIDE", P_GLIDE, 0, 0}}},
+            {"VEL", "KEY VELOCITY SENS", P_E5, 3, 0}, {"GLI", "PORTAMENTO TIME", P_GLIDE, 0, 0}}},
         {"LFO", YDX_COL1, {{"SPD", "LFO SPEED", P_LRATE, 0, YDX_COLLFO}, {"DLY", "LFO DELAY", P_LFADE, 0, YDX_COLLFO},
-            {"VIB", "VIBRATO", P_LD_SHP, 0, YDX_COLLFO}, {"TRM", "TREMOLO", P_LD_AMP, 0, YDX_COLLFO},
+            {"VIB", "LFO PMD", P_LD_SHP, 0, YDX_COLLFO}, {"TRM", "LFO AMD", P_LD_AMP, 0, YDX_COLLFO},
             {"MOD", "LFO > TIMBRE", P_LD_FLT, 0, YDX_COLLFO}, {"UNI", "UNI DETUNE", P_DETUNE, 0, 0},
             {"SPR", "SPREAD", P_SPRD, 0, 0}, {"TUN", "TUNE", YEI_K_TUNE, 2, 0}}},
         YEI_FX_PAGE_INS(YDX_COLFX),

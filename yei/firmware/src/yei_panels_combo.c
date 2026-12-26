@@ -75,8 +75,8 @@ const yei_panel_t YEI_PCOMBO = {
     .band2 = 0x2881u,   /* #2a100b: the band at 22 % */
     .seg = 0xE329u,   /* #e0664a: the preset number, the bars' colour */
     .pg = {
-        {"ORGAN", YC_COL0, {{"BAS", "BASS VOLUME", FS_BVOL, 0, 0}, {"SPD", "VIB SPEED", FS_VSPD, 0, 0},
-            {"PRC", "PERC LEVEL", FS_PLEV, 0, 0}, YC_NO, YC_NO, YC_NO, YC_NO, YC_NO}},
+        {"ORGAN", YC_COL0, {{"BAS", "BASS VOLUME", FS_BVOL, 0, 0}, {"SPD", "VIBRATO SPEED", FS_VSPD, 0, 0},
+            {"PRC", "PERCUSSION LEVEL", FS_PLEV, 0, 0}, YC_NO, YC_NO, YC_NO, YC_NO, YC_NO}},
         YEI_FX_PAGE_C(YC_COLFX),
     },
     .pad = {

@@ -773,6 +773,7 @@ static void jr_turn(uint32_t j, int32_t s)
 }
 
 /* knob j of the page shown: its name and value as the screen says them (n holds 16, v 24); -> 0..100, its bar */
+#define JR_KN 24u                       /* a knob's name, as its panel prints it ("INITIAL BRILLIANCE") */
 static int32_t jr_kshow(uint32_t j, char *n, char *v)
 {
     const track_t *t = TSEL;
@@ -784,14 +785,14 @@ static int32_t jr_kshow(uint32_t j, char *n, char *v)
     n[0] = v[0] = 0;
     if (!k)
         return 0;
-    str_cpy(n, k->name ? k->name : k->lab, 16);
+    str_cpy(n, k->name ? k->name : k->lab, JR_KN);
     if (jr_pn() && jr_pn()->kshow && (x = jr_pn()->kshow(t, k->param, v)) >= 0)
         return x;
     switch (k->param) {
     case YEI_K_ENV:
         x = jr_target(t, P_ED_FLT);
         if (x < 0)
-            str_cpy(n + str_len(n), " -", 16 - str_len(n));
+            str_cpy(n + str_len(n), " -", JR_KN - str_len(n));
         {
             int32_t mx = x < 0 ? 64 : 63;               /* (the full travel either way reads 10.0: + 63, - 64) */
             x = x < 0 ? -x : x;
@@ -2737,7 +2738,7 @@ static void jr_center_dials(const yei_panel_t *pn)
 {
     const yei_page_t *pg = jr_pgp(pn);
     const yei_psec_t *ks = jr_ksp(pn);
-    char n[16], v[24];
+    char n[JR_KN], v[24];
     const int8_t *ic;
     uint32_t k;
     for (; jr_dmask == 0xFFu && ks && ks->name; ks++) {
@@ -2793,7 +2794,7 @@ static void jr_center_knobs(const yei_panel_t *pn)
         return;
     }
     const yei_page_t *pg = jr_pgp(pn);
-    char n[16], v[24];
+    char n[JR_KN], v[24];
     uint32_t k;
     const yei_psec_t *ks = jr_ksp(pn);
     int32_t JR_BAR_Y_ = JR_BAR_Y + (ks ? 14 : 0), JR_BAR_H_ = JR_BAR_H - (ks ? 14 : 0);   /* (the bars shorter under the names) */
@@ -3100,7 +3101,7 @@ static void jr_lv_fit(const char *lab, char *v)
 static void jr_center_list(const yei_panel_t *pn)
 {
     uint32_t pg, k, keep = jr_page, np = jr_npage(pn);
-    char n[16], v[24];
+    char n[JR_KN], v[24];
     if (!jr_cstrip) {
         jr_center_knobs(pn);
         return;
@@ -3140,7 +3141,7 @@ static void jr_draw_center(const yei_panel_t *pn)
     uint32_t dial = v == 0u && jr_dial(), dh = 0, cs = 0, ds[8] = { 0 };
     h = jr_h(jr_h(jr_h(jr_h(2166136261u, v), jr_page | (uint32_t)jr_arpg << 7), jr_hot), (uint32_t)(uintptr_t)pn);
     if (v <= 1u || v == 4u) {                           /* the bars (PADS: its knob's line): what they show */
-        char n[16], s[24];
+        char n[JR_KN], s[24];
         uint32_t keep = jr_page, pg;
         for (k = 0; k < 8u; k++) {
             uint32_t nv = (uint32_t)jr_kshow(k, n, s);

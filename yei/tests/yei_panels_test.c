@@ -7,7 +7,7 @@
  *      the global codes of yei_panels_common.h), shown in a way its format allows, none twice; the FX page is J-106's;
  *      (0.6) its last knob the preset's LEVEL, on no other page; (0.7.3, JJ) its first the tempo,
  *      INSERT on no knob (a sound stored with one: pad 16);
- *      labels of 3 characters at most, names of 12; logos, models and pad names free of trademarks;
+ *      labels of 3 characters at most, names of 22 (jr106.c JR_KN; that they fit: yei_name N-4); logos, models and pad names free of trademarks;
  *      Yei 0.3: an empty knob (lab "": J-FISA VIBRATO K3) is skipped; J-MINI's YEI_K_W2 is OSC 2's wave (P_E1);
  *   2. every pad (1..15; pad 16 is free in the tables, the framework's TAP since 0.6: no name, dark, nothing; 0.6: pads 1
  *      and 3 a function of the synth's) does something: pressed on every preset of the synth's group, a parameter changes
@@ -115,7 +115,7 @@ int main(void)
                         FAIL("%s %s K%u: empty, but a parameter", P->logo, P->pg[g].name, k + 1u);
                     continue;
                 }
-                if (strlen(K->lab) > 3u || strlen(K->name) > 12u || tm(K->name))
+                if (strlen(K->lab) > 3u || strlen(K->name) > 22u || tm(K->name))
                     FAIL("%s %s K%u: label '%s' / name '%s'", P->logo, P->pg[g].name, k + 1u, K->lab, K->name);
                 if (g == np - 1u) {
                     if (id == P_ITYPE && k == 0u)       /* (0.6: INSERT first where no other page has it, J-C80) */

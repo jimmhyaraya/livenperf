@@ -64,9 +64,9 @@ static int yx_lit(int p)
 static void yx_press(int p)
 {
     track_t *t = TSEL;
-    static const char *const SAY[24] = {0, 0, "OSC 1 SAW", "OSC 1 PULSE", "SYNC ", "FEnv Osc2 ", "OSC 2 SAW", "OSC 2 PULSE", "OSC 1 ", "OSC 2 HALF",
-        "OSC 2 FULL", 0, "4 POLE ", "TRACK ", 0, 0, "LFO SINE", "LFO SQUARE", "LFO S&H", "LFO Osc1 ", "LFO Osc2 ", "LFO Filt ", "PWM Osc1 ",
-        "PWM Osc2 "};
+    static const char *const SAY[24] = {0, 0, "OSC 1 SAW", "OSC 1 PULSE", "OSC 2 SYNC ", "OSC 2 F-ENV ", "OSC 2 SAW", "OSC 2 PULSE", "OSC 1 ", "OSC 2 HALF",
+        "OSC 2 FULL", 0, "4 POLE ", "TRACK ", 0, 0, "LFO SINE", "LFO SQUARE", "LFO S/H", "LFO OSC 1 ", "LFO OSC 2 ", "LFO FILTER ", "PW OSC 1 ",
+        "PW OSC 2 "};
     int32_t sw = t->p[OBX_SW];
     int k;
     switch (p) {
@@ -90,7 +90,7 @@ static void yx_press(int p)
         uint32_t two = p >= YX_SAW2, id = two ? OBX_WAV2 : OBX_WAV1;
         int32_t w = p - (two ? YX_SAW2 : YX_SAW1) + 1;
         if (t->p[id] == w) {
-            ui_message(two ? "OFF: HALF / FULL" : "OFF: PAD OSC1");
+            ui_message(two ? "OFF: HALF / FULL" : "OFF: PAD OSC 1");
             return;
         }
         yei_put(t, id, w);
@@ -156,26 +156,26 @@ static const char *const YX_DIAL[YEI_NPG][8] = {
     {"FREQ", "RESO", "MOD", "PORTA", "ATTACK", "DECAY", "SUST", "RELEASE"},
     {"VINTAGE", "TIME", "LEVEL", "HEADS", "TIME", "REPEAT", "LEVEL", "LEVEL"}};
 static const yei_pad_t YX_PAD2[15] = {
-    {"LFO SINE", YX_PA, "Sin"}, {"LFO SQUARE", YX_PA, "SQR"}, {"LFO S&H", YX_PA, "S/H"}, {"LFO OSC 1", YX_PA, "Osc 1"},
-    {"LFO OSC 2", YX_PA, "Osc 2"}, {"LFO FILTER", YX_PA, "Filt"}, {"PWM OSC 1", YX_PA, "Osc 1"}, {"PWM OSC 2", YX_PA, "Osc 2"},
+    {"LFO SINE", YX_PA, "Sin"}, {"LFO SQUARE", YX_PA, "SQR"}, {"LFO S/H", YX_PA, "S/H"}, {"LFO OSC 1", YX_PA, "Osc 1"},
+    {"LFO OSC 2", YX_PA, "Osc 2"}, {"LFO FILTER", YX_PA, "Filt"}, {"PW OSC 1", YX_PA, "Osc 1"}, {"PW OSC 2", YX_PA, "Osc 2"},
     YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE};
 const yei_panel_t YEI_POBX = {
     .engi = ENGI_OBX,
     .logo = "J-OBX",
-    .ename = "LOUDNESS ENV",
+    .ename = "LOUDNESS ENVELOPE",
     .model = "OBX",
     .band = 0x4A55u,   /* #4a48ac */
     .band2 = 0x1085u,   /* #101028: the band at 22 % */
     .seg = 0x8C5Eu,   /* #8888f2: the preset number, the bars' colour */
     .pg = {
-        {"OSC", YX_COL0, {{"DET", "DETUNE", OBX_DET, 0, 0}, {"RTE", "LFO RATE", P_LRATE, 0, YX_COLLFO},
-            {"DEP", "LFO DEPTH", P_LD_PIT, 0, YX_COLLFO}, {"PWM", "PWM", P_LD_SHP, 0, YX_COLLFO},
-            {"FR1", "OSC 1 FREQ", YX_KF1, 0, 0}, {"PW", "PULSE WIDTH", OBX_PW, 0, 0},
-            {"FR2", "OSC 2 FREQ", YX_KF2, 0, 0}, {"", 0, YEI_K_NONE, 0, 0}}},
-        {"FILTER", YX_COL1, {{"CUT", "CUTOFF", OBX_CUT, 0, 0}, {"RES", "RESONANCE", OBX_RES, 0, 0},
-            {"MOD", "FILTER ENV", OBX_FENV, 0, 0}, {"PRT", "PORTAMENTO", P_GLIDE, 0, 0},
-            {"F-A", "F-ATTACK", OBX_FATK, 0, 0}, {"F-D", "F-DECAY", OBX_FDEC, 0, 0},
-            {"F-S", "F-SUSTAIN", OBX_FSUS, 0, 0}, {"F-R", "F-RELEASE", OBX_FREL, 0, 0}}},
+        {"OSC", YX_COL0, {{"DET", "OSC 2 DETUNE", OBX_DET, 0, 0}, {"RTE", "LFO RATE", P_LRATE, 0, YX_COLLFO},
+            {"DEP", "FREQUENCY DEPTH", P_LD_PIT, 0, YX_COLLFO}, {"PWM", "PULSE WIDTH DEPTH", P_LD_SHP, 0, YX_COLLFO},
+            {"FR1", "OSC 1 FREQUENCY", YX_KF1, 0, 0}, {"PW", "PULSE WIDTH", OBX_PW, 0, 0},
+            {"FR2", "OSC 2 FREQUENCY", YX_KF2, 0, 0}, {"", 0, YEI_K_NONE, 0, 0}}},
+        {"FILTER", YX_COL1, {{"CUT", "FREQUENCY", OBX_CUT, 0, 0}, {"RES", "RESONANCE", OBX_RES, 0, 0},
+            {"MOD", "MODULATION", OBX_FENV, 0, 0}, {"PRT", "PORTAMENTO", P_GLIDE, 0, 0},
+            {"F-A", "FILTER ATTACK", OBX_FATK, 0, 0}, {"F-D", "FILTER DECAY", OBX_FDEC, 0, 0},
+            {"F-S", "FILTER SUSTAIN", OBX_FSUS, 0, 0}, {"F-R", "FILTER RELEASE", OBX_FREL, 0, 0}}},
         YEI_FX_PAGE_INS(YX_COLFX),
     },
     .pad = {

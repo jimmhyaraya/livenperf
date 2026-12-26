@@ -159,18 +159,18 @@ static const yei_psec_t J6_KS_1[] = {{"HPF", 0, 0}, {"VCF", 1, 5}, {0}};
 static const yei_psec_t J6_KS_FX[] = {{"SOUND", 0, 0}, {"REVERB", 1, 2}, {"ECHO", 3, 6}, {"OUTPUT", 7, 7}, {0}};
 static const char *const J6_DIAL[YEI_NPG][8] = {
     {"RATE", "DELAY", "LFO", "PWM", "SUB", "NOISE", "TUNE", "TIME"},
-    {"HPF", "FREQ", "RESO", "ENV", "LFO", "KYBD", 0, 0},
+    {"HPF", "FREQ", "RES", "ENV", "LFO", "KYBD", 0, 0},
     {"VINTAGE", "TIME", "LEVEL", "HEADS", "TIME", "REPEAT", "LEVEL", "LEVEL"}};
 const yei_panel_t YEI_P106 = {
     ENGI_JUNO, "J-106", "106", 0x32B1u, RGB(14, 24, 40), J6_COL0,   /* band #31558c, bottom #0e1828 */
     {
-        {"DCO", J6_COL0, {{"RTE", "LFO RATE", P_LRATE, 0, J6_COLLFO}, {"DLY", "LFO DELAY", P_LFADE, 0, J6_COLLFO},
+        {"DCO", J6_COL0, {{"RTE", "LFO RATE", P_LRATE, 0, J6_COLLFO}, {"DLY", "LFO DELAY TIME", P_LFADE, 0, J6_COLLFO},
             {"LFO", "DCO LFO", P_LD_PIT, 0, 0}, {"PWM", "PWM", YEI_K_PWM, 0, 0},
             {"SUB", "SUB", P_E2, 0, 0}, {"NOI", "NOISE", P_E3, 0, 0},
-            {"TUN", "TUNE", YEI_K_TUNE, 0, 0}, {"POR", "PORTA", P_GLIDE, 0, 0}}},
-        {"VCF", J6_COL1, {{"HPF", "HPF", P_E6, 1, 0}, {"FRQ", "FREQ", P_E4, 0, 0},
-            {"RES", "RES", P_E5, 0, 0}, {"ENV", "ENV", YEI_K_ENV, 0, 0},
-            {"LFO", "VCF LFO", P_LD_FLT, 0, 0}, {"KYB", "KYBD", P_E7, 0, 0},
+            {"TUN", "TUNE", YEI_K_TUNE, 0, 0}, {"POR", "PORTAMENTO", P_GLIDE, 0, 0}}},
+        {"VCF", J6_COL1, {{"HPF", "HPF", P_E6, 1, 0}, {"FRQ", "VCF FREQ", P_E4, 0, 0},
+            {"RES", "VCF RES", P_E5, 0, 0}, {"ENV", "VCF ENV", YEI_K_ENV, 0, 0},
+            {"LFO", "VCF LFO", P_LD_FLT, 0, 0}, {"KYB", "VCF KYBD", P_E7, 0, 0},
             {"", "", 0, 0, 0}, {"", "", 0, 0, 0}}},   /* (VCA LEVEL: the FX page's LEVEL, the one on every synth) */
         YEI_FX_PAGE_INS(J6_COLFX),
     },

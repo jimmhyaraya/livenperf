@@ -192,7 +192,7 @@ static void ymono_press(int p)
         static const char *const N[4] = {"OFF", "1/3", "2/3", "FULL"};
         uint32_t k = ym_trk(t) ^ (p == 12 ? 1u : 2u);
         yei_put(t, MINI_TRK, (int32_t)k + 1);
-        ui_say("KeyCtl ", N[k]);
+        ui_say("KBD CONTROL ", N[k]);
     } else {                                    /* POLY: ours; off, the original: one note, the lowest key, no new attack */
         int on = t->p[P_VOICE] != V_POLY;       /* while a key is held (a sound saved MONO stays so until it is pressed) */
         yei_put(t, P_VOICE, on ? V_POLY : V_LEGATO);
@@ -252,18 +252,18 @@ const yei_panel_t YEI_PMONO = {
     .seg = 0x6DF1u,   /* #6cbe8c: the preset number, the bars' colour */
     .pg = {
         {"CTRL", YM_COL0, {{"TUN", "TUNE", YM_KTUN, 0, 0}, {"GLI", "GLIDE", P_GLIDE, 0, 0},
-            {"MIX", "MOD MIX", YM_KMIX, 0, 0}, {"RTE", "LFO RATE", P_LRATE, 0, YM_COLLFO},
+            {"MIX", "MODULATION MIX", YM_KMIX, 0, 0}, {"RTE", "LFO RATE", P_LRATE, 0, YM_COLLFO},
             {"WAV", "LFO WAVE", YM_KLW, 1, YM_COLLFO}, YM_NO, YM_NO, YM_NO}},
-        {"OSC", YM_COL0, {{"RNG", "OSC-1 RANGE", YM_KR1, 0, 0}, {"WAV", "OSC-1 WAVE", YM_KW1, 0, 0},
-            {"RNG", "OSC-2 RANGE", YM_KR2, 0, 0}, {"FRQ", "OSC-2 FREQ", YM_KF2, 0, 0},
-            {"WAV", "OSC-2 WAVE", YM_KW2, 0, 0}, {"RNG", "OSC-3 RANGE", YM_KR3, 0, 0},
-            {"FRQ", "OSC-3 FREQ", YM_KF3, 0, 0}, {"WAV", "OSC-3 WAVE", YM_KW3, 0, 0}}},
+        {"OSC", YM_COL0, {{"RNG", "OSC-1 RANGE", YM_KR1, 0, 0}, {"WAV", "OSC-1 WAVEFORM", YM_KW1, 0, 0},
+            {"RNG", "OSC-2 RANGE", YM_KR2, 0, 0}, {"FRQ", "OSC-2 FREQUENCY", YM_KF2, 0, 0},
+            {"WAV", "OSC-2 WAVEFORM", YM_KW2, 0, 0}, {"RNG", "OSC-3 RANGE", YM_KR3, 0, 0},
+            {"FRQ", "OSC-3 FREQUENCY", YM_KF3, 0, 0}, {"WAV", "OSC-3 WAVEFORM", YM_KW3, 0, 0}}},
         {"MIXER", YM_COL1, {{"O1", "OSC 1 VOLUME", YM_KL1, 0, 0}, {"O2", "OSC 2 VOLUME", P_E3, 0, 0},
             {"O3", "OSC 3 VOLUME", P_E4, 0, 0}, {"NOI", "NOISE VOLUME", YM_KNL, 0, 0},
             YM_NO, YM_NO, YM_NO, YM_NO}},   /* (0.9.1, JJ: the original's only; DRIVE and PULSE WIDTH stay in the sounds) */
-        {"FILTER", YM_COL1, {{"CUT", "CUTOFF", P_E5, 0, 0}, {"EMP", "EMPHASIS", P_E6, 0, 0},
-            {"AMT", "AMOUNT", YM_KAMT, 0, 0}, {"F-A", "F-ATTACK", MINI_FATK, 0, 0},
-            {"F-D", "F-DECAY", MINI_FDEC, 0, 0}, {"F-S", "F-SUSTAIN", MINI_FSUS, 0, 0}, YM_NO, YM_NO}},
+        {"FILTER", YM_COL1, {{"CUT", "CUTOFF FREQUENCY", P_E5, 0, 0}, {"EMP", "EMPHASIS", P_E6, 0, 0},
+            {"AMT", "AMOUNT OF CONTOUR", YM_KAMT, 0, 0}, {"F-A", "FILTER ATTACK TIME", MINI_FATK, 0, 0},
+            {"F-D", "FILTER DECAY TIME", MINI_FDEC, 0, 0}, {"F-S", "FILTER SUST LEVEL", MINI_FSUS, 0, 0}, YM_NO, YM_NO}},
         YEI_FX_PAGE_INS(YM_COLFX),
     },
     .page0 = 1,

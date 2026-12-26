@@ -129,7 +129,7 @@ const yei_panel_t YEI_PB3 = {
             {"8", "DRAWBAR 8'", YB_KBAR + 2u, 0, 0}, {"4", "DRAWBAR 4'", YB_KBAR + 3u, 0, 0},
             {"2 2", "DRAWBAR 2 2/3'", YB_KBAR + 4u, 0, 0}, {"2", "DRAWBAR 2'", YB_KBAR + 5u, 0, 0},
             {"1 3", "DRAWBAR 1 3/5'", YB_KBAR + 6u, 0, 0}, {"1 1", "DRAWBAR 1 1/3'", YB_KBAR + 7u, 0, 0}}},
-        {"VIB", YB_COL0, {{"1", "DRAWBAR 1'", YB_KBAR + 8u, 0, 0}, {"VCH", "VIB & CHORUS", YB_KVC, 1, 0},
+        {"VIB", YB_COL0, {{"1", "DRAWBAR 1'", YB_KBAR + 8u, 0, 0}, {"VCH", "VIBRATO & CHORUS", YB_KVC, 1, 0},
             {"DRV", "DRIVE", P_E6, 0, 0}, {"WID", "LESLIE WIDTH", B3_WID, 0, 0}, YB_NO, YB_NO, YB_NO, YB_NO}},
         YEI_FX_PAGE_C(YB_COLFX),
     },
