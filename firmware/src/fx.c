@@ -1920,6 +1920,9 @@ static LNP_MIX_FN void mix_block(int32_t *out, uint32_t n)
         u0t = cpu1_ticks() - u0t;
         PF_ADD(PF_UNITS0, pf_u);
         if (LNP_FXLATE && b0) {                         /* (and what comes after the mix, when core 1 has more to do) */
+#if LNP_SWITCH
+            fx_here_n++;
+#endif
             post_fx();
             post_out();
         }
