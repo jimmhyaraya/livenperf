@@ -113,7 +113,7 @@ static void api(void)
     CHECK(s && !strcmp(s, "P1-P3: THE 3 PRESET PLAYERS"), "PLAYER CH: the players said (%s)", s ? s : "-");
     CHECK(!lnp_glo_help(GR_LGRV, 0, &m) && !lnp_glo_help(GR_LFAD, 0, &m), "a page without help: none");
     s = lnp_glo_help(GR_LINFO, 0, &m);                   /* INFO: the credits, BETA */
-    CHECK(s && !strcmp(s, "BY JIMMHY ARAYA") && lnp_glo_help(GR_LINFO, 2, &m) && !lnp_glo_help(GR_LINFO, 4, &m),
+    CHECK(s && !strcmp(s, "JIMMHY ARAYA, JAIME MEDEL") && lnp_glo_help(GR_LINFO, 2, &m) && !lnp_glo_help(GR_LINFO, 4, &m),
           "INFO's credits");
     s = lnp_glo_help(GR_LINFO, 3, &m);                   /* (2.7, Jim: saved data may not be kept) */
     CHECK(s && !strncmp(s, "BETA: ", 6) && m.x + text_w(&FONT_S, s) <= 226 && m.y + 14 <= 116, "INFO's BETA line, in the graph");
