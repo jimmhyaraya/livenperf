@@ -653,6 +653,9 @@ UI_SMALL static void lnp_panel_draw(int row)
                 uint32_t n = str_len(sec);
                 str_cpy(sn, sec, 11), sn[n < 10u ? n : 10u] = ' ', str_cpy(sn + (n < 10u ? n : 10u) + 1u, nm, 6);
                 nm = sn;
+            } else if (sec == JE_NAMES[JE_N_LINE_1] || sec == JE_NAMES[JE_N_LINE_2]) {   /* (J-CZ1's: which line, "L2 FIRST") */
+                str_cpy(sn, sec == JE_NAMES[JE_N_LINE_1] ? "L1 " : "L2 ", 4), str_cpy(sn + 3, nm, 12);
+                nm = sn;
             }
             lnp_panel_val(p0 + on, hot & 3u, s, 1);
             w = (int32_t)text_w(&FONT_S, s) * 2;

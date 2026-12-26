@@ -1134,7 +1134,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             default: break;
             }
         }
-        if (ti < NTRK && at_v < (int32_t)lnp_modw[ti])
+        if (ti < NTRK && at_v < (int32_t)lnp_modw[ti] && !(t->engine == ENGI_POLYMOD && LNP_PRO_WM(p)))
             at_v = lnp_modw[ti];                        /* (the wheel or the pressure, the deeper) */
 #if !BOARD_SMK37
         at_ph = (at_vph[ti % NTRK] += n * (SMK_VIB_HZ * 97391u));   /* (one step a block, whatever the voices) */
@@ -1143,7 +1143,8 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 #endif
     /* LIVEnPERF 2.7: the LFO to the pitch (1/4096 semitone), the filter and the shape. J-PRO with WHEEL-MOD on (eng_polymod.c
      * LNP_PRO_WM): the wheel brings it, to the destinations lit only (bit 0 FREQ, 1 PW, 2 FILTER), and is no vibrato; SOURCE
-     * MIX: that much of it noise, a new value a block. A keyboard without a wheel, a part not selected: the wheel at 0.
+     * MIX: that much of it noise, a new value a block. The wheel: the part's CC 1 or, on the part selected, the keyboard's
+     * own, the higher; none: at 0.
      * J-PRO's vibrato kept off A or B: out of the pitch, the engine gives it to the other (lnp_pro_lfo16). Every other
      * sound: lnp_lf and lnp_ls are the LFO, as before */
     lnp_lf = lnp_ls = lfo;
@@ -1165,12 +1166,15 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             wl = (lfo * (100 - mix) + ((int32_t)(wn >> 16) - 32768) * mix) / 100;
         }
         lnp_wm = p[P_X16];
-#if BOARD_SMK37
-        lnp_lf = t == TSEL ? wl * clamp(perf_modw, 0, 127) / 127 : 0;
-#else
-        (void)wl;
         lnp_lf = 0;
+#if LNP_AT
+        lnp_lf = lnp_modw[(uint32_t)(t - trk) % NTRK];
 #endif
+#if BOARD_SMK37
+        if (t == TSEL && perf_modw > lnp_lf)
+            lnp_lf = perf_modw;
+#endif
+        lnp_lf = wl * clamp(lnp_lf, 0, 127) / 127;
         lnp_ls = lnp_wm & 2 ? lnp_lf : 0;
         lnp_lp = lnp_wm & 1 ? (lnp_lf * p[P_LD_PIT] * 3) >> 7 : 0;
         lnp_lf = lnp_wm & 4 ? lnp_lf : 0;

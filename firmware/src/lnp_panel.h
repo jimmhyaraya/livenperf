@@ -6,9 +6,6 @@
  * value for: 0xFF, an empty place). The pages' titles, the switches (JE_PAD), the three letters, the long names and how
  * a value is shown (here: by its kind, lnp_ui.c lnp_panel_val) are dropped: no byte of them is built.
  * LNP_PANEL_SHORT (the FM-1, Jim 2026-12-23): two bytes a knob, no name under it kept (core.h). */
-#if !BOARD_SMK37
-#define JE_NO_WHEEL 1                    /* (the FM-1: no wheel, WHEEL-MOD's would turn nothing heard) */
-#endif
 #define JE_PANEL(logo, model)
 #define JE_PAD(n, name, lab, f)
 #define JE_SEQ(name)
@@ -40,5 +37,4 @@
 #undef JE_KNOB
 #undef JE_DIAL
 #undef JE_KNOB_NONE
-#undef JE_NO_WHEEL
 #undef JE_PANEL_LIST

@@ -326,6 +326,10 @@ def pin_ref(key, path=None):
     return None
 
 
+def pin_mode():
+    return os.environ.get("LNP_PIN") or ("1" if BOARD == "smk37" else "0")
+
+
 def pin_app(built, j106=False):
     key = BOARD + ("-test" if os.environ.get("LNP_TEST") == "1" else "")
     names = (["dco_render", "dco_post"] if j106 else []) + ["mix_block"]
@@ -580,9 +584,10 @@ def main():
         os.environ["FELUCCA_LOGO_TEXT"] = "1"
         img, syms, dis, rt = build_app()
     # (2.7, measured on the Pro and the Elite 2026-12-25: with LNP_PIN=1 the 2.7 sheds what the 2.6.2 does and the
-    # passage's F3 sounds; without, more notes are shed; 2 is worse) every build pins the mixing; LNP_PIN=0: as it falls
-    if os.environ.get("LNP_PIN", "1") in ("1", "2"):   # (2: the J-106's renders at their places too)
-        img, syms, dis, rt = pin_app((img, syms, dis, rt), os.environ.get("LNP_PIN") == "2")
+    # passage's F3 sounds; without, more notes are shed; 2 is worse) the SMK-37's builds pin the mixing, LNP_PIN=0: as it
+    # falls. The FM-1's does not (measured on it 2026-12-26: 0 notes shed without, 2 and 3 with), LNP_PIN=1: it does
+    if pin_mode() in ("1", "2"):   # (2: the J-106's renders at their places too)
+        img, syms, dis, rt = pin_app((img, syms, dis, rt), pin_mode() == "2")
     errors, notes = check(img, syms, dis, rt)
     hal_err = mmio_check()
     errors += hal_err

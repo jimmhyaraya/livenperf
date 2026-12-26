@@ -634,6 +634,8 @@ static const lnp_sw_t LNP_SW[] = {
     {ENGI_OBX, 20, P_X4, 2, 0, 15, JE_N_LFO, "PWM 1"}, {ENGI_OBX, 21, P_X4, 3, 0, 15, JE_N_LFO, "PWM 2"},
     {ENGI_OBX, 26, P_X12, 0, 0, 31, JE_N_FILTER, "OSC 1"}, {ENGI_OBX, 27, P_X12, 1, 0, 31, JE_N_FILTER, "OSC 2"},
     {ENGI_OBX, 28, P_X12, 2, 0, 31, JE_N_FILTER, "HALF"},
+    {ENGI_OBX, 24, P_X1, 0, 0, 1, JE_N_OSC, "SYNC"}, {ENGI_OBX, 25, P_X0, 0, 0, 1, JE_N_OSC, "F-ENV"},
+    {ENGI_OBX, 31, P_X6, 0, 0, 1, JE_N_FILTER, "TRACK"},
 #endif
 };
 #endif

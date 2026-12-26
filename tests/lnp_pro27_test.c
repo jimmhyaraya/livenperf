@@ -17,7 +17,8 @@ static int fails;
 #define CHK(ok, ...) do { int ok_ = (ok); printf("pro27: "); printf(__VA_ARGS__); printf("  %s\n", ok_ ? "ok" : "FAIL"); fails += !ok_; } while (0)
 enum { N = 16384 };
 static int32_t A[N], B[N], C[N], D27[N];
-static int32_t wheel;                                   /* the mod wheel for the next render (the SMK-37's) */
+static int32_t wheel;                                   /* the mod wheel for the next render (own: the SMK-37's) */
+static int own, other;                                  /* (other: the part played is not the one selected) */
 static uint8_t mid_id; static int16_t mid_v;            /* a value set in the middle of the next render (N / 2), 0: none */
 static void (*after)(int16_t *p);                       /* run on the sound once its settings are in, for the next render */
 typedef struct { uint8_t id; int16_t v; } set_t;
@@ -40,8 +41,11 @@ static void play(int32_t *x, const set_t *s)
         after(t->p);
     after = 0;
 #if BOARD_SMK37
-    perf_modw = wheel;
+    perf_modw = own ? wheel : 0;                        /* (the keyboard's own; else the part's CC 1, every board) */
 #endif
+    lnp_modw[trk_index(t) % NTRK] = (uint8_t)(own ? 0 : wheel);
+    if (other)
+        song.sel = trk_index(t) ? 0u : 1u;
     trk_note_on(t, 57 - t->p[P_TRANS], 100);
     for (f = 0; f < N; f += CTL) {
         if (mid_id && f == N / 2)
@@ -143,7 +147,7 @@ static void wheelmod(void)
     CHK(same(A, C), "WHEEL-MOD on, the wheel down: no LFO to the filter");
     play(C, OFFMIX);
     CHK(same(B, C), "SOURCE MIX with WHEEL-MOD off: nothing");
-#if BOARD_SMK37
+    for (own = 0; own <= BOARD_SMK37; own++) {
     wheel = 127, play(C, WF);
     CHK(same(B, C), "WHEEL-MOD's FILTER lit, the wheel up: the LFO to the filter as without WHEEL-MOD, and no vibrato");
     wheel = 127, play(C, NOLFO);
@@ -154,11 +158,14 @@ static void wheelmod(void)
     CHK(same(A, C), "FILTER not lit: the wheel brings nothing to it");
     wheel = 127, play(C, WN);
     CHK(dif(B, C) > 0.05 && dif(A, C) > 0.05, "SOURCE MIX 100: noise moves the filter (%.3f from the LFO's)", dif(B, C));
-    song.sel = 0;
-#else
-    play(C, WN);
-    CHK(same(A, C), "a keyboard without a wheel: WHEEL-MOD brings nothing, SOURCE MIX neither");
+    }
+    own = 0, other = 1, wheel = 127, play(C, WF);
+    CHK(same(B, C), "the part's CC 1, a part not selected: heard too");
+#if BOARD_SMK37
+    own = 1, wheel = 127, play(C, WF);
+    CHK(same(A, C), "the keyboard's own wheel: the part selected only");
 #endif
+    own = other = 0, song.sel = 0;
     play(A, AM0), play(B, AM100);                       /* (QA S27-07) the wheel at 0 */
     CHK(same(A, B), "WHEEL-MOD on, the wheel at 0, LFO > AMP: SOURCE MIX's noise is not in the volume (%.4f apart)", dif(A, B));
 }
