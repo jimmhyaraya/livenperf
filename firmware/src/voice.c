@@ -896,6 +896,11 @@ static int32_t env_tick(track_t *t, voice_t *v)
     }
     switch (v->stage) {
     case 1:
+#if LNP_OBX                                              /* LIVEnPERF 2.7: J-OBX's (its chip: an RC on its way to 1.3) */
+        if (t->engine == ENGI_OBX)
+            v->env = je_pro_atk(v->env, ek[0]);
+        else
+#endif
         v->env += (int32_t)ek[0];                       /* ATK's step (esync_coef: the table's, or ENV SYNC's) */
         if (v->env >= (1 << 24)) {
             v->env = 1 << 24;

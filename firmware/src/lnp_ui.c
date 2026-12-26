@@ -415,7 +415,8 @@ static const char *lnp_panel_name(uint32_t i, const char **sec)
         *sec = JE_NAMES[e->panel->k[i].s & 63u];
         if (e->panel->k[i].s >> 6)
             return JE_NAMES[e->panel->k[i].s >> 6 == 1u ? JE_N_ENV : e->panel->k[i].s >> 6 == 2u ? JE_N_LFO : JE_N_DEPTH];
-        if (e->panel->k[i].id == P_LD_SHP && TSEL->eng_req % NENGINES != ENGI_JU8 && TSEL->eng_req % NENGINES != ENGI_FM6)
+        if (e->panel->k[i].id == P_LD_SHP && TSEL->eng_req % NENGINES != ENGI_JU8 && TSEL->eng_req % NENGINES != ENGI_FM6 &&
+            TSEL->eng_req % NENGINES != ENGI_OBX)
             return "PWLFO";                              /* (J-8's is which VCO, J-DX7's the vibrato: their own labels) */
         {                                                /* (the FM-1: the value's own short label, core.h) */
             const param_desc_t *d;
@@ -1703,12 +1704,13 @@ static const uint8_t LNP_K4_ROW[][3] = {                /* an engine's row of ED
     {27, 5, P_E0 + 3},   /* J-8 row 6: MIX */
     {27, 6, P_E0 + 2},   /* J-8 row 7: ENV */
     {28, 0, LNP_K4_LFO},   /* J-OBX row 1: Destino del LFO que esté más alto */
-    {28, 1, P_E0 + 3},   /* J-OBX row 2: MIX */
+    {28, 1, P_E0 + 7},   /* J-OBX row 2 (2.7: no MIX): DETUNE */
     {28, 2, P_E0 + 2},   /* J-OBX row 3: ENV */
     {28, 3, P_E0 + 2},   /* J-OBX row 4: ENV */
-    {28, 4, P_X0 + 3},   /* J-OBX row 5: NOIS */
-    {28, 5, P_E0 + 3},   /* J-OBX row 6: MIX */
-    {28, 6, P_E0 + 2},   /* J-OBX row 7: ENV */
+    {28, 4, LNP_K4_LFO},   /* J-OBX row 5: the LFO's destination that is the highest */
+    {28, 5, LNP_K4_LFO},   /* J-OBX row 6: the same */
+    {28, 6, P_X0 + 3},   /* J-OBX row 7: NOIS */
+    {28, 7, P_X0 + 3},   /* J-OBX row 8: NOIS */
     {29, 2, LNP_K4_LFO},   /* J-FISA row 3: Destino del LFO que esté más alto */
 };
 UI_SMALL static uint32_t lnp_k4_has(uint32_t id)         /* the selected preset's engine has value id */

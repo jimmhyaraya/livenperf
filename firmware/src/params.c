@@ -617,20 +617,29 @@ static int lnp_page_hidden(const page_t *pg);       /* LIVEnPERF 2.3: GLO > PLAY
  * engine's list has there (or its empty one); the list itself, the J Edition's too, stays as it is.
  * J-106 (eng_dco.c: WAVE = P_E0 SAW, PLS, S+P, OFF; VCA = P_X1 ENV, GATE; CHORUS = P_E7 OFF, I, II, I+II), its last page:
  * RANGE as it was, then PLS, SAW, the VCA's ENV; CHORUS I and II */
-#ifndef LNP_PANEL_SW
+#ifndef LNP_PANEL_SW                 /* (the J-106's: the FM-1; J-OBX's, bits with no other knob: every board) */
 #define LNP_PANEL_SW LNP_PANEL_SHORT
 #endif
-typedef struct { uint8_t eng, place, id, bit, off, msk, sec; char name[4]; } lnp_sw_t;
-#if LNP_PANEL_SW
+typedef struct { uint8_t eng, place, id, bit, off, msk, sec; char name[6]; } lnp_sw_t;
+#if LNP_PANEL_SW || LNP_OBX
 static const lnp_sw_t LNP_SW[] = {
+#if LNP_PANEL_SW
     {ENGI_DCO, 17, P_E0, 1, 1, 3, JE_N_DCO, "PLS"}, {ENGI_DCO, 18, P_E0, 0, 1, 3, JE_N_DCO, "SAW"},
     {ENGI_DCO, 19, P_X1, 0, 1, 1, JE_N_VCA, "ENV"},
     {ENGI_DCO, 20, P_E7, 0, 0, 3, JE_N_CHORUS, "I"}, {ENGI_DCO, 21, P_E7, 1, 0, 3, JE_N_CHORUS, "II"},
+#endif
+#if LNP_OBX
+    {ENGI_OBX, 17, P_X4, 0, 0, 15, JE_N_LFO, "OSC 1"}, {ENGI_OBX, 18, P_X4, 1, 0, 15, JE_N_LFO, "OSC 2"},
+    {ENGI_OBX, 19, P_X12, 3, 0, 31, JE_N_LFO, "FILT"},
+    {ENGI_OBX, 20, P_X4, 2, 0, 15, JE_N_LFO, "PWM 1"}, {ENGI_OBX, 21, P_X4, 3, 0, 15, JE_N_LFO, "PWM 2"},
+    {ENGI_OBX, 26, P_X12, 0, 0, 31, JE_N_FILTER, "OSC 1"}, {ENGI_OBX, 27, P_X12, 1, 0, 31, JE_N_FILTER, "OSC 2"},
+    {ENGI_OBX, 28, P_X12, 2, 0, 31, JE_N_FILTER, "HALF"},
+#endif
 };
 #endif
 static const lnp_sw_t *lnp_sw_at(uint32_t eng, uint32_t place)   /* the switch at a place of the engine's panel, or 0 */
 {
-#if LNP_PANEL_SW
+#if LNP_PANEL_SW || LNP_OBX
     uint32_t i;
     for (i = 0; i < sizeof LNP_SW / sizeof LNP_SW[0]; i++)
         if (LNP_SW[i].eng == eng && LNP_SW[i].place == place)

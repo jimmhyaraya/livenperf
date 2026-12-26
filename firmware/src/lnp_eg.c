@@ -75,7 +75,7 @@ static const lnp_egt_t EG_T[] = {
      {LIN(0), LIN(1), LIN(2), LIN(3), RO(E5, 1, 0), RO(E5, 2, 0), NONE, NONE}},
 #if LNP_OBX
     {ENGI_OBX, 0, P_E0, P_E1, P_E2, 3,                   /* J-OBX */
-     {BIT(E4, 0, 0), BIT(E4, 1, 0), BIT(E5, 0, 0), BIT(E5, 1, 0), SW(X1, 1), SW(X3, 40), SW(X5, 1), SW(X6, 64)}},
+     {RO(E4, 1, 2), RO(E4, 2, 1), RO(E5, 1, 2), RO(E5, 2, 1), SW(X1, 1), SW(X3, 40), SW(X5, 1), SW(X6, 1)}},
 #endif
 #if LNP_JU8
     {ENGI_JU8, 0, P_E0, P_E1, P_E2, 3,                   /* J-8: one selector for SYNC / LO FREQ, one for PW LFO / ENV */

@@ -336,6 +336,8 @@ typedef struct {
     uint8_t xn;
     int32_t (*fenv)(struct track *t, voice_t *v, int32_t env);
     void (*from25)(int16_t *p);
+    void (*older)(int16_t *p);   /* (2.7) every sound that is loaded passes here before its values are clamped: one stored with
+                                  * this engine's values of before is told by the values themselves (J-OBX: OBX_SW_27) */
     const char *xtitle[3];       /* the pages' titles: P_X0..3 EDIT 3, P_X4..7 EDIT 4, P_X8..11 ENV FLT (0: those); a page is
                                   * shown if any of its four has a label; P_X12.. are on no page (the web editor's) */
     /* (LIVEnPERF 2.7; optional) the synth's panel, from the list both firmwares read (shared/engines/je_<engine>_panel.h):

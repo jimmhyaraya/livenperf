@@ -139,20 +139,26 @@ UI_SMALL static void smp_user_scan(uint32_t k)
 /* LIVEnPERF 1.1 (Jim 2026-12-11): the factory sets' audio is out of the program. A set (SET 0..SMP_NSETS - 1, its index
  * kept: songs and presets keep theirs) plays from the user slot that holds its example (docs/samples/examples, written by
  * the installer or the editor), found by its name; si -> the slot's SET index, or SMP_NALL: not installed */
-static uint32_t smp_res(uint32_t si)
+static uint32_t smp_named(const char *nm)            /* the user slot named nm, LNP_SMP_SLOTS: none (2.7: SLICE's BREAK too) */
 {
     uint32_t k, j;
-    si %= SMP_NALL;
-    if (si >= SMP_NSETS)
-        return si;
     for (k = 0; k < LNP_SMP_SLOTS; k++) {
-        const char *n = SMP_SET_NAMES[si];          /* (8 characters, 0-padded) */
+        const char *n = nm;                         /* (8 characters, 0-padded) */
         for (j = 0; usr_nz[k] && j < 8u && usr_nm[k][j] == *n; j++)
             n += *n != 0;
         if (j == 8u)
-            return SMP_NSETS + k;
+            break;
     }
-    return SMP_NALL;
+    return k;
+}
+static uint32_t smp_res(uint32_t si)
+{
+    uint32_t k;
+    si %= SMP_NALL;
+    if (si >= SMP_NSETS)
+        return si;
+    k = smp_named(SMP_SET_NAMES[si]);
+    return k < LNP_SMP_SLOTS ? SMP_NSETS + k : SMP_NALL;
 }
 static const smp_zone_t SMP_ZNONE;                  /* (no zone: n 0, silent) */
 
