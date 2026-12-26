@@ -939,7 +939,7 @@ static uint8_t snd_rest[NPART];   /* LIVEnPERF 2.2 (the audit's L5): the part si
                                    * byte per part: the two cores never write the same one */
 /* one synth part into the dry mix and the sends; a part with no voice sounding costs
  * the LFO tick and a cleared buffer only (after the DIST tail has run out) */
-static void mix_part_run(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b);
+static __attribute__((noinline)) void mix_part_run(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b);
 /* (2.6) a preset's fade (voice.c sound_change): the whole part rendered with the sound it had, then the new one back.
  * The sound set aside per core, as part_buf is (a part may fade on each core at once) */
 static void mix_part(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b)   /* into the set mx, through the scratch b */
@@ -1662,7 +1662,9 @@ static void texture_mix(int32_t *l, int32_t *r, uint32_t n)
         texture_reset(src);                             /* faded out: the new source from rest */
 }
 
-static void mix_block(int32_t *out, uint32_t n)
+/* (LIVEnPERF 2.7) never inside the interrupt: tools/build.py puts it by its symbol where the measured build has it, and
+ * the compiler took it in (c8f43d56, measured by DevOps: no symbol, so not pinned) */
+static __attribute__((noinline)) void mix_block(int32_t *out, uint32_t n)
 {
     uint32_t i, c1, b1 = 0;                             /* core 1's units; U_BUSES: it has the buses too */
     int32_t m0, m1, u0, u1, *mix_l = acc[0].l, *mix_r = acc[0].r;
