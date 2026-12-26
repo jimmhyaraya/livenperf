@@ -136,11 +136,22 @@ static int y80_kshow(const track_t *t, uint32_t id, char *v)
         jr_fmt10(v, x < 0 ? -x : x, 0, x < 0 ? 128 : 126);
         return (int)(t->p[id] * 100 / 127);
     }
+    if (id == C8_MIX)                                  /* (the lever between I and II: 0 in its middle, 10 one channel alone) */
+        return ypn_ends(v, jr_target(t, id), "I ", "II ", "0.0");
     if (q == P_COUNT)
         return -1;
     x = t->p[q];
-    if (id == Y80_K(C8_IL) && x)
-        *v++ = '-';
+    if (id == Y80_K(C8_PW)) {                          /* (the original's 50 .. 90 %) */
+        fmt_int(v, 50 + (x * 40 + 63) / 127);
+        str_cpy(v + str_len(v), "%", 2);
+        return (int)(x * 100 / 127);
+    }
+    if (id == Y80_K(C8_IL) || id == Y80_K(C8_AL)) {    /* (0 .. -5, 0 .. +5) */
+        if (x)
+            *v++ = id == Y80_K(C8_IL) ? '-' : '+';
+        jr_fmt10(v, x, 0, 254);
+        return (int)(x * 100 / 127);
+    }
     jr_fmt10(v, x, 0, 127);
     return (int)(x * 100 / 127);
 }

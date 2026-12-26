@@ -44,6 +44,8 @@ static void ui_say(const char *a, const char *b) { snprintf(said, sizeof said, "
 #define UI_DIM 2
 #define UI_LIT 3
 static void ui_two(const char *pre, const char *a, const char *b, int second) { snprintf(said, sizeof said, "%s%s / %s: %s", pre, a, b, second ? b : a); }
+static void jr_fmt10(char *b, int32_t v, int32_t lo, int32_t hi) { sprintf(b, "%.1f", (v - lo) * 10.0 / (hi - lo)); }
+static int32_t jr_target(const track_t *t, uint32_t id) { return t->p[id]; }
 #include "../firmware/src/yei_panel.h"
 #include "../firmware/src/yei_panels_dx7.c"
 

@@ -167,15 +167,9 @@ static int yj8_kshow(const track_t *t, uint32_t id, char *v)
             str_cpy(v, "-", 24);
             return 0;
         }
-        x = clamp(trk[0].p[J8_BAL], 0, 127) - 64;
-        str_cpy(v, x < 0 ? "L " : x > 0 ? "U " : "", 24);
-        {
-            int32_t a = (x < 0 ? -x * 100 + 32 : x * 100 + 31) / (x < 0 ? 64 : 63);
-            fmt_int(v + str_len(v), a / 10);
-            str_cpy(v + str_len(v), ".", 2);
-            fmt_int(v + str_len(v), a % 10);
-        }
-        return (x + 64) * 100 / 127;
+        return ypn_ends(v, clamp(trk[0].p[J8_BAL], 0, 127), "L ", "U ", "0.0");
+    case J8_MIX:                                    /* (VCO-1 .. MIX .. VCO-2) */
+        return ypn_ends(v, jr_target(t, J8_MIX), "V1 ", "V2 ", "MIX");
     default: return -1;
     }
 }

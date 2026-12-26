@@ -10,7 +10,7 @@
  *                  fast the brightness dies), VEL SENS (added to every operator's velocity sensitivity), DETUNE (the
  *                  carriers apart), GLIDE
  *            LFO:  TREMOLO (LFO > AMP: pad 15's depth), UNI DETUNE (UNISON's), TUNE (global), VIBRATO (the LFO to the
- *                  pitch, in cents: LFO > SHP, eng_fm6.c), LFO RATE, LFO DELAY, LFO > TIMBRE (a wah of the brightness),
+ *                  pitch, in cents: LFO > SHP, eng_fm6.c), LFO SPEED, LFO DELAY, LFO > TIMBRE (a wah of the brightness),
  *                  SPREAD. (0.6.3, JJ: ATTACK DECAY RELEASE were here, the faders' own values, and CHORUS, FX fader 4's)
  *            the faders: the carriers' envelopes from the patch's own: ATTACK 0 = the patch's, up: slower; DECAY and
  *                  RELEASE 5.0 = the patch's, below shorter, above longer
@@ -121,6 +121,16 @@ static const yei_opt_t ydx_opt[] = {{"RANGE", {"Rng 32'", "Rng 16'", "Rng 8'", "
 static const yei_psec_t YDX_KS_0[] = {{"ALGORITHM", 0, 1}, {"OSCILLATOR", 2, 3}, {"MODULATORS", 4, 6}, {"PORTA", 7, 7}, {0}};
 static const yei_psec_t YDX_KS_1[] = {{"LFO", 0, 4}, {"EXTRA", 5, 7}, {0}};
 static const yei_psec_t YDX_KS_FX[] = {{"SOUND", 0, 0}, {"REVERB", 1, 2}, {"ECHO", 3, 6}, {"OUTPUT", 7, 7}, {0}};
+/* the LFO's SPEED and DELAY as the original counts them, 0 .. 99 */
+static int ydx_kshow(const track_t *t, uint32_t id, char *v)
+{
+    int32_t x;
+    if (id != P_LRATE && id != P_LFADE)
+        return -1;
+    x = jr_target(t, id);
+    fmt_int(v, (x * 99 + 63) / 127);
+    return (int)(x * 100 / 127);
+}
 static const char *const YDX_DIAL[YEI_NPG][8] = {
     {"NUM", "FEEDBK", "RATIO", "DETUNE", "LEVEL", "TIME", "VELOC", "TIME"},
     {"SPEED", "DELAY", "PITCH", "AMP", "TIMBRE", "UNISON", "SPREAD", "TUNE"},
@@ -139,7 +149,7 @@ const yei_panel_t YEI_PDX7 = {
             {"RAT", "MOD RATIO", P_E3, 3, 0}, {"DTN", "DETUNE", P_E6, 0, 0},
             {"TMB", "TIMBRE", P_E2, 2, 0}, {"MTM", "MOD TIME", P_E4, 2, 0},
             {"VEL", "VEL SENS", P_E5, 3, 0}, {"GLI", "GLIDE", P_GLIDE, 0, 0}}},
-        {"LFO", YDX_COL1, {{"RTE", "LFO RATE", P_LRATE, 0, YDX_COLLFO}, {"DLY", "LFO DELAY", P_LFADE, 0, YDX_COLLFO},
+        {"LFO", YDX_COL1, {{"SPD", "LFO SPEED", P_LRATE, 0, YDX_COLLFO}, {"DLY", "LFO DELAY", P_LFADE, 0, YDX_COLLFO},
             {"VIB", "VIBRATO", P_LD_SHP, 0, YDX_COLLFO}, {"TRM", "TREMOLO", P_LD_AMP, 0, YDX_COLLFO},
             {"MOD", "LFO > TIMBRE", P_LD_FLT, 0, YDX_COLLFO}, {"UNI", "UNI DETUNE", P_DETUNE, 0, 0},
             {"SPR", "SPREAD", P_SPRD, 0, 0}, {"TUN", "TUNE", YEI_K_TUNE, 2, 0}}},
@@ -151,6 +161,7 @@ const yei_panel_t YEI_PDX7 = {
         {"OP 6", YDX_PA, "OP6"}, {"VOICE", YDX_PA, "Voic"}, {"LFO TRIG", YDX_PA, "LFO Trg"}, {"GLIDE", YDX_PA, "Glid"},
         {"CHORUS", YDX_PA, "Cho"}, {"LFO WAVE", YDX_PA, "LFO Wav"}, {"TREMOLO", YDX_PA, "Trm"}, YEI_PAD_FREE,
     },
+    .kshow = ydx_kshow,
     .pad_press = ydx_press,
     .pad_lit = ydx_lit,
     .seq_btn = ydx_seq,
