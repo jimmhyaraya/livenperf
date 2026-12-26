@@ -1677,6 +1677,8 @@ static void jr_fbank_say(void)                  /* FADER BANK (ui_input.c): what
         ui_message("FADERS: FX");
     else if (jr_pn() && jr_pn()->fbank)
         ui_say("FADERS: ", jr_pn()->fbank);
+    else if (jr_pn() && jr_pn()->ename)
+        ui_message(jr_pn()->ename);
     else
         ui_message("FADERS: ENV");
 }
@@ -2511,6 +2513,8 @@ static void jr_draw_name(const yei_panel_t *pn)
  * synth's tone. PATCH and WRITE: between the two the list browsed and the page's numbers. The preset's number and its
  * tag (EDITED, J-FAV) are in the band */
 static const char *jr_fbn(void) { return jr_pn() && jr_pn()->fbank ? jr_pn()->fbank : "ENV"; }   /* (J-B3: BARS) */
+/* the envelope view's title: what the original calls the envelope the faders are (yei_panel.h ename), 0: only the bank's name */
+static const char *jr_ename(const yei_panel_t *pn) { return !jr_patch && !jr_write && jr_view_t && jr_view == 2 ? pn->ename : 0; }
 static uint16_t jr_fb_col(const yei_panel_t *pn) { return ux_mix(pn->pg[0].col, JR_WHITE, 15); }   /* the synth's tone, as a page's name */
 /* (0.6) LIM: how much the output limiter (fx.c master_out) turns the sound down now, in dB with one decimal: green 0
  * (nothing), yellow from 0.1, red over 3. Its true lowest gain: every sample's peak since the last look (lim_top) and
@@ -2570,7 +2574,7 @@ static void jr_lim_text(int32_t x, int32_t y, uint16_t bg)   /* "LIM 2.4" on the
 }
 static void jr_draw_lim(const yei_panel_t *pn)          /* the number alone, when it changes */
 {
-    if (jr_patch || jr_write || jr_lm.db == jr_lm.drawn)   /* (their footer has no LIM) */
+    if (jr_patch || jr_write || jr_ename(pn) || jr_lm.db == jr_lm.drawn)   /* (their footer has no LIM) */
         return;
     cv_begin(JR_LIMC_W, AF_S.h, pn->band2);
     jr_lim_text(0, 0, pn->band2);
@@ -2584,7 +2588,7 @@ static void jr_draw_bank(const yei_panel_t *pn)
     uint32_t lay = jr_patch || jr_write, h;
     uint32_t l = jr_write ? JR_LUSER : jr_patch ? jr_plist % JR_NLIST : jr_list_cur(t);
     const char *sub = "";
-    const char *pgn = jr_write ? "WRITE" : jr_patch ? "PATCH" : jr_view_t && jr_view == 2 ? jr_fbn() : jr_pads ? (pn->pad2 ? jr_pp2 ? "PADS 2" : "PADS 1" : "PADS") :
+    const char *pgn = jr_write ? "WRITE" : jr_patch ? "PATCH" : jr_ename(pn) ? jr_ename(pn) : jr_view_t && jr_view == 2 ? jr_fbn() : jr_pads ? (pn->pad2 ? jr_pp2 ? "PADS 2" : "PADS 1" : "PADS") :
                       jr_arpg ? pg->name : jr_pgname(pn, jr_page);
     uint16_t pc = jr_write ? JR_LED_ON : jr_patch ? JR_PURPLE :
                   ux_mix(pg->col, JR_WHITE, 15);
@@ -2604,6 +2608,10 @@ static void jr_draw_bank(const yei_panel_t *pn)
         cv_begin(240, JR_FOOT_HC, pn->band2);
         cv_text(9, CAP_IN(J, JR_FOOT_HC), &AF_J, pgn, pc);
         cv_text(10, CAP_IN(J, JR_FOOT_HC), &AF_J, pgn, pc);
+        if (jr_ename(pn)) {                             /* (the name has the line) */
+            cv_blit(0, 240 - JR_FOOT_HC);
+            return;
+        }
         if (lay) {                                      /* centred in the room left (by ENV: still when the bank changes) */
             int32_t w1 = text_w(&AF_M, sub), x = (10 + text_w(&AF_J, pgn) + 230 - text_w(&AF_J, jr_fbn()) - w1 - 8 - text_w(&AF_M, num)) / 2;
             cv_text(x, CAP_IN(M, JR_FOOT_HC), &AF_M, sub, ux_mix(pn->band2, JR_WHITE, 65));
@@ -2901,6 +2909,8 @@ static void jr_center_env(void)
     jr_env_line(fv, JR_AMBER, jr_fhot < 4u ? (int32_t)jr_fhot : -1);   /* the faders' */
     for (k = 0; k < 4; k++) {
         int32_t cx = 30 + k * 58, caught = (jr_caught >> k) & 1u;
+        if (k == 3 && jr_pn()->norel)                   /* (J-MINI: three faders, as the original has three knobs) */
+            break;
         cv_text(cx - 12, JR_BAR_B + 1, &AF_S, L[k], caught ? JR_WHITE : JR_GRAY);
         if (caught)
             continue;

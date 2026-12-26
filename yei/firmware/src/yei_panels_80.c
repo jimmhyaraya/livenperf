@@ -226,6 +226,7 @@ static const char *y80_label(int i)                    /* (channel II's tones; t
 const yei_panel_t YEI_P80 = {
     .engi = ENGI_DUAL,
     .logo = "J-C80",
+    .ename = "VCA",
     .model = "C80",
     .band = 0x7210u,   /* #734083 */
     .band2 = 0x1884u,   /* #1e1122: the band at 22 % */

@@ -110,6 +110,9 @@ typedef struct yei_panel {
      *         sets them, kshow P_ATK .. P_REL says them); drawn as four bars pulled out, not as a curve */
     const char *fbank;
     const char *fname[4];
+    /* ename   (JJ) the original's own name for the envelope the faders are ("LOUDNESS CONTOUR"): the envelope view's title */
+    const char *ename;
+    uint8_t norel;                                     /* 1: .. and it has no RELEASE of its own */
     /* phead   (J-C80) what the PADS pages' line says instead of the last knob: a left, b right (24 each); 1 the right
      *         is the one the pads edit */
     int  (*phead)(char *a, char *b);

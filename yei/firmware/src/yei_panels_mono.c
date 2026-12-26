@@ -197,7 +197,7 @@ static const yei_psec_t YM_PSEC[] = {{"MOD SRC", 0, 1}, {"PLAY", 2, 3}, {"OSC", 
 static const yei_psec_t YM_KS_0[] = {{"CONTROLLERS", 0, 2}, {"LFO", 3, 3}, {"LFO", 4, 4}, {0}};
 static const yei_psec_t YM_KS_1[] = {{"OSC-1", 0, 1}, {"OSC-2", 2, 3}, {"OSC-2", 4, 4}, {"OSC-3", 5, 7}, {0}};
 static const yei_psec_t YM_KS_2[] = {{"MIXER", 0, 3}, {0}};
-static const yei_psec_t YM_KS_3[] = {{"FILTER", 0, 2}, {"FLT EG", 3, 3}, {"FLT EG", 4, 5}, {0}};
+static const yei_psec_t YM_KS_3[] = {{"FILTER", 0, 3}, {"FILTER", 4, 5}, {0}};
 static const yei_psec_t YM_KS_FX[] = {{"SOUND", 0, 0}, {"REVERB", 1, 2}, {"ECHO", 3, 6}, {"OUTPUT", 7, 7}, {0}};
 static const char *const YM_DIAL[YEI_NPG][8] = {
     {"TUNE", "GLIDE", "MOD MIX", "RATE", "WAVE"},
@@ -210,6 +210,8 @@ const yei_panel_t YEI_PMONO = {
     .tint = {{0x00FFA4, 0x5AFF35}, {0x00FFA4, 0x00FF64, 0x5AFF35}, {0x00FFA4, 0x00FF78, 0x1DFF55, 0x5AFF35}},   /* (0.7, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
     .engi = ENGI_LADDER,
     .logo = "J-MINI",
+    .ename = "LOUDNESS CONTOUR",
+    .norel = 1,
     .model = "MINI",
     .band = 0x2AE8u,   /* #295d41 */
     .band2 = 0x08E2u,   /* #0e1f16: the band at 22 % */

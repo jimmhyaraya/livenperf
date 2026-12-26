@@ -256,6 +256,7 @@ static const yei_pad_t YJ8_PAD2[16] = {
 const yei_panel_t YEI_PJ8 = {
     .engi = ENGI_JU8,
     .logo = "J-8",
+    .ename = "ENV-2",
     .model = "8",
     .band = 0x9186u,   /* #943031 */
     .band2 = 0x2061u,   /* #240c0c: the band at 22 % */
