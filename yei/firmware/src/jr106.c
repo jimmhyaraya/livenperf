@@ -655,17 +655,28 @@ static void jr_gstep(uint32_t id, int32_t s, uint32_t j)
     song.g[id] = (int16_t)clamp(song.g[id] + (d->fmt == F_ENUM ? s : jr_kaccel(j, s, d->max - d->min)), d->min, d->max);
 }
 
-/* J-PRO's CUTOFF on the original's programs (PM_LAW 3): the knob goes on to the original's 10, past the value's 127
- * (PRO_CUTP, eng_polymod.c: the steps more) */
+/* J-PRO's CUTOFF: the knob goes to the original's 0.0 and 10.0, past the value's two ends (PRO_CUTP, eng_polymod.c) */
 static void jr_pro_cut(track_t *t, int32_t s, uint32_t j)
 {
-    int32_t off = t->p[PM_TRK] == 1 ? 33 : t->p[P_TRANS] * 7 / 6, top = clamp(148 - off, 127, 167), bot = -clamp(off, 0, 40);
-    int32_t e = jr_target(t, P_E6), n = t->p[PRO_CUTP];     /* (the steps more count over a CUTOFF going to its top) */
-    int32_t c = clamp(e + (e == 127 && n >= 1 && n <= 40 ? n : e == 0 && n >= 41 && n <= 80 ? 40 - n : 0) + jr_kaccel(j, s, 127), bot, top);
-    if (c > 127 || c < 0 || t->p[PRO_CUTP] != 127)      /* (0.7.4: .. and under 0, to the original's 0.0: 41 .. 80) */               /* (QA Y70-28: a sound saved before the mark keeps its 127, and
-                                                         * its sound, until the knob goes past the old top) */
-        jr_put(t, PRO_CUTP, c > 127 ? c - 127 : c < 0 ? 40 - c : 0);
-    jr_glide(t, P_E6, clamp(c, 0, 127));
+    int32_t off = pro_cutoff(t->p), e = jr_target(t, P_E6), n;
+    int16_t was = t->p[P_E6];
+    t->p[P_E6] = (int16_t)e;                            /* (the steps more count over a CUTOFF going to that end) */
+    n = pro_cutn(t->p);
+    t->p[P_E6] = was;
+    n = clamp(e + n + jr_kaccel(j, s, 127), -clamp(off, 0, 40), clamp(148 - off, 127, 167));
+    if (pro_cutp(t->p, n) != t->p[PRO_CUTP])
+        jr_put(t, PRO_CUTP, pro_cutp(t->p, n));
+    jr_glide(t, P_E6, clamp(n, 0, 127));
+}
+/* .. its filter envelope's DECAY or RELEASE in a sound whose 127 is the original's 7.8 (PRO_LONG): the first step past it
+ * goes on from there on the original's law, to 10 */
+static void jr_pro_long(track_t *t, uint32_t id, int32_t s)
+{
+    if (s <= 0 || jr_target(t, id) < 127 || PRO_LONG(t->p, id))
+        return;
+    jr_glide_flush(t);
+    jr_put(t, PRO_FAP, (t->p[PRO_FAP] == 127 ? 0 : t->p[PRO_FAP]) | PRO_LBIT(id));
+    jr_put(t, id, 98);                                  /* (98 x 165 / 127: the same 127 of ENV_EXP) */
 }
 static void jr_turn(uint32_t j, int32_t s)
 {
@@ -730,17 +741,19 @@ static void jr_turn(uint32_t j, int32_t s)
     default:
         if (k->param == P_E6 && eng_idx(t->eng_req) == ENGI_TONE && (s > 0 ? t->p[P_E6] < 127 : t->p[P_E6] > 0))
             b3_up(t->p);                                /* (J-B3's DRIVE, as its panel's others) */
-        if (k->param == P_E6 && eng_idx(t->eng_req) == ENGI_POLYMOD && t->p[PM_LAW] == 3)
+        if (k->param == P_E6 && eng_idx(t->eng_req) == ENGI_POLYMOD)
             jr_pro_cut(t, s, j);
         else if (k->param == PM_FATK && eng_idx(t->eng_req) == ENGI_POLYMOD) {   /* (0.7.4) F-ATTACK past the value's 127:
                                                          * PRO_FAP, the steps more (eng_polymod.c) */
-            int32_t e = jr_target(t, PM_FATK), n = t->p[PRO_FAP];
-            int32_t c = clamp(e + (e == 127 && n >= 1 && n <= 27 ? n : 0) + jr_kaccel(j, s, 127), 0, 154);
-            if (c > 127 || (n >= 1 && n <= 27))
-                jr_put(t, PRO_FAP, c > 127 ? c - 127 : 0);
+            int32_t e = jr_target(t, PM_FATK), n = PRO_FAN(t->p);
+            int32_t c = clamp(e + (e == 127 ? n : 0) + jr_kaccel(j, s, 127), 0, 154);
+            if (c > 127 || n)
+                jr_put(t, PRO_FAP, (t->p[PRO_FAP] == 127 ? 0 : t->p[PRO_FAP] & 96) | (c > 127 ? c - 127 : 0));
             jr_glide(t, PM_FATK, c > 127 ? 127 : c);
         }
         else if (k->param < P_COUNT) {
+            if ((k->param == PM_FDEC || k->param == PM_FREL) && eng_idx(t->eng_req) == ENGI_POLYMOD)
+                jr_pro_long(t, k->param, s);
             if ((k->param == P_E4 || k->param == PRO_PMB) && eng_idx(t->eng_req) == ENGI_POLYMOD) {
                 int16_t v[3];                           /* (0.7.6, QA Y75-3) a saved sound of before: POLY-MOD's two */
                 if (pro_newform(t->p, v))               /* amounts on their knobs before one turns (yei_panels_five.c */
@@ -2745,7 +2758,7 @@ static void jr_nounit(uint32_t par, char *v)
     uint32_t e = str_len(v);
     if (e < 2u || !((v[0] >= '0' && v[0] <= '9') || v[0] == '-' || v[0] == '+'))
         return;
-    if (par == P_APROB || (v[e - 2u] == 's' && v[e - 1u] == 't') || (v[e - 2u] == ' ' && v[e - 1u] == '%'))
+    if (par == P_APROB || (v[e - 2u] == 's' && v[e - 1u] == 't') || (v[e - 2u] == ' ' && v[e - 1u] == '%') || (v[e - 2u] == 'm' && v[e - 1u] == 's' && jr_pn() == &YEI_PMONO))   /* (J-MINI's times, as its panel: 600, then 1s) */
         while (e > 1u && !(v[e - 1u] >= '0' && v[e - 1u] <= '9'))
             v[--e] = 0;
 }

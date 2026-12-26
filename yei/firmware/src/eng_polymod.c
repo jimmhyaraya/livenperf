@@ -45,7 +45,7 @@
 #define PRO_WMIX P_FM4_SUS             /* (0.7) WHEEL-MOD's SOURCE MIX (voice.c): 1 .. 100 % noise, the rest the LFO; 0 and 127 (every store's): the LFO alone */
 #define PRO_CUTP P_FM1_LEVEL           /* (0.7) the original's programs (PM_LAW 3): CUTOFF past the value's 127, 1 .. 40 steps more
                                         * (the sheets' 8.6 .. 10 with KEYBOARD); 0 and the rest (every store's): none */
-#define PRO_LOWAVE(p) ((p)[PRO_CUTP] != 127)   /* (.. and the mark of LO FREQ by B's lit wave, B in the mixer: any value but
+#define PRO_LOWAVE(p) ((p)[PRO_CUTP] <= 80 || ((p)[PM_LAW] == 3 && (p)[PRO_CUTP] != 127))   /* (.. and the mark of LO FREQ by B's lit wave, B in the mixer: any value but
                                                 * every store's 127; the pads set it, yei_panels_five.c) */
 #include JE_SRC(je_pro_laws.h)             /* (the original's laws: one code with LIVEnPERF) */
 #define PRO_WFULL(p) ((p)[PM_LAW] == 3 && (p)[PRO_CUTP] != 127)   /* (the original's programs, from this build on) */
@@ -84,9 +84,34 @@ static int32_t yei_pro_pmodc(const track_t *t)
 /* (0.7.5, QA Y74-4) WHEEL-MOD's FREQ B with B in LO FREQ: the LFO moves B's rate as it moves its pitch (the original's
  * B is one oscillator, LO FREQ its range; Random Arpeggiator: the wheel did nothing). l: 1/16 semitones */
 #define PRO_LOMOD(p, r, l) (PRO_WFULL(p) && (l) ? je_pro_lomod(r, l) : (r))
-#define PRO_CUTN(p) ((p)[PM_LAW] == 3 && (p)[P_E6] == 127 && (p)[PRO_CUTP] >= 1 && (p)[PRO_CUTP] <= 40 ? (p)[PRO_CUTP] : \
-    (p)[PM_LAW] == 3 && (p)[P_E6] == 0 && (p)[PRO_CUTP] >= 41 && (p)[PRO_CUTP] <= 80 ? 40 - (p)[PRO_CUTP] : 0)   /* (0.7.4: 41 .. 80, the steps under a CUTOFF at 0, to the original's 0.0) */ \
-      /* (QA Y70-29: only over a CUTOFF at its top: a CC that brings it down drops the steps more) */
+/* CUTOFF past the value's two ends, in its steps: 1 .. 40 over a value at its top, 41 .. 80 under one at 0 (0.7.4: to the
+ * original's 10.0 and 0.0. QA Y70-29: only at that end: a CC that moves it drops the steps more). (0.9.10, JJ) in every
+ * sound, not only the original's programs; there 81 .. 126 (81 .. 113 under, 114 .. 126 over) are the same steps of a sound
+ * in LO FREQ that keeps its triangle (PRO_LOWAVE) */
+static int32_t pro_cutn(const int16_t *p)
+{
+    int32_t n = p[PRO_CUTP], old = p[PM_LAW] != 3 && n > 80 && n < 127;
+    if (p[P_E6] == 127)
+        return n >= 1 && n <= 40 ? n : old && n > 113 ? n - 113 : 0;
+    if (p[P_E6] == 0)
+        return n >= 41 && n <= 80 ? 40 - n : old && n <= 113 ? 80 - n : 0;
+    return 0;
+}
+/* .. what PRO_CUTP is to be for the value c, -40 .. 167 (CUTOFF itself its 0 .. 127) */
+static int32_t pro_cutp(const int16_t *p, int32_t c)
+{
+    int32_t n = p[PRO_CUTP], old = p[PM_LAW] != 3 && (p[P_E1] & 3) == 3 && n > 80;
+    if (old)
+        return c > 127 ? 113 + clamp(c - 127, 1, 13) : c < 0 ? 80 + clamp(-c, 1, 33) : 127;
+    return c > 127 ? c - 127 : c < 0 ? 40 - c : n == 127 ? 127 : 0;   /* (QA Y70-28: a sound saved before the mark keeps its 127) */
+}
+/* .. and what the original's CUTOFF has over the value (its 0.0 .. 10.0: 7.1 + 14.02 a mark, measured): with KEYBOARD on, 33
+ * steps less (the key at C4 adds none here), and the key counts, not TRANS; 20 %, a fifth of both */
+static int32_t pro_cutoff(const int16_t *p)
+{
+    return p[PM_TRK] == 1 ? 33 : p[PM_TRK] == 2 || p[PM_LAW] == 3 ? p[P_TRANS] * 7 / 6 : 26 + p[P_TRANS] / 4;
+}
+#define PRO_CUTN(p) pro_cutn(p)
 #define PRO_CUTX(p) (PRO_CUTN(p) << 8)
 #define PRO_WM P_FM4_LEVEL            /* WHEEL-MOD (voice.c): 127, every store's: none (the wheel a vibrato); else bit 0 FREQ, 1 PW, 2 FILTER */
 #if YEI && FELUCCA_CPU2                 /* (two cores: voices render at once, each its own; voice.c) */
@@ -102,22 +127,30 @@ int32_t yei_pro_lfo16;                  /* (voice.c: the LFO's part of the pitch
  * (PRO_PMDST bit 6): the short one, the knob's value kept. id: P_DEC, P_REL or the filter envelope's */
 uint32_t yei_pro_tick;                  /* (voice.c esync_coef: the blocks of a J-PRO part) */
 #define PRO_PMDST_ P_FM3_REL
+/* (0.9.10, JJ) .. and in the other sounds, whose 127 is the original's 7.8: the filter envelope's DECAY and RELEASE turned
+ * past it take the original's law, each by its bit of PRO_FAP (32, 64; 127, every store's: none) */
+#define PRO_FAP P_FM2_LEVEL
+#define PRO_LBIT(id) ((id) == PM_FDEC ? 32 : (id) == PM_FREL ? 64 : 0)
+#define PRO_LONG(p, id) ((p)[PM_LAW] >= 2 || ((p)[PRO_FAP] != 127 && ((p)[PRO_FAP] & PRO_LBIT(id))))
 static uint32_t yei_pro_k(const int16_t *p, uint32_t id, int rel)
 {
     uint32_t i = (uint32_t)p[id] & 127u;
-    if (rel && (p[PRO_PMDST_] & 72) == 72)              /* (QA Y70-07: in any sound the pads have touched) */
-        return ENV_EXP[(p[PM_LAW] >= 2 ? i * 165u / 127u : i) < 40u ? (p[PM_LAW] >= 2 ? i * 165u / 127u : i) : 40u];   /* (QA Y70-14: never longer than the knob's) */
-    if (p[PM_LAW] < 2)
+    int lng = PRO_LONG(p, id);
+    if (rel && (p[PRO_PMDST_] & 72) == 72) {            /* (QA Y70-07: in any sound the pads have touched) */
+        i = lng ? i * 165u / 127u : i;
+        return ENV_EXP[i < 40u ? i : 40u];              /* (QA Y70-14: never longer than the knob's) */
+    }
+    if (!lng)
         return ENV_EXP[i];
     return je_pro_envk(i, yei_pro_tick);                /* (shared/engines/je_pro_laws.h) */
 }
 #define PRO_EXPK(p, id, rel) yei_pro_k(p, id, rel)
 /* (0.7.4) F-ATTACK past the value's 127, to 154 (the original's knob from 8.4 to 10; yei_p5_patches.h P5_T_FATK): the same
  * curve 16 times slower, the table 39 steps back (twice the time every 9.87), one block in 16. Up to 127: as it was.
- * (QA Y74-1: a stored value is a byte, 127 its most) the steps more are PRO_FAP's 1 .. 27, over an F-ATTACK at 127;
+ * (QA Y74-1: a stored value is a byte, 127 its most) the steps more are PRO_FAP's 1 .. 27 (its low five bits), over an F-ATTACK at 127;
  * its 0, 127 (every store's) and the rest: none. An older build opens such a sound at 8.4 */
-#define PRO_FAP P_FM2_LEVEL
-#define PRO_FAX(p) ((p)[PM_FATK] + ((p)[PM_FATK] == 127 && (p)[PRO_FAP] >= 1 && (p)[PRO_FAP] <= 27 ? (p)[PRO_FAP] : 0))
+#define PRO_FAN(p) ((p)[PRO_FAP] != 127 && ((p)[PRO_FAP] & 31) <= 27 ? (p)[PRO_FAP] & 31 : 0)
+#define PRO_FAX(p) ((p)[PM_FATK] + ((p)[PM_FATK] == 127 ? PRO_FAN(p) : 0))
 static inline uint32_t yei_pro_fa(const int16_t *p) { return je_pro_fatk(PRO_FAX(p), yei_pro_tick); }
 #define PRO_FATKK(p) yei_pro_fa(p)
 /* (0.7) PM_LAW 3: the original's programs as measured on the original, a note at a time (tools/yei_p5_presets.py):

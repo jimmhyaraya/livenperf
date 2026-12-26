@@ -139,6 +139,7 @@ static void mini_up(int16_t *p)
     uint32_t i2 = ((uint32_t)p[MINI_WAV2] >> 2) % 6u, o3 = p[MINI_O3] > 0 ? (uint32_t)(p[MINI_O3] - 1) & 15u : (uint32_t)p[MINI_WAV2] & 3u;
     int32_t was = p[MINI_LAW];
     p[MINI_LAW] = 4;
+    p[MINI_MAMT] = 0;                   /* (the original's modulation is the wheel's alone; its knob is gone: QA Y910-1) */
     if (was >= 2)
         goto sw;
     if (!was) {
@@ -158,7 +159,6 @@ static void mini_up(int16_t *p)
     p[MINI_SW] = 7;
     p[MINI_SW2] = 1 | 4;
     p[MINI_MMIX] = 127;
-    p[MINI_MAMT] = 0;
 sw:
     /* the original's DECAY switch in RELEASE's place: on when the release was nearer to the decay than to a cut. Its LFO is a
      * triangle, or a square */
@@ -166,6 +166,10 @@ sw:
     p[P_LWAVE] = p[P_LWAVE] == 3 ? 3 : 1;
     p[MINI_TUNE] = 64;
 }
+/* (JJ, by ear) what the wheel moves in a factory sound, as the original's two switches: OSC MOD in the leads, FLT MOD in the
+ * sounds the filter makes; the rest have both off. A bit a preset, LADDER_PRESETS' order */
+#define LADDER_OMOD (1u << 1 | 1u << 7 | 1u << 8 | 1u << 9 | 1u << 15 | 1u << 16 | 1u << 17 | 1u << 18)   /* Mini Prog Tri Soft Lucky Fifth Octave Lead, Whistle Ld */
+#define LADDER_FMOD (1u << 5 | 1u << 10 | 1u << 14 | 1u << 19 | 1u << 21 | 1u << 23)   /* Rubber Bass, Sweep Pad, Acid Ladder, Soft Brass, Hollow Pad, Zap Bass */
 static void ladder_preset_x(int16_t *p, uint32_t pi)
 {
     const ladder_x_t *x = &LADDER_X[pi];
@@ -185,6 +189,7 @@ static void ladder_preset_x(int16_t *p, uint32_t pi)
     p[P_ED_PIT] = x->edpit;
     p[P_PRIO] = p[P_VOICE] != V_POLY;   /* one note: the original's, the lowest key (POLY's pad off) */
     mini_up(p);                     /* (0.9.1, JJ) every factory sound on the original's panel and calibration */
+    p[MINI_SW] |= (LADDER_OMOD >> pi & 1u) << 5 | (LADDER_FMOD >> pi & 1u) << 6;
 }
 
 /* (ladder_spread: engines.c yei_uni_spread, Yei Edition: voice.c has moved ph[0] already) */

@@ -334,4 +334,13 @@ static void ypn_momentary(ypn_hold_t *h, track_t *t, uint32_t id, int32_t v, int
     ypn_cur[ypn_which % YPN_NSW] = h;
     ui_say(say, "ON");
 }
+/* a control between two things, 0 .. 127: a's name and how far that way, 0.0 .. 10.0, or b's; mid in the middle */
+static inline int ypn_ends(char *v, int32_t x, const char *a, const char *b, const char *mid)
+{
+    int32_t d = x - 64;
+    str_cpy(v, d < 0 ? a : d > 0 ? b : mid, 24);
+    if (d)
+        jr_fmt10(v + str_len(v), d < 0 ? -d : d, 0, d < 0 ? 64 : 63);
+    return (int)(x * 100 / 127);
+}
 #endif /* YEI_PANELS_COMMON_H */

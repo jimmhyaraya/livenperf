@@ -61,8 +61,9 @@ static int yf_bkbd(const track_t *t) { return (t->p[P_E1] & 3) == 3 ? (t->p[PRO_
  * B's waves; a sound saved before keeps the triangle until then */
 static void yf_lomark(track_t *t)
 {
-    if (t->p[PRO_CUTP] == 127)
-        yei_put(t, PRO_CUTP, 0);
+    int32_t n = pro_cutn(t->p);
+    if (!PRO_LOWAVE(t->p))
+        yei_put(t, PRO_CUTP, n > 0 ? n : n < 0 ? 40 - n : 0);   /* (CUTOFF where it was) */
 }
 /* the waves lit: A's bit 0 SAW, 1 PULSE; B's bit 0 SAW, 1 TRI, 2 PULSE (LO FREQ apart) */
 static uint32_t yf_wa(const track_t *t)
@@ -306,7 +307,7 @@ static int32_t yf_fq10(int32_t st)
  * sound's value is 165 / 127 of it shorter */
 static int32_t yf_rel10(const track_t *t, uint32_t id)
 {
-    return yf_inv(P5_T_REL, t->p[PM_LAW] >= 2 ? t->p[id] : t->p[id] * 127 / 165);
+    return yf_inv(P5_T_REL, PRO_LONG(t->p, id) ? t->p[id] : t->p[id] * 127 / 165);
 }
 static int32_t yf_fa(const track_t *t) { return t->p[P_TRANS] + 12 + (t->p[PRO_FRQA] & 63); }   /* (bit 6: B's KEYBOARD) */
 static int32_t yf_fb(const track_t *t) { return t->p[P_TRANS] + 12 + t->p[P_E2]; }
@@ -341,15 +342,12 @@ static int yfive_kshow(const track_t *t, uint32_t id, char *v)
         return yf_tenths(v, x < 0 ? 0 : (x * 2000 / 63 + 10) / 20);
     case P_GLIDE: return yf_tenths(v, (t->p[P_GLIDE] * 100 / 8 + 5) / 10);
     case P_LRATE: return yf_tenths(v, yf_inv(P5_T_LFO, t->p[P_LRATE]));
-    case P_E6:                                          /* (PM_LAW 3: the original's CUTOFF as measured; with KEYBOARD it
-                                                         * follows the key, not TRANS; before: 118 at 5.6, 14 a mark) */
-        if (t->p[PM_LAW] == 3) {
-            x = t->p[P_E6] + PRO_CUTN(t->p) + (t->p[PM_TRK] == 1 ? 33 : t->p[P_TRANS] * 7 / 6);
-            if (x >= 127)                               /* (past the table's 127: the law itself, 7.1 + 14.02 a mark) */
-                return yf_tenths(v, clamp((x * 1000 - 6399) / 1402, 0, 100));
-            return yf_tenths(v, x <= 7 ? 0 : yf_inv(P5_T_CUT, x));   /* (0.7.4: the knob goes on under the value's 0: PRO_CUTN) */
-        }
-        return yf_tenths(v, clamp((t->p[P_E6] + (t->p[PM_TRK] == 1 ? 28 : 0) - 40) * 5 / 7, 0, 100));
+    case P_E6:                                          /* (the original's CUTOFF as measured, one scale for every sound: the
+                                                         * same filter reads the same; with KEYBOARD it follows the key, not TRANS) */
+        x = t->p[P_E6] + PRO_CUTN(t->p) + pro_cutoff(t->p);
+        if (x >= 127)                                   /* (past the table's 127: the law itself, 7.1 + 14.02 a mark) */
+            return yf_tenths(v, clamp((x * 1000 - 6399) / 1402, 0, 100));
+        return yf_tenths(v, x <= 7 ? 0 : yf_inv(P5_T_CUT, x));   /* (0.7.4: the knob goes on under the value's 0: PRO_CUTN) */
     case PM_FATK: {                                     /* (0.7.4: to the original's 10, the value's 154) */
         int32_t i;
         x = PRO_FAX(t->p);
@@ -379,12 +377,12 @@ static void yfive_kturn(track_t *t, uint32_t id, int32_t s)
                                                          * TRANS, in tune); the other above it, up to the knob's whole way (QA
                                                          * Y70-16, JJ: B at its top no longer drags A up) */
         base = clamp(base, 0, 36) / 12 * 12;
-        if (t->p[PM_LAW] == 3 && t->p[PM_TRK] != 1 && base - 12 != t->p[P_TRANS]) {   /* (QA Y70-34) the filter follows the key, not
-                                                         * these two knobs: what TRANS moves it, CUTOFF takes back (14 steps an octave) */
-            int32_t n = t->p[PRO_CUTP], c = t->p[P_E6] + PRO_CUTN(t->p);
-            c = clamp(c - (base - 12 - t->p[P_TRANS]) * 7 / 6, -40, 167);
-            if (c > 127 || c < 0 || n != 127)
-                yei_put(t, PRO_CUTP, c > 127 ? c - 127 : c < 0 ? 40 - c : 0);
+        if (t->p[PM_TRK] != 1 && base - 12 != t->p[P_TRANS]) {   /* (QA Y70-34) the filter follows the key, not these two
+                                                         * knobs: what TRANS moves it, CUTOFF takes back */
+            int32_t c = t->p[P_E6] + PRO_CUTN(t->p) + pro_cutoff(t->p);
+            yei_put(t, P_TRANS, base - 12);
+            c = clamp(c - pro_cutoff(t->p), -40, 167);
+            yei_put(t, PRO_CUTP, pro_cutp(t->p, c));
             yei_put(t, P_E6, clamp(c, 0, 127));
         }
         yei_put(t, P_TRANS, base - 12);
