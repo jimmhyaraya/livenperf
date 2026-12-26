@@ -528,6 +528,7 @@ static const yei_pad_t YCZ_PAD2[15] = {
 const yei_panel_t YEI_PCZ = {
     .engi = ENGI_PHASE,
     .logo = "J-CZ1",
+    .ename = "DCA ENVELOPE",
     .model = "CZ1",
     .band = 0x2AEBu,   /* #295d5a */
     .band2 = 0x08E3u,   /* #0e1f1f: the band at 22 % */

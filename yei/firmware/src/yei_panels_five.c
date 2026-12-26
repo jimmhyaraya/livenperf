@@ -451,6 +451,7 @@ const yei_panel_t YEI_PFIVE = {
     .tint = {{0xD1EB00, 0xFF8E00}, {0xD1EB00, 0xFFD900, 0xFF8E00}, {0xD1EB00, 0xF0DF00, 0xFFBE00, 0xFF8E00}},   /* (0.7, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
     .engi = ENGI_POLYMOD,
     .logo = "J-PRO",
+    .ename = "AMPLIFIER",
     .model = "PRO",
     .band = 0x62A3u,   /* #625518 */
     .band2 = 0x2901u,   /* #282209: the band at 22 % */

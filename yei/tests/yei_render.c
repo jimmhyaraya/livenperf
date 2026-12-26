@@ -664,7 +664,7 @@ static void ylim(void)
                         printf("yei:   %s view %u: LIM's '%s' over '%s'\n", jr_pn()->logo, k, ybx[i].s, ybx[j].s);
                         n++;
                     }
-            n += (li == ybx_n) != (k == 4u || k == 5u);  /* (PATCH and WRITE have none) */
+            n += (li == ybx_n) != (k == 4u || k == 5u || (k == 6u && jr_pn()->ename));  /* (PATCH, WRITE and an envelope's name have none) */
             if (li < ybx_n && ybx[li + 1u].x1 > (int32_t)worst)
                 worst = (uint32_t)ybx[li + 1u].x1;
         }

@@ -162,6 +162,7 @@ static const yei_pad_t YX_PAD2[15] = {
 const yei_panel_t YEI_POBX = {
     .engi = ENGI_OBX,
     .logo = "J-OBX",
+    .ename = "LOUDNESS ENV",
     .model = "OBX",
     .band = 0x4A55u,   /* #4a48ac */
     .band2 = 0x1085u,   /* #101028: the band at 22 % */
