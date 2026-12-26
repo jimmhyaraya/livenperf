@@ -9,10 +9,10 @@ const cz = sound(2, { 0: 3, 2: 90, 4: 2, 6: 50, 10: 100, 19: 40 }), back = trip(
 assert.ok(back.pk); assert.deepEqual(back.p.slice(OWN.ID0, OWN.ID0 + 20), cz.p.slice(OWN.ID0, OWN.ID0 + 20)); assert.equal(czRef(back), 9);
 assert.ok(!trip(sound(2, { 0: 3, 2: 90, 10: 100 })).pk, "a plain J-CZ1 keeps 2.6's form");
 assert.equal(czRef(sound(2, { 4: 2, 6: 7 })), -1, "a factory envelope"); assert.equal(czRef(sound(2, { 4: 2, 6: 127 })), -1);
-// J-OBX (engine 0): its own values only with 2.7's switches; a record of before keeps FTYPE and PAN
-const obx = sound(0, { 0: 1, 3: 40, 12: 19 }), o = trip(obx);
+// J-OBX (engine 28): its own values only with 2.7's switches; a record of before keeps FTYPE and PAN
+const obx = sound(28, { 0: 1, 3: 40, 12: 19 }), o = trip(obx);
 assert.ok(o.own); assert.deepEqual(o.p.slice(OWN.ID0, OWN.ID0 + 13), obx.p.slice(OWN.ID0, OWN.ID0 + 13));
-const old = sound(0, {}); old.p[58] = 3; old.p[39] = 20; const ob = trip(old); assert.ok(!ob.own); assert.equal(ob.p[58], 3); assert.equal(ob.p[39], 20);
+const old = sound(28, {}); old.p[58] = 3; old.p[39] = 20; const ob = trip(old); assert.equal(ob.p[OWN.ID0 + 12], 0); assert.equal(ob.p[58], 3); assert.equal(ob.p[39], 20);
 // envelopes stay in the bank when a sound is written beside them
 let bank = putCzRecords(null, new Map([[0, env(1)], [5, env(2)]]));
 assert.equal(decodeUpBank3(bank).filter(Boolean).length, 0, "an envelope is never a sound");
