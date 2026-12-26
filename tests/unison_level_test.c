@@ -2,7 +2,7 @@
 /* VOICE = UNISON about as loud as POLY, on every engine. Unison starts its extra voices at random phases (voice.c
  * unison_spread) and at a lower level (the velocity: about the same sum). In phase they stack: 8 voices at 0.36 are
  * +9 dB over one. unison_spread moved ph[0] only, and most engines keep more oscillators (ph[1], ph[2], operators, a
- * sample's read position): their voices stacked in phase (ANALOG WARM PAD +12.9 dB, PHASE PD LEAD +10.6, SAMPLE +8.4
+ * sample's read position): their voices stacked in phase (ANALOG WARM PAD +12.9 dB, PHASE CZ LEAD +10.6, SAMPLE +8.4
  * on average). Each engine now spreads all of its oscillators by the same time shift (their relative phases, the
  * timbre, as they were); SAMPLE starts a voice up to four periods later (at most 256 source samples).
  * For every preset of every engine, notes 36 and 60 (velocity 100, chorus, delay, reverb off): the rms over
@@ -73,14 +73,6 @@ static void engine(uint32_t e, int *fails)
             double r0 = play(e, p, V_POLY, note);
             for (m = 0; m < NM; m++) {
                 double d = 20 * log10((play(e, p, MODE[m], note) + 1) / (r0 + 1));
-                if (d > 8.0) {                           /* (free running oscillators: both renders are a draw of phases,
-                                                          * SUPERSAW's SAW STAB 1.6 dB on average, 8.1 once: over 16 each) */
-                    double u = 0, l = 0, x;
-                    uint32_t q;
-                    for (q = 0; q < 16u; q++)
-                        x = play(e, p, V_POLY, note), l += x * x, x = play(e, p, MODE[m], note), u += x * x;
-                    d = 10 * log10((u + 1) / (l + 1));
-                }
                 if (d > 8.0) {
                     printf("unison: %-7s %-6s %-14s note %u: %+.1f dB over POLY  FAIL\n", en->name, MN[m],
                            en->presets[p].name, note, d);

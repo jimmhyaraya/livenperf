@@ -7,9 +7,10 @@ CL=[ # cluster id, title EN, title ES, members, chain label
  ('c_show','SHOW mode','Modo SHOW',['SHOW STAGE','SHOW SETLIST','SHOW STAGE LAYER'],None),
  ('c_stage','STAGE screen (REH)','Pantalla ESCENARIO (REH)',['STAGE'],None),
   ('c_l1','Level 1 · Setlist','Nivel 1 · Setlist',['SETLIST','SONGS'],'SELECT +'),
- ('c_l2','Level 2 · Song','Nivel 2 · Canción',['SONG','NAME','PART DRUMS','PART LINK'],'SELECT +'),
- ('c_l4','Level 3 · Sounds','Nivel 3 · Sonidos',['SOUNDS','BROWSE'],'SELECT +'),
- ('c_l5','Level 3 · Grooves (drums)','Nivel 3 · Grooves (batería)',['GROOVES'],None),
+ ('c_l2','Level 2 · Song','Nivel 2 · Canción',['SONG','NAME'],'SELECT +'),
+ ('c_l3','Level 3 · Parts','Nivel 3 · Partes',['PARTS','PART DRUMS','PART FILL','PART ARP','PART LINK','PART NAME'],'SELECT +'),
+ ('c_l4','Level 4 · Sounds','Nivel 4 · Sonidos',['SOUNDS','LIBRARY','USER'],'SELECT +'),
+ ('c_l5','Level 4 · Grooves (drums)','Nivel 4 · Grooves (batería)',['GROOVES'],None),
  ('c_drum','Drums (drum track)','Batería (pista DR)',['DRUMS GRID','DRUMS KIT','DRUMS SOUND'],None),
  ('c_edit','EDIT · the sound','EDIT · el sonido',['EDIT 1','EDIT 2','EDIT FILTER','VOICE','VOICE 2'],'EDIT / SELECT +'),
  ('c_env','ENV','ENV',['ENV','ENV DEST'],'ENV / SELECT +'),
@@ -17,7 +18,8 @@ CL=[ # cluster id, title EN, title ES, members, chain label
  ('c_fx','FX','FX',['FX','FILTER','SLICER','INSERT','INSERT 2','DLY','REV/CHO'],'FX / SELECT +'),
  ('c_sel','SEL (key, scale)','SEL (tonalidad, escala)',['SEL','SEL 2'],'SEL / SELECT +'),
  ('c_arp','ARP','ARP',['ARP','ARP 2','ARP PAT','PAT BANK'],'ARP / SELECT +'),
- ('c_glo','GLO · the whole unit','GLO · todo el equipo',['GLOBAL','PLAY','VELO','MIDI','MIDI 2','MIDI 3','PEDALS','REMOTE','SETUP','SETUP 2','INFO'],'GLO / SELECT +'),
+ ('c_glo','GLO · the whole unit','GLO · todo el equipo',['GLOBAL','PLAY','MIDI','MIDI 2','MIDI 3','PEDALS','REMOTE','SETUP'],'GLO / SELECT +'),
+ ('c_menu','Menu','Menú',['MENU'],None),
 ]
 FAM={c[0]:c for c in CL}
 member={m:c[0] for c in CL for m in c[3]}
@@ -32,7 +34,7 @@ def add(a,b,lab):
 for c in CL:
     if c[4] and c[0] not in famclusters:
         for x,y in zip(c[3],c[3][1:]): add(nid(x),nid(y),c[4])
-core={'STAGE','TRACKS','SETLIST','SONGS','SONG','NAME','PART DRUMS','PART LINK','SOUNDS','BROWSE','GROOVES','DRUMS GRID','DRUMS KIT','DRUMS SOUND','SHOW STAGE','SHOW SETLIST','SHOW STAGE LAYER'}
+core={'STAGE','TRACKS','SETLIST','SONGS','SONG','NAME','PARTS','PART DRUMS','PART FILL','PART ARP','PART LINK','PART NAME','SOUNDS','LIBRARY','USER','GROOVES','DRUMS GRID','DRUMS KIT','DRUMS SOUND','SHOW STAGE','SHOW SETLIST','SHOW STAGE LAYER'}
 fam_first={'EDIT':'EDIT 1','ENV':'ENV','LFO':'LFO','FX':'FX','SEL':'SEL','ARP':'ARP','GLO':'GLOBAL'}
 for x,a,y in g['edges']:
     xb,yb=base(x),base(y)
@@ -54,6 +56,7 @@ for x,a,y in g['edges']:
 for b,f in fam_first.items(): add('hub','fam' if b!='GLO' else 'famg',b)
 add('hub',nid('GROOVES'),'SEQ'); add('hub',nid('SHOW STAGE'),'HOME hold 3 s')
 add('fam',nid('SOUNDS'),'HOME'); add('famg',nid('STAGE'),'HOME')
+add('famg',nid('MENU'),'SETUP: SAVE'); add(nid('MENU'),'famg','HOME')
 # one edge from a cluster when every page of it does the same
 inv={nid(m):c[0] for c in CL for m in c[3]}
 groups=collections.defaultdict(list)
