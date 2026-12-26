@@ -145,6 +145,13 @@ UI_SMALL static void hexs(char *b, uint32_t v)
 }
 
 #if BOARD_SMK37
+/* LIVEnPERF 2.7: the mod wheel, after everything else in the image (app.ld .lnp_tail) and its new state at the end of the
+ * RAM (.bss.lnp_tail): the audio's code and data keep the places measured on the keyboard. smk_wheels keeps its length */
+static smk_mw_at_t smk_mw_at __attribute__((section(".bss.lnp_tail")));
+__attribute__((noinline, section(".lnp_tail"))) static int32_t smk_mod_wheel(smk_mw_t *w)
+{
+    return smk_mw_val(w, &smk_mw_at, &wcal, fm1_in.wheel[1], fm1_ms);
+}
 /* the wheels (Snoop37: mux C address 4 = pitch, 5 = mod; smk_wheel.h, calibrating themselves): pitch BEND semitones,
  * mod 0..127, up = more (voice.c perf_*) */
 static void smk_wheels(void)
@@ -161,7 +168,7 @@ static void smk_wheels(void)
         pw = zp, mw = zm, gen = wcal_gen;
     }
     perf_bend = smk_pw_bend(&pw, &wcal, fm1_in.wheel[0], fm1_ms, bend_up, bend_dn);
-    perf_modw = smk_mw_val(&mw, &wcal, fm1_in.wheel[1], fm1_ms);
+    perf_modw = smk_mod_wheel(&mw);
 }
 #endif
 
