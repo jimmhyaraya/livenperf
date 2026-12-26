@@ -166,5 +166,29 @@
     2
    ]
   }
+ },
+ {
+  "id": "break",
+  "name": "BREAK",
+  "bytes": 22562,
+  "data_len": 22050,
+  "zones": 1,
+  "sha256": "a9fc2e7b3207b33974f421f60b17e7fb3e21cffc48e6d7840131f37e4fe4f7f2",
+  "crc": 524448375,
+  "boards": [
+   "fm1",
+   "smk"
+  ],
+  "slots": {
+   "fm1": [
+    1,
+    2,
+    3
+   ],
+   "smk": [
+    1,
+    2
+   ]
+  }
  }
 ]

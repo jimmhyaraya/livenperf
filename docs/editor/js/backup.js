@@ -14,10 +14,10 @@
 //   99 (2.5) the banks' drum tunings and 100 the user drum kits (kits.js), with the songs. The order matters: 100 before the banks;
 //   99 after them all (every write of the settings frees the rows no stored bank names) and before anything else of the settings
 // Not in it: 0 (the working project: the FM-1 builds it from the song it loads) and 35 (USR4's flash holds the songs).
-import { LNP, SONG5, encodeSetobj, decodeSetobj, keepUnitMaps, SONG_LAY, isSongId, songLayOf, convertSongs, checkSongLens } from "./format.js?v=aaffc7b2";
-import { readInfo, bkList, bkRead, bkWrite, bkWriteSet, setLeftOut, smpWrite, crc32, DeviceError, SMP } from "./proto.js?v=aaffc7b2";
-import { UP2, UP3, isUserBank2, userLayout, decodeUpBank, encodeUpBank, encodeUpBank3, anyUserBank, userBanksFor, uLabel, withoutNewer, withoutVint, newerLost, usersGone, userNow } from "./soundfile.js?v=aaffc7b2";
-import { KITS, TUNES, kitSlots, kitLabel, carryDrums, isUserKit, tuneRows, tuningAt } from "./kits.js?v=aaffc7b2";
+import { LNP, SONG5, encodeSetobj, decodeSetobj, keepUnitMaps, SONG_LAY, isSongId, songLayOf, convertSongs, checkSongLens } from "./format.js?v=37113c63";
+import { readInfo, bkList, bkRead, bkWrite, bkWriteSet, setLeftOut, smpWrite, crc32, DeviceError, SMP } from "./proto.js?v=37113c63";
+import { UP2, UP3, isUserBank2, userLayout, decodeUpBank, encodeUpBank, encodeUpBank3, anyUserBank, userBanksFor, uLabel, withoutNewer, withoutVint, newerLost, usersGone, userNow } from "./soundfile.js?v=37113c63";
+import { KITS, TUNES, kitSlots, kitLabel, carryDrums, isUserKit, tuneRows, tuningAt } from "./kits.js?v=37113c63";
 
 // does the file's (or move's) songs need a newer unit than songVer? (v4: 1.4.1's, v5: 2.0's; older songs go to any)
 export const songsNewer = (m, songVer) => { const F = songLayOf(m); return F.v >= 4 && (songVer || 0) < F.v; };
