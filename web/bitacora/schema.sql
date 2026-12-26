@@ -55,6 +55,77 @@ create table if not exists obs.images (
   data bytea not null check (octet_length(data) between 1 and 1500000)
 );
 create index if not exists images_item on obs.images (item, id);
+-- voice: of the observation itself (note is null) or of a comment. text is what it says, written later or by hand
+create table if not exists obs.audios (
+  id int generated always as identity primary key,
+  cid uuid not null unique,
+  item int not null references obs.items (id) on delete cascade,
+  note int references obs.notes (id) on delete cascade,
+  author int not null references obs.people (id),
+  at timestamptz not null default now(),
+  mime text not null check (mime in ('audio/mp4', 'audio/webm', 'audio/ogg')),
+  secs int not null check (secs between 0 and 600),
+  data bytea not null check (octet_length(data) between 1 and 4000000),
+  text text not null default '' check (char_length(text) <= 6000)
+);
+create index if not exists audios_item on obs.audios (item, id);
+-- notices the threads publish: a build began, a version is ready to install. Each person dismisses them on their own
+create table if not exists obs.alerts (
+  id int generated always as identity primary key,
+  cid uuid not null unique,
+  author int not null references obs.people (id),
+  at timestamptz not null default now(),
+  kind text not null default 'aviso' check (kind in ('aviso', 'compilando', 'version')),
+  product text not null default '' check (char_length(product) <= 40),
+  version text not null default '' check (char_length(version) <= 40),
+  title text not null check (char_length(title) between 1 and 160),
+  body text not null default '' check (char_length(body) <= 2000),
+  url text not null default '' check (url = '' or (url ~ '^https://' and char_length(url) <= 300)),
+  withdrawn boolean not null default false,
+  check (kind = 'aviso' or (product <> '' and version <> ''))
+);
+create table if not exists obs.alerts_seen (
+  alert int not null references obs.alerts (id) on delete cascade,
+  person int not null references obs.people (id),
+  at timestamptz not null default now(),
+  primary key (alert, person)
+);
+-- an observation, or a question that one of us asks and the threads answer
+alter table obs.items add column if not exists kind text not null default 'observacion' check (kind in ('observacion', 'consulta'));
+-- the PIN: a link can be forwarded, or read by a thread, so a decision also asks for something only the person knows.
+-- Stored as bcrypt; five wrong ones close it for 15 minutes. To let someone choose a new one:
+--   update obs.people set pin_hash = null, pin_at = null, pin_bad = 0, pin_lock = null where name = 'Name';
+create schema if not exists extensions;
+create extension if not exists pgcrypto with schema extensions;
+alter table obs.people add column if not exists pin_hash text, add column if not exists pin_at timestamptz,
+  add column if not exists pin_bad int not null default 0, add column if not exists pin_lock timestamptz;
+-- decisions a thread puts to one person. Nothing edits them: what was asked and what was answered stay as they were
+create table if not exists obs.decisions (
+  id int generated always as identity primary key,
+  cid uuid not null unique,
+  author int not null references obs.people (id),
+  person int not null references obs.people (id),
+  origin text not null check (char_length(origin) between 1 and 60),      -- the thread that asks and gets the answer
+  at timestamptz not null default now(),
+  question text not null check (char_length(question) between 1 and 200),
+  context text not null default '' check (char_length(context) <= 1200),
+  options jsonb not null check (jsonb_typeof(options) = 'array' and jsonb_array_length(options) between 2 and 4),   -- [{"t": name, "d": detail}]
+  best int not null,
+  why text not null default '' check (char_length(why) <= 300),
+  item int references obs.items (id),
+  image int references obs.images (id),                                   -- (a picture that was decided on cannot be removed)
+  withdrawn boolean not null default false,
+  choice int,                                                             -- -1: none of these, see the comment
+  comment text not null default '' check (char_length(comment) <= 2000),
+  answered_at timestamptz,
+  check (best >= 0 and best < jsonb_array_length(options)),
+  check ((choice is null) = (answered_at is null)),
+  check (choice is null or (choice >= -1 and choice < jsonb_array_length(options) and (choice >= 0 or comment <> '')))
+);
+alter table obs.decisions enable row level security;
+alter table obs.alerts enable row level security;
+alter table obs.alerts_seen enable row level security;
+alter table obs.audios enable row level security;
 alter table obs.people enable row level security;
 alter table obs.items enable row level security;
 alter table obs.notes enable row level security;
@@ -74,14 +145,31 @@ create or replace function obs.item_json(i obs.items) returns jsonb language sql
     'updated_by', (select name from obs.people where id = i.updated_by),
     'notes', coalesce((select jsonb_agg(jsonb_build_object('id', n.id, 'author', p.name, 'at', n.at, 'kind', n.kind, 'body', n.body) order by n.id)
                        from obs.notes n join obs.people p on p.id = n.author where n.item = i.id), '[]'),
-    'images', coalesce((select jsonb_agg(g.id order by g.id) from obs.images g where g.item = i.id), '[]'))
+    'images', coalesce((select jsonb_agg(g.id order by g.id) from obs.images g where g.item = i.id), '[]'),
+    'audios', coalesce((select jsonb_agg(jsonb_build_object('id', u.id, 'note', u.note, 'secs', u.secs, 'text', u.text) order by u.id)
+                        from obs.audios u where u.item = i.id), '[]'))
+$$;
+
+-- old: a later version of the same firmware replaced it (and a build notice ends when that build, or another, follows)
+create or replace function obs.alerts_json(me int) returns jsonb language sql stable set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', a.id, 'at', a.at, 'author', p.name, 'kind', a.kind, 'product', a.product, 'version', a.version,
+      'title', a.title, 'body', a.body, 'url', a.url,
+      'seen', exists (select 1 from obs.alerts_seen s where s.alert = a.id and s.person = me),
+      'old', a.kind <> 'aviso' and exists (select 1 from obs.alerts b where b.id > a.id and not b.withdrawn and b.product = a.product
+                                           and (b.kind = 'version' or (b.kind = 'compilando' and a.kind = 'compilando')))) order by a.id desc), '[]')
+  from (select * from obs.alerts where not withdrawn order by id desc limit 100) a join obs.people p on p.id = a.author
+$$;
+
+create or replace function obs.decision_json(d obs.decisions) returns jsonb language sql stable set search_path = '' as $$
+  select (to_jsonb(d) - 'cid' - 'author' - 'withdrawn') || jsonb_build_object('person', (select name from obs.people where id = d.person))
 $$;
 
 -- everything the page shows, without the images themselves
 create or replace function public.obs_list(k text) returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare me obs.people := obs.who(k);
 begin
-  return jsonb_build_object('me', me.name, 'role', me.role,
+  return jsonb_build_object('me', me.name, 'role', me.role, 'alerts', obs.alerts_json(me.id), 'pin', me.pin_hash is not null,
+    'decisions', coalesce((select jsonb_agg(obs.decision_json(d) order by d.id desc) from obs.decisions d where not d.withdrawn), '[]'),
     'items', coalesce((select jsonb_agg(obs.item_json(i) order by i.id desc) from obs.items i where not i.deleted), '[]'));
 end $$;
 
@@ -90,8 +178,8 @@ declare me obs.people := obs.who(k); i obs.items;
 begin
   select * into i from obs.items t where t.cid = obs_add.cid;   -- (looked up first: a repeated send leaves no hole in the numbers)
   if found then return obs.item_json(i); end if;
-  insert into obs.items (cid, author, updated_by, product, version, synth, sound, body)
-  values (obs_add.cid, me.id, me.id, trim(coalesce(d->>'product', '')), trim(coalesce(d->>'version', '')), trim(coalesce(d->>'synth', '')),
+  insert into obs.items (cid, author, updated_by, kind, product, version, synth, sound, body)
+  values (obs_add.cid, me.id, me.id, coalesce(d->>'kind', 'observacion'), trim(coalesce(d->>'product', '')), trim(coalesce(d->>'version', '')), trim(coalesce(d->>'synth', '')),
           trim(coalesce(d->>'sound', '')), trim(coalesce(d->>'body', '')))
   on conflict on constraint items_cid_key do nothing;
   select * into i from obs.items t where t.cid = obs_add.cid;
@@ -107,14 +195,14 @@ begin
   if not found then raise exception 'no existe' using errcode = 'P0002'; end if;
   if a.rev <> obs_edit.rev then return jsonb_build_object('conflict', true, 'item', obs.item_json(a)); end if;
   update obs.items t set
-    product = trim(coalesce(d->>'product', t.product)), version = trim(coalesce(d->>'version', t.version)),
+    kind = coalesce(d->>'kind', t.kind), product = trim(coalesce(d->>'product', t.product)), version = trim(coalesce(d->>'version', t.version)),
     synth = trim(coalesce(d->>'synth', t.synth)), sound = trim(coalesce(d->>'sound', t.sound)), body = trim(coalesce(d->>'body', t.body)),
     status = coalesce(d->>'status', t.status), answer = trim(coalesce(d->>'answer', t.answer)),
     fixed_in = trim(coalesce(d->>'fixed_in', t.fixed_in)), deleted = coalesce((d->>'deleted')::boolean, t.deleted),
     rev = t.rev + 1, updated_at = now(), updated_by = me.id
   where t.id = a.id returning * into b;
   o := to_jsonb(a); n := to_jsonb(b);
-  foreach f in array array['product', 'version', 'synth', 'sound', 'body', 'status', 'answer', 'fixed_in', 'deleted'] loop
+  foreach f in array array['kind', 'product', 'version', 'synth', 'sound', 'body', 'status', 'answer', 'fixed_in', 'deleted'] loop
     if o->>f is distinct from n->>f then
       insert into obs.notes (item, author, kind, body) values (b.id, me.id, 'cambio', f || ': ' || coalesce(o->>f, ''));   -- (what it said before)
     end if;
@@ -168,11 +256,148 @@ begin
   return obs.item_json(i);
 end $$;
 
+-- as_note: the voice is a comment of its own, with body beside it; otherwise it belongs to the observation
+create or replace function public.obs_audio_add(k text, id int, cid uuid, mime text, secs int, b64 text, as_note boolean, body text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me obs.people := obs.who(k); i obs.items; n int;
+begin
+  perform 1 from obs.items t where t.id = obs_audio_add.id and not t.deleted for update;
+  if not found then raise exception 'no existe' using errcode = 'P0002'; end if;
+  if not exists (select 1 from obs.audios u where u.cid = obs_audio_add.cid) then
+    if (select coalesce(sum(octet_length(u.data)), 0) from obs.audios u) > 200000000 then raise exception 'sin espacio' using errcode = '53100'; end if;
+    if as_note then
+      insert into obs.notes (item, author, body) values (obs_audio_add.id, me.id, coalesce(nullif(trim(left(obs_audio_add.body, 4000)), ''), 'Nota de voz')) returning notes.id into n;
+    end if;
+    insert into obs.audios (cid, item, note, author, mime, secs, data)
+      values (obs_audio_add.cid, obs_audio_add.id, n, me.id, obs_audio_add.mime, obs_audio_add.secs, decode(b64, 'base64'));
+    update obs.items t set rev = t.rev + 1, updated_at = now(), updated_by = me.id where t.id = obs_audio_add.id;
+  end if;
+  select * into i from obs.items t where t.id = obs_audio_add.id;
+  return obs.item_json(i);
+end $$;
+
+create or replace function public.obs_audio(k text, id int) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare r jsonb;
+begin
+  perform obs.who(k);
+  select jsonb_build_object('mime', u.mime, 'b64', translate(encode(u.data, 'base64'), E'\n', '')) into r
+    from obs.audios u join obs.items i on i.id = u.item where u.id = obs_audio.id and not i.deleted;
+  return r;
+end $$;
+
+-- what the voice says. An empty text only fills in; was: the text the caller read, so that two corrections do not cross
+create or replace function public.obs_audio_text(k text, id int, was text, body text) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare me obs.people := obs.who(k); n int; i obs.items;
+begin
+  update obs.audios u set text = trim(obs_audio_text.body) where u.id = obs_audio_text.id and u.text = obs_audio_text.was returning u.item into n;
+  if n is null then
+    select t.* into i from obs.items t join obs.audios u on u.item = t.id where u.id = obs_audio_text.id;
+    if not found then raise exception 'no existe' using errcode = 'P0002'; end if;
+    return jsonb_build_object('conflict', true, 'item', obs.item_json(i));
+  end if;
+  update obs.items t set rev = t.rev + 1, updated_at = now(), updated_by = me.id where t.id = n returning * into i;
+  return jsonb_build_object('item', obs.item_json(i));
+end $$;
+
+-- only the threads (role claude) publish and withdraw notices
+create or replace function public.obs_alert_add(k text, cid uuid, d jsonb) returns int language plpgsql security definer set search_path = '' as $$
+declare me obs.people := obs.who(k); n int;
+begin
+  if me.role <> 'claude' then raise exception 'sin permiso' using errcode = '42501'; end if;
+  insert into obs.alerts (cid, author, kind, product, version, title, body, url)
+  values (obs_alert_add.cid, me.id, coalesce(d->>'kind', 'aviso'), trim(coalesce(d->>'product', '')), trim(coalesce(d->>'version', '')),
+          trim(coalesce(d->>'title', '')), trim(coalesce(d->>'body', '')), trim(coalesce(d->>'url', '')))
+  on conflict on constraint alerts_cid_key do nothing;
+  select a.id into n from obs.alerts a where a.cid = obs_alert_add.cid;
+  return n;
+end $$;
+
+create or replace function public.obs_alert_withdraw(k text, id int) returns boolean language plpgsql security definer set search_path = '' as $$
+declare me obs.people := obs.who(k);
+begin
+  if me.role <> 'claude' then raise exception 'sin permiso' using errcode = '42501'; end if;
+  update obs.alerts a set withdrawn = true where a.id = obs_alert_withdraw.id;
+  return found;
+end $$;
+
+create or replace function public.obs_alert_seen(k text, id int) returns boolean language plpgsql security definer set search_path = '' as $$
+declare me obs.people := obs.who(k);
+begin
+  insert into obs.alerts_seen (alert, person) select a.id, me.id from obs.alerts a where a.id = obs_alert_seen.id on conflict do nothing;
+  return true;
+end $$;
+
+-- only the threads ask, and take back what nobody answered yet
+create or replace function public.obs_decision_add(k text, cid uuid, d jsonb) returns int language plpgsql security definer set search_path = '' as $$
+declare me obs.people := obs.who(k); p int; n int;
+begin
+  if me.role <> 'claude' then raise exception 'sin permiso' using errcode = '42501'; end if;
+  select id into p from obs.people where name = d->>'person' and active and role = 'user';
+  if not found then raise exception 'no existe' using errcode = 'P0002'; end if;
+  insert into obs.decisions (cid, author, person, origin, question, context, options, best, why, item, image)
+  values (obs_decision_add.cid, me.id, p, trim(d->>'origin'), trim(d->>'question'), trim(coalesce(d->>'context', '')), d->'options', (d->>'best')::int,
+          trim(coalesce(d->>'why', '')), (d->>'item')::int, (d->>'image')::int)
+  on conflict on constraint decisions_cid_key do nothing;
+  select x.id into n from obs.decisions x where x.cid = obs_decision_add.cid;
+  return n;
+end $$;
+
+create or replace function public.obs_decision_withdraw(k text, id int) returns boolean language plpgsql security definer set search_path = '' as $$
+declare me obs.people := obs.who(k);
+begin
+  if me.role <> 'claude' then raise exception 'sin permiso' using errcode = '42501'; end if;
+  update obs.decisions x set withdrawn = true where x.id = obs_decision_withdraw.id and x.choice is null;
+  return found;
+end $$;
+
+-- the first time only. Everyone gets a notice, so a PIN chosen by someone else is seen
+create or replace function public.obs_pin_set(k text, pin text) returns boolean language plpgsql security definer set search_path = '' as $$
+declare me obs.people := obs.who(k);
+begin
+  if me.role <> 'user' then raise exception 'sin permiso' using errcode = '42501'; end if;
+  if obs_pin_set.pin !~ '^[0-9]{6}$' or obs_pin_set.pin ~ '^(.)\1*$' or obs_pin_set.pin in ('123456', '654321') then raise exception 'pin' using errcode = '22023'; end if;
+  update obs.people p set pin_hash = extensions.crypt(obs_pin_set.pin, extensions.gen_salt('bf', 8)), pin_at = now(), pin_bad = 0, pin_lock = null
+    where p.id = me.id and p.pin_hash is null;
+  if not found then return false; end if;
+  insert into obs.alerts (cid, author, title, body) values (gen_random_uuid(), me.id, me.name || ' creó su PIN para responder decisiones',
+    'Si no fue ' || me.name || ', avisen a Jim: hay que anularlo antes de responder nada.');
+  return true;
+end $$;
+
+-- answers {"pin": "none" | "locked" | "wrong"} (returned, not raised: the count of wrong ones must stay), or the decision as it
+-- is now; if it was already answered, nothing changes
+create or replace function public.obs_decision_answer(k text, id int, choice int, comment text, pin text) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare me obs.people := obs.who(k); x obs.decisions; p obs.people;
+begin
+  select * into x from obs.decisions t where t.id = obs_decision_answer.id and not t.withdrawn for update;
+  if not found then raise exception 'no existe' using errcode = 'P0002'; end if;
+  if x.person <> me.id then raise exception 'es de otra persona' using errcode = '42501'; end if;
+  if x.choice is not null then return jsonb_build_object('already', true, 'decision', obs.decision_json(x)); end if;
+  select * into p from obs.people t where t.id = me.id for update;
+  if p.pin_hash is null then return jsonb_build_object('pin', 'none'); end if;
+  if p.pin_lock > now() then return jsonb_build_object('pin', 'locked'); end if;
+  if extensions.crypt(coalesce(obs_decision_answer.pin, ''), p.pin_hash) <> p.pin_hash then
+    update obs.people t set pin_bad = case when t.pin_bad >= 4 then 0 else t.pin_bad + 1 end,
+      pin_lock = case when t.pin_bad >= 4 then now() + interval '15 minutes' end where t.id = me.id;
+    return jsonb_build_object('pin', case when p.pin_bad >= 4 then 'locked' else 'wrong' end);
+  end if;
+  update obs.people t set pin_bad = 0, pin_lock = null where t.id = me.id;
+  update obs.decisions t set choice = obs_decision_answer.choice, comment = trim(coalesce(obs_decision_answer.comment, '')), answered_at = now()
+    where t.id = x.id returning * into x;
+  return jsonb_build_object('decision', obs.decision_json(x));
+end $$;
+
 revoke all on all functions in schema obs from public, anon, authenticated;
 revoke all on function public.obs_list(text), public.obs_add(text, uuid, jsonb), public.obs_edit(text, int, int, jsonb),
   public.obs_note(text, int, uuid, text), public.obs_image_add(text, int, uuid, text, text), public.obs_image(text, int),
-  public.obs_image_del(text, int) from public, authenticated;
+  public.obs_image_del(text, int), public.obs_audio_add(text, int, uuid, text, int, text, boolean, text), public.obs_audio(text, int),
+  public.obs_audio_text(text, int, text, text), public.obs_alert_add(text, uuid, jsonb), public.obs_alert_withdraw(text, int),
+  public.obs_alert_seen(text, int), public.obs_decision_add(text, uuid, jsonb), public.obs_decision_withdraw(text, int),
+  public.obs_pin_set(text, text), public.obs_decision_answer(text, int, int, text, text) from public, authenticated;
 grant execute on function public.obs_list(text), public.obs_add(text, uuid, jsonb), public.obs_edit(text, int, int, jsonb),
   public.obs_note(text, int, uuid, text), public.obs_image_add(text, int, uuid, text, text), public.obs_image(text, int),
-  public.obs_image_del(text, int) to anon;
+  public.obs_image_del(text, int), public.obs_audio_add(text, int, uuid, text, int, text, boolean, text), public.obs_audio(text, int),
+  public.obs_audio_text(text, int, text, text), public.obs_alert_add(text, uuid, jsonb), public.obs_alert_withdraw(text, int),
+  public.obs_alert_seen(text, int), public.obs_decision_add(text, uuid, jsonb), public.obs_decision_withdraw(text, int),
+  public.obs_pin_set(text, text), public.obs_decision_answer(text, int, int, text, text) to anon;
 notify pgrst, 'reload schema';

@@ -49,8 +49,9 @@ body.writing main { padding-top: 70px; }
     <button class="lang" id="lang"></button>
   </div>
   <h1 data-t="title"></h1>
+  <p class="msg warn" id="compat"><b data-t="compatT"></b> <span data-t="compat"></span></p>
   <p class="msg" id="betaBox" hidden data-t="betaT"></p>
-  <p class="msg warn" id="note26" data-t="rename26"></p>
+  <p class="msg" id="note26" data-t="rename26"></p>
   <p data-t="lead"></p>
   <div id="browser" class="msg err" hidden></div>
 
@@ -70,7 +71,7 @@ body.writing main { padding-top: 70px; }
     <p class="small" data-t="modelHelp"></p>
     <div class="models" id="models"></div>
     <label class="check" id="otherBox" hidden><input type="checkbox" id="other"><span id="otherT"></span></label>
-    <div id="warnBox" class="msg warn" hidden><span id="warnT" style="white-space:pre-line"></span> <a id="warnLink" target="_blank" rel="noopener"></a>
+    <div id="warnBox" class="msg warn" hidden><div id="famBox" hidden style="margin-bottom:8px"><span id="famT"></span> <a id="famLink" target="_blank" rel="noopener"></a></div><span id="warnT" style="white-space:pre-line"></span> <a id="warnLink" target="_blank" rel="noopener"></a>
       <label class="check"><input type="checkbox" id="ack"><span id="ackT"></span></label></div>
     <div id="modelMsg" class="msg" hidden></div>
   </section>
@@ -94,6 +95,6 @@ body.writing main { padding-top: 70px; }
   <p class="small" data-t="beta"></p>
   <p class="small" data-t="credits"></p>
 </main>
-<script type="module" src="js/installer.js?v=dfaea838-aviso26"></script>
+<script type="module" src="js/installer.js?v=59978fe8"></script>
 </body>
 </html>

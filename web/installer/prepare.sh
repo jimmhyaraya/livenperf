@@ -2,13 +2,13 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # A release's /install/ and /emu/ in one go, from Core's final folders; writes docs/, publishes nothing (that is the PR's merge, Jim's).
 #   sh web/installer/prepare.sh 2.4 <packages dir> <emulator dir> "release/v2.4 <sha>, CI run <id>" [note key | -]
-# Checks the packages against their SHA256SUMS.txt, points packages.json at them, runs the installer's suite (~5 min),
+# Checks the packages against their SHA256SUMS (.txt), points packages.json at them, runs the installer's suite (~5 min),
 # builds docs/install, copies the emulator and the controller's test page (docs/sdk), then checks what docs/ serves against the sources.
 set -e
 [ $# -ge 4 ] || { sed -n 3,6p "$0"; exit 2; }
 VER=$1; PKG=$(cd "$2" && pwd); EMU=$(cd "$3" && pwd); SOURCE=$4; NOTE=${5:-}
 cd "$(dirname "$0")/../.."
-(cd "$PKG" && grep -v -- "-test" SHA256SUMS.txt | grep "fwsc$" | sha256sum -c -)
+(cd "$PKG" && grep -v -- "-test" "$(ls SHA256SUMS.txt SHA256SUMS 2>/dev/null | head -1)" | grep "fwsc$" | sha256sum -c -)
 SHA=$(echo "$SOURCE" | sed -n 's/^[^ ]* \([0-9a-f]*\).*/\1/p')
 case "$(basename "$EMU")" in *"$SHA"*) ;; *) echo "prepare: the emulator folder is not of $SHA"; exit 1 ;; esac
 if [ -f "$PKG/LEEME.txt" ] && ! grep -q "$SHA" "$PKG/LEEME.txt"; then echo "prepare: the packages' LEEME.txt does not name $SHA"; exit 1; fi

@@ -16,7 +16,7 @@
 // Not in it: 0 (the working project: the FM-1 builds it from the song it loads) and 35 (USR4's flash holds the songs).
 import { LNP, SONG5, encodeSetobj, decodeSetobj, keepUnitMaps, SONG_LAY, isSongId, songLayOf, convertSongs, checkSongLens } from "./format.js";
 import { readInfo, bkList, bkRead, bkWrite, bkWriteSet, setLeftOut, smpWrite, crc32, DeviceError, SMP } from "./proto.js";
-import { UP2, UP3, isUserBank2, userLayout, decodeUpBank, encodeUpBank, encodeUpBank3, anyUserBank, userBanksFor, uLabel, withoutNewer, newerLost } from "./soundfile.js";
+import { UP2, UP3, isUserBank2, userLayout, decodeUpBank, encodeUpBank, encodeUpBank3, anyUserBank, userBanksFor, uLabel, withoutNewer, withoutVint, newerLost } from "./soundfile.js";
 import { KITS, TUNES, kitSlots, kitLabel, carryDrums, isUserKit, tuneRows, tuningAt } from "./kits.js";
 
 // does the file's (or move's) songs need a newer unit than songVer? (v4: 1.4.1's, v5: 2.0's; older songs go to any)
@@ -190,7 +190,7 @@ export async function restore(rq, m, keys, progress = () => {}, opt = {}) {
     if (!want.has(11)) want.set(11, new Uint8Array(0));
   }
   if (want.has(51) && !want.get(51).length) want.delete(51);   // (no bank in the backup: the unit's stays)
-  const out = { written: [], skipped: [...newer], failed: [], usersNewer: [], ...drums };
+  const out = { written: [], skipped: [...newer], failed: [], usersNewer: [], vintLeft: [], ...drums };
   if (keys.includes("gSounds")) await usersFor(rq, want, out);
   const ids = ORDER.filter((k) => keys.includes(k)).flatMap((k) => GROUPS.find((g) => g.key === k).ids).filter((id) => want.has(id));
   const total = ids.reduce((s, id) => s + Math.max(0, want.get(id).length - (isSample(id) ? SMP.DATA_OFF : 0)), 0) || 1;
@@ -219,6 +219,7 @@ export async function restore(rq, m, keys, progress = () => {}, opt = {}) {
 
 // a USER bank as it is; refused with presets of a newer firmware in it: without them, and which ones (out.usersNewer)
 async function userWrite(rq, id, d, progress, out) {
+  const v = withoutVint(d, id - UP3.OBJ0); if (v.left.length && !(await readInfo(rq)).vint) { d = v.b; out.vintLeft.push(...v.left); }   // (only a file with VINTAGE asks the unit)
   const left = async (x) => { await bkWrite(rq, id, x.b); out.usersNewer.push(...x.left); };
   if (newerLost(d, 0) && newerLost(d, (await readInfo(rq)).nengines)) return left(withoutNewer(d, id - UP3.OBJ0));
   try { await bkWrite(rq, id, d, progress); } catch (e) {

@@ -11,7 +11,8 @@
 //            (by count: the last 8 the engine's, as the unit maps a user preset), pat?: PAT bytes (a song's sound),
 //            seq?: {note: [16], flags: [16]} (a user preset's), needs?: ["USR1", "FM6 bank", "SYN kits"...],
 //            attach?: [{type: "sample" | "fm6", from: "USR1" | "B3", id, value, data (base64)}] (what it uses, with it),
-//            x?: [24 values] (2.6: the engine's own values past its eight, ids 72..95; none: a sound of before 2.6) }
+//            x?: [24 values] (2.6: the engine's own values past its eight, ids 72..95; none: a sound of before 2.6),
+//            vint?: 1..10 (VINTAGE, id 96, any engine's; none: 0) }
 // A value the target firmware lacks takes its default; one it has more of is left out (said in the warnings).
 import { LNP, P_AT, P_AT_DEF } from "./format.js";
 
@@ -22,7 +23,12 @@ export const UP = { MAGIC: 0x31425055, RSIZE: 192, NSLOT: 16, BANK: 8 + 16 * 192
 // has p[72..95]; one of 72 values is of before 2.6, and a unit of 2.6 turns it into its engine's as it is now (TRACK_PUT with a byte
 // 1, or by itself when it is a USER one). A USER record has no room for them: they take the places of values a sound never brings,
 // told by the kind's top bit (a place named twice is the last one's: the other is a value that engine has not). XAT: for each engine that has them, those places in order (the last twelve are the engine's own list)
-export const OWN = { ID0: 72, N: 24, BIT: 0x80 };
+export const OWN = { ID0: 72, N: 24, VINT: 96, BIT: 0x80 };
+// VINTAGE (id 96, 0..10, after the engine's own values; up_vint in upreset.c): a USER record keeps it in PRIO's byte, PRIO - 4 x VINTAGE.
+// A unit has it when its TRACK_DUMP brings that value (proto.js readInfo: info.vint), whatever its version
+const PRIO = 42;
+export const vintOf = (b) => (b < 0 ? Math.ceil(-b / 4) : 0);
+export const vintByte = (prio, v) => prio - 4 * v;
 const XAT0 = [25, 26, 27, 29, 30, 31, 32, 49, 50, 51, 52, 40], X12 = (a, z) => [...XAT0, ...a, ...new Array(12 - a.length).fill(z)];
 const XAT = { 2: X12([30, 31, 32, 49, 0, 39, 58, 15, 7], 7), 9: X12([30, 31, 32, 49, 50, 51, 52, 40, 58], 58), 12: XAT0, 13: XAT0, 14: XAT0,
   25: X12([58, 39], 0), 27: XAT0, 28: XAT0 };
@@ -154,11 +160,13 @@ export function decodeUpBank3(b) {
     if (b[o] !== UP.USED) continue;
     const p = Array.from({ length: UP.PMAX }, (_, i) => (i === P_AT ? (v.getInt8(o + 17) * 256 + b[o + 18 + i]) : v.getInt8(o + 18 + i)));
     out[k] = { engine: b[o + 2], np: UP3.NP, name: asc(b, o + 4, 12), kind: b[o + 16], p };
+    const vt = vintOf(p[PRIO]), last = (x) => { if (vt) { p[PRIO] += 4 * vt; out[k].p = [...p, ...x, vt]; } };
     if (known3(b, o) && b[o + 16] & OWN.BIT) {
       const at = XAT[b[o + 2]], x = Array.from({ length: OWN.N }, (_, i) => (at.lastIndexOf(at[i]) === i && i < at.length ? v.getInt8(o + 18 + at[i]) : 0));
       for (const i of at) p[i] = XDEF[i] || 0;
-      Object.assign(out[k], { own: true, raw: b.slice(o, o + UP3.RSIZE), kind: b[o + 16] & 127, p: [...p, ...x] });
+      Object.assign(out[k], { own: true, raw: b.slice(o, o + UP3.RSIZE), kind: b[o + 16] & 127, p: [...p, ...x] }); last(x);
     } else if (!known3(b, o)) Object.assign(out[k], { newer: true, raw: b.slice(o, o + UP3.RSIZE), name: upName(out[k].name || "?"), kind: (b[o + 16] & 15) <= 8 ? b[o + 16] & 15 : 0 });
+    else if (!XAT[b[o + 2]]) last(new Array(OWN.N).fill(0));   // (an engine with no own values: its record has no mark)
   }
   return out;
 }
@@ -178,10 +186,10 @@ export function encodeUpBank3(recs, raw) {
     b[o] = UP.USED; b[o + 1] = UP3.VER; b[o + 2] = fisa ? ORGAN : r.engine; b[o + 3] = UP3.NP;
     const name = upName(r.name);
     for (let i = 0; i < name.length; i++) b[o + 4 + i] = name.charCodeAt(i);
-    b[o + 16] = r.kind >= 0 && r.kind <= 8 ? r.kind : 0;
+    const vt = p[OWN.VINT] | 0; b[o + 16] = r.kind >= 0 && r.kind <= 8 ? r.kind : 0;
     for (let i = 0; i < UP3.NP; i++) {
       if (i === P_AT) { const a = Math.max(-32768, Math.min(32767, p[i] | 0)); v.setInt8(o + 17, a >> 8); b[o + 18 + i] = a & 255; }
-      else v.setInt8(o + 18 + i, Math.max(-128, Math.min(127, (p[i] | 0) + (fisa && i === REG ? 16 : 0))));
+      else v.setInt8(o + 18 + i, Math.max(-128, Math.min(127, (i === PRIO ? vintByte(p[i] | 0, vt) : p[i] | 0) + (fisa && i === REG ? 16 : 0))));
     }
     if (at) { b[o + 16] |= OWN.BIT; at.forEach((id, i) => v.setInt8(o + 18 + id, Math.max(-128, Math.min(127, p[OWN.ID0 + i] | 0)))); }
   });
@@ -191,6 +199,13 @@ export function encodeUpBank3(recs, raw) {
 export function withoutNewer(b, bank) {
   const left = [], recs = anyUserBank(b).recs, out = Uint8Array.from(b);
   recs.forEach((r, k) => { if (r && (r.newer || r.own)) { left.push(`${uLabel(bank * UP3.NSLOT + k)} ${r.name}`); out.fill(0, 4 + k * UP3.RSIZE, 4 + (k + 1) * UP3.RSIZE); } });
+  return { b: out, left };
+}
+// a bank for a unit without VINTAGE: it would play PRIO as LAST. PRIO as it was, and which presets had it -> {b, left}
+export function withoutVint(b, bank) {
+  if (!b || b.length !== UP3.BANK) return { b, left: [] };
+  const left = [], out = Uint8Array.from(b);
+  decodeUpBank3(b).forEach((r, k) => { if (r && !r.newer && r.p[OWN.VINT]) { left.push(`${uLabel(bank * UP3.NSLOT + k)} ${r.name}`); out[4 + k * UP3.RSIZE + 18 + PRIO] = r.p[PRIO] & 255; } });
   return { b: out, left };
 }
 // (QA Web QW-251-1) ... but one whose engine it does not have it takes, and makes it PHYS with the factory's values, with no word
@@ -276,7 +291,7 @@ export function soundFile(sounds, info) {
   const eng = (d) => (d.kind === 2 ? "DRUM" : engineLabel(info, d.engine) || "E" + d.engine);
   return { format: SOUND_FORMAT, version: SOUND_VERSION,
     from: { firmware: info.version || "", board: info.board || 0, pcount: info.pcount, pe0: info.pe0 },
-    sounds: sounds.map((d) => ({ name: d.name || "", kind: d.kind, ...(USER_KINDS.includes(d.cat) ? { cat: d.cat } : {}), engine: eng(d), np: d.np, p: d.p.slice(0, d.np), ...(hasOwn(d.p) ? { x: d.p.slice(OWN.ID0, OWN.ID0 + OWN.N) } : {}),
+    sounds: sounds.map((d) => ({ name: d.name || "", kind: d.kind, ...(USER_KINDS.includes(d.cat) ? { cat: d.cat } : {}), engine: eng(d), np: d.np, p: d.p.slice(0, d.np), ...(hasOwn(d.p) ? { x: d.p.slice(OWN.ID0, OWN.ID0 + OWN.N) } : {}), ...(d.kind === 1 && d.p[OWN.VINT] > 0 ? { vint: d.p[OWN.VINT] } : {}),
       ...(d.pat && d.pat.length ? { pat: d.pat.slice() } : {}), ...(d.seq ? { seq: d.seq } : {}),
       ...(d.needs && d.needs.length ? { needs: d.needs } : {}), ...(d.attach && d.attach.length ? { attach: d.attach } : {}),
       ...(d.credit ? { credit: String(d.credit).slice(0, 200) } : {}), ...(d.license ? { license: String(d.license).slice(0, 32) } : {}) })) };
@@ -302,6 +317,10 @@ export function readSoundFile(f, info) {
     if (own && is26u(info)) p1.push(...x.x);
     if (own && !is26u(info)) Object.entries(before26(oe, p1.slice(np2 - 8))).forEach(([k, v]) => { p1[np2 - 8 + +k] = v; });
     if (np > np2) warnings.push(["soundNewerParams", { name: x.name || "?" }]);
+    const byte = kind === 1 && p1[PRIO] < 0 ? vintOf(p1[PRIO]) : 0; if (byte) p1[PRIO] += 4 * byte;   // (a file by an editor of before 0.43: the record's byte as it was, PRIO and VINTAGE in one)
+    const vint = kind === 1 ? Math.max(0, Math.min(10, Number.isInteger(x.vint) ? x.vint : byte)) : 0;
+    if (vint && !info.vint) warnings.push(["soundNoVint", { name: x.name || "?", v: vint }]);
+    else if (info.vint && hasOwn(p1)) p1[OWN.VINT] = vint;
     const pat = Array.isArray(x.pat) ? x.pat.filter((b) => Number.isInteger(b) && b >= 0 && b < 256 && (b < 128 || b & 63)).slice(0, LNP.ARP_PATN) : [];
     const seq = x.seq && Array.isArray(x.seq.note) && Array.isArray(x.seq.flags) ? { note: x.seq.note.slice(0, 16).map((b) => b & 127), flags: x.seq.flags.slice(0, 16).map((b) => b & 255) } : null;
     const needs = Array.isArray(x.needs) ? x.needs.map(String).slice(0, 8) : [];

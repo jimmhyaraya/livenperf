@@ -5,11 +5,11 @@
 // factory unit: an SMK-37 Elite with an older firmware reports itself as a Pro). A model whose package is not
 // enabled in the manifest is never installed here ("with assistance only").
 
-import { Updater, OUR_LOADER, FM1_PORT } from "./fm1ota.js?v=dfaea838";
-import { checkPackage, modelOf } from "./pkg.js?v=dfaea838";
-import * as EX from "./examples.js?v=dfaea838";
-import { Link, CMD, req, parse, bkList, bkRead, bkWrite } from "./proto.js?v=dfaea838";
-import { FM6 } from "./fm6.js?v=dfaea838";
+import { Updater, OUR_LOADER, FM1_PORT } from "./fm1ota.js?v=59978fe8";
+import { checkPackage, modelOf } from "./pkg.js?v=59978fe8";
+import * as EX from "./examples.js?v=59978fe8";
+import { Link, CMD, req, parse, bkList, bkRead, bkWrite } from "./proto.js?v=59978fe8";
+import { FM6 } from "./fm6.js?v=59978fe8";
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -24,7 +24,7 @@ const OURS = /^(FM-1|SMK-37 Pro|SMK-37 Elite)_(9\d\d|567\d{3}|568\d{3})$/i;   //
 
 const T = {
   en: {
-    other: "Español", title: "Install LIVEnPERF", rename26: "Important for version 2.6. Until 2.7, do not change the name or the TYPE (USER > NAME) of USER sounds made with a J engine (J-MINI, J-PRO, J-106, J-CZ1, J-C80, J-DX7, J-8 or J-OBX): the sound is changed permanently, even though the screen says NAME SAVED. It is recommended to make a full backup with the web editor. A sound already renamed can be recovered from a backup made before.", lead: "Install or update LIVEnPERF on an M-VAVE FM-1, SMK-37 Pro or SMK-37 Elite, from this page. The package is checked byte by byte before anything is sent.",
+    other: "Español", title: "Install LIVEnPERF", rename26: "Version 2.6.1 fixes a fault of 2.6: changing the name or the TYPE of a USER sound made with a J engine changed the sound permanently. A sound already renamed is not repaired; it can be recovered from a backup made before.", lead: "Install or update LIVEnPERF on an M-VAVE FM-1, SMK-37 Pro or SMK-37 Elite, from this page. The package is checked byte by byte before anything is sent.",
     beforeT: "Before you start",
     b1: "Use Chrome or Edge on a computer, or Chrome on Android.",
     b2: "Connect the unit with a USB data cable straight to the computer: no hub, no adapter chain.",
@@ -36,6 +36,8 @@ const T = {
     go: (v, m) => `Install LIVEnPERF ${v} on the ${m}`, goResume: (m) => `Finish the interrupted update (${m})`, installed: "Installed",
     assisted: "Not available here yet: on this model, an install cut off halfway cannot be recovered from the browser. Install it only with assistance (see the manual).",
     soon: "only with assistance",
+    compatT: "Beta firmware: compatibility may break.",
+    compat: "LIVEnPERF and Yei Edition are in beta testing. We are making major changes to the sound engines, and some updates may not keep the sounds, songs or settings you saved with earlier versions. We need this freedom now so that old limits don't hold back future versions. Before you update, back up anything you want to keep, and note that older backups may not load in newer versions. We will clearly announce the first release that guarantees backward compatibility.",
     betaT: "Beta testers wanted: LIVEnPERF is new firmware. Install it, play it, and tell us what you find.",
     xiaoWarn: (m) => `Keep the ${m} connected directly to the computer (no USB hub) until the install finishes. If an install on an SMK-37 is cut off halfway, recovering the keyboard needs the XIAO rescue cable (a Seeed XIAO RP2040, a few dollars): it is recommended to have one.`,
     resumeWarn: (m) => `Keep the ${m} connected directly to the computer (no USB hub) until the install finishes. If it is cut off anyway, switch the keyboard off and on: it comes back in update mode, then press Connect and Install to finish. Last resort, if it does not come back: the XIAO rescue cable.`,
@@ -43,16 +45,20 @@ const T = {
     fm1NormalNote: "FM-1: this is the normal 1.0 build, not a -test one (the -test does not fit on the FM-1 yet). It has no battery log.",
     v14Note: "1.4 stores songs and USER sounds in a new format: they are converted the first time the unit starts. Going back to 1.3 or earlier afterwards leaves the songs and USER sounds empty. Before updating, save a full backup with the editor (Backup tab): it opens on any version.",
     usr3Note: "FM-1 from 0.8: user sample slot USR3 is now 76 KB (its last 4 KB keep the pattern bank). A USR3 sample longer than about 7 seconds stops playing after the update: back it up with the editor first and send it again shorter.",
-    v26Note: "2.6 renews the sound engines: seven are replaced by new ones (LADDER by J-MINI, DCO by J-106, FM6 by J-DX7, WHEEL by J-B3 and J-FISA...) and two are added, J-8 and J-OBX. Your banks and USER presets stay, and are converted as they play: many of them will sound different, so listen to yours before a show. Going back to 2.5.1 or earlier: USER presets saved in 2.6 with J-MINI, J-PRO, J-106, J-C80, J-DX7, J-CZ1, J-8 or J-OBX show as empty, and return when you install 2.6 again. Those of J-B3 and J-FISA stay, as WHEEL. Do not save on 2.5.1 after using 2.6: a USER preset saved over a hidden one replaces it, a bank with factory presets of J-8, J-OBX or J-FISA loses them if you save it there, and sending any bank from the editor can erase them from your other banks too. Save a full backup with the editor first. Going back to 2.4 or earlier also erases the user drum kits. Coming from 2.3 or earlier: TUNE and DECAY now belong to each bank, and tunings made per kit are not carried over.",
+    v27Note: "2.7 edits each J engine on its own panel. CHIP and OPS4 are retired: a preset made with either one plays a near preset of another engine, and the web editor converts your USER ones (Presets tab). In SHOW, PRESETS sets the preset's volume and ALGORITHM the drums' (on the SMK-37, K3 and K4). Going back to 2.6: J-PRO USER presets saved in 2.7 show as empty and return when you install 2.7 again, unless something is saved over them.",
+    v26Note: "2.6 renews the sound engines: seven are replaced by new ones (LADDER by J-MINI, DCO by J-106, FM6 by J-DX7, WHEEL by J-B3 and J-FISA...) and two are added, J-8 and J-OBX. Your USER presets are converted as they play: many of them will sound different, so listen to yours before a show. Going back to 2.5.1 or earlier: USER presets saved in 2.6 with J-MINI, J-PRO, J-106, J-C80, J-DX7, J-CZ1, J-8 or J-OBX show as empty, and return when you install 2.6 again. Those of J-B3 and J-FISA stay, as WHEEL. Do not save on 2.5.1 after using 2.6: a USER preset saved over a hidden one replaces it, a bank with factory presets of J-8, J-OBX or J-FISA loses them if you save it there, and sending any bank from the editor can erase them from your other banks too. Save a full backup with the editor first. Going back to 2.4 or earlier also erases the user drum kits. Coming from 2.3 or earlier: TUNE and DECAY now belong to each bank, and tunings made per kit are not carried over.",
     v25Note: "2.5 adds your own drum kits and room for one more language. Going back to 2.4 or earlier erases the user kits and the drum tuning of the banks that use them: save a full backup with the editor first. Coming from 2.3 or earlier: TUNE and DECAY now belong to each bank, and tunings made per kit are not carried over. If your keyboard has a language you loaded with 2.5, send it again from the editor (Device tab): until then a few new texts show in English.",
     v24Note: "Since 2.4 the drums' TUNE and DECAY belong to each bank. Tunings made per kit in 2.3 are not carried over: write them down first if you need them, and set them again in each bank.",
     v141Note: "1.4.1 stores songs as references to their sounds, in a new format: they are converted the first time the unit starts. Going back to 1.4 or an earlier version afterwards loses them: 1.4 erases, as soon as it starts and without asking, the 27 songs and the USER sounds past U336 (FM-1) or U504 (SMK-37); 1.3 and earlier show the songs empty. Before updating, save a full backup with the editor (Backup tab): it opens on any version.",
     olderPkg: (cur, pkg) => `The unit has ${cur}, newer than this package (${pkg}). Installing an older version can erase banks and USER presets when the unit starts (1.4 over 1.4.1 erases all 27 banks). Save a full backup with the editor (Backup tab) first.`,
     olderAck: "I have a backup, or I accept losing the banks and USER presets.",
-    famSwitch: (cur, pkg) => `The unit runs ${cur}. This package is ${pkg}: it replaces it, and ${cur}'s banks, USER presets and settings in that area are erased. Back them up first (the editor's Backup tab).`,
+    famSwitch: (cur, pkg) => `The unit runs ${cur}. This package is ${pkg}. The first time it starts, ${pkg} erases what you saved with ${cur}: ${cur === "LIVEnPERF" ? "banks, presets and settings" : "presets and settings"}. Save a backup first. That backup only loads in ${cur}: keep it for when you go back.`,
+    famLink: (cur) => `Open the ${cur} editor`,
     famAck: "I have a backup, or I accept losing that data.",
     xiaoLink: "Recovery", xiaoAck: "I understand, and I know where the recovery guide is.",
     found: (t) => `Found: <span class="dev">${t}</span>`,
+    found1: (cur) => `It runs ${cur}.`, found2: "It runs another firmware (factory or third party).", onlySmk: "The Yei Edition is only for the SMK-37 Pro and the SMK-37 Elite. For an FM-1, install LIVEnPERF: ", foundFam: (cur, pkg) => `It runs ${cur}. This page installs ${pkg}: read the notice below.`,
+    foundYei: "It runs LIVEnPERF Yei Edition: it will be updated with the package for its model.",
     foundOurs: "It runs LIVEnPERF (or SLOOP on an FM-1): it will be updated with the package for its model.",
     foundStock: "It runs another firmware (factory or third party). Choose the model in your hands.",
     foundLoader: "This update was interrupted. Finish it with LIVEnPERF first. Once the keyboard starts, you can go back to the factory firmware.",
@@ -116,7 +122,7 @@ const T = {
     credits: "Based on SLOOP by isod89 and Felucca by Leo Kuroshita (@kurogedelic), Hügelton Instruments. GPL-3.0, no warranty. M-VAVE, FM-1 and SMK-37 are trademarks of their owners.",
   },
   es: {
-    other: "English", title: "Instalar LIVEnPERF", rename26: "Importante para la versión 2.6. Hasta la 2.7, no cambies el nombre ni el TYPE (USER > NAME) de los sonidos USER hechos con un motor J (J-MINI, J-PRO, J-106, J-CZ1, J-C80, J-DX7, J-8 o J-OBX): el sonido cambia de forma permanente, aunque la pantalla diga NAME SAVED. Se recomienda hacer un respaldo completo con el editor web. Un sonido ya renombrado se puede recuperar desde un respaldo anterior.", lead: "Instala o actualiza LIVEnPERF en un M-VAVE FM-1, SMK-37 Pro o SMK-37 Elite desde esta página. El paquete se revisa byte por byte antes de enviar nada.",
+    other: "English", title: "Instalar LIVEnPERF", rename26: "La versión 2.6.1 corrige una falla de la 2.6: cambiar el nombre o el TYPE de un sonido USER hecho con un motor J cambiaba el sonido de forma permanente. Un sonido ya renombrado no se repara; se puede recuperar desde un respaldo anterior.", lead: "Instala o actualiza LIVEnPERF en un M-VAVE FM-1, SMK-37 Pro o SMK-37 Elite desde esta página. El paquete se revisa byte por byte antes de enviar nada.",
     beforeT: "Antes de empezar",
     b1: "Usa Chrome o Edge en un computador, o Chrome en Android.",
     b2: "Conecta el equipo con un cable USB de datos directo al computador: sin hub ni cadenas de adaptadores.",
@@ -128,6 +134,8 @@ const T = {
     go: (v, m) => `Instalar LIVEnPERF ${v} en el ${m}`, goResume: (m) => `Terminar la actualización interrumpida (${m})`, installed: "Instalado",
     assisted: "Todavía no disponible aquí: en este modelo, una instalación cortada a medias no se puede recuperar desde el navegador. Instálalo solo con asistencia (ver el manual).",
     soon: "solo con asistencia",
+    compatT: "Firmware en beta: la compatibilidad puede romperse.",
+    compat: "LIVEnPERF y Yei Edition están en pruebas beta. Estamos haciendo cambios importantes en los motores de sonido, y algunas actualizaciones pueden no conservar los sonidos, canciones o ajustes que guardaste con versiones anteriores. Necesitamos esta libertad ahora para que las limitaciones de antes no frenen las versiones futuras. Antes de actualizar, respalda lo que quieras conservar, y ten en cuenta que los respaldos antiguos pueden no cargar en versiones nuevas. Avisaremos claramente cuál es la primera versión que garantiza la compatibilidad hacia atrás.",
     betaT: "Se buscan beta testers: LIVEnPERF es un firmware nuevo. Instálalo, tócalo y cuéntanos lo que encuentres.",
     xiaoWarn: (m) => `Mantén el ${m} conectado directo al computador (sin hub USB) hasta que termine la instalación. Si una instalación en un SMK-37 se corta a medias, recuperar el teclado requiere el cable de rescate XIAO (una Seeed XIAO RP2040, de pocos dólares): se recomienda tener uno.`,
     resumeWarn: (m) => `Mantén el ${m} conectado directo al computador (sin hub USB) hasta que termine la instalación. Si aun así se corta, apaga y enciende el teclado: vuelve en modo de actualización; presiona Conectar e Instalar para terminar. Último recurso, si no vuelve: el cable de rescate XIAO.`,
@@ -135,16 +143,20 @@ const T = {
     fm1NormalNote: "FM-1: esta es la versión 1.0 normal, no una -test (la -test aún no cabe en el FM-1). No lleva registro de batería.",
     v14Note: "La 1.4 guarda las canciones y los sonidos USER en un formato nuevo: se convierten la primera vez que el equipo arranca. Volver después a la 1.3 o anterior deja las canciones y los sonidos USER vacíos. Antes de actualizar, guarda un respaldo completo con el editor (pestaña Respaldo): se abre en cualquier versión.",
     usr3Note: "FM-1 desde la 0.8: el espacio de sample USR3 ahora es de 76 KB (sus últimos 4 KB guardan el banco de patrones). Un sample en USR3 de más de unos 7 segundos deja de sonar tras actualizar: respáldalo antes con el editor y vuelve a enviarlo más corto.",
-    v26Note: "La 2.6 renueva los motores de sonido: siete se reemplazan por otros nuevos (LADDER por J-MINI, DCO por J-106, FM6 por J-DX7, WHEEL por J-B3 y J-FISA...) y se agregan dos, J-8 y J-OBX. Tus bancos y presets USER se conservan y se convierten al tocarlos: muchos van a sonar distinto, así que escucha los tuyos antes de un show. Si vuelves a la 2.5.1 o anterior: los presets USER guardados en la 2.6 con J-MINI, J-PRO, J-106, J-C80, J-DX7, J-CZ1, J-8 o J-OBX se ven vacíos, y vuelven al instalar la 2.6 otra vez. Los de J-B3 y J-FISA se mantienen, como WHEEL. No guardes en la 2.5.1 después de usar la 2.6: un preset USER guardado sobre uno oculto lo reemplaza, un banco con presets de fábrica de J-8, J-OBX o J-FISA los pierde si lo guardas ahí, y enviar cualquier banco desde el editor puede borrarlos también de tus otros bancos. Guarda antes un respaldo completo con el editor. Volver a la 2.4 o anterior borra además los kits de batería de usuario. Si vienes de la 2.3 o anterior: TUNE y DECAY ahora son de cada banco, y las afinaciones hechas por kit no se conservan.",
+    v27Note: "La 2.7 edita cada motor J en su propio panel. CHIP y OPS4 se retiran: un preset hecho con uno de ellos toca uno cercano de otro motor, y el editor web convierte los tuyos de USER (pestaña Presets). En SHOW, PRESETS ajusta el volumen del preset y ALGORITHM el de la batería (en el SMK-37, K3 y K4). Si vuelves a la 2.6: los presets USER del J-PRO guardados en la 2.7 se ven vacíos y vuelven al instalar la 2.7 otra vez, salvo que guardes algo encima.",
+    v26Note: "La 2.6 renueva los motores de sonido: siete se reemplazan por otros nuevos (LADDER por J-MINI, DCO por J-106, FM6 por J-DX7, WHEEL por J-B3 y J-FISA...) y se agregan dos, J-8 y J-OBX. Tus presets USER se convierten al tocarlos: muchos van a sonar distinto, así que escucha los tuyos antes de un show. Si vuelves a la 2.5.1 o anterior: los presets USER guardados en la 2.6 con J-MINI, J-PRO, J-106, J-C80, J-DX7, J-CZ1, J-8 o J-OBX se ven vacíos, y vuelven al instalar la 2.6 otra vez. Los de J-B3 y J-FISA se mantienen, como WHEEL. No guardes en la 2.5.1 después de usar la 2.6: un preset USER guardado sobre uno oculto lo reemplaza, un banco con presets de fábrica de J-8, J-OBX o J-FISA los pierde si lo guardas ahí, y enviar cualquier banco desde el editor puede borrarlos también de tus otros bancos. Guarda antes un respaldo completo con el editor. Volver a la 2.4 o anterior borra además los kits de batería de usuario. Si vienes de la 2.3 o anterior: TUNE y DECAY ahora son de cada banco, y las afinaciones hechas por kit no se conservan.",
     v25Note: "La 2.5 agrega kits de batería propios y espacio para un idioma más. Volver a la 2.4 o anterior borra los kits de usuario y la afinación de batería de los bancos que los usan: guarda antes un respaldo completo con el editor. Si vienes de la 2.3 o anterior: TUNE y DECAY ahora son de cada banco, y las afinaciones hechas por kit no se conservan. Si tu teclado tiene un idioma cargado con la 2.5, envíalo de nuevo desde el editor (pestaña Equipo): hasta entonces algunos textos nuevos salen en inglés.",
     v24Note: "Desde la 2.4, TUNE y DECAY de la batería pertenecen a cada banco. Las afinaciones por kit hechas en la 2.3 no se conservan: anótalas antes si las necesitas y vuelve a ajustarlas en cada banco.",
     v141Note: "La 1.4.1 guarda las canciones como referencias a sus sonidos, en un formato nuevo: se convierten la primera vez que el equipo arranca. Volver después a la 1.4 o a una versión anterior las pierde: la 1.4 borra, apenas arranca y sin preguntar, las 27 canciones y los sonidos USER sobre U336 (FM-1) o U504 (SMK-37); la 1.3 y anteriores muestran las canciones vacías. Antes de actualizar, guarda un respaldo completo con el editor (pestaña Respaldo): se abre en cualquier versión.",
     olderPkg: (cur, pkg) => `El equipo tiene ${cur}, más nueva que este paquete (${pkg}). Instalar una versión anterior puede borrar bancos y presets USER al arrancar (la 1.4 sobre la 1.4.1 borra los 27 bancos). Guarda antes un respaldo completo con el editor (pestaña Respaldo).`,
     olderAck: "Tengo un respaldo, o acepto perder los bancos y los presets USER.",
-    famSwitch: (cur, pkg) => `El equipo tiene ${cur}. Este paquete es ${pkg}: lo reemplaza, y los bancos, los presets USER y los ajustes de ${cur} en esa zona se borran. Haz antes un respaldo (pestaña Respaldo del editor).`,
+    famSwitch: (cur, pkg) => `El equipo tiene ${cur}. Este paquete es ${pkg}. Al arrancar por primera vez, ${pkg} borra lo que guardaste con ${cur}: ${cur === "LIVEnPERF" ? "bancos, presets y ajustes" : "presets y ajustes"}. Guarda antes un respaldo. Ese respaldo solo se carga en ${cur}: guárdalo para cuando vuelvas.`,
+    famLink: (cur) => `Abrir el editor de ${cur}`,
     famAck: "Tengo un respaldo, o acepto perder esos datos.",
     xiaoLink: "Recuperación", xiaoAck: "Entiendo, y sé dónde está la guía de recuperación.",
     found: (t) => `Encontrado: <span class="dev">${t}</span>`,
+    found1: (cur) => `Tiene ${cur}.`, found2: "Tiene otro firmware (de fábrica o de terceros).", onlySmk: "La Yei Edition es solo para SMK-37 Pro y SMK-37 Elite. Para un FM-1, instala LIVEnPERF: ", foundFam: (cur, pkg) => `Tiene ${cur}. Esta página instala ${pkg}: lee el aviso de más abajo.`,
+    foundYei: "Tiene LIVEnPERF Yei Edition: se actualizará con el paquete de su modelo.",
     foundOurs: "Tiene LIVEnPERF (o SLOOP en un FM-1): se actualizará con el paquete de su modelo.",
     foundStock: "Tiene otro firmware (de fábrica o de terceros). Elige el modelo que tienes en las manos.",
     foundLoader: "Esta actualización se interrumpió. Termínala primero con LIVEnPERF. Cuando el teclado encienda, puedes volver al firmware de fábrica.",
@@ -278,8 +290,9 @@ function verNum(text) {
   const m = /_(?:56[78](\d)(\d)(\d)|9(\d)(\d))$/.exec(text || "");
   return !m ? -1 : m[1] ? +m[1] * 100 + +m[2] * 10 + +m[3] : +m[4] * 10 + +m[5];
 }
-// the edition an identity belongs to: 567 LIVEnPERF, 568 the LIVEnPERF Yei Edition (their version numbers are not comparable), or null
-const famOf = (text) => { const m = /_(56[78])\d{3}$/.exec(text || ""); return m ? m[1] : null; };
+// the edition an identity belongs to: 567 LIVEnPERF (and _9XY: 1.0 or earlier), 568 the LIVEnPERF Yei Edition (their version numbers are not comparable), or null
+const famOf = (text) => { const m = /_(?:(56[78])\d{3}|9\d\d)$/.exec(text || ""); return m ? m[1] || "567" : null; };
+const famEditor = (f) => (f === "568" ? "https://livenperf.jimmhy.band/yei/editor/" : "https://livenperf.jimmhy.band/editor/");   // (a backup is made with the editor of what is on the unit)
 const famName = (f) => (f === "568" ? "LIVEnPERF Yei Edition" : "LIVEnPERF");
 const verText = (text) => { const n = verNum(text); return n < 0 ? text : `${Math.floor(n / 100)}.${Math.floor(n / 10) % 10}.${n % 10}`; };
 
@@ -289,11 +302,14 @@ function renderFound() {
   f.hidden = false;
   const k = devKind();
   f.className = "msg" + (k === "foreign" ? " err" : "");
-  const note = k === "foreign" ? t("foreign", dev.text) : t({ ours: "foundOurs", stock: "foundStock", loader: "foundLoader" }[k]);
+  const fd = famOf(dev.text), fp = famOf(((manifest && Object.values(manifest.models).find((m) => m.product)) || {}).product);   // (this page's edition)
+  const note = k === "foreign" ? t("foreign", dev.text) : noFm1() && k !== "loader" ? (k === "ours" ? t("found1", famName(fd)) : t("found2")) : k === "ours" && fd && fp && fd !== fp ? t("foundFam", famName(fd), famName(fp)) : t({ ours: fd === "568" ? "foundYei" : "foundOurs", stock: "foundStock", loader: "foundLoader" }[k]);
   f.innerHTML = t("found", dev.text.replace(/</g, "&lt;")) + "<br>";
   f.append(note);
 }
 
+// (QW-27-10) an FM-1 with our firmware on the page of the edition that has no package for it
+const noFm1 = () => !!(dev && manifest && !manifest.models.fm1 && devKind() !== "foreign" && modelOf(dev.text) === "FM-1");
 // the model the unit decides by itself (our firmware or our loader), or null (ask)
 function fixedModel() {
   const k = devKind();
@@ -334,6 +350,7 @@ function check() {
   const k = devKind();
   if (!dev || blocked) why = null;
   else if (k === "foreign") why = t("foreign", dev.text);
+  else if (noFm1()) why = t("onlySmk");
   else if (!m) why = t("pickModel");
   else if (chosen === "fm1" && dm !== "FM-1") why = SMK_FAMILY.test(dm) ? t("notFm1", dm) : t("unknownModel", dm);
   else if (chosen !== "fm1" && dm === "FM-1") why = t("fm1NotSmk");
@@ -349,15 +366,21 @@ function check() {
   const fd = dev && famOf(dev.text), fp = m && famOf(m.product);
   const switched = why === null && m && m.enabled && k === "ours" && fd && fp && fd !== fp;   // (the other edition: not an older or newer version)
   const older = why === null && m && m.enabled && k === "ours" && m.product && !switched && verNum(dev.text) > verNum(m.product) && verNum(m.product) >= 0;
-  wb.hidden = !(why === null && m && m.enabled && (m.warn === "xiao" || m.warn === "resume" || m.note || older || switched));
+  const from = k === "ours" && fd === "567" ? verNum(dev.text) : -1;
+  // the version's note tells what changes from an earlier X.Y: not to a unit that already has it (QA I261-2: 2.6 to 2.6.1),
+  // nor to the other edition ("your presets stay" is not so from there)
+  const had = k === "ours" && fd && fd === fp && Math.floor(verNum(dev.text) / 10) === Math.floor(verNum(m.product) / 10);
+  const note = m && m.note && !had && !switched ? t(m.note) + (m.note === "v27Note" && from < 260 ? "\n\n" + t("v26Note") : "") : "";
+  wb.hidden = !(why === null && m && m.enabled && (m.warn === "xiao" || m.warn === "resume" || note || older || switched));
   $("warnLink").hidden = !m || !m.warn;
+  $("famBox").hidden = !switched;
   if (!wb.hidden && !m.warn) {                 // a note for this version only (packages.json "note": a key of T)
     $("ack").closest("label").hidden = true;
-    $("warnT").textContent = m.note ? t(m.note) : "";
+    $("warnT").textContent = note;
   } else if (!wb.hidden) {
     const must = m.warn === "xiao";            // "resume" (0.8): a cut install comes back by itself; the XIAO is the last resort
     $("ack").closest("label").hidden = !must;
-    $("warnT").textContent = t(must ? "xiaoWarn" : "resumeWarn", m.name) + (m.note ? "\n\n" + t(m.note) : "");   // (1.4: the version's note too)
+    $("warnT").textContent = t(must ? "xiaoWarn" : "resumeWarn", m.name) + (note ? "\n\n" + note : "");   // (1.4: the version's note too)
     $("warnLink").textContent = t("xiaoLink");
     $("warnLink").href = (manifest.recovery || {})[lang] || "../manual/";
     $("ackT").textContent = t("xiaoAck");
@@ -365,8 +388,9 @@ function check() {
   }
   if (switched) {
     $("ack").closest("label").hidden = false;
-    const was = $("warnT").textContent;
-    $("warnT").textContent = t("famSwitch", famName(fd), famName(fp)) + (was ? "\n\n" + was : "");
+    $("famT").textContent = t("famSwitch", famName(fd), famName(fp));
+    $("famLink").textContent = t("famLink", famName(fd));
+    $("famLink").href = famEditor(fd);
     $("ackT").textContent = t("famAck");
     if (!$("ack").checked) why = "";
   }
@@ -380,6 +404,7 @@ function check() {
   msg.hidden = !why;
   msg.className = "msg" + (warn ? " warn" : " err");
   msg.textContent = why || "";
+  if (why && noFm1()) { const a = document.createElement("a"); a.href = a.textContent = "https://livenperf.jimmhy.band/install/"; msg.append(a); }
   const ready = dev && m && why === null && !blocked;
   $("step2").classList.toggle("off", !dev);
   $("step3").classList.toggle("off", !ready);

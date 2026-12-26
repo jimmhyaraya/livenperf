@@ -22,7 +22,7 @@ export const OUR_LOADER = (id) => /^ota-(FM-1|SMK-37 (Pro|Elite))_(9\d\d|567\d{3
 // CLIPPER ("Clipper", its sister firmware), under a firmware named after itself ("SLOOP"), the update loaders, and
 // the names Windows / macOS give the stock firmware
 // LIVEnPERF: and the SMK-37 ("SMK-37 Pro", "SMK-37 Elite")
-export const FM1_PORT = /livenperf|fm-1|smk|felucca|sloop|clipper|ota|composite|sinco|usb-midi/i;   // (1.1: "LIVEnPERF FM-1"…)
+export const FM1_PORT = /livenperf|fm-1|fmini|smk|felucca|sloop|clipper|ota|composite|sinco|usb-midi/i;   // (1.1: "LIVEnPERF FM-1"…)
 // the SMK-37 Pro and Elite: one keyboard under two names (an Elite with an older firmware reports a Pro)
 const SMK = /^SMK-37 (Pro|Elite)$/i;
 export const sameKeyboard = (a, b) => a === b || (SMK.test(a) && SMK.test(b));
@@ -182,10 +182,29 @@ export class Updater {
     return names.length ? ` (MIDI: ${names.join(", ")})` : " (MIDI: none)";
   }
 
+  // (LIVEnPERF, DevOps 2026-12-24) the ports there were when an update started, the unit's own not: macOS may show the unit
+  // that comes back under a name it kept from another device of the same USB ids ("FMini-1 Update"), one that FM1_PORT does
+  // not know. waitFor looks at the new ones too, told by their answer; the gear that was there already is never probed
+  started(dev) {
+    this.others = new Set([...this.access.inputs.values()].filter((i) => i.state !== "disconnected" && i !== dev.link.input).map((i) => i.id));
+  }
+
+  async findNew(filter) {
+    if (!this.others) return null;
+    const outs = [...this.access.outputs.values()].filter((o) => o.state !== "disconnected");
+    for (const input of [...this.access.inputs.values()]) {
+      if (input.state === "disconnected" || this.others.has(input.id) || FM1_PORT.test(input.name || "")) continue;
+      const own = outs.filter((o) => o.name === input.name);   // (its own output only: not another device's)
+      const dev = own.length ? await this.probe(input, own, filter) : null;
+      if (dev) return dev;
+    }
+    return null;
+  }
+
   async waitFor(filter, ms, deep = false) {
     const end = Date.now() + ms;
     while (Date.now() < end) {
-      const dev = await this.find(filter, deep);
+      const dev = (await this.find(filter, deep)) || (await this.findNew(filter));
       if (dev) return dev;
       await sleep(1000);
     }
@@ -230,6 +249,7 @@ export class Updater {
     const [model] = product.split("_");
     if (dev.id.model !== model && !(opts.sameKeyboard && sameKeyboard(dev.id.model, model))) { dev.link.close(); throw fail("model", `the device is ${dev.id.text}, the package is for ${product}`); }
     step("start", dev.id.text);
+    this.started(dev);
     dev.link.send(UPGRADE);
     await sleep(2000);
     const s1 = await this.serve(dev.link, image, 0xE0000000, 8000, (n) => step("verify", n));
@@ -260,6 +280,7 @@ export class Updater {
 
   // step 2 with the loader found by find()/waitFor()
   async write(ota, image, step) {
+    this.started(ota);
     ota.link.send(UPGRADE);
     await sleep(2000);
     const s2 = await this.serve(ota.link, image, 0xF0000000, 180000, (n) => step("write", n));
