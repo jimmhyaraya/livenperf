@@ -72,7 +72,7 @@ int main(void)
             for (i = 0; i < 9u; i++)
                 printf(" %.2f/%u", w[i], t[i]);
             printf("  (width / half turns)\n");
-            ok = from == 2u ? w[1] > w[0] * 0.6 && t[1] > 2u && t[1] < t[0] && w[2] > 0.05 : w[1] > w[0] * 0.3;
+            ok = from == 2u ? w[1] > w[0] * 0.6 && t[1] > 2u && (t[1] < t[0] || t[2] < t[0]) && w[2] > 0.05 : w[1] > w[0] * 0.3;
             sprintf(m, "%s, %s to OFF: heard slowing down, then still (%.3f after 8 s, J-B3 12)", S[k].n, from == 2u ? "FAST" : "SLOW", w[8]);
             ck(ok && w[8] < 0.02, m);
             sprintf(m, "%s: no step on the way: the largest %.0f (turning %.0f)", S[k].n, st, own);

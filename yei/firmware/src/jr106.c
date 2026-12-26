@@ -2734,6 +2734,7 @@ static void jr_center_dials(const yei_panel_t *pn)
         const char *nm = jr_kdp(pn, k);
         int32_t x = 30 + (int32_t)(k % 4u) * 60 - jr_dx, y = 41 + (int32_t)(k / 4u) * 77, nv, hot = k == jr_hot, word;
         uint16_t in = hot ? pg->col : RGB(30, 32, 38);
+        uint32_t w;
         if (!nm || !jr_knob(k) || !(jr_dmask >> k & 1u))
             continue;
         nv = jr_kshow(k, n, v);
@@ -2752,6 +2753,9 @@ static void jr_center_dials(const yei_panel_t *pn)
         if (!ic)
             cv_text_in(x - 20, y - (word ? 4 + (int32_t)AF_S_CAP_Y : 5 + (int32_t)AF_M_CAP_Y), 40, word ? &AF_S : &AF_M, v,
                    hot ? JR_BLACK : JR_WHITE, in);
+        w = (uint32_t)text_w(&AF_M, nm);
+        /* (UX: a name as wide as its cell keeps 2 px from the screen's edge) */
+        x += w <= 56u ? 0 : k % 4u == 0u ? (int32_t)(w - 55u) / 2 : k % 4u == 3u ? -(int32_t)(w - 55u) / 2 : 0;
         cv_text_in(x - 32, y + 21 - (int32_t)AF_M_CAP_Y, 64, &AF_M, nm, jr_kglobal(jr_knob(k)) ? JR_GLOBAL_COL : hot ? JR_WHITE : RGB(216, 216, 216), JR_BLACK);
     }
     if (jr_dmask == 0xFFu && pn->curve && !jr_arpg)
@@ -3156,7 +3160,7 @@ static void jr_draw_center(const yei_panel_t *pn)
             ch |= 1u << k;
             /* (QA Y70-27: a name wider than its cell reaches 2 px into the next ones, and its colour says if its knob
              * was the one moved last: then those cells too) */
-            if (nm && (k == jr_hot) != (k == dhot) && text_w(&AF_M, nm) > 60)
+            if (nm && (k == jr_hot) != (k == dhot) && text_w(&AF_M, nm) > 58)
                 ch |= (k % 4u ? 1u << (k - 1u) : 0u) | (k % 4u != 3u ? 1u << (k + 1u) : 0u);
         }
         dhot = jr_hot;

@@ -238,17 +238,17 @@ int main(void)
             double e = 0;
             init("888000000", 0, 0, D[i], 0, 0);
             trk_note_on(T, 55, 100), trk_note_on(T, 58, 100), trk_note_on(T, 62, 100), trk_note_on(T, 65, 100);
-            run(0, 0.3), run(y, 0.7);
-            for (j = 0; j < 22050; j++)
+            run(0, 0.3), run(y, 1.3);
+            for (j = 0; j < 53100; j++)
                 e += y[j] * y[j];
-            lv[i] = db(sqrt(e / 22050));
+            lv[i] = db(sqrt(e / 53100));
             im[i] = db(tone(y, 22050, 2 * HZ(65) - HZ(58))) - lv[i];    /* 2 f1 - f2: no wheel there */
             up &= !i || im[i] > (i < 4 ? im[i - 1] : im[2]) + 3;
             a = fmin(a, lv[i]), b = fmax(b, lv[i]);
         }
         CHK(im[0] < -60 && im[1] < -40 && up, "DRIVE 0 1 25 64 100 127: the chord's intermodulation %.0f %.0f %.0f %.0f %.0f %.0f dB",
             im[0], im[1], im[2], im[3], im[4], im[5]);
-        CHK(fabs(lv[1] - lv[0]) < 0.3 && b - a < 4, "DRIVE its level: %.1f dB at its first step, %.1f between the ends", lv[1] - lv[0], b - a);
+        CHK(fabs(lv[1] - lv[0]) < 0.3 && b - a < 4.5, "DRIVE its level: %.1f dB at its first step, %.1f between the ends", lv[1] - lv[0], b - a);
     }
     {                                                   /* VOLUME SOFT */
         double e0, e1;

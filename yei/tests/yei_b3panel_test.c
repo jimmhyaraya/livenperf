@@ -295,7 +295,7 @@ int main(int argc, char **argv)
         for (n = 0; n < 24u; n++) {                     /* swept end to end in ~90 ms, up and down, under a chord */
             load(n);
             t->mw = 60, corner(4), t->mw = 127, corner(400), chord(1), corner(300);
-            a = corner(700);
+            a = corner(1700);                           /* (a turn of the horn on SLOW) */
             for (m = 0, k = 0; k < 512u; k++) {
                 double x;
                 t->mw = (uint8_t)(k & 128u ? 127u - (k & 127u) : 0) + (uint8_t)(k & 128u ? 0 : k & 127u);

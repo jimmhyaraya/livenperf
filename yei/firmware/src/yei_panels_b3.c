@@ -4,7 +4,7 @@
  * (yei_panel.h); TONE, eng_tone.c, engine 17.
  *   K1..K8   BARS:    the drawbars 16' 5 1/3' 8' 4' 2 2/3' 2' 1 3/5' 1 1/3', 0 .. 8
  *            VIB:     the ninth, 1' (silent while the percussion is on, as there), VIBRATO AND CHORUS (V1 C1 V2 C2 V3 C3),
- *                     DRIVE (the cabinet's amplifier), WIDTH (its two microphones: 0 one, 10 as far apart as they are; JJ, 26-Dec)
+ *                     DRIVE (the cabinet's amplifier), WIDTH (its two microphones: 0 one, at the same volume, 10 as far apart as they are; JJ, 26-Dec)
  *            FX:      J-106's
  *   PADS     VOLUME SOFT, VIBRATO on | PERCUSSION: on, soft, fast, third
  *            the last three: LESLIE slow, stop, fast (JJ, 25-Dec), one of them on
