@@ -179,7 +179,10 @@ int main(void)
             load(p);
             T->p[P_REL] = 0;
             trk_note_on(T, 72, 127), run(200), trk_note_off(T, 72), run(200);
-            {   /* (2.7: the original's sounds let go at their own envelopes' rate: until it has ended) */
+            if (p < 17u)                                 /* (the 17 sounds before the 2.7: over in the 200 blocks) */
+                for (i = 0; i < NVOICE; i++)
+                    bad += T->v[i].active;
+            else {   /* (2.7: the original's sounds let go at their own envelopes' rate: until it has ended) */
                 static int32_t d[CTL];
                 uint32_t b, any = 1;
                 for (b = 0; b < 60u * FS / CTL && any; b++) {

@@ -1302,6 +1302,7 @@ UI_SMALL static void lnp_graph(uint32_t g)
     case GR_LPLAY:                                       /* (v0.3; 2.0: their lines in lnp_glo_help) */
     case GR_LSETUP:                                      /* (1.0: no menu behind it) KNOB 4's actions */
     case GR_LSET2:                                       /* (1.0, Jim 2026-12-09) what the menu had that matters */
+    case GR_LUSB:                                        /* (2.7) the USB recording's rate */
         lnp_glo_draw(g);
 #if LNP_LOAD
         if (g == GR_LPLAY && !is_drum(&trk[song.sel % NTRK])) {   /* (2.7, UX) the preset's notes at once in each mode */
@@ -1736,6 +1737,14 @@ UI_SMALL static void lnp_columns(uint32_t g)
         draw_column(1, "OUTPUT", fx_mono ? "MONO" : "STEREO", "", VAL(1u), -1, ICON_AUTO);
         draw_column(2, "LOWCUT", settings.lowcut ? "ON" : "OFF", "", VAL(2u), -1, ICON_AUTO);
         draw_column(3, "USB", usb_full ? "FULL" : "MASTER", "", VAL(3u), -1, ICON_AUTO);
+        break;
+    }
+    case GR_LUSB: {                                      /* (2.7) KNOB 1: 44.1, 48, AUTO */
+        static const char *const UR[3] = {"AUTO", "44.1", "48"};
+        draw_column(0, "RATE", UR[usb_rate % 3u], "", VAL(0u), -1, ICON_AUTO);
+        draw_column(1, "", "", "", C_DIM, -1, ICON_AUTO);
+        draw_column(2, "", "", "", C_DIM, -1, ICON_AUTO);
+        draw_column(3, "", "", "", C_DIM, -1, ICON_AUTO);
         break;
     }
     case GR_LPED: lnp_cols_ped(); break;
@@ -2820,7 +2829,7 @@ UI_SMALL static void lnp_graph_info(void)
     lnp_bl_draw();                                       /* (0.9.1: the battery log, in place of the credits) */
     return;
 #endif
-    for (i = 0; i < 4u; i++) {                           /* (2.0: the credits in lnp_glo_help, a port's INFO too) */
+    for (i = 0; i < 6u; i++) {                           /* (2.0: the credits in lnp_glo_help, a port's INFO too) */
         lnp_gh_t h;
         const char *c = lnp_glo_help(GR_LINFO, i, &h);
         cv_text(h.x, h.y, &FONT_S, c, pal[h.tone]);
@@ -4394,6 +4403,16 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
         else if (slot == 3u)
             usb_full = steps > 0;
         settings_later = 1;
+        break;
+    case GR_LUSB:                                        /* (2.7) 44.1, 48, AUTO, stops at the ends; at the next start */
+        if (slot == 0u) {
+            uint32_t was = usb_rate;
+            usb_rate = (uint8_t)(steps > 0 ? (was == 1u ? 2u : 0u) : was ? 1u : 2u);
+            if (usb_rate != was)
+                settings_later = 1;
+            if (usb_rate != usb_rate_now())
+                ui_message("TURN OFF AND ON");
+        }
         break;
     case GR_LSETUP:                                      /* KNOB 1: the remote's knobs (ABS, REL 64, REL 2C) */
         if (slot == 0u) {

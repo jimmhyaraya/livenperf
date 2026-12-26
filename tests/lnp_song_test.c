@@ -1176,6 +1176,25 @@ int main(void)
             CHECK(!fx_mono && !settings.lowcut && !usb_full, "SETUP 2: STEREO, LOWCUT OFF, USB MASTER again");
             fx_mono = m0, usb_full = u0, settings.lowcut = l0, fx_lowcut = (uint8_t)(l0 != 0);
         }
+        encs[panel.enc[EN_PRESET]] += 1;
+        frames(2);
+        CHECK(cur_page()->graph == GR_LUSB, "SETUP 2, SELECT: USB (2.7, Jim: 44.1 unless chosen)");
+        {
+            uint32_t w0 = lights_word(), a, b, c, d;
+            lights_from_word(w0 & ~(3u << 28)), a = usb_rate;            /* (2.6.2's settings: 44.1) */
+            encs[panel.enc[EN_K1]] += 1, frames(2), b = usb_rate;
+            CHECK(!strcmp(ui.msg, "TURN OFF AND ON"), "USB RATE: a turn says when it counts (%s)", ui.msg);
+            settings_later = 0, lnp_knob(GR_LUSB, 0, -1);
+            CHECK(settings_later && usb_rate == 1u, "USB RATE: a turn is saved with the settings (%u)", usb_rate);
+            lnp_knob(GR_LUSB, 0, 1);
+            encs[panel.enc[EN_K1]] += 1, frames(2), c = usb_rate;
+            lights_from_word(lights_word());
+            CHECK(a == 1u && b == 2u && c == 0u && usb_rate == 0u, "USB RATE: 44.1, 48, AUTO, kept (%u %u %u %u)", a, b, c, usb_rate);
+            encs[panel.enc[EN_K1]] -= 1, frames(2), d = usb_rate;
+            encs[panel.enc[EN_K1]] -= 1, frames(2);
+            CHECK(d == 2u && usb_rate == 1u, "USB RATE: back to 48, 44.1 (%u %u)", d, usb_rate);
+            lights_from_word(w0);
+        }
         press(B_HOME);
         lnp_stage = 1;
         press(B_GLO);

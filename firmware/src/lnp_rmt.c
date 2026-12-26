@@ -602,10 +602,12 @@ static const lnp_ghl_t LNP_GH_PED[] = {{"PEDAL CH OFF", 14, 22, 1, 0xFF}, {0, 14
                                                           * GLO k/n", lnp_glo_ref) */
 static const lnp_ghl_t LNP_GH_RMT[] = {{"REMOTE OFF", 14, 22, 1, 0xFF},
                                        {0, 14, 40, 1, 0xFF}};   /* (2.3: "CTRL CHANNEL: GLO k/n") */
-static const lnp_ghl_t LNP_GH_INFO[] = {{"BY JIMMHY ARAYA", 14, 40, 4, 0xFF},   /* (the credits; then BETA, Jim 2.7) */
-                                        {"THANKS TO FELUCCA, SLOOP", 14, 62, 2, 0xFF},
-                                        {"AND SNOOP37", 14, 80, 2, 0xFF},
-                                        {"BETA: UPDATE MAY WIPE DATA", 14, 98, 4, 0xFF}};
+static const lnp_ghl_t LNP_GH_INFO[] = {{"CREATED BY JIMMHY ARAYA", 14, 36, 4, 0xFF},   /* (the credits, Jim 2.7; then BETA) */
+                                        {"FEATURING YEI ENGINES", 14, 49, 4, 0xFF},
+                                        {"BY JAIME MEDEL", 14, 62, 4, 0xFF},
+                                        {"THANKS TO FELUCCA, SLOOP", 14, 76, 2, 0xFF},
+                                        {"AND SNOOP37", 14, 89, 2, 0xFF},
+                                        {"BETA: UPDATE MAY WIPE DATA", 14, 102, 4, 0xFF}};
 static const lnp_ghl_t LNP_GH_SETUP[] = {{"KNOB 4, SAVE: CALIB, FACTORY", 14, 4, 4 | LNP_GH_BW, 3},
 #if BOARD_SMK37
                                          {"CALIB ALL, OR WHEELS ONLY", 14, 26, 2, 3},   /* (2.4, Marketing) */
@@ -622,6 +624,11 @@ static const lnp_ghl_t LNP_GH_SET2[] = {{"LIGHTS: THE BUTTONS' LEDS", 14, 4, 2, 
                                         {"LOWCUT: LESS LOW END", 14, 40, 2, 2},
                                         {"USB: THE MIX OR", 14, 58, 2, 3},
                                         {"EACH PLAYER (FULL)", 14, 76, 2, 3}};
+static const lnp_ghl_t LNP_GH_USB[] = {{"RATE THE COMPUTER RECORDS", 14, 4, 2, 0},   /* (2.7) */
+                                       {"44.1: AS IT IS PLAYED", 14, 22, 2, 0},
+                                       {"48: LOADS THE UNIT MORE", 14, 40, 2, 0},
+                                       {"AUTO: THE COMPUTER PICKS", 14, 58, 2, 0},
+                                       {"NEW RATE: TURN OFF AND ON", 14, 76, 1, 0}};
 #define LNP_GH_N(t) (uint32_t)(sizeof(t) / sizeof((t)[0]))
 UI_SMALL static uint32_t lnp_tch_taken(void)            /* the first track on PLAY's, CTRL's or PEDAL's channel (4: none) */
 {
@@ -651,6 +658,7 @@ UI_SMALL static const char *lnp_glo_help(uint32_t g, uint32_t k, lnp_gh_t *m)
     case GR_LINFO: t = LNP_GH_INFO, n = LNP_GH_N(LNP_GH_INFO); break;
     case GR_LSETUP: t = LNP_GH_SETUP, n = LNP_GH_N(LNP_GH_SETUP); break;
     case GR_LSET2: t = LNP_GH_SET2, n = LNP_GH_N(LNP_GH_SET2); break;
+    case GR_LUSB: t = LNP_GH_USB, n = LNP_GH_N(LNP_GH_USB); break;
     default: return 0;
     }
     if (k >= n)

@@ -964,3 +964,5 @@ same function, apply it by hand, add a test that fails without it, and add a lin
 - J-PRO's WHEEL-MOD by a part's CC 1 too, on both boards (LIVEnPERF 2.7, UX), marked: voice.c; its places on the FM-1's
   panel. J-OBX's SYNC, F-ENV, TRACK as switches: params.c.
 - polyBLEP on a phase of a very low rate: dsp.c blep, its square unsigned (LIVEnPERF 2.7, QA Y97-3).
+- USB RATE (LIVEnPERF 2.7, Jim): 44.1 kHz unless chosen. panel.c usb_rate, lights_word, lights_from_word: bits 28-29 as 1 44.1,
+  2 48, 3 AUTO; 0 (any older settings) reads 44.1. usb.c as it was. The page GLO > USB: params.c, lnp_pages.c, lnp_rmt.c.

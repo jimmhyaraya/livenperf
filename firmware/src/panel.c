@@ -145,7 +145,8 @@ static const uint16_t LIGHTS_NS[LIGHTS_N] = {0u, 500u, 1300u, 2600u};   /* the b
                                                 * LED ~95 us, the glow (landmarks) 4 us (fm1_input.h).
                                                 * LIVEnPERF 2.7: MID and HIGH 1300, 2600 (were 1000, 2000) */
 static uint8_t usb_serial;                      /* menu USB SERIAL: 1 = the serial console presented (usb.c) */
-static uint8_t usb_rate;                        /* menu USB RATE (2.7 beta): 0 AUTO, 1 44.1, 2 48 kHz (usb.c usb_rate_mode, at the next start) */
+static uint8_t usb_rate = 1;                    /* menu USB RATE (2.7 beta): 0 AUTO, 1 44.1, 2 48 kHz (usb.c usb_rate_mode, at the next start);
+                                                 * LIVEnPERF 2.7 (Jim): 44.1 unless chosen, the rate the sound is made at */
 static uint8_t cpu1_off;                        /* menu 2ND CORE: 1 = OFF, every render unit on core 0 (cpu1.h cpu1_units);
                                                  * 2.7: ON by default (bit 26 set = OFF); core 1 starts at power-on only when ON */
 static uint8_t vis_style;                       /* the visualiser's style, 0..11 (ui_vis.c) */
@@ -163,7 +164,7 @@ UI_SMALL static uint32_t lights_word(void)
            (uint32_t)(lights_min >= 2u && lights_min <= 17u ? lights_min - 1u : 0u) << 21 |   /* 2.6: CH n (n 1..16; 0 none) */
            (uint32_t)(cpu1_off != 0u) << 26 |          /* 2ND CORE OFF (2.7: ON by default; 2.6 took 21..25) */
            (uint32_t)(knob_accel_off != 0u) << 27 |    /* KNOB ACCEL OFF (2.7; 0 = ON, as before 2.7) */
-           (uint32_t)(usb_rate % 3u) << 28 |           /* USB RATE (2.7 beta; 0 = AUTO, as before) */
+           (uint32_t)(usb_rate == 1u || usb_rate == 2u ? usb_rate : 3u) << 28 |   /* USB RATE (LIVEnPERF 2.7: AUTO is 3) */
            (uint32_t)(theme_on != 0u) << 30 |
            (uint32_t)(rec_quant_off != 0u) << 31;      /* REC screen QUANT OFF (2.7, seq.c; 0 = ON, as before) */           /* COLOR on your theme (2.7; gfx.c; an older SLOOP shows palette) */
 }
@@ -187,7 +188,8 @@ UI_SMALL static void lights_from_word(uint32_t w)
                                                  * set it for ON: that FM-1 reads OFF once) */
     cpu1_units = cpu1_off ? 0 : -1;
     knob_accel_off = (uint8_t)((w >> 27) & 1u);  /* menu KNOB ACCEL (2.7): an older word reads ON */
-    usb_rate = (uint8_t)(((w >> 28) & 3u) % 3u); /* menu USB RATE (2.7 beta): an older word reads AUTO */
+    usb_rate = (uint8_t)((w >> 28) & 3u);
+    usb_rate = (uint8_t)(!usb_rate ? 1u : usb_rate % 3u);   /* menu USB RATE (LIVEnPERF 2.7: an older word, 0, reads 44.1; 3 AUTO) */
     theme_on = (uint8_t)((w >> 30) & 1u);
     rec_quant_off = (uint8_t)((w >> 31) & 1u);  /* REC screen QUANT (2.7): an older word reads ON */        /* menu COLOR on your theme (2.7, gfx.c): shown once it is there */
 }
