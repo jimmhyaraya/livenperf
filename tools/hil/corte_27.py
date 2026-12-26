@@ -15,6 +15,7 @@ A case fails with late halves in 2 or more of its 5 blocks. It SOUNDS and change
 preset. MULTI is switched on for the jumps through object 40, put back at the end as medicion_26.py does, and compared."""
 import argparse
 import os
+import subprocess
 import sys
 import time
 
@@ -87,9 +88,21 @@ class Corte(Modos):
             self.bloque("sounds", b + 1)
             t.wait(1500)
 
+    tasa = 0
+
+    def tasa_real(self, nombre):
+        """the keyboard's own rate (at 48 kHz it resamples, in the audio interrupt), whatever this program asked for"""
+        if sys.platform != "darwin":
+            return "?"
+        x = subprocess.run(["system_profiler", "SPAudioDataType"], capture_output=True, text=True).stdout
+        for ln in x[x.find(nombre):].splitlines():
+            if "Current SampleRate" in ln:
+                return ln.split(":")[1].strip()
+        return "?"
+
     def usb(self, on):
         if self.rec:
-            falta = 100 - 100 * self.muestras / (FS * (time.monotonic() - self.desde))
+            falta = 100 - 100 * self.muestras / ((self.tasa or FS) * (time.monotonic() - self.desde))
             print("USB audio: %d samples, %.1f %% missing%s" % (self.muestras, falta, "   NOT RECORDED" if falta > 5 else ""), flush=True)
             self.rec.stop()
             self.rec.close()
@@ -104,8 +117,10 @@ class Corte(Modos):
             def llega(datos, n, tiempo, estado):
                 self.huecos += bool(estado)                # (an overflow told by the computer)
                 self.muestras += n
-            self.rec = sd.InputStream(device=dev[0], channels=2, dtype="int16", samplerate=FS, callback=llega)
+            mac = {"extra_settings": sd.CoreAudioSettings(change_device_parameters=True)} if self.tasa and sys.platform == "darwin" else {}
+            self.rec = sd.InputStream(device=dev[0], channels=2, dtype="int16", samplerate=self.tasa or FS, callback=llega, **mac)
             self.rec.start()
+            print("USB audio: the keyboard sends %s Hz" % self.tasa_real(sd.query_devices(dev[0])["name"]), flush=True)
         self.t.wait(1000)
 
     def sostenido(self, minutos, con_usb, n):
@@ -213,6 +228,7 @@ def main():
     a.add_argument("--canal", type=int, default=1)
     a.add_argument("--bloques", type=int, default=5)
     a.add_argument("--minutos", type=float, default=10)
+    a.add_argument("--tasa", type=int, default=0, choices=(0, 44100, 48000), help="the keyboard's rate (0: as the computer has it)")
     a.add_argument("--sin-usb", action="store_true")
     a.add_argument("--solo", default="sounds,hold,usb,rec,jumps", help="these cases alone")
     a.add_argument("--salida", default="corte-27")
@@ -223,7 +239,9 @@ def main():
     s = t.stats()
     if not s or s.get("playing") or s.get("show"):
         raise SystemExit("no answer, playing or in SHOW")
-    Corte(t, o.canal, o.salida).todo(o.bloques, o.minutos, not o.sin_usb and not o.emulador, o.solo.split(","))
+    c = Corte(t, o.canal, o.salida)
+    c.tasa = o.tasa
+    c.todo(o.bloques, o.minutos, not o.sin_usb and not o.emulador, o.solo.split(","))
 
 
 if __name__ == "__main__":
