@@ -1519,6 +1519,7 @@ static int32_t click_beat_now(void)
 /* (0.9.5, JJ) J-B3's mod wheel is its expression pedal. It rests down, where the organ would come in all but silent: it takes
  * the pedal once it has been at the top, so nothing jumps, and gives it back with another sound or synth. In ex_off, CC 11's:
  * a pedal on the MIDI side works as on every synth, and what it had set comes back when the wheel lets go */
+static uint8_t b3_free;
 static void b3_pedal(void)
 {
     static track_t *tk;                                 /* the track the wheel has the pedal of, 0: none */
@@ -1528,10 +1529,11 @@ static void b3_pedal(void)
     uint32_t m = t->mw > 127 ? 127u : (uint32_t)t->mw;
     if (tk && tk->ex_off != put)                        /* (CC 11 since) */
         was = tk->ex_off, put = was;
-    if (tk && (tk != t || t->engine != ENGI_TONE || t->preset != pre)) {
+    if (tk && (b3_free || tk != t || t->engine != ENGI_TONE || t->preset != pre)) {
         tk->ex_off = was;
         tk = 0;
     }
+    b3_free = 0;
     if (t->engine != ENGI_TONE)
         return;
     if (!tk && m >= 124u)
@@ -1584,8 +1586,8 @@ static void smk_wheels_block(void)
     }
     if (smk_mod_at) {                                   /* (0.9.9.4) a CC 1 of before, whose sender is gone, does not stay on */
         smk_mod_at = 0;                                 /* the sounds after it (one just sent with a Program Change does) */
-        if (fm1_ms - mod_ext_ms > 500u)
-            trk[sel].mw = (uint8_t)m;
+        if (fm1_ms - mod_ext_ms > 500u && trk[sel].mw != m)
+            trk[sel].mw = (uint8_t)m, b3_free = 1;
     }
 }
 #endif
