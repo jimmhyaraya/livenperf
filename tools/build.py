@@ -260,9 +260,12 @@ def build_app(pad=0, fill=0, front=None):
     (OUT / "felucca.dis").write_text(dis)
     if os.environ.get("LNP_DIS"):                      # (2.7.1) these functions' code in the log, to compare places with another build
         for name in os.environ["LNP_DIS"].split(","):
-            m = re.search(r"^(?:[0-9a-f]+ )?<?" + re.escape(name) + r">?:[ \t]*\n(.*?)(?=^(?:[0-9a-f]+ )?<?[A-Za-z_.$][\w.$]*>?:[ \t]*$|\Z)", dis, re.M | re.S)
-            for ln in (m.group(1).splitlines() if m else ["not found"]):
-                print("dis:", name, " ".join(ln.split()))
+            m = re.search(r"^([0-9a-f]+) .*\s([0-9a-f]+)\s+" + re.escape(name) + r"$", syms, re.M)
+            lo, hi = (int(m.group(1), 16), int(m.group(1), 16) + int(m.group(2), 16)) if m else (0, 0)
+            for ln in dis.splitlines():
+                a = re.match(r"\s*([0-9a-f]+):\s", ln)
+                if a and lo <= int(a.group(1), 16) < hi:
+                    print("dis:", name, " ".join(ln.split()))
 
     def symv(name):
         return int(re.search(r"^([0-9a-f]+) .*\s" + name + r"$", syms, re.M).group(1), 16)
