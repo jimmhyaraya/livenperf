@@ -501,13 +501,15 @@ static int32_t glyph_at(const aafont_t *f, uint32_t ch)
     return -1;
 }
 
+/* a small letter as its capital, in a face of capitals (L; Y, but the d of dB, which it has) */
+static uint32_t fold(const aafont_t *f, uint32_t c) { return c >= 'a' && c <= 'z' && f->last < 'a' && glyph_at(f, c) < 0 ? c - 32u : c; }
+
 /* the table entry of ch at phase 0 (its other phases follow it). Not in the face: the ellipsis as '.',
  * else '?', else the face's first glyph (L is sparse: its space) */
 static uint32_t glyph(const aafont_t *f, uint32_t ch)
 {
     int32_t k;
-    if (ch >= 'a' && ch <= 'z' && f->last < 'a' && glyph_at(f, ch) < 0)
-        ch -= 32u;                                   /* L has capitals only (Y: and the d of dB) */
+    ch = fold(f, ch);
     if ((k = glyph_at(f, ch)) < 0 && (ch != (uint8_t)ELLIPSIS || (k = glyph_at(f, '.')) < 0) &&
         (k = glyph_at(f, '?')) < 0)
         k = 0;
@@ -528,8 +530,6 @@ static int32_t kern(const aafont_t *f, uint32_t a, uint32_t b)       /* 1/16 px 
     }
     return 0;
 }
-
-static uint32_t fold(const aafont_t *f, uint32_t c) { return c >= 'a' && c <= 'z' && f->last < 'a' ? c - 32u : c; }
 
 static int32_t text_w(const aafont_t *f, const char *s)
 {
