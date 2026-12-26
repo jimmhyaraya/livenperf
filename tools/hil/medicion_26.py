@@ -312,6 +312,23 @@ class Medidor:
     def j106(self):
         return [n for n in self.tabla.get(14, []) if n not in ("INIT", "DCO PAD")]
 
+    def epiano(self, veces, casos):
+        """E-PIANO (J-8) con la bateria y esos PUNCH, en rondas: la carga justo bajo el tope, donde dos versiones se separan"""
+        x = self.busca("E-PIANO", 27)
+        if not x or [c for c in casos if c != "sin PUNCH" and c not in PUNCH]:
+            raise TargetError("no esta E-PIANO, o el PUNCH no es uno de %s" % list(PUNCH))
+        self.play(True)
+        for i in range(veces):
+            for c in casos:
+                self.q.carga(*x)
+                self.t.wait(700)
+                self.toca("bateria", c, 1, "E-PIANO", PUNCH.get(c))
+        self.play(False)
+        for c in casos:
+            f = [z for z in self.filas if z["caso"] == c]
+            print("%-10s %d veces: quitadas %d, tardios %d, pico medio %.1f, maximo %.1f" % (
+                c, len(f), sum(z["shed"] for z in f), sum(z["late"] for z in f), sum(z["pico"] for z in f) / len(f), max(z["pico"] for z in f)))
+
     def corre(self, veces):
         t, q = self.t, self.q
         j106 = [("RAIN PLUCK", 14), ("LOW MIST", 14), ("HARD STAB", 14)]
@@ -395,6 +412,7 @@ def main():
     a.add_argument("--curva", action="store_true", help="de 1 a 8 notas sin bateria, unos 2 minutos con --veces 3")
     a.add_argument("--nucleos", action="store_true", help="con el segundo nucleo en ON y en OFF, unos 5 minutos con --veces 2")
     a.add_argument("--motores", metavar="13,27", help="todos los sonidos de esos motores, con bateria, en 6 y 4 notas")
+    a.add_argument("--epiano", metavar="CASOS", help="solo E-PIANO con bateria y esos PUNCH: \"sin PUNCH,LOOP 8,KILL MID,AUTO-PAN\"")
     a.add_argument("--salida", default="medicion-26")
     o = a.parse_args()
     if not o.emulador and not o.jim_dijo_si:
@@ -408,7 +426,7 @@ def main():
     m.estado()
     m.nucleo("al partir")
     try:
-        m.curva(o.veces) if o.curva else m.nucleos(o.veces) if o.nucleos else m.ataque(o.veces) if o.ataque else m.otros(o.veces, [int(x) for x in o.motores.split(",")]) if o.motores else m.pantallas(o.veces) if o.pantallas else m.tono(o.veces) if o.tono else m.referencia(o.veces) if o.referencia else m.corre(o.veces)
+        m.epiano(o.veces, o.epiano.split(",")) if o.epiano else m.curva(o.veces) if o.curva else m.nucleos(o.veces) if o.nucleos else m.ataque(o.veces) if o.ataque else m.otros(o.veces, [int(x) for x in o.motores.split(",")]) if o.motores else m.pantallas(o.veces) if o.pantallas else m.tono(o.veces) if o.tono else m.referencia(o.veces) if o.referencia else m.corre(o.veces)
     finally:
         try:
             m.nucleo("al terminar")
