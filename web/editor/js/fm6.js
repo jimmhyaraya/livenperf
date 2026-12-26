@@ -65,16 +65,18 @@ export const FM6 = (() => {
      the SysEx that were not 6-operator voices (4-op, another maker, universal...), sysex: the file held any */
   function parseSysex(bytes) {
     const d = Uint8Array.from(bytes), voices = [], kinds = [];
-    let badSum = 0, short = 0, skipped = 0;
+    let badSum = 0, short = 0, skipped = 0, dirty = 0;
     const add = (v) => voices.push({ v, name: name(v) });
     const kind = (k) => { skipped++; if (!kinds.includes(k)) kinds.push(k); };
     const sysex = d.includes(0xF0);
     if (d[0] !== 0xF0 && !sysex) {                  /* raw data: banks of 4096, one voice of 155 or packed 128 */
       if (d.length && d.length % 4096 === 0) {
         for (let o = 0; o < d.length; o += 128) add(unpack(d.subarray(o, o + 128)));
+      } else if (d.length >= 4096 + 6 && d.length <= 4096 + 8 && d[0] === 0x43) {   /* a bank without its F0 */
+        for (let o = 5; o + 128 <= 5 + 4096; o += 128) add(unpack(d.subarray(o, o + 128)));
       } else if (d.length === SIZE) add(sanitize(d));
       else if (d.length === PACKED) add(unpack(d));
-      return { voices, badSum, short, skipped, kinds, sysex };
+      return { voices, badSum, short, skipped, kinds, sysex, dirty };
     }
     for (let i = 0; i < d.length; i++) {
       if (d[i] !== 0xF0) continue;
@@ -83,7 +85,12 @@ export const FM6 = (() => {
         const want = f === 0 ? SIZE : 4096, s0 = i + 6;
         let e = s0;
         while (e < d.length && e < s0 + want && d[e] < 0x80) e++;
-        const data = d.subarray(s0, e);
+        let data = d.subarray(s0, e);
+        /* (PO 2026-12-11, files found in the wild) a byte with its top bit set inside a whole message (the F7 where it
+           belongs, after the checksum): the message is read whole, every byte to 7 bits, and said like a bad checksum */
+        if (e < s0 + want && s0 + want + 1 < d.length && d[s0 + want + 1] === 0xF7) {
+          e = s0 + want; data = d.subarray(s0, e).map((x) => x & 0x7F); dirty++;
+        }
         if (data.length < want) short++;
         else if (e < d.length && d[e] < 0x80 && checksum(data) !== d[e]) badSum++;
         if (f === 0) {
@@ -101,7 +108,7 @@ export const FM6 = (() => {
       else if (id !== undefined && id < 0x80) kind("maker:" + (id === 0 ? [0, d[i + 2], d[i + 3]] : [id])
         .map((x) => (x ?? 0).toString(16).toUpperCase().padStart(2, "0")).join(" "));
     }
-    return { voices, badSum, short, skipped, kinds, sysex };
+    return { voices, badSum, short, skipped, kinds, sysex, dirty };
   }
   function singleSysex(v, ch = 0) {
     const data = Array.from(sanitize(v));

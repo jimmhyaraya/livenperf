@@ -73,7 +73,7 @@ static void test_ring(void)
         send(d1);
         if (n == 2u)
             send(d2);
-        want[nw++] = (st >> 4) | st << 8 | d1 << 16 | (n == 2u ? d2 : 0u) << 24;
+        want[nw++] = 0x10u | (st >> 4) | st << 8 | d1 << 16 | (n == 2u ? d2 : 0u) << 24;   /* (2.3, QA M23-02: cable 1, TRS) */
         if (nw >= 200000u)
             break;
     }
@@ -126,8 +126,8 @@ static void test_ring(void)
         uint32_t ok = 0, p;
         while (mi_r != mi_w) {
             p = midi_in_q[mi_r++ % MQ];
-            ok |= (p == (0x9u | 0x91u << 8 | 60u << 16 | 90u << 24)) << 0;
-            ok |= (p == (0x8u | 0x81u << 8 | 60u << 16)) << 1;
+            ok |= (p == (0x19u | 0x91u << 8 | 60u << 16 | 90u << 24)) << 0;   /* (2.3: cable 1) */
+            ok |= (p == (0x18u | 0x81u << 8 | 60u << 16)) << 1;
         }
         CHECK(ok == 3u, "#264: after an overrun of the ring (200 bytes unread) the next messages come within 8 ms, in order");
     }
