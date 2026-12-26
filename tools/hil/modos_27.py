@@ -64,7 +64,7 @@ class Modos:
         for e in (13, 28):
             ns = m.tabla.get(e, [])
             x += [("%s" % ns[k], (e, k), "plain", None, None) for k in dict.fromkeys((len(ns) // 4, len(ns) // 2, len(ns) * 3 // 4)) if ns]   # (the first and the last of J-PRO: mono)
-        x += [(son, (e, ns.index(son)), "plain", None, None) for e, ns in m.tabla.items() for son in CZ1 if son in ns]
+        x += [(son, (e, ns.index(son)), "plain", None, None) for e, ns in m.tabla.items() if "SYN CLAV 1" in ns for son in CZ1 if son in ns]
         pro = len(m.tabla.get(13, [])) // 2
         x += [(son, q, "FREEZE, REV 127", FREEZE, 127) for son, q in
               [(s, q) for s, q, c, _, _ in x if c == "plain" and (s == "RAIN PLUCK" or q == (13, pro))]]
