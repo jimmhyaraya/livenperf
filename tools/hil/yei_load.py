@@ -254,7 +254,7 @@ def main():
     finally:
         u.notes(8, False)
         if a.c1v:
-            u.ask(YEI_LOADSTAT, [0, C1V_AUTO, 0])    # (the second core's own share again, no effects there)
+            u.ask(YEI_LOADSTAT, [0, C1V_AUTO, 1])    # (as it starts since 0.8.7: its own share, the effects there too)
         for p, v in was:
             put(u, 1, p, v)
         if back != 16383:
