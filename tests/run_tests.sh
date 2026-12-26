@@ -316,6 +316,13 @@ run "LIVEnPERF 2.4: no sum past 32 bits in the render: every preset at full, eve
 run "LIVEnPERF 2.4: an automatic write never while a voice sounds" sh tests/lnp_aq24.sh
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_stuck_test" tests/lnp_stuck_test.c -lm
 run "LIVEnPERF 1.4.3: no note left sounding (LATCH off with a key held, a sound changed under the ARP and the pedal, a note again on another track)" "$OUT/lnp_stuck_test"
+# LIVEnPERF 2.7: GLO > PLAY > NOTES (SAFE / NORMAL / MAX): the limits on 1..3 parts, the page, the setting; MAX sounds as with no limits
+for b in "" "-DBOARD_SMK37=1"; do
+    $CC -O2 -w $b -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_notes_test" tests/lnp_notes_test.c -lm
+    $CC -O2 -w $b -DLNP_LOAD=0 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_notes_off" tests/lnp_notes_test.c -lm
+    run "LIVEnPERF 2.7: SAFE / NORMAL / MAX, the notes at once by engine $b" "$OUT/lnp_notes_test"
+    run "LIVEnPERF 2.7: MAX sounds as the core with no limits $b" sh -c "[ \"\$($OUT/lnp_notes_test hash)\" = \"\$($OUT/lnp_notes_off hash)\" ]"
+done
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -DLNP_TEXTURE=1 -DLNP_SEQ_UI=1 -o "$OUT/fx251_test" tests/fx251_test.c -lm
 run "after Felucca 1.4 / 1.5: INSERT, filter TYPE, ENV SYNC, LFO 2, drum mutes, MIDI LEARN" "$OUT/fx251_test"
 

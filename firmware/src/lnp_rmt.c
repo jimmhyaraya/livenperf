@@ -555,6 +555,9 @@ static const lnp_ghl_t LNP_GH_PLAY[] = {{"QUANT: A BANK ASKED FOR", 14, 4, 4, 0}
                                         {"COMES ON THE BAR", 14, 22, 4, 0},          /* (2.0.1, QA P201-H-02) */
                                         {"COUNT IN: A BAR OF CLICKS", 14, 44, 2, 1},
                                         {"BEFORE PLAY", 14, 62, 2, 1},
+#if LNP_LOAD
+                                        {"NOTES: FEWER, STEADIER", 14, 84, 2, 2},   /* (2.7; under it, how many) */
+#endif
 #if LNP_GH_ALL
                                         {"DUCK: KICK DIPS THE SYNTHS", 0, 0, 2, 3},
 #endif
@@ -653,6 +656,8 @@ UI_SMALL static const char *lnp_glo_help(uint32_t g, uint32_t k, lnp_gh_t *m)
     if (k >= n)
         return 0;
     t += k, s = t->s, tone = t->tone;
+    if (g == GR_LPLAY)                                   /* (2.7, UX) the knob turned last: its lines lit */
+        tone = t->knob == lnp_play_k ? 4u : 2u;
     if (g == GR_LMIDI && !k && (lnp_mpc_off || !lnp_mch))
         tone = 1u;
     if (g == GR_LMCH && k == 1u && !t->s) {
