@@ -629,10 +629,11 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
     <li><b>MIDI LEARN en J-PRO.</b> CUTOFF se puede aprender; algunos de los valores nuevos de J-PRO, no.</li>
   </ul>
   <h3 id="known-problems">Problemas conocidos de la 2.7</h3>
-  <p>En el <span class="nw">FM-1</span> y el <span class="nw">SMK-37</span>; se corregirán en una versión posterior. <a href="https://github.com/jimmhyaraya/livenperf/releases/tag/v2.7">Notas de la versión 2.7</a> (en inglés).</p>
+  <p>En el <span class="nw">FM-1</span> y el <span class="nw">SMK-37</span>; se trabaja en ellos para una versión posterior. <a href="https://github.com/jimmhyaraya/livenperf/releases/tag/v2.7">Notas de la versión 2.7</a> (en inglés).</p>
   <ul>
     <li><b>Empezar a grabar por USB con carga máxima (SMK-37).</b> Con un sonido muy pesado, ocho notas, la batería y KILL MID a la vez, el sonido puede cortarse un instante en el primer segundo de la grabación, y pueden perderse una o dos notas. En las pruebas ocurrió en cerca de 1 de cada 10 inicios, y en ninguno con carga normal.</li>
-    <li><b>Grabación USB a 48 kHz.</b> A 48 kHz, un sonido muy pesado con batería y un efecto PUNCH puede quedar grabado con cortes.</li>
+    <li><b>Grabación USB a 48 kHz.</b> A 48 kHz, un sonido muy pesado con batería y un efecto PUNCH puede quedar grabado con cortes. Medido en el SMK-37 Pro; sin medir en la FM-1. De fábrica viene en 44.1 kHz.</li>
+    <li><b>Guardar con la música detenida, en ensayo.</b> Una nota tocada en el momento en que el equipo guarda tu último cambio puede sonar con un clic o cortarse un instante. No ocurre en SHOW ni durante PLAY.</li>
     <li><b>SMK-37, pads ENGINE en J-PRO.</b> Con SAW y PULSE encendidos a la vez en OSC A, los pads 1 y 2 se encienden pero no cambian el sonido. El pad 8 (POLY MOD) no produce cambios audibles en un sonido sin destinos de POLY MOD activos, como POLY BRASS o POLY PAD.</li>
     <li><b>Luz de SAVE en SHOW.</b> La luz de SAVE queda apagada en SHOW aunque el botón funciona.</li>
     <li><b>J-PRO, página LFO.</b> Después de definir una forma en el panel J-PRO, WAVE en la página LFO muestra -- y no tiene efecto en ese sonido.</li>
