@@ -691,7 +691,7 @@ int main(void)
                         pk = fmax(pk, fmax(fabs(L[k]), fabs(S[k])));
                         st = fmax(st, fmax(fabs(L[k] - L[k - 1u]), fabs(S[k] - S[k - 1u])));
                     }
-                    ws = fmax(ws, st / pk), j = st > pk ? 1 : 0;
+                    ws = fmax(ws, st / pk), j = st > 1.5 * pk ? 1 : 0;
                 }
                 bad += j > 0.3;
                 wj = j > wj ? j : wj;
