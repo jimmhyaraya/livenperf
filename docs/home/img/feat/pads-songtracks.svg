@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 478 130" role="img" aria-label="pads-songtracks">
+<rect width="478" height="130" rx="12" fill="#151310" stroke="#3a3328"/>
+<rect x="10" y="10" width="52" height="52" rx="7" fill="#6E9BE0"/>
+<rect x="68" y="10" width="52" height="52" rx="7" fill="#6CBE8C" stroke="#fff" stroke-width="3"/>
+<rect x="126" y="10" width="52" height="52" rx="7" fill="#E3CF5C"/>
+<rect x="184" y="10" width="52" height="52" rx="7" fill="#E0664A"/>
+<rect x="242" y="10" width="52" height="52" rx="7" fill="#D05470"/>
+<rect x="300" y="10" width="52" height="52" rx="7" fill="#B77FC4"/>
+<rect x="358" y="10" width="52" height="52" rx="7" fill="#6FC2C9"/>
+<rect x="416" y="10" width="52" height="52" rx="7" fill="#D8D0C4"/>
+<rect x="10" y="68" width="52" height="52" rx="7" fill="#287CFF"/>
+<text x="36" y="100" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="16" font-weight="700" fill="#111">T1</text>
+<rect x="68" y="68" width="52" height="52" rx="7" fill="#0c552f"/>
+<text x="94" y="100" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="16" font-weight="700" fill="#f2e6d0">T2</text>
+<rect x="126" y="68" width="52" height="52" rx="7" fill="#6b530a"/>
+<text x="152" y="100" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="16" font-weight="700" fill="#f2e6d0">T3</text>
+<rect x="184" y="68" width="52" height="52" rx="7" fill="#6b290a"/>
+<text x="210" y="100" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="16" font-weight="700" fill="#f2e6d0">DR</text>
+<rect x="242" y="68" width="52" height="52" rx="7" fill="#4e4e4e"/>
+<text x="268" y="100" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="16" font-weight="700" fill="#f2e6d0">S−</text>
+<rect x="300" y="68" width="52" height="52" rx="7" fill="#4e4e4e"/>
+<text x="326" y="100" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="16" font-weight="700" fill="#f2e6d0">S+</text>
+<rect x="358" y="68" width="52" height="52" rx="7" fill="#6E9BE0"/>
+<text x="384" y="100" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="16" font-weight="700" fill="#111">◀</text>
+<rect x="416" y="68" width="52" height="52" rx="7" fill="#E3CF5C"/>
+<text x="442" y="100" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="16" font-weight="700" fill="#111">▶</text>
+</svg>
