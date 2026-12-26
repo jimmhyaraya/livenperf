@@ -62,16 +62,17 @@ static const param_desc_t *c8_desc(uint32_t id)        /* 0: the common one */
 
 /* the TONE SELECTOR: its 22 tones by the original's boards, a resistor R to each control: the share 10K / (10K + R) of it
  * (its loading not counted), a wire full, nothing 0; the times and the resonances the other way round (more voltage is
- * faster, and Q 0.5) */
+ * faster, and Q 0.5). By ear against recordings, not the boards (JJ): the soft breath of STRING 3 and 4 and of FLUTE (NOI),
+ * FLUTE's attack, FUNKY 2's filter (open at once and shut sooner), FUNKY 4's low peak (RH) */
 #define C8_NT 11u
 static const char *const C8_TN[2][C8_NT] = {{"STRING 1", "STRING 3", "BRASS 1", "FLUTE", "E.PIANO", "CLAVI 1", "HARPSI 1", "ORGAN 1", "GUITAR 1", "FUNKY 1", "FUNKY 3"},
                                           {"STRING 2", "STRING 4", "BRASS 2", "BRASS 3", "BASS", "CLAVI 2", "HARPSI 2", "ORGAN 2", "GUITAR 2", "FUNKY 2", "FUNKY 4"}};
 static const uint8_t C8_TONE[2][C8_NT][22] = {
     {   /* PSPD PWM PW WAV NOI | HPF RH LPF RL | IL AL A D R | SIN | A D S R LEV | IB AB */
         {0, 0, 0, 5, 0, 76, 46, 115, 0, 49, 93, 95, 69, 14, 6, 109, 113, 113, 15, 127, 58, 0},             /* STRING 1 */
-        {0, 0, 0, 5, 0, 0, 0, 127, 0, 0, 84, 112, 101, 67, 0, 119, 127, 73, 61, 127, 45, 0},               /* STRING 3 */
+        {0, 0, 0, 5, 3, 0, 0, 127, 0, 0, 84, 112, 101, 67, 0, 119, 127, 73, 61, 127, 45, 0},                /* STRING 3 */
         {0, 0, 0, 5, 0, 0, 0, 84, 51, 24, 55, 109, 106, 0, 6, 57, 101, 78, 0, 127, 45, 64},                /* BRASS 1 */
-        {0, 0, 0, 5, 0, 21, 76, 73, 95, 66, 9, 82, 106, 34, 0, 87, 127, 66, 36, 127, 18, 18},              /* FLUTE */
+        {0, 0, 0, 5, 1, 21, 76, 73, 95, 66, 9, 82, 106, 34, 0, 93, 127, 66, 36, 127, 18, 18},              /* FLUTE */
         {0, 8, 42, 2, 0, 22, 41, 30, 69, 0, 70, 0, 82, 0, 64, 32, 99, 7, 46, 58, 51, 0},                   /* ELECTRIC PIANO */
         {0, 0, 89, 3, 0, 78, 49, 89, 63, 0, 64, 0, 97, 32, 0, 0, 85, 16, 0, 58, 14, 0},                    /* CLAVICHORD 1 */
         {0, 0, 73, 2, 0, 93, 0, 108, 17, 0, 0, 0, 0, 0, 0, 0, 99, 0, 34, 127, 0, 0},                       /* HARPSICHORD 1 */
@@ -81,7 +82,7 @@ static const uint8_t C8_TONE[2][C8_NT][22] = {
         {73, 10, 70, 6, 0, 73, 127, 0, 127, 127, 127, 127, 127, 127, 93, 0, 127, 113, 41, 127, 127, 49},   /* FUNKY 3 */
     }, {
         {0, 0, 0, 5, 0, 78, 0, 118, 0, 0, 0, 0, 0, 0, 0, 23, 105, 113, 41, 127, 40, 0},                    /* STRING 2 */
-        {0, 0, 0, 5, 0, 34, 0, 109, 0, 86, 32, 57, 112, 36, 0, 72, 0, 113, 27, 108, 40, 55},               /* STRING 4 */
+        {0, 0, 0, 5, 3, 34, 0, 109, 0, 86, 32, 57, 112, 36, 0, 72, 0, 113, 27, 108, 40, 55},                /* STRING 4 */
         {0, 0, 0, 5, 0, 0, 0, 89, 34, 66, 42, 117, 72, 0, 0, 61, 99, 113, 0, 127, 40, 64},                 /* BRASS 2 */
         {0, 0, 0, 5, 0, 34, 82, 55, 76, 40, 109, 76, 69, 36, 0, 57, 72, 60, 43, 108, 40, 64},              /* BRASS 3 */
         {0, 0, 73, 2, 0, 0, 0, 58, 127, 9, 95, 0, 57, 18, 0, 38, 97, 0, 0, 127, 40, 0},                    /* BASS */
@@ -89,8 +90,8 @@ static const uint8_t C8_TONE[2][C8_NT][22] = {
         {0, 0, 73, 2, 0, 100, 0, 108, 0, 0, 0, 0, 0, 0, 0, 0, 78, 0, 0, 127, 0, 0},                        /* HARPSICHORD 2 */
         {0, 0, 0, 6, 0, 0, 0, 78, 127, 0, 0, 0, 0, 0, 0, 0, 46, 26, 0, 127, 0, 0},                         /* ORGAN 2 */
         {0, 0, 0, 1, 0, 40, 127, 45, 127, 0, 102, 0, 99, 36, 76, 0, 113, 4, 27, 58, 40, 0},                /* GUITAR 2 */
-        {0, 0, 0, 5, 0, 73, 46, 89, 82, 91, 86, 78, 57, 0, 0, 34, 72, 30, 0, 86, 70, 0},                   /* FUNKY 2 */
-        {0, 0, 0, 5, 0, 76, 127, 78, 106, 0, 127, 67, 76, 0, 127, 0, 67, 58, 0, 127, 58, 81},              /* FUNKY 4 */
+        {0, 0, 0, 5, 0, 73, 46, 89, 82, 91, 86, 0, 36, 0, 0, 34, 72, 30, 0, 86, 70, 0},                     /* FUNKY 2 */
+        {0, 0, 0, 5, 0, 76, 20, 78, 106, 0, 127, 67, 76, 0, 127, 0, 67, 58, 0, 127, 58, 81},                /* FUNKY 4 */
     }};
 /* .. value i of channel k's tone n: every one has VCF LEVEL and INITIAL LEVEL full, AFTER LEVEL full or none (WAV's 4) */
 static int16_t c8_tval(uint32_t k, uint32_t n, uint32_t i)
@@ -176,26 +177,26 @@ static const c8_y_t C8_Y[NELEM(DUAL_PRESETS)] = {
 static const uint8_t DUAL_LVL[NELEM(DUAL_PRESETS)] = {   /* (tools/yei_levels.py) */
     DUAL_LV(-33),   /* Brass 16+8 */
     DUAL_LV(-31),   /* Night Brass */
-    DUAL_LV(-27),   /* Night String */
+    DUAL_LV(-29),   /* Night String */
     DUAL_LV(-15),   /* Soft Guitar */
-    DUAL_LV(-18),   /* Guitar Bass */
-    DUAL_LV(-14),   /* Two Guitars */
+    DUAL_LV(-24),   /* Guitar Bass */
+    DUAL_LV(-16),   /* Two Guitars */
     DUAL_LV(-30),   /* Air Flute */
     DUAL_LV(-28),   /* Strings 1+2 */
-    DUAL_LV(1),   /* E.Piano */
-    DUAL_LV(-20),   /* Clavi 1+2 */
-    DUAL_LV(-8),   /* Harpsi 1+2 */
-    DUAL_LV(-31),   /* Organ 1+2 */
-    DUAL_LV(-20),   /* Funky 1+2 */
-    DUAL_LV(-31),   /* Funky 3+4 */
-    DUAL_LV(-30),   /* Brass 1+3 */
-    DUAL_LV(-24),   /* Brass+String */
+    DUAL_LV(-6),   /* E.Piano */
+    DUAL_LV(-17),   /* Clavi 1+2 */
+    DUAL_LV(-10),   /* Harpsi 1+2 */
+    DUAL_LV(-33),   /* Organ 1+2 */
+    DUAL_LV(-30),   /* Funky 1+2 */
+    DUAL_LV(-35),   /* Funky 3+4 */
+    DUAL_LV(-31),   /* Brass 1+3 */
+    DUAL_LV(-28),   /* Brass+String */
     DUAL_LV(-36),   /* Flute+String */
     DUAL_LV(-15),   /* Bass */
     DUAL_LV(-23),   /* Sine Lead */
     DUAL_LV(-29),   /* Flute+Guitar */
-    DUAL_LV(-5),   /* Ring Bells */
-    DUAL_LV(-15),   /* Trem. Piano */
+    DUAL_LV(-9),   /* Ring Bells */
+    DUAL_LV(-14),   /* Trem. Piano */
     DUAL_LV(-28),   /* Slow Dawn */
     DUAL_LV(-25),   /* Init */
 };

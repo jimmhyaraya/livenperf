@@ -12,6 +12,7 @@
  * BENCH=1 prints the host ns per block of a ramping block against a steady one.
  *   cc -O2 -w -Ibuild/gen -Ifirmware/src -o build/host/yei_ramp_test tests/yei_ramp_test.c -lm */
 #define main hostsim_main
+#define C8_TEST 1
 #include "hostsim.c"
 #undef main
 #include <stdarg.h>
@@ -142,6 +143,7 @@ static void ck(const char *what, uint32_t e, int spread, int px, int a, int b, i
 int main(void)
 {
     uint32_t i;
+    c8_apart = 0;                                       /* (J-C80 in tune: a beat is no jump) */
     printf("yei ramp: J-C80 SINE LEAD = preset %u, note 40, CTL %u\n", (unsigned)sine_preset(), (unsigned)CTL);
     ck("LEVEL 0 -> 127", ENGI_DUAL, 0, P_LEVEL, 0, 127, W_OUT);
     ck("LEVEL 127 -> 40", ENGI_DUAL, 0, P_LEVEL, 127, 40, W_OUT);

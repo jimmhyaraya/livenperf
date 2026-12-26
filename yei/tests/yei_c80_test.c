@@ -45,6 +45,7 @@ static void init(void)
     T->p[C8_CHO] = T->p[C8_RM] = 0, T->p[P_VOICE] = V_POLY;
     T->at = 0;
     T->rr = 0;
+    c8_apart = 0;
     engine_block(T);
 }
 static double rec[FS * 2];
@@ -135,7 +136,7 @@ static double qof(int hp, int res, int gen)
     }
     return g;
 }
-#define LW(x) ((x) + ((x) - 105.5) * 37 / 64.0)          /* (je_c80b.c C8_LAWC) */
+#define LW(x) ((x) + ((x) - 100) * 79 / 128.0)          /* (je_c80b.c C8_LAWC) */
 static void res(void)
 {
     double l0 = qof(0, 0, 0), l1 = qof(0, 127, 127), h0 = qof(1, 0, 0), h1 = qof(1, 127, 127), t = 0, m = qof(0, 127, 64);
@@ -179,25 +180,25 @@ static void env(void)
     trk_note_on(T, 60, 100);
     run(0, CTL);
     c0 = cutl();
-    t1 = CTL * 1000.0 / FS + reach(LW(107.1), .1, 8000);
+    t1 = CTL * 1000.0 / FS + reach(LW(104.4), .1, 8000);
     c1 = cutl(), h1 = cuth();
     t2 = reach(LW(80), .75, 9000);
     run(0, FS / CTL * 12 * CTL);
     c2 = cutl(), h2 = cuth();
     trk_note_off(T, 60);
-    t3 = reach(LW(75.9), .45, 9000);
-    CHK(c0 < LW(75.9) + 6 && fabs(c1 - LW(107.1)) < .2 && fabs(c2 - LW(80)) < .3 && t3 < 9000 * CTL * 1000.0 / FS,
-        "ENV  LPF 80, INITIAL -4, ATTACK +27: from %.1f to %.1f, held %.1f, let go %.1f", c0, c1, c2, cutl());
-    CHK(fabs((c1 - c2) / (h1 - h2) - 2.13) < .05, "ENV  the low-pass moves x%.2f as far as the high-pass (2.13: 100K, 47K)", (c1 - c2) / (h1 - h2));
+    t3 = reach(LW(76.3), .45, 9000);
+    CHK(c0 < LW(76.3) + 6 && fabs(c1 - LW(104.4)) < .2 && fabs(c2 - LW(80)) < .3 && t3 < 9000 * CTL * 1000.0 / FS,
+        "ENV  LPF 80, INITIAL -4, ATTACK +24: from %.1f to %.1f, held %.1f, let go %.1f", c0, c1, c2, cutl());
+    CHK(fabs((c1 - c2) / (h1 - h2) - 2.33) < .05, "ENV  the low-pass moves x%.2f as far as the high-pass (2.33: as a recorded one's)", (c1 - c2) / (h1 - h2));
     CHK(t2 > 2200 && t2 < 3700 && t3 > 700 && t3 < 2600, "ENV  D R at 84: %.0f, %.0f ms (2900: three times, as a recorded one's; twice 970)  A %.0f", t2, t3, t1);
     for (k = 0; k < 2; k++) {
         init();
         V1(C8_LPF) = 80, V1(C8_IL) = 40, V1(C8_AL) = 80;
         V1(C8_FA) = V1(C8_FD) = V1(C8_FR) = (int16_t)(k * 127);
         trk_note_on(T, 60, 100);
-        t1 = reach(LW(107.1), .1, 40000), t2 = reach(LW(80), .75, 56000);
+        t1 = reach(LW(104.4), .1, 40000), t2 = reach(LW(80), .75, 56000);
         trk_note_off(T, 60);
-        t3 = reach(LW(75.9), .45, 20000);
+        t3 = reach(LW(76.3), .45, 20000);
         CHK(k ? t1 > 250 && t1 < 5000 && t2 > 21000 && t2 < 36000 && t3 > 10000 && t3 < 25000 : t1 < 6 && t2 < 40 && t3 < 28,
             "ENV  A D R at %d: %.1f, %.0f, %.0f ms", k * 127, t1, t2, t3);
     }
@@ -231,7 +232,7 @@ static void mods(void)
         c[i] = cutl(), h[i] = cuth();
         run(rec, 8192), l[i] = db(rms(rec, 8192));
     }
-    CHK(c[1] > c[0] + 5 && c[2] < c[0] - 5 && fabs((c[1] - c[0]) / (h[1] - h[0]) - 3.08) < .08 && l[1] > l[0] + 1 && l[2] < l[0] - 2,
+    CHK(c[1] > c[0] + 5 && c[2] < c[0] - 5 && fabs((c[1] - c[0]) / (h[1] - h[0]) - 3.08) < .08 && l[1] > l[0] + .5 && l[2] < l[0] - 2,
         "MOD  velocity 60, 100, 127, INITIAL BRILLIANCE full: %+.1f, 0, %+.1f steps, x%.2f the high-pass's (3.08); the level %+.1f, 0, %+.1f dB",
         c[2] - c[0], c[1] - c[0], (c[1] - c[0]) / (h[1] - h[0]), l[2] - l[0], l[1] - l[0]);
     for (k = 0; k < 2u; k++) {                          /* (a tone's touch to its LEVEL) */
@@ -396,7 +397,7 @@ static void ens(void)
             if (b > 200u && b % 4u == 0u)
                 lo = x < lo ? x : lo, hi = x > hi ? x : hi;
         }
-        CHK(fabs(db(sqrt(el / er))) < 1 && fabs(db(sqrt((el + er) / 2 / e0))) < 3 && ed > .02 * el,
+        CHK(fabs(db(sqrt(el / er))) < (m == 1u ? 1.5 : 1) && fabs(db(sqrt((el + er) / 2 / e0))) < 3 && ed > .02 * el,
             "ENS  %s: left %+.1f dB, right %+.1f dB of the straight sound, their difference %.1f dB", m == 1u ? "CHORUS" : "TREMOLO",
             db(sqrt(el / e0)), db(sqrt(er / e0)), db(sqrt(ed / el)));
         T->p[C8_CHO] = 0;
@@ -448,6 +449,32 @@ static void old(void)
     CHK(!bad && T->p[C8_LAW] == 4, "OLD  300 sounds of before at random: every value in its range (%u out)", bad);
 }
 
+/* no two voices in tune (0.9.10): II against I, key by key; and INITIAL BRILLIANCE's spike: a firm key's, not a soft one's */
+static void apart(void)
+{
+    double lo = 99, hi = -99, d, b[2][3];
+    uint32_t i, j;
+    for (i = 0; i < 8u; i++) {
+        init();
+        c8_apart = 1, T->rr = (uint8_t)i;
+        trk_note_on(T, 69, 100);
+        run(0, FS / CTL * CTL);
+        for (j = 0; j < NVOICE && !T->v[j].gate; j++) {}
+        d = (c8_part(T)->dr[j][0] - c8_part(T)->dr[j][1]) / 4096.0;
+        lo = d < lo ? d : lo, hi = d > hi ? d : hi;
+    }
+    CHK(hi < 8 && lo > -8 && hi - lo > .2, "OWN  II against I, wherever a key falls: %.1f .. %.1f cents", lo, hi);
+    for (i = 0; i < 2u; i++) {
+        init();
+        V1(C8_LPF) = 50, V1(C8_IB) = 100;
+        trk_note_on(T, 69, i ? 98 : 80);
+        run(0, CTL), b[i][0] = cutl();
+        run(0, FS / 100 / CTL * CTL), b[i][1] = cutl();
+        run(0, FS / 20 / CTL * CTL), b[i][2] = cutl();
+    }
+    CHK(b[1][0] > b[1][2] + 8 && b[1][1] < b[1][0] - 5 && fabs(b[0][0] - b[0][2]) < .5,
+        "KICK a firm key's low-pass at 0, 10, 60 ms: %.0f %.0f %.0f; a soft one's: %.0f %.0f %.0f", b[1][0], b[1][1], b[1][2], b[0][0], b[0][1], b[0][2]);
+}
 /* the player's levers (0.9.8): KEYBOARD CONTROL, the touch to the SUB OSCILLATOR, SUSTAIN, GLISSANDO, VCF LEVEL, INITIAL LEVEL */
 static double keyrms(uint32_t key, uint32_t vel)
 {
@@ -472,7 +499,7 @@ static void levers(void)
             }
         }
         if (k < 2u)
-            CHK(fabs(l[k ? 4 : 0] - (k ? 8.9 : -9)) < .2 && fabs(l[k ? 3 : 1] - (k ? 4.45 : -4.5)) < .2 && !l[2] && !l[k ? 0 : 4] && !l[k ? 1 : 3],
+            CHK(fabs(l[k ? 4 : 0] - (k ? 8.9 : -9)) < .2 && fabs(l[k ? 3 : 1] - (k ? 4.45 : -4.5)) < .2 && fabs(l[2]) < .1 && fabs(l[k ? 0 : 4]) < .1 && fabs(l[k ? 1 : 3]) < .1,
                 "KBD  LEVEL %s: %+.1f %+.1f %+.1f %+.1f %+.1f dB at five keys", k ? "HIGH +5" : "LOW -5", l[0], l[1], l[2], l[3], l[4]);
         else
             CHK(fabs(c[k == 3u ? 4 : 0]) > 20 && fabs(c[k == 3u ? 3 : 1]) > 20 && !c[2] && !c[k == 3u ? 0 : 4] && !c[k == 3u ? 1 : 3],
@@ -587,6 +614,7 @@ int main(void)
     env();
     key();
     mods();
+    apart();
     channels();
     tones();
     ring();

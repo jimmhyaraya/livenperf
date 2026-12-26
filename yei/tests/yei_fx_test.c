@@ -841,6 +841,7 @@ static double bench(void)                                           /* the media
 int main(void)
 {
     verbose = getenv("VERBOSE") != 0;
+    c8_apart = 0;                                       /* (J-C80 in tune: a beat is no jump) */
     host_tracks_init();
     fresh(ENGI_JUNO, 0);
     t_chorus();
