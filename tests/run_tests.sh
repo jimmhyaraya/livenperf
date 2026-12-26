@@ -596,6 +596,8 @@ for b in fm1: "smk:-DBOARD_SMK37=1"; do
     run "LIVEnPERF 2.5 (${b%%:*}): GLO > LANGUAGE, the editor's cmd 102 (cut, damaged, out of order, PLAY, SHOW: refused, only its own flash written), every text, names as they are; es pt it fr de ru" \
         sh -c 'for l in es pt it fr de ru; do "$0" "$1/$l.lnplang" "$1/$l.exp" || exit 1; done' "$OUT/lnp_lang_${b%%:*}" "$OUT"
 done
+$CC -o "$OUT/lnp_mwheel_test" tests/lnp_mwheel_test.c
+run "LIVEnPERF 2.7: the SMK-37's mod wheel at rest is 0, after a false reading or a push against its stop" "$OUT/lnp_mwheel_test"
 # LIVEnPERF 2.6.3 (QA): a value that is a list of names, a name a detent, on both panels
 for b in fm1: "smk:-DBOARD_SMK37=1"; do
     $CC -O1 -w ${b#*:} -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_names_${b%%:*}" tests/lnp_names_test.c -lm &&

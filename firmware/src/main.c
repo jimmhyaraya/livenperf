@@ -161,7 +161,7 @@ static void smk_wheels(void)
         pw = zp, mw = zm, gen = wcal_gen;
     }
     perf_bend = smk_pw_bend(&pw, &wcal, fm1_in.wheel[0], fm1_ms, bend_up, bend_dn);
-    perf_modw = smk_mw_val(&mw, &wcal, fm1_in.wheel[1]);
+    perf_modw = smk_mw_val(&mw, &wcal, fm1_in.wheel[1], fm1_ms);
 }
 #endif
 
