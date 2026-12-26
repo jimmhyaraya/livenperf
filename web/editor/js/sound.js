@@ -45,7 +45,7 @@ export function parseDesc(a) {
   while (r.more) d.names.push(r.s());
   return d;
 }
-const parseDump = (a) => { const r = new Reader(a); const t = r.b(), engine = r.b(), preset = r.b(), p = []; while (r.more) p.push(r.v()); return { t, engine, preset, p }; };
+export const parseDump = (a) => { const r = new Reader(a); const t = r.b(), engine = r.b(), preset = r.b(), p = []; while (r.more) p.push(r.v()); return { t, engine, preset, p }; };
 
 export class SoundEditor {
   constructor(rq, info) { this.rq = rq; this.info = info; this.descs = new Map(); this.names = new Map(); this.t = null; }

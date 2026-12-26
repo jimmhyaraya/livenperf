@@ -16,7 +16,8 @@
 // Not in it: 0 (the working project: the FM-1 builds it from the song it loads) and 35 (USR4's flash holds the songs).
 import { LNP, SONG5, encodeSetobj, decodeSetobj, keepUnitMaps, SONG_LAY, isSongId, songLayOf, convertSongs, checkSongLens } from "./format.js";
 import { readInfo, bkList, bkRead, bkWrite, bkWriteSet, setLeftOut, smpWrite, crc32, DeviceError, SMP } from "./proto.js";
-import { UP2, UP3, isUserBank2, userLayout, decodeUpBank, encodeUpBank, encodeUpBank3, anyUserBank, userBanksFor, uLabel, withoutNewer, withoutVint, newerLost, usersGone, userNow } from "./soundfile.js";
+import { UP2, UP3, isUserBank2, userLayout, decodeUpBank, encodeUpBank, encodeUpBank3, anyUserBank, userBanksFor, uLabel, czRecords, putCzRecords, czPlace, czRef, withoutNewer, withoutVint, newerLost, usersGone, userNow } from "./soundfile.js";
+import { parseDump } from "./sound.js";
 import { KITS, TUNES, kitSlots, kitLabel, carryDrums, isUserKit, tuneRows, tuningAt } from "./kits.js";
 
 // does the file's (or move's) songs need a newer unit than songVer? (v4: 1.4.1's, v5: 2.0's; older songs go to any)
@@ -190,9 +191,10 @@ export async function restore(rq, m, keys, progress = () => {}, opt = {}) {
     if (!want.has(11)) want.set(11, new Uint8Array(0));
   }
   if (want.has(51) && !want.get(51).length) want.delete(51);   // (no bank in the backup: the unit's stays)
-  const out = { written: [], skipped: [...newer], failed: [], usersNewer: [], vintLeft: [], ...drums };
-  if (keys.includes("gSounds")) await usersFor(rq, want, out);
+  const out = { written: [], skipped: [...newer], failed: [], usersNewer: [], usersOld: [], vintLeft: [], ...drums };
+  if (keys.includes("gSounds")) await usersFor(rq, want, out, opt);
   const ids = ORDER.filter((k) => keys.includes(k)).flatMap((k) => GROUPS.find((g) => g.key === k).ids).filter((id) => want.has(id));
+  if (out.czFirst !== undefined && ids.includes(out.czFirst)) { ids.splice(ids.indexOf(out.czFirst), 1); ids.unshift(out.czFirst); }
   const total = ids.reduce((s, id) => s + Math.max(0, want.get(id).length - (isSample(id) ? SMP.DATA_OFF : 0)), 0) || 1;
   let done = 0;
   for (const id of ids) {
@@ -234,11 +236,11 @@ async function userWrite(rq, id, d, progress, out) {
 // unit lacks (an SMK-37's 58..61 on an FM-1) skipped. 0.9 (Core, same commit): a 1.0 file's banks 52/53 brought back to 6/7
 // (U01-U32, ver 1, no pattern); a bank holding U33.. said ("noSlot"); a 1.0 file with no USER sound leaves 0.9's USER as it is
 // (its 6/7 are empty: never sent).
-async function usersFor(rq, want, out) {
+async function usersFor(rq, want, out, opt = {}) {
   const has = (id) => want.has(id) && want.get(id).length;
   if (![6, 7].some((id) => want.has(id)) && ![...want.keys()].some(isUserBank2)) return;
   const items = await bkList(rq);
-  let lay = userLayout(items);
+  let lay = userLayout(items, null, !!opt.cz);
   if (lay.v === 1) {                                           // (a 0.9 unit: banks 6 / 7, 32 slots)
     const v2 = [...want.keys()].filter(isUserBank2).sort((a, b) => a - b);
     if (!v2.length) return;
@@ -264,13 +266,34 @@ async function usersFor(rq, want, out) {
   want.delete(6); want.delete(7);
   for (const id of fileIds) want.delete(id);
   if (!recs) return;
-  if (lay.unsure) lay = await userLayoutOf(rq, items);
-  const { m, over } = userBanksFor(lay, recs), fper = fileIds.map((id) => anyUserBank(want0.get(id)).per).find(Boolean) || lay.per;
+  if (lay.unsure) lay = await userLayoutOf(rq, items, !!opt.cz);
+  let cz = null;
+  if (lay.czId !== undefined) {                                // (2.7) J-CZ1's envelopes go with their sounds
+    const from = czRecords(fileIds.map((id) => want0.get(id))), end = lay.ids.length * lay.per;
+    const mine = [];
+    for (const id of lay.ids) { const it = items.find((x) => x.id === id); mine.push(it && it.len ? await bkRead(rq, it) : new Uint8Array(0)); }
+    const busy = new Set();                                    // (places that stay as they are: parts playing, sounds not written over, old sounds)
+    for (let t = 0; t < 4; t++) try { const d = parseDump(await rq([29, [t]], { timeout: 800, retries: 1 })); const k = czRef({ engine: d.engine, p: d.p }); if (k >= 0) busy.add(k); } catch (_) {}
+    mine.forEach((b, i) => { if (i * lay.per >= recs.length) anyUserBank(b).recs.forEach((r, j) => { if (i === lay.ids.length - 1) { if (r) busy.add(j); return; } const k = czRef(r); if (k >= 0) busy.add(k); }); });
+    for (let k = lay.slots; k < end; k++) if (recs[k]) busy.add(k - lay.slots);
+    // (and, while there is room, the places of the sounds about to be replaced: a cut half way leaves no sound with another's envelopes)
+    const all = new Set(busy), unit = czRecords([mine[mine.length - 1]]);
+    mine.forEach((b) => { for (const r of anyUserBank(b).recs) { const k = czRef(r); if (k >= 0) all.add(k); } });
+    let placed = czPlace(recs.slice(0, lay.slots), from, unit, all);
+    if (placed.full.length) placed = czPlace(recs.slice(0, lay.slots), from, unit, busy);
+    if (placed.full.length) { const e = new Error("czFull"); e.key = "czFull"; e.n = placed.full.length; throw e; }
+    placed.recs.forEach((r, k) => { recs[k] = r; });
+    cz = { store: placed.store, unit: mine[mine.length - 1] };
+  }
+  const { m, over, old } = userBanksFor(lay, recs), fper = fileIds.map((id) => anyUserBank(want0.get(id)).per).find(Boolean) || lay.per;
   const said = new Set();
   for (const k of over) { if (k < lay.slots) { out.usersNewer.push(`${uLabel(k)} ${recs[k].name}`); continue; } const id = UP2.OBJ0 + Math.floor(k / fper); if (!said.has(id)) { said.add(id); out.skipped.push({ id, why: "noSlot" }); } }
   for (const id of fileIds) if (!said.has(id) && !lay.ids.includes(id) && want0.get(id).length) { said.add(id); out.skipped.push({ id, why: "noSlot" }); }
   out.skipped.sort((a, b) => a.id - b.id);
+  for (const k of old || []) out.usersOld.push(`${uLabel(k)} ${recs[k].name}`);
   for (const [id, d] of m) if (lay.ids.indexOf(id) * lay.per < recs.length) want.set(id, d);   // (banks past the file's slots: as the unit has them)
+  if (cz && cz.store.size) out.czFirst = lay.czId;                // (the envelopes are written before the sounds that name them)
+  if (cz && (cz.store.size || want.has(lay.czId))) want.set(lay.czId, putCzRecords(want.has(lay.czId) ? want.get(lay.czId) : cz.unit, cz.store));
 }
 // a file's USER banks -> [slot, record] (full: an array by slot, empty banks as empty slots)
 function fileUsers(want, ids, full = false) {
@@ -311,10 +334,10 @@ export async function userOver(rq, m) {
   fileUsers(m, ids, true).forEach((r, k) => { if (r && k >= lay.slots) out.push(k + 1); });
   return out;
 }
-export async function userLayoutOf(rq, items) {
-  const lay = userLayout(items);
+export async function userLayoutOf(rq, items, cz = false) {
+  const lay = userLayout(items, null, cz);
   if (!lay.unsure) return lay;
-  try { await bkWrite(rq, UP3.OBJ0, encodeUpBank3([])); return userLayout(items, true); }
+  try { await bkWrite(rq, UP3.OBJ0, encodeUpBank3([])); return userLayout(items, true, cz); }
   catch (e) { if (e.key !== "write" && e.key !== "invalid") throw e; return userLayout(items, false); }
 }
 
