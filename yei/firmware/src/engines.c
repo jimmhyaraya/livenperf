@@ -243,7 +243,7 @@ static void yei_preset_x(int16_t *p, uint32_t e, uint32_t pi)
             p[id] = x->x[i + 1u];
     }
     if (e == ENGI_WHEEL)
-        fisa_up(p);                                     /* (every factory sound on the organ as wired, JJ) */
+        fisa_up(p), fisa_factory(p, pi);                /* (every factory sound on the organ as wired, JJ) */
 }
 /* Yei Edition: UNISON's extra voice v started r (Q32, a turn of its note) sooner (voice.c mono_play moved ph[0]): LADDER's
  * and POLYMOD's other oscillators by the same time, as LIVEnPERF's unison_spread (their *_spread, after Clipper 1.2) */

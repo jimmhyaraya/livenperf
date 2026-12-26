@@ -119,30 +119,30 @@ static const preset_t WHEEL_PRESETS[] = {
 #define YVIB(d, r) P_LD_PIT + 1, d, P_LRATE + 1, r
 #define YLVL(l) P_LEVEL + 1, l
 static const yei_px_t WHEEL_X[] = {
-    [WHEEL_COMBO_P0 + 0] = {{YVIB(2, 90), YLVL(78)}},                       /* GARAGE ORG */
-    [WHEEL_COMBO_P0 + 1] = {{YLVL(82)}},                                   /* SKA ORGAN */
-    [WHEEL_COMBO_P0 + 2] = {{YLVL(78)}},                                    /* SURF ORGAN */
-    [WHEEL_COMBO_P0 + 3] = {{YVIB(3, 94), YLVL(75)}},                       /* PSYCH ORG */
-    [WHEEL_COMBO_P0 + 4] = {{YVIB(2, 90), YLVL(93)}},                      /* 60S COMBO */
-    [WHEEL_COMBO_P0 + 5] = {{YVIB(2, 90), YLVL(85)}},                       /* COMBO ORG */
-    [WHEEL_COMBO_P0 + 6] = {{P_TRANS + 1, -12, YLVL(91)}},                 /* COMBO BASS */
-    [WHEEL_COMBO_P0 + 7] = {{YVIB(1, 88), YLVL(86)}},                      /* MELLOW TAB */
-    [WHEEL_COMBO_P0 + 8] = {{YVIB(2, 90), YLVL(76)}},                      /* FULL COMBO */
-    [WHEEL_COMBO_P0 + 9] = {{YVIB(3, 92), YLVL(85)}},                      /* SOLO REED */
-    [WHEEL_COMBO_P0 + 10] = {{YLVL(83)}},                                  /* BRIGHT TAB */
-    [WHEEL_COMBO_P0 + 11] = {{YLVL(80)}},                                  /* PERC COMBO */
-    [WHEEL_COMBO_P0 + 12] = {{P_LD_AMP + 1, 50, P_LRATE + 1, 88, YLVL(88)}},   /* TREMOLO OR */
-    [WHEEL_COMBO_P0 + 13] = {{YLVL(72)}},                                  /* ROTARY CMB */
-    [WHEEL_COMBO_P0 + 14] = {{YVIB(2, 90), YLVL(76)}},                      /* FUZZ ORGAN */
-    [WHEEL_COMBO_P0 + 15] = {{YVIB(3, 86), YLVL(85)}},                      /* SPY THEME */
-    [WHEEL_COMBO_P0 + 16] = {{YVIB(2, 92), YLVL(76)}},                     /* TEX MEX */
-    [WHEEL_COMBO_P0 + 17] = {{YVIB(1, 86), YLVL(79)}},                     /* BALLAD ORG */
-    [WHEEL_COMBO_P0 + 18] = {{YLVL(82)}},                                  /* DUB SKANK */
-    [WHEEL_COMBO_P0 + 19] = {{YLVL(82)}},                                  /* MOD ORGAN */
-    [WHEEL_COMBO_P0 + 20] = {{YVIB(5, 96), YLVL(82)}},                     /* CARNIVAL */
-    [WHEEL_COMBO_P0 + 21] = {{YVIB(2, 92), YLVL(82)}},                      /* DRIVE SOLO */
-    [WHEEL_COMBO_P0 + 22] = {{YVIB(3, 94), YLVL(84)}},                      /* PSYCH LEAD */
-    [WHEEL_COMBO_P0 + 23] = {{P_TRANS + 1, -12, YLVL(91)}},                /* LO BASS */
+    [WHEEL_COMBO_P0 + 0] = {{YVIB(2, 90), YLVL(80)}},                       /* GARAGE ORG */
+    [WHEEL_COMBO_P0 + 1] = {{YLVL(72)}},                                   /* SKA ORGAN */
+    [WHEEL_COMBO_P0 + 2] = {{YLVL(79)}},                                    /* SURF ORGAN */
+    [WHEEL_COMBO_P0 + 3] = {{YVIB(3, 94), YLVL(78)}},                       /* PSYCH ORG */
+    [WHEEL_COMBO_P0 + 4] = {{YVIB(2, 90), YLVL(87)}},                      /* 60S COMBO */
+    [WHEEL_COMBO_P0 + 5] = {{YVIB(2, 90), YLVL(86)}},                       /* COMBO ORG */
+    [WHEEL_COMBO_P0 + 6] = {{P_TRANS + 1, -12, YLVL(97)}},                 /* COMBO BASS */
+    [WHEEL_COMBO_P0 + 7] = {{YVIB(1, 88), YLVL(88)}},                      /* MELLOW TAB */
+    [WHEEL_COMBO_P0 + 8] = {{YVIB(2, 90), YLVL(70)}},                      /* FULL COMBO */
+    [WHEEL_COMBO_P0 + 9] = {{YVIB(3, 92), YLVL(93)}},                      /* SOLO REED */
+    [WHEEL_COMBO_P0 + 10] = {{YLVL(81)}},                                  /* BRIGHT TAB */
+    [WHEEL_COMBO_P0 + 11] = {{YLVL(81)}},                                  /* PERC COMBO */
+    [WHEEL_COMBO_P0 + 12] = {{P_LD_AMP + 1, 50, P_LRATE + 1, 88, YLVL(90)}},   /* TREMOLO OR */
+    [WHEEL_COMBO_P0 + 13] = {{YLVL(74)}},                                  /* ROTARY CMB */
+    [WHEEL_COMBO_P0 + 14] = {{YVIB(2, 90), YLVL(78)}},                      /* FUZZ ORGAN */
+    [WHEEL_COMBO_P0 + 15] = {{YVIB(3, 86), YLVL(83)}},                      /* SPY THEME */
+    [WHEEL_COMBO_P0 + 16] = {{YVIB(2, 92), YLVL(78)}},                     /* TEX MEX */
+    [WHEEL_COMBO_P0 + 17] = {{YVIB(1, 86), YLVL(80)}},                     /* BALLAD ORG */
+    [WHEEL_COMBO_P0 + 18] = {{YLVL(80)}},                                  /* DUB SKANK */
+    [WHEEL_COMBO_P0 + 19] = {{YLVL(73)}},                                  /* MOD ORGAN */
+    [WHEEL_COMBO_P0 + 20] = {{YVIB(5, 96), YLVL(80)}},                     /* CARNIVAL */
+    [WHEEL_COMBO_P0 + 21] = {{YVIB(2, 92), YLVL(84)}},                      /* DRIVE SOLO */
+    [WHEEL_COMBO_P0 + 22] = {{YVIB(3, 94), YLVL(86)}},                      /* PSYCH LEAD */
+    [WHEEL_COMBO_P0 + 23] = {{P_TRANS + 1, -12, YLVL(92)}},                /* LO BASS */
 };
 #undef YVIB
 #undef YLVL
@@ -168,6 +168,43 @@ static void fisa_up(int16_t *p)
     p[P_LD_PIT] = 0, p[P_E4] = 0;
     p[P_E6] = p[P_E5] = 0;
     p[TONE_LAW] = 2;
+}
+/* the factory sounds' own tabs, each unlike the others (fisa_up's eight registrations left 18 pairs of them alike, JJ):
+ * the VOICES (B16 S16 F8 O8 T8 S8 F4 S4 Q BR, bit 0 on), the BOOSTERS, VIBRATO, PERCUSSION, BASS (FS_*) */
+static const struct { uint16_t tab; uint8_t boo, vib, per, bas; } FISA_F[24] = {
+    {116, 0, 5, 0, 0},            /* GARAGE ORG */
+    {160, 0, 0, 0, 0},            /* SKA ORGAN */
+    {12, 0, 4, 0, 0},             /* SURF ORGAN */
+    {292, 32, 7, 0, 0},           /* PSYCH ORG */
+    {36, 0, 4, 0, 0},             /* 60S COMBO */
+    {324, 0, 5, 0, 0},            /* COMBO ORG */
+    {1, 0, 0, 0, 3},              /* COMBO BASS */
+    {5, 0, 4, 0, 0},              /* MELLOW TAB */
+    {511, 0, 5, 0, 0},            /* FULL COMBO */
+    {8, 0, 6, 0, 0},              /* SOLO REED */
+    {896, 0, 0, 0, 0},            /* BRIGHT TAB */
+    {68, 0, 0, 3, 0},             /* PERC COMBO */
+    {6, 0, 0, 0, 0},              /* TREMOLO ORG */
+    {85, 0, 0, 0, 0},             /* ROTARY CMB */
+    {48, 16, 5, 0, 0},            /* FUZZ ORGAN */
+    {10, 0, 6, 0, 0},             /* SPY THEME */
+    {404, 0, 5, 0, 0},            /* TEX MEX */
+    {70, 0, 4, 0, 0},             /* BALLAD ORG */
+    {132, 0, 0, 2, 0},            /* DUB SKANK */
+    {352, 0, 0, 3, 0},            /* MOD ORGAN */
+    {964, 0, 7, 0, 0},            /* CARNIVAL */
+    {16, 6, 5, 0, 0},             /* DRIVE SOLO */
+    {280, 32, 7, 0, 0},           /* PSYCH LEAD */
+    {3, 1, 0, 0, 5},              /* LO BASS */
+};
+static void fisa_factory(int16_t *p, uint32_t pi)
+{
+    if (pi - WHEEL_COMBO_P0 >= 24u)
+        return;
+    pi -= WHEEL_COMBO_P0;
+    p[FS_TAB] = (int16_t)(FISA_F[pi].tab & 127u), p[FS_TAB2] = (int16_t)(FISA_F[pi].tab >> 7);
+    p[FS_BOO] = FISA_F[pi].boo, p[FS_VIB] = FISA_F[pi].vib, p[FS_PER] = FISA_F[pi].per;
+    p[FS_BAS] = (int16_t)(FISA_F[pi].bas ? FISA_F[pi].bas : 2);
 }
 #endif
 
