@@ -22,8 +22,9 @@
  *     a compensating network: down, the bass keeps more than the treble, and it never closes. So a chord growls less with it
  *     down, and the cabinet's tail does not follow it. How far down, 26 dB and 14 for the bass, and where they part (E)
  *   - amplifier: one for the whole organ, so a chord growls and a note does not. Its curve (E). DRIVE 0: not there at all
- *   - cabinet: horn 48 / 400 rpm, drum 40 / 342, 800 Hz at 12 dB an octave (Leslie 147, measured); the horn there in 1.5 s
- *     and back in 1.8, the drum in 6 and 5.3 (between a 122XB's and another cabinet's, measured: 0.9, 5.5; 1.5, 6). The horn's circle (0.18 m), how much louder and brighter it is when it points at
+ *   - cabinet: horn 48 / 400 rpm, drum 40 / 342, 800 Hz at 12 dB an octave (Leslie 147, measured); the horn 90 % there in
+ *     1.3 s and back in 1.2, in a straight line (a 710, measured on its video); the drum in 5.5 and
+ *     4.8 (a 122XB's; that 710's, another drum, 14.6 and 9.6). The horn's circle (0.18 m), how much louder and brighter it is when it points at
  *     the microphone, and the drum's swell (E); one microphone each side, opposite. The two never lock: each motor's belt lets
  *     its rotor's speed wander by itself, ~4 % at SLOW, 1.5 at FAST (E), and they come to rest on opposite sides. Inside the box the horn is heard
  *     again off the wall across and off the back (a 147 is 74 by 52 cm; how much comes back, E): when it points away from a
@@ -52,11 +53,16 @@
 #define B3_HORN 5924                                    /* the horn's circle, samples Q8: 0.18 m, 0.525 ms */
 static const int32_t B3_ROT_SPD[2][3] = {             /* brake, SLOW, FAST: a 147's */
     {0, DRW_HZ(0.8), DRW_HZ(400 / 60.0)}, {0, DRW_HZ(40 / 60.0), DRW_HZ(342 / 60.0)}};
-#ifndef B3_ROT_T                                        /* 95 % of the way, s: horn up, down, drum up, down */
-#define B3_ROT_T(n) ((n) == 0 ? 1.5 : (n) == 1 ? 1.8 : (n) == 2 ? 6.0 : 5.3)
+#ifndef B3_ROT_T                                        /* 90 % of the way, s: horn up, down (a 710's, measured), drum up, down (a 122XB's) */
+#define B3_ROT_T(n) ((n) == 0 ? 1.3 : (n) == 1 ? 1.2 : (n) == 2 ? 5.5 : 4.8)
 #endif
-#define B3_RA(n) (int32_t)(3.0 * 1048576.0 * CTL / FS / B3_ROT_T(n) + 0.5)
-static const int32_t B3_ROT_ACC[2][2] = {{B3_RA(0), B3_RA(1)}, {B3_RA(2), B3_RA(3)}};       /* its part of the way a block, Q20 */
+/* the way is straight, as measured, its last 15 % eased: that part of what is left a block, Q20, and at most the slope */
+#define B3_RA(n) (int32_t)(6.07 * 1048576.0 * CTL / FS / B3_ROT_T(n) + 0.5)
+#define B3_RM(k, n) (int32_t)(0.91 * (B3_FAST(k) - B3_SLOW(k)) * CTL / FS / B3_ROT_T(n) + 0.5)
+#define B3_SLOW(k) ((k) ? DRW_HZ(40 / 60.0) : DRW_HZ(0.8))
+#define B3_FAST(k) ((k) ? DRW_HZ(342 / 60.0) : DRW_HZ(400 / 60.0))
+static const int32_t B3_ROT_ACC[2][2] = {{B3_RA(0), B3_RA(1)}, {B3_RA(2), B3_RA(3)}};
+static const int32_t B3_ROT_MAX[2][2] = {{B3_RM(0, 0), B3_RM(0, 1)}, {B3_RM(1, 2), B3_RM(1, 3)}};
 typedef struct {
     int32_t ln[B3_LN];                                  /* the scanner's line */
     int32_t hn[B3_HN], dn[B3_LN];                       /* the horn's air, and the drum's: as far as the horn's middle */
@@ -131,7 +137,8 @@ static void b3_block(track_t *t)
         B->wob[k] += (int32_t)(B->rng >> 16) - 32768 - (B->wob[k] >> 12);
         {
             int32_t d = spd[rot] - T->rsp[k];
-            T->rsp[k] += ((d >> 10) * B3_ROT_ACC[k][d < 0]) >> 10;
+            uint32_t dn = d < 0;
+            T->rsp[k] += clamp(((d >> 10) * B3_ROT_ACC[k][dn]) >> 10, dn ? clamp(d, -B3_ROT_MAX[k][1], 0) : 0, B3_ROT_MAX[k][0]);   /* (never past) */
         }
         T->rph[k] += (uint32_t)(T->rsp[k] + (T->rsp[k] >> 12) * (B->wob[k] >> 12) * (rot == 2u ? 3 : 8) / 10);
         if (!rot && T->rsp[k] < spd[1] >> 1)            /* .. and they come to rest side on: as loud left as right (E) */
