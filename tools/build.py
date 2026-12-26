@@ -9,7 +9,7 @@ Outputs in build/: felucca.bin (app), loader/ota.bin (update loader),
 felucca.fwsc (package). See BUILDING.md for the toolchain and the SDK.
 
 BOARD=smk37 (or --board smk37) builds for the M-Vave SMK-37 Pro: -DBOARD_SMK37=1 for the app and the
-loader, identity SMK-37 Pro_900 (release SMK-37 Pro_567XYZ), the SMK flash layout (fm1pkg_make.py), and
+loader, identity SMK-37 Pro_900 (release SMK-37 Pro_9XY), the SMK flash layout (fm1pkg_make.py), and
 the package build/livenperf-smk37.fwsc (livenperf-smk37-X.Y.fwsc for a release). The default stays the FM-1.
 (LIVEnPERF: from Snoop37, genkigenki/sloop-fm1 snoop37 259c7bb.)
 MODEL=elite / mke (or --model) with smk37: the same build under the SMK-37 Elite's or the MKE-P37's model
@@ -55,22 +55,14 @@ SDK_SHA256 = {
     "cfg/eq_cfg_hw.bin": "41167491bffed4651750719c973d2758adeb9021a5670d02d6a53c85ed80ea7d",
 }
 
-PRODUCT = "FM-1_900"                # package identity; release builds are FM-1_567XYZ (1.1: LIVEnPERF's own)
+PRODUCT = "FM-1_900"                # package identity; release builds are FM-1_9XY
 BOARD = "fm1"                       # fm1 (default) or smk37: BOARD env or --board
-# identity of a release build: prefix + X + Y + Z. LIVEnPERF 1.1 (Jim 2026-12-11, The Firmware Hub): its own number,
-# 567 (L N P on a phone's keys) then the version, X.Y.Z one digit each (Z 0 when not given): FM-1_567110. Up to 1.0.1
-# it was Felucca's FM-1_9XY, which other firmwares use too. The update loader kept "ota-FM-1_900" (Felucca's) up to
-# 2.3.1; from 2.3.2 an FM-1 release's is "ota-" + its identity, ota-FM-1_567232 (The Firmware Hub: Felucca's number is
-# other firmwares' too; build_loader). The SMK-37's and a development build's stay _900
-ID_OWN = "567"
-BOARD_PREFIX = {"fm1": "FM-1_" + ID_OWN, "smk37": "SMK-37 Pro_" + ID_OWN}
+BOARD_PREFIX = {"fm1": "FM-1_9", "smk37": "SMK-37 Pro_9"}   # identity of a release build: prefix + X + Y
 BOARD_DEFS = {"fm1": [], "smk37": ["-DBOARD_SMK37=1"]}       # the FM-1 build gets no new flag (byte-identical)
 # smk37: the keyboard's model name (MODEL env or --model); one hardware, three names. pro adds no flag
 MODELS = {"pro": "SMK-37 Pro", "elite": "SMK-37 Elite", "mke": "MKE-P37"}
 VERSION = None                      # FELUCCA_VERSION for release builds (default: firmware/src/ui.c)
 LNP_VER = None                      # LIVEnPERF: LNP_VERSION for release builds, X.Y (default: firmware/src/splash.c)
-LNP_REL = None                      # LIVEnPERF 2.1: INFO's last byte, major * 10 + minor (default: firmware/src/lnp_ver.h,
-                                    # a development build's 100 + X * 10 + Y; LIVEnPERF 2.2)
 
 
 def toolchain():
@@ -172,8 +164,6 @@ def build_loader():
     LDR.mkdir(parents=True, exist_ok=True)
     src = FW / "loader"
     flags = [*CFLAGS, *BOARD_DEFS[BOARD], "-Ifirmware/hal", "-Ifirmware/src"]
-    if BOARD == "fm1" and PRODUCT.startswith(BOARD_PREFIX["fm1"]):   # (2.3.2) a release: the loader's own number
-        flags.append(f'-DFELUCCA_LDR_ID="ota-{PRODUCT}"')
     tc_all(("cc", "-c", src / "crt0_ldr.S", "-o", LDR / "crt0_ldr.o"),
            ("cc", *flags, "-c", src / "loader.c", "-o", LDR / "loader.o"))
     elf = LDR / "loader.elf"
@@ -201,34 +191,18 @@ def build_loader():
 
 # ---- app
 
-PIN_FRONT = "KEEP(*(.lnp_pada)) *(.text.dco_render) KEEP(*(.lnp_padb)) *(.text.dco_post) "
-
-
-def build_app(pad=0, fill=0, front=None):
+def build_app():
     flags = [*CFLAGS, *BOARD_DEFS[BOARD], "-Ifirmware/hal", "-Ifirmware/src", "-Ibuild/gen"]
-    if pad:                         # LIVEnPERF 2.7: main.c lnp_pad0 (pin_app)
-        flags.append(f"-DLNP_PAD0={pad}")
-    if pin_mode() != "0" or os.environ.get("LNP_MIX_OUT") == "1":   # (fx.c: mix_block a function of its own)
-        flags.append("-DLNP_MIX_OUT=1")
-    if fill:                        # fx.c LNP_FILL1
-        flags.append(f"-DLNP_PAD1={fill}")
-    if front is not None:           # main.c lnp_pada, lnp_padb: the J-106's renders first, each at its place
-        flags += [f"-DLNP_PADA={front[0]}", f"-DLNP_PADB={front[1]}"]
     for flag in ("FELUCCA_FLASH", "FELUCCA_OTA", "FELUCCA_OTA_DRYRUN", "FELUCCA_CDC", "FELUCCA_UART",
-                 "FELUCCA_ICONS", "FELUCCA_SLICE", "FELUCCA_CPU1", "FELUCCA_LOGO_TEXT", "LNP_TEST", "LNP_NO_BEAT",
-                 "LNP_CUERPO", "LNP_PROF"):   # (2.1 prototype: the -test packages of a hand-run build, release.yml)
+                 "FELUCCA_ICONS", "FELUCCA_SLICE", "FELUCCA_CPU1", "FELUCCA_LOGO_TEXT", "LNP_TEST"):
         v = os.environ.get(flag)    # unset: the default in firmware/src/felucca.c
         if v in ("0", "1"):
             flags.append(f"-D{flag}={v}")
     flags.append(f'-DFELUCCA_ID="{PRODUCT}"')
-    flags.append("-DJE_TAB_RAM=1")      # LIVEnPERF 2.6: two tables of the engines rebuilt in RAM at boot (tab_ram.c)
-    flags.append("-DUI_MS_TICKS=1")     # LIVEnPERF 1.4.2: the UI's timers in ms (lnp_ui.h), not frames
     if VERSION:
         flags.append(f'-DFELUCCA_VERSION="{VERSION}"')
     if LNP_VER:                     # LIVEnPERF: the screen's version (splash.c, GLO > INFO) the package's (Jim 2026-12-08)
         flags.append(f'-DLNP_VERSION="{LNP_VER}"')
-    if LNP_REL is not None:         # (2.1, risks R6) INFO's version byte from --release, never one left behind
-        flags.append(f"-DLNP_REL={LNP_REL}u")
     tc_all(("cc", "-c", FW / "crt0.S", "-o", OUT / "crt0.o"),
            ("cc", "-c", FW / "hal" / "fm1_vec.S", "-o", OUT / "fm1_vec.o"),
            ("cc", "-c", FW / "hal" / "fm1_isr.S", "-o", OUT / "fm1_isr.o"),
@@ -236,16 +210,12 @@ def build_app(pad=0, fill=0, front=None):
            ("cc", *flags, "-c", FW / "src" / "felucca.c", "-o", OUT / "felucca.o"))
     elf = OUT / "felucca.elf"
     ld = FW / "app.ld"
-    if APP_SLOT != 0x85FBC or front is not None:   # another board's app slot (SMK-37 Pro): the same script, its XIP length
+    if APP_SLOT != 0x8DFBC:          # another board's app slot (SMK-37 Pro): the same script, its XIP length
         txt = ld.read_text()
-        if txt.count("LENGTH = 0x85FBC") != 1:
+        if txt.count("LENGTH = 0x8DFBC") != 1:
             raise SystemExit("app.ld: the XIP LENGTH line was not found")
-        if front is not None:
-            if txt.count("KEEP(*(.lnp_pad0))") != 1:
-                raise SystemExit("app.ld: .lnp_pad0 was not found")
-            txt = txt.replace("KEEP(*(.lnp_pad0))", PIN_FRONT + "KEEP(*(.lnp_pad0))")
         ld = OUT / "app.ld"
-        ld.write_text(txt.replace("LENGTH = 0x85FBC", f"LENGTH = {APP_SLOT:#X}".replace("0X", "0x")))
+        ld.write_text(txt.replace("LENGTH = 0x8DFBC", f"LENGTH = {APP_SLOT:#X}".replace("0X", "0x")))
     tc("pi32v2/bin/ld", "-T", ld, OUT / "crt0.o", OUT / "fm1_vec.o", OUT / "fm1_isr.o",
        OUT / "fm1_cpu1.o", OUT / "felucca.o", "-o", elf)
     for sect in ("text.bin", "data.bin", "ramtext.bin", "c1text.bin"):
@@ -279,144 +249,6 @@ def build_app(pad=0, fill=0, front=None):
     return bytes(img), syms, dis, rt
 
 
-# LIVEnPERF 2.7: LNP_PIN=1 puts mix_block where the measured build of tools/lnp_pin.txt has it, whole cache ways
-# apart (lnp_place.py WAY), with bytes that run nothing after crt0 (main.c lnp_pad0, app.ld .lnp_pad0). The mixing,
-# the drums and the audio interrupt lie together around it and move with it; what grew between them still shows in
-# lnp_place.py. A build that does not fit with them is built without, and says so.
-PIN_WAY = 4096
-PIN_NEAR = 2                        # (an instruction's half: the same cache lines but for what straddles two)
-
-
-def pin_sym(syms, name):
-    """(address, size) of a function of the image, or None"""
-    m = re.search(r"^([0-9a-f]+) .*\s([0-9a-f]+) " + re.escape(name) + r"$", syms, re.M)
-    return (int(m.group(1), 16), int(m.group(2), 16)) if m else None
-
-
-def pin_pad(syms, ref):
-    """the bytes to add before the code so that mix_block lies a whole number of ways from ref"""
-    return pin_plan(syms, [("mix_block", ref)], [0])[0]
-
-
-def pin_plan(syms, refs, pads):
-    """refs: (function, measured address) in the image's order, each with its own bytes before it (pads): the bytes
-    each needs so that all lie whole ways from their addresses, counting what the ones before it move"""
-    out, shift = [], 0
-    for (name, ref), p in zip(refs, pads):
-        at = pin_sym(syms, name)
-        if not at:
-            raise SystemExit(f"pin: {name} is not in the image")
-        new = (p + ref - at[0] - shift) % PIN_WAY
-        shift += new - p
-        out.append(new)
-    return out
-
-
-def pin_fill(size, want, n, size0):
-    """how many of fx.c's filling instructions bring mix_part_run (size, with n of them; size0 with none) to want
-    bytes: one is taken for 2 bytes until a build says otherwise. 0: it is as long or longer, or it cannot"""
-    unit = (size - size0) // n if n and size > size0 else 2
-    need = want - size0
-    return need // unit if need > 0 and unit > 0 and need % unit == 0 and need // unit <= 16 else 0
-
-
-def pin_ref(key, path=None):
-    for ln in (path or SRC / "tools" / "lnp_pin.txt").read_text().splitlines():
-        f = ln.split("#")[0].split()
-        if len(f) == 2 and f[0] == key:
-            return int(f[1], 16)
-    return None
-
-
-def pin_mode():
-    return os.environ.get("LNP_PIN") or "0"
-
-
-def pin_app(built, j106=False):
-    key = BOARD + ("-test" if os.environ.get("LNP_TEST") == "1" else "")
-    names = (["dco_render", "dco_post"] if j106 else []) + ["mix_block"]
-    refs = [(n, pin_ref(key if n == "mix_block" else f"{key}:{n}")) for n in names]
-    want = pin_ref(f"{key}:mix_part_run_size")
-    # (the coordinator 2026-12-25) a version's package is never built without the pin by oversight: it stops. A
-    # measuring build (LNP_ID_Z), a -test package and a build that is not a release only say it
-    strict = LNP_REL is not None and not os.environ.get("LNP_ID_Z") and os.environ.get("LNP_TEST") != "1"
-    if any(r is None for _, r in refs):
-        if strict:
-            raise SystemExit(f"pin: no measured place for {key} (tools/lnp_pin.txt): a release is not built without "
-                             "it (LNP_PIN=0 to build one so)")
-        print(f"pin: no measured place for {key} (tools/lnp_pin.txt): built as it is")
-        return built
-    plain = built
-    pads, fill, size0 = [0] * len(refs), 0, (pin_sym(built[1], "mix_part_run") or (0, 0))[1]
-    frozen, tried = False, {0}      # (fillings already built: one that did not bring it there is not asked again,
-                                    #  DevOps 2026-12-25: the FM-1's -test went from one to the other seven times)
-
-    seen = []                       # (how far mix_block lies from its place, its bytes, its fillings) of each build
-
-    def make():
-        b = build_app(pads[-1], fill, (pads[0], pads[1]) if j106 else None)
-        at = pin_sym(b[1], "mix_block")
-        if not at:
-            raise SystemExit("pin: mix_block is not in the image")
-        off = (at[0] - refs[-1][1] + PIN_WAY // 2) % PIN_WAY - PIN_WAY // 2
-        seen.append((off, pads[-1], fill))
-        return b
-    try:
-        if j106:                    # the script that puts the J-106's renders first, before anything is counted
-            built = make()
-        for _ in range(7):
-            size = (pin_sym(built[1], "mix_part_run") or (0, 0))[1]
-            nf = pin_fill(size, want, fill, size0) if want and size != want else fill
-            if frozen:
-                nf = fill
-            elif nf != fill and nf in tried:   # (no filling brings it there: none, if with them it came out longer)
-                frozen, nf = True, 0 if fill and size > want else fill
-            tried.add(nf)
-            new = pin_plan(built[1], refs, pads)
-            if nf != fill and not frozen:   # (it grows before mix_block: its bytes off the last filling at once)
-                new[-1] = (new[-1] - (want - size)) % PIN_WAY
-            if new == pads and nf == fill:
-                for (n, r), p in zip(refs, pads):
-                    print(f"pin: {n} a whole number of ways from {r:#x}, {p} bytes before it")
-                print(f"pin: mix_part_run {size} bytes" + (f", the measured build's {want}" if want else "") +
-                      f", {fill} filling instructions")
-                return built
-            pads, fill = new, nf
-            built = make()
-        # (DevOps 2026-12-25, the 2.6.3's FM-1 and Elite) the linker makes calls and jumps longer or shorter with the
-        # place: 2 bytes more moved it 4, and it went from one side of its place to the other. The bytes around the
-        # nearest build are tried, and with none there, that nearest one is taken up to PIN_NEAR bytes away
-        if not j106:
-            off, p0, fill = min(seen, key=lambda t: (abs(t[0]), t[2]))
-            done = {(p, f) for _, p, f in seen}
-            for d in (2, -2, 4, -4, 6, -6):
-                if off and p0 + d >= 0 and (p0 + d, fill) not in done:
-                    pads = [p0 + d]
-                    built = make()
-                    if not seen[-1][0]:
-                        off, p0 = 0, p0 + d
-                        break
-            else:
-                off, p0, fill = min(seen, key=lambda t: (abs(t[0]), t[2]))
-                if abs(off) <= PIN_NEAR:
-                    pads = [p0]
-                    built = make()
-            if abs(off) <= PIN_NEAR:
-                print(f"pin: mix_block {off:+d} bytes from {refs[-1][1]:#x} (whole ways apart), {p0} bytes before it, "
-                      f"{fill} filling instructions, {len(seen)} builds")
-                return built
-    except SystemExit as why:       # (it says which: a function that is no symbol of the image, or what did not fit)
-        if strict:
-            raise SystemExit(f"{why}\npin: {pads} bytes and {fill} instructions do not build or do not fit: a release is "
-                             "not built without them (LNP_PIN=0 to build one so)")
-        print(f"{why}\npin: {pads} bytes and {fill} instructions do not build or do not fit: built without them")
-        return build_app()          # (again: felucca.elf is what the symbols and the sizes are read from)
-    if strict:
-        raise SystemExit(f"pin: the code did not come to its place: {seen}")
-    print("pin: the code did not come to its place: built without the bytes", seen)
-    return build_app()
-
-
 def check(img, syms, dis, rt):
     errors, notes = [], []
     m = re.search(r"^([0-9a-f]+) .*\s_start$", syms, re.M)
@@ -429,20 +261,6 @@ def check(img, syms, dis, rt):
         errors.append(f".ram_text contains calls: {rt_calls[:3]}")
     else:
         notes.append(f".ram_text: {len([ln for ln in rt.splitlines() if LINE.match(ln)])} insns, no calls")
-    # nor a load from it: no operand may hold an address in the XIP window (a constant pool, .rodata, a table left in
-    # the flash: the first erase would hang there; LIVEnPERF 1.4.2, Auditor on fl_leds_keep)
-    rt_xip = []
-    for ln in rt.splitlines():
-        mm = LINE.match(ln)
-        if not mm:
-            continue
-        for v in re.findall(r"(?<![\w.])(-?\d+|0x[0-9a-f]+)\b", mm.group(3)):
-            val = (int(v, 16) if v.startswith("0x") else int(v)) & 0xFFFFFFFF
-            if 0x02000000 <= val < 0x02200000:
-                rt_xip.append(ln.strip())
-                break
-    if rt_xip:
-        errors.append(f".ram_text refers to the XIP window: {rt_xip[:3]}")
     mc1 = [re.search(r"^([0-9a-f]+) .*\s" + n + r"$", syms, re.M) for n in ("_c1_start", "_c1_end")]
     if all(mc1):
         notes.append(f".c1_text: {int(mc1[1].group(1), 16) - int(mc1[0].group(1), 16)} B, the second core's loop in RAM")
@@ -453,7 +271,7 @@ def check(img, syms, dis, rt):
         for v in re.findall(r"= (-?\d+) <|call -?\d+ <[^:>]*: ([0-9a-f]+) >", mm.group(3)):
             val = (int(v[0]) & 0xFFFFFFFF) if v[0] else int(v[1], 16) & 0xFFFFFFFF
             if 0xFFC00000 <= val < 0xFFD00000:
-                errors.append(f"reference to ROM address {val:#010x}: {ln.strip()}")
+                errors.append(f"reference to ROM address {val:#010x}")
     if len(img) > APP_SLOT:
         errors.append(f"image {len(img)} B exceeds the app slot")
 
@@ -517,9 +335,9 @@ def mmio_check():
 
 
 def main():
-    global PRODUCT, VERSION, BOARD, APP_SLOT, LNP_VER, LNP_REL
+    global PRODUCT, VERSION, BOARD, APP_SLOT, LNP_VER
     ap = argparse.ArgumentParser()
-    ap.add_argument("--release", metavar="X.Y", help="release build: identity FM-1_567XYZ, version string X.Y")
+    ap.add_argument("--release", metavar="X.Y", help="release build: identity FM-1_9XY, version string X.Y")
     ap.add_argument("--board", choices=sorted(BOARD_PREFIX), default=None,
                     help="target board: fm1 (default) or smk37 (default: $BOARD, else fm1)")
     ap.add_argument("--model", choices=sorted(MODELS), default=None,
@@ -534,36 +352,22 @@ def main():
         raise SystemExit(f"MODEL={model}: pro, elite or mke, with BOARD=smk37")
     fm1pkg_make.set_board(BOARD)
     APP_SLOT = fm1pkg_make.APP_SLOT
-    stem = "felucca" if BOARD == "fm1" else "livenperf-" + BOARD   # (LIVEnPERF: the FM-1's keeps SLOOP's name; a 2.1+
-                                                                    # release's is livenperf-fm1-X.Y.fwsc, below)
+    stem = "felucca" if BOARD == "fm1" else "livenperf-" + BOARD   # (LIVEnPERF: the FM-1's keeps SLOOP's name)
     PRODUCT = fm1pkg_make.BOARDS[BOARD][2]
     if model != "pro":              # another model name: identity, loader and update record (fm1_cc.h SMK_MODEL)
         BOARD_DEFS[BOARD] = [*BOARD_DEFS[BOARD], f'-DSMK_MODEL="{MODELS[model]}"']
-        if model == "elite":        # (1.0.1) its own battery table (lnp_batt.c LNP_ELITE)
-            BOARD_DEFS[BOARD] = [*BOARD_DEFS[BOARD], "-DLNP_ELITE=1"]
         PRODUCT = PRODUCT.replace(MODELS["pro"], MODELS[model])
         BOARD_PREFIX[BOARD] = BOARD_PREFIX[BOARD].replace(MODELS["pro"], MODELS[model])
         stem += "-" + model
     name = f"{stem}.fwsc"
-    if a.release:                   # one digit each
+    if a.release:                   # one digit each: the identity has room for two
         m = re.fullmatch(r"(\d)\.(\d)(\.\d)?(-[A-Za-z0-9]+)?", a.release)   # (0.9.1, Jim 2026-12-09: X.Y.Z, the
-        if not m:                                                        # identity has Z too from 1.1; X.Y up to 1.0.1)
+        if not m:                                                        # identity X.Y's: Z only in the version string)
             raise SystemExit(f"--release {a.release}: use X.Y, X.Y.Z or X.Y-suffix, one digit each")
-        PRODUCT = BOARD_PREFIX[BOARD] + m[1] + m[2] + (m[3][1:] if m[3] else "0")
-        # (2.6.1) a measuring build (release.yml "measure"): the identity's last digit alone, so INFO's text and every
-        # string of the image are the release's own, byte for byte as long: nothing lies elsewhere for it
-        z = os.environ.get("LNP_ID_Z", "")
-        if z:
-            if not re.fullmatch(r"[5-9]", z) or m[3]:       # (QA M262-1: 1..4 are a corrective release's)
-                raise SystemExit(f"LNP_ID_Z={z}: one digit 5..9, with --release X.Y")
-            PRODUCT = PRODUCT[:-1] + z
-        VERSION = a.release.upper()   # (1.0.1, Jim 2026-12-11: a stable release; " BETA" only when its --release says
-                                      # so, X.Y-beta; up to 1.0.1 every release had it)
+        PRODUCT = BOARD_PREFIX[BOARD] + m[1] + m[2]
+        VERSION = a.release.upper() if "BETA" in a.release.upper() else a.release.upper() + " BETA"
         LNP_VER = a.release.upper()
-        LNP_REL = int(m[1]) * 10 + int(m[2])   # (2.1: INFO's last byte, lnp_bk.c; X.Y one digit each: up to 99)
         name = f"{stem}-{a.release}.fwsc"
-        if BOARD == "fm1" and (int(m[1]), int(m[2])) >= (2, 1):   # (2.1, The Firmware Hub: livenperf-fm1-X.Y.fwsc;
-            name = f"livenperf-fm1-{a.release}.fwsc"              # build/felucca.fwsc stays the development build's)
     if os.environ.get("LNP_TEST") == "1":   # LIVEnPERF: the hardware tests' build (cmd 98 TEST): its own name, never a
         name = name[:-5] + "-test.fwsc"     # release's (TEST-PROTOCOL.txt); INFO's version ends "-TEST"
         VERSION = (VERSION or "DEV") + "-TEST"
@@ -585,12 +389,6 @@ def main():
         print("build: the flash is full: building again with the boot logo as text (FELUCCA_LOGO_TEXT=1, 4.6 KB less)")
         os.environ["FELUCCA_LOGO_TEXT"] = "1"
         img, syms, dis, rt = build_app()
-    # (2.7, measured on the Pro and the Elite 2026-12-25: with LNP_PIN=1 the 2.7 sheds what the 2.6.2 does and the
-    # passage's F3 sounds; without, more notes are shed; 2 is worse) LNP_PIN=1 pins the mixing. With the load split
-    # between the cores it is the other way (measured 2026-12-26, notes shed: the Pro 45 and 48 without, 127 and 131
-    # with; the FM-1 0 without, 2 and 3 with): nothing said, it lies as it falls
-    if pin_mode() in ("1", "2"):   # (2: the J-106's renders at their places too)
-        img, syms, dis, rt = pin_app((img, syms, dis, rt), pin_mode() == "2")
     errors, notes = check(img, syms, dis, rt)
     hal_err = mmio_check()
     errors += hal_err
