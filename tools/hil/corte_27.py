@@ -87,6 +87,8 @@ class Corte(Modos):
 
     def usb(self, on):
         if self.rec:
+            falta = 100 - 100 * self.muestras / (FS * (time.monotonic() - self.desde))
+            print("USB audio: %d samples, %.1f %% missing%s" % (self.muestras, falta, "   NOT RECORDED" if falta > 5 else ""), flush=True)
             self.rec.stop()
             self.rec.close()
             self.rec = None
@@ -95,10 +97,11 @@ class Corte(Modos):
             dev = [k for k, d in enumerate(sd.query_devices()) if d["max_input_channels"] >= 2 and PORT_RE.search(d["name"])]
             if not dev:
                 raise TargetError("no USB audio input")
-            self.huecos = 0
+            self.huecos, self.muestras, self.desde = 0, 0, time.monotonic()
 
             def llega(datos, n, tiempo, estado):
                 self.huecos += bool(estado)                # (an overflow told by the computer)
+                self.muestras += n
             self.rec = sd.InputStream(device=dev[0], channels=2, dtype="int16", samplerate=FS, callback=llega)
             self.rec.start()
         self.t.wait(1000)
