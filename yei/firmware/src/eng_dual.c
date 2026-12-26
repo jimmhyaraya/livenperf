@@ -71,7 +71,7 @@ static const uint8_t C8_TONE[2][C8_NT][22] = {
         {0, 0, 0, 5, 0, 76, 46, 115, 0, 49, 93, 95, 69, 14, 6, 109, 113, 113, 15, 127, 58, 0},             /* STRING 1 */
         {0, 0, 0, 5, 0, 0, 0, 127, 0, 0, 84, 112, 101, 67, 0, 119, 127, 73, 61, 127, 45, 0},               /* STRING 3 */
         {0, 0, 0, 5, 0, 0, 0, 84, 51, 24, 55, 109, 106, 0, 6, 57, 101, 78, 0, 127, 45, 64},                /* BRASS 1 */
-        {0, 0, 0, 5, 0, 21, 76, 73, 95, 66, 9, 82, 106, 34, 0, 87, 127, 66, 36, 127, 18, 18},              /* FLUTE */
+        {0, 0, 0, 5, 0, 21, 76, 73, 95, 66, 9, 82, 106, 34, 0, 93, 127, 66, 36, 127, 18, 18},              /* FLUTE */
         {0, 8, 42, 2, 0, 22, 41, 30, 69, 0, 70, 0, 82, 0, 64, 32, 99, 7, 46, 58, 51, 0},                   /* ELECTRIC PIANO */
         {0, 0, 89, 3, 0, 78, 49, 89, 63, 0, 64, 0, 97, 32, 0, 0, 85, 16, 0, 58, 14, 0},                    /* CLAVICHORD 1 */
         {0, 0, 73, 2, 0, 93, 0, 108, 17, 0, 0, 0, 0, 0, 0, 0, 99, 0, 34, 127, 0, 0},                       /* HARPSICHORD 1 */
@@ -178,15 +178,15 @@ static const uint8_t DUAL_LVL[NELEM(DUAL_PRESETS)] = {   /* (tools/yei_levels.py
     DUAL_LV(-31),   /* Night Brass */
     DUAL_LV(-29),   /* Night String */
     DUAL_LV(-15),   /* Soft Guitar */
-    DUAL_LV(-22),   /* Guitar Bass */
+    DUAL_LV(-24),   /* Guitar Bass */
     DUAL_LV(-16),   /* Two Guitars */
     DUAL_LV(-30),   /* Air Flute */
     DUAL_LV(-28),   /* Strings 1+2 */
     DUAL_LV(-6),   /* E.Piano */
-    DUAL_LV(-20),   /* Clavi 1+2 */
+    DUAL_LV(-16),   /* Clavi 1+2 */
     DUAL_LV(-10),   /* Harpsi 1+2 */
     DUAL_LV(-33),   /* Organ 1+2 */
-    DUAL_LV(-35),   /* Funky 1+2 */
+    DUAL_LV(-34),   /* Funky 1+2 */
     DUAL_LV(-36),   /* Funky 3+4 */
     DUAL_LV(-31),   /* Brass 1+3 */
     DUAL_LV(-26),   /* Brass+String */
@@ -194,8 +194,8 @@ static const uint8_t DUAL_LVL[NELEM(DUAL_PRESETS)] = {   /* (tools/yei_levels.py
     DUAL_LV(-15),   /* Bass */
     DUAL_LV(-23),   /* Sine Lead */
     DUAL_LV(-29),   /* Flute+Guitar */
-    DUAL_LV(-8),   /* Ring Bells */
-    DUAL_LV(-15),   /* Trem. Piano */
+    DUAL_LV(-9),   /* Ring Bells */
+    DUAL_LV(-14),   /* Trem. Piano */
     DUAL_LV(-28),   /* Slow Dawn */
     DUAL_LV(-25),   /* Init */
 };
