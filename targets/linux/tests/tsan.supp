@@ -1,0 +1,5 @@
+# ThreadSanitizer suppressions for lnp-host.
+# The VIBE FM SDK hands audio frames between flows with a seqlock built from
+# volatile counters and explicit barriers; TSan does not model that pattern.
+# Use: TSAN_OPTIONS=suppressions=targets/linux/tests/tsan.supp
+race:vibe_frames

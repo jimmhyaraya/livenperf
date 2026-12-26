@@ -1,0 +1,11 @@
+# the editor's live sync (WATCH, PING, CHANGED) while the SMK-37 controller is hosted (tests/ctl_e2e.sh); @HELLO@ is
+# "sysex f0 7d 4c 50 07 01 01 f7" in one run and a comment in the other
+2900 @HELLO@
+3000 sysex f0 7d 46 4c 16 03 f7
+3500 sysex f0 7d 46 4c 19 f7
+4000 midi b0 03 70
+4000 midi b0 09 70
+4500 sysex f0 7d 46 4c 19 f7
+4600 midi b0 03 20
+4600 midi b0 09 20
+5000 sysex f0 7d 46 4c 19 f7

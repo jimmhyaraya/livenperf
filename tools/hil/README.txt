@@ -20,7 +20,8 @@ SAFETY
   - The quick, full and soak suites write nothing to flash: SHOW never saves, and REH is only played and stopped.
   - install writes firmware (tools/fm1_install.py) and only when given --packages; it checks after each step
     that the songs, the setlist and the settings are the same.
-  - The TEST command exists only in a test build (LNP_TEST=1, felucca-<ver>-test.fwsc, never a Release). It is
+  - The TEST command exists only in a test build (LNP_TEST=1, livenperf-fm1-<ver>-test.fwsc from 2.1, before it
+    felucca-<ver>-test.fwsc; never a Release). It is
     unlocked for 60 s at a time, and any real button, key or knob takes it back (except in WATCH, sub 10, where it
     drives nothing and only records the marks while a person plays: keylat_play).
 
@@ -40,6 +41,9 @@ RUN
   --model fm1|pro|elite: the unit in your hands (its label; an Elite with an older firmware reports a Pro). The report
   names it with the port and the flash part (STATS); a run on the wrong board stops (exit 2). install needs it.
   python3 tools/hil/hil.py --suite soak --minutes 240       a night in SHOW, STATS every 4 s
+  python3 tools/hil/hil.py --suite cpu                      1.1: CPU with 8 voices held, a preset of each engine
+                                                            (LADDER, PHASE, the drives); out/<run>/cpu_engines.json.
+                                                            Any build (no TEST); the selected track put back after
   python3 tools/hil/hil.py --suite install --model fm1 --packages NEW.fwsc OLD.fwsc
   python3 tools/hil/hil.py --target emu --fixture --suite full    the same on the emulator (a demo setlist)
   python3 tools/hil/selftest.py                             the runner itself, with a simulated FM-1
