@@ -184,7 +184,7 @@ static void song_setup(void)
     memset(sl, 0, sizeof sl);
     song.g[G_BPM] = 120;
     host_preset(t1, 0, 4);
-    host_preset(t2, ENGI_TINE, 1);   /* (LIVEnPERF 1.1: TINE SUITCASE, was DIGITAL AFRO KEYS) */
+    host_preset(t2, 1, 5);
     host_preset(t3, 3, 0);
     for (i = 0; i < 16u; i++) {
         uint8_t n = ACID[i];
@@ -215,7 +215,6 @@ static void song_setup(void)
 /* ------------------------------------------------------------ 3. sync --- */
 static int test_sync(void)
 {
-    uint32_t grid[NTRK] = {0};
     uint32_t f, k, blocks = 0, miss = 0;
     char what[160];
     song_setup();
@@ -233,11 +232,7 @@ static int test_sync(void)
         blocks++;
         for (k = 0; k < NTRK; k++) {              /* the SLICER step that holds the block's first sample */
             uint32_t idx = sl[k].pos >= CTL * (uint32_t)song.g[G_BPM] ? sl[k].idx : (sl[k].idx + 15u) & 15u;
-            /* (LIVEnPERF 2.7: a melodic track has no steps to play, its place is not worked out (seq.c seq_tick): the grid's
-             * then, by the same function) */
-            uint32_t into, slen;
-            miss += idx != (is_drum(&trk[k]) || LNP_SEQ_UI ? trk[k].seq_idx : grid[k]) % 16u;
-            grid[k] = trk_grid(&trk[k], &into, &slen);    /* (the clock is at the next block's first sample) */
+            miss += idx != trk[k].seq_idx % 16u;
         }
     }
     transport_req = 2;
