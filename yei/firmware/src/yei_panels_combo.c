@@ -25,7 +25,7 @@ static const struct { uint8_t id, bit; const char *say, *on, *off; } YC_SW[2][15
     {{FS_TAB, 1, "BASS 16 "}, {FS_TAB, 2, "STRINGS 16 "}, {FS_TAB, 4, "FLUTE 8 "}, {FS_TAB, 8, "OBOE 8 "}, {FS_TAB, 16, "TRUMPET 8 "},
      {FS_TAB, 32, "STRINGS 8 "}, {FS_TAB, 64, "FLUTE 4 "}, {FS_TAB2, 1, "STRINGS 4 "}, {FS_TAB2, 2, "2 2/3 "}, {FS_TAB2, 4, "BRILLIANT "},
      {FS_VIB, 1, "VIB ", "FAST", "SLOW"}, {FS_VIB, 2, "VIB ", "HEAVY", "LIGHT"}, {FS_VIB, 4, "VIBRATO "},
-     {FS_PER, 1, "PRC ", "SHORT", "LONG"}, {FS_PER, 2, "PERC "}},
+     {FS_PER, 1, "", "SHORT", "LONG"}, {FS_PER, 2, "PERC "}},
     {{FS_BOO, 1, "BOOST 16 "}, {FS_BOO, 2, "BOOST 8 "}, {FS_BOO, 4, "BOOST 4 "}, {FS_BOO, 8, "BOOST 2 2/3 "}, {FS_BOO, 16, "BOOST ALL "},
      {FS_BOO, 32, "MULTI-TONE "}, {FS_BAS, 1, "BASS KEYS "}, {FS_BAS, 2, "BAS ", "SHARP", "SOFT"}, {FS_BAS, 4, "BASS PERC "},
      {0}, {0}, {0}, {0}, {0}, {0}}};
