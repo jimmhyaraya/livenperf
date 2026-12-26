@@ -548,7 +548,9 @@ static __attribute__((noinline)) void ju8_xsync(int w1, int w2, ju8_voice_t *s, 
         i1 += (uint32_t)di1, i2 += (uint32_t)di2, pw += dp;
         incm = ju8_inc_mul(i1, ju8_mulh(xm, s2), 1);  /* (VCO-2's last output) */
         ph1 += incm;
-        s1 = ju8_mulh(ju8_wave(w1, ph1, incm, pw1 ? pw1 : pw) * 4, g);
+        /* (past a quarter of a turn a sample, 11 kHz, its steps go uncorrected: the dearest block, a tenth less) */
+        s1 = ju8_mulh((incm >> 30 ? ju8_wave_raw(w1, ph1, pw1 ? pw1 : pw)
+                                  : ju8_wave(w1, ph1, incm, pw1 ? pw1 : pw)) * 4, g);
         if (ph1 < incm) {                           /* VCO-1 wrapped */
             uint32_t p = ph2;                       /* (copies: the loop's stay in registers) */
             int32_t y[2] = {nxt2, 0};
