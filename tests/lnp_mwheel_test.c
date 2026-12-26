@@ -7,13 +7,14 @@
 static int fails;
 #define CHECK(c, ...) do { if (!(c)) { fails++; printf("lnp_mwheel: FAIL " __VA_ARGS__); printf("\n"); } } while (0)
 static smk_mw_t w;
+static smk_mw_at_t wa;
 static uint32_t ms;
 static int32_t at(const smk_wcal_t *c, int32_t m, uint32_t n)      /* m for n ms, ten readings each: the last value */
 {
     int32_t v = 0;
     uint32_t i;
     for (i = 0; i < n * 10u; i++)
-        v = smk_mw_val(&w, c, m + (int32_t)(i % 3u) - 1, ms + i / 10u);
+        v = smk_mw_val(&w, &wa, c, m + (int32_t)(i % 3u) - 1, ms + i / 10u);
     ms += n;
     return v;
 }
@@ -26,9 +27,9 @@ int main(void)
         int32_t v;
         if (k)
             c.magic = SMK_WCAL_MAGIC, c.mrest = 605, c.mtop = 480, c.mdead = 10;
-        memset(&w, 0, sizeof w), ms = 5000;
+        memset(&w, 0, sizeof w), memset(&wa, 0, sizeof wa), ms = 5000;
         CHECK(at(&c, 605, 2000) == 0, "%s: at rest", n);
-        smk_mw_val(&w, &c, 1023, ms), smk_mw_val(&w, &c, 0, ms);
+        smk_mw_val(&w, &wa, &c, 1023, ms), smk_mw_val(&w, &wa, &c, 0, ms);
         v = at(&c, 605, 500);
         CHECK(v == 0, "%s: at rest after a false reading: %d", n, v);
         v = at(&c, 480, 500);
