@@ -261,6 +261,9 @@ static int params_check(char *why, size_t nw)
                 continue;                                   /* (the drum track has no engine values) */
             if (k != TRK_DRUM && i >= P_E0 && t->engine != t->eng_req)
                 continue;                                   /* (an engine switch fading: the values are the next one's) */
+            if (k != TRK_DRUM && i >= P_E0 && i <= P_E7 && ENGINES[t->eng_req % NENGINES] == &ENG_RETIRED)
+                continue;                                   /* (LIVEnPERF 2.7: a retired engine's own eight stay as stored,
+                                                             * upreset.c up_clampv: it is silent, nothing reads them) */
             if (t->p[i] < d->min || t->p[i] > d->max) {
                 snprintf(why, nw, "trk %u p[%u] (%s) = %d outside %d..%d (eng %u)", k, i, d->label, t->p[i], d->min, d->max,
                          t->eng_req);
