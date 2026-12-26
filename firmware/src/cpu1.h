@@ -17,6 +17,9 @@ static int cpu1_on(void);
  * mask of them, bit k = synth part k, bit NPART = the drums; 0 = none (the menu's 2ND CORE OFF, the tests:
  * CPU1_UNITS=mask in the host double). Whatever the value, the output is the same, bit for bit */
 static int32_t cpu1_units = -1;
+/* what comes after the mix (fx.c fx_here): -1 the firmware's choice; the tests: 0 core 0, 1 core 1, 2 by turns
+ * (CPU1_POST in the host double). The same output */
+static int8_t fx_side = -1;
 /* a 24 MHz tick counter for the load figures (fx.c cpu1_load_half): the device's TIMER4, readable by both
  * cores; the host double's is 0 (its figures mean nothing) */
 #define CPU1_TICKS_PER_US 24u
@@ -44,9 +47,10 @@ enum { PF_EVENTS, PF_UNITS0, PF_WAIT, PF_BUSES, PF_DUST, PF_PUNCH, PF_TAIL, PF_B
 #define LNP_PF_SW_NOTAP 2u                               /* (uac_tap moves the ring's index without copying the block) */
 /* the 2.7's savings, each off by its bit in the same build (so the code's place does not change with it; the same sound) */
 #define LNP_PF_SW_FX0 4u                                 /* (fx.c: the buses on core 0) */
-#define LNP_PF_SW_PUNCH 8u                               /* (punch.c: the idle recorder sample by sample) */
+#define LNP_PF_SW_TAIL 8u                                /* (fx.c: DUST, PUNCH and the master on core 0, after the wait; it was
+                                                          * PUNCH's idle recorder, measured) */
 #define LNP_PF_SW_EV 16u                                 /* (seq.c: the tracks' clock worked out every block) */
-#define LNP_PF_SW_LEAN 64u                               /* (fx.c: the buses always core 1's, not the freer core's) */
+#define LNP_PF_SW_LEAN 64u                               /* (fx.c fx_here: what comes after the mix always core 1's) */
 /* LNP_SWITCH=1 (a measuring build, never a release): the switches alone, no counter: the same image on and off */
 #if LNP_PROF || LNP_SWITCH
 static uint8_t lnp_pf_sw;

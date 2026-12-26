@@ -35,19 +35,19 @@ int main(void)
     ed(LNP_ED_STATS, 0, 0);
     CHECK(rx_n == 8u + 5u * N && rx_last[6] == N, "STATS: %u values (%u, %u bytes)", (unsigned)N, rx_last[6], (unsigned)rx_n);
     CHECK(val(N - 1u) == 0u, "the switches off at power on (%u)", (unsigned)val(N - 1u));
-    for (i = 0; i < 32u; i++) {
+    for (i = 0; i < 128u; i++) {
         b = (uint8_t)i;
         ed(LNP_ED_STATS_CLR, &b, 1);
         CHECK(rx_n == 8u + 5u * N && val(N - 1u) == i && lnp_pf_sw == i, "STATS_CLR %u: the switches (%u)", (unsigned)i,
               (unsigned)val(N - 1u));
     }
     ed(LNP_ED_STATS_CLR, 0, 0);
-    CHECK(val(N - 1u) == 31u, "STATS_CLR without a byte: the switches stay (%u)", (unsigned)val(N - 1u));
+    CHECK(val(N - 1u) == 127u, "STATS_CLR without a byte: the switches stay (%u)", (unsigned)val(N - 1u));
     ed(LNP_ED_STATS, 0, 0);
-    CHECK(val(N - 1u) == 31u, "STATS: they stay (%u)", (unsigned)val(N - 1u));
+    CHECK(val(N - 1u) == 127u, "STATS: they stay (%u)", (unsigned)val(N - 1u));
     b = 127u;
     ed(LNP_ED_STATS_CLR, &b, 1);
-    CHECK(val(N - 1u) == 31u && lnp_pf_sw == 31u, "a byte with other bits: only the five (%u)", (unsigned)val(N - 1u));
+    CHECK(val(N - 1u) == 127u && lnp_pf_sw == 127u, "a byte with other bits: all seven (%u)", (unsigned)val(N - 1u));
     b = 0;
     ed(LNP_ED_STATS_CLR, &b, 1);
     CHECK(!lnp_pf_sw, "STATS_CLR 0: as 2.6.2");
