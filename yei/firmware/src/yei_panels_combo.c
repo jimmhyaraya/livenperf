@@ -10,8 +10,8 @@
  *            bass), SHARP, PERCUSSION
  *   WHEEL    nothing: the original has none, and no rotary (JJ, 26-Dec; it was the rotary's lever)
  *   Not here yet: BRUSH CYMBAL and DRUM (last, JJ). Gone, and brought to the tabs in the sounds that had them (eng_wheel.c
- *   fisa_up): the registrations, SUB BODY TOP, CLICK, DRIVE, the LFO's WAVE and DELAY. GLIDE, TREMOLO, SPREAD, RANGE
- *   and CHORUS stay in those sounds; TUNE is MENU's */
+ *   fisa_up): the registrations, SUB BODY TOP, CLICK, DRIVE, the LFO's WAVE and DELAY. GLIDE, TREMOLO, SPREAD
+ *   and CHORUS go when such a sound is loaded (fisa_only), RANGE stays; TUNE is MENU's */
 #include "yei_panels_common.h"
 
 /* Yei 0.1.1 colours (P2 LIVEnPERF): one hue per synth, the same tone on every page (JJ, 25-Dec); the pads the same hue at

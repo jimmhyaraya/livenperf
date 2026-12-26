@@ -151,12 +151,12 @@ static const yei_px_t WHEEL_X[] = {
 /* a sound of before to the organ's own tabs: the registration as the voices nearest to it, its bars added as they say, its
  * vibrato and its percussion as the switches; its level and its effects stay; no rotary (JJ, 26-Dec) */
 /* only what the original has (JJ, 26-Dec): a key is a contact, on and off at once (no envelope; the 8 of RELEASE is a cut
- * with no click), every key sounds, nothing moves the volume or glides */
+ * with no click), every key sounds, nothing moves the volume or glides, no chorus (QA Y992-1: a sound of before had it, with no knob) */
 static void fisa_only(int16_t *p)
 {
     p[P_ATK] = 0, p[P_DEC] = 64, p[P_SUS] = 127, p[P_REL] = 8;
     p[P_VOICE] = V_POLY;
-    p[P_LD_AMP] = p[P_LD_PIT] = p[P_GLIDE] = p[P_SPRD] = p[P_E7] = 0;
+    p[P_LD_AMP] = p[P_LD_PIT] = p[P_GLIDE] = p[P_SPRD] = p[P_CHOR] = p[P_E7] = 0;
     p[TONE_LAW] = 3;
 }
 static void fisa_up(int16_t *p)

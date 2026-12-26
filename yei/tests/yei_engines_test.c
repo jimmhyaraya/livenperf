@@ -397,6 +397,15 @@ int main(void)
             printf("yei: rotary stereo, %s: ROTR FAST L-R / L+R %.3f\n", ENGINES[RE[i]]->name, r.db);
         }
         printf("yei: rotary: J-B3 stereo with ROTR on, mono off; J-FISA always in the middle: %s\n", fails > f0 ? "FAIL" : "ok");
+        f0 = fails;
+        for (i = 0; i < 3u; i++) {                      /* (QA Y992-1) a J-FISA sound of before, of each law */
+            int16_t p[P_COUNT] = {0};
+            p[P_CHOR] = p[P_SPRD] = p[P_GLIDE] = p[P_LD_AMP] = 60, p[TONE_LAW] = (int16_t)i;
+            fisa_up(p);
+            if (p[P_CHOR] || p[P_SPRD] || p[P_GLIDE] || p[P_LD_AMP] || p[TONE_LAW] != 3)
+                FAIL("J-FISA: a sound of law %u keeps what has no knob", i);
+        }
+        printf("yei: a J-FISA sound of before loses its chorus, spread, glide and tremolo: %s\n", fails > f0 ? "FAIL" : "ok");
     }
     if (!cpu)
         return fails != 0;
