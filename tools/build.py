@@ -204,12 +204,13 @@ def build_loader():
 PIN_FRONT = "KEEP(*(.lnp_pada)) *(.text.dco_render) KEEP(*(.lnp_padb)) *(.text.dco_post) "
 
 
-PIN_LAST = (0, 0, None)             # (the last build_app's: pin_eng adds its own to them)
+PIN_LAST = (0, 0, None)             # (the last build_app's: pin_eng adds its own to them, pin_tab its own to both)
+PIN_LAST_ENG = 0
 
 
-def build_app(pad=0, fill=0, front=None, eng=0):
-    global PIN_LAST
-    PIN_LAST = (pad, fill, front)
+def build_app(pad=0, fill=0, front=None, eng=0, tab=0):
+    global PIN_LAST, PIN_LAST_ENG
+    PIN_LAST, PIN_LAST_ENG = (pad, fill, front), eng
     flags = [*CFLAGS, *BOARD_DEFS[BOARD], "-Ifirmware/hal", "-Ifirmware/src", "-Ibuild/gen"]
     if pad:                         # LIVEnPERF 2.7: main.c lnp_pad0 (pin_app)
         flags.append(f"-DLNP_PAD0={pad}")
@@ -217,6 +218,8 @@ def build_app(pad=0, fill=0, front=None, eng=0):
         flags.append(f"-DLNP_PAD1={fill}")
     if eng:                         # eng_slice.c lnp_pade
         flags.append(f"-DLNP_PADE={eng}")
+    if tab:                         # main.c lnp_padr
+        flags.append(f"-DLNP_PADR={tab}")
     if front is not None:           # main.c lnp_pada, lnp_padb: the J-106's renders first, each at its place
         flags += [f"-DLNP_PADA={front[0]}", f"-DLNP_PADB={front[1]}"]
     for flag in ("FELUCCA_FLASH", "FELUCCA_OTA", "FELUCCA_OTA_DRYRUN", "FELUCCA_CDC", "FELUCCA_UART",
@@ -452,6 +455,36 @@ def pin_eng(built):
     return build_app(*last)
 
 
+PIN_TAB = "JU8_G"                   # J-8's gains: the constants are one section, they all move with it
+
+
+def pin_tab(built):
+    """(2.7, LNP_PIN=4, measure X.Y.7) after pin_eng: the constants too, J-8's a whole number of ways from the measured
+    build. The 2.6.3, whose code is the 2.6.2's, takes off more notes on the FM-1 and on the Pro (2026-12-26): its
+    constants lie some 700 bytes further, a suspicion only. Not there, or the code moved: built without, and said"""
+    key = BOARD + ("-test" if os.environ.get("LNP_TEST") == "1" else "")
+    ref, last, eng = pin_ref(f"{key}:{PIN_TAB}"), PIN_LAST, PIN_LAST_ENG
+    code = [(n, pin_sym(built[1], n)) for n in ("mix_block", PIN_ENG)]
+    if ref is None:
+        print(f"pin: no measured place for {key}:{PIN_TAB}: the constants as they fall")
+        return built
+    n, out = 0, built
+    try:
+        for _ in range(4):
+            at = (pin_sym(out[1], PIN_TAB)[0] - ref + PIN_WAY // 2) % PIN_WAY - PIN_WAY // 2
+            if any(pin_sym(out[1], f) != p for f, p in code):
+                break
+            if not at:
+                print(f"pin: {PIN_TAB} a whole number of ways from {ref:#x}, {n} bytes before the constants")
+                return out
+            n = (n - at) % PIN_WAY
+            out = build_app(*last, eng=eng, tab=n)
+    except SystemExit:
+        pass
+    print(f"pin: {PIN_TAB} did not come to its place ({n} bytes): the constants as they fall")
+    return build_app(*last, eng=eng)
+
+
 def check(img, syms, dis, rt):
     errors, notes = [], []
     m = re.search(r"^([0-9a-f]+) .*\s_start$", syms, re.M)
@@ -622,10 +655,12 @@ def main():
         img, syms, dis, rt = build_app()
     # (2.7, measured on the Pro and the Elite 2026-12-25: with LNP_PIN=1 the 2.7 sheds what the 2.6.2 does and the
     # passage's F3 sounds; without, more notes are shed; 2 is worse) every build pins the mixing; LNP_PIN=0: as it falls
-    if os.environ.get("LNP_PIN", "1") in ("1", "2", "3"):   # (2: the J-106's renders at their places too; 3: pin_eng)
+    if os.environ.get("LNP_PIN", "1") in ("1", "2", "3", "4"):   # (2: the J-106's renders at their places too; 3: pin_eng; 4: and pin_tab)
         img, syms, dis, rt = pin_app((img, syms, dis, rt), os.environ.get("LNP_PIN") == "2")
-    if os.environ.get("LNP_PIN") == "3":
+    if os.environ.get("LNP_PIN") in ("3", "4"):
         img, syms, dis, rt = pin_eng((img, syms, dis, rt))
+    if os.environ.get("LNP_PIN") == "4":
+        img, syms, dis, rt = pin_tab((img, syms, dis, rt))
     errors, notes = check(img, syms, dis, rt)
     hal_err = mmio_check()
     errors += hal_err

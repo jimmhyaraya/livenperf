@@ -24,3 +24,9 @@ fm1:supersaw_note_on         02052b6c
 fm1-test:supersaw_note_on    02053018
 smk37:supersaw_note_on       0205a93a
 smk37-test:supersaw_note_on  0205b974
+# (LNP_PIN=4, measure X.Y.7) J-8's gains, and with them every constant: what lies between them has changed since, so the
+# others come near theirs only (J-OBX's 100 bytes off, the drums' 430)
+fm1:JU8_G                020719ec
+fm1-test:JU8_G           02071e9c
+smk37:JU8_G              020797bc
+smk37-test:JU8_G         0207a7fc

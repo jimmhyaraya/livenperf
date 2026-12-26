@@ -238,6 +238,10 @@ __attribute__((used, section(".lnp_pada"))) static const uint8_t lnp_pada[LNP_PA
 #if defined(LNP_PADB) && LNP_PADB > 0
 __attribute__((used, section(".lnp_padb"))) static const uint8_t lnp_padb[LNP_PADB] = {0};
 #endif
+/* (LNP_PIN=4) the same before the constants */
+#if defined(LNP_PADR) && LNP_PADR > 0
+__attribute__((used, section(".lnp_padr"))) static const uint8_t lnp_padr[LNP_PADR] = {0};
+#endif
 UI_SMALL static void fm1_main(void)
 {
     int32_t knob = 512 * 16;

@@ -192,5 +192,35 @@ for d in (2600, 2036, 3592, 30, 4000):
 check(eng(2600, 2, moves=8)[1] == b"0", "mix_block moved with them: without")
 check(eng(2600, 2, fits=1000)[1] == b"0", "they do not fit: without")
 
+# (2.7, 2026-12-26) and the constants, with the mixing's and the engines' bytes kept
+def tab(shift, moves=0, fits=4096, align=4):
+    tr, mr, er = (build.pin_ref(k) for k in ("fm1:JU8_G", "fm1", "fm1:supersaw_note_on"))
+    calls = []
+
+    def fake(pad=0, fill=0, front=None, eng=0, tab=0):
+        calls.append((pad, fill, eng, tab))
+        if tab > fits:
+            raise SystemExit("overflow")
+        end = 0x0205B001 + tab                              # (the code's end, then the section on its own alignment)
+        base = (end + align - 1) // align * align - (0x0205B001 + align - 1) // align * align
+        return (b"%d" % tab, f"{er + (moves if tab else 0):08x} l     F .text\t\t 00000068 supersaw_note_on\n"
+                f"{mr:08x} l     F .text\t\t 00002b4a mix_block\n{tr + shift + base:08x} l     O .text\t\t 0000031c JU8_G\n", "", "")
+    keep, board, last, le = build.build_app, build.BOARD, build.PIN_LAST, build.PIN_LAST_ENG
+    build.build_app, build.BOARD, build.PIN_LAST, build.PIN_LAST_ENG = fake, "fm1", (3894, 0, None), 748
+    try:
+        out = build.pin_tab(fake())
+    finally:
+        build.build_app, build.BOARD, build.PIN_LAST, build.PIN_LAST_ENG = keep, board, last, le
+    check(all(c[:3] == (3894, 0, 748) for c in calls[1:]), f"the code's bytes kept {calls}")
+    check(len(calls) == 1 or out[0] == b"%d" % calls[-1][3], "the build given back is the last one built")
+    return (build.pin_sym(out[1], "JU8_G")[0] - tr) % 4096, out[0]
+
+
+check(tab(0) == (0, b"0"), "the constants there already: nothing")
+for d in (4, 684, 1604, 3396, 4092, -9380):
+    check(tab(d)[0] == 0, f"the constants {d} bytes further: at their place")
+check(tab(684, moves=2)[1] == b"0", "the engines moved with them: without")
+check(tab(4, fits=1000)[1] == b"0", "the constants' bytes do not fit: without")
+
 print("lnp_pin:", "FAILED" if fails else "ok")
 sys.exit(1 if fails else 0)

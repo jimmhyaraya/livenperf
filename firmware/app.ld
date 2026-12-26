@@ -22,8 +22,8 @@ MEMORY
 SECTIONS
 {
     /* LIVEnPERF 2.7: .lnp_pad0, bytes that run nothing (main.c LNP_PAD0; tools/build.py LNP_PIN): they put the audio's
-     * code where a measured build has it, a cache way's size apart */
-    .text : { KEEP(*(.text.crt0)) KEEP(*(.lnp_pad0)) *(.text*) *(.rodata*) . = ALIGN(4); _etext = .; } > XIP
+     * code where a measured build has it, a cache way's size apart. .lnp_padr, the same before the constants (LNP_PADR) */
+    .text : { KEEP(*(.text.crt0)) KEEP(*(.lnp_pad0)) *(.text*) KEEP(*(.lnp_padr)) *(.rodata*) . = ALIGN(4); _etext = .; } > XIP
     .ram_text : { _rt_start = .; KEEP(*(.ram_text*)) . = ALIGN(4); } > RAMTEXT AT > XIP
     _rt_load = LOADADDR(.ram_text);
     .c1_text : { _c1_start = .; KEEP(*(.c1_text*)) . = ALIGN(4); _c1_end = .; } > RAMTEXT AT > XIP
