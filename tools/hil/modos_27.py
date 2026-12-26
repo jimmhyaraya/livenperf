@@ -20,6 +20,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from cpu_motores import CC_EFECTO, NFX  # noqa: E402
 from medicion_26 import PUNCH, Medidor  # noqa: E402
 from targets import EmuTarget, FM1Target, TargetError  # noqa: E402
 
@@ -29,6 +30,7 @@ DEF = bytes(32) + bytes([1, 2, 3, 10 | 128, 2, 0, 0, 0])   # (MIDI_SET_DEF: the 
 FREEZE = 23
 CZ1 = ("SYN CLAV 1", "SOFT ORGAN", "SITAR")               # (J-CZ1's heaviest, where the version has them)
 CC_REV = 91
+SETLIST, EFECTO = 40, 7                                     # (lnp_set.rsv[2]: bits 2 to 6, the PUNCH effect chosen, saved by itself)
 
 
 class Modos:
@@ -70,7 +72,26 @@ class Modos:
               [(s, q) for s, q, c, _, _ in x if c == "plain" and (s == "RAIN PLUCK" or q == (13, pro))]]
         return x
 
+    def lista(self):
+        it = [x for x in self.t.bk_list()[1] if x["id"] == SETLIST]
+        return bytes(self.t.bk_read(it[0])) if it else None
+
+    def repone_efecto(self, a):
+        """the set list as it was: only its PUNCH effect moves with these cases, and it is chosen again as a hand would, by CC;
+        the object is never written, because writing it loads the stored song"""
+        if a is None:
+            return
+        self.m.q.cc(CC_EFECTO, ((a[EFECTO] >> 2 & 31) * 128 + NFX - 1) // NFX)
+        for _ in range(6):
+            self.t.wait(2000)
+            b = self.lista()
+            if b == a:
+                break
+        d = [i for i in range(max(len(a), len(b or b""))) if a[i:i + 1] != (b or b"")[i:i + 1]]
+        print("set list (object 40): %s" % ("as before" if not d else "DIFFERENT at bytes %s" % d), flush=True)
+
     def corre(self, modos, veces):
+        lista = self.lista()
         antes = None if modos == ["NADA"] else self.lee()
         casos = self.sonidos()
         try:
@@ -96,7 +117,8 @@ class Modos:
                 self.m.play(False)
             if antes:
                 self.pone(antes)
-            self.m.cierra()
+            self.repone_efecto(lista)
+            self.m.cierra()                                # (it closes the port)
         print("\n%-8s %-16s %-16s  shed  given up  late  peak   voices  held back  core 2 wait" % ("mode", "sound", "case"))
         for k in dict.fromkeys((f["grupo"], f["sonido"], f["caso"]) for f in self.m.filas):
             f = [x for x in self.m.filas if (x["grupo"], x["sonido"], x["caso"]) == k]
