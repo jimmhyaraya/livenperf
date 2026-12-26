@@ -217,9 +217,14 @@ static uint32_t trk_npoly(const track_t *t) { return cz_mix_on(t) ? NVOICE / 2u 
 #define trk_npoly(t) trk_nvoice(t)
 #endif
 
-/* the part's voice mode: P_VOICE, POLY for an engine of hits (engine_t.oneshot: DRUM) */
+/* the part's voice mode: P_VOICE, POLY for an engine of hits (engine_t.oneshot: DRUM). (0.9.6, JJ, as the original's manual)
+ * J-CZ1 with TONE MIX on plays one note, whatever the sound says */
 static uint32_t trk_vmode(const track_t *t)
 {
+#if CZ_FULL
+    if (t->engine == ENGI_PHASE && t->p[P_VOICE] == V_POLY && cz_mix_lv(t->p))
+        return V_LEGATO;
+#endif
     return ENGINES[t->engine]->oneshot ? V_POLY : (uint32_t)t->p[P_VOICE];
 }
 
@@ -537,6 +542,8 @@ static void cz_mix_play(track_t *t, voice_t *v, uint32_t vel, int32_t from, int 
 
 /* MONO / LEGATO / UNISON: one note on one voice (eight for UNISON, or the
  * engine's voice cap, spread by DETUNE over the same width) */
+/* (0.9.6, JJ, as the original's manual) J-CZ1, SOLO or TONE MIX: the portamento goes to a new key only from one still held */
+#define GL_HELD(t) ((t)->engine == ENGI_PHASE && YEI)
 static void mono_play(track_t *t, uint32_t note, uint32_t vel, int retrig, int glide)
 {
     uint32_t mode = (uint32_t)t->p[P_VOICE], nv = mode == V_UNISON ? trk_nvoice(t) : 1u, i;
@@ -688,9 +695,9 @@ static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
         if (sounding && want == t->mono_note)
             return;                                     /* LOW / HIGH priority: this key does not win */
         if (mode == V_MONO)                             /* MONO: always retrigger, glide when GLIDE is set */
-            mono_play(t, want, vel, 1, T_GLIDE(t) != 0 || t->slide_glide);
+            mono_play(t, want, vel, 1, (T_GLIDE(t) != 0 && (sounding || !GL_HELD(t))) || t->slide_glide);
         else                                            /* LEGATO / UNISON: a held note's envelope goes on */
-            mono_play(t, want, vel, !sounding, T_GLIDE(t) != 0 || (sounding && t->slide_glide));
+            mono_play(t, want, vel, !sounding, (T_GLIDE(t) != 0 && (sounding || !GL_HELD(t))) || (sounding && t->slide_glide));
     }
 }
 

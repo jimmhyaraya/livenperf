@@ -173,7 +173,7 @@ static void ladder_preset_x(int16_t *p, uint32_t pi)
     p[P_LD_FLT] = x->ldflt;
     p[P_LRATE] = x->lrate;
     p[P_ED_PIT] = x->edpit;
-    p[P_PRIO] = pi == 3u;           /* INIT, a sound to start from: the original's one note, the lowest key (POLY's pad off) */
+    p[P_PRIO] = p[P_VOICE] != V_POLY;   /* one note: the original's, the lowest key (POLY's pad off) */
     mini_up(p);                     /* (0.9.1, JJ) every factory sound on the original's panel and calibration */
 }
 

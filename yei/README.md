@@ -137,7 +137,6 @@ synth before, **SEQ REC** to the next (see Presets); both together go straight t
 | J-MINI | GLIDE | glide on |
 | J-PRO | VIBRATO | a little LFO > PITCH |
 | J-FISA | ROTARY SPEED | the rotary speaker to FAST; from FAST to SLOW |
-| J-C80 | TOUCH | full key pressure: the filter opens, vibrato |
 | J-CZ1 | DCW OPEN | DCW to its brightest |
 | J-B3 | ROTARY SPEED | as J-FISA's |
 | J-BEAT | DRIVE | DRIVE up |
@@ -196,20 +195,26 @@ Pads: 1 TREMOLO (LFO > AMP on / off, its depth kept), 2 RANGE, 3 CHORUS, 4 VIB O
 The eight combo registrations are all on pads (0.3); each puts SUB, BODY and TOP back to 0. ROTARY steps OFF, SLOW, FAST.
 BASS plays an octave down, one note at a time.
 
-#### J-C80
+#### J-C80 (0.4, a new engine in 0.9.6)
+
+Two whole channels, I and II, as in the original: each has its oscillator with its own FEET, saw, pulse and noise, a high-pass and a
+low-pass filter, both resonant, the filters' envelope, the volume's, and a sine past the filters. The knobs and pads that say I or
+II are the channel's shown; the pad CH II changes it.
 
 | Page | K1 | K2 | K3 | K4 | K5 | K6 | K7 | K8 |
 |---|---|---|---|---|---|---|---|---|
-| LAYERS | SINE LEVEL | LFO RATE | DETUNE II | BALANCE | PULSE WIDTH | PWM | LFO > PITCH | GLIDE |
-| FILTER | BRILLIANCE | RESONANCE | HPF | INITIAL LVL | ATTACK LVL | F-ATTACK | F-DECAY | LFO > FILTER |
+| MAIN | MIX I - II | BRILLIANCE | RESONANCE | PITCH BEND | SUB OSC SPEED | > VCO | > VCF | > VCA |
+| VCO | PWM SPEED | PWM | PULSE WIDTH | NOISE | HPF | HPF RESO | LPF | LPF RESO |
+| VCF | INITIAL LEVEL | ATTACK LEVEL | ATTACK | DECAY | RELEASE | SINE LEVEL | INITIAL > BRILLIANCE | AFTER > BRILLIANCE |
+| MOD | RING ATTACK | RING DECAY | RING DEPTH | RING SPEED | RING MODULATION | DETUNE II | PORTAMENTO | CHORUS SPEED |
 
-Pads: 1 RING MOD (OFF -> SLOW, a tremolo -> FAST, metallic), 2 RANGE, 3 LAYER (I alone -> II alone -> I+II, the sound's own BALANCE), 4 I SAW, 5 I PULSE, 6 I SINE, 7 II SAW, 8 II PULSE, 9 II SINE, 10 VIBRATO (LFO > PITCH on / off, its depth kept), 11 CHORUS (on / off; its amount: fader 4 of the FX bank), 12 VOICE (POLY -> MONO -> UNISON), 13 LFO TRIG, 14 GLIDE, 15 LFO WAVE, 16 TAP (the layers' balance: K4)
+Pads 1: 1-6 FEET (16', 8', 5 1/3', 4', 2 2/3', 2'), 7 PULSE, 8 SAW, 9-13 the SUB OSCILLATOR's wave (SINE, saw down, saw up, SQUARE,
+NOISE), 15 CH II. Pads 2: 1-11 the TONE SELECTOR (channel I: STRING 1 and 3, BRASS 1, FLUTE, ELECTRIC PIANO, CLAVI 1, HARPSI 1, ORGAN 1,
+GUITAR 1, FUNKY 1 and 3; channel II: STRING 2 and 4, BRASS 2 and 3, BASS, CLAVI 2, HARPSI 2, ORGAN 2, GUITAR 2, FUNKY 2 and 4), 12
+PANEL (the channel as its knobs left it), 13 TREMOLO, 14 CHORUS, 15 CH II.
 
-Since 0.6.4 its presets play by the original's service manual: the sines go past the filters, at their own SINE LEVEL (it does nothing in a sound with no sine: pads 6 and 9); the
-filters have their own envelope (from INITIAL LVL up to ATTACK LVL in F-ATTACK, down to BRILLIANCE in F-DECAY; the faders
-stay the volume's); both filters resonate; a harder key and the touch are brighter. A sound saved before sounds as it did
-(there F-ATTACK does nothing, F-DECAY is INITIAL LVL's time). Since 0.6.5 the presets' filters follow the key, an octave an
-octave.
+The 22 tones follow the original's own tone boards, from its service manual. A harder key and the pressure make a tone brighter by its
+own amounts.
 
 #### J-CZ1 (0.4, a new engine in 0.6)
 

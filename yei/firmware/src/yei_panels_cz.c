@@ -204,10 +204,13 @@ static int ycz_kshow(const track_t *t, uint32_t id, char *v)
     }
 }
 /* TONE MIX: tone n of the group (0 none) under the track's sound at its LEVEL, on */
+static ypn_keep_t ycz_vib;                                       /* the DEPTH VIBRATO ON puts back */
 static void ycz_tmix(track_t *t, int32_t n, int32_t lv, int on)
 {
     char b[16];
     (void)ycz_full(t);
+    if (on && ypn_mono_on(t))                           /* (0.9.6) SOLO and TONE MIX: one puts the other out, as the original's */
+        yei_put(t, P_VOICE, V_POLY);
     if (n != t->p[CF_MIX])
         yei_put(t, CF_MIXV, t->p[P_LEVEL]);
     yei_put(t, CF_MIX, n);
@@ -289,6 +292,8 @@ static void ycz_kturn(track_t *t, uint32_t id, int32_t s)
         cz_vdepth_set(p, clamp(cz_vdepth99(p) + jr_kaccel(jr_hot, s, 99), n, 99), n);   /* (the falling wave is the sign: 1 is its least) */
         yei_put(t, P_LD_PIT, p[P_LD_PIT]);
         yei_put(t, CF_VODD, p[CF_VODD]);
+        if (!p[P_LD_PIT])                               /* (DEPTH down to 0: off, and nothing for the pad to bring back) */
+            ypn_keep(&ycz_vib, 0);
         break;
     }
     case YZ_PTIME: yei_put(t, P_GLIDE, ycz_turn99(t->p[P_GLIDE], s, 127)); break;
@@ -429,8 +434,6 @@ static const uint8_t YZ_OPEN[YZ_NONE] = {
     [YZ_WF2] = YZ_PG_LINES * 8 + 4, [YZ_KF2] = YZ_PG_LINES * 8 + 6, [YZ_KB] = YZ_PG_LINES * 8 + 7, [YZ_DET] = YZ_PG_DET * 8,
     [YZ_EN0] = 0xF0, [YZ_EN1] = 0xF1, [YZ_EN2] = 0xF2, [YZ_EN3] = 0xF3, [YZ_EN4] = 0xF4, [YZ_EN5] = 0xF5};
 static uint8_t ycz_chosen = YZ_NONE;                            /* the last of them: lit */
-static ypn_keep_t ycz_vib;
-#define YZ_VIB_DEF (CZ_ISFULL(t->p) ? 9 : 1)                    /* VIBRATO on with no depth kept: 18, 19 cents */
 
 static void ycz_press(int p)
 {
@@ -439,7 +442,13 @@ static void ycz_press(int p)
     int32_t m;
     switch (f) {
     case YZ_NONE: return;
-    case YZ_VIBON: ypn_switch(t, P_LD_PIT, &ycz_vib, YZ_VIB_DEF, "VIBRATO "); return;
+    case YZ_VIBON:                                      /* (0.9.6, as the original's: at DEPTH 0 it does not come on) */
+        if (!t->p[P_LD_PIT] && !ypn_kept(&ycz_vib, 0)) {
+            ui_message("VIB DEPTH IS 0");
+            return;
+        }
+        ypn_switch(t, P_LD_PIT, &ycz_vib, 0, "VIBRATO ");
+        return;
     case YZ_PON: ypn_switch(t, P_GLIDE, &ypn_glide_k, YPN_GLIDE_DEF, "Porta "); return;
     case YZ_TMON:
         m = cz_mix_lv(t->p) != 0;
@@ -447,6 +456,8 @@ static void ycz_press(int p)
         return;
     case YZ_SOLO:
         m = ypn_mono_on(t);
+        if (!m && cz_mix_lv(t->p))
+            ycz_tmix(t, t->p[CF_MIX], ycz_tmlv(t), 0);
         yei_put(t, P_VOICE, m ? V_POLY : V_LEGATO);
         ui_say("SOLO ", m ? "OFF" : "ON");
         return;

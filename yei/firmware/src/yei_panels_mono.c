@@ -145,8 +145,8 @@ static void ymono_press(int p)
         if (t->p[P_REL] > 8) {
             ypn_keep(&ym_rel, t->p[P_REL]);
             yei_put(t, P_REL, 4);
-        } else {
-            yei_put(t, P_REL, ypn_more(t->p[P_DEC], ypn_kept(&ym_rel, 9)));
+        } else {                                /* (back to this sound's own release, else the decay's) */
+            yei_put(t, P_REL, ypn_kept(&ym_rel, (int16_t)ypn_more(t->p[P_DEC], 9)));
         }
         ui_say("DECAY ", t->p[P_REL] > 8 ? "ON" : "OFF");
     } else if (p == 12 || p == 13) {            /* KEYBOARD CONTROL 1: a third; 2: two thirds; both: all of it */

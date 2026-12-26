@@ -180,11 +180,52 @@ int main(int argc, char **argv)
         jr_pad(14), bad += ycz_lit(14) || ycz_lit(13);
     }
     for (i = 1; i < 11u; i += i == 1u ? 8u : 1u) {              /* VIBRATO, PORTAMENTO, SOLO: on and off */
-        int a = ycz_lit((int)i);
+        int a;
+        if (i == 1u && !t->p[P_LD_PIT]) {                   /* (VIBRATO at DEPTH 0: the pad does nothing) */
+            jr_pad(i), bad += ycz_lit((int)i) != 0;
+            yei_put(t, P_LD_PIT, 9);
+        }
+        a = ycz_lit((int)i);
         jr_pad(i), bad += ycz_lit((int)i) == a;
         jr_pad(i), bad += ycz_lit((int)i) != a;
     }
     CK(!bad, "P-3 LINE SELECT one of four; RING, NOISE one, none, not with one line; the switches");
+    {   /* (0.9.6, JJ) as the original's manual: SOLO and TONE MIX, one puts the other out; SOLO's glide from a held key alone */
+        uint32_t solo, tmix;
+        int32_t from;
+        for (solo = 0; solo < 31u && YZ_AT[solo] != YZ_SOLO; solo++)
+            ;
+        for (tmix = 0; tmix < 31u && YZ_AT[tmix] != YZ_TMON; tmix++)
+            ;
+        yload(YEI_GZ * YEI_GSIZE + 30u), bad = 0;
+        for (k = 0; k < 40u; k++) {
+            int32_t b[2 * CTL];
+            mix_block(b, CTL);
+        }
+        if (!ycz_lit((int)solo))
+            ycz_press((int)solo);
+        ycz_press((int)tmix), bad += ycz_lit((int)solo) || !ycz_lit((int)tmix) || trk_vmode(t) != V_LEGATO;
+        ycz_press((int)solo), bad += !ycz_lit((int)solo) || ycz_lit((int)tmix);
+        ycz_press((int)solo), bad += ycz_lit((int)solo) || ycz_lit((int)tmix) || trk_vmode(t) != V_POLY;
+        ycz_press((int)solo), yei_put(t, P_GLIDE, 100);
+        for (i = 0; i < 2u; i++) {                          /* 0: 48 let go before 72; 1: still held */
+            int32_t b[2 * CTL];
+            yload(YEI_GZ * YEI_GSIZE + 30u), yei_put(t, P_VOICE, V_LEGATO), yei_put(t, P_GLIDE, 100);
+            for (k = 0; k < 40u; k++) mix_block(b, CTL);
+            trk_note_on(t, 48, 100);
+            for (k = 0; k < 200u; k++) mix_block(b, CTL);
+            if (!i)
+                trk_note_off(t, 48);
+            for (k = 0; k < 20u; k++) mix_block(b, CTL);
+            trk_note_on(t, 72, 100);
+            for (k = 0; k < 4u; k++) mix_block(b, CTL);
+            from = gl_pos(&t->v[0]) / JE_GL_ONE;
+                        bad += i ? from > 60 * 16 : from != 72 * 16;
+            trk_note_off(t, 72), trk_note_off(t, 48);
+            for (k = 0; k < 900u; k++) mix_block(b, CTL);
+        }
+        CK(!bad, "P-3 SOLO and TONE MIX one at a time; the portamento from a held key alone (%u bad)", bad);
+    }
     /* P-4 */
     for (pr = bad = n = 0; pr < 64u; pr++) {
         yload(YEI_GZ * YEI_GSIZE + pr);

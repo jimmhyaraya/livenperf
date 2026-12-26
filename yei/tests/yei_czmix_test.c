@@ -3,7 +3,7 @@
  * Yei Edition: J-CZ1's TONE MIX, a second sound of the group over the track's (je_cz1.c cz_mix_t, voice.c cz_mix_play,
  * yei_store.c yei_mix_poll).
  *   X-1  off, whatever it remembers: every sound bit for bit as without it, eight notes
- *   X-2  on: the first sound as alone and the second under it: the mix is their sum; four notes; off again: eight
+ *   X-2  on: the first sound as alone and the second under it: the mix is their sum; one note, as the original (0.9.6); off again: eight
  *   X-3  its LEVEL: 9 the second sound's own, down evenly; the second's octaves
  *   X-4  another second sound while notes sound: those end, the next ones have it; no block out of bounds
  *   X-5  the user's version of the second sound; saved with the first, loaded back
@@ -96,7 +96,7 @@ int main(void)
         take(M, C1, 1);
         j = most;
         take(M, C8, 8);
-        bad += j != 2u || most != (t->p[P_VOICE] ? 2u : 8u) || busy(t) || trk_npoly(t) != 4u;
+        bad += j != 2u || most != 2u || busy(t) || trk_npoly(t) != 4u;
         take(M, C1, 1);
         s = rms(M), e = sqrt(rms(A) * rms(A) + rms(B) * rms(B));
         if (!k && fabs(20 * log10(s / e)) > w)
@@ -106,7 +106,7 @@ int main(void)
         take(M, C1, 1);
         bad += memcmp(M, A, sizeof A) != 0 || trk_npoly(t) != NVOICE;
     }
-    CK(!bad && w < 1.5, "X-2 on: both sounds, their energies added (within %.1f dB), four notes; off: eight, as before (%u bad)", w, bad);
+    CK(!bad && w < 1.5, "X-2 on: both sounds, their energies added (within %.1f dB), one note; off: eight, as before (%u bad)", w, bad);
     {   /* LEVEL and the octaves: a silent first sound (its DCA 0) leaves the second alone */
         double lv[10];
         put(23);

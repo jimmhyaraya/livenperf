@@ -192,6 +192,8 @@ static void t_modes(void)
                     int from = (i ? N[i - 1u] : N[0]) * 16, want = N[i] * 16 - from;
                     double ms = law(64) * abs(want) / 192.0, e;
                     fol_t f;
+                    if (!j && m != V_POLY && SYN[s].e == ENGI_PHASE)   /* (0.9.6) J-CZ1, one note: from a held key alone */
+                        from = N[i] * 16, want = 0, ms = 0;
                     on(N[i]);
                     f = chase(N[i], from);
                     e = ms > 0 ? fabs(f.ms - ms) / ms : f.ms != 0;
@@ -215,7 +217,7 @@ static void t_modes(void)
                 }
                 off(N[6]);
             }
-        CHK(!bad && nz == 48u, "MODES %-6s 4 modes, joined and detached, 56 notes: %u of 48 glide, %u wrong%s; the time %.0f %% off at most", SYN[s].n, nz,
+        CHK(!bad && nz == (SYN[s].e == ENGI_PHASE ? 30u : 48u), "MODES %-6s 4 modes, joined and detached, 56 notes: %u of 48 glide, %u wrong%s; the time %.0f %% off at most", SYN[s].n, nz,
             bad, wh, 100 * w);
     }
 }

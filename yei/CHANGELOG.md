@@ -2,6 +2,10 @@
 
 ## Next 
 
+- J-C80 is a new instrument (JJ): two whole channels, each with its oscillator, two resonant filters and two envelopes, and the original's 22 tones from its service manual on the TONE SELECTOR pads; ring modulator, tremolo and chorus as in the original. Its 24 sounds are new, and one you stored plays on the new engine, not as before.
+- J-CZ1, as the original's manual (JJ: the buttons and what they do as the original's): SOLO and TONE MIX put each other out; TONE MIX plays one note; with either, the portamento comes only from a key still held; VIBRATO does not come on at DEPTH 0.
+- J-MINI's one-note sounds play the lowest key held, as the original (they played the last one).
+- A pad pressed twice brings back the sound's own value: J-MINI's DECAY, J-106's PWM LFO and VCF INV, J-PRO's filter KEYBOARD.
 - Courtesy lights on the buttons (JJ, as LIVEnPERF's): a button that is not lit glows faintly, to be found in the dark. MENU > LIGHTS sets it with the pads': OFF none, LOW a sixteenth of a lit button's light, HIGH a quarter. SEQ, with no function for now, stays dark, and so do PLAY and REC between their blinks.
 - J-OBX's factory sounds (JJ: the buttons as the original's): each oscillator is a saw or a pulse, one of its two pads always lit. 14 had a triangle or both waves at once, which the original has no button for; they were remade with a saw or a pulse as near as that goes: Fat Brass, Soft Horns, Slow Sweep, Wide Pad, Breath Pad, Soft Strings, Ensemble, Soft Lead, Sub Bass, Soft Keys, Bell Tones, Glass Bells, Pluck Harp, Organ Tone. A sound you stored plays as before.
 - J-B3's mod wheel takes the expression pedal once it has been at the top, so the organ does not drop as you touch it, and another sound starts at full. A MIDI expression pedal (CC 11) keeps its place when you go through J-B3.

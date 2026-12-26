@@ -167,6 +167,7 @@ static void yf_set_wmd(track_t *t, uint32_t d)
     yei_put(t, PRO_WMORE, (t->p[PRO_WMORE] & ~112) | ((d & 3u) == 1u ? 64 : (d & 3u) == 2u ? 32 : 0) | (d & 8u ? 16 : 0));
     yei_put(t, PRO_LFS, (yf_lfs(t) & ~8) | ((d & 12u) == 8u ? 8 : 0));
 }
+static ypn_keep_t yf_kb;                        /* 1 + the KEYBOARD the filter's pad puts back */
 static void yfive_press(int p)
 {
     track_t *t = TSEL;
@@ -200,7 +201,12 @@ static void yfive_press(int p)
         }
         return;
     case YF_FKBD:                               /* the filter's KEYBOARD switch: full, or none */
-        yei_put(t, PM_TRK, t->p[PM_TRK] == 2 ? 1 : 2);
+        if (t->p[PM_TRK] == 2) {                /* (off: what it had, KEYBOARD's 20 % too) */
+            yei_put(t, PM_TRK, ypn_kept(&yf_kb, 2) - 1);
+        } else {
+            ypn_keep(&yf_kb, (int16_t)(t->p[PM_TRK] + 1));
+            yei_put(t, PM_TRK, 2);
+        }
         on = t->p[PM_TRK] == 2;
         break;
     case YF_REL:                                /* the RELEASE switch: off, the short fall whatever the knobs say */

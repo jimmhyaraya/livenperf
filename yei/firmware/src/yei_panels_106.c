@@ -50,11 +50,23 @@ static void j6_pad(int p)
         break;
     case 5: {                                           /* PWM: LFO <-> MAN, the value carried over */
         int lfo = jr_pwm_lfo(t);
+        static uint32_t gen;                            /* (0.9.6: a sound's own two values, back at the second press) */
+        static int16_t own[2], put[2];
         int32_t v = lfo ? t->p[P_LD_SHP] : t->p[P_E1];
+        if (gen == jr_load_gen + 1u && t->p[P_LD_SHP] == put[0] && t->p[P_E1] == put[1]) {
+            put[0] = t->p[P_LD_SHP], put[1] = t->p[P_E1];
+            yei_put(t, P_LD_SHP, own[0]), yei_put(t, P_E1, own[1]);
+            own[0] = put[0], own[1] = put[1];
+            put[0] = t->p[P_LD_SHP], put[1] = t->p[P_E1];
+            ui_say("PWM ", lfo ? "MAN" : "LFO");
+            break;
+        }
+        gen = jr_load_gen + 1u, own[0] = t->p[P_LD_SHP], own[1] = t->p[P_E1];
         if (v < 1)
             v = 1;                                      /* (a value: the mode is read from the state) */
         yei_put(t, P_LD_SHP, lfo ? 0 : clamp(v, 0, 63));
         yei_put(t, P_E1, lfo ? clamp(v, 0, 127) : 0);
+        put[0] = t->p[P_LD_SHP], put[1] = t->p[P_E1];
         ui_say("PWM ", lfo ? "MAN" : "LFO");
         break;
     }
@@ -68,7 +80,15 @@ static void j6_pad(int p)
         break;
     case 8: {                                           /* (the amount at 0: + <-> the least -, so the pad does something) */
         int32_t e = t->p[P_ED_FLT];
-        yei_put(t, P_ED_FLT, e == 0 ? -1 : e == -1 ? 0 : clamp(-e, -64, 63));
+        static uint32_t gen;                            /* (0.9.6: the sound's own amount, back at the second press) */
+        static int16_t own, put;
+        if (gen == jr_load_gen + 1u && e == put) {
+            yei_put(t, P_ED_FLT, own), own = (int16_t)e;
+        } else {
+            gen = jr_load_gen + 1u, own = (int16_t)e;
+            yei_put(t, P_ED_FLT, e == 0 ? -1 : e == -1 ? 0 : clamp(-e, -64, 63));
+        }
+        put = t->p[P_ED_FLT];
         ui_say("VCF Env ", t->p[P_ED_FLT] < 0 ? "INV" : "NORMAL");
         break;
     }
