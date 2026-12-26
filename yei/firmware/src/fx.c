@@ -2133,6 +2133,31 @@ static __attribute__((noinline)) void mix_stereo_ramp(track_t *t, const int32_t 
     }
     t->peak = pk;
 }
+#if YEI && FELUCCA_JUNO
+/* .. with every gain at rest (tr_begin 0; g as it is given to it) */
+static __attribute__((noinline)) void mix_stereo(track_t *t, const int32_t *bl, const int32_t *br, uint32_t n,
+                                                 const int32_t *g SM_DECL)
+{
+    int32_t lv = g[TR_LVL], ll = g[TR_GL], rr = g[TR_GR], cc = g[TR_C], dd = g[TR_D], vv = g[TR_R], pk = t->peak;
+    int32_t xmax = 0x7FFFFFFF / (tr_max(cc, tr_max(dd, vv)) | 1);
+    mlim_t ml = mlim(lv), mll = mlim(ll), mlr = mlim(rr);
+    uint32_t i;
+    for (i = 0; i < n; i++) {
+        int32_t xl = (mlx(bl[i] >> 2, ml) * lv) >> 10, xr = (mlx(br[i] >> 2, ml) * lv) >> 10, xs = clamp((xl + xr) >> 1, -xmax, xmax);
+        int32_t a = xl < 0 ? -xl : xl, ar = xr < 0 ? -xr : xr;
+        a = ar > a ? ar : a, pk = a > pk ? a : pk;
+        if (cc)
+            SM(c)[i] += mulq15(xs, cc);
+        if (dd)
+            SM(d)[i] += mulq15(xs, dd);
+        if (vv)
+            SM(v)[i] += mulq15(xs, vv);
+        SM(l)[i] += (mlx(xl, mll) * ll) >> 12;
+        SM(r)[i] += (mlx(xr, mlr) * rr) >> 12;
+    }
+    t->peak = pk;
+}
+#endif
 
 /* one synth part into the dry mix and the sends of sm (mx[0]; mx[1] on the second core); a part with no voice sounding costs
  * the LFO tick and a cleared buffer only (after the DIST tail has run out) */
@@ -2286,12 +2311,17 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
                 part_fade(br, n, g0, g1);
             }
         }
-        if (!tr_begin((uint32_t)(t - trk), g, gd, n))
+        if (tr_begin((uint32_t)(t - trk), g, gd, n)) {
+            mix_stereo_ramp(t, bl, br, n, g, gd SM_ARG(sm));
+        } else if (t->engine == ENGI_DUAL) {            /* (its load: the same numbers, with no gain to move) */
+            mix_stereo(t, bl, br, n, g SM_ARG(sm));
+        } else {
             for (i = 0; i < TR_N; i++) {
                 g[i] *= 256;
                 gd[i] = 0;
             }
-        mix_stereo_ramp(t, bl, br, n, g, gd SM_ARG(sm));
+            mix_stereo_ramp(t, bl, br, n, g, gd SM_ARG(sm));
+        }
     } else
 #endif
     if (!T_SPREAD(t)) {

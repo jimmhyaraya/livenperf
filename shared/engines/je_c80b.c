@@ -64,6 +64,8 @@ typedef struct {
     uint32_t lw, eph[2];               /* .. where it is written, its two sines */
     int32_t vl[2], vl0[2];             /* VCF LEVEL, gliding: now and at the block's start */
     int32_t ol[2];                     /* the way out's low-pass */
+    struct { int32_t kl, kh, il, al, su, fr, fa, fd, ar, aa, ad; } b[2];   /* c8_block's, for every voice of the block: the resonances, */
+                                       /* the envelopes' levels and steps */
     int32_t dr[NVOICE][2], dv[NVOICE][2];  /* each oscillator's own drift: where it is and where it goes, Q12 cents */
     uint8_t dn[NVOICE][2];             /* .. and for how long yet, 8 blocks each */
     uint32_t drng, dtick;
@@ -121,7 +123,7 @@ static const uint32_t C8_TAN[129] = {
     1093435, 1186925, 1294961, 1421561, 1572433, 1755961, 1984995, 2280290, 2671728
 };
 /* mulq15's like, the high word alone: a k / 2^32 */
-static inline int32_t c8_hi(int32_t a, int32_t k) { return (int32_t)(((int64_t)a * k) >> 32); }
+static inline __attribute__((always_inline)) int32_t c8_hi(int32_t a, int32_t k) { return (int32_t)(((int64_t)a * k) >> 32); }
 typedef struct { int32_t d, k, g; } c8_f_t;            /* 1 / (1 + g (g + 1 / Q)), Q31; 1 / Q + g, Q28; g, Q29 */
 static inline void c8_coef(c8_f_t *c, int32_t cut, int32_t k)
 {
@@ -200,10 +202,14 @@ static int c8_done(track_t *t, voice_t *v)
     const c8_ch_t *c = c8_part(t)->v[(uint32_t)(v - t->v) % NVOICE];
     return !v->gate && !c[0].ea && !c[1].ea && c[0].ev <= C8_TH && c[1].ev <= C8_TH;
 }
-static inline int32_t c8_saw(uint32_t ph, uint32_t inc)
+/* (in the loops only what a sample away from an edge needs: the edge's own part is a call) */
+static __attribute__((noinline)) int32_t c8_edge(uint32_t ph, uint32_t inc) { return blep(ph, inc); }
+#define C8_NEAR(ph, i2) __builtin_expect((ph) + inc < (i2), 0)     /* a sample from the wrap; i2: twice inc */
+static inline __attribute__((always_inline)) int32_t c8_sine(uint32_t ph)      /* sine_i, in the loop */
 {
-    int32_t s = (int32_t)(ph >> 16) - 32768;
-    return ph + inc < inc + inc ? s - blep(ph, inc) : s;
+    const int16_t *q = &SINE[ph >> 22];
+    int32_t a = q[0], b = q[1];                        /* (SINE has 1025: its last is its first) */
+    return a + (((b - a) * (int32_t)((ph >> 7) & 0x7FFFu)) >> 15);
 }
 static inline void c8_to(int32_t *x, int32_t to, int32_t st) { *x += clamp(to - *x, -st, st); }
 
@@ -234,6 +240,12 @@ static void c8_block(track_t *t)
         c8_to(&ps->vl[k], x, 1024);
         c8_to(&ps->g[k], g, st * 2), c8_to(&ps->gs[k], gs, st * 2), c8_to(&ps->gn[k], gn, st * 2);
         nz |= (uint32_t)ps->gn[k];
+        ps->b[k].kl = c8_k(ps->rl[k]), ps->b[k].kh = c8_k(ps->rh[k]);
+        ps->b[k].il = -C8_P(t, k, C8_IL) * 10240, ps->b[k].al = C8_P(t, k, C8_AL) * 32768, ps->b[k].su = C8_P(t, k, C8_S) * 132104;
+        ps->b[k].fr = c8_dk((C8_P(t, k, C8_FR) > p[C8_ST] ? C8_DR(C8_P(t, k, C8_FR)) : C8_DR(p[C8_ST])) + 8);
+        ps->b[k].ar = ENV_EXP[c8_rel(C8_P(t, k, C8_R), p[C8_ST])];
+        ps->b[k].fa = ENV_EXP[clamp(C8_AT(C8_P(t, k, C8_FA)) - 1, 0, 127)], ps->b[k].fd = c8_dk(C8_DR(C8_P(t, k, C8_FD)) + 16);
+        ps->b[k].aa = ENV_EXP[C8_AT(C8_P(t, k, C8_A))], ps->b[k].ad = ENV_EXP[C8_DR(C8_P(t, k, C8_D))];
         /* the width: 50 .. 90 %, turned by its sine */
         ps->pph[k] += pitch_inc((uint32_t)C8_P(t, k, C8_PSPD) * 13u) >> 1;                     /* (0.13 .. 40 Hz) */
         x = clamp(ps->pw[k] + mulq15(sine_i(ps->pph[k]), ps->pd[k]), -127 << 8, 127 << 8);
@@ -309,16 +321,31 @@ static void c8_ring(track_t *t, int32_t *out, int32_t *side, uint32_t n)
 static void c8_wave(int32_t *s, uint32_t n, uint32_t b, uint32_t ph, uint32_t inc, uint32_t pw)
 {
     const int32_t *e = s + n;
+    uint32_t i2 = inc + inc, p2 = ph + pw;
     if (b == 1u) {
-        for (; s < e; ph += inc)
-            *s++ = c8_saw(ph, inc);
-    } else if (b == 2u) {
-        for (; s < e; ph += inc)
-            *s++ = (c8_saw(ph, inc) - c8_saw(ph + pw, inc)) >> 1;
-    } else if (b) {
         for (; s < e; ph += inc) {
-            int32_t a = c8_saw(ph, inc);
-            *s++ = a + ((a - c8_saw(ph + pw, inc)) >> 1);
+            int32_t x = (int32_t)(ph >> 16) - 32768;
+            if (C8_NEAR(ph, i2))
+                x -= c8_edge(ph, inc);
+            *s++ = x;
+        }
+    } else if (b == 2u) {
+        for (; s < e; ph += inc, p2 += inc) {
+            int32_t x = (int32_t)(ph >> 16) - (int32_t)(p2 >> 16);
+            if (C8_NEAR(ph, i2))
+                x -= c8_edge(ph, inc);
+            if (C8_NEAR(p2, i2))
+                x += c8_edge(p2, inc);
+            *s++ = x >> 1;
+        }
+    } else if (b) {
+        for (; s < e; ph += inc, p2 += inc) {
+            int32_t x = (int32_t)(ph >> 16) - 32768, y = (int32_t)(p2 >> 16) - 32768;
+            if (C8_NEAR(ph, i2))
+                x -= c8_edge(ph, inc);
+            if (C8_NEAR(p2, i2))
+                y -= c8_edge(p2, inc);
+            *s++ = x + ((x - y) >> 1);
         }
     } else {
         while (s < e)
@@ -333,9 +360,8 @@ static void c8_filt(c8_ch_t *c, int32_t *x, uint32_t n, const c8_f_t *hp, const 
         u = c8_hi((*x << 6) - h2 - c8_hi(h1, k) * 16, d);          /* half the high-pass's output */
         v = c8_hi(u, g) * 16;                          /* .. to its band */
         h1 += v;
-        w = c8_hi(h1, g) * 8;                          /* .. to its low */
+        h2 += c8_hi(h1, g) * 16;                       /* .. to its low */
         h1 += v;
-        h2 += 2 * w;
         u = c8_hi(2 * u - l2 - c8_hi(l1, lk) * 16, ld);
         v = c8_hi(u, lg) * 16;
         l1 += v;
@@ -365,29 +391,29 @@ static void c8_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
         c8_ch_t *c = &ps->v[vi][k];
         uint32_t b = (uint32_t)C8_P(t, k, C8_WAV), inc = cents_inc(clamp(pit + FT[(k ? p[C8_FEET] / 6 : p[C8_FEET]) % 6], 0, 2047),
                                                                      k ? p[C8_DET] : 0, fin + ((ps->dr[vi][k] * 607) >> 20) * c8_apart), ph = v->ph[k];
-        int32_t il = -C8_P(t, k, C8_IL) * 10240, al = C8_P(t, k, C8_AL) * 32768, fe = c->fe, ev = c->ev, a0 = c->a, a1, cl, ch, cl0, ch0;
+        int32_t il = ps->b[k].il, al = ps->b[k].al, fe = c->fe, ev = c->ev, a0 = c->a, a1, cl, ch, cl0, ch0;
         int32_t kl, kh, da, vk = vel, *s, *o;
         const int32_t *e;
         /* the envelopes, a block on */
         if (!v->gate) {
-            fe += mulq16(il - fe, c8_dk((C8_P(t, k, C8_FR) > p[C8_ST] ? C8_DR(C8_P(t, k, C8_FR)) : C8_DR(p[C8_ST])) + 8));
-            ev -= mulq16(ev, ENV_EXP[ps->cut[vi] ? 40 : c8_rel(C8_P(t, k, C8_R), p[C8_ST])]) + 64;
+            fe += mulq16(il - fe, ps->b[k].fr);
+            ev -= mulq16(ev, ps->cut[vi] ? (int32_t)ENV_EXP[40] : ps->b[k].ar) + 64;
             c->fa = c->ea = 0;
         } else {
             if (c->fa) {                               /* (a charge, cut at ATTACK LEVEL; ATTACK's time counts as DECAY's: a recorded one is brightest at once) */
                 int32_t top = al + ((al - il) >> 4) + 65536;
-                fe += mulq16(top - fe, ENV_EXP[clamp(C8_AT(C8_P(t, k, C8_FA)) - 1, 0, 127)]);
+                fe += mulq16(top - fe, ps->b[k].fa);
                 if (fe >= al)
                     fe = al, c->fa = 0;
             } else {
-                fe -= mulq16(fe, c8_dk(C8_DR(C8_P(t, k, C8_FD)) + 16));
+                fe -= mulq16(fe, ps->b[k].fd);
             }
             if (c->ea) {
-                ev += mulq16((1 << 24) + (1 << 20) + 65536 - ev, ENV_EXP[C8_AT(C8_P(t, k, C8_A))]);
+                ev += mulq16((1 << 24) + (1 << 20) + 65536 - ev, ps->b[k].aa);
                 c->ea = ev < 1 << 24;
                 ev = ev > 1 << 24 ? 1 << 24 : ev;
             } else {
-                ev += mulq16(C8_P(t, k, C8_S) * 132104 - ev, ENV_EXP[C8_DR(C8_P(t, k, C8_D))]);
+                ev += mulq16(ps->b[k].su - ev, ps->b[k].ad);
             }
         }
         ev = ev < 0 ? 0 : ev;
@@ -418,7 +444,7 @@ static void c8_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
                 x[i] += mulq15(ps->nz[i], ps->gn[k]);
         if (!(a0 | c->l1 | c->l2 | c->h1 | c->h2))     /* (the oscillator never stopped: no step into the filters, a thump) */
             c->h2 = x[0] << 6;
-        kl = c8_k(ps->rl[k]), kh = c8_k(ps->rh[k]);
+        kl = ps->b[k].kl, kh = ps->b[k].kh;
         nsb = cl - cl0 > 48 || cl0 - cl > 48 || ch - ch0 > 48 || ch0 - ch > 48 ? 4u : 1u;   /* (no steps: every 8 samples) */
         for (sb = 0; sb < nsb; sb++) {
             c8_f_t lp, hp;
@@ -435,11 +461,12 @@ static void c8_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
         a0 *= 2;
         if (ps->gs[k] | ps->gs0[k]) {                  /* the sine, past the filters */
             int32_t gs = ps->gs0[k] << 5, dg = ps->gs[k] - ps->gs0[k];
-            for (i = 0; i < n; i++, ph += inc, gs += dg)
-                x[i] += mulq15(sine_i(ph), gs >> 5) * 64;
+            for (s = x, e = x + n, o = out; s < e; s++, ph += inc, gs += dg, a0 += da)
+                *o++ += c8_hi(*s + mulq15(c8_sine(ph), gs >> 5) * 64, a0) >> 1;
+        } else {
+            for (s = x, e = x + n, o = out; s < e; s++, a0 += da)
+                *o++ += c8_hi(*s, a0) >> 1;
         }
-        for (s = x, e = x + n, o = out; s < e; s++, a0 += da)
-            *o++ += c8_hi(*s, a0) >> 1;
     }
 }
 
@@ -468,7 +495,7 @@ static void c8_ens(track_t *t, const int32_t *b, int32_t *l, int32_t *r, uint32_
     }
     m0 = mulq15(a[0], dp * 160), m1 = (mulq15(a[1], dp * 160) - m0) >> CTL_LOG2;
     for (i = 0; i < n; i++, w++) {
-        int32_t x = b[i] >> 1, y[2], g;
+        int32_t x = b[i] >> 1, y[2], g, w8 = w0 >> 3;
         ps->ln[w % C8_LN] = x;
         for (k = 0; k < 2; k++) {
             uint32_t at = w - ((uint32_t)d0[k] >> 12);
@@ -480,10 +507,10 @@ static void c8_ens(track_t *t, const int32_t *b, int32_t *l, int32_t *r, uint32_
         g = g * (int32_t)((8192 + (t0 * 3 >> 2)) >> 9);        /* right (JJ: nearly one, in the middle; and one line cancels */
         y[1] = y[0] + g;                               /* deeper than the sum of two); as TREMOLO a line a side */
         g = mulq15(m0, t0);
-        l[i] = b[i] + (((y[0] * 3 >> 4) * (w0 >> 3)) >> 9) - (((x >> 3) * (w0 >> 3)) >> 9);
-        r[i] = b[i] + (((y[1] * 3 >> 4) * (w0 >> 3)) >> 9) - (((x >> 3) * (w0 >> 3)) >> 9);
-        l[i] += ((l[i] >> 6) * (g >> 3)) >> 6;
-        r[i] -= ((r[i] >> 6) * (g >> 3)) >> 6;
+        g >>= 3, x = b[i] - (((x >> 3) * w8) >> 9);
+        y[0] = x + (((y[0] * 3 >> 4) * w8) >> 9), y[1] = x + (((y[1] * 3 >> 4) * w8) >> 9);
+        l[i] = y[0] + (((y[0] >> 6) * g) >> 6);
+        r[i] = y[1] - (((y[1] >> 6) * g) >> 6);
         m0 += m1, w0 += dw, t0 += dt;
     }
     ps->lw = w;

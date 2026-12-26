@@ -59,6 +59,10 @@ ENG_MEM_FITS("J-B3", sizeof(b3_part_t));
 #define FS_VSPD P_FM2_REL
 #define FS_PLEV P_FM2_LEVEL
 #define FS_MEM(t) ((fisa_part_t *)ENG_MEM((uint32_t)((t) - trk) % NPART))
+#if YEI && FELUCCA_CPU2
+static uint32_t c1v_core(const int32_t *out);           /* voice.c: which core renders into out */
+#define FS_CORE(out) c1v_core(out)
+#endif
 #include JE_SRC(je_fisa.c)
 ENG_MEM_FITS("J-FISA", sizeof(fisa_part_t));
 #endif

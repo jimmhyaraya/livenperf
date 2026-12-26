@@ -24,20 +24,33 @@
  * The host defines FS_MEM(t), the part's fisa_part_t (zeroed when another engine had it), and the ids FS_TAB (bits 0..6:
  * BASS 16, STRINGS 16, FLUTE 8, OBOE 8, TRUMPET 8, STRINGS 8, FLUTE 4), FS_TAB2 (STRINGS 4, 2 2/3, BRILLIANT), FS_BOO
  * (16' 8' 4' 2 2/3 ALL MULTI), FS_VIB (FAST HEAVY ON), FS_PER (SHORT ON), FS_BAS (ON SHARP PERC), FS_BVOL FS_VSPD FS_PLEV
- * 0..127; ORG_EXPR(t) the pedal. fisa_note_on, fisa_render for each voice (it leaves its pitch and gain, no sound), then
- * fisa_amp once a block adds the organ to the voices' sum. */
+ * 0..127; ORG_EXPR(t) the pedal. fisa_note_on, fisa_render for each voice (its contacts, into sums of the part's own: nothing
+ * in its out), then fisa_amp once a block, the filters on those sums, adds the organ to the voices' sum.
+ * A host with two cores may render voices on both at once: it calls fisa_prep for each voice first, in their order, on one
+ * core (what they share: the gains, the vibrato, each oscillator's pitch), and FS_CORE(out) says which of the two sums the
+ * voice goes to (0, 1); they are integers, so it is the same sound to the last bit. Core 1 lost: fisa_lost before fisa_amp. */
+#ifndef FS_CORE
+#define FS_CORE(out) 0u
+#endif
 #define FS_SPLIT 48u                                    /* the grey keys: under this one */
 #define FS_OP(k) ((int32_t)((k) * 65536.0 + 0.5))        /* a one-pole's k, Q16 */
 
-typedef struct { int32_t inc, a0, a1; uint8_t note, on; } fisa_vc_t;
+/* a voice in this block: its gain (and how it moves), its contacts' oscillators (where they are, how fast), and which */
+typedef struct { int32_t a, da; uint32_t ph[4], inc[4]; uint8_t c[4], r[4], need, lo, ko, on; } fisa_vc_t;
+enum { FS_RAW = 0, FS_FL = 4, FS_BB = 14, FS_NR = 15 };  /* the sums' rows: the contacts, the flutes', the bass */
+typedef struct { int32_t x[FS_NR][CTL]; uint32_t used; } fisa_sum_t;     /* (a row not in used: as if zeros) */
 typedef struct {
     fisa_vc_t v[NVOICE];
+    fisa_sum_t sum[2];
+    int32_t w[16];                                      /* the gains at the block's start; the oscillators' pitches in it */
+    uint32_t pinc[12], used, voices;
+    int32_t vr;
     uint32_t ph[12];                                    /* the twelve, where MIDI octave 0 is */
     uint32_t vph;                                       /* the vibrato's */
     int32_t fl[10][2], ss[2], sc[2], st[3], ob[2], oc[2], tr[2], tc[2], bs[2], bo[2];    /* the filters */
     int32_t g[16], bg, pg, pe;                          /* the tabs' gains (Q15, glided), the bass's, the percussion's, its envelope */
     int32_t dc, mu;
-    uint8_t up, held;
+    uint8_t up, any, begun;                             /* .. begun: this block's gains are worked out */
 } fisa_part_t;
 
 /* the flutes' poles (Q16 at 44.1 kHz): six by the octave that sounds, from 65 Hz; four, the 2 2/3's, by the keys' octave */
@@ -62,12 +75,6 @@ static void fisa_note_on(track_t *t, voice_t *v)
         F->pe = 1 << 24;                                /* (the lamp: only with the other keys up) */
     F->v[vi].on = 0;
 }
-static void fisa_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
-{
-    fisa_vc_t *V = &FS_MEM(t)->v[(uint32_t)(v - t->v) % NVOICE];
-    (void)out, (void)n;
-    V->inc = (int32_t)m->inc, V->a0 = m->amp0, V->a1 = m->amp1, V->note = v->note, V->on = 1;
-}
 /* the pulse, 16384 from top to bottom, with no mean (a key does not thump); pw: where it falls */
 static inline int32_t fs_pulse(uint32_t ph, uint32_t inc, uint32_t pw)
 {
@@ -79,98 +86,160 @@ static inline int32_t fs_pulse(uint32_t ph, uint32_t inc, uint32_t pw)
         s -= blep(h, inc);
     return s >> 2;
 }
-static void fisa_amp(track_t *t, int32_t *b, uint32_t n)
+/* this block's gains and vibrato: once, before its first voice (or in fisa_amp, with none) */
+static void fisa_begin(track_t *t)
 {
     fisa_part_t *F = FS_MEM(t);
     const int16_t *p = t->p;
-    int32_t raw[4][CTL], fb[10][CTL], sb[CTL], bb[CTL], w[16], dw[16], tab = p[FS_TAB] | p[FS_TAB2] << 7, boo = p[FS_BOO], vib = p[FS_VIB], x, vr, gb, dgb, gp, dgp, ks, kd;
-    uint32_t i, k, f, used[12] = {0}, pinc[12], rows = 0, voices = 0, any = 0, bass = (uint32_t)p[FS_BAS];
-    if (n > CTL)
-        n = CTL;
-    memset(raw, 0, sizeof raw), memset(fb, 0, sizeof fb), memset(bb, 0, sizeof bb);
+    int32_t tab = p[FS_TAB] | p[FS_TAB2] << 7, boo = p[FS_BOO], vib = p[FS_VIB];
+    uint32_t k;
+    if (F->begun)
+        return;
+    F->begun = 1, F->voices = F->used = F->any = 0;
     /* the gains: 0..8 the tabs, 9 BRILLIANT, 12..15 the boosters (with MULTI-TONE they go another way, below) */
     for (k = 0; k < 16u; k++) {
         int32_t to = k < 10u ? (tab >> k & 1) * 32767 : k >= 12u && !(boo & 32) && (boo >> (k - 12u) & 1 || boo & 16) ? 32767 : 0;
         if (!F->up)
             F->g[k] = to;
-        w[k] = F->g[k], F->g[k] += clamp(to - F->g[k], -5461, 5461), dw[k] = F->g[k] - w[k];     /* (~4 ms) */
-        voices |= (w[k] | F->g[k]) ? 1u << k : 0;
+        F->w[k] = F->g[k], F->g[k] += clamp(to - F->g[k], -5461, 5461);      /* (~4 ms) */
+        F->voices |= (F->w[k] | F->g[k]) ? 1u << k : 0;
     }
     /* the vibrato, all twelve at once */
     F->vph += (uint32_t)(((vib & 1 ? 20567000ull : 16204000ull) * (uint32_t)(64 + p[FS_VSPD])) >> 7);
-    vr = vib & 4 ? mulq15(sine_i(F->vph), vib & 2 ? 29900 : 12400) : 0;      /* 2^31 a whole: ratio - 1, Q21 */
-    for (i = 0; i < NVOICE; i++) {
-        fisa_vc_t *V = &F->v[i];
-        uint32_t inc, no = V->note, lo = (bass & 1u) && no < FS_SPLIT, need, c, o;
-        int32_t a, da;
-        if (!V->on)
+    F->vr = vib & 4 ? mulq15(sine_i(F->vph), vib & 2 ? 29900 : 12400) : 0;   /* 2^31 a whole: ratio - 1, Q21 */
+}
+/* .. and a voice's: what it takes from the others or gives them (a note's name sounds at the pitch of its first voice) */
+static void fisa_prep(track_t *t, voice_t *v, const vmod_t *m)
+{
+    fisa_part_t *F = FS_MEM(t);
+    fisa_vc_t *V = &F->v[(uint32_t)(v - t->v) % NVOICE];
+    const int16_t *p = t->p;
+    int32_t boo = p[FS_BOO];
+    uint32_t inc = m->inc, no = v->note, lo = ((uint32_t)p[FS_BAS] & 1u) && no < FS_SPLIT, need, voices, c, o, f;
+    fisa_begin(t);
+    voices = F->voices;
+    V->on = 1, F->any = 1;
+    inc += (uint32_t)(int32_t)(((int64_t)(int32_t)inc * F->vr) >> 21);
+    V->a = mulq15(m->amp0, VOICE_FS) << CTL_LOG2, V->da = mulq15(m->amp1, VOICE_FS) - (V->a >> CTL_LOG2);
+    need = lo ? 3u : ((voices & 3u) != 0) | ((voices & 0x3Cu) != 0) << 1 | ((voices & 0xC0u) != 0) << 2 | ((voices & 0x100u) != 0) << 3;
+    if (!lo)
+        need |= (boo & 31 ? boo & 16 ? 15u : (uint32_t)boo & 15u : 0) | voices >> 12;
+    if (!lo && ((p[FS_PER] & 2) || F->pg))
+        need |= 12u;
+    V->need = (uint8_t)need, V->lo = (uint8_t)lo, V->ko = no < 60u ? 0 : no < 72u ? 1 : no < 84u ? 2 : 3;
+    for (f = 0; f < 4u; f++) {
+        int32_t nn = (int32_t)no + (f == 0u ? -12 : f == 2u ? 12 : f == 3u ? 19 : 0);
+        uint32_t ic, r;
+        if (!(need >> f & 1u))
             continue;
-        V->on = 0, any = 1;
-        inc = (uint32_t)V->inc + (uint32_t)(int32_t)(((int64_t)V->inc * vr) >> 21);
-        a = mulq15(V->a0, VOICE_FS) << CTL_LOG2, da = mulq15(V->a1, VOICE_FS) - (a >> CTL_LOG2);
-        need = lo ? 3u : ((voices & 3u) != 0) | ((voices & 0x3Cu) != 0) << 1 | ((voices & 0xC0u) != 0) << 2 | ((voices & 0x100u) != 0) << 3;
-        if (!lo)
-            need |= (boo & 31 ? boo & 16 ? 15u : (uint32_t)boo & 15u : 0) | voices >> 12;
-        if (!lo && ((p[FS_PER] & 2) || F->pg))
-            need |= 12u;
-        for (f = 0; f < 4u; f++) {
-            uint32_t q, ph, ic, r, pw;
-            int32_t e = a, *R = raw[f], *L, g0, g1, ko = no < 60u ? 0 : no < 72u ? 1 : no < 84u ? 2 : 3;
-            int32_t nn = (int32_t)no + (f == 0u ? -12 : f == 2u ? 12 : f == 3u ? 19 : 0);
-            if (!(need >> f & 1u))
-                continue;
-            ic = f == 0u ? inc >> 1 : f == 2u ? inc << 1 : f == 3u ? (inc + (uint32_t)(((uint64_t)inc * 2140212599u) >> 32)) << 1 : inc;
-            while (nn < 0)
-                nn += 12, ic <<= 1;
-            while (ic > 0x30000000u)
-                nn -= 12, ic >>= 1;                     /* (past 8 kHz: an octave down) */
-            c = (uint32_t)nn % 12u, o = (uint32_t)nn / 12u;
-            if (!used[c])
-                used[c] = 1, pinc[c] = ic >> o;
-            ic = pinc[c] << o, ph = F->ph[c] << o, pw = (uint32_t)FS_PW[c] << 16;
-            r = f == 3u ? 6u + (uint32_t)ko : nn < 48 ? 0u : (uint32_t)(nn - 36) / 12u;
-            r = f < 3u && r > 5u ? 5u : r;
-            q = f == 0u ? 0u : f == 1u ? 2u : f == 2u ? 6u : 8u;         /* its flute */
-            g0 = g1 = 0;                                /* its level, and where it goes to in this block (Q12) */
-            if (!lo && ((voices >> q & 1u) | (voices >> (12u + f) & 1u))) {
-                int32_t G = FS_FG[f][ko], B = FS_FG[5u + f][ko];
-                if (f == 3u)
-                    G += mulq15(FS_FG[4][ko] - G, F->g[9]);
-                g0 = (int32_t)(((int64_t)w[q] * G + (int64_t)w[12u + f] * B) >> 15);
-                g1 = (int32_t)(((int64_t)F->g[q] * G + (int64_t)F->g[12u + f] * B) >> 15);
-            }
-            L = g0 | g1 ? fb[r] : 0;
-            if (L)
-                rows |= 1u << r;
-            g0 <<= CTL_LOG2, g1 = g1 - (g0 >> CTL_LOG2);
+        ic = f == 0u ? inc >> 1 : f == 2u ? inc << 1 : f == 3u ? (inc + (uint32_t)(((uint64_t)inc * 2140212599u) >> 32)) << 1 : inc;
+        while (nn < 0)
+            nn += 12, ic <<= 1;
+        while (ic > 0x30000000u)
+            nn -= 12, ic >>= 1;                         /* (past 8 kHz: an octave down) */
+        c = (uint32_t)nn % 12u, o = (uint32_t)nn / 12u;
+        if (!(F->used >> c & 1u))
+            F->used |= 1u << c, F->pinc[c] = ic >> o;
+        r = f == 3u ? 6u + V->ko : nn < 48 ? 0u : (uint32_t)(nn - 36) / 12u;
+        V->c[f] = (uint8_t)c, V->r[f] = (uint8_t)(f < 3u && r > 5u ? 5u : r);
+        V->inc[f] = F->pinc[c] << o, V->ph[f] = F->ph[c] << o;
+    }
+}
+static int32_t *fs_row(fisa_sum_t *S, uint32_t k)
+{
+    if (!(S->used >> k & 1u))
+        S->used |= 1u << k, memset(S->x[k], 0, sizeof S->x[k]);
+    return S->x[k];
+}
+/* a voice's contacts into its core's sums */
+static void fisa_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+{
+    fisa_part_t *F = FS_MEM(t);
+    fisa_vc_t *V = &F->v[(uint32_t)(v - t->v) % NVOICE];
+    fisa_sum_t *S = &F->sum[FS_CORE(out)];
+    uint32_t f, k, voices;
+    (void)out;
+    if (!V->on)
+        fisa_prep(t, v, m);
+    V->on = 0, voices = F->voices;
+    if (n > CTL)
+        n = CTL;
+    for (f = 0; f < 4u; f++) {
+        uint32_t q = f == 0u ? 0u : f == 1u ? 2u : f == 2u ? 6u : 8u, ph = V->ph[f], ic = V->inc[f], ko = V->ko;       /* q: its flute */
+        uint32_t pw = (uint32_t)FS_PW[V->c[f]] << 16;
+        int32_t e = V->a, da = V->da, *R, *L, g0 = 0, g1 = 0;    /* .. its level, and where it goes to in this block (Q12) */
+        if (!(V->need >> f & 1u))
+            continue;
+        if (V->lo) {
+            R = fs_row(S, FS_BB);
             for (k = 0; k < n; k++) {
                 int32_t s = fs_pulse(ph, ic, pw) * (e >> CTL_LOG2) >> 15;
-                s = f & 1u ? -s : s;                    /* (E: the 8' and the 2 2/3' the other way up: which way is not known, and so they peak less) */
+                R[k] += f & 1u ? -s : s;
                 ph += ic, e += da;
-                if (lo) {
-                    bb[k] += s;
-                } else {
-                    R[k] += s;
-                    if (L)
-                        L[k] += s * (g0 >> CTL_LOG2) >> 12;
-                    g0 += g1;
-                }
             }
+            continue;
+        }
+        if ((voices >> q & 1u) | (voices >> (12u + f) & 1u)) {
+            int32_t G = FS_FG[f][ko], B = FS_FG[5u + f][ko];
+            if (f == 3u)
+                G += mulq15(FS_FG[4][ko] - G, F->g[9]);
+            g0 = (int32_t)(((int64_t)F->w[q] * G + (int64_t)F->w[12u + f] * B) >> 15);
+            g1 = (int32_t)(((int64_t)F->g[q] * G + (int64_t)F->g[12u + f] * B) >> 15);
+        }
+        R = fs_row(S, FS_RAW + f), L = g0 | g1 ? fs_row(S, FS_FL + V->r[f]) : 0;
+        g0 <<= CTL_LOG2, g1 = g1 - (g0 >> CTL_LOG2);
+        for (k = 0; k < n; k++) {
+            int32_t s = fs_pulse(ph, ic, pw) * (e >> CTL_LOG2) >> 15;
+            s = f & 1u ? -s : s;                        /* (E: the 8' and the 2 2/3' the other way up: which way is not known, and so they peak less) */
+            ph += ic, e += da;
+            R[k] += s;
+            if (L)
+                L[k] += s * (g0 >> CTL_LOG2) >> 12;
+            g0 += g1;
         }
     }
-    for (k = 0; k < 12u; k++) {                         /* (they run on, keys or not) */
-        if (!used[k])
-            pinc[k] = pitch_inc((uint32_t)k * 16u) ;
-        F->ph[k] += pinc[k] * n;
-    }
+}
+/* the second core stopped: what it had rendered of its voices is not played */
+static inline void fisa_lost(track_t *t) { FS_MEM(t)->sum[1].used = 0; }
+/* a row of both cores' sums in one; zeros when neither has it */
+static int32_t *fs_both(fisa_part_t *F, uint32_t k, uint32_t n)
+{
+    int32_t *a = F->sum[0].x[k], *b = F->sum[1].x[k];
+    uint32_t i;
+    if (!(F->sum[1].used >> k & 1u))
+        return fs_row(&F->sum[0], k);
+    if (!(F->sum[0].used >> k & 1u))
+        return b;
+    for (i = 0; i < n; i++)
+        a[i] += b[i];
+    return a;
+}
+static void fisa_amp(track_t *t, int32_t *b, uint32_t n)
+{
+    fisa_part_t *F = FS_MEM(t);
+    const int16_t *p = t->p;
+    int32_t *raw[4], *bb, sb[CTL], *w = F->w, dw[16], boo = p[FS_BOO], x, gb, dgb, gp, dgp, ks, kd;
+    uint32_t i, k, f, rows, voices, any, bass = (uint32_t)p[FS_BAS];
+    if (n > CTL)
+        n = CTL;
+    fisa_begin(t);
+    F->begun = 0, voices = F->voices, any = F->any;
+    rows = (F->sum[0].used | F->sum[1].used) >> FS_FL & 0x3FFu;
+    for (k = 0; k < 4u; k++)
+        raw[k] = fs_both(F, FS_RAW + k, n);
+    for (k = 0; k < 16u; k++)
+        dw[k] = F->g[k] - w[k];
+    for (k = 0; k < 12u; k++)                           /* (they run on, keys or not) */
+        F->ph[k] += (F->used >> k & 1u ? F->pinc[k] : pitch_inc((uint32_t)k * 16u)) * n;
     /* the flutes, an octave each */
     memset(sb, 0, sizeof sb);
     for (k = 0; k < 10u; k++) {
-        int32_t *s = F->fl[k], k0 = FS_FK[k][0], k1 = FS_FK[k][1];
+        int32_t *s = F->fl[k], k0 = FS_FK[k][0], k1 = FS_FK[k][1], *fb;
         if (!(rows >> k & 1u) && !(s[0] | s[1]))
             continue;
+        fb = fs_both(F, FS_FL + k, n);
         for (i = 0; i < n; i++) {
-            s[0] += fs_m((fb[k][i] << 6) - s[0], k0), s[1] += fs_m(s[0] - s[1], k1);
+            s[0] += fs_m((fb[i] << 6) - s[0], k0), s[1] += fs_m(s[0] - s[1], k1);
             sb[i] += s[1] >> 6;
         }
         if (!(rows >> k & 1u))
@@ -231,19 +300,22 @@ static void fisa_amp(track_t *t, int32_t *b, uint32_t n)
     gb = F->up ? F->bg : p[FS_BVOL] << 8, F->bg = gb + clamp((p[FS_BVOL] << 8) - gb, -2048, 2048);
     gb <<= CTL_LOG2, dgb = F->bg - (gb >> CTL_LOG2);
     ks = bass & 2u ? 17600 : 2740, kd = bass & 4u ? F->pg : 0;
-    if ((bass & 1u) | F->bs[0] | F->bs[1])
+    if ((bass & 1u) | F->bs[0] | F->bs[1]) {
+        bb = fs_both(F, FS_BB, n);
         for (i = 0; i < n; i++) {
             F->bs[0] += fs_m((bb[i] << 6) - F->bs[0], ks), F->bs[1] += fs_m(F->bs[0] - F->bs[1], ks);
             gb += dgb;
             x = (F->bs[1] >> 6) * ((gb >> CTL_LOG2) >> 2) >> 12;
             sb[i] += x + (kd ? x * (kd >> 3) >> 11 : 0);
         }
+    }
     if (!any)
         F->bs[0] = F->bs[1] = 0;
     for (i = 0; i < n; i++) {                           /* the condenser on the way out */
         F->dc += (sb[i] * 256 - F->dc) >> 9;
         b[i] += sb[i] - (F->dc >> 8);
     }
+    F->sum[0].used = F->sum[1].used = 0;
     F->up = 1;
 }
 #undef FS_W

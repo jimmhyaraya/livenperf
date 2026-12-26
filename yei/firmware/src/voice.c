@@ -1448,6 +1448,8 @@ static void c1v_job(uint32_t arg)                       /* the second core's: th
     if (t0 > c1v_job_max)
         c1v_job_max = t0;
 }
+/* (engines/src/eng_wheel.c FS_CORE) the second core renders into c1v_buf alone */
+static uint32_t c1v_core(const int32_t *out) { return out == c1v_buf[0] || out == c1v_buf[1]; }
 #if FELUCCA_JUNO
 /* J-OBX's left buffer for the voice it renders into out: the second core's when out is */
 static int32_t *obx_side_o(const track_t *t, const int32_t *out)
@@ -1742,6 +1744,10 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             c1v_on = 1, pro_prep(t, v, n);
         if (t->engine == ENGI_OBX)
             c1v_on = 1, obx_prep(t, v, n);
+#if FELUCCA_JUNO
+        if (t->engine == ENGI_WHEEL)                    /* J-FISA: what its voices share, in order */
+            fisa_prep(t, v, &m);
+#endif
         nr++;
     }
     {
@@ -1798,6 +1804,8 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
                 for (k = nr - k1; k < nr; k++) {
                     memset(c1v_q[k].v->s, 0, sizeof c1v_q[k].v->s);
 #if FELUCCA_JUNO
+                    if (t->engine == ENGI_WHEEL)
+                        fisa_lost(t);
                     if (t->engine == ENGI_JU8)          /* (J-8's are in its own memory: as never sounded) */
                         memset(&JU8_PART(t)->v[c1v_q[k].i], 0, sizeof JU8_PART(t)->v[0]);
 #endif
