@@ -3,7 +3,7 @@
 /* Yei Edition: the pads of the 11 synths, both banks, on every factory preset, pressed with the panel's own code (jr106.c
  * jr_pad) and read as their LEDs are sent (jr_pad_col). Rewritten for 0.9.4: since 0.7 the panels are the originals', free
  * pads are dark, an off is the colour dimmed and no option has a shade of its own (its name on the screen says which).
- *   L-1  a synth's pads one colour, away from white and from red (the LED: WS2812, light in proportion to the value)
+ *   L-1  a pad's colour its section's (jr106.c JR_HUE, every table of it), away from red (the LED: WS2812, light in proportion to the value)
  *   L-2  a pad with a function is dim or full, never dark; a free pad is dark and does nothing; J-BEAT's drums a third, full
  *        on a hit
  *   L-3  a press changes the sound, and says so, or opens a page (J-CZ1's envelopes); one that changes nothing is a choice
@@ -36,7 +36,7 @@ static const struct { uint8_t list; int8_t off, n; uint8_t p[12]; } GROUP[] = {
 static uint32_t top(uint32_t c) { uint32_t r = c >> 16 & 255u, g = c >> 8 & 255u, b = c & 255u; return r > g ? (r > b ? r : b) : g > b ? g : b; }
 static uint32_t lvl(uint32_t p)                              /* % of the synth's colour */
 {
-    uint32_t l, c = jr_pad_col(jr_pn(), p, &l), m = top(jr_pad_def(jr_pn(), p)->col);
+    uint32_t l, c = jr_pad_col(jr_pn(), p, &l), m = top(jr_gled(jr_pn(), jr_sec(jr_pn()->psec, jr_pp2 && jr_pn()->pad2 ? p + 16u : p)));
     return m ? (top(c) * 100u + m / 2u) / m : top(c);
 }
 static const char *name_(uint32_t p)
@@ -70,7 +70,7 @@ static void pad_press_(uint32_t p) { ui.msg[0] = 0, ui.msg_t = 0, jr_pad(p), ypn
 int main(void)
 {
     uint32_t l, k, bank, p, q, i, g;
-    static snap_t s0, s1, s2, first[15];
+    static snap_t s0, s1, s2, first[16];
     static uint16_t scr[240 * 240], kept[JR_LUSER][32];
     int opens;
     ysetup();
@@ -82,10 +82,16 @@ int main(void)
         pn = jr_pn();
         nb = pn->pad2 ? 2u : 1u;
         jr_pp2 = 0;
-        col = pn->pad[0].col;
-        done[1]++;
-        if (duv(col, 0xFFFFFFu) < 0.055 || duv(col, 0xFF0000u) < 0.14)
-            FAIL(1, "%s: %06X: %.3f from white, %.3f from red", pn->logo, (unsigned)col, duv(col, 0xFFFFFFu), duv(col, 0xFF0000u));
+        for (i = 0; i < 3u; i++) {                          /* L-1: its three lights, in every table of colours */
+            for (ui_prefs2 = 0, q = 0; q < JR_HUES; q++) {
+                ui_prefs2 = (uint8_t)((q & 1u) << 4 | (q & 2u) << 5);
+                col = jr_gled(pn, i);
+                done[1]++;
+                if (jr_hue(pn)->engi != pn->engi || duv(col, 0xFF0000u) < 0.10)
+                    FAIL(1, "%s: colours %u, light %u: %06X: %.3f from red", pn->logo, q, i, (unsigned)col, duv(col, 0xFF0000u));
+            }
+            ui_prefs2 = 0;
+        }
         {                                                   /* L-9 */
             uint32_t seen = 0, kb = 0, home = BT_NONE, pr = 0, at, n0, b2 = 0;
             int32_t lr = 0;
@@ -114,7 +120,7 @@ int main(void)
                 for (p = 0; p < 16u; p++) {
                     const yei_pad_t *d;
                     uint32_t v, w, n, id = bank * 16u + p, off = 0, grp = 0;
-                    char nm[16];
+                    char nm[24];
                     int drum;
                     LOAD();
                     d = jr_pad_def(pn, p);
@@ -129,8 +135,12 @@ int main(void)
                             FAIL(2, "%s %u pad %u, free: light %u, '%s'", pn->logo, k + 1u, id + 1u, v, ui.msg);
                         continue;
                     }
-                    if (d->col != col)
-                        FAIL(1, "%s pad %u: %06X, the synth's %06X", pn->logo, id + 1u, (unsigned)d->col, (unsigned)col);
+                    {   const yei_psec_t *e = pn->psec;             /* (each pad with a function in a section: a colour chosen) */
+                        while (e && e->name && (id < e->a || id > e->b))
+                            e++;
+                        if (!e || !e->name)
+                            FAIL(1, "%s pad %u (%s): in no section", pn->logo, id + 1u, d->name);
+                    }
                     drum = l == 7u && p >= 3u;
                     if (drum) {
                         pad_press_(p), w = lvl(p), fm1_ms += 400u, q = lvl(p);

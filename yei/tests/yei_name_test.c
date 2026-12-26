@@ -18,7 +18,7 @@ static void head(uint16_t *o) { memcpy(o, host_screen, 240u * 24u * 2u); }
 static void look(const char *who)
 {
     static uint16_t now[240 * 24];
-    uint32_t i, x, y, room = (uint32_t)(JR_BAT_X - 4 - (jr_logo_w(jr_pn(), 0) + 8));
+    uint32_t i, x, y, room = (uint32_t)(JR_BAT_X - 4 - (jr_logo_w(jr_pn()) + 8));
     if (!ui.msg_t || !ui.msg[0])
         return;
     ui.force = 1, ui_draw(), head(now);
@@ -55,7 +55,7 @@ int main(void)
         yload(g * YEI_GSIZE);
         jr_page = jr_pads = jr_pk = jr_arpg = jr_plv = jr_patch = 0;
         ui.msg_t = 0, ui.ml.on = 0, ui.force = 1, ydraw(), head(ref);
-        name_w = jr_logo_w(jr_pn(), 0);
+        name_w = jr_logo_w(jr_pn());
         for (k = 0; k < NELEM(FW); k++)
             ui_message(FW[k]), look(jr_pn()->logo);
         for (r = 0; r < 4u; r++)                        /* (radio pads and those with four states: round once) */

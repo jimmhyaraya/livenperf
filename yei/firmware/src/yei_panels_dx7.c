@@ -32,7 +32,6 @@
 #define YDX_COL1 YDX_COL0
 #define YDX_COLFX YDX_COL0
 #define YDX_COLLFO 0xB77Au  /* #b6ecd5 */
-#define YDX_PA 0x00FFA0u          /* the synth's pads (0.6: 0x50FFB4 on the LEDs was nearly white) */
 #define YDX_CHO_DEF 40
 #define YDX_TRM_DEF 40
 #define YDX_BRIGHT 14             /* SEQ: TIMBRE + 14 (about 8 dB of modulator level) */
@@ -116,11 +115,14 @@ static void ydx_seq(int which, int held)
 }
 
 /* (0.7, JJ) the pads of several options: the one chosen as the label (yei_panel.h opt) */
-static const yei_opt_t ydx_opt[] = {{"RANGE", {"RANGE 32'", "RANGE 16'", "RANGE 8'", "RANGE 4'"}}, {"VOICE", {"POLY", "MONO", "UNISON"}}, {"LFO WAVE", {"LFO SINE", "LFO SAW", "LFO SQUARE", "LFO S/H"}}, {"LFO TRIG", {"TRIG ON", "TRIG OFF"}}, {"MOD TIME", {"MOD SHORT", "MOD NORMAL", "MOD LONG"}}, {0}};
+static const yei_opt_t ydx_opt[] = {{"RANGE", {"RANGE|32'", "RANGE|16'", "RANGE|8'", "RANGE|4'"}}, {"VOICE", {"POLY", "MONO", "UNISON"}}, {"LFO WAVE", {"LFO|SINE", "LFO|SAW", "LFO|SQUARE", "LFO|S/H"}}, {"LFO TRIG", {"TRIG|ON", "TRIG|OFF"}}, {"MOD TIME", {"MOD|SHORT", "MOD|NORMAL", "MOD|LONG"}}, {0}};
 /* (UX) the knob pages in the order of the original panel, eight round knobs: sections and names */
-static const yei_psec_t YDX_KS_0[] = {{"ALGORITHM", 0, 1}, {"OSCILLATOR", 2, 3, 1}, {"MODULATORS", 4, 6, 2}, {"PORTAMENTO", 7, 7, 1}, {0}};
-static const yei_psec_t YDX_KS_1[] = {{"LFO", 0, 4}, {"EXTRA", 5, 7, 1}, {0}};
+/* the sections: a name over its knobs or pads, and which of the synth's colours they are (jr106.c JR_GC); one of no name only that */
+static const yei_psec_t YDX_KS_0[] = {{"ALGORITHM", 0, 1}, {"OSCILLATOR", 2, 3, 2}, {"MODULATORS", 4, 6, 1}, {"", 7, 7},
+    {0}};
+static const yei_psec_t YDX_KS_1[] = {{"LFO", 0, 4}, {"EXTRA", 5, 7, 2}, {0}};
 static const yei_psec_t YDX_KS_FX[] = {{"SOUND", 0, 0}, {"REVERB", 1, 2, 2}, {"ECHO", 3, 6, 1}, {"OUTPUT", 7, 7}, {0}};
+static const yei_psec_t YDX_PSEC[] = {{"", 0, 2}, {"", 3, 8, 2}, {"", 9, 14}, {0}};
 /* the LFO's SPEED and DELAY as the original counts them, 0 .. 99 */
 static int ydx_kshow(const track_t *t, uint32_t id, char *v)
 {
@@ -132,11 +134,10 @@ static int ydx_kshow(const track_t *t, uint32_t id, char *v)
     return (int)(x * 100 / 127);
 }
 static const char *const YDX_DIAL[YEI_NPG][8] = {
-    {"NUMBER", "FEEDBACK", "RATIO", "DETUNE", "LEVEL", "TIME", "VELOCITY", "TIME"},
+    {"NUMBER", "FEEDBACK", "RATIO", "DETUNE", "LEVEL", "TIME", "VELOCITY", "PORTAMENTO"},
     {"SPEED", "DELAY", "PMD", "AMD", "TIMBRE", "UNISON", "SPREAD", "TUNE"},
     {"VINTAGE", "TIME", "LEVEL", "HEADS", "TIME", "REPEAT", "LEVEL", "LEVEL"}};
 const yei_panel_t YEI_PDX7 = {
-    .tint = {{0x00D9C6, 0x24FF63}, {0x00D9C6, 0x00FFA0, 0x24FF63}, {0x00D9C6, 0x00F2AD, 0x0DFF8B, 0x24FF63}},   /* (0.7, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
     .opt = ydx_opt,
     .engi = ENGI_FM6,
     .logo = "J-DX7",
@@ -156,16 +157,17 @@ const yei_panel_t YEI_PDX7 = {
         YEI_FX_PAGE_INS(YDX_COLFX),
     },
     .pad = {
-        {"MOD TIME", YDX_PA, "MOD TIME"}, {"RANGE", YDX_PA, "RANGE"}, {"VIBRATO", YDX_PA, "VIBRATO"}, {"OP 1", YDX_PA, "OP 1"},
-        {"OP 2", YDX_PA, "OP 2"}, {"OP 3", YDX_PA, "OP 3"}, {"OP 4", YDX_PA, "OP 4"}, {"OP 5", YDX_PA, "OP 5"},
-        {"OP 6", YDX_PA, "OP 6"}, {"VOICE", YDX_PA, "VOICE"}, {"LFO TRIG", YDX_PA, "LFO TRIG"}, {"GLIDE", YDX_PA, "GLIDE"},
-        {"CHORUS", YDX_PA, "CHORUS"}, {"LFO WAVE", YDX_PA, "LFO WAVE"}, {"TREMOLO", YDX_PA, "TREMOLO"}, YEI_PAD_FREE,
+        {"MOD TIME", "MOD|TIME"}, {"RANGE", "RANGE"}, {"VIBRATO", "VIBRATO"}, {"OP 1", "OP 1"},
+        {"OP 2", "OP 2"}, {"OP 3", "OP 3"}, {"OP 4", "OP 4"}, {"OP 5", "OP 5"},
+        {"OP 6", "OP 6"}, {"VOICE", "VOICE"}, {"LFO TRIG", "LFO|TRIG"}, {"GLIDE", "GLIDE"},
+        {"CHORUS", "CHO-|RUS"}, {"LFO WAVE", "LFO|WAVE"}, {"TREMOLO", "TREM-|OLO"}, YEI_PAD_FREE,
     },
     .kshow = ydx_kshow,
     .pad_press = ydx_press,
     .pad_lit = ydx_lit,
     .seq_btn = ydx_seq,
     .seq_name = {"BRIGHT"},
+    .psec = YDX_PSEC,
     .ksec = {YDX_KS_0, YDX_KS_1, YDX_KS_FX},
     .kdial = YDX_DIAL,
 };

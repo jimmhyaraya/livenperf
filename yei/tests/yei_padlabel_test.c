@@ -2,16 +2,16 @@
  * Copyright (C) 2026 Jimmhy Araya */
 /* LIVEnPERF Yei Edition: the labels inside the PADS page's pads (0.9.4; jr106.c jr_center_pads).
  *   D-1  every label a pad can show, of every synth, both banks: each pad's own, each option it steps through, and the
- *        tables of options whole: every letter is in the face (tools/gen_aa_font.py T_CHARS), and no line is wider than
- *        34 px (drawn with its letters closer, inside the pad's 28)
+ *        tables of options whole: every letter is in the face (tools/gen_aa_font.py N_CHARS), three lines at the most and
+ *        none wider than the pad, 28 px
  *   D-2  drawn: with each of them, nothing of the text's colour on the pad's edge, some of it inside
- *   D-3  its colour, black or white, stands 3 to 1 at least from the pad's (each synth's, lit and dim)
+ *   D-3  its colour, black on a lit pad, the section's on one that is off, stands 3 to 1 at least from the pad's (each synth's, lit and dim)
  * With a directory: the screens there. cc -O1 -w -pthread -Ibuild/gen -Ifirmware/src -Itests -o X tests/yei_padlabel_test.c -lm */
 #define YEI_RENDER_LIB 1
 #include "yei_render.c"
 static int cfails;
 #define CK(c, ...) do { int ok_ = !!(c); printf("yei pads: "); printf(__VA_ARGS__); printf(" %s\n", ok_ ? "ok" : "FAIL"); cfails += !ok_; } while (0)
-static char seen[300][16];
+static char seen[300][24];
 static uint32_t nseen, wide, missing, edge;
 static uint16_t swap(uint16_t v) { return (uint16_t)(v >> 8 | v << 8); }
 static double lum(uint16_t v)
@@ -21,33 +21,36 @@ static double lum(uint16_t v)
 }
 static void label(const char *who, const char *s)
 {
-    char b[16], *w;
-    uint32_t i;
+    char b[24], *w;
+    uint32_t i, n = 0;
     int32_t k[4];
     for (i = 0; i < nseen && strcmp(seen[i], s); i++)
         ;
     if (i < nseen)
         return;
-    if (strlen(s) > 15u || nseen == NELEM(seen)) {
+    if (strlen(s) > 23u || nseen == NELEM(seen)) {
         missing++;
         return;
     }
     strcpy(seen[nseen++], s);
     if (jr_wave(0, -99, s, 0))
         return;
-    for (i = 0; s[i]; i++)
-        if (glyph_at(&AF_V, (uint8_t)s[i]) < 0)
-            missing++, printf("  %s \"%s\": no '%c'\n", who, s, s[i]);
-    strcpy(b, s);
-    if ((w = strrchr(b, ' ')))
-        *w++ = 0;
-    for (i = 0; i < 2u; i++) {
-        const char *l = i ? w : b;
-        if (!l)
-            break;
-        text_ink(&AF_V, l, k);
-        if (k[2] - k[0] > 34 || 0)
-            wide++, printf("  %s \"%s\": %d px\n", who, s, (int)(k[2] - k[0]));
+    for (i = 0, w = b; ; i++) {                          /* (a line to each |, three at the most, and 1+2 one over the other) */
+        if (s[i] == '|' || !s[i]) {
+            *w = 0;
+            text_ink(&AF_N, b, k);
+            if (k[2] - k[0] > 28 && !strchr(s, '+'))
+                wide++, printf("  %s \"%s\": %d px\n", who, s, (int)(k[2] - k[0]));
+            if (++n > 3u)
+                wide++, printf("  %s \"%s\": %u lines\n", who, s, n);
+            w = b;
+            if (!s[i])
+                break;
+        } else {
+            if (glyph_at(&AF_N, (uint8_t)s[i]) < 0)
+                missing++, printf("  %s \"%s\": no '%c'\n", who, s, s[i]);
+            *w++ = s[i];
+        }
     }
 }
 int main(int argc, char **argv)
@@ -73,7 +76,7 @@ int main(int argc, char **argv)
                 snprintf(n, sizeof n, "pads_%02u_%u", g, bank + 1u);
                 yshot(n);
             }
-            for (p = 0; p < 15u; p++)
+            for (p = 0; p < (pn->pad[15].name || (bank && pn->npad2) ? 16u : 15u); p++)
                 for (k = 0; k < 6u; k++) {
                     const yei_pad_t *pd = jr_pad_def(pn, p);
                     const char *s = pd->lab ? pd->lab : pd->name, *op = s ? jr_pad_opt(pn, pd, p) : 0;
@@ -98,23 +101,23 @@ int main(int argc, char **argv)
                     if (out || !in)
                         edge++, printf("  %s bank %u pad %u \"%s\": %u on the edge, %u inside\n", pn->logo, bank + 1u, p + 1u, op ? op : s, out, in);
                     a = lum(swap(bg));
-                    c1 = 1.05 / (a + 0.05), c2 = (a + 0.05) / 0.05;     /* white on it, black on it */
-                    {   uint32_t lit, c = jr_pad_col(pn, p, &lit);
-                        uint16_t fg;
-                        (void)jr_pad_ink(c, &fg);
-                        b = fg == JR_BLACK ? c2 : c1;
+                    {   uint32_t lit;
+                        (void)jr_pad_col(pn, p, &lit);
+                        c1 = lum(jr_gcol(pn, jr_sec(pn->psec, p + bank * 16u)));
+                        c2 = lit ? 0 : c1;
+                        b = c2 > a ? (c2 + 0.05) / (a + 0.05) : (a + 0.05) / (c2 + 0.05);
                     }
                     if (b < worst)
                         worst = b;
                     if (b < 3)
-                        low++, printf("  %s pad %u \"%s\": %.1f to 1 (the other %.1f)\n", pn->logo, p + 1u, op ? op : s, b, b == c1 ? c2 : c1);
+                        low++, printf("  %s pad %u \"%s\": %.1f to 1\n", pn->logo, p + 1u, op ? op : s, b);
                     jr_pad(p);
                     ysettle();
                 }
         }
         jr_pp2 = 0;
     }
-    CK(!missing && !wide, "D-1 %u labels: every letter in the face, no line over 34 px (its letters closer, inside 28) (%u, %u)", nseen, missing, wide);
+    CK(!missing && !wide, "D-1 %u labels: every letter in the face, three lines at the most, none over 28 px (%u, %u)", nseen, missing, wide);
     CK(!edge, "D-2 %u pads drawn, each with its label inside it (%u bad)", steps, edge);
     CK(!low, "D-3 the label against its pad: %.1f to 1 at the least", worst);
     printf("yei pads: %s\n", cfails ? "FAILED" : "all ok");

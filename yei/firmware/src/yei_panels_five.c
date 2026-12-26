@@ -27,7 +27,6 @@
 #define YF_COL1 YF_COL0
 #define YF_COLFX YF_COL0
 #define YF_COLLFO 0xF757u   /* #f3ebbc */
-#define YF_PA 0xFFD900u          /* the synth's pads */
 
 #define YF_KFA (YEI_K_OWN + 0u)    /* OSC A FREQUENCY */
 #define YF_KFB (YEI_K_OWN + 1u)    /* OSC B FREQUENCY */
@@ -108,34 +107,28 @@ enum { YF_PMF, YF_PMP, YF_PMV, YF_LSAW, YF_LTRI, YF_LSQR, YF_WFA, YF_WFB, YF_WPA
                    YF_BSAW, YF_BTRI, YF_BPLS, YF_LO, YF_BKBD, YF_UNI, YF_REL
 static const uint8_t YF_AT[31] = {YF_ORDER_1, YF_NONE, YF_ORDER_2};
 /* (Jim, 23-Dec: on / off only, off dark, on the synth's colour, every pad the same) */
-#define YF_C_PM YF_PA
-#define YF_C_LFO YF_PA
-#define YF_C_WM YF_PA
-#define YF_C_A YF_PA
-#define YF_C_B YF_PA
-#define YF_C_GEN YF_PA
-#define YF_D_YF_PMF {"PM FREQ A", YF_C_PM, "FREQ A"}
-#define YF_D_YF_PMP {"PM PW A", YF_C_PM, "PW A"}
-#define YF_D_YF_PMV {"PM FILTER", YF_C_PM, "FILTER"}
-#define YF_D_YF_LSAW {"LFO SAW", YF_C_LFO, "~SAW"}
-#define YF_D_YF_LTRI {"LFO TRI", YF_C_LFO, "~TRI"}
-#define YF_D_YF_LSQR {"LFO SQR", YF_C_LFO, "~SQR"}
-#define YF_D_YF_WFA {"WM FREQ A", YF_C_WM, "FREQ A"}
-#define YF_D_YF_WFB {"WM FREQ B", YF_C_WM, "FREQ B"}
-#define YF_D_YF_WPA {"WM PW A", YF_C_WM, "PW A"}
-#define YF_D_YF_WPB {"WM PW B", YF_C_WM, "PW B"}
-#define YF_D_YF_WFLT {"WM FILTER", YF_C_WM, "FILTER"}
-#define YF_D_YF_ASAW {"A SAW", YF_C_A, "~SAW"}
-#define YF_D_YF_APLS {"A PULSE", YF_C_A, "~PLS"}
-#define YF_D_YF_SYNC {"SYNC", YF_C_A, "SYNC"}
-#define YF_D_YF_BSAW {"B SAW", YF_C_B, "~SAW"}
-#define YF_D_YF_BTRI {"B TRI", YF_C_B, "~TRI"}
-#define YF_D_YF_BPLS {"B PULSE", YF_C_B, "~PLS"}
-#define YF_D_YF_LO {"B LO FREQ", YF_C_B, "LO FREQ"}
-#define YF_D_YF_UNI {"UNISON", YF_C_GEN, "UNISON"}
-#define YF_D_YF_REL {"RELEASE", YF_C_GEN, "RELEASE"}
-#define YF_D_YF_FKBD {"FLT KBD", YF_C_GEN, "KBD"}
-#define YF_D_YF_BKBD {"B KBD", YF_C_B, "KBD"}
+#define YF_D_YF_PMF {"PM FREQ A", "FREQ|A"}
+#define YF_D_YF_PMP {"PM PW A", "PW|A"}
+#define YF_D_YF_PMV {"PM FILTER", "FILTER"}
+#define YF_D_YF_LSAW {"LFO SAW", "~SAW"}
+#define YF_D_YF_LTRI {"LFO TRI", "~TRI"}
+#define YF_D_YF_LSQR {"LFO SQR", "~SQR"}
+#define YF_D_YF_WFA {"WM FREQ A", "FREQ|A"}
+#define YF_D_YF_WFB {"WM FREQ B", "FREQ|B"}
+#define YF_D_YF_WPA {"WM PW A", "PW|A"}
+#define YF_D_YF_WPB {"WM PW B", "PW|B"}
+#define YF_D_YF_WFLT {"WM FILTER", "FILTER"}
+#define YF_D_YF_ASAW {"A SAW", "~SAW"}
+#define YF_D_YF_APLS {"A PULSE", "~PLS"}
+#define YF_D_YF_SYNC {"SYNC", "SYNC"}
+#define YF_D_YF_BSAW {"B SAW", "~SAW"}
+#define YF_D_YF_BTRI {"B TRI", "~TRI"}
+#define YF_D_YF_BPLS {"B PULSE", "~PLS"}
+#define YF_D_YF_LO {"B LO FREQ", "LO|FREQ"}
+#define YF_D_YF_UNI {"UNISON", "UNISON"}
+#define YF_D_YF_REL {"RELEASE", "RELEASE"}
+#define YF_D_YF_FKBD {"FLT KBD", "KEY-|BOARD"}
+#define YF_D_YF_BKBD {"B KBD", "KEY-|BOARD"}
 #define YF_D_YF_NONE YEI_PAD_FREE
 #define YF_P(f) YF_D_##f
 
@@ -407,12 +400,15 @@ static void yfive_kturn(track_t *t, uint32_t id, int32_t s)
     }
 }
 
-static const yei_psec_t YF_KS_MOD[] = {{"POLY-MOD", 0, 1}, {"LFO", 2, 2, 1}, {"WHEEL-MOD", 3, 3, 2}, {"GLIDE", 4, 4, 1}, {0}},
-                        YF_KS_FX[] = {{"SOUND", 0, 0}, {"REVERB", 1, 2, 2}, {"ECHO", 3, 6, 1}, {"OUTPUT", 7, 7}, {0}},
-                        YF_KS_OSC[] = {{"OSC A", 0, 1}, {"OSC B", 2, 4, 1}, {"MIXER", 5, 7, 2}, {0}},
-                        YF_KS_FLT[] = {{"FILTER", 0, 3}, {"FILTER", 4, 7}, {0}};   /* (one block on the original, its envelope in it) */
+/* the sections: a name over its knobs or pads, and which of the synth's colours they are (jr106.c JR_GC); one of no name only that */
+static const yei_psec_t YF_KS_MOD[] = {{"POLY-MOD", 0, 1, 1}, {"LFO", 2, 2}, {"WHEEL-MOD", 3, 3, 2}, {"", 4, 4}, {0}};
+static const yei_psec_t YF_KS_OSC[] = {{"OSCILLATOR A", 0, 1}, {"OSCILLATOR B", 2, 4, 1}, {"MIXER", 5, 7, 2}, {0}};
+static const yei_psec_t YF_KS_FLT[] = {{"FILTER", 0, 7}, {0}};
+static const yei_psec_t YF_KS_FX[] = {{"SOUND", 0, 0}, {"REVERB", 1, 2, 2}, {"ECHO", 3, 6, 1}, {"OUTPUT", 7, 7}, {0}};
+static const yei_psec_t YF_SEC[] = {{"POLY-MOD", 0, 2, 1}, {"LFO", 5, 7}, {"WHEEL-MOD", 8, 12, 2},
+    {"OSCILLATOR A", 16, 18}, {"FILTER", 23, 23}, {"OSCILLATOR B", 24, 28, 1}, {"", 29, 30, 2}, {0}};
 static const char *const YF_DIAL[YEI_NPG][8] = {
-    {"FILT ENV", "OSC B", "FREQUENCY", "SOURCE MIX", "TIME", 0, 0, 0},
+    {"FILT ENV", "OSC B", "FREQUENCY", "SOURCE MIX", "GLIDE", 0, 0, 0},
     {"FREQUENCY", "PULSE WIDTH", "FREQUENCY", "FINE", "PULSE WIDTH", "OSC A", "OSC B", "NOISE"},
     {"CUTOFF", "RESONANCE", "ENV AMOUNT", "KEYBOARD", "ATTACK", "DECAY", "SUSTAIN", "RELEASE"},
     {"VINTAGE", "TIME", "LEVEL", "HEADS", "TIME", "REPEAT", "LEVEL", "LEVEL"}};
@@ -442,11 +438,8 @@ static void yfive_seq(int which, int held)
     YF_P(a), YF_P(b), YF_P(c), YF_P(d), YF_P(e), YF_P(f), YF_P(g), YF_P(h), YF_P(i), YF_P(j), YF_P(k), YF_P(l), YF_P(m), YF_P(n), YF_P(o)
 #define YF_PADS(x) YF_PADS_(x)
 /* the sections (with the order above) */
-static const yei_psec_t YF_SEC[] = {{"POLY-MOD", 0, 2}, {"LFO", 5, 7}, {"WHEEL-MOD", 8, 12},
-                                    {"OSC A", 16, 18}, {"FILTER", 23, 23}, {"OSC B", 24, 28}, {0}};
 static const yei_pad_t YF_PAD2[15] = {YF_PADS(YF_ORDER_2)};
 const yei_panel_t YEI_PFIVE = {
-    .tint = {{0xD1EB00, 0xFF8E00}, {0xD1EB00, 0xFFD900, 0xFF8E00}, {0xD1EB00, 0xF0DF00, 0xFFBE00, 0xFF8E00}},   /* (0.7, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
     .engi = ENGI_POLYMOD,
     .logo = "J-PRO",
     .ename = "AMPLIFIER",

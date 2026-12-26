@@ -30,12 +30,13 @@ typedef struct { const char *lab;   /* 3-letter label under the bar, e.g. "FRQ" 
                  uint8_t show;      /* 0: 0.0-10.0 value, 1: the engine's enum names (desc), 2: signed, 3: signed in the engine's words, 4: 0.0-10.0 over all of [min, max] */
                  uint16_t col;      /* RGB565 bar colour, 0 = the page's */ } yei_knob_t;
 typedef struct { const char *name; uint16_t col; yei_knob_t k[8]; } yei_page_t;
-typedef struct { const char *name; uint32_t col;                  /* pad LED colour 0xRRGGBB: the synth's (YEI_PAD_RED: TAP's alone) */
-                 const char *lab;   /* (added) its label on the PADS page, 0 = name: a word up to 26 px of AF_N
-                                     * ("Cho"), or two ("LFO Trg": a line each); its letters: tools/gen_aa_font.py N_CHARS */
+typedef struct { const char *name;
+                 const char *lab;   /* (added) its label on the PADS page, 0 = name: up to three lines, a | between them,
+                                     * each up to 28 px of AF_N (its letters: tools/gen_aa_font.py N_CHARS), or a wave
+                                     * (jr106.c jr_wave). Its colour: its section's (psec below) */
 } yei_pad_t;
 /* a free pad (pad 16 in the tables: the framework's TAP): no name, dark, pad_press never called */
-#define YEI_PAD_FREE {0, 0, 0}
+#define YEI_PAD_FREE {0, 0}
 #define YEI_NPG 7u
 /* a pad's light at option k of n as pad_lit gives it (yei_panels_common.h ypn_step): the last one 1 (full), the others
  * a step of light, 2 .. 99 %; ypn_step leaves which option of how many here for the framework (jr106.c jr_pad_col), which
@@ -45,14 +46,15 @@ static uint8_t yei_step_n, yei_step_k;
  * (20 .. 30; the LED is linear: to be set on the keyboard); on: full, the synth's colour, also an option of several */
 #define YEI_PAD_OFF 6u              /* (JJ, on the keyboard: 20 was far too bright; the LED is linear, the eye is not) */
 #define YEI_PAD_OFF_LO 3u           /* .. with MENU > LEDS at DIM LO */
-/* c: the knobs' colour (jr106.c JR_GC), 0 the synth's own; u: 1 the name alone, its module's line is another's (one of a
- * name "": the line alone, a .. b), as the original draws one module with several names over it */
-typedef struct yei_psec { const char *name; uint8_t a, b, c, u; } yei_psec_t;
+/* a section, of knobs or of pads (a .. b, over one row or two): its name, over each row of it ("": none, only its colour), and
+ * c, which of its synth's colours it has: 0 the synth's own, 1 2 3 the ones of jr106.c JR_HUE (never a colour itself: they
+ * are all changed there). The first one that has a knob or a pad gives its colour */
+typedef struct yei_psec { const char *name; uint8_t a, b, c; } yei_psec_t;
 typedef struct yei_opt { const char *name; const char *o[5]; } yei_opt_t;
 typedef struct yei_panel {
     uint8_t engi;                   /* ENGI_xxx this panel drives */
     const char *logo;               /* "J-106", "J-MINI", "J-PRO", "J-FISA", "J-C80" (drawn in the striped logo style) */
-    const char *model;              /* bottom band text: NO trademarks (the per-group text below) */
+    const char *model;              /* its name on the screen, "Yei" before it: NO trademarks */
     uint16_t band, band2, seg;      /* RGB565: preset band, bottom band, 7-segment digits */
     yei_page_t pg[YEI_NPG];         /* (up to seven, the last one FX; the ones left over empty) */
     yei_pad_t pad[16];
@@ -71,30 +73,24 @@ typedef struct yei_panel {
      * that are the synth's alone, param YEI_K_OWN ..: s detents turned */
     int  (*kshow)(const track_t *t, uint32_t param, char *v);
     void (*kturn)(track_t *t, uint32_t param, int32_t s);
-    /* (0.7, JJ) a pad with 2, 3 or 4 options ([0] [1] [2]): the colour of each, the first the coldest, the last
-     * the warmest, 0xRRGGBB, every one at full light: shades of the synth's colour, not steps of its light (the pad's own
-     * colour: the on / off switches'). None (0): the steps of
-     * light, as up to 0.6.9 (YEI_STEP_L) */
-    uint32_t tint[3][4];
     /* (0.7, JJ) optional, 0 = none: pad i's label on the PADS page as it stands now (the option chosen: "LFO SAW"); 0
      * from it: the table's */
     const char *(*pad_label)(int i);
     /* .. or a table, by the pad's name (its function: the pads' order is free to change), ended by a name 0: o[k] the label
-     * of its k-th lit option, in the order of its light's steps (ypn_step; an off is none of them and keeps the pad's own);
-     * two lines, split at the last space, 30 px each at most (tests/yei_panels_test.c) */
+     * of its k-th lit option, in the order of its light's steps (ypn_step; an off is none of them and keeps the pad's own) */
     const struct yei_opt *opt;
     /* (0.7, JJ) optional, 0 = none: a second page of pads, 15 more (KNOB BANK twice: PADS 1 <-> PADS 2; pad 16 TAP on
      * both): pad_press / pad_lit / pad_label see them as 16 .. 30 */
     const yei_pad_t *pad2;
     /* (0.7, UX) optional, 0 = none: the sections of the pads, their names over them on the PADS page (ended by a name
-     * 0): pads a .. b of the page (0 .. 14, the second page's 16 .. 30, one row); with them a label is one line */
+     * 0): pads a .. b of the page (0 .. 15, the second page's 16 .. 31) */
     const struct yei_psec *psec;
     uint32_t (*kparam)(uint32_t id);
     /* (0.7, UX / JJ) optional: the sections of each knob page, their names over the bars as over the pads (knobs a .. b,
      * 0 .. 7; ended by a name 0); a page with none: 0 */
     const struct yei_psec *ksec[YEI_NPG];
     /* (0.7, JJ) optional: the knob pages as eight round knobs, four over four, each with its value inside and this name
-     * under it (a word of up to ~58 px of AF_M; 0: an empty knob), its sections' names over them; 0: the bars */
+     * under it (AF_M, its own width: the names of a row 4 px apart at least; 0: an empty knob), its sections' names over them; 0: the bars */
     const char *const (*kdial)[8];   /* (QA Y70-08) an own knob's parameter for MIDI LEARN (P_COUNT: none) */
     /* (J-CZ1 complete) optional, 0 = none:
      * pgname  knob page pg's name as it stands now (the envelope chosen: "DCW 1"); a section named "\1 ENV STEP" has it too */

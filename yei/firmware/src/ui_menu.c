@@ -39,7 +39,7 @@ static const menu_credit_t MENU_CREDITS[] = {
 #if YEI
     {"LIVEnPERF Yei Edition", MC_TITLE},     /* the edition: who makes it, what it adds (Auditor L-B1 / L-M3) */
     {"by Jimmhy Araya. (C) 2026 Jimmhy Araya, GPL-3.0-only.", MC_TEXT},
-    {"Ten synths: J-106, J-MINI, J-PRO, J-FISA, J-C80, J-CZ1, J-B3, J-8, J-DX7, J-OBX, and J-FAV, the player's favourites. The J-MINI and J-PRO voices come from LIVEnPERF, J-BEAT's drums from Felucca, J-8's from Mini-Ju08 by Stephane Schmitz (GPL-3.0); J-C80, J-OBX, J-DX7's sounds, the J-CZ1, J-B3 and J-BEAT sounds and the preset store are the edition's.", MC_TEXT},
+    {"Ten synths, each with Yei before its name: 106, MINI, PRO, FISA, C80, CZ1, B3, 8, DX7, OBX, and FAV, the player's favourites. The MINI and PRO voices come from LIVEnPERF, J-BEAT's drums from Felucca, 8's from Mini-Ju08 by Stephane Schmitz (GPL-3.0); C80, OBX, DX7's sounds, the CZ1, B3 and J-BEAT sounds and the preset store are the edition's.", MC_TEXT},
     {"Built on Jr-106 by FLM Firmware Lab (Fabio Lopes Music), on Felucca and the Ultramaster KR-106; their credits follow, unchanged.", MC_TEXT},
     {"https://github.com/jimmhyaraya/livenperf", MC_URL},
     {"", MC_TEXT},
@@ -66,7 +66,7 @@ static const menu_credit_t MENU_CREDITS[] = {
 #if YEI
     {"MAME UPD933", MC_TITLE},                /* (Yei Edition 0.6) J-CZ1's engine (je_cz1.c) follows the sound chip's
                                                * arithmetic as MAME's upd933.cpp documents it */
-    {"Devin Acker / BSD-3-Clause: the arithmetic of J-CZ1's oscillator", MC_TEXT},
+    {"Devin Acker / BSD-3-Clause: the arithmetic of Yei CZ1's oscillator", MC_TEXT},
     {"https://github.com/mamedev/mame", MC_URL},
     {"", MC_TEXT},
 #endif

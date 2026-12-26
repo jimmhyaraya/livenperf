@@ -25,7 +25,6 @@
 #define Y80_COL0 0xB3F8u   /* #b77fc4 */
 #define Y80_COLFX Y80_COL0
 #define Y80_COLLFO 0xE67Cu   /* #e2cce7 */
-#define Y80_PA 0xCF00FFu         /* the synth's pads */
 #define Y80_K(x) (YEI_K_OWN0 + (x))    /* the channel's value x (je_c80b.c C8_PSPD ..) */
 
 enum { Y8_FT0, Y8_PLS = 6, Y8_SAW, Y8_L0, Y8_GLS = 13, Y8_CH, Y8_SUS, Y8_T0, Y8_PNL = 27, Y8_TRM, Y8_CHO, Y8_CH2 };
@@ -199,39 +198,43 @@ static void y80_seq(int which, int held)
 }
 
 /* (UX) the knob pages in the order of the original panel, eight round knobs: sections and names */
-static const yei_psec_t Y80_KS_0[] = {{"MIX", 0, 0}, {"OVERALL", 1, 2, 1}, {"TOUCH RESPONSE", 3, 3, 2}, {"SUB OSCILLATOR", 4, 7}, {0}};
-static const yei_psec_t Y80_KS_1[] = {{"VCO", 0, 3}, {"VCF", 4, 7, 1}, {0}};
-static const yei_psec_t Y80_KS_2[] = {{"VCF ENV", 0, 4}, {0}};
-static const yei_psec_t Y80_KS_A[] = {{"VCA", 0, 2}, {"", 3, 6, 1}, {"INITIAL", 3, 4, 1, 1}, {"AFTER", 5, 6, 1, 1}, {0}};
-static const yei_psec_t Y80_KS_K[] = {{"TOUCH RESPONSE", 0, 2}, {"SUSTAIN", 3, 3, 1}, {"KEYBOARD CONTROL", 4, 7, 2}, {0}};
-static const yei_psec_t Y80_KS_3[] = {{"RING MODULATOR", 0, 3}, {"RING MOD", 4, 4}, {"CH II", 5, 5, 1}, {"PORTAMENTO", 6, 6, 2}, {"CHORUS", 7, 7, 1}, {0}};
+/* the sections: a name over its knobs or pads, and which of the synth's colours they are (jr106.c JR_GC); one of no name only that */
+static const yei_psec_t Y80_KS_0[] = {{"MIX", 0, 0, 1}, {"OVERALL", 1, 2, 2}, {"TOUCH", 3, 3, 1}, {"SUB OSCILLATOR", 4, 7},
+    {0}};
+static const yei_psec_t Y80_KS_1[] = {{"VCO", 0, 3, 1}, {"VCF", 4, 7, 2}, {0}};
+static const yei_psec_t Y80_KS_2[] = {{"VCF ENVELOPE", 0, 4, 2}, {0}};
+static const yei_psec_t Y80_KS_A[] = {{"VCA", 0, 2}, {"TOUCH", 3, 6, 1}, {0}};
+static const yei_psec_t Y80_KS_3[] = {{"RING MODULATOR", 0, 4}, {"CH II", 5, 5, 2}, {"", 6, 6, 1}, {"CHORUS", 7, 7, 2},
+    {0}};
+static const yei_psec_t Y80_KS_K[] = {{"TOUCH", 0, 2, 1}, {"SUSTAIN", 3, 3, 2}, {"KEYBOARD CONTROL", 4, 7}, {0}};
 static const yei_psec_t Y80_KS_FX[] = {{"SOUND", 0, 0}, {"REVERB", 1, 2, 2}, {"ECHO", 3, 6, 1}, {"OUTPUT", 7, 7}, {0}};
-static const yei_psec_t Y80_PSEC[] = {{"\2FEET", 0, 5}, {"\2VCO", 6, 7}, {"SUB OSCILLATOR", 8, 12},
-                                      {"\2TONE SELECTOR", 16, 23}, {"\2TONE", 24, 27}, {"EFFECT", 28, 29}, {0}};
+static const yei_psec_t Y80_PSEC[] = {{"\2FEET", 0, 5, 2}, {"\2VCO", 6, 7, 1}, {"SUB OSCILLATOR", 8, 12}, {"", 13, 13, 1},
+    {"", 14, 14, 3}, {"", 15, 15, 2}, {"\2TONE SELECTOR", 16, 27}, {"EFFECT", 28, 29, 2}, {"", 30, 30, 3}, {"", 31, 31, 2},
+    {0}};
 static const char *const Y80_DIAL[YEI_NPG][8] = {
     {"I - II", "BRILLIANCE", "RESONANCE", "PITCHBEND", "SPEED", "VCO", "VCF", "VCA"},
     {"SPEED", "PWM", "PW", "NOISE", "HPF", "RES H", "LPF", "RES L"},
     {"IL", "AL", "ATTACK", "DECAY", "RELEASE", 0, 0, 0},
-    {"VCF LEVEL", "SINE", "LEVEL", "BRILLIANCE", "LEVEL", "BRILLIANCE", "LEVEL", 0},
-    {"ATTACK TIME", "DECAY TIME", "DEPTH", "SPEED", "MODULATION", "DETUNE", "TIME", "SPEED"},
-    {"SPEED", "VCO", "VCF", "TIME", "BRILLIANCE LOW", "BRILLIANCE HIGH", "LEVEL LOW", "LEVEL HIGH"},
+    {"VCF LEVEL", "SINE", "LEVEL", "INITIAL BRILL", "INITIAL LEVEL", "AFTER BRILL", "AFTER LEVEL", 0},
+    {"ATTACK TIME", "DECAY TIME", "DEPTH", "SPEED", "MODULATION", "DETUNE", "PORTAMENTO", "SPEED"},
+    {"SPEED", "VCO", "VCF", "TIME", "BRILL LOW", "BRILL HIGH", "LEVEL LOW", "LEVEL HIGH"},
     {"VINTAGE", "TIME", "LEVEL", "HEADS", "TIME", "REPEAT", "LEVEL", "LEVEL"}};
 #define Y80_NO {"", 0, YEI_K_NONE, 0, 0}
 static const yei_pad_t Y80_PAD2[15] = {
-    {"TONE 1", Y80_PA, "STRING 1"}, {"TONE 2", Y80_PA, "STRING 3"}, {"TONE 3", Y80_PA, "BRASS 1"}, {"TONE 4", Y80_PA, "FLUTE"},
-    {"TONE 5", Y80_PA, "ELECTRIC PIANO"}, {"TONE 6", Y80_PA, "CLAVI 1"}, {"TONE 7", Y80_PA, "HARPSI 1"}, {"TONE 8", Y80_PA, "ORGAN 1"},
-    {"TONE 9", Y80_PA, "GUITAR 1"}, {"TONE 10", Y80_PA, "FUNKY 1"}, {"TONE 11", Y80_PA, "FUNKY 3"}, {"PANEL", Y80_PA, "PANEL"},
-    {"TREMOLO", Y80_PA, "TREMOLO"}, {"CHORUS", Y80_PA, "CHORUS"}, {"CHANNEL", Y80_PA, "CH II"}};
+    {"TONE 1", "STRING|1"}, {"TONE 2", "STRING|3"}, {"TONE 3", "BRASS|1"}, {"TONE 4", "FLUTE"},
+    {"TONE 5", "ELEC-|TRIC|PIANO"}, {"TONE 6", "CLAVI-|CHORD|1"}, {"TONE 7", "HARPSI-|CHORD|1"}, {"TONE 8", "ORGAN|1"},
+    {"TONE 9", "GUITAR|1"}, {"TONE 10", "FUNKY|1"}, {"TONE 11", "FUNKY|3"}, {"PANEL", "PANEL"},
+    {"TREMOLO", "TREM-|OLO"}, {"CHORUS", "CHO-|RUS"}, {"CHANNEL", "CH II"}};
 static const char *y80_label(int i)                    /* (channel II's tones; the switches of two names) */
 {
-    static const char *const L[11] = {"STRING 2", "STRING 4", "BRASS 2", "BRASS 3", "BASS", "CLAVI 2", "HARPSI 2", "ORGAN 2", "GUITAR 2", "FUNKY 2", "FUNKY 4"};
+    static const char *const L[11] = {"STRING|2", "STRING|4", "BRASS|2", "BRASS|3", "BASS", "CLAVI-|CHORD|2", "HARPSI-|CHORD|2", "ORGAN|2", "GUITAR|2", "FUNKY|2", "FUNKY|4"};
     int32_t c = TSEL->p[C8_CHO];
     if (i == Y8_CH || i == Y8_CH2)
         return y80_ch() ? "CH II" : "CH I";
     if (i == Y8_GLS)
-        return c & 4 ? "GLISS- ANDO" : "PORTA- MENTO";
+        return c & 4 ? "GLISS-|ANDO" : "PORTA-|MENTO";
     if (i == Y8_SUS)
-        return c & 8 ? "SUSTAIN II" : "SUSTAIN I";
+        return c & 8 ? "SUSTAIN|II" : "SUSTAIN|I";
     return i >= Y8_T0 && i < Y8_PNL && y80_ch() ? L[i - Y8_T0] : 0;
 }
 const yei_panel_t YEI_P80 = {
@@ -269,10 +272,10 @@ const yei_panel_t YEI_P80 = {
         YEI_FX_PAGE_INS(Y80_COLFX),                    /* (0.6: LEVEL last, INSERT first) */
     },
     .pad = {
-        {"16'", Y80_PA, "16'"}, {"8'", Y80_PA, "8'"}, {"5 1/3'", Y80_PA, "5 1/3'"}, {"4'", Y80_PA, "4'"},
-        {"2 2/3'", Y80_PA, "2 2/3'"}, {"2'", Y80_PA, "2'"}, {"PULSE", Y80_PA, "~SQR"}, {"SAW", Y80_PA, "~INV"},
-        {"SUB SINE", Y80_PA, "~SINE"}, {"SUB DOWN", Y80_PA, "~INV"}, {"SUB UP", Y80_PA, "~SAW"}, {"SUB SQR", Y80_PA, "~SQR"},
-        {"SUB NOISE", Y80_PA, "NOISE"}, {"GLISSANDO", Y80_PA, "GLISS- ANDO"}, {"CHANNEL", Y80_PA, "CH II"}, {"SUSTAIN", Y80_PA, "SUSTAIN II"},
+        {"16'", "16'"}, {"8'", "8'"}, {"5 1/3'", "5 1/3'"}, {"4'", "4'"},
+        {"2 2/3'", "2 2/3'"}, {"2'", "2'"}, {"PULSE", "~SQR"}, {"SAW", "~INV"},
+        {"SUB SINE", "~SINE"}, {"SUB DOWN", "~INV"}, {"SUB UP", "~SAW"}, {"SUB SQR", "~SQR"},
+        {"SUB NOISE", "NOISE"}, {"GLISSANDO", "GLISS-|ANDO"}, {"CHANNEL", "CH II"}, {"SUSTAIN", "SUSTAIN|II"},
     },
     .pad2 = Y80_PAD2,
     .psec = Y80_PSEC,

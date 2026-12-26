@@ -24,7 +24,6 @@
 #define YX_COL0 0x8C5Eu          /* #8888f2 */
 #define YX_COL1 YX_COL0
 #define YX_COLFX YX_COL0
-#define YX_PA 0x4646FFu          /* the synth's pads (0.6: 0x9696FF on the LEDs was nearly white) */
 #define YX_NOISE_DEF 64          /* NOISE on with no level kept */
 #define YX_KF1 (YEI_K_OWN + 0u)  /* FREQ 1 */
 #define YX_KF2 (YEI_K_OWN + 1u)  /* FREQ 2 */
@@ -241,25 +240,25 @@ static const char *yx_pgname(uint32_t pg)
     return pair_mode() ? N[TSEL != &trk[0]][pg % YEI_NPG] : 0;
 }
 
-static const yei_psec_t YX_KS_0[] = {{"MANUAL", 0, 0}, {"CONTROL", 1, 2, 1}, {"MOD", 4, 7, 2}, {0}};
-static const yei_psec_t YX_KS_1[] = {{"LFO", 0, 0}, {"FREQUENCY", 1, 1}, {"PULSE WIDTH", 2, 2}, {"", 4, 6, 1}, {"1", 4, 4, 1, 1},
-                                     {"OSCILLATORS", 5, 5, 1, 1}, {"2", 6, 6, 1, 1}, {0}};
-static const yei_psec_t YX_KS_2[] = {{"FILTER", 0, 2}, {"FILTER ENVELOPE", 4, 7, 1}, {0}};
+/* the sections: a name over its knobs or pads, and which of the synth's colours they are (jr106.c JR_GC); one of no name only that */
+static const yei_psec_t YX_KS_0[] = {{"MANUAL", 0, 0, 1}, {"CONTROL", 1, 2}, {"MOD", 4, 7, 2}, {0}};
+static const yei_psec_t YX_KS_1[] = {{"LFO", 0, 0}, {"FREQUENCY", 1, 1, 2}, {"PULSE WIDTH", 2, 2}, {"1", 4, 4, 1},
+    {"OSCILLATORS", 4, 6, 1}, {"2", 6, 6, 1}, {0}};
+static const yei_psec_t YX_KS_2[] = {{"FILTER", 0, 2, 2}, {"FILTER ENVELOPE", 4, 7, 1}, {0}};
 static const yei_psec_t YX_KS_FX[] = {{"SOUND", 0, 0}, {"REVERB", 1, 2, 2}, {"ECHO", 3, 6, 1}, {"OUTPUT", 7, 7}, {0}};
-static const yei_psec_t YX_PSEC[] = {{"MANUAL", 0, 0}, {"CONTROL", 1, 1}, {"", 2, 7}, {"1 WAVEFORM", 2, 3, 0, 1}, {"OSC 2", 4, 5, 0, 1},
-                                     {"2 WAVEFORM", 6, 7, 0, 1}, {"", 8, 13}, {"OSC 2", 9, 10, 0, 1}, {"FILTER", 11, 13, 0, 1}, {"BEND", 14, 15},
-                                     {"LFO", 16, 18}, {"FREQUENCY", 19, 21}, {"PULSE WIDTH", 22, 23}, {"KEYBOARD", 24, 27}, {"LEVERS", 28, 29},
-                                     {"MOD", 30, 31}, {0}};
+static const yei_psec_t YX_PSEC[] = {{"MANUAL", 0, 0, 1}, {"CONTROL", 1, 1}, {"OSCILLATORS", 2, 7, 1},
+    {"FILTER", 8, 13, 2}, {"BEND", 14, 15}, {"LFO", 16, 18}, {"FREQUENCY", 19, 21, 2}, {"PULSE WIDTH", 22, 23},
+    {"KEYBOARD", 24, 27, 1}, {"LEVERS", 28, 29}, {"MOD", 30, 31, 2}, {0}};
 static const char *const YX_DIAL[YEI_NPG][8] = {
     {"BALANCE", "PORTAMENTO", "OSC 2 DETUNE", 0, "RATE", "DEPTH", "PULL FOR SAW", "PULL ON"},
     {"RATE", "DEPTH", "DEPTH", 0, "FREQUENCY", "PULSE WIDTH", "FREQUENCY", 0},
     {"FREQUENCY", "RESONANCE", "MODULATION", 0, "ATTACK", "DECAY", "SUSTAIN", "RELEASE"},
     {"VINTAGE", "TIME", "LEVEL", "HEADS", "TIME", "REPEAT", "LEVEL", "LEVEL"}};
 static const yei_pad_t YX_PAD2[16] = {
-    {"LFO SINE", YX_PA, "SINE"}, {"LFO SQUARE", YX_PA, "SQUARE"}, {"LFO S/H", YX_PA, "S/H"}, {"LFO OSC 1", YX_PA, "OSC 1"},
-    {"LFO OSC 2", YX_PA, "OSC 2"}, {"LFO FILTER", YX_PA, "FILTER"}, {"PW OSC 1", YX_PA, "OSC 1"}, {"PW OSC 2", YX_PA, "OSC 2"},
-    {"SPLIT", YX_PA, "SPLIT"}, {"DOUBLE", YX_PA, "DOUBLE"}, {"LOWER", YX_PA, "LOWER"}, {"UPPER", YX_PA, "UPPER"},
-    {"LEVERS LOWER", YX_PA, "LOWER"}, {"LEVERS UPPER", YX_PA, "UPPER"}, {"MOD OSC 1", YX_PA, "OSC 1"}, {"MOD OSC 2", YX_PA, "OSC 2"}};
+    {"LFO SINE", "SINE"}, {"LFO SQUARE", "SQUARE"}, {"LFO S/H", "S/H"}, {"LFO OSC 1", "OSC 1"},
+    {"LFO OSC 2", "OSC 2"}, {"LFO FILTER", "FILTER"}, {"PW OSC 1", "OSC 1"}, {"PW OSC 2", "OSC 2"},
+    {"SPLIT", "SPLIT"}, {"DOUBLE", "DOUBLE"}, {"LOWER", "LOWER"}, {"UPPER", "UPPER"},
+    {"LEVERS LOWER", "LOWER"}, {"LEVERS UPPER", "UPPER"}, {"MOD OSC 1", "OSC 1"}, {"MOD OSC 2", "OSC 2"}};
 #define YX_NONE {"", 0, YEI_K_NONE, 0, 0}
 const yei_panel_t YEI_POBX = {
     .engi = ENGI_OBX,
@@ -283,10 +282,10 @@ const yei_panel_t YEI_POBX = {
         YEI_FX_PAGE_INS(YX_COLFX),
     },
     .pad = {
-        {"CHORD", YX_PA, "CHORD"}, {"UNISON", YX_PA, "UNISON"}, {"SAW 1", YX_PA, "SAW"}, {"PULSE 1", YX_PA, "PULSE"},
-        {"SYNC", YX_PA, "SYNC"}, {"F-ENV", YX_PA, "F-ENV"}, {"SAW 2", YX_PA, "SAW"}, {"PULSE 2", YX_PA, "PULSE"},
-        {"OSC 1", YX_PA, "OSC 1"}, {"OSC 2 HALF", YX_PA, "HALF"}, {"OSC 2 FULL", YX_PA, "FULL"}, {"NOISE", YX_PA, "NOISE"},
-        {"4 POLE", YX_PA, "4 POLE"}, {"TRACK", YX_PA, "TRACK"}, {"BEND 2 ONLY", YX_PA, "OSC 2 ONLY"}, {"BEND NARROW", YX_PA, "NARROW"},
+        {"CHORD", "CHORD"}, {"UNISON", "UNISON"}, {"SAW 1", "OSC 1|SAW"}, {"PULSE 1", "OSC 1|PULSE"},
+        {"SYNC", "OSC 2|SYNC"}, {"F-ENV", "OSC 2|F-ENV"}, {"SAW 2", "OSC 2|SAW"}, {"PULSE 2", "OSC 2|PULSE"},
+        {"OSC 1", "OSC 1"}, {"OSC 2 HALF", "OSC 2|HALF"}, {"OSC 2 FULL", "OSC 2|FULL"}, {"NOISE", "NOISE"},
+        {"4 POLE", "4|POLE"}, {"TRACK", "TRACK"}, {"BEND 2 ONLY", "OSC 2|ONLY"}, {"BEND NARROW", "NARROW"},
     },
     .pad2 = YX_PAD2,
     .npad2 = 16,

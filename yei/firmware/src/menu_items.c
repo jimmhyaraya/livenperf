@@ -46,7 +46,7 @@ static int menu_valued(uint32_t row) { return row < MI_VALUES && row != MI_LCLEA
                                                                                          * song.mch), not settings */
 #define MI_TCH(row) ((row) >= MI_TCH1 && (row) <= MI_TCH4)   /* 1.5.5 (#202): T1..T4 CHANNEL, MIDI IN TRACK's */
 static const char *const MI_NAME[MI_COUNT] = {"COLOR", "STYLE", "LARGE", "ANIM", YEI ? "LIGHTS" : "LEDS", "SCREEN OFF", "SCOPE", "HOME", "HOLD", "KNOB ACCEL",
-                                              "FX LATCH", "BPM LOCK", "SCALE LEDS", "STEP PREVIEW", "CHORD ENTRY", "SELECT",
+                                              "FX LATCH", "BPM LOCK", "SCALE LEDS", "STEP PREVIEW", "CHORD ENTRY", YEI ? "COLORS" : "SELECT",
                                               "SPEAKER EQ", "USB LEVEL", "CLICK", "CLICK LEVEL", "COUNT-IN", "TUNE",
 #if YEI
                                               "SYNTH", "CURVE", "MIN", "MAX", "BEND",
@@ -98,7 +98,7 @@ static const uint8_t MI_TAB[MI_COUNT] = {
                                          * sequencer */
     MTAB_COUNT,                                                             /* SCALE LEDS */
     MTAB_COUNT, MTAB_COUNT,                                                 /* STEP PREVIEW, CHORD ENTRY */
-    MTAB_COUNT,                                                             /* SELECT (0.4, QA: the SMK has no SELECT
+    MTAB_CONTROL,                                                           /* COLORS (jr106.c JR_HUES: to choose them; then MTAB_COUNT again): SELECT (0.4, QA: the SMK has no SELECT
                                                                              * knob on the panel's screen) */
     MTAB_AUDIO, MTAB_AUDIO, MTAB_COUNT, MTAB_COUNT, MTAB_COUNT,             /* SPEAKER EQ, USB LEVEL; CLICK, CLICK LEVEL,
                                                                              * COUNT-IN none */
@@ -259,14 +259,14 @@ static const menu_flag_t *menu_flag(uint32_t row)
 static const char *const LEDS_ROW_N[LEDS_ROWS] = {"OFF", YEI ? "LOW" : "DIM LO", YEI ? "HIGH" : "DIM HI", "INV", "INV LO", "INV HI"};
 
 /* MENU > CONTROL > SELECT (ui.c sel_mode): BPM, PAGE (1.5.5, #188), MODW, VEL (1.5.6, #84), append-only */
-static const char *const SELECT_N[SEL_N] = {"BPM", "PAGE", "MODW", "VEL"};
+static const char *const SELECT_N[SEL_N] = {YEI ? "TODAY" : "BPM", YEI ? "A" : "PAGE", YEI ? "B" : "MODW", YEI ? "C" : "VEL"};
 
 #if YEI
 /* Yei 0.2: MENU > AUDIO > VELO SYNTH picks one of the synths (the selected track's when the menu opens: ui_input.c),
  * VELO CURVE is its curve (yei_velo.h): set at once, saved with the settings when the menu closes. VELO SYNTH is
  * where the menu stands, not a setting (the editor has neither: a keyboard's own) */
 static uint8_t velo_pick;
-static const char *const VELO_SYN_N[VELO_NSYN] = {"J-106", "J-MINI", "J-PRO", "J-FISA", "J-C80", "J-CZ1", "J-B3", "-", "J-8", "J-DX7", "J-OBX"};
+static const char *const VELO_SYN_N[VELO_NSYN] = {"Yei 106", "Yei MINI", "Yei PRO", "Yei FISA", "Yei C80", "Yei CZ1", "Yei B3", "-", "Yei 8", "Yei DX7", "Yei OBX"};
 /* (J-BEAT's place, 7, is nobody's now: the row passes over it, the saved bytes keep their places) */
 #define VSYN_AT(s) ((s) > 7u ? (s) - 1u : (s))
 #define VSYN_OF(r) ((r) >= 7u ? (r) + 1u : (r))

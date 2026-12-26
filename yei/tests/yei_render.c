@@ -37,7 +37,7 @@ static void yhk_blit(uint32_t y)
 }
 /* (0.6) every text of the footer's canvas as a box, for LIM's: nothing over it; and how often LIM is drawn alone */
 static struct { int32_t x0, y0, x1, y1; char s[16]; } ybx[24];
-static uint32_t ybx_n, ylim_blits, yblits, ylim_y = 197u;  /* (LIM's row: 197, or the thin footer's) */
+static uint32_t ybx_n, ylim_blits, yblits, ylim_y;  /* (LIM's row: the status bar's, 0) */
 static void yhk_box(int32_t x0, int32_t y0, int32_t x1, int32_t y1, const char *s)
 {
     if (ybx_n < 24u) {
@@ -528,7 +528,7 @@ static void ypad3(void)
         uint32_t i, ok = menu_n(MI_VSYN) == VELO_NSYN - 1u;
         for (i = 0; i < menu_n(MI_VSYN); i++) {
             menu_put(MI_VSYN, i);
-            ok &= menu_get(MI_VSYN) == i && velo_pick != 7u && menu_vname(MI_VSYN, i)[0] == 'J' && menu_n(MI_VBEND) == 12u;
+            ok &= menu_get(MI_VSYN) == i && velo_pick != 7u && !strncmp(menu_vname(MI_VSYN, i), "Yei ", 4) && menu_n(MI_VBEND) == 12u;
         }
         ycheck(ok, "MENU > VELO: ten synths, each with its BEND; no place for J-BEAT");
         velo_pick = 0;
@@ -553,26 +553,22 @@ static double ylim_true(uint32_t blocks, double amp, int32_t *peak)   /* a 1 kHz
     }
     return -20 * log10(g);
 }
-static uint32_t ylim_ink(uint16_t c)                 /* pixels of colour c in LIM's place on the screen */
+static uint32_t ylim_ink(void)                       /* pixels of LIM's red on the status bar */
 {
-    uint32_t x, y, n = 0;
-    c = (uint16_t)(c >> 8 | c << 8);
-    uint32_t x0 = JR_LIMC_X - 2u, x1 = JR_LIMC_X + JR_LIMC_W;
-    for (y = ylim_y; y < ylim_y + 15u; y++)
-        for (x = x0; x < x1; x++)
-            n += host_screen[y * 240u + x] == c;
+    const uint16_t c = (uint16_t)(JR_LIM_RED >> 8 | JR_LIM_RED << 8);
+    uint32_t i, n = 0;
+    for (i = 0; i < 240u * JR_HEAD_H; i++)
+        n += host_screen[i] == c;
     return n;
 }
 static void ylim_frame(void) { fm1_ms += 16u; ui_draw(); }
 static void ylim(void)
 {
     static const double AMP[9] = {9000, 17900, 18250, 20200, 25400, 25900, 36000, 72000, 400000};
-    const uint16_t GRN = RGB(110, 200, 120), YEL = RGB(255, 210, 60), RED = RGB(255, 80, 70);
     uint32_t k, g, n, worst = 0, ok, b0;
     double w = 0;
     yload(YEI_GP * 64u);
     ui.home = 1;
-    ylim_y = (uint32_t)(240 - JR_FOOT_HC + JR_LIMC_Y);
     /* its number against the limiter's own gain, and the integer logarithm against the real one */
     for (k = LIM_T; k < 12000000u; k += k / 97u + 1u) {
         double e = fabs(jr_lim_db10(k) - 200 * log10((double)k / LIM_T));
@@ -601,81 +597,76 @@ static void ylim(void)
                jr_lm.db % 10u);
     }
     ycheck(ok, "0.6 LIM: nine levels, the number shown is the limiter's true reduction (within 0.1 dB)");
-    /* one block's peak between two looks is not missed, held about a second, then the number falls */
+    /* (JJ, UX: 26-Dec) nothing on the screen up to 1.0 dB; from there its label, red, until 2 s after the last time; one
+     * block's peak between two looks is not missed */
     lim_env = LIM_T, lim_top = 0;
     fm1_ms += 3000u;
-    ylim_frame();
-    ok = jr_lm.db == 0u && ylim_ink(GRN) && !ylim_ink(YEL) && !ylim_ink(RED);
-    yshot("lim_green");
-    ycheck(ok, "0.6 LIM: nothing: a green 0");
+    ylim_frame(), fm1_ms += 200u, ylim_frame();
+    ok = jr_lm.db == 0u && !jr_lm.show && !ylim_ink();
+    for (k = 1; k <= 60u; k++) {
+        lim_env = (int32_t)(LIM_T * pow(10, k / 200.0) + 0.5);
+        jr_lm.db = 0, jr_lm.show = 0;
+        fm1_ms += 130u;
+        ui_draw();
+        ok &= jr_lm.db == k && (k >= JR_LIM_MIN) == (jr_lm.show == k) && (k >= JR_LIM_MIN) == (ylim_ink() > 100u);
+        if (k == 24u)
+            yshot("lim_red");
+    }
+    ycheck(ok, "LIM: 0.1 .. 0.9 dB nothing, 1.0 .. 6.0 its red label with the number");
+    lim_env = LIM_T, lim_top = 0;
+    fm1_ms += 3000u;
+    ylim_frame(), fm1_ms += 200u, ylim_frame();
+    ok = !ylim_ink();
     ylim_true(1, 30000, 0);
     lim_env = LIM_T;                                    /* (over before the screen looks: only its peak is left) */
     for (k = 0; k < 10u; k++)
         ylim_frame();
-    ok = jr_lm.db >= 30u;
-    worst = jr_lm.db;
-    for (n = 0; jr_lm.db == worst && n < 300u; n++)
+    ok &= jr_lm.show >= 30u && ylim_ink();
+    worst = jr_lm.show;
+    for (n = 0; jr_lm.show == worst && n < 300u; n++)
         ylim_frame();
-    ycheck(ok && n * 16u >= 800u && n * 16u <= 1200u && jr_lm.db == 0u, "0.6 LIM: one block's peak seen, held about 1 s, then 0")
-        || printf("yei:   %u tenths, held %u ms, then %u\n", worst, n * 16u, jr_lm.db);
-    /* the colours: yellow 0.1 .. 3.0, red over; only the number drawn, at most 8 times a second */
-    for (k = 1, ok = 1; k <= 60u; k++) {
-        lim_env = (int32_t)(LIM_T * pow(10, k / 200.0) + 0.5);
-        jr_lm.db = 0;
-        fm1_ms += 130u;
-        ui_draw();
-        ok &= jr_lm.db == k && (k <= 30u ? ylim_ink(YEL) && !ylim_ink(RED) : ylim_ink(RED) && !ylim_ink(YEL)) &&
-              !ylim_ink(GRN);
-        if (k == 14u)
-            yshot("lim_yellow");
-        if (k == 58u)
-            yshot("lim_red");
-    }
-    ycheck(ok, "0.6 LIM: 0.1 .. 3.0 dB yellow, 3.1 .. 6.0 red");
+    ycheck(ok && n * 16u >= 1800u && n * 16u <= 2200u && !jr_lm.show && !ylim_ink(), "LIM: one block's peak seen, 2 s, then nothing")
+        || printf("yei:   %u tenths, %u ms, then %u\n", worst, n * 16u, jr_lm.show);
     ui.msg_t = 0;
     ui_draw();
     yblits = ylim_blits = 0;
     b0 = fm1_ms;
     for (k = 0; k < 250u; k++) {                         /* 4 s of a level that keeps growing */
-        lim_env = LIM_T + 100 * (int32_t)k;
+        lim_env = LIM_T + 300 * (int32_t)k;
         ylim_frame();
     }
-    ycheck(yblits == ylim_blits && ylim_blits >= 8u && ylim_blits <= 4u * 8u + 1u, "0.6 LIM: growing for 4 s: only the number drawn, at most 8 times a second")
+    ycheck(yblits == ylim_blits && ylim_blits >= 8u && ylim_blits <= 4u * 8u + 1u, "LIM: growing for 4 s: only the status bar drawn, at most 8 times a second")
         || printf("yei:   %u of %u blits in %u ms\n", ylim_blits, yblits, fm1_ms - b0);
-    /* nothing of the footer over it, inside the visible screen: every synth, page, PATCH, WRITE, EDITED, FADERS */
-    for (g = 0, n = 0, worst = 0; g < 11u; g++)
-        for (k = 0; k < 7u; k++) {
-            uint32_t i, j, li;
-            yload(YG11[g] * 64u + (g ? 0u : 255u));
-            jr_page = (uint8_t)(k < 3u ? k : 2u), jr_pads = k == 3u, jr_patch = k == 4u, jr_write = k == 5u;
-            jr_plist = 0, jr_ppage = (uint8_t)(k == 4u ? 31u : 0u);
-            smk_fbank = k & 1u;
-            jr_page = jr_pn()->pg[jr_page].name ? jr_page : 0u;   /* (J-FISA has two) */
-            jr_view_t = k == 6u ? 50 : 0, jr_view = 2;
-            jr_lm.db = 888;                             /* (the widest) */
-            jr_lm.t = jr_lm.hold = fm1_ms;
+    /* the widest of all at once on every synth: the longest arpeggio with HOLD, the chorus's state, LIM 88.8: each apart */
+    for (g = 0, n = 0; g < 11u; g++)
+        for (k = 0; k < NELEM(N_AMODE); k++) {
+            uint32_t i, j;
+            if (YG11[g] == YEI_GR)
+                continue;
+            yload(YG11[g] * 64u);
+            TSEL->p[P_AMODE] = (int16_t)k, TSEL->p[P_AHOLD] = 1;
+            if (!g)
+                TSEL->p[P_CHOR] = 3;
+            jr_lm.db = jr_lm.show = 888;
+            ui.msg_t = 0;
             ui.force = 1;
-            jr_draw_bank(jr_pn());                      /* (the footer alone, its boxes still there) */
-            for (li = 0; li < ybx_n && strcmp(ybx[li].s, "LIM"); li++)
-                ;
-            for (i = li; li < ybx_n && i < li + 2u; i++)
-                for (j = 0; j < ybx_n; j++)
-                    if (j != li && j != li + 1u && ybx[j].x0 < ybx[i].x1 && ybx[j].x1 > ybx[i].x0 &&
-                        ybx[j].y0 + 3 < ybx[i].y1 - 3 && ybx[j].y1 - 3 > ybx[i].y0 + 3) {
-                        printf("yei:   %s view %u: LIM's '%s' over '%s'\n", jr_pn()->logo, k, ybx[i].s, ybx[j].s);
-                        n++;
-                    }
-            n += (li == ybx_n) != (k == 4u || k == 5u || (k == 6u && jr_pn()->ename));  /* (PATCH, WRITE and an envelope's name have none) */
-            if (li < ybx_n && ybx[li + 1u].x1 > (int32_t)worst)
-                worst = (uint32_t)ybx[li + 1u].x1;
+            jr_draw_status(jr_pn());
+            for (i = 0; i < ybx_n; i++)
+                for (j = 0; j < i; j++)
+                    if (ybx[j].x0 < ybx[i].x1 && ybx[j].x1 > ybx[i].x0)
+                        printf("yei:   %s: '%s' over '%s'\n", jr_pn()->logo, ybx[i].s, ybx[j].s), n++;
+            for (i = 0; i < ybx_n; i++)
+                n += ybx[i].x1 > JR_BAT_X;
+            for (i = j = 0; i < ybx_n; i++)              /* (the name: a box a letter) */
+                j |= (!strcmp(ybx[i].s, "Yei") ? 1u : 0u) | (ybx[i].s[0] == jr_pn()->model[0] && !ybx[i].s[1] ? 2u : 0u) | (!strcmp(ybx[i].s, "LIM 88.8") ? 4u : 0u);
+            n += j != 7u;
         }
+    ycheck(!n, "the status bar: Yei and the name always, LIM, the arpeggio and HOLD: nothing over another") || printf("yei:   %u\n", n);
     jr_page = jr_pads = jr_patch = jr_write = 0;
     jr_view_t = 0;
     smk_fbank = 0;
-    ycheck(!n && worst <= JR_LIMC_X + JR_LIMC_W && worst < 229u, "0.6 LIM: on the 11 synths' footers (pages, PADS, PATCH, WRITE, ENV): over nothing, inside its place")
-        || printf("yei:   %u overlaps, its right end %u\n", n, worst);
     lim_env = LIM_T, lim_top = 0;
-    jr_lm.db = jr_lm.pk = 0;
+    jr_lm.db = jr_lm.pk = jr_lm.show = 0;
     yload(0);
 }
 
@@ -837,7 +828,7 @@ int main(int argc, char **argv)
         ysynth();
         ycheck(jr_synth_of(TSEL) == JR_L106 && jr_cur(TSEL) == 36u, "Yei 0.3: SEQ REC from J-FAV: J-106 (its 37)");
         jr_synth_jump(-1);
-        ycheck(jr_cur(TSEL) == YEI_GU * 64u + 5u && !strcmp(ui.msg, "J-FAV"), "Yei 0.6: < held from J-106: J-FAV (its 6)");
+        ycheck(jr_cur(TSEL) == YEI_GU * 64u + 5u && !strcmp(ui.msg, "Yei FAV"), "Yei 0.6: < held from J-106: J-FAV (its 6)");
         jr_synth_jump(-1);
         ycheck(jr_synth_of(TSEL) == YR_LLAST, "Yei 0.6: < held from J-FAV: the synth before it");
         up_put(5u, 0);                                   /* (J-FAV empty again) */
@@ -927,9 +918,9 @@ int main(int argc, char **argv)
             jr_pad(15);
             fm1_ms += 400u;
             jr_pad(15);
-            ok &= song.g[G_BPM] == 120 && (!jr_dirty || jr_pn() == &YEI_PB3 || jr_pn() == &YEI_P80 || jr_pn() == &YEI_POBX);     /* (0.7.3, JJ: no TAP: four presses, the tempo and the sound as they were) */
+            ok &= song.g[G_BPM] == 120 && (!jr_dirty || jr_pn() == &YEI_PMONO || jr_pn() == &YEI_PB3 || jr_pn() == &YEI_P80 || jr_pn() == &YEI_POBX);     /* (0.7.3, JJ: no TAP: four presses, the tempo and the sound as they were) */
             (void)jr_pad_col(jr_pn(), 15u, &lit);
-            if (jr_pn() == &YEI_PB3 || jr_pn() == &YEI_P80 || jr_pn() == &YEI_POBX) {   /* (LESLIE FAST, SUSTAIN II, BEND NARROW) */
+            if (jr_pn() == &YEI_PMONO || jr_pn() == &YEI_PB3 || jr_pn() == &YEI_P80 || jr_pn() == &YEI_POBX) {   /* (POLY, LESLIE FAST, SUSTAIN II, BEND NARROW) */
                 ok &= song.g[G_BPM] == 120;
                 continue;
             }
@@ -938,7 +929,7 @@ int main(int argc, char **argv)
                 printf("yei:   synth %u: pad 16 name %s lit %u bpm %d dirty %d\n", (unsigned)i, jr_pad_def(jr_pn(), 15u)->name ? jr_pad_def(jr_pn(), 15u)->name : "-", (unsigned)lit, song.g[G_BPM], (int)jr_dirty);
         }
         song.g[G_BPM] = 120;
-        ycheck(ok, "0.7.3: pad 16 on the 11 synths: free (no TAP): no tempo, no asterisk, no name, dark");
+        ycheck(ok, "0.7.3: pad 16 on the 11 synths: free (no TAP) or the synth's own: no tempo, no asterisk, no name, dark");
         ytap();
     }
 
@@ -962,20 +953,20 @@ int main(int argc, char **argv)
         ycheck(jr_patch == 1u && jr_plist == JR_L106 && jr_ppage == 2u, "PATCH tapped: the PATCH layer, J-106, page 3 (17-24)");
         home = BT_NONE;
         jr_pad(1);
-        ycheck(jr_ppage == 1u && !strcmp(ui.msg, "J-106 9-16"), "PATCH: top pad 2: page 9-16");
+        ycheck(jr_ppage == 1u && !strcmp(ui.msg, "Yei 106 9-16"), "PATCH: top pad 2: page 9-16");
         jr_pad(8 + 4);
         ycheck(jr_cur(TSEL) == 12u, "PATCH: bottom pad 5: J-106 13");
         pressed = 1u << panel.btn[B_OCTUP];
         jr_poll(&kb, &home, &pressed, &lr);
         ycheck(jr_plist == JR_L106 && jr_ppage == 9u && !(pressed & (1u << panel.btn[B_OCTUP])) &&
-               !strcmp(ui.msg, "J-106 65-128"), "PATCH + OCT+: J-106 65-128 (not the octave), the same page: 73-80");
+               !strcmp(ui.msg, "Yei 106 65-128"), "PATCH + OCT+: J-106 65-128 (not the octave), the same page: 73-80");
         jr_pad(8 + 0);
         ycheck(jr_cur(TSEL) == 72u, "PATCH: bottom pad 1: J-106 73 (B21)");
         for (i = 0; i < 3u; i++) {
             pressed = 1u << panel.btn[B_OCTUP];
             jr_poll(&kb, &home, &pressed, &lr);
         }
-        ycheck(jr_plist == JR_LMINI && jr_ppage == 1u && !strncmp(ui.msg, "J-MINI 1-", 9),
+        ycheck(jr_plist == JR_LMINI && jr_ppage == 1u && !strncmp(ui.msg, "Yei MINI 1-", 11),
                "PATCH + OCT+ x3: past J-106 256: J-MINI (1-N), its page 2");
         jr_pad(8 + 0);
         ycheck(jr_cur(TSEL) == YEI_GM * 64u + 9u && jr_pn() == &YEI_PMONO, "PATCH: bottom pad 1: J-MINI 9 (0.3.1: key 9)");
@@ -984,7 +975,7 @@ int main(int argc, char **argv)
         ycheck(jr_ppage == 1u && jr_cur(TSEL) == c, "PATCH: a top pad past J-MINI's last: nothing");
         pressed = 1u << panel.btn[B_OCTDN];
         jr_poll(&kb, &home, &pressed, &lr);
-        ycheck(jr_plist == JR_L106 && jr_ppage == 25u && !strcmp(ui.msg, "J-106 193-256"), "PATCH + OCT-: back to J-106 193-256");
+        ycheck(jr_plist == JR_L106 && jr_ppage == 25u && !strcmp(ui.msg, "Yei 106 193-256"), "PATCH + OCT-: back to J-106 193-256");
         pressed = 1u << panel.btn[B_OCTDN];
         jr_poll(&kb, &home, &pressed, &lr);
         pressed = 1u << panel.btn[B_OCTDN];
@@ -1002,7 +993,7 @@ int main(int argc, char **argv)
         jr_ppage = 0;
         pressed = 1u << panel.btn[B_OCTDN];
         jr_poll(&kb, &home, &pressed, &lr);
-        ycheck(jr_plist == JR_LUSER && !strcmp(ui.msg, "J-FAV 1-32"), "PATCH + OCT- past J-106 1 with a J-FAV sound: J-FAV 1-32 (round)");
+        ycheck(jr_plist == JR_LUSER && !strcmp(ui.msg, "Yei FAV 1-32"), "PATCH + OCT- past J-106 1 with a J-FAV sound: J-FAV 1-32 (round)");
         c = jr_cur(TSEL);
         jr_pad(8 + 2);
         ycheck(jr_cur(TSEL) == c && strstr(ui.msg, "EMPTY"), "PATCH: an empty USER slot: EMPTY, nothing loaded");
@@ -1147,7 +1138,7 @@ int main(int argc, char **argv)
     ybtn_down(B_REC);
     ybtn_up(B_PLAY);
     ybtn_up(B_REC);
-    ycheck(jr_cur(TSEL) == YEI_GU * YEI_GSIZE + 3u && str_eq(ui.msg, "J-FAV") && jr_pn() == &YEI_PMONO,
+    ycheck(jr_cur(TSEL) == YEI_GU * YEI_GSIZE + 3u && str_eq(ui.msg, "Yei FAV") && jr_pn() == &YEI_PMONO,
            "0.6 (Jim): SEQ PLAY + SEQ REC together from J-PRO: J-FAV (FAV 4, J-MINI's panel), nothing stepped on release");
     yload(0);
     ybtn_down(B_REC);
@@ -1284,9 +1275,8 @@ int main(int argc, char **argv)
             yload(YG11[g] * YEI_GSIZE);
             for (q = 0, nf = 0; q < 16u; q++) {
                 nf += !jr_pn()->pad[q].name;
-                ok = ok && (!jr_pn()->pad[q].name || jr_pn()->pad[q].col == jr_pn()->pad[0].col);
             }
-            ok = ok && (jr_pn()->pad[2].name || jr_pn() == &YEI_PCZ || jr_pn() == &YEI_PB3) && !jr_pn()->pad[15].name == (jr_pn() != &YEI_PB3 && jr_pn() != &YEI_P80 && jr_pn() != &YEI_POBX) && jr_pn()->pad[0].name &&
+            ok = ok && (jr_pn()->pad[2].name || jr_pn() == &YEI_PCZ || jr_pn() == &YEI_PB3) && !jr_pn()->pad[15].name == (jr_pn() != &YEI_PB3 && jr_pn() != &YEI_PMONO && jr_pn() != &YEI_P80 && jr_pn() != &YEI_POBX) && jr_pn()->pad[0].name &&
                  strcmp(jr_pn()->pad[0].name, "KNOBS") && nf == (YG11[g] == YEI_GA ? 2u : YG11[g] == YEI_GP ? 5u :
                         jr_pn() == &YEI_PB3 ? 7u : jr_pn() == &YEI_POBX || jr_pn() == &YEI_P80 ? 0u : jr_pn() == &YEI_PCZ || jr_pn() == &YEI_PJ8 ? 3u : 1u);   /* (0.7.9, JJ: no ROT pad, the wheel) */
         }
@@ -1295,7 +1285,7 @@ int main(int argc, char **argv)
                 for (yload(YG11[g] * YEI_GSIZE), q = 0; q < 16u; q++)
                     if (!jr_pn()->pad[q].name || (q == 15u))
                         printf("yei:   %s pad %u %s\n", jr_pn()->logo, (unsigned)q + 1u, jr_pn()->pad[q].name ? jr_pn()->pad[q].name : "free");
-        ycheck(ok, "Yei 0.7: pad 16 free but for J-B3's, J-C80's and J-OBX's, 1 and 3 the synth's, one colour; free pads: J-106's 14, J-PRO's 4, 5, 14, 15, J-B3's 3, 8 .. 13, J-CZ1's 3, 4");
+        ycheck(ok, "Yei 0.7: pad 16 free but for J-MINI's, J-B3's, J-C80's and J-OBX's, 1 and 3 the synth's; free pads: J-106's 14, J-PRO's 4, 5, 14, 15, J-B3's 3, 8 .. 13, J-CZ1's 3, 4");
         ysetup();
         TSEL->p[P_AMODE] = 0;
         yui_button(B_ARP, 100);
@@ -1359,7 +1349,7 @@ int main(int argc, char **argv)
                 ydraw();
                 memcpy(s0, host_screen, sizeof s0);
                 /* (0.7: the thin footer of the round knobs' pages and PADS: the bank a word in its one line) */
-                fl = (uint32_t)(JR_LIMC_X + JR_LIMC_W);
+                fl = 136u;
                 smk_fbank = 1;
                 ydraw();
                 ok &= memcmp(s0, host_screen, sizeof s0);
@@ -1629,14 +1619,14 @@ int main(int argc, char **argv)
         yload(YEI_GM * YEI_GSIZE);
         TSEL->p[P_VOICE] = V_LEGATO;
         /* (25-Dec, JJ) pad 15 is POLY: chords, or one note */
-        ok = !strcmp(YEI_PMONO.pad[14].name, "POLY") && !YEI_PMONO.pad_lit(14);
-        jr_pad(14);
-        ycheck(ok && TSEL->p[P_VOICE] == V_POLY && YEI_PMONO.pad_lit(14), "J-MINI POLY: on, chords, its light");
-        jr_pad(14);
-        ycheck(TSEL->p[P_VOICE] == V_LEGATO && !YEI_PMONO.pad_lit(14), "J-MINI POLY: off, one note, dark");
+        ok = !strcmp(YEI_PMONO.pad[15].name, "POLY") && !YEI_PMONO.pad_lit(15);
+        jr_pad(15);
+        ycheck(ok && TSEL->p[P_VOICE] == V_POLY && YEI_PMONO.pad_lit(15), "J-MINI POLY: on, chords, its light");
+        jr_pad(15);
+        ycheck(TSEL->p[P_VOICE] == V_LEGATO && !YEI_PMONO.pad_lit(15), "J-MINI POLY: off, one note, dark");
         /* (0.9.10, JJ) its switches between two names say both, the one chosen marked, never OFF, and stay lit */
         {
-            static const struct { uint8_t p; const char *a, *b; } T2[3] = {{0, "OSC 3", "FILTER EG"}, {1, "NOISE", "LFO"}, {10, "WHITE", "PINK"}};
+            static const struct { uint8_t p; const char *a, *b; } T2[3] = {{0, "OSC. 3", "FILTER|EG"}, {1, "NOISE", "LFO"}, {10, "WHITE", "PINK"}};
             for (ok = 1, k = 0; k < 6u; k++) {
                 const char *was = YEI_PMONO.pad_label(T2[k / 2u].p), *now;
                 jr_pad(T2[k / 2u].p);
@@ -1784,14 +1774,14 @@ int main(int argc, char **argv)
     jr_ppage = 18;                                      /* J-106 145-152 (C-) */
     ydraw();
     yshot("j106_patch");
-    ycheck(!strcmp(yfoot, "PATCH|PATCH|J-106|145-152|ENV|ENV|") && !yfoot_cut && yfoot_x1 <= 232,
+    ycheck(!strcmp(yfoot, "PATCH|PATCH|Yei 106|145-152|ENV|ENV|") && !yfoot_cut && yfoot_x1 <= 232,
            "Yei 0.4: PATCH's footer (screen B): PATCH, 145-152, J-106") || printf("yei:   footer %s\n", yfoot);
     jr_patch = 0;
     jr_write = 1;
     jr_ppage = 0;
     ydraw();
     yshot("j106_write");
-    ycheck(!strcmp(yfoot, "WRITE|WRITE|J-FAV|1-8|ENV|ENV|"), "Yei 0.6: WRITE's footer (screen B): WRITE, 1-8, J-FAV") || printf("yei:   footer %s\n", yfoot);
+    ycheck(!strcmp(yfoot, "WRITE|WRITE|Yei FAV|1-8|ENV|ENV|"), "Yei 0.6: WRITE's footer (screen B): WRITE, 1-8, J-FAV") || printf("yei:   footer %s\n", yfoot);
     jr_write = 0;
     {   /* Yei 0.3: the footer: the list, PRESET and the number in it (no GROUP, no BANK); the widest: 256 EDITED */
         int ok;
@@ -1799,17 +1789,17 @@ int main(int argc, char **argv)
         yei_store_save(255u);
         ydraw();
         yshot("j106_footer_256");
-        ok = jr_dial() || (!strcmp(yfoot, "FADERS|ENV|KNOBS|LIM|0|VCF|256|EDITED|") && !yfoot_cut && yfoot_x1 <= 232);   /* (round knobs: the number and EDITED on the band) */
+        ok = jr_dial() || (!strcmp(yfoot, "FADERS|ENV|KNOBS|VCF|256|EDITED|") && !yfoot_cut && yfoot_x1 <= 232);   /* (round knobs: the number and EDITED on the band) */
         ycheck(ok, "Yei 0.4: footer (screen B): VCF, 256, EDITED: fits, nothing cut") || printf("yei:   footer %s\n", yfoot);
         yei_store_reset(255u);
         yload(YEI_GO * 64u + 12u);                       /* J-FISA 13 */
         ydraw();
         yshot("jcombo_footer_13");
-        ycheck(jr_dial() || !strcmp(yfoot, "FADERS|ENV|KNOBS|LIM|0|VOICES|13|"), "Yei 0.4: footer (screen B): VOICES, 13") || printf("yei:   footer %s\n", yfoot);
+        ycheck(jr_dial() || !strcmp(yfoot, "FADERS|ENV|KNOBS|VOICES|13|"), "Yei 0.4: footer (screen B): VOICES, 13") || printf("yei:   footer %s\n", yfoot);
         jr_store(13u, 0);                                /* USER 14 (J-FISA's sound) */
         ydraw();
         yshot("user_footer_14");
-        ycheck(jr_dial() || !strcmp(yfoot, "FADERS|ENV|KNOBS|LIM|0|VOICES|14|J-FAV|") && !strstr(yfoot, "GROUP") && !strstr(yfoot, "BANK"),
+        ycheck(jr_dial() || !strcmp(yfoot, "FADERS|ENV|KNOBS|VOICES|14|FAV|") && !strstr(yfoot, "GROUP") && !strstr(yfoot, "BANK"),
                "Yei 0.6: footer (screen B): VOICES, 14, J-FAV") || printf("yei:   footer %s\n", yfoot);
         jr_patch = 1;
         jr_ppage = 1;
@@ -2299,7 +2289,7 @@ int main(int argc, char **argv)
         char b[17];
         yload(YEI_GQ * YEI_GSIZE);
         bad |= eng_idx(TSEL->eng_req) != ENGI_FM6 || jr_pn() != &YEI_PDX7 || jr_cur(TSEL) != YEI_GQ * YEI_GSIZE ||
-               jr_synth_of(TSEL) != JR_LDX7 || strcmp(JR_SYN_NAME[JR_LDX7], "J-DX7");
+               jr_synth_of(TSEL) != JR_LDX7 || strcmp(JR_SYN_NAME[JR_LDX7], "Yei DX7");
         for (pg = 0; pg < 4u; pg++) {
             jr_pads = pg == 3u;
             jr_page = (uint8_t)(pg < 3u ? pg : 0u);
@@ -2448,7 +2438,7 @@ int main(int argc, char **argv)
     ycheck(velo_get(1) == VELO_SOFT && velo_get(0) == VELO_OFF && favorites.factory[VELO_ROW][VELO_AT + 1] == 2u &&
            velo_lo(1) == 20u && velo_hi(1) == 110u && favorites.factory[VELO_ROW][VELO_LO_AT + 1] == 20u &&
            favorites.factory[VELO_ROW][VELO_HI_AT + 1] == 110u &&
-           str_eq(menu_vname(MI_VSYN, menu_get(MI_VSYN)), "J-MINI") && str_eq(menu_vname(MI_VCRV, menu_get(MI_VCRV)), "SOFT") &&
+           str_eq(menu_vname(MI_VSYN, menu_get(MI_VSYN)), "Yei MINI") && str_eq(menu_vname(MI_VCRV, menu_get(MI_VCRV)), "SOFT") &&
            str_eq(menu_vname(MI_VMIN, menu_get(MI_VMIN)), "20") && str_eq(menu_vname(MI_VMAX, menu_get(MI_VMAX)), "110") &&
            MI_TAB[MI_VSYN] == MTAB_VELO && MI_TAB[MI_VMAX] == MTAB_VELO && mtab_rows(MTAB_VELO) <= MTAB_ROWS &&
            mtab_rows(MTAB_AUDIO) <= MTAB_ROWS,
@@ -2509,7 +2499,7 @@ int main(int argc, char **argv)
         for (k = 0; k < 2u * mtab_rows(MTAB_CONTROL); k++) {
             menu_move(1);
             bad |= MI_TAB[ui.menu_sel] != MTAB_CONTROL;
-            seen |= ui.menu_sel == MI_ACCEL ? 1u : ui.menu_sel == MI_SCLLED || ui.menu_sel == MI_PREVIEW || ui.menu_sel == MI_SELECT ||
+            seen |= ui.menu_sel == MI_ACCEL ? 1u : ui.menu_sel == MI_SCLLED || ui.menu_sel == MI_PREVIEW || (ui.menu_sel == MI_SELECT && JR_HUES < 2) ||
                     ui.menu_sel == MI_HOLD || ui.menu_sel == MI_LATCH || ui.menu_sel == MI_BPMLOCK ? 2u : 0u;
         }
         ycheck(!bad && seen == 1u && MI_TAB[MI_CLICK] >= MTAB_COUNT && MI_TAB[MI_COUNTIN] >= MTAB_COUNT &&

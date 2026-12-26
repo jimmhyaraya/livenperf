@@ -44,20 +44,20 @@ int main(void)
     yload(YEI_GM * YEI_GSIZE + 3u);
     go(50);
     n = three(&a, &b, &c, &st);
-    CK(n == 1 && a == 60 && b == 60 && c == 55 && st && !jr_pn()->pad_lit(14), "O-1 INIT, C4 E4 G3: %u voice, notes %u %u %u, no new attack %d", n, a, b, c, st);
-    jr_pad(14);
+    CK(n == 1 && a == 60 && b == 60 && c == 55 && st && !jr_pn()->pad_lit(15), "O-1 INIT, C4 E4 G3: %u voice, notes %u %u %u, no new attack %d", n, a, b, c, st);
+    jr_pad(15);
     n = three(&a, &b, &c, &st);
-    CK(n == 3 && jr_pn()->pad_lit(14), "O-2 POLY on: %u voices", n);
-    jr_pad(14);
+    CK(n == 3 && jr_pn()->pad_lit(15), "O-2 POLY on: %u voices", n);
+    jr_pad(15);
     n = three(&a, &b, &c, &st);
-    CK(n == 1 && a == 60 && b == 60 && c == 55 && st && !jr_pn()->pad_lit(14), "O-2 off again: %u voice, notes %u %u %u", n, a, b, c);
+    CK(n == 1 && a == 60 && b == 60 && c == 55 && st && !jr_pn()->pad_lit(15), "O-2 off again: %u voice, notes %u %u %u", n, a, b, c);
     for (i = bad = 0; i < yg_count(YEI_GM); i++) {
         int16_t v, p;
         yload(YEI_GM * YEI_GSIZE + i);
         v = TSEL->p[P_VOICE], p = TSEL->p[P_PRIO];
         ydraw();
-        bad += TSEL->p[P_VOICE] != v || TSEL->p[P_PRIO] != p || p != (v != V_POLY) || jr_pn()->pad_lit(14) != (v == V_POLY);
-        jr_pad(14);
+        bad += TSEL->p[P_VOICE] != v || TSEL->p[P_PRIO] != p || p != (v != V_POLY) || jr_pn()->pad_lit(15) != (v == V_POLY);
+        jr_pad(15);
         bad += (TSEL->p[P_VOICE] == V_POLY) == (v == V_POLY);
     }
     CK(!bad, "O-3 %u sounds as saved until the pad is pressed (%u bad)", i, bad);

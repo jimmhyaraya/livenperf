@@ -22,7 +22,6 @@
 /* one hue per synth (yei_panels_five.c): J-8 a light red */
 #define YJ8_COL0 0xDB0Cu   /* #df6262 */
 #define YJ8_COLFX YJ8_COL0
-#define YJ8_PA 0xFF5050u         /* the synth's pads (on the LEDs a salmon, away from TAP's red) */
 
 /* its own knobs */
 enum { YJ8_LW = YEI_K_OWN, YJ8_R1, YJ8_R2, YJ8_VL, YJ8_BAL };
@@ -71,8 +70,8 @@ static int yj8_on(int p)
 }
 
 /* the switches between two that have a name each (JJ): always lit, a shade each, the pad says the one chosen */
-static const yei_opt_t YJ8_OPT[] = {{"LOW FREQ", {"NORMAL FREQ", "LOW FREQ"}}, {"24 DB", {"12 DB", "24 DB"}}, {"VCF ENV-1", {"ENV 2", "ENV 1"}},
-                                   {"ENV-1 INV", {"NORMAL 1", "INV 1"}}, {0}};
+static const yei_opt_t YJ8_OPT[] = {{"LOW FREQ", {"NORMAL|FREQ", "LOW|FREQ"}}, {"24 DB", {"12 dB", "24 dB"}}, {"VCF ENV-1", {"ENV-2", "ENV-1"}},
+                                   {"ENV-1 INV", {"ENV-1|NORMAL", "ENV-1|INV"}}, {0}};
 static int yj8_lit(int p)
 {
     return p == YJ8_LOW || p == YJ8_24 || p == YJ8_FE || p == YJ8_INV ? ypn_step(yj8_on(p) != 0, 2) : yj8_on(p);
@@ -228,24 +227,26 @@ static const int8_t *yj8_kicon(const track_t *t, uint32_t id)
 }
 #undef YI
 
-static const yei_psec_t YJ8_KS_0[] = {{"LFO", 0, 2}, {"FREQ MOD", 3, 3, 1}, {"FREQ MOD", 4, 4, 1}, {"PULSE WIDTH", 5, 5, 2}, {0}};
-static const yei_psec_t YJ8_KS_1[] = {{"VCO-1", 0, 2}, {"VCO-2", 3, 3, 1}, {"VCO-2", 4, 5, 1}, {"SOURCE MIX", 6, 6, 2}, {0}};
-static const yei_psec_t YJ8_KS_2[] = {{"HPF", 0, 0}, {"VCF", 1, 3, 1}, {"VCF", 4, 5, 1}, {"VCA", 6, 7, 2}, {0}};
-static const yei_psec_t YJ8_KS_3[] = {{"ENV-1", 0, 3}, {"BEND", 4, 5, 1}, {"PORTAMENTO", 6, 6, 2}, {"KEYS", 7, 7}, {0}};
+/* the sections: a name over its knobs or pads, and which of the synth's colours they are (jr106.c JR_GC); one of no name only that */
+static const yei_psec_t YJ8_KS_0[] = {{"LFO", 0, 2, 1}, {"FREQ MOD", 3, 4, 2}, {"PULSE WIDTH", 5, 5}, {0}};
+static const yei_psec_t YJ8_KS_1[] = {{"VCO-1", 0, 2, 2}, {"VCO-2", 3, 5, 1}, {"", 6, 6}, {0}};
+static const yei_psec_t YJ8_KS_2[] = {{"HPF", 0, 0, 1}, {"VCF", 1, 5}, {"VCA", 6, 7, 2}, {0}};
+static const yei_psec_t YJ8_KS_3[] = {{"ENV-1", 0, 3, 1}, {"BENDER", 4, 5, 2}, {"", 6, 6}, {"", 7, 7, 2}, {0}};
 static const yei_psec_t YJ8_KS_FX[] = {{"SOUND", 0, 0}, {"REVERB", 1, 2, 2}, {"ECHO", 3, 6, 1}, {"OUTPUT", 7, 7}, {0}};
-static const yei_psec_t YJ8_PSEC[] = {{"FREQ MOD", 0, 2}, {"PWM", 3, 5}, {"VCO-2", 6, 7}, {"VCF", 8, 9}, {"ENVELOPES", 10, 12},
-                                      {"ASSIGN", 16, 19}, {"MOD", 20, 21}, {"PORTAMENTO", 22, 23}, {"KEY MODE", 24, 26}, {"PANEL", 27, 28}, {"BEND", 29, 31}, {0}};
+static const yei_psec_t YJ8_PSEC[] = {{"FREQ MOD", 0, 2, 2}, {"PULSE WIDTH MOD", 3, 5}, {"VCO-2", 6, 7, 1}, {"VCF", 8, 9},
+    {"ENVELOPES", 10, 12, 1}, {"ASSIGN MODE", 16, 19, 2}, {"MOD", 20, 21, 1}, {"KEY MODE", 24, 26, 1}, {"PANEL", 27, 28},
+    {"BENDER", 29, 31, 2}, {"", 22, 23}, {0}};
 static const char *const YJ8_DIAL[YEI_NPG][8] = {
     {"RATE", "DELAY TIME", "WAVE FORM", "LFO MOD", "ENV MOD", "MOD", 0, 0},
-    {"CROSS MOD", "RANGE", "WAVEFORM", "RANGE", "FINE TUNE", "WAVEFORM", "1 - 2", 0},
-    {"CUTOFF FREQ", "CUTOFF FREQ", "RES", "ENV MOD", "LFO MOD", "KEY FOLLOW", "LEVEL", "LFO MOD"},
-    {"ATTACK", "DECAY", "SUSTAIN", "RELEASE", "VCO", "VCF", "TIME", "BALANCE"},
+    {"CROSS MOD", "RANGE", "WAVEFORM", "RANGE", "FINE TUNE", "WAVEFORM", "SOURCE MIX", 0},
+    {"CUT OFF", "CUT OFF FREQ", "RES", "ENV MOD", "LFO MOD", "KEY FOLLOW", "LEVEL", "LFO MOD"},
+    {"ATTACK", "DECAY", "SUSTAIN", "RELEASE", "VCO", "VCF", "PORTAMENTO", "BALANCE"},
     {"VINTAGE", "TIME", "LEVEL", "HEADS", "TIME", "REPEAT", "LEVEL", "LEVEL"}};
 static const yei_pad_t YJ8_PAD2[16] = {
-    {"SOLO", YJ8_PA, "SOLO"}, {"UNISON", YJ8_PA, "UNISON"}, {"POLY 1", YJ8_PA, "POLY 1"}, {"POLY 2", YJ8_PA, "POLY 2"},
-    {"MOD VCO", YJ8_PA, "VCO"}, {"MOD VCF", YJ8_PA, "VCF"}, {"PORTA ON", YJ8_PA, "ON"}, {"PORTA UPPER", YJ8_PA, "UPPER"},
-    {"DUAL", YJ8_PA, "DUAL"}, {"SPLIT", YJ8_PA, "SPLIT"}, {"WHOLE", YJ8_PA, "WHOLE"}, {"LOWER", YJ8_PA, "LOWER"}, {"UPPER", YJ8_PA, "UPPER"},
-    {"BEND VCO 1", YJ8_PA, "VCO 1"}, {"BEND VCO 2", YJ8_PA, "VCO 2"}, {"BEND VCF", YJ8_PA, "VCF"}};
+    {"SOLO", "SOLO"}, {"UNISON", "UNISON"}, {"POLY 1", "POLY|1"}, {"POLY 2", "POLY|2"},
+    {"MOD VCO", "VCO"}, {"MOD VCF", "VCF"}, {"PORTA ON", "PORTA|ON"}, {"PORTA UPPER", "PORTA|UPPER"},
+    {"DUAL", "DUAL"}, {"SPLIT", "SPLIT"}, {"WHOLE", "WHOLE"}, {"LOWER", "LOWER"}, {"UPPER", "UPPER"},
+    {"BEND VCO 1", "VCO-1"}, {"BEND VCO 2", "VCO-2"}, {"BEND VCF", "VCF"}};
 #define YJ8_NONE {"", 0, YEI_K_NONE, 0, 0}
 const yei_panel_t YEI_PJ8 = {
     .engi = ENGI_JU8,
@@ -271,16 +272,15 @@ const yei_panel_t YEI_PJ8 = {
         YEI_FX_PAGE_INS(YJ8_COLFX),
     },
     .pad = {
-        {"MOD VCO 1", YJ8_PA, "VCO 1"}, {"MOD 1+2", YJ8_PA, "1+2"}, {"MOD VCO 2", YJ8_PA, "VCO 2"}, {"PWM LFO", YJ8_PA, "LFO"},
-        {"PWM MAN", YJ8_PA, "MAN"}, {"PWM ENV-1", YJ8_PA, "ENV 1"}, {"SYNC", YJ8_PA, "SYNC"}, {"LOW FREQ", YJ8_PA, "LOW FREQ"},
-        {"24 DB", YJ8_PA, "24 DB"}, {"VCF ENV-1", YJ8_PA, "ENV 1"}, {"ENV-1 KEY", YJ8_PA, "KEY 1"}, {"ENV-1 INV", YJ8_PA, "INV 1"},
-        {"ENV-2 KEY", YJ8_PA, "KEY 2"}, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE,
+        {"MOD VCO 1", "VCO-1"}, {"MOD 1+2", "1+2"}, {"MOD VCO 2", "VCO-2"}, {"PWM LFO", "LFO"},
+        {"PWM MAN", "MAN"}, {"PWM ENV-1", "ENV-1"}, {"SYNC", "SYNC"}, {"LOW FREQ", "LOW|FREQ"},
+        {"24 DB", "24 dB"}, {"VCF ENV-1", "ENV-1"}, {"ENV-1 KEY", "ENV-1|KEY"}, {"ENV-1 INV", "ENV-1|INV"},
+        {"ENV-2 KEY", "ENV-2|KEY"}, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE,
     },
     .pad2 = YJ8_PAD2,
     .npad2 = 16,
     .psec = YJ8_PSEC,
     .opt = YJ8_OPT,
-    .tint = {{0xFF1E50, 0xFF5A1E}},
     .pad_press = yj8_press,
     .pad_lit = yj8_lit,
     .kshow = yj8_kshow,

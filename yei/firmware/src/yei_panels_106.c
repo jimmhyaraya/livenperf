@@ -19,7 +19,6 @@
 #define J6_COL1 J6_COL0
 #define J6_COLFX J6_COL0
 #define J6_COLLFO RGB(202, 219, 244)   /* #cadbf4 */
-#define J6_PA 0x0065FFu                 /* (0.6: every pad of a synth is its one colour) */
 
 /* WAVE (E0: 0 SAW, 1 PLS, 2 S+P, 3 OFF) from the PULSE and SAW switches */
 static void j6_wave(int saw, int pls) { yei_put(TSEL, P_E0, saw && pls ? 2 : saw ? 0 : pls ? 1 : 3); }
@@ -113,7 +112,7 @@ static void j6_pad(int p)
 }
 
 /* the switches between two that have a name each (JJ): always lit, a shade each, the pad says the one chosen */
-static const yei_opt_t J6_OPT[] = {{"PWM LFO", {"MAN", "LFO"}}, {"VCF INV", {"NORM", "INV"}}, {"VCA ENV", {"GATE", "ENV"}}, {0}};
+static const yei_opt_t J6_OPT[] = {{"PWM LFO", {"MAN", "LFO"}}, {"VCF INV", {"NORMAL", "INV"}}, {"VCA ENV", {"GATE", "ENV"}}, {0}};
 static int j6_lit(int p)
 {
     const track_t *t = TSEL;
@@ -152,13 +151,15 @@ static const char *j6_status(void)
 }
 
 /* (0.7, JJ) the pads of several options: the one chosen as the label (yei_panel.h opt) */
-static const yei_psec_t J6_PSEC[] = {{"POLY", 0, 1}, {"DCO", 2, 7}, {"VCF", 8, 8}, {"VCA", 9, 9}, {"CHORUS", 10, 12}, {0}};   /* (JJ, 25-Dec: PORTA is wider than its one pad: the pad says PORT) */
 /* (UX) the knob pages in the order of the original panel, eight round knobs: sections and names */
-static const yei_psec_t J6_KS_0[] = {{"LFO", 0, 1}, {"DCO", 2, 6, 1}, {"PORTAMENTO", 7, 7, 2}, {0}};
-static const yei_psec_t J6_KS_1[] = {{"HPF", 0, 0}, {"VCF", 1, 5, 1}, {0}};
+/* the sections: a name over its knobs or pads, and which of the synth's colours they are (jr106.c JR_GC); one of no name only that */
+static const yei_psec_t J6_KS_0[] = {{"LFO", 0, 1, 2}, {"DCO", 2, 6}, {"", 7, 7, 1}, {0}};
+static const yei_psec_t J6_KS_1[] = {{"HPF", 0, 0, 1}, {"VCF", 1, 5}, {0}};
 static const yei_psec_t J6_KS_FX[] = {{"SOUND", 0, 0}, {"REVERB", 1, 2, 2}, {"ECHO", 3, 6, 1}, {"OUTPUT", 7, 7}, {0}};
+static const yei_psec_t J6_PSEC[] = {{"POLY", 0, 1, 2}, {"DCO", 2, 7}, {"VCF", 8, 8}, {"VCA", 9, 9, 1},
+    {"CHORUS", 10, 12, 2}, {"", 14, 14, 1}, {0}};
 static const char *const J6_DIAL[YEI_NPG][8] = {
-    {"RATE", "DELAY TIME", "LFO", "PWM", "SUB", "NOISE", "TUNE", "TIME"},
+    {"RATE", "DELAY TIME", "LFO", "PWM", "SUB", "NOISE", "TUNE", "PORTAMENTO"},
     {"FREQ", "FREQ", "RES", "ENV", "LFO", "KYBD", 0, 0},
     {"VINTAGE", "TIME", "LEVEL", "HEADS", "TIME", "REPEAT", "LEVEL", "LEVEL"}};
 const yei_panel_t YEI_P106 = {
@@ -174,13 +175,12 @@ const yei_panel_t YEI_P106 = {
             {"", "", 0, 0, 0}, {"", "", 0, 0, 0}}},   /* (VCA LEVEL: the FX page's LEVEL, the one on every synth) */
         YEI_FX_PAGE_INS(J6_COLFX),
     },
-    {{"POLY 1", J6_PA, "1"}, {"POLY 2", J6_PA, "2"}, {"16'", J6_PA}, {"8'", J6_PA}, {"4'", J6_PA}, {"PWM LFO", J6_PA, "LFO"},
-     {"PULSE", J6_PA, "~PLS"}, {"SAW", J6_PA, "~SAW"}, {"VCF INV", J6_PA, "INV"}, {"VCA ENV", J6_PA, "ENV"},
-     {"CHORUS OFF", J6_PA, "OFF"}, {"CHORUS I", J6_PA, "I"}, {"CHORUS II", J6_PA, "II"}, YEI_PAD_FREE,
-     {"PORTA", J6_PA, "PORTA- MENTO"}, YEI_PAD_FREE},
+    {{"POLY 1", "1"}, {"POLY 2", "2"}, {"16'"}, {"8'"}, {"4'"}, {"PWM LFO", "LFO"},
+     {"PULSE", "~PLS"}, {"SAW", "~SAW"}, {"VCF INV", "INV"}, {"VCA ENV", "ENV"},
+     {"CHORUS OFF", "OFF"}, {"CHORUS I", "I"}, {"CHORUS II", "II"}, YEI_PAD_FREE,
+     {"PORTA", "PORTA-|MENTO"}, YEI_PAD_FREE},
     j6_pad, j6_lit, j6_seq, j6_status, {"VIBRATO"},
     .opt = J6_OPT,
-    .tint = {{0x0095FF, 0x2756FF}, {0x0095FF, 0x0065FF, 0x2756FF}, {0x0095FF, 0x0074FF, 0x0D60FF, 0x2756FF}},   /* (0.7, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
     .psec = J6_PSEC,
     .ksec = {J6_KS_0, J6_KS_1, J6_KS_FX},
     .kdial = J6_DIAL,

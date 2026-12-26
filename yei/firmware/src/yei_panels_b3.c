@@ -17,7 +17,6 @@
 /* one hue per synth (P2 LIVEnPERF, as the others): amber, the same tone on every page */
 #define YB_COL0 0xBC8Du   /* #be926c */
 #define YB_COLFX YB_COL0
-#define YB_PA 0xFF8C1Eu          /* the synth's pads */
 
 #define YB_KBAR (YEI_K_OWN + 0u)   /* .. + 8: the drawbars */
 #define YB_KVC (YEI_K_OWN + 9u)    /* VIBRATO AND CHORUS */
@@ -83,7 +82,7 @@ static int yb3_on(int p)
     return p == 1 ? q[B3_VON] > 0 : (q[B3_PERC] & YB_SW[p].bit) != 0;
 }
 /* the switches between two that have a name each (JJ): always lit, a shade each, the pad says the one chosen */
-static const yei_opt_t YB3_OPT[] = {{"VOL SOFT", {"VOLUME NORMAL", "VOLUME SOFT"}}, {"PERC SOFT", {"NORMAL", "SOFT"}}, {"PERC FAST", {"SLOW", "FAST"}},
+static const yei_opt_t YB3_OPT[] = {{"VOL SOFT", {"VOLUME|NORMAL", "VOLUME|SOFT"}}, {"PERC SOFT", {"NORMAL", "SOFT"}}, {"PERC FAST", {"SLOW", "FAST"}},
                                    {"PERC 3RD", {"SECOND", "THIRD"}}, {0}};
 static int yb3_lit(int p) { return p == 0 || (p >= 4 && p <= 6) ? ypn_step(yb3_on(p) != 0, 2) : yb3_on(p); }
 static void yb3_press(int p)
@@ -106,18 +105,18 @@ static void yb3_press(int p)
         ui_two(YB_SW[p].say, YB_SW[p].off, YB_SW[p].on, yb3_on(p));
 }
 
-static const yei_psec_t YB3_PSEC[] = {{"PERCUSSION", 3, 6}, {"LESLIE", 13, 15}, {0}};
-static const yei_psec_t YB3_KS_0[] = {{"DRAWBARS", 0, 3}, {"DRAWBARS", 4, 7}, {0}};
+/* the sections: a name over its knobs or pads, and which of the synth's colours they are (jr106.c JR_GC); one of no name only that */
+static const yei_psec_t YB3_KS_0[] = {{"DRAWBARS", 0, 7}, {0}};
 static const yei_psec_t YB3_KS_1[] = {{"DRAWBARS", 0, 0}, {"VIBRATO AND", 1, 1, 1}, {"LESLIE", 2, 3, 2}, {0}};
 static const yei_psec_t YB3_KS_FX[] = {{"SOUND", 0, 0}, {"REVERB", 1, 2, 2}, {"ECHO", 3, 6, 1}, {"OUTPUT", 7, 7}, {0}};
+static const yei_psec_t YB3_PSEC[] = {{"PERCUSSION", 3, 6}, {"LESLIE", 13, 15, 2}, {"", 0, 0, 2}, {"", 1, 1, 1}, {0}};
 static const char *const YB3_DIAL[YEI_NPG][8] = {
-    {"16'", "5 1/3'", "8'", "4'", "2 2/3'", "2'", "1 3/5'", "1 1/3'"},
-    {"1'", "CHORUS", "DRIVE", "WIDTH"},
+    {"16'", "5  1/3'", "8'", "4'", "2  2/3'", "2'", "1  3/5'", "1  1/3'"},
+    {"1'", "CHORUS", "DRIVE", "WIDTH", 0, 0, 0, 0},
     {"VINTAGE", "TIME", "LEVEL", "HEADS", "TIME", "REPEAT", "LEVEL", "LEVEL"}};
 #define YB_NO {"", 0, YEI_K_NONE, 0, 0}
 const yei_panel_t YEI_PB3 = {
     .opt = YB3_OPT,
-    .tint = {{0xFFB51E, 0xFF5D1E}, {0xFFB51E, 0xFF8C1E, 0xFF5D1E}, {0xFFB51E, 0xFF991E, 0xFF7B1E, 0xFF5D1E}},   /* (0.7, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
     .engi = ENGI_TONE,
     .logo = "J-B3",
     .model = "B3",
@@ -134,10 +133,10 @@ const yei_panel_t YEI_PB3 = {
         YEI_FX_PAGE_C(YB_COLFX),
     },
     .pad = {
-        {"VOL SOFT", YB_PA, "VOLUME SOFT"}, {"VIB ON", YB_PA, "VIBRATO ON"}, YEI_PAD_FREE, {"PERC ON", YB_PA, "ON"},
-        {"PERC SOFT", YB_PA, "SOFT"}, {"PERC FAST", YB_PA, "FAST"}, {"PERC 3RD", YB_PA, "THIRD"}, YEI_PAD_FREE,
+        {"VOL SOFT", "VOLUME|SOFT"}, {"VIB ON", "VIBRATO|ON"}, YEI_PAD_FREE, {"PERC ON", "ON"},
+        {"PERC SOFT", "SOFT"}, {"PERC FAST", "FAST"}, {"PERC 3RD", "THIRD"}, YEI_PAD_FREE,
         YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE,
-        {"LESLIE SLOW", YB_PA, "SLOW"}, {"LESLIE STOP", YB_PA, "STOP"}, {"LESLIE FAST", YB_PA, "FAST"},
+        {"LESLIE SLOW", "SLOW"}, {"LESLIE STOP", "STOP"}, {"LESLIE FAST", "FAST"},
     },
     .psec = YB3_PSEC,
     .kshow = yb3_kshow,

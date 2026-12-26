@@ -864,12 +864,10 @@ static void check_panel(void)
     CHECK(seen[P_E0] && seen[P_E1] && seen[P_E2] && seen[P_E3] && seen[P_E4] && seen[P_E5] && seen[P_E6] && !seen[P_E7],
           "the FM page: the seven macros, and not SLOT");
     for (k = 0; k < 16u; k++)
-        if (k == 15u ? P->pad[k].name || P->pad[k].col || P->pad[k].lab :
-                       !P->pad[k].name || strlen(P->pad[k].name) > 9u || !P->pad[k].col || P->pad[k].col > 0xFFFFFFu ||
+        if (k == 15u ? P->pad[k].name || P->pad[k].lab :
+                       !P->pad[k].name || strlen(P->pad[k].name) > 9u ||
                        (P->pad[k].lab && strlen(P->pad[k].lab) > 9u))
-            FAIL("pad %u: name / label / colour (pad 16: free)", k + 1u);
-    for (k = 1; k < 15u; k++)                 /* (0.6: no white pads, one colour; yei_lights_test.c: the LEDs) */
-        CHECK(P->pad[k].col == P->pad[0].col, "pad %u: not the synth's colour", k + 1u);
+            FAIL("pad %u: name / label (pad 16: free)", k + 1u);
     /* each pad on each preset: it does something, in range, its LED follows; pressed again: as before */
     for (pi = 0; pi < NP; pi++)
         for (k = 0; k < 16u; k++) {
