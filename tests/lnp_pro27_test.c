@@ -43,6 +43,9 @@ static void play(int32_t *x, const set_t *s)
 #if BOARD_SMK37
     perf_modw = own ? wheel : 0;                        /* (the keyboard's own; else the part's CC 1, every board) */
 #endif
+#if !BOARD_SMK37
+    memset(at_vph, 0, sizeof at_vph);                   /* (the vibrato's phase, a track's: the same sound twice) */
+#endif
     lnp_modw[trk_index(t) % NTRK] = (uint8_t)(own ? 0 : wheel);
     if (other)
         song.sel = trk_index(t) ? 0u : 1u;
@@ -140,6 +143,7 @@ static void wheelmod(void)
 {
     static const set_t NOLFO[] = {END}, PLAIN[] = {{P_LD_FLT, 40}, END}, WF[] = {{P_LD_FLT, 40}, {P_X16, 8 | 4}, END};
     static const set_t WP[] = {{P_LD_FLT, 40}, {P_X16, 8 | 1}, END}, WN[] = {{P_LD_FLT, 40}, {P_X16, 8 | 4}, {P_X15, 100}, END};
+    static const set_t W0[] = {{P_LD_FLT, 40}, {P_X16, 8}, END};
     static const set_t OFFMIX[] = {{P_LD_FLT, 40}, {P_X15, 100}, END};
     static const set_t AM0[] = {{P_LD_AMP, 60}, {P_X16, 8 | 4}, END}, AM100[] = {{P_LD_AMP, 60}, {P_X16, 8 | 4}, {P_X15, 100}, END};
     play(A, NOLFO), play(B, PLAIN);
@@ -152,6 +156,8 @@ static void wheelmod(void)
     CHK(same(B, C), "WHEEL-MOD's FILTER lit, the wheel up: the LFO to the filter as without WHEEL-MOD, and no vibrato");
     wheel = 127, play(C, NOLFO);
     CHK(!same(A, C), "(without WHEEL-MOD the wheel is the vibrato)");
+    wheel = 127, play(D27, W0);
+    CHK(same(D27, C), "its last destination turned off: the wheel is the vibrato again, the LFO none");
     wheel = 64, play(C, WF);
     CHK(dif(A, C) > 0.02 && dif(B, C) > 0.02, "the wheel half up: between the two (%.3f, %.3f)", dif(A, C), dif(B, C));
     wheel = 127, play(C, WP);

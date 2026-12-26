@@ -1134,7 +1134,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             default: break;
             }
         }
-        if (ti < NTRK && at_v < (int32_t)lnp_modw[ti] && !(t->engine == ENGI_POLYMOD && LNP_PRO_WM(p)))
+        if (ti < NTRK && at_v < (int32_t)lnp_modw[ti] && !(t->engine == ENGI_POLYMOD && LNP_PRO_WMD(p)))
             at_v = lnp_modw[ti];                        /* (the wheel or the pressure, the deeper) */
 #if !BOARD_SMK37
         at_ph = (at_vph[ti % NTRK] += n * (SMK_VIB_HZ * 97391u));   /* (one step a block, whatever the voices) */
@@ -1144,7 +1144,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     /* LIVEnPERF 2.7: the LFO to the pitch (1/4096 semitone), the filter and the shape. J-PRO with WHEEL-MOD on (eng_polymod.c
      * LNP_PRO_WM): the wheel brings it, to the destinations lit only (bit 0 FREQ, 1 PW, 2 FILTER), and is no vibrato; SOURCE
      * MIX: that much of it noise, a new value a block. The wheel: the part's CC 1 or, on the part selected, the keyboard's
-     * own, the higher; none: at 0.
+     * own, the higher; none: at 0. No destination lit: the wheel is the vibrato again (UX: the same switches, the same).
      * J-PRO's vibrato kept off A or B: out of the pitch, the engine gives it to the other (lnp_pro_lfo16). Every other
      * sound: lnp_lf and lnp_ls are the LFO, as before */
     lnp_lf = lnp_ls = lfo;
@@ -1266,7 +1266,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
                 int32_t tri = (int32_t)((ph >> 15) & 0xFFFFu);
                 tri = (ph & 0x80000000u ? 0xFFFF - tri : tri) - 32768;   /* triangle, +-32767 */
                 if (t == TSEL)
-                    q += perf_bend + (lnp_wm & 8 ? 0 : (tri * perf_modw) >> 10);   /* (2.7: J-PRO's WHEEL-MOD is no vibrato) */
+                    q += perf_bend + (lnp_wm > 8 ? 0 : (tri * perf_modw) >> 10);   /* (2.7: J-PRO's WHEEL-MOD is no vibrato) */
                 q += (tri * at_v) >> 10;
             }
             q += at_q;
