@@ -930,7 +930,7 @@ same function, apply it by hand, add a test that fails without it, and add a lin
 - tools/build.py pin_app (PIN_NEAR): the bytes around the nearest build tried, and that one taken up to 2 bytes from its place; the build given back is always the last one built (DevOps, 2.7).
 - firmware/src/voice.c track_render (PAD_GL_IN, PAD_GL_OUT, boards with pads only), eng_drawbar.c and shared/engines/je_organ.c (ORG_TABS: J-FISA's five tabs past REG 7; the Yei does not define it): the pads' ENGINE mode, LIVEnPERF 2.7 (Port).
 - tools/build.py main: LNP_PIN is 1 unless set (2.7, the Pro's and the Elite's measures of 2026-12-25); LNP_PIN=0 builds without the pin.
-- firmware/src/panel.c (LIGHTS_NS): the dim lights' MID and HIGH 1300 and 2600 ns (were 1000, 2000), LIVEnPERF 2.7 (Port).
+- firmware/src/panel.c (LIGHTS_NS): the dim lights' MID and HIGH 1300 and 2600 ns (were 1000, 2000), LIVEnPERF 2.7 (Port); tests/ui_pages_test.c asks for these.
 - tests/target_budget.py, .txt: without CHIP's and TRIO's loops (no longer built), LIVEnPERF 2.7.
 - firmware/src/ui_draw.c (draw_foot): lnp_foot_groups, the footer's row of groups while editing, LIVEnPERF 2.7
 - seq.c midi_cc (marked): CC 1, the mod wheel, to lnp_modw; its two calls of events_block tell lnp_on_wheel first (a
