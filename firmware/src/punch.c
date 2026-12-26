@@ -256,6 +256,32 @@ static int32_t ring_raw_q16(uint32_t p)             /* ring_q16 without the x 8 
     return a + (((b - a) * (int32_t)((p >> 1) & 0x7FFFu)) >> 15);
 }
 
+/* LIVEnPERF 2.7 (CPU): the reverb's four lines and two diffusers are halved from where each is read next, FRZ_STEP of each
+ * a block, always before they are read (32 a block, 2 REV_MOD + 2 ahead at most) and once each, so the sound is the same:
+ * all at once they were the heaviest block there was, late with a full part (J-PRO SYNC BRASS, 8 notes, on the FM-1) */
+#ifndef FRZ_STEP
+#define FRZ_STEP 64u                                    /* (tests/lnp_freeze_test.c: all at once, the same sound) */
+#endif
+_Static_assert(FRZ_STEP >= CTL + 2u * REV_MOD + 2u, "halved before it is read");
+static uint16_t frz_at[6], frz_left[6];                 /* (of each line, then diffuser: the next to halve, how many left) */
+static uint32_t frz_len(uint32_t k) { return k > 3u ? REV_AP[k - 4u] : REV_LINE[k] + (k ? 0u : REV_MOD + 2u); }
+static void freeze_half(uint32_t step)
+{
+    int16_t *c = rev_line;
+    uint32_t i, k, m, at, len;
+    for (k = 0; k < 6u; k++, c += len) {
+        if (k == 4u)
+            c = rev_ap;
+        len = frz_len(k), at = frz_at[k], m = frz_left[k] < step ? frz_left[k] : step;
+        for (i = 0; i < m; i++) {
+            c[at] = (int16_t)HALF0(c[at]);
+            if (++at >= len)
+                at = 0;
+        }
+        frz_at[k] = (uint16_t)at, frz_left[k] = (uint16_t)(frz_left[k] - m);
+    }
+}
+
 /* FREEZE, before the buses (fx.c mix_block): while it plays the reverb holds (no loss); for its first
  * PX_FRZ_CAP samples the dry mix pours into it, then nothing does (the sends too: a held reverb fed
  * for ever would only get louder). rev: the reverb send; l, r: the dry mix */
@@ -266,15 +292,15 @@ static void punch_freeze_feed(int32_t *rev, const int32_t *l, const int32_t *r, 
     if (frz && !rev_frz) {                              /* (2.6) held from now on: the lines at half, their gain
                                                          * doubled (no step), so the loop's peaks have room (a big
                                                          * reverb held hard clipped on its int16 lines, losing level) */
-        for (i = 0; i < sizeof rev_line / sizeof rev_line[0]; i++)
-            rev_line[i] = (int16_t)HALF0(rev_line[i]);
+        freeze_half(~0u);                               /* (one still at it: let go and held again within 32 ms); the diffusers too (2.4) */
+        for (i = 0; i < 6u; i++)
+            frz_at[i] = i > 3u ? fx.ap_i[i - 4u] : fx.line_i[i], frz_left[i] = (uint16_t)frz_len(i);
         for (i = 0; i < 4u; i++)
             fx.line_lp[i] = HALF0(fx.line_lp[i]);
-        for (i = 0; i < sizeof rev_ap / sizeof rev_ap[0]; i++)
-            rev_ap[i] = (int16_t)HALF0(rev_ap[i]);      /* (LIVEnPERF 2.4: the diffusers too) */
         punch.fc = 32767, punch.fcs = 0;                /* (and the mix keeps their other half: punch_process) */
         punch.fg = 8192;                                /* x 8: the old x 4 on the full lines */
     }
+    freeze_half(FRZ_STEP);
     if (rev_frz && !frz)
         punch.fin = 512;
     rev_frz = (uint8_t)frz;

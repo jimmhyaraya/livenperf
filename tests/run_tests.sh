@@ -508,6 +508,11 @@ for k in 0 1; do $CC -O2 -w -Ibuild/gen -Ifirmware/src -DLNP_TEXTURE=1 -DLNP_SEQ
 "$OUT/lnp_fxlate0" "$OUT/fxlate0.bin" && "$OUT/lnp_fxlate1" "$OUT/fxlate1.bin" || fail=1
 run "LIVEnPERF 2.7: the buses on the second core: the same wet, one block late; FREEZE in and out with no step" "$OUT/lnp_fxlate1" CMP "$OUT/fxlate0.bin" "$OUT/fxlate1.bin"
 rm -f "$OUT/fxlate0.bin" "$OUT/fxlate1.bin"
+for b in 0 1; do
+    $CC -O2 -w $([ $b = 1 ] && echo -DBOARD_SMK37=1) -DFRZ_STEP=100000u -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_freeze0" tests/lnp_freeze_test.c -lm
+    $CC -O2 -w $([ $b = 1 ] && echo -DBOARD_SMK37=1) -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_freeze1" tests/lnp_freeze_test.c -lm
+    run "LIVEnPERF 2.7: FREEZE's reverb halved a piece a block: the same sound as at once (board $b)" "$OUT/lnp_freeze1" $("$OUT/lnp_freeze0")
+done
 run "the render split over the two cores: every mode of the second core's host double (tests/cpu1_modes.sh)" sh tests/cpu1_modes.sh
 
 run "installer CLI (fm1_install.py) against a simulated FM-1" python3 tests/install_test.py
