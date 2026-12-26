@@ -124,6 +124,9 @@ UI_SMALL static int lnp_on_ed_cmd(uint32_t cmd, const uint8_t *a, uint32_t na)  
         if (na >= 1u)                                    /* (STATS_CLR n: the USB audio's switches, cpu1.h; 0 as 2.6.2) */
             lnp_pf_sw = a[0] & 127u;
 #endif
+#if LNP_SWITCH
+        fx_here_n = 0;
+#endif
 #if LNP_HW
         lnp_er_max = 0;
 #endif
@@ -188,13 +191,16 @@ UI_SMALL static int lnp_on_ed_cmd(uint32_t cmd, const uint8_t *a, uint32_t na)  
             v[LNP_ST_VOICES] += trk[i].v[k].active != 0;
     }
     ed_b(LNP_STATS_VER);
-    ed_b(LNP_ST_N + (LNP_PROF ? 3u * PF_N + 1u : 0u));
+    ed_b(LNP_ST_N + (LNP_PROF ? 3u * PF_N + 1u : LNP_SWITCH ? 2u : 0u));
     for (i = 0; i < LNP_ST_N; i++)
         lnp_bk_u35(v[i]);
 #if LNP_PROF                                             /* (a measuring build: cpu1.h; sum, longest, count, in ticks) */
     for (i = 0; i < PF_N; i++)
         lnp_bk_u35(lnp_pf[i].sum), lnp_bk_u35(lnp_pf[i].max), lnp_bk_u35(lnp_pf[i].n);
     lnp_bk_u35(lnp_pf_sw);                               /* (the last value: the switches as they are) */
+#elif LNP_SWITCH                                         /* (the switches' build: fx_here_n, then the switches, the last value) */
+    lnp_bk_u35(fx_here_n);
+    lnp_bk_u35(lnp_pf_sw);
 #endif
     return 1;
 }
