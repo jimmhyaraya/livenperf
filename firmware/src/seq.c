@@ -2878,7 +2878,10 @@ static void seq_ratchets(track_t *t, uint32_t into, uint32_t slen)
         return;                                     /* (its condition failed: no hit at all) */
     if (is_drum(t)) {
         const dstep_t *s = &t->dstep[t->seq_idx % NSTEP];
-        uint32_t m = dstep_mask(s) & ~roll_lanes(t) & ~(uint32_t)drum_mute & lnp_dmask();
+        uint32_t m;
+        if (!(s->rat[0] | s->rat[1] | s->rat[2] | s->rat[3]) && !(lnp_pf_sw & LNP_PF_SW_EV))
+            return;                                 /* LIVEnPERF 2.7 (CPU): no ratchet in the step, nothing to time */
+        m = dstep_mask(s) & ~roll_lanes(t) & ~(uint32_t)drum_mute & lnp_dmask();
         for (i = 0; m; i++, m >>= 1) {
             uint32_t hits = 1u + dstep_rat(s, i), h, done;
             if (!(m & 1u) || hits == 1u)
