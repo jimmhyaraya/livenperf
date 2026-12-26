@@ -234,7 +234,17 @@ int main(void)
                     const param_desc_t *d;
                     const lnp_sw_t *w;
                     uint32_t num = LNP_PP_DEG(p);
-                    int16_t *v = lnp_psw_at(p, &d, &w), v0;
+                    const synsw_t *x;
+                    int16_t *v = lnp_psw_at(p, &d, &w, &x), v0;
+                    if (x) {                             /* (J-PRO's, over several values: tapped it turns, again it is back) */
+                        const char *old;
+                        int was = lnp_vp_v(x, -1, &old), mid;
+                        lnp_psw_tap(p), mid = lnp_vp_v(x, -1, &old), lnp_psw_tap(p);
+                        CHECK(c[num][0] != 0, "%s: its pad is lit", x->lab);
+                        CHECK(mid == !was && lnp_vp_v(x, -1, &old) == was, "%s: the pad's switch %s turns and comes back", ENGINES[e]->name, x->lab);
+                        lit++, sw++;
+                        continue;
+                    }
                     int on;
                     CHECK((c[num][0] != 0) == (v != 0), "%s page %u pad %u: light %u, switch %u", ENGINES[e]->name, pg, p + 1u, c[num][0], v != 0);
                     if (!v)
