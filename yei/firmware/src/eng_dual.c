@@ -62,8 +62,10 @@ static const param_desc_t *c8_desc(uint32_t id)        /* 0: the common one */
 
 /* the TONE SELECTOR: its 22 tones by the original's boards, a resistor R to each control: the share 10K / (10K + R) of it
  * (its loading not counted), a wire full, nothing 0; the times and the resonances the other way round (more voltage is
- * faster, and Q 0.5). By ear against recordings, not the boards (JJ): the soft breath of STRING 3 and 4 and of FLUTE (NOI),
- * FLUTE's attack, FUNKY 2's filter (open at once and shut sooner), FUNKY 4's low peak (RH) */
+ * faster, and Q 0.5). By ear against recordings, not the boards (JJ): the soft breath of STRING 3 and 4, BRASS 1 and 2
+ * and FLUTE (NOI), FLUTE's attack, FUNKY 2 (its filter open at once and shut sooner, a pulse and a noise with the saw: less
+ * hollow, dirtier), FUNKY 1 (more sine, its high-pass a little lower), FUNKY 4's low peak (RH), BASS's high-pass, ELECTRIC
+ * PIANO's level and sine (its low octave) */
 #define C8_NT 11u
 static const char *const C8_TN[2][C8_NT] = {{"STRING 1", "STRING 3", "BRASS 1", "FLUTE", "E.PIANO", "CLAVI 1", "HARPSI 1", "ORGAN 1", "GUITAR 1", "FUNKY 1", "FUNKY 3"},
                                           {"STRING 2", "STRING 4", "BRASS 2", "BRASS 3", "BASS", "CLAVI 2", "HARPSI 2", "ORGAN 2", "GUITAR 2", "FUNKY 2", "FUNKY 4"}};
@@ -71,26 +73,26 @@ static const uint8_t C8_TONE[2][C8_NT][22] = {
     {   /* PSPD PWM PW WAV NOI | HPF RH LPF RL | IL AL A D R | SIN | A D S R LEV | IB AB */
         {0, 0, 0, 5, 0, 76, 46, 115, 0, 49, 93, 95, 69, 14, 6, 109, 113, 113, 15, 127, 58, 0},             /* STRING 1 */
         {0, 0, 0, 5, 3, 0, 0, 127, 0, 0, 84, 112, 101, 67, 0, 119, 127, 73, 61, 127, 45, 0},                /* STRING 3 */
-        {0, 0, 0, 5, 0, 0, 0, 84, 51, 24, 55, 109, 106, 0, 6, 57, 101, 78, 0, 127, 45, 64},                /* BRASS 1 */
-        {0, 0, 0, 5, 1, 21, 76, 73, 95, 66, 9, 82, 106, 34, 0, 93, 127, 66, 36, 127, 18, 18},              /* FLUTE */
-        {0, 8, 42, 2, 0, 22, 41, 30, 69, 0, 70, 0, 82, 0, 64, 32, 99, 7, 46, 58, 51, 0},                   /* ELECTRIC PIANO */
+        {0, 0, 0, 5, 4, 0, 0, 84, 51, 24, 55, 109, 106, 0, 6, 57, 101, 78, 0, 127, 45, 64},                 /* BRASS 1 */
+        {0, 0, 0, 5, 1, 21, 76, 73, 95, 66, 9, 82, 106, 34, 0, 101, 127, 66, 36, 127, 18, 18},              /* FLUTE */
+        {0, 8, 42, 2, 0, 22, 41, 30, 69, 0, 70, 0, 82, 0, 127, 32, 99, 7, 46, 118, 51, 0},                  /* ELECTRIC PIANO */
         {0, 0, 89, 3, 0, 78, 49, 89, 63, 0, 64, 0, 97, 32, 0, 0, 85, 16, 0, 58, 14, 0},                    /* CLAVICHORD 1 */
         {0, 0, 73, 2, 0, 93, 0, 108, 17, 0, 0, 0, 0, 0, 0, 0, 99, 0, 34, 127, 0, 0},                       /* HARPSICHORD 1 */
         {0, 0, 0, 5, 0, 0, 0, 64, 127, 0, 0, 0, 0, 0, 0, 0, 127, 100, 0, 127, 0, 0},                       /* ORGAN 1 */
         {0, 0, 55, 6, 0, 60, 51, 89, 93, 6, 42, 0, 63, 0, 0, 32, 78, 21, 46, 58, 40, 0},                   /* GUITAR 1 */
-        {45, 11, 78, 7, 0, 70, 72, 32, 67, 127, 109, 6, 29, 72, 66, 0, 67, 64, 29, 127, 76, 122},          /* FUNKY 1 */
+        {45, 11, 78, 7, 0, 68, 72, 32, 67, 127, 109, 6, 29, 72, 120, 0, 67, 64, 29, 127, 76, 122},          /* FUNKY 1 */
         {73, 10, 70, 6, 0, 73, 127, 0, 127, 127, 127, 127, 127, 127, 93, 0, 127, 113, 41, 127, 127, 49},   /* FUNKY 3 */
     }, {
         {0, 0, 0, 5, 0, 78, 0, 118, 0, 0, 0, 0, 0, 0, 0, 23, 105, 113, 41, 127, 40, 0},                    /* STRING 2 */
         {0, 0, 0, 5, 3, 34, 0, 109, 0, 86, 32, 57, 112, 36, 0, 72, 0, 113, 27, 108, 40, 55},                /* STRING 4 */
-        {0, 0, 0, 5, 0, 0, 0, 89, 34, 66, 42, 117, 72, 0, 0, 61, 99, 113, 0, 127, 40, 64},                 /* BRASS 2 */
+        {0, 0, 0, 5, 4, 0, 0, 89, 34, 66, 42, 117, 72, 0, 0, 61, 99, 113, 0, 127, 40, 64},                  /* BRASS 2 */
         {0, 0, 0, 5, 0, 34, 82, 55, 76, 40, 109, 76, 69, 36, 0, 57, 72, 60, 43, 108, 40, 64},              /* BRASS 3 */
-        {0, 0, 73, 2, 0, 0, 0, 58, 127, 9, 95, 0, 57, 18, 0, 38, 97, 0, 0, 127, 40, 0},                    /* BASS */
+        {0, 0, 73, 2, 0, 34, 0, 58, 127, 9, 95, 0, 57, 18, 0, 38, 97, 0, 0, 127, 40, 0},                    /* BASS */
         {0, 11, 127, 3, 0, 0, 0, 0, 0, 0, 127, 0, 87, 0, 0, 0, 67, 24, 21, 58, 49, 0},                     /* CLAVICHORD 2 */
         {0, 0, 73, 2, 0, 100, 0, 108, 0, 0, 0, 0, 0, 0, 0, 0, 78, 0, 0, 127, 0, 0},                        /* HARPSICHORD 2 */
         {0, 0, 0, 6, 0, 0, 0, 78, 127, 0, 0, 0, 0, 0, 0, 0, 46, 26, 0, 127, 0, 0},                         /* ORGAN 2 */
         {0, 0, 0, 1, 0, 40, 127, 45, 127, 0, 102, 0, 99, 36, 76, 0, 113, 4, 27, 58, 40, 0},                /* GUITAR 2 */
-        {0, 0, 0, 5, 0, 73, 46, 89, 82, 91, 86, 0, 36, 0, 0, 34, 72, 30, 0, 86, 70, 0},                     /* FUNKY 2 */
+        {0, 0, 44, 7, 60, 73, 46, 89, 30, 91, 86, 0, 46, 0, 0, 34, 72, 30, 0, 86, 70, 0},                   /* FUNKY 2 */
         {0, 0, 0, 5, 0, 76, 20, 78, 106, 0, 127, 67, 76, 0, 127, 0, 67, 58, 0, 127, 58, 81},                /* FUNKY 4 */
     }};
 /* .. value i of channel k's tone n: every one has VCF LEVEL and INITIAL LEVEL full, AFTER LEVEL full or none (WAV's 4) */
@@ -175,30 +177,30 @@ static const c8_y_t C8_Y[NELEM(DUAL_PRESETS)] = {
 };
 #define DUAL_LV(trim) (104 + (trim))
 static const uint8_t DUAL_LVL[NELEM(DUAL_PRESETS)] = {   /* (tools/yei_levels.py) */
-    DUAL_LV(-33),   /* Brass 16+8 */
-    DUAL_LV(-31),   /* Night Brass */
-    DUAL_LV(-29),   /* Night String */
-    DUAL_LV(-15),   /* Soft Guitar */
-    DUAL_LV(-24),   /* Guitar Bass */
-    DUAL_LV(-16),   /* Two Guitars */
-    DUAL_LV(-30),   /* Air Flute */
-    DUAL_LV(-28),   /* Strings 1+2 */
-    DUAL_LV(-6),   /* E.Piano */
+    DUAL_LV(-35),   /* Brass 16+8 */
+    DUAL_LV(-33),   /* Night Brass */
+    DUAL_LV(-31),   /* Night String */
+    DUAL_LV(-17),   /* Soft Guitar */
+    DUAL_LV(-25),   /* Guitar Bass */
+    DUAL_LV(-18),   /* Two Guitars */
+    DUAL_LV(-32),   /* Air Flute */
+    DUAL_LV(-30),   /* Strings 1+2 */
+    DUAL_LV(-24),   /* E.Piano */
     DUAL_LV(-17),   /* Clavi 1+2 */
     DUAL_LV(-10),   /* Harpsi 1+2 */
-    DUAL_LV(-33),   /* Organ 1+2 */
-    DUAL_LV(-30),   /* Funky 1+2 */
+    DUAL_LV(-35),   /* Organ 1+2 */
+    DUAL_LV(-35),   /* Funky 1+2 */
     DUAL_LV(-35),   /* Funky 3+4 */
-    DUAL_LV(-31),   /* Brass 1+3 */
-    DUAL_LV(-28),   /* Brass+String */
-    DUAL_LV(-36),   /* Flute+String */
-    DUAL_LV(-15),   /* Bass */
-    DUAL_LV(-23),   /* Sine Lead */
-    DUAL_LV(-29),   /* Flute+Guitar */
-    DUAL_LV(-9),   /* Ring Bells */
-    DUAL_LV(-14),   /* Trem. Piano */
-    DUAL_LV(-28),   /* Slow Dawn */
-    DUAL_LV(-25),   /* Init */
+    DUAL_LV(-33),   /* Brass 1+3 */
+    DUAL_LV(-30),   /* Brass+String */
+    DUAL_LV(-38),   /* Flute+String */
+    DUAL_LV(-17),   /* Bass */
+    DUAL_LV(-25),   /* Sine Lead */
+    DUAL_LV(-31),   /* Flute+Guitar */
+    DUAL_LV(-19),   /* Ring Bells */
+    DUAL_LV(-24),   /* Trem. Piano */
+    DUAL_LV(-30),   /* Slow Dawn */
+    DUAL_LV(-27),   /* Init */
 };
 /* the player's levers of 0.9.8 where they do nothing; the touch to the VCO as it has always been here, a quarter tone */
 static void c8_new(int16_t *p)

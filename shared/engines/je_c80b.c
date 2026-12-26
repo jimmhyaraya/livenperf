@@ -87,7 +87,7 @@ static int32_t c8_apart = 1;           /* (0: all in tune, for a test) */
 #define c8_apart 1
 #endif
 #define C8_KV 84
-#define C8_KICK 50
+#define C8_KICK 25
 #define C8_KT 11
 #define C8_Q 1205                                       /* .. and what its resonance starts from (E) */
 /* a time's value to the tables': ATTACK 1 ms .. 1 s, DECAY and RELEASE 10 ms .. 10 s */
@@ -462,9 +462,9 @@ static void c8_ens(track_t *t, const int32_t *b, int32_t *l, int32_t *r, uint32_
         if (!k)
             ps->eph[0] += inc * n, ps->eph[1] += (inc * n >> 1) * 9u;
     }
-    for (k = 0; k < 2; k++) {                          /* 5 ms and up to 1.9 either way, Q12 samples */
+    for (k = 0; k < 2; k++) {                          /* 3.9 ms (the comb: a breath sings at 256 Hz, JJ and measured) and up to 1.9 either way, Q12 samples */
         int32_t e0 = (k ? -a[0] : a[0]) * dp >> 5, e1 = (k ? -a[1] : a[1]) * dp >> 5;    /* (Q12: in whole Q8 steps */
-        d0[k] = (56448 << 4) + e0 * 165 / 64, dd[k] = (e1 - e0) * 165 / 64 >> CTL_LOG2;         /* a pure tone hissed, JJ) */
+        d0[k] = (43968 << 4) + e0 * 165 / 64, dd[k] = (e1 - e0) * 165 / 64 >> CTL_LOG2;         /* a pure tone hissed, JJ) */
     }
     m0 = mulq15(a[0], dp * 160), m1 = (mulq15(a[1], dp * 160) - m0) >> CTL_LOG2;
     for (i = 0; i < n; i++, w++) {
