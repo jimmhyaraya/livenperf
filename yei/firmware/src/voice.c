@@ -1566,7 +1566,13 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 #endif
     vint_clk[ti % NTRK]++;
     esync_coef(t);                                      /* this block's envelope steps for env_tick (ENV SYNC) */
+#if YEI
+    for (i = 0; i < NVOICE && !t->v[i].active; i++)
+        ;                                               /* (a pair's LOWER that has left, muted and silent: nothing to do) */
+    if (e->block && (ti == 0u || !p[P_MUTE] || i < NVOICE))
+#else
     if (e->block)                                       /* the engine's per-part work (WHEEL: bars, rotor) */
+#endif
         e->block(t);
 #if YEI
     if (t->engine == ENGI_FM6 && fm6_alg_new[ti % NTRK]) {   /* (J-DX7, ALGORITHM turned: other operators sound) */

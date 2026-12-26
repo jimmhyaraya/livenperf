@@ -232,8 +232,14 @@ static void pair_poll(int spl)                          /* spl: pad Spl is down 
             ui.force = 1;
         }
     pair.arp = (uint8_t)on;
-    if (!pair.mode)
+    if (!pair.mode) {                                   /* LOWER, once its last note has died away: no sends (they kept the */
+        track_t *t = &trk[1];                           /* echo and the reverb at work under a sound that has none) */
+        for (c = 0; c < NVOICE && !t->v[c].active; c++)
+            ;
+        if (c == NVOICE && !ju8_pair_rq && !ju8_pair)
+            t->p[P_REV] = t->p[P_DLY] = 0;
         return;
+    }
     pair_same(song.sel & 1u);
     c = jr_cur(&trk[1]);                                /* LOWER changed (a load, WRITE to another place): UPPER's pair says so */
     if (c != YEI_NONE && c + 1u != pair.low) {

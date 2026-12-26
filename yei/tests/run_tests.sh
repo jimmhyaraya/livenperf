@@ -596,6 +596,8 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "Yei Edition: sounds saved before J-B3 and J-MINI had one engine each: loaded whole, their controls where they were" "$OUT/yei_today_test"
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_name_test" tests/yei_name_test.c -lm
     run "Yei Edition: the synth's name never leaves the status bar; every notice whole beside it" "$OUT/yei_name_test"
+    $CC -O1 -w -pthread -DFELUCCA_JUNO=1 -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_stuck_test" tests/yei_stuck_test.c -lm
+    run "Yei Edition: nothing a control did stays on the next sound; the mod wheel's rest" "$OUT/yei_stuck_test"
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_padlabel_test" tests/yei_padlabel_test.c -lm
     run "Yei Edition: the labels inside the PADS page's pads: whole, one size, legible, every option of every synth" "$OUT/yei_padlabel_test"
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_czbook_test" tests/yei_czbook_test.c -lm

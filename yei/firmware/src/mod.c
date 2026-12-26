@@ -344,15 +344,21 @@ static __attribute__((noinline)) uint32_t mod_time(track_t *t, uint32_t note, ui
     return d < mx ? d : mx;
 }
 
+#if YEI && (BOARD_SMK37 || defined(YEI_WHEELS))
+static uint32_t mod_ext_ms;                             /* when one last moved MODW (seq.c smk_wheels_block) */
+#endif
 /* a MIDI controller for track t (seq.c events_block): CC1 / CC11 / channel aftertouch; CC121 resets them */
 static __attribute__((noinline)) void mod_midi(track_t *t, uint32_t st, uint32_t d1, uint32_t d2)
 {
     if (st == 0xD0u) {
         t->at = (uint8_t)d1;
     } else if (st == 0xB0u) {
-        if (d1 == 1u)
+        if (d1 == 1u) {
             t->mw = (uint8_t)d2;
-        else if (d1 == 11u)
+#if YEI && (BOARD_SMK37 || defined(YEI_WHEELS))
+            mod_ext_ms = fm1_ms;
+#endif
+        } else if (d1 == 11u)
             t->ex_off = (uint8_t)(127u - d2);
         else if (d1 == 121u)
             t->mw = t->at = t->ex_off = 0;

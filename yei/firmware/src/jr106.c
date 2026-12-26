@@ -1038,6 +1038,9 @@ static int jr_load_q(uint32_t idx, int quiet)
         trk[(jr_seq_mw - 1u) % NTRK].mw = 0;
         jr_seq_mw = 0;
     }
+#if BOARD_SMK37 || defined(YEI_WHEELS)
+    smk_mod_at = 1;                                     /* (and MODW where the wheel stands) */
+#endif
     jr_load_gen++;                                      /* (the faders pick the values up again, also from the same */
     if (idx / YEI_GSIZE != YEI_GU)                      /* number: BACK TO FACTORY, PATCH, RESTORE ALL) */
         jr_apply(idx);
@@ -3086,7 +3089,7 @@ static void jr_pad_text(int32_t x, int32_t y, const char *s, uint16_t fg, uint16
         d[0] = s[2], y += 30 - (int32_t)AF_Y_CAP_Y;
         cv_text_in(x, y, JR_PAD_W, &AF_Y, d, fg, bg);
         if (s[3])                                       /* (the ' beside it: the numbers stay in line) */
-            cv_text_in(x + 4, y, JR_PAD_W, &AF_Y, s + 3, fg, bg);
+            cv_rect(x + 20, y + (int32_t)AF_Y_CAP_Y, 2, 5, fg);
         return;
     }
     for (i = 0; s[i] && n < 2u; i++) {

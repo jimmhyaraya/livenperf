@@ -929,14 +929,17 @@ static __attribute__((noinline)) void kb_lat(uint32_t k)
 }
 #endif
 
+#if BOARD_SMK37 || defined(YEI_WHEELS)
+static volatile int16_t smk_bend14;             /* the pitch wheel, -8192..8191 (main.c smk_wheels) */
+static volatile uint8_t smk_modw;               /* the mod wheel, 0..127 */
+static volatile uint8_t smk_mod_at;             /* a sound was loaded: MODW is where the wheel stands (jr106.c jr_load_q) */
+#endif
 #if BOARD_SMK37
 /* SMK-37 Pro: the keybed's 10 keys beyond the FM-1's 27 (C3..E3 below F3, G#5..C6 above G5) continue the keys: the
  * selected track's key map (kb_map: QNT, ROOT, SCALE, TRN, the octave; DRUM's GM drum map, SLICE's slices) past
  * either end, one note each at the key's velocity (no chord). They play only while the keys play: no layer held or
  * locked, no DRUM grid, NAME or SONG keys, not under the splash or waking the screen */
 static uint8_t ext_note[FM1_NKEY], ext_trk[FM1_NKEY];   /* note + 1 sounding, 0 = none */
-static volatile int16_t smk_bend14;             /* the pitch wheel, -8192..8191 (main.c smk_wheels) */
-static volatile uint8_t smk_modw;               /* the mod wheel, 0..127 */
 static void ext_keys_block(void)
 {
     int32_t e;
@@ -1539,7 +1542,7 @@ static void b3_pedal(void)
     }
 }
 #endif
-#if BOARD_SMK37
+#if BOARD_SMK37 || defined(YEI_WHEELS)
 /* SMK-37 Pro: the wheels (main.c smk_wheels) as the selected track's own MIDI controllers, as if played on its
  * channel: the pitch wheel its pitch bend (the channel's bend range, RPN 0: 2 semitones unless set; a DRUM track
  * ignores it, as it ignores MIDI bend), the mod wheel its CC1, the mod matrix's MODW source (mod.c). Both go to MIDI
@@ -1578,6 +1581,11 @@ static void smk_wheels_block(void)
         lm = (uint8_t)m;
         trk[sel].mw = (uint8_t)m;
         midi_out_event(0x0Bu | (0xB0u | mc) << 8 | 1u << 16 | m << 24);
+    }
+    if (smk_mod_at) {                                   /* (0.9.9.4) a CC 1 of before, whose sender is gone, does not stay on */
+        smk_mod_at = 0;                                 /* the sounds after it (one just sent with a Program Change does) */
+        if (fm1_ms - mod_ext_ms > 500u)
+            trk[sel].mw = (uint8_t)m;
     }
 }
 #endif
@@ -1884,7 +1892,7 @@ static void events_block(uint32_t n)
         t->armp = t->p[P_AMODE];
         t->aholdp = t->p[P_AHOLD];
     }
-#if BOARD_SMK37
+#if BOARD_SMK37 || defined(YEI_WHEELS)
     smk_wheels_block();
 #endif
 #if YEI && BOARD_SMK37
