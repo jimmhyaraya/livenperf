@@ -38,7 +38,7 @@ static void label(const char *who, const char *s)
     for (i = 0, w = b; ; i++) {                          /* (a line to each |, three at the most, and 1+2 one over the other) */
         if (s[i] == '|' || !s[i]) {
             *w = 0;
-            text_ink(&AF_N, b, k);
+            text_ink(&AF_Y, b, k);
             if (k[2] - k[0] > 28 && !strchr(s, '+'))
                 wide++, printf("  %s \"%s\": %d px\n", who, s, (int)(k[2] - k[0]));
             if (++n > 3u)
@@ -47,7 +47,7 @@ static void label(const char *who, const char *s)
             if (!s[i])
                 break;
         } else {
-            if (glyph_at(&AF_N, (uint8_t)s[i]) < 0)
+            if (glyph_at(&AF_Y, (uint8_t)s[i]) < 0)
                 missing++, printf("  %s \"%s\": no '%c'\n", who, s, s[i]);
             *w++ = s[i];
         }

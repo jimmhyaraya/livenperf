@@ -506,8 +506,8 @@ static int32_t glyph_at(const aafont_t *f, uint32_t ch)
 static uint32_t glyph(const aafont_t *f, uint32_t ch)
 {
     int32_t k;
-    if (ch >= 'a' && ch <= 'z' && f->last < 'a')
-        ch -= 32u;                                   /* L has capitals only */
+    if (ch >= 'a' && ch <= 'z' && f->last < 'a' && glyph_at(f, ch) < 0)
+        ch -= 32u;                                   /* L has capitals only (Y: and the d of dB) */
     if ((k = glyph_at(f, ch)) < 0 && (ch != (uint8_t)ELLIPSIS || (k = glyph_at(f, '.')) < 0) &&
         (k = glyph_at(f, '?')) < 0)
         k = 0;

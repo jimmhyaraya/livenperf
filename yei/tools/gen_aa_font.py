@@ -42,7 +42,7 @@ CODE = {0x2026: 0x85}                  # characters outside Latin-1 -> their one
 PHASES, PHASES_L = 4, 2                # horizontal phases per glyph (aa_raster.raster_font): S M, L
 # faces stored Huffman-coded (--huff): M and L. S, the most drawn and the least compressible (-15 %), stays
 # 2 px per byte, so the labels draw at full speed
-HUFF = [("M", "L", "J", "K", "P", "Q", "R", "S", "N", "X", "T")]   # (J K P Q R: Jr-106 only, FELUCCA_JUNO=1: the patch name and the bank)
+HUFF = [("M", "L", "J", "K", "P", "Q", "R", "S", "N", "X", "T", "Y")]   # (J K P Q R: Jr-106 only, FELUCCA_JUNO=1: the patch name and the bank)
 # L draws only "FELUCCA", the UPDATE MODE countdown digit, the calibration's control names (panel.c
 # B_NAME / E_NAME) and MENU > LARGE's card values and page titles (ui_draw.c draw_column_tall, ui_graph.c
 # graph_title: # . / J W too; a value with another character is set in M): a sparse face of those glyphs, the
@@ -52,20 +52,23 @@ L_CHARS = " #+-./0123456789ABCDEFGHIJKLMNOPQRSTUVWXY"
 
 
 # S M N X (JJ, 26-Dec: the originals' whole names, OSC 2 DETUNE, PORTAMENTO), Yei's small letters everywhere, in place of Inter
-# Tight's: Saira Extra Condensed (SIL OFL 1.1), S the sections' titles and the lists, M the names under the knobs, N the pads',
-# all three drawn taller than the font has them (UX: the same width, more to read); X the figures inside the knobs, as it is
-TALL = {"S": ("Medium", 1.2, 0.95, 2, 19), "M": ("Medium", 1.29, 0.95, 1, 22), "N": ("SemiBold", 1.24, 0.88, 0, 18)}
+# Tight's: Saira Extra Condensed (SIL OFL 1.1), S the sections' titles and the lists, M the names under the knobs, N the pads' sections',
+# Y (JJ, 26-Dec) what is inside the pads, as wide as N, capitals of 12 px (N's 10), only Y_CHARS (yei_padlabel_test.c);
+# all of them drawn taller than the font has them (UX: the same width, more to read); X the figures inside the knobs, as it is
+TALL = {"S": ("Medium", 1.2, 0.95, 2, 19), "M": ("Medium", 1.29, 0.95, 1, 22), "N": ("SemiBold", 1.24, 0.88, 0, 18),
+        "Y": ("SemiBold", 0, 0.86, 0, 18)}
 SHIFT = {k: v[3:] for k, v in TALL.items()}   # rows less over the capitals, the line's height
 
 
 # T (JJ, 26-Dec, UX): the synth's name in the status bar alone, J at the height of the square beside it (capitals 17): only the
 # glyphs of the names (yei_panel_t.model; yei_name_test.c checks them)
 T_CHARS = "013678ABCDFIMNOPRSVXZ"
+Y_CHARS = "'+-./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZd"
 
 
 def tall(name, src=None, sy=None):
     """TALL's face (or the font src): its outlines sy times as high and sx as wide, unhinted, in a file of its own; sy 0: capitals
-    of 17 px at 24"""
+    of 17 px at 24 (Y: a hair under 12 at 11)"""
     from fontTools.pens.recordingPen import DecomposingRecordingPen
     from fontTools.pens.transformPen import TransformPen
     from fontTools.pens.ttGlyphPen import TTGlyphPen
@@ -76,7 +79,7 @@ def tall(name, src=None, sy=None):
     else:
         sx = 1
     f = TTFont(src)
-    sy = sy or 17 * f["head"].unitsPerEm / (24 * f["OS/2"].sCapHeight)
+    sy = sy or (17 / 24 if name == "T" else 11.95 / 11) * f["head"].unitsPerEm / f["OS/2"].sCapHeight
     gs, g = f.getGlyphSet(), {}
     for n in f.getGlyphOrder():
         rec, pen = DecomposingRecordingPen(gs), TTGlyphPen(None)
@@ -111,6 +114,7 @@ def jr106_faces(fallback):
     return [("S", tall("S"), 13, (32, 126), EXTRAS, 0.0, PHASES),
             ("M", tall("M"), 14, (32, 126), EXTRAS, 0.0, PHASES),
             ("N", tall("N"), 11, (32, 126), [], 0.0, PHASES_L),
+            ("Y", tall("Y"), 11, (32, 32), [ord(c) for c in Y_CHARS], 0.0, PHASES),
             ("X", str(sa / "SairaExtraCondensed-SemiBold.ttf"), 18, (32, 122), [], 0.0, PHASES_L),
             ("J", f, 24, (32, 126), [], 0.0, PHASES_L),
             ("T", tall("T", f, 0) if r.exists() else f, 24, (32, 32), [ord(c) for c in T_CHARS], 0.0, 1),

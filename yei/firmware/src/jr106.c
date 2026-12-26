@@ -3037,44 +3037,41 @@ static const char *jr_pad_opt(const yei_panel_t *pn, const yei_pad_t *pd, uint32
             return o->o[yei_step_k];
     return 0;
 }
-/* (0.7, UX) a wave's label as the panel draws it, 19 x 11, 2 px thick, in colour c: 1 if s names one, a ~ before it (y -99: only asked) */
+/* (0.7, UX) a wave's label as the panel draws it, 19 x JR_WAVE_H, 2 px thick, in colour c: 1 if s names one, a ~ before it
+ * (y -99: only asked); each column joined to the one before it, no gap on a steep slope */
+#define JR_WAVE_H 15
 static int jr_wave(int32_t x, int32_t y, const char *s, uint16_t c)
 {
-    int32_t i, k = str_eq(s, "~SAW") ? 1 : str_eq(s, "~TRI") ? 2 : str_eq(s, "~PLS") || str_eq(s, "~SQR") ? 3 : str_eq(s, "~SINE") ? 4 : str_eq(s, "~INV") ? 5 : 0;
+    const int32_t m = JR_WAVE_H - 2;
+    int32_t i, a, b = 0, k = str_eq(s, "~SAW") ? 1 : str_eq(s, "~TRI") ? 2 : str_eq(s, "~PLS") || str_eq(s, "~SQR") ? 3 : str_eq(s, "~SINE") ? 4 : str_eq(s, "~INV") ? 5 : 0;
     if (!k || y == -99)
         return k != 0;
     if (k == 3) {
-        cv_rect(x + 1, y + 9, 5, 2, c), cv_rect(x + 5, y, 2, 11, c), cv_rect(x + 5, y, 8, 2, c);
-        cv_rect(x + 12, y, 2, 11, c), cv_rect(x + 12, y + 9, 6, 2, c);
+        cv_rect(x + 1, y + m, 5, 2, c), cv_rect(x + 5, y, 2, JR_WAVE_H, c), cv_rect(x + 5, y, 8, 2, c);
+        cv_rect(x + 12, y, 2, JR_WAVE_H, c), cv_rect(x + 12, y + m, 6, 2, c);
         return 1;
     }
-    if (k == 4) {
-        for (i = 0; i < 19; i++)
-            cv_rect(x + i, y + 5 - ((osc_sine((uint32_t)i * 238609294u) * 5) >> 15), 2, 2, c);
-        return 1;
+    if (k == 1 || k == 5)                               /* (the saw's upright: after it, before it) */
+        cv_rect(k == 1 ? x + 19 : x, y, 2, JR_WAVE_H, c);
+    for (i = 0; i < 19; i++, b = a) {
+        a = k == 4 ? m / 2 - ((osc_sine((uint32_t)i * 238609294u) * (m / 2)) >> 15) : k == 5 ? i * m / 18 :
+            k == 1 ? m - i * m / 18 : m - (i < 10 ? i : 18 - i) * m / 9;
+        b = i ? b : a;
+        cv_rect(x + i + (k == 5), y + (a < b ? a : b), 2, (a < b ? b - a : a - b) + 2, c);
     }
-    if (k == 5) {
-        for (cv_rect(x, y, 2, 11, c), i = 0; i < 19; i++)
-            cv_rect(x + 1 + i, y + i / 2, 2, 2, c);
-        return 1;
-    }
-    for (i = 0; i < 19; i++)
-        cv_rect(x + i, y + 9 - (k == 1 ? i / 2 : i < 10 ? i : 18 - i), 2, 2, c);
-    if (k == 1)
-        cv_rect(x + 19, y, 2, 11, c);
     return 1;
 }
 /* (0.9.4, UX, approved by JJ on 25-Dec) the PADS page: each pad as large as its place, 28 x 48, its label inside it, one
- * size on every synth (AF_N), the original's word whole, in up to three lines (yei_pad_t.lab). (JJ, 26-Dec) in its section's colour:
+ * size on every synth (AF_Y, 12 px: JJ, 26-Dec), the original's word whole, in up to three lines (yei_pad_t.lab). (JJ, 26-Dec) in its section's colour:
  * lit, all of it, the label black; off, a fifth of it, the label in the colour. A free pad its outline alone */
 #define JR_PAD_W 28
 #define JR_PAD_H 48
-#define JR_PAD_LH 14                                    /* the pitch of its lines */
+#define JR_PAD_LH(n) ((n) > 2u ? 15 : 16)               /* the pitch of its n lines */
 static void jr_pad_text(int32_t x, int32_t y, const char *s, uint16_t fg, uint16_t bg)
 {
     char b[4][12];
     uint32_t i, n = 0, c = 0;
-    if (jr_wave(x + 4, y + JR_PAD_H / 2 - 5, s, fg))
+    if (jr_wave(x + 4, y + (JR_PAD_H - JR_WAVE_H) / 2, s, fg))
         return;
     for (i = 0; s[i] && n < 3u; i++) {
         int sum = s[i] == '+' && !n && i;               /* (1+2: the sum, one over the other) */
@@ -3087,9 +3084,9 @@ static void jr_pad_text(int32_t x, int32_t y, const char *s, uint16_t fg, uint16
     }
     if (n < 3u)
         b[n++][c] = 0;
-    y += (JR_PAD_H - 10 - (int32_t)(n - 1u) * JR_PAD_LH) / 2 - (int32_t)AF_N_CAP_Y;
+    y += (JR_PAD_H - AF_Y_CAP_H - (int32_t)(n - 1u) * JR_PAD_LH(n)) / 2 - (int32_t)AF_Y_CAP_Y;
     for (i = 0; i < n; i++)
-        cv_text_in(x, y + (int32_t)i * JR_PAD_LH, JR_PAD_W, &AF_N, b[i], fg, bg);
+        cv_text_in(x, y + (int32_t)i * JR_PAD_LH(n), JR_PAD_W, &AF_Y, b[i], fg, bg);
 }
 static void jr_center_pads(const yei_panel_t *pn)
 {
