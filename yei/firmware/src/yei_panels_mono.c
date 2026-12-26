@@ -36,15 +36,16 @@
 #define YM_KMIX (YEI_K_OWN + 10u)  /* MODULATION MIX */
 #define YM_KTUN (YEI_K_OWN + 11u)  /* TUNE */
 #define YM_KLW (YEI_K_OWN + 12u)   /* the LFO's wave */
+#define YM_KAMT (YEI_K_OWN + 13u)  /* AMOUNT OF CONTOUR */
 static const char *const YM_RN[6] = {"LO", "32'", "16'", "8'", "4'", "2'"};
 static const char *const YM_WN[7] = {"TRI", "SHARK", "SAW", "SQR", "WIDE", "NARR", "PULSE"};
 static const char *const YM_W3N[7] = {"TRI", "R.SAW", "SAW", "SQR", "WIDE", "NARR", "PULSE"};
 
 static uint32_t ym_place(uint32_t id)
 {
-    static const uint8_t PL[13] = {MINI_S1, MINI_S1, MINI_S2, MINI_F2, MINI_S2, MINI_S3, MINI_F3, MINI_S3,
-                                   MINI_L1, MINI_NL, MINI_MMIX, MINI_TUNE, P_LWAVE};
-    return id >= YM_KR1 && id <= YM_KLW ? PL[id - YM_KR1] : P_COUNT;
+    static const uint8_t PL[14] = {MINI_S1, MINI_S1, MINI_S2, MINI_F2, MINI_S2, MINI_S3, MINI_F3, MINI_S3,
+                                   MINI_L1, MINI_NL, MINI_MMIX, MINI_TUNE, P_LWAVE, P_ED_FLT};
+    return id >= YM_KR1 && id <= YM_KAMT ? PL[id - YM_KR1] : P_COUNT;
 }
 static int ym_tenths(char *v, int32_t x)
 {
@@ -54,10 +55,40 @@ static int ym_tenths(char *v, int32_t x)
     *v++ = '.', *v++ = (char)('0' + x % 10), *v = 0;
     return (int)x;
 }
+/* a contour's time as the original's panel prints it: milliseconds, from a second on seconds */
+static int ym_time(char *v, int32_t x)
+{
+    uint32_t ms = (uint32_t)((((uint64_t)(1u << 24) * CTL * 1000u) / FS) / ENV_LIN[x & 127]);
+    if (ms < 995u) {
+        ms = ms < 100u ? ms : (ms + 5u) / 10u * 10u;
+        fmt_int(v, (int32_t)ms), str_cpy(v + str_len(v), "ms", 8);
+    } else {
+        ms = (ms + 50u) / 100u;
+        fmt_int(v, (int32_t)(ms / 10u)), v += str_len(v);
+        if (ms < 100u)
+            *v++ = '.', *v++ = (char)('0' + ms % 10u);
+        str_cpy(v, "s", 8);
+    }
+    return (int)(x * 100 / 127);
+}
 static int ymono_kshow(const track_t *t, uint32_t id, char *v)
 {
-    int32_t x = id >= YM_KR1 && id <= YM_KLW ? t->p[ym_place(id)] : 0;
+    int32_t x = id >= YM_KR1 && id <= YM_KAMT ? t->p[ym_place(id)] : 0;
     switch (id) {
+    case P_E5:                                          /* CUTOFF: -5 .. +5, 0 in the middle, as printed there */
+        x = jr_target(t, P_E5) * 100 / 127 - 50;
+        str_cpy(v, !x ? "" : x < 0 ? "-" : "+", 24);
+        ym_tenths(v + str_len(v), x < 0 ? -x : x);
+        return x + 50;
+    case YM_KAMT:                                       /* 0 .. 10; a sound saved with it upside down says so until it is turned */
+        str_cpy(v, x < 0 ? "-" : "", 24);
+        x = x < 0 ? -x : x;
+        ym_tenths(v + str_len(v), (x > 63 ? 63 : x) * 100 / 63);
+        return (x > 63 ? 63 : x) * 100 / 63;
+    case MINI_FATK: case MINI_FDEC:
+        return ym_time(v, jr_target(t, id));
+    case P_ATK: case P_DEC:
+        return ym_time(v, t->p[id]);
     case P_REL:                                         /* (the fourth fader) */
         str_cpy(v, MINI_DECAY(t->p) ? "DECAY" : "CUT", 24);
         return 0;
@@ -111,6 +142,9 @@ static void ymono_kturn(track_t *t, uint32_t id, int32_t s)
         break;
     case YM_KTUN:
         yei_put(t, pl, clamp(x + s, 2, 126));
+        break;
+    case YM_KAMT:
+        yei_put(t, pl, clamp(x + s, 0, 63));
         break;
     case YM_KLW:
         yei_put(t, pl, s > 0 ? 3 : 1);
@@ -228,7 +262,7 @@ const yei_panel_t YEI_PMONO = {
             {"O3", "OSC 3 VOLUME", P_E4, 0, 0}, {"NOI", "NOISE VOLUME", YM_KNL, 0, 0},
             YM_NO, YM_NO, YM_NO, YM_NO}},   /* (0.9.1, JJ: the original's only; DRIVE and PULSE WIDTH stay in the sounds) */
         {"FILTER", YM_COL1, {{"CUT", "CUTOFF", P_E5, 0, 0}, {"EMP", "EMPHASIS", P_E6, 0, 0},
-            {"ENV", "CONTOUR", P_ED_FLT, 2, 0}, {"F-A", "F-ATTACK", MINI_FATK, 0, 0},
+            {"AMT", "AMOUNT", YM_KAMT, 0, 0}, {"F-A", "F-ATTACK", MINI_FATK, 0, 0},
             {"F-D", "F-DECAY", MINI_FDEC, 0, 0}, {"F-S", "F-SUSTAIN", MINI_FSUS, 0, 0}, YM_NO, YM_NO}},
         YEI_FX_PAGE_INS(YM_COLFX),
     },

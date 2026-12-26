@@ -2745,7 +2745,7 @@ static void jr_nounit(uint32_t par, char *v)
     uint32_t e = str_len(v);
     if (e < 2u || !((v[0] >= '0' && v[0] <= '9') || v[0] == '-' || v[0] == '+'))
         return;
-    if (par == P_APROB || (v[e - 2u] == 's' && v[e - 1u] == 't') || (v[e - 2u] == ' ' && v[e - 1u] == '%'))
+    if (par == P_APROB || (v[e - 2u] == 's' && v[e - 1u] == 't') || (v[e - 2u] == ' ' && v[e - 1u] == '%') || (v[e - 2u] == 'm' && v[e - 1u] == 's' && jr_pn() == &YEI_PMONO))   /* (J-MINI's times, as its panel: 600, then 1s) */
         while (e > 1u && !(v[e - 1u] >= '0' && v[e - 1u] <= '9'))
             v[--e] = 0;
 }
