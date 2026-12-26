@@ -423,5 +423,5 @@ sends/TINE/all 81760bc98fa0ea6f
 sends/TINE/dist 46fde45daf4a1e68
 slicer/gate/ANALOG_DARK_STR 081215815c0e4187
 slicer/stut/TINE_STAGE_EP 93dd899c3f2528d5
-song/4track_mix 9974af77e1966e6d
-slicer/song_gate_stut 593549754bf27473
+song/4track_mix ec052aefb6ea409d
+slicer/song_gate_stut 0376ac10e2c33eb7

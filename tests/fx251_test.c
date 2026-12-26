@@ -104,6 +104,7 @@ static void setup(void)
     texture_reset(0);                                   /* (GLO > TEXTURE off, at rest) */
     memset(&lim_dac, 0, sizeof lim_dac);                /* (the master's one-block delay: nothing of the last render) */
     lim_dac.env = LIM_T, lim_dac.g = 32768, lim_dac.hold = 0;
+    fxq.n = 0, pst.n = 0;                               /* (nor the block that waits for the buses and the master: LNP_FXLATE) */
     tx.g = 0;
     song.g[G_TXSRC] = 0;
 }
@@ -616,24 +617,25 @@ static void t_clicks(void)
 /* (2.7) LEVEL and PAN glide (drums.c mix_glide, after JIANT FM 0.6.8): a knob's jump is spread over ~3 ms, no step */
 static void t_glide(void)
 {
-    static int32_t dry[64u * CTL];
+    static int32_t dry[65u * CTL];
     int32_t ml[CTL], mr[CTL], rv[CTL], dl[CTL], g0, g1;
     double rt, r[64];
     uint32_t b, i;
-    /* the gain a block applies, against the same render without the change (fork_dry: the state copied) */
+    /* (LNP_FXLATE, fx.c: a block is heard one block later: r[b] is the change's own block b)
+     * the gain a block applies, against the same render without the change (fork_dry: the state copied) */
 #define GAIN_OF(blk) ({ double xy_ = 0, xx_ = 0; for (i = (blk) * CTL; i < ((blk) + 1u) * CTL; i++) \
                         xy_ += (double)out_l[i] * dry[i], xx_ += (double)dry[i] * dry[i]; xx_ > 0 ? xy_ / xx_ : 1.0; })
     setup();
     trk[0].p[P_LEVEL] = 100;
     trk_note_on(&trk[0], 45, 100);
     render(300);
-    fork_dry(64);
+    fork_dry(65);
     memcpy(dry, shared_dry, sizeof dry);
     trk[0].p[P_LEVEL] = 40;                             /* a big jump at once (a fast knob, MIDI) */
-    render(64);
+    render(65);
     rt = (double)LEVEL_Q12[40] / LEVEL_Q12[100];
     for (b = 0; b < 64u; b++)
-        r[b] = GAIN_OF(b);
+        r[b] = GAIN_OF(b + LNP_FXLATE);
     printf("  LEVEL 100 -> 40: gain %.3f %.3f %.3f %.3f .. block 24 %.3f .. 63 %.3f (target %.3f)\n", r[0], r[1], r[2], r[3],
            r[24], r[63], rt);
     check(r[0] > 0.8 && r[1] < r[0] && r[2] < r[1] && fabs(r[24] - rt) < 0.01 && fabs(r[63] - rt) < 0.005 &&
@@ -642,12 +644,12 @@ static void t_glide(void)
     setup();
     trk_note_on(&trk[0], 45, 100);
     render(300);
-    fork_dry(64);
+    fork_dry(65);
     memcpy(dry, shared_dry, sizeof dry);
     trk[0].p[P_PAN] = 63;                               /* centre -> right: the left side (out_l) fades, not cut */
-    render(64);
+    render(65);
     for (b = 0; b < 64u; b++)
-        r[b] = GAIN_OF(b);
+        r[b] = GAIN_OF(b + LNP_FXLATE);
     rt = (4096.0 - 63 * 64) / 4096.0;
     printf("  PAN 0 -> 63, left: gain %.3f %.3f %.3f %.3f .. block 24 %.3f .. 63 %.3f (target %.3f)\n", r[0], r[1], r[2], r[3],
            r[24], r[63], rt);
