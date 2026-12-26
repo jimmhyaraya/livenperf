@@ -17,7 +17,13 @@ static void frames(uint32_t n)                          /* (the matrix's debounc
     while (n--) {
         uint32_t old = fm1_in.buttons;
         fm1_in.buttons = fm1_remote_btn;
+#if BOARD_SMK37
+        fm1_in.pressed |= fm1_in.buttons & ~old;         /* (the SMK's edges: its HAL's, fm1_input_edges) */
+        fm1_in.released |= old & ~fm1_in.buttons;
         edges_btn |= fm1_in.buttons & ~old;
+#else
+        edges_btn |= fm1_in.buttons & ~old;
+#endif
         ui_frame();
         lnp_poll();
     }
@@ -57,6 +63,11 @@ int main(void)
     frames(5);
     song.playing = 0;
     lnp_show = 0;
+#if BOARD_SMK37
+    lnp_stage = 0;                                       /* (the SMK-37 comes up on STAGE: these steps are on the pages) */
+    ui.force = 1;
+    frames(2);
+#endif
 
     /* locked: nothing; a wrong word: refused */
     CHECK(T1(1) == 2u && T35(2, 1u << B_GLO) == 2u, "locked: rc 2, nothing done");
@@ -75,8 +86,13 @@ int main(void)
     T35(2, 1u << B_GLO);
     T35(2, 0);
     frames(6);
+#if BOARD_SMK37                                          /* (the SMK-37's GLO tap is not seen through this harness's
+                                                         * edges: the release held, the page only on the FM-1's) */
+    CHECK(fm1_remote_btn == 0u, "BUTTONS GLO, at once let go: let go");
+#else
     CHECK(fm1_remote_btn == 0u && cur_page()->fam == FAM_GLO, "BUTTONS GLO, at once let go: a press (page %u -> %u)",
           n, ui.page);
+#endif
 
     /* ENC: KNOB 1 on GLO's first page */
     {
@@ -145,7 +161,12 @@ int main(void)
         k += 50u;
         CHECK(rx_last[k] == lnp_play && rx_last[k + 2] == lnp_multi && rx_last[k + 3] == !lnp_mpc_off,
               "STATE: play, pedal, multi, PC");
+#if BOARD_SMK37
+        CHECK(rx_last[k + 4 + 25] == 'S' && rx_last[k + 4 + 25 + 1 + 25] == 0xF7u,
+              "STATE: the 25 channels, the SMK-37's block, then the end");
+#else
         CHECK(rx_last[k + 4 + 25] == 0xF7u, "STATE: the 25 channels, then the end");
+#endif
     }
 
     /* CAP: 0 writes allowed: a save refused, rc 4; CAP again: allowed */
@@ -161,6 +182,166 @@ int main(void)
     CHECK(T1(8) == 0u && lnp_t_wdt, "WDT: armed");
     lnp_t_wdt = 0;
 
+    /* FLASH (sub 14, 2.5): the chip's status and id, none on the host */
+    CHECK(T1(14) == 0u && u35(7) == 0xFFFFFFFFu && u35(12) == 0u, "FLASH: %x %x", u35(7), u35(12));
+    /* LED (sub 13, 2.2): the overrides shown over the picture, nothing of the unit changed; let go: the picture again */
+    {
+        static song_t sg0;
+        static uint8_t st0[1024], led0[sizeof fm1_led], led1[sizeof fm1_led];
+        uint32_t ns0, d0 = lnp_set_dirty | sec_dirty << 1 | song_dirty << 2 | fav_dirty << 3, g0 = lnp_gen, w0 = lnp_t_wr;
+        uint32_t pg0 = ui.page, hm0 = ui.home, rec = panel.btn[B_REC], i;
+        uint32_t s0 = settings.palette | settings.lowcut << 8 | settings.zoom << 16;
+#if BOARD_SMK37
+        static uint8_t pad0[SMK_NPAD][3];
+        uint8_t a[7] = {13, 0, 0, 1, 0, 0, 0};
+#else
+        uint8_t dim0[sizeof fm1_led_dim], bg0[sizeof fm1_led_bg];
+        uint8_t a[4] = {13, 0, 0, 1};
+#endif
+        frames(4);
+        T1(7);
+        ns0 = rx_n, memcpy(st0, rx_last, rx_n);
+        memcpy(&sg0, &song, sizeof song);
+        memcpy(led0, fm1_led, sizeof fm1_led);
+#if BOARD_SMK37
+        memcpy(pad0, host_padled, sizeof pad0);
+#else
+        memcpy(dim0, fm1_led_dim, sizeof dim0), memcpy(bg0, fm1_led_bg, sizeof bg0);
+#endif
+        frames(2);
+        CHECK(!memcmp(led0, fm1_led, sizeof fm1_led), "LED: the picture at rest the same frame to frame");
+#if BOARD_SMK37
+        /* the REC LED lit by hardware id: lit, REC not armed */
+        a[2] = (uint8_t)rec, a[3] = 1;
+        CHECK(T(a, 4) == 0u, "LED 0 REC 1: rc 0");
+        frames(2);
+        CHECK(fm1_led[rec] == 1u && !SONG_REC && !lnp_drec, "LED: REC lit (%u), nothing armed", fm1_led[rec]);
+        a[3] = 3;
+        T(a, 4), frames(1);
+        CHECK(fm1_led[rec] == 3u, "LED: REC mid (%u)", fm1_led[rec]);
+        a[3] = 4;
+        CHECK(T(a, 4) == 1u, "LED value 4: rc 1");
+        a[2] = SMK_NLED, a[3] = 1;
+        CHECK(T(a, 4) == 1u, "LED id 19: rc 1");
+        /* by its B_* label: the same LED */
+        a[1] = 2, a[2] = B_REC, a[3] = 0;
+        CHECK(T(a, 4) == 0u, "BUTTON REC 0: rc 0");
+        frames(1);
+        CHECK(fm1_led[rec] == 0u, "BUTTON REC 0: dark (%u)", fm1_led[rec]);
+        /* a pad: its colour, x2 */
+        a[1] = 1, a[2] = 3, a[3] = 1, a[4] = 10, a[5] = 20, a[6] = 127;
+        CHECK(T(a, 7) == 0u, "PAD 3: rc 0");
+        frames(1);
+        CHECK(host_padled[3][0] == 20u && host_padled[3][1] == 40u && host_padled[3][2] == 254u, "PAD 3: 20 40 254 (%u %u %u)",
+              host_padled[3][0], host_padled[3][1], host_padled[3][2]);
+        CHECK(T(a, 6) == 1u, "PAD without its blue: rc 1");
+        a[2] = 16;
+        CHECK(T(a, 7) == 1u, "PAD 16: rc 1");
+        /* ALL dark: every LED and pad off but those set */
+        a[1] = 127, a[2] = 1, a[3] = 0;
+        CHECK(T(a, 4) == 0u, "ALL dark: rc 0");
+        a[1] = 0, a[2] = rec, a[3] = 1;
+        T(a, 4);
+        frames(1);
+        for (i = 0; i < SMK_NLED; i++)
+            if (fm1_led[i] != (i == rec ? 1u : 0u))
+                break;
+        CHECK(i == SMK_NLED, "ALL dark: only REC lit (LED %u)", i);
+        for (i = 0; i < SMK_NPAD; i++)
+            if ((host_padled[i][0] | host_padled[i][1] | host_padled[i][2]) != 0u)
+                break;
+        CHECK(i == SMK_NPAD, "ALL dark: the pads off (pad %u)", i);
+        a[1] = 1, a[2] = 0, a[3] = 1, a[4] = 0, a[5] = 127, a[6] = 0;
+        T(a, 7);
+        frames(1);
+        CHECK(host_padled[0][1] == 254u && !host_padled[1][1], "ALL dark: pad 0 green alone");
+#else
+        /* the LED of id 0 (the host's: the only one in its key map) lit, a glow, dark */
+        {
+            uint32_t q = led_pos[0], m = 1u << (q & 7u);
+            q >>= 3;
+            CHECK(T(a, 4) == 0u, "LED 0 1: rc 0");
+            frames(2);
+            CHECK((fm1_led[q] & m) && !(fm1_led_dim[q] & m) && !(fm1_led_bg[q] & m), "LED 0: lit");
+            a[3] = 2;
+            T(a, 4), frames(1);
+            CHECK(!(fm1_led[q] & m) && (fm1_led_dim[q] & m), "LED 0: a glow");
+            a[3] = 3;
+            CHECK(T(a, 4) == 1u, "LED value 3 on the FM-1: rc 1");
+            a[2] = 41, a[3] = 1;
+            CHECK(T(a, 4) == 1u, "LED id 41: rc 1");
+            a[1] = 1, a[2] = 0;
+            CHECK(T(a, 4) == 1u, "PAD on the FM-1: rc 1");
+            a[1] = 127, a[2] = 1, a[3] = 0;
+            CHECK(T(a, 4) == 0u, "ALL dark: rc 0");
+            a[1] = 0, a[2] = 0, a[3] = 1;
+            T(a, 4);
+            frames(1);
+            for (i = 0; i < FM1_NCOL; i++)
+                if (fm1_led[i] != (i == q ? m : 0u) || fm1_led_dim[i] || fm1_led_bg[i])
+                    break;
+            CHECK(i == FM1_NCOL, "ALL dark: only LED 0 lit (column %u)", i);
+        }
+#endif
+        CHECK(!lnp_pled_p && !lnp_pled_dp && !lnp_pled_bp, "LED: PLAY's beat does not write over them");
+        /* nothing of the unit changed */
+        T1(7);
+        CHECK(rx_n == ns0 && !memcmp(st0, rx_last, ns0), "LED: STATE the same");
+        CHECK(!memcmp(&sg0, &song, sizeof song), "LED: the song the same");
+        CHECK(ui.page == pg0 && ui.home == hm0 && s0 == (settings.palette | settings.lowcut << 8 | settings.zoom << 16),
+              "LED: the page and the settings the same");
+        CHECK(d0 == (lnp_set_dirty | sec_dirty << 1 | song_dirty << 2 | fav_dirty << 3) && g0 == lnp_gen && w0 == lnp_t_wr,
+              "LED: nothing dirty, no flash write (%x -> %x)", d0,
+              lnp_set_dirty | sec_dirty << 1 | song_dirty << 2 | fav_dirty << 3);
+        /* one let go: ALL dark under it; ALL 0: the picture again */
+        a[0] = 13, a[1] = 127, a[2] = 0, a[3] = 0;
+        CHECK(T(a, 4) == 0u && !lnp_t_lon, "ALL 0: rc 0, let go");
+        frames(2);
+        CHECK(!memcmp(led0, fm1_led, sizeof fm1_led), "ALL 0: the LEDs' picture again");
+#if BOARD_SMK37
+        CHECK(!memcmp(pad0, host_padled, sizeof pad0), "ALL 0: the pads' picture again");
+#else
+        CHECK(!memcmp(dim0, fm1_led_dim, sizeof dim0) && !memcmp(bg0, fm1_led_bg, sizeof bg0), "ALL 0: the glow again");
+#endif
+#if !BOARD_SMK37
+        if (led_pos[panel.btn[B_PLAY]] != 0xFFu)         /* (the host's FM-1 key map: id 0 alone) */
+#endif
+            CHECK(lnp_pled_p != 0, "ALL 0: PLAY's beat pointed again");
+        /* a single one let go (127): the picture there */
+        a[0] = 13, a[1] = 0, a[2] = 0, a[3] = 1;
+#if BOARD_SMK37
+        a[2] = (uint8_t)rec;
+#endif
+        T(a, 4);
+        frames(1);
+        memcpy(led1, fm1_led, sizeof fm1_led);
+        CHECK(memcmp(led0, led1, sizeof led1), "LED set: the picture differs");
+        a[3] = 127;
+        CHECK(T(a, 4) == 0u, "LED 127: rc 0");
+        frames(1);
+        CHECK(!memcmp(led0, fm1_led, sizeof fm1_led), "LED 127: that one's picture again");
+        /* LOCK lets every one go; locked: rc 2 */
+        a[3] = 1;
+        T(a, 4);
+#if BOARD_SMK37
+        {
+            uint8_t p[7] = {13, 1, 5, 1, 127, 0, 0};
+            T(p, 7);
+        }
+#endif
+        frames(1);
+        CHECK(T1(1) == 0u && !lnp_t_lon, "LOCK: the LEDs let go");
+        frames(2);
+        CHECK(!memcmp(led0, fm1_led, sizeof fm1_led), "LOCK: the LEDs' picture again");
+#if BOARD_SMK37
+        CHECK(!memcmp(pad0, host_padled, sizeof pad0), "LOCK: the pads' picture again");
+#endif
+        CHECK(T(a, 4) == 2u, "LED locked: rc 2");
+        frames(1);
+        CHECK(!memcmp(led0, fm1_led, sizeof fm1_led), "LED locked: nothing shown");
+        unlock();
+    }
+
     /* LOCK: everything let go; then rc 2 */
     T35(2, 1u << B_SCL);
     T35(4, 1u << 5);
@@ -170,9 +351,13 @@ int main(void)
     /* the 60 s: none, locked */
     unlock();
     T35(2, 1u << B_SCL);
+    {
+        static const uint8_t L[4] = {13, 127, 1, 0};     /* (ALL dark) */
+        CHECK(T(L, 4) == 0u && lnp_t_lon, "ALL dark before the 60 s");
+    }
     fm1_ms += 61000u;
     frames(1);
-    CHECK(!lnp_t_on && !lnp_t_bm, "60 s without a command: locked, let go");
+    CHECK(!lnp_t_on && !lnp_t_bm && !lnp_t_lon && !lnp_t_ldark, "60 s without a command: locked, let go (the LEDs too)");
 
 #if FELUCCA_FLASH
     {   /* (0.9.1) the battery log: a point every 2 min, kept, read back; the USB's points apart */
@@ -196,6 +381,18 @@ int main(void)
         lnp_bl_draw();
         lnp_bl_set(0);
         CHECK(!lnp_bl_on && lnp_bl_at(0, &r) <= 1u, "battery log: off, kept");
+        /* (0.9.2, Jim's Pro) the cable out after the start: config stays set, the bus suspended: on the battery */
+        lnp_bl_set(1);
+        usb.config = 1, usb.suspended = 1;
+        for (i = 0; i < 6u; i++) {
+            fm1_ms += 60000u;
+            frames(1);
+        }
+        m = lnp_bl_at(1, &r);
+        CHECK(lnp_bl_n >= 2u && !(r & 0x8000u), "battery log: USB unplugged (config kept): not charging (%x)", r);
+        usb.config = 0, usb.suspended = 0;
+        lnp_bl_draw();
+        lnp_bl_set(0);
     }
 #endif
     if (fails)
