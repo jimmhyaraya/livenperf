@@ -4059,8 +4059,8 @@ int main(void)
                       "1.4: U2, U24, U25, U42, U43, U101, U126, U144 as they were; SUB BASS a bass, WARM PAD a pad, OLD unknown");
                 for (i = ok = 0; i < UP_SLOTS; i++)
                     ok += (uint32_t)up_used(i);
-                CHECK(ok == 8u && up_bank_xip[0] && up_bank_xip[3] && !up_bank_xip[4] && UP_SLOTS == 546u,
-                      "1.4: nothing else (%u), banks 1..4 written, 546 slots (1.4.1)", (unsigned)ok);
+                CHECK(ok == 8u && up_bank_xip[0] && up_bank_xip[3] && !up_bank_xip[4] && UP_SLOTS == 504u,
+                      "1.4: nothing else (%u), banks 1..4 written, 504 slots (2.7)", (unsigned)ok);
                 if (!j) {
                     st_erase(st_sector(OBJ_UB0 + 3, 0)), st_erase(st_sector(OBJ_UB0 + 3, 1));
                     st_erase(st_sector(OBJ_UB0 + 2, 0)), st_erase(st_sector(OBJ_UB0 + 2, 1));

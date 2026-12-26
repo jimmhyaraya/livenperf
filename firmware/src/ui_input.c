@@ -1198,6 +1198,9 @@ UI_SMALL static void ui_input(void)
     pc_poll();                                          /* MIDI Program Change: a sound (2.6, ui.c) */
     midi_chan_fix();                                    /* GLO > MIDI: no channel on two tracks (2.6, ui.c) */
     fm6_poll();                                         /* FM6: PTCH turned -> its patch */
+    cz_poll();                                          /* LIVEnPERF 2.7: J-CZ1: its tone's envelopes */
+    if (cz_say)
+        ui_message(cz_say), cz_say = 0;                 /* (why a knob of its panel did nothing) */
     ml_poll();                                          /* MIDI LEARN: a CC came for the picked parameter (2.6) */
     page_fix();                                         /* (a page the track does not have: its neighbour, 2.6) */
     midi_entry();                                       /* (the STEP page's MIDI notes: read every frame, 2.6) */

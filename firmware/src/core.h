@@ -103,7 +103,7 @@ enum { V_POLY, V_MONO, V_LEGATO, V_UNISON };   /* P_VOICE */
 #define UP_NBANK2 6u
 #endif
 #define UP_PER_BANK 42u          /* (LIVEnPERF 1.4: 24 before, 144 / 240; now 336 / 504) */
-#define UP_SLOTS (UP_NBANK * UP_PER_BANK)
+#define UP_SLOTS ((UP_NBANK - 1u) * UP_PER_BANK)   /* (2.7: the last bank keeps J-CZ1's envelopes, lnp_czt.c) */
 #define UP_SLOTS_ANY (17u * UP_PER_BANK)   /* (LIVEnPERF 2.0) the most of any board (the SMK's): a song or a favourite
                                           * brought from it keeps its USER reference; one past this unit's is a USER
                                           * sound gone (lnp_bk.c; tests/lnp_xplat_test.c) */
@@ -347,6 +347,8 @@ typedef struct {
     uint8_t xn;
     int32_t (*fenv)(struct track *t, voice_t *v, int32_t env);
     void (*from25)(int16_t *p);
+    void (*xload)(int16_t *v, uint32_t pi);   /* (2.7) preset pi's values, any of them, over what the tables give (J-CZ1's forty) */
+    uint8_t xprn;                /* (2.7) how many presets xpre has a row for (0: all) */
     void (*older)(int16_t *p);   /* (2.7) every sound that is loaded passes here before its values are clamped: one stored with
                                   * this engine's values of before is told by the values themselves (J-OBX: OBX_SW_27) */
     const char *xtitle[3];       /* the pages' titles: P_X0..3 EDIT 3, P_X4..7 EDIT 4, P_X8..11 ENV FLT (0: those); a page is

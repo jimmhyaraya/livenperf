@@ -955,3 +955,7 @@ same function, apply it by hand, add a test that fails without it, and add a lin
 - J-PRO as the Yei Edition's a56674de (LIVEnPERF 2.7), marked: voice.c (J-PRO's volume attack, its cutoff and POLY MOD
   gliding, .older's sounds), upreset.c (a packed record's values past 127, a retired engine's not clamped), engines.c
   (fm6_track_loaded: lnp_pro_loaded with it), params.c, ui_input.c and core.h (synsw_t: a panel's place over several values).
+- J-CZ1 complete, as the Yei Edition's a56674de (LIVEnPERF 2.7), marked: je_cz1.c (CZ_TMIX, CZ_TONE_HOST), core.h (engine_t
+  .xload, .xprn; UP_SLOTS without the last USER bank, where its envelopes are, lnp_czt.c), engines.c (preset_x), project.c
+  (a project's engine values: those alone), upreset.c (up_putx, up_boot), voice.c (its vibrato), ui.c (BANK: its forty),
+  ui_input.c (cz_poll), params.c (its ENV DCW page). Own: lnp_cz_book.h, lnp_cz_trim.h, lnp_czt.c.

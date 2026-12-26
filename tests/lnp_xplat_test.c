@@ -98,7 +98,7 @@ static uint32_t rank(uint32_t id)
     return id >= LNP_BK_UB0 && id < 80u ? 0u : id == LNP_BK_FAV ? 1u : id == LNP_BK_PATS ? 2u : id == LNP_BK_SET ? 4u : 3u;
 }
 
-#define XP_HIGH 600u                                  /* a USER slot past the FM-1's (546), on the SMK's (714) */
+#define XP_HIGH 600u                                  /* a USER slot past the FM-1's (504), on the SMK's (672) */
 static void set_sound(uint32_t t, uint32_t eng, uint32_t preset)
 {
     set_engine_of(&trk[t], eng);

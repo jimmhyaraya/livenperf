@@ -373,7 +373,7 @@ int main(void)
     CHECK(UI_MSG_T * UI_TICK_MS == 2000u && UI_ARM_T * UI_TICK_MS == 3500u && LNP_MSG_SAVED * UI_TICK_MS == 2500u &&
           LNP_MSG_STAGE * UI_TICK_MS == 2400u && LNP_NSV_MS == 3500 && LNP_MSG_REH == UI_MSG_T, "S8: 2 s, 3.5 s, 2.5 s, 2.4 s");
     {
-        static const char *const T[] = {"PRESET SAVED AS U714", "PRESET U714 SAVED", "PRESET NOT STORED",
+        static const char *const T[] = {"PRESET SAVED AS U672", "PRESET U672 SAVED", "PRESET NOT STORED",
                                         "NO FREE USER PRESET", "FREE ONE IN ALL PRESETS", "STORE USER 1 IN 27 BANKS", "AGAIN: CLEAR, 27 BANKS",
                                         "CLEAR ONE IN GROOVE", "STORE U714 IN 27 BANKS"};
         uint32_t i;

@@ -43,6 +43,19 @@
     XPK(17, 7, 0)   /* CUTOFF's steps past its value: 1..40 over a 127, 41..80 under a 0 (40 - them) */ \
     XPK(19, 2, 0)   /* (after 2.7) bit 0: the original's laws (eng_polymod.c LNP_PRO_ORIG); bit 1 kept for the RELEASE switch */
 
+/* J-CZ1 (engine 2, eng_phase.c): 112 bits, 8 free. P_X4 0: a sound of before, by its own values; 2: a complete tone, whose
+ * P_X6 names its envelopes: 1..40 the factory's (lnp_cz_book.h), 41.. one of the store's (lnp_czt.c). (P_X4 .. 6 were not
+ * stored before: a 2.6 record has them at 0) */
+#define LNP_XPK_CZ1(XPK) \
+    XPK(0, 4, 0)    /* line 2's WAVE | FIRST */ XPK(1, 6, 0) /* its PITCH */ XPK(2, 7, 0) /* its LEVEL */ \
+    XPK(3, 4, 0)    /* line 2's TRK | DCW 1 KEY */ \
+    XPK(4, 2, 0)    /* 0, 2: a complete tone */ XPK(5, 1, 0) /* the vibrato's DEPTH is odd */ XPK(6, 7, 0) /* TREF */ \
+    XPK(8, 7, 0) XPK(9, 7, 0) XPK(10, 7, 0) XPK(11, 7, 0)   /* DCW's A D S R | SECOND 2, LINE SELECT, OCT, NOTE */ \
+    XPK(12, 7, 0)   /* ENV=VOL | DETUNE - */ \
+    XPK(13, 7, 0) XPK(14, 7, 0) XPK(15, 7, 0) XPK(16, 7, 0)   /* L1 DCW, L1 LVL, L2 DCW, L2 FADE */ \
+    XPK(17, 4, 0)   /* VOL KEY | DCA 1 KEY */ \
+    XPK(18, 7, 0) XPK(19, 7, 0)   /* PIT TIM, PIT ENV | DCW 2 KEY, DCA 2 KEY */
+
 /* an engine's list as engine_t.xpk wants it: {x, bits, min} each, then -1 */
 #define LNP_XPK_ROW(x, bits, min) x, bits, min,
 #define LNP_XPK_SUM(x, bits, min) + bits

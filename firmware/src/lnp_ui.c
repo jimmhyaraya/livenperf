@@ -512,9 +512,11 @@ UI_SMALL static int32_t lnp_panel_val(const page_t *pg, uint32_t slot, char *s, 
             str_cpy(s, full && old ? old : a ? "ON" : "OFF", 5);
             return -1;
         }
-        a = v * 100 / x->top;                            /* a dial: 0.0 .. 10, a short one (semitones) its number */
-        if (x->top <= 64u || a == 100)
-            fmt_int(s, x->top <= 64u ? v : 10);
+        a = v * 100 / x->top;                            /* a dial: 0.0 .. 10, a short one (semitones), 0 .. 99: its number */
+        if (old)                                         /* (.. or its word) */
+            str_cpy(s, old, 5);
+        else if (x->top <= 99u || a == 100)
+            fmt_int(s, x->top <= 99u ? v : 10);
         else
             s[0] = (char)('0' + a / 10), s[1] = '.', s[2] = (char)('0' + a % 10), s[3] = 0;
         return v * 1000 / x->top;
@@ -572,6 +574,41 @@ UI_SMALL static void lnp_panel_tick(void)                /* before a frame is dr
     if (pic != now)
         pic = (uint8_t)now, ui.force = 1;
 }
+/* (2.7) J-CZ1's envelope over the two places its panel leaves empty (as the J Edition's ycz_curve): each step as wide as
+ * it is slow, the chosen one lit, SUSTAIN dashed; dx: this piece's left end. draw 0: what it hangs on, as a number */
+UI_SMALL static uint32_t lnp_cz_curve(int32_t dx, int draw)
+{
+    const cz_tone_t *q;
+    uint32_t e = cz_ev, end, sus, st, s, sum = 0, w[9], h = 2166136261u;
+    int32_t x = 4, y = 54, i;
+    (void)cz_shown(TSEL->p, &q);
+    end = q->end[e], sus = q->sus[e], st = cz_es >= end ? end - 1u : cz_es;
+    for (s = 0; s < end; s++) {
+        w[s] = 8u + (99u - q->rate[e][s]) / 3u;
+        sum += w[s];
+        h = ((h ^ q->rate[e][s]) * 16777619u ^ q->level[e][s]) * 16777619u;
+    }
+    if (!draw)
+        return (h ^ (end | sus << 4 | st << 8 | e << 12)) * 16777619u;
+    w[8] = sus ? sum / 4u + 8u : 0u;
+    sum += w[8];
+    cv_rect(4 - dx, 56, 112, 1, C_LINE);
+    for (s = 0; s < end; s++) {
+        int32_t x1 = x + (int32_t)(w[s] * 112u / sum), y1 = 54 - (s + 1u == end ? 0 : q->level[e][s]) * 48 / 99;
+        for (i = 0; i < (s == st ? 3 : 1); i++)
+            cv_line(x - dx, y - i, x1 - dx, y1 - i, s == st ? C_HI : C_AMB);
+        x = x1, y = y1;
+        if (s + 1u == sus) {
+            x1 = x + (int32_t)(w[8] * 112u / sum);
+            for (i = x + 3; i + 4 < x1; i += 8)
+                cv_rect(i - dx, y, 5, 1, C_AMB);
+            x = x1;
+        }
+    }
+    return 0;
+}
+/* place i of the panel is one of those two */
+static int lnp_cz_pic(uint32_t i) { return i >= 30u && i < 32u && TSEL->eng_req == ENGI_PHASE; }
 /* Drawn in pieces (Jaime 2026-12-23, the J Edition's round knobs: a turn felt late): the large line, each row's
  * sections, each knob in its own 60 x 62; a value that moved draws its knob and the large line, nothing else (a quarter
  * of the screen's bytes); the row, the track, the engine or the lit knob changed, or ui.force: all of it */
@@ -598,6 +635,8 @@ UI_SMALL static void lnp_panel_draw(int row)
             for (j = 0; nm[j]; j++)
                 h = h * 33u + (uint8_t)nm[j];
         }
+        if (lnp_cz_pic(pg0 + i))
+            h = lnp_cz_curve(0, 0);
         h = (h ^ h >> 16) & 0xFFFFu;
         if (all || h != val[i])
             ch |= 1u << i;
@@ -647,7 +686,9 @@ UI_SMALL static void lnp_panel_draw(int row)
             if (!(ch >> (r * 4u + i) & 1u))
                 continue;
             cv_begin(60, 62, C_BLACK);
-            if ((nm = lnp_panel_name(pg0 + r * 4u + i, &sec)) != 0 && lnp_panel_swv(p0 + r, i) >= 0) {
+            if (lnp_cz_pic(pg0 + r * 4u + i))
+                (void)lnp_cz_curve((int32_t)(i - 2u) * 60, 1);
+            else if ((nm = lnp_panel_name(pg0 + r * 4u + i, &sec)) != 0 && lnp_panel_swv(p0 + r, i) >= 0) {
                 uint32_t on1 = lnp_panel_swv(p0 + r, i) > 0;   /* a switch: a box, full when it is on; its name under it */
                 uint16_t bc = lit ? c : on1 ? (r == on ? C_AMB : C_DIM) : C_LINE;
                 lnp_panel_val(p0 + r, i, s, 0);
