@@ -173,18 +173,30 @@ int main(void)
     {   /* a note on a free voice: nothing of the voice's last bend */
         static int32_t z[40u * CTL];
         static track_t keep;
+        static cz_part_t keepm;                          /* (2.7: the part's own memory, J-CZ1's: its noise, its vibrato) */
         uint32_t bad = 0;
         for (p = 0; p < ENG_PHASE.npresets; p++) {
             load(p);
             T->p[P_REL] = 0;
             trk_note_on(T, 72, 127), run(200), trk_note_off(T, 72), run(200);
-            keep = *T;
+            {   /* (2.7: the original's sounds let go at their own envelopes' rate: until it has ended) */
+                static int32_t d[CTL];
+                uint32_t b, any = 1;
+                for (b = 0; b < 60u * FS / CTL && any; b++) {
+                    track_render(T, d, CTL);
+                    for (any = 0, i = 0; i < NVOICE; i++)
+                        any |= T->v[i].active;
+                }
+                bad += any;
+            }
+            keep = *T, keepm = *CZ_MEM(T);
             CZ_MEM(T)->rng = 1;                          /* (NOISE's draws go on from note to note) */
             trk_note_on(T, 48, 100), run(40);
             memcpy(z, y + (at - 40u) * CTL, sizeof z);
-            *T = keep;
+            *T = keep, *CZ_MEM(T) = keepm;
             bad += T->v[0].active;
             memset(T->v, 0, sizeof T->v);
+            memset(CZ_MEM(T)->v, 0, sizeof CZ_MEM(T)->v);
             CZ_MEM(T)->rng = 1;                          /* (NOISE's draws go on from note to note) */
             trk_note_on(T, 48, 100), run(40);
             bad += memcmp(z, y + (at - 40u) * CTL, sizeof z) != 0;

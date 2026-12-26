@@ -30,7 +30,7 @@ enum { LNP_AT_OFF, LNP_AT_PITCH, LNP_AT_CUT, LNP_AT_SHAPE, LNP_AT_VIB, LNP_AT_ND
 static volatile uint8_t lnp_pdepth = 127u;
 static volatile uint8_t lnp_pwet = 127u;        /* what punch.c mixes: the depth, on the SMK-37 times the PUNCH pad's
                                                    pressure while it holds the effect (lnp_smk.c) */
-#define LNP_PUNCH_WET() (lnp_pwet >= 127u ? 32767u : (uint32_t)lnp_pwet * 258u)
+#define LNP_PUNCH_WET(w) ((w) >= 127u ? 32767u : (uint32_t)(w) * 258u)
 #ifndef LNP_TEXTURE
 #define LNP_TEXTURE 0                   /* GLO > TEXTURE out (Jim, 2026-12-04; its host tests set it) */
 #endif
