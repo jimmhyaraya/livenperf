@@ -1358,6 +1358,10 @@ static void cpu1_load_half(uint32_t half_us)
 #define U_TAIL (1u << 17)                               /* (.. post_out) */
 static void post_fx(void);
 static void post_out(void);
+/* (LIVEnPERF 2.7) the USB audio's copy of the block (usb.c uac_tap; at 48 kHz its resampler, ~5 % of a block on the
+ * SMK-37), at the end of post_out: on whichever core made it, core 1's when core 0 is the one with more to do. audio.c
+ * sets it for a half that is recorded; 0: none */
+static void (*fx_tap)(const int32_t *out, uint32_t n);
 /* LIVEnPERF 2.7 (CPU): they are core 1's, unless it is full with more to do than this one (three parts and the drums):
  * then this core's, BEFORE the wait, in the time it stood idle. Told by the units' time in the blocks before, smoothed
  * over 8: core 1's (fx_w1) past FX_FULL and past core 0's. Under FX_FULL never: with a part alone the drums are core 1's
@@ -1782,6 +1786,8 @@ static __attribute__((noinline)) void post_out(void)
         }
     }
     PF_ADD(PF_TAIL, pf_t);
+    if (fx_tap)
+        fx_tap(usb_full_now ? usb_out : out, n);
     pst.n = 0;
 }
 /* what they read, at the end of a block's mix: the song's values, the dry mix, the sends */

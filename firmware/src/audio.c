@@ -98,8 +98,9 @@ static void audio_block(int32_t *out, uint32_t n)       /* mix (fx.c), then Q15 
 {
     uint32_t i;
     mix_block(out, n);
-#if FELUCCA_UAC
-    uac_tap(usb_full_now ? usb_out : out, n);           /* the USB audio input: the master output, or at full level */
+#if FELUCCA_UAC && (LNP_PROF || LNP_SWITCH)              /* (LIVEnPERF 2.7: post_out has it, fx_tap; here by its switch alone) */
+    if (!fx_tap)
+        uac_tap(usb_full_now ? usb_out : out, n);       /* the USB audio input: the master output, or at full level */
 #endif
     for (i = 0; i < n; i++) {
         if (i & 1u)
@@ -149,6 +150,7 @@ void fm1_alnk0_irq(void)                       /* via isr_alnk0 (hal/fm1_isr.S) 
 #if FELUCCA_UAC
         uac_render_start();
         usb_full_now = (uint8_t)(usb_full && uac.feed);  /* menu USB AUDIO = FULL, while the computer records */
+        fx_tap = uac.feed && !(lnp_pf_sw & LNP_PF_SW_TAP0) ? uac_tap : 0;   /* (LIVEnPERF 2.7: fx.c post_out) */
 #endif
         for (b = 0; b < HALF_FRAMES; b += CTL)
             audio_block(o + 2u * b, CTL);

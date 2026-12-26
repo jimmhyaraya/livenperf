@@ -50,6 +50,7 @@ enum { PF_EVENTS, PF_UNITS0, PF_WAIT, PF_BUSES, PF_DUST, PF_PUNCH, PF_TAIL, PF_B
 #define LNP_PF_SW_TAIL 8u                                /* (fx.c: DUST, PUNCH and the master on core 0, after the wait; it was
                                                           * PUNCH's idle recorder, measured) */
 #define LNP_PF_SW_EV 16u                                 /* (seq.c: the tracks' clock worked out every block) */
+#define LNP_PF_SW_TAP0 32u                               /* (audio.c: the USB audio's copy on core 0, after the mix) */
 #define LNP_PF_SW_LEAN 64u                               /* (fx.c fx_here: what comes after the mix always core 1's) */
 /* LNP_SWITCH=1 (a measuring build, never a release): the switches alone, no counter: the same image on and off */
 #if LNP_PROF || LNP_SWITCH

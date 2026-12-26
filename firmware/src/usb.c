@@ -1148,6 +1148,14 @@ static inline int32_t uac_s16(int32_t v)
     return v > 32767 ? 32767 : v < -32768 ? -32768 : v;
 }
 
+/* LIVEnPERF 2.7: the tap may run on core 1 (fx.c fx_tap) while TIMER5 on core 0 takes a packet: the frames are out
+ * before the index */
+#ifdef FM1_C1_SYNC
+#define UA_PUBLISH() FM1_C1_SYNC()
+#else
+#define UA_PUBLISH() RING_PUBLISH()
+#endif
+
 #if FELUCCA_UAC_48K
 /* 44.1 -> 48 kHz (x 160 / 147), one block: each input frame enters the history, then the 1 or 2 output
  * frames whose newest input it is: phase ph, the window of UAC_FIR_N frames ending at it, the taps of phase
@@ -1193,7 +1201,7 @@ static __attribute__((noinline)) void uac_tap48(const int32_t *out, uint32_t n)
     }
     rs.w = h;
     rs.ph = ph;
-    RING_PUBLISH();
+    UA_PUBLISH();
     ua_w = w + k;
 }
 #endif
@@ -1223,7 +1231,7 @@ static __attribute__((noinline)) void uac_tap(const int32_t *out, uint32_t n)   
         return;
     }
     if (lnp_pf_sw & LNP_PF_SW_NOTAP) {                  /* (LIVEnPERF, the switch: the index alone, what the ring held) */
-        RING_PUBLISH();
+        UA_PUBLISH();
         ua_w = w + n;
         PF_ADD(PF_TAP, pf_t);
         return;
@@ -1244,7 +1252,7 @@ static __attribute__((noinline)) void uac_tap(const int32_t *out, uint32_t n)   
         ua_ring[(w + i) & (UA_N - 1u)] = (uint32_t)(uint16_t)uac_s16(out[2u * i]) |
                                          (uint32_t)(uint16_t)uac_s16(out[2u * i + 1u]) << 16;
 #endif
-    RING_PUBLISH();
+    UA_PUBLISH();
     ua_w = w + n;
     PF_ADD(PF_TAP, pf_t);
 }

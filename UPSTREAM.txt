@@ -949,6 +949,7 @@ same function, apply it by hand, add a test that fails without it, and add a lin
   firmware/src/cpu1.h LNP_PROF (a measuring build's counters, off: nothing compiled): fx.c mix_block, mix_units, mix_drums; main.c fm1_timer5_irq and the loop; audio.c; lnp_stats.c (after STATS' values); tools/build.py; release.yml measure Z = 9.
   firmware/src/seq.c events_block (LNP_PROF only): PF_EV_HEAD, PF_EV_SEQ, two counters inside PF_EVENTS; off: nothing compiled.
   firmware/src/usb.c uac_tap and main.c fm1_timer5_irq (LNP_PROF only): PF_TAP and the USB audio's two switches of a measuring build (cpu1.h LNP_PF_SW_*, STATS_CLR's byte); off: nothing compiled.
+  firmware/src/fx.c fx_tap, usb.c UA_PUBLISH, audio.c (marked): the USB audio's copy of a block (uac_tap) at the end of post_out, on the core that made it, not after the mix; audio.c SHED_NOW: a voice is let go past 92 % of a half, 85 while the computer records, LIVEnPERF 2.7
 - firmware/src/punch.c punch_freeze_feed, freeze_half (marked): FREEZE halves the reverb a piece a block, not all in one, LIVEnPERF 2.7.
 - firmware/src/punch.c punch_process (marked): the ring at rest written with one store a sample (CPU, f27b9fcb), LIVEnPERF 2.7;
   cpu1.h LNP_PF_SW_FX0, _PUNCH, _EV: the 2.7's savings off one by one in a measuring build (STATS_CLR's byte), LIVEnPERF 2.7

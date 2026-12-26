@@ -509,6 +509,10 @@ fi
 for k in 0 1; do $CC -O2 -w -Ibuild/gen -Ifirmware/src -DLNP_TEXTURE=1 -DLNP_SEQ_UI=1 -DLNP_FXLATE=$k -o "$OUT/lnp_fxlate$k" tests/lnp_fxlate_test.c -lm; done
 "$OUT/lnp_fxlate0" "$OUT/fxlate0.bin" && "$OUT/lnp_fxlate1" "$OUT/fxlate1.bin" || fail=1
 run "LIVEnPERF 2.7: the buses, DUST, PUNCH and the master on the second core: the same sound, one block late" "$OUT/lnp_fxlate1" CMP "$OUT/fxlate0.bin" "$OUT/fxlate1.bin"
+$CC -O2 -w -Ibuild/gen -Ifirmware/src -DLNP_TEXTURE=1 -DLNP_SEQ_UI=1 -o "$OUT/lnp_usbtap" tests/lnp_usbtap_test.c -lm
+run "LIVEnPERF 2.7: the USB audio's copy with the master, on either core: every block once, in order" "$OUT/lnp_usbtap"
+run "LIVEnPERF 2.7: .. the second core on a slow thread, by turns" env CORES=2 CHAOS=2 CPU1_POST=2 "$OUT/lnp_usbtap"
+run "LIVEnPERF 2.7: .. a job of the second core lost" env CORES=2 CPU1_TIMEOUT_AT=700 "$OUT/lnp_usbtap"
 rm -f "$OUT/fxlate0.bin" "$OUT/fxlate1.bin"
 for b in 0 1; do
     $CC -O2 -w $([ $b = 1 ] && echo -DBOARD_SMK37=1) -DFRZ_STEP=100000u -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_freeze0" tests/lnp_freeze_test.c -lm
