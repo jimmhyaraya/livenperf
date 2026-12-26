@@ -1,0 +1,2 @@
+source "$BR2_EXTERNAL_LIVENPERF_PATH/package/vibe-fm-sdk/Config.in"
+source "$BR2_EXTERNAL_LIVENPERF_PATH/package/lnp-host/Config.in"

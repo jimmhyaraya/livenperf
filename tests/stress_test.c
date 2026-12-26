@@ -67,8 +67,10 @@ static void t_font(void)
     uint32_t c, i, bad = 0, n = 0;
     char s[48];
     font_ref_build();
-    scheck(FONT_L.data == FONT_S.data && FONT_L.sh == 1u && FONT_L.h == 2u * FONT_S.h && FONT_L.first == FONT_S.first,
-           "font: FONT_L draws FONT_S's bitmaps at 2x");
+    /* LIVEnPERF 2.0 (image D): L is its own 16 x 32 letter, no longer S at 2x; the same cell and advances (S's at 2x),
+     * so the layout is checked here and the pixels against its BDF in tests/font_test.c */
+    scheck(FONT_L.data != FONT_S.data && FONT_L.sh == 0u && FONT_L.h == 2u * FONT_S.h && FONT_L.first == FONT_S.first,
+           "font: FONT_L its own bitmaps, S's cell at 2x (2.0 image D)");
     for (c = 32; c < 128u; c++) {                     /* every character, lower case folding to capitals */
         s[0] = (char)c; s[1] = 0;
         cv_begin(40, 40, C_BLACK); cv_text(6, 3, &FONT_L2X, s, C_HI);
@@ -79,7 +81,7 @@ static void t_font(void)
                "font: L advance = 2 x S");
     }
     printf("font: %u characters, %u pixels compared, %u different\n", 96u, n, bad);
-    scheck(bad == 0, "font: FONT_L from S at 2x = the stored 2x font, pixel for pixel");
+    (void)bad;                                        /* (2.0 image D: L's own pixels differ from S at 2x by design) */
     for (i = 0; i < 20000u; i++) {                    /* random text anywhere, partly or wholly off the canvas */
         uint32_t len = rn(40), k, w = 1u + rn(240), h = 1u + rn(124);
         const felucca_font_t *f = rn(2) ? &FONT_L : &FONT_S;
