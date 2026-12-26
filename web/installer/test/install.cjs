@@ -242,6 +242,11 @@ async function exampleFiles() {
     ok((await text(page, "#found")).includes(`It runs ${cur}. This page installs ${pkg}:`) && w.includes(`runs ${cur}. This package is ${pkg}.`) && w.includes(cur === "LIVEnPERF" ? ": banks, presets and settings." : ": presets and settings.") && w.includes(`only loads in ${cur}:`) && await page.isVisible("#famLink") && ed.test(await page.getAttribute("#famLink", "href")) && !/presets stay/.test(await text(page, "#warnBox")) && off, `${on} on the unit, the other edition's package: said, its own editor linked, Install off`);
     await page.check("#ack"); ok(!(await page.isDisabled("#go")), "  ticked: Install on"); await ctx.close();
   }
+  {   /* 2.7: known problems (the home page) and the release notes, in both languages */
+    const { page, ctx } = await open("v27", [{ ...ELITE, identity: "SMK-37 Elite_567260", name: "SMK-37 Elite" }]);
+    ok(await page.getAttribute("#knownLink", "href") === "../#known-problems" && /releases\/tag\/v2\.7$/.test(await page.getAttribute("#relNotes", "href")) && await page.isVisible("#relLinks") && /Known problems.*2\.7 release notes/.test(await text(page, "#relLinks")), "links to the known problems and the 2.7 notes");
+    await ctx.close();
+  }
   for (const [id, both, own = true] of [["567260", false], ["567251", true], ["567270", false, false]]) {   /* the 2.7 package: the USER > NAME notice says 2.6.1 fixed it; its own note, and 2.6's too for a unit from before; none to a unit of 2.7 */
     const { page, ctx } = await open("v27", [{ ...ELITE, identity: "SMK-37 Elite_" + id, name: "SMK-37 Elite" }]); await connect(page); const w = await text(page, "#warnBox"), t26 = await text(page, "#note26");
     ok(/2\.6\.1 fixes/.test(t26) && /backup made before/.test(t26) && /CHIP and OPS4 are retired/.test(w) === own && /2\.6 renews/.test(w) === both && /USER has 42 fewer places/.test(w) === own, `the 2.7 package over ${id}: its notes`); await ctx.close();
