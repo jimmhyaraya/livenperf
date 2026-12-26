@@ -176,7 +176,7 @@ static const uint8_t TONE_LV[NELEM(TONE_PRESETS)] = {74, 85, 81, 104, 75, 78, 82
  * load_end, project.c) and wherever else its mark shows up (jr106.c jr_today: an editor's values, one by one). 1: it was */
 static int yei_past(const int16_t *p, uint32_t e)       /* 1: not brought yet */
 {
-    return e == ENGI_TONE ? p[TONE_LAW] != 2 : e == ENGI_LADDER ? p[MINI_LAW] != 3 : e == ENGI_DUAL ? p[C8_LAW] != 3 : e == ENGI_OBX && p[OBX_HW] != 3;
+    return e == ENGI_TONE ? p[TONE_LAW] != 2 : e == ENGI_LADDER ? p[MINI_LAW] != 3 : e == ENGI_DUAL ? p[C8_LAW] != 4 : e == ENGI_OBX && p[OBX_HW] != 3;
 }
 static int yei_today(int16_t *p, uint32_t e)
 {

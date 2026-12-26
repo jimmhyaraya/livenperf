@@ -10,6 +10,12 @@
  * POLY part that is not its lowest note. A voice taken from another part fades out
  * over VK_BLOCKS blocks (stage 4, voice_soft); one of the part's own is restarted in
  * place, as before. Extra UNISON voices only start when there is room. */
+#if FELUCCA_JUNO
+/* a setting of the track, off on J-C80: it holds values of its own there (eng_dual.c) */
+#define OWN_PAR(t, id) ((t)->engine == ENGI_DUAL ? 0 : (t)->p[id])
+#else
+#define OWN_PAR(t, id) ((t)->p[id])
+#endif
 static uint32_t vage;                                   /* voice ages: one clock for every part */
 static int32_t lfo_wave(track_t *t, uint32_t ph)
 {
@@ -95,6 +101,10 @@ static uint32_t track_lfo_inc(const track_t *t)         /* RATE's step a block *
     if (t->engine == ENGI_PHASE && CZ_ISFULL(t->p))     /* J-CZ1's own scale (je_cz1.c) */
         return cz_vinc(t->p[P_LRATE]);
 #endif
+#if FELUCCA_JUNO
+    if (t->engine == ENGI_DUAL)                         /* J-C80: the touch to the SUB OSCILLATOR's SPEED */
+        return LFO_INC[c8_rate(t, t->p[P_LRATE] & 127)];
+#endif
     return LFO_INC[t->p[P_LRATE] & 127];
 }
 #if FELUCCA_CPU2
@@ -135,8 +145,8 @@ static void track_lfo_end(track_t *t)
     }
 #endif
     if (t->lfo_fade < 32767) {
-        int32_t step = (int32_t)(ENV_LIN[t->p[P_LFADE] & 127] >> 9);
-        t->lfo_fade = t->p[P_LFADE] ? clamp(t->lfo_fade + (step ? step : 1), 0, 32767) : 32767;
+        int32_t step = (int32_t)(ENV_LIN[OWN_PAR(t, P_LFADE) & 127] >> 9);
+        t->lfo_fade = OWN_PAR(t, P_LFADE) ? clamp(t->lfo_fade + (step ? step : 1), 0, 32767) : 32767;
     }
 }
 static void track_lfo_tick(track_t *t)                  /* (both at once: the tests) */
@@ -171,8 +181,8 @@ static void track_lfo_tick(track_t *t)                  /* (one core: the whole 
     }
 #endif
     if (t->lfo_fade < 32767) {
-        int32_t step = (int32_t)(ENV_LIN[t->p[P_LFADE] & 127] >> 9);
-        t->lfo_fade = t->p[P_LFADE] ? clamp(t->lfo_fade + (step ? step : 1), 0, 32767) : 32767;
+        int32_t step = (int32_t)(ENV_LIN[OWN_PAR(t, P_LFADE) & 127] >> 9);
+        t->lfo_fade = OWN_PAR(t, P_LFADE) ? clamp(t->lfo_fade + (step ? step : 1), 0, 32767) : 32767;
     }
 }
 #endif
@@ -399,7 +409,7 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
         if (k < NVOICE)
             voice_give(&vp->v[k]);
     }
-    if (t->p[P_ALLOC] && !glide) {
+    if (OWN_PAR(t, P_ALLOC) && !glide) {
         for (i = 0; i < np; i++) {
             int32_t d = t->v[i].pitch_cur - (int32_t)note * 16;
             if (t->v[i].active)
@@ -470,7 +480,7 @@ static void glide_set(track_t *t, voice_t *v, int32_t from)   /* from: where it 
     if (from < 0)
         from = v->pitch16 * GL_ONE;
     gl_put(v, from);
-    if (t->p[P_GLMODE])
+    if (OWN_PAR(t, P_GLMODE))
         v->gstep = je_gl_tstep(from, v->pitch16, gl_rate(T_GLIDE(t)));
 }
 static int32_t glide_from(track_t *t, uint32_t note)    /* POLY: a note-on's origin, < 0 none (counts it with GLIDE off too) */
@@ -755,8 +765,8 @@ static void ly_note_on(track_t *t, uint32_t note, uint32_t vel)
     for (i = 0; i < NVOICE; i++)
         any |= t->v[i].gate;
     if (!any) {                                        /* fresh phrase: LFO retrigger (TRIG NOTE) and fade */
-        if (!t->p[P_LTRIG])
-            t->lfo_ph = (uint32_t)t->p[P_LPHASE] << 25;
+        if (!OWN_PAR(t, P_LTRIG))
+            t->lfo_ph = (uint32_t)OWN_PAR(t, P_LPHASE) << 25;
         t->lfo_fade = 0;
 #if FELUCCA_JUNO
         juno_lfo_rest(t);
@@ -1105,7 +1115,7 @@ static __attribute__((noinline)) void esync_coef(track_t *t)   /* (not inlined: 
                                                                     * audio ISR's loop over the voices) */
 {
     const int16_t *p = t->p;
-    if (p[P_ESYNC]) {
+    if (OWN_PAR(t, P_ESYNC)) {
         uint32_t q = beat_samples();
         T_ESYNC(t)[0] = esync_one(q, p[P_ATK], 0);
         T_ESYNC(t)[1] = esync_one(q, p[P_DEC], 1);
@@ -1560,7 +1570,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             m.amp1 = voice_soft(t, v, d, m.amp0, m.amp1, e->oneshot);
             v->env_out = m.amp1;
         }
-        if (v->pitch_cur != v->pitch16 || gl_fr[ti % NTRK][i])
+        if ((v->pitch_cur != v->pitch16 || gl_fr[ti % NTRK][i]) && !(t->engine == ENGI_DUAL && c8_hold(t, v)))
             glide_tick(t, v);
         if (!env && !m.amp0 && v->stage == 2 && !e->sampled)
         {                                               /* held at a silent sustain (SUS 0): nothing to render */
@@ -1568,7 +1578,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             d->re = 0;
             continue;
         }
-        pitch = v->pitch_cur + tune + bend16 + ((wlfo * ld_pit * 3) >> 15) + ((m.envq15 * p[P_ED_PIT] * 3) >> 15);
+        pitch = (t->engine == ENGI_DUAL ? c8_step(t, v->pitch_cur) : v->pitch_cur) + tune + bend16 + ((wlfo * ld_pit * 3) >> 15) + ((m.envq15 * p[P_ED_PIT] * 3) >> 15);
 #if YEI
         int32_t mini_m = 0;
         if (mini_d) {                                   /* J-MINI's modulation: oscillator 3 as it is now, or the filter's contour */
@@ -1640,7 +1650,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         }
         m.pitch16 = clamp(pitch, 0, 2047);
         m.inc = pitch_inc(m.pitch16);
-        fine = vq + v->fine + tune_fine + bend_fine + lfof + ((gl_fr[ti % NTRK][i] * 237) >> 20);   /* (the glide's: 14.8 = 1/16 st) */
+        fine = vq + v->fine + tune_fine + bend_fine + lfof + (t->engine == ENGI_DUAL && p[C8_CHO] & 4 ? 0 : (gl_fr[ti % NTRK][i] * 237) >> 20);   /* (the glide's: 14.8 = 1/16 st) */
         m.fine = fine;
         if (fine)                                        /* residual below 1/16 semitone */
             m.inc += (uint32_t)((int32_t)(m.inc >> 12) * fine);

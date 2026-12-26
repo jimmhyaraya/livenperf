@@ -36,7 +36,7 @@ typedef struct { const char *name; uint32_t col;                  /* pad LED col
 } yei_pad_t;
 /* a free pad (pad 16 in the tables: the framework's TAP): no name, dark, pad_press never called */
 #define YEI_PAD_FREE {0, 0, 0}
-#define YEI_NPG 5u
+#define YEI_NPG 7u
 /* a pad's light at option k of n as pad_lit gives it (yei_panels_common.h ypn_step): the last one 1 (full), the others
  * a step of light, 2 .. 99 %; ypn_step leaves which option of how many here for the framework (jr106.c jr_pad_col), which
  * shows a shade instead where the panel has them (yei_panel_t.tint) */
@@ -52,7 +52,7 @@ typedef struct yei_panel {
     const char *logo;               /* "J-106", "J-MINI", "J-PRO", "J-FISA", "J-C80" (drawn in the striped logo style) */
     const char *model;              /* bottom band text: NO trademarks (the per-group text below) */
     uint16_t band, band2, seg;      /* RGB565: preset band, bottom band, 7-segment digits */
-    yei_page_t pg[YEI_NPG];         /* (0.7: up to four, the last one FX; a synth with three leaves the fourth empty) */
+    yei_page_t pg[YEI_NPG];         /* (up to seven, the last one FX; the ones left over empty) */
     yei_pad_t pad[16];
     void (*pad_press)(int i);       /* pads 1..16 as 0..15 in the SWITCHES layer (15 TAP is the framework's, never
                                      * passed) */

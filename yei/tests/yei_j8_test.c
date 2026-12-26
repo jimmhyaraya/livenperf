@@ -382,7 +382,7 @@ static void check_panel(uint32_t e, uint32_t pi0, cres_t *res)
     if (pn->engi != E || strcmp(pn->logo, "J-8") || tm(pn->logo) || tm(pn->model))
         FAIL("panel: engine %u, logo %s, model %s", pn->engi, pn->logo, pn->model);
     host_tracks_init();
-    for (g = 0; g < YEI_NPG; g++) {
+    for (g = 0; g < 5u; g++) {
         if (!pn->pg[g].name || tm(pn->pg[g].name))
             FAIL("panel: page %u's name", g);
         for (k = 0; k < 8u; k++) {
@@ -417,7 +417,7 @@ static void check_panel(uint32_t e, uint32_t pi0, cres_t *res)
                     FAIL("panel: page %u knob %u: from %d (%s) to %d (%s)", g, k + 1u, a, v, z, w);
                 pair_mode_ = 0;
                 in_range(t, kn->name);
-            } else if (kn->param < 0xF0u || g != YEI_NPG - 1u) {
+            } else if (kn->param < 0xF0u || g != 4u) {
                 FAIL("panel: page %u knob %u: no parameter", g, k + 1u);
             }
         }

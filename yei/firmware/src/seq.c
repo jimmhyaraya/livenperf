@@ -1047,8 +1047,8 @@ static void seq_start(void)
         t->rat_left = 0;
         t->nd_late = t->nd_early = ND_NONE;
         t->nd_fired = 0;
-        if (t->p[P_LTRIG] && t->p[P_LSYNC])        /* LFO 2 FREE + SYNC: in time with the bars from PLAY */
-            t->lfo_ph = (uint32_t)t->p[P_LPHASE] << 25;
+        if (OWN_PAR(t, P_LTRIG) && t->p[P_LSYNC])        /* LFO 2 FREE + SYNC: in time with the bars from PLAY */
+            t->lfo_ph = (uint32_t)OWN_PAR(t, P_LPHASE) << 25;
     }
     song.tick = 0;
     beat_pos = 0; beat_n = 0;                      /* the ARP LED's beat from the top too */

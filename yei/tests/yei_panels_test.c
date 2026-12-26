@@ -146,19 +146,19 @@ int main(void)
                 if (seen[id]++)
                     FAIL("%s %s K%u (%s): parameter %u on two knobs", P->logo, P->pg[g].name, k + 1u, K->name, id);
             }
-        if (seen[P_LEVEL] || seen[P_ITYPE] || seen[P_IMIX] || np < 3u || P->pg[np - 1u].k[7].param != P_LEVEL || P->pg[np - 1u].k[0].param != P_VINT)
+        if (seen[P_LEVEL] || seen[P_ITYPE] || (seen[P_IMIX] && P->engi != ENGI_DUAL) || np < 3u || P->pg[np - 1u].k[7].param != P_LEVEL || P->pg[np - 1u].k[0].param != P_VINT)
             FAIL("%s: LEVEL is the FX page's K8 only, VINTAGE its K1, INSERT on no knob", P->logo);
         for (k = 0; k < 31u; k++) {         /* (0.7: a second page, where there is one; with it a pad may be free) */
             const yei_pad_t *D = k < 16u ? &P->pad[k] : P->pad2 ? &P->pad2[k - 16u] : 0;
             if (!D || (k != 15u && !D->name && !D->col && !D->lab))       /* (a free pad; 0.7.9: J-B3's 5, J-FISA's 6 too) */
                 continue;
-            if (k == 15u ? D->name || D->col || D->lab :
+            if (k == 15u && P->engi != ENGI_DUAL ? D->name || D->col || D->lab :
                            tm(D->name) || strlen(D->name) > 9u || D->col > 0xFFFFFFu ||
                            !D->col || (D->lab && (tm(D->lab) || strlen(D->lab) > 9u)))
                 FAIL("%s pad %u: name '%s' / label / colour (pad 16: free)", P->logo, k + 1u,
                      D->name ? D->name : "-");
         }
-        for (k = 15; k < 16u; k++) {        /* pad 16, free: even if pressed, nothing, and dark */
+        for (k = P->engi == ENGI_DUAL ? 16u : 15u; k < 16u; k++) {        /* pad 16, free (J-C80's: SUSTAIN II): even if pressed, nothing, and dark */
             int16_t before[P_COUNT];
             host_tracks_init();
             load(t, P->engi, P0[y]);

@@ -1455,11 +1455,11 @@ static void jr_tap(uint32_t now)
     }
 }
 static struct { uint32_t gen; int16_t v; } jr_ins;                       /* the INSERT pad 16 put out, until the next load */
-static int jr_ins_on(void) { return TSEL->p[P_ITYPE] != 0 || (jr_ins.gen == jr_load_gen && jr_ins.v); }
+static int jr_ins_on(void) { return eng_idx(TSEL->eng_req) != ENGI_DUAL && (TSEL->p[P_ITYPE] || (jr_ins.gen == jr_load_gen && jr_ins.v)); }
 static yei_pad_t JR_PAD_FW;
 /* INSERT's pad: 16, on a synth that has one of its own there (J-B3: LESLIE) 13, free on its panel */
 #define JR_PAD_INS2 12u
-static int jr_pad_ins(const yei_panel_t *pn, uint32_t p) { return !(pn && pn->npad2 && jr_pp2) && p == (pn && pn->pad[JR_PAD_TAP].name ? JR_PAD_INS2 : JR_PAD_TAP); }
+static int jr_pad_ins(const yei_panel_t *pn, uint32_t p) { return !(pn && (pn->engi == ENGI_DUAL || (pn->npad2 && jr_pp2))) && p == (pn && pn->pad[JR_PAD_TAP].name ? JR_PAD_INS2 : JR_PAD_TAP); }
 static const yei_pad_t *jr_pad_def(const yei_panel_t *pn, uint32_t p)
 {
     if (jr_pad_ins(pn, p)) {                            /* (0.7.3, JJ: TAP gone) pad 16: free and dark, but for a sound stored with

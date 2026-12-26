@@ -193,7 +193,7 @@ static int yj8_phead(char *a, char *b)
 }
 static const char *yj8_pgname(uint32_t pg)              /* the layer the page is of */
 {
-    static const char *const N[2][YEI_NPG] = {{"LFO U", "VCO U", "VCF U", "ENV1 U", 0}, {"LFO L", "VCO L", "VCF L", "ENV1 L", 0}};
+    static const char *const N[2][YEI_NPG] = {{"LFO U", "VCO U", "VCF U", "ENV U", 0}, {"LFO L", "VCO L", "VCF L", "ENV L", 0}};
     return pair_mode() ? N[TSEL != &trk[0]][pg % YEI_NPG] : 0;
 }
 static uint32_t yj8_kparam(uint32_t id)
