@@ -42,7 +42,7 @@ CODE = {0x2026: 0x85}                  # characters outside Latin-1 -> their one
 PHASES, PHASES_L = 4, 2                # horizontal phases per glyph (aa_raster.raster_font): S M, L
 # faces stored Huffman-coded (--huff): M and L. S, the most drawn and the least compressible (-15 %), stays
 # 2 px per byte, so the labels draw at full speed
-HUFF = [("M", "L", "J", "K", "P", "Q", "R", "S", "N", "X")]   # (J K P Q R: Jr-106 only, FELUCCA_JUNO=1: the patch name and the bank)
+HUFF = [("M", "L", "J", "K", "P", "Q", "R", "S", "N", "X", "T")]   # (J K P Q R: Jr-106 only, FELUCCA_JUNO=1: the patch name and the bank)
 # L draws only "FELUCCA", the UPDATE MODE countdown digit, the calibration's control names (panel.c
 # B_NAME / E_NAME) and MENU > LARGE's card values and page titles (ui_draw.c draw_column_tall, ui_graph.c
 # graph_title: # . / J W too; a value with another character is set in M): a sparse face of those glyphs, the
@@ -58,14 +58,25 @@ TALL = {"S": ("Medium", 1.2, 0.95, 2, 19), "M": ("Medium", 1.29, 0.95, 1, 22), "
 SHIFT = {k: v[3:] for k, v in TALL.items()}   # rows less over the capitals, the line's height
 
 
-def tall(name):
-    """TALL's face: the font's outlines sy times as high and sx as wide, unhinted, in a file of its own"""
+# T (JJ, 26-Dec, UX): the synth's name in the status bar alone, J at the height of the square beside it (capitals 17): only the
+# glyphs of the names (yei_panel_t.model; yei_name_test.c checks them)
+T_CHARS = "013678ABCDFIMNOPRSVXZ"
+
+
+def tall(name, src=None, sy=None):
+    """TALL's face (or the font src): its outlines sy times as high and sx as wide, unhinted, in a file of its own; sy 0: capitals
+    of 17 px at 24"""
     from fontTools.pens.recordingPen import DecomposingRecordingPen
     from fontTools.pens.transformPen import TransformPen
     from fontTools.pens.ttGlyphPen import TTGlyphPen
     from fontTools.ttLib import TTFont
-    w, sy, sx = TALL[name][:3]
-    f = TTFont(str(FONTS.parent / "assets" / "fonts" / ("SairaExtraCondensed-%s.ttf" % w)))
+    if src is None:
+        w, sy, sx = TALL[name][:3]
+        src = str(FONTS.parent / "assets" / "fonts" / ("SairaExtraCondensed-%s.ttf" % w))
+    else:
+        sx = 1
+    f = TTFont(src)
+    sy = sy or 17 * f["head"].unitsPerEm / (24 * f["OS/2"].sCapHeight)
     gs, g = f.getGlyphSet(), {}
     for n in f.getGlyphOrder():
         rec, pen = DecomposingRecordingPen(gs), TTGlyphPen(None)
@@ -79,7 +90,7 @@ def tall(name):
             del f[t]
     f["hmtx"].metrics = {k: (round(a * sx), round(b * sx)) for k, (a, b) in f["hmtx"].metrics.items()}
     f["hhea"].ascent, f["hhea"].descent = int(f["hhea"].ascent * sy), int(f["hhea"].descent * sy)
-    p = os.path.join(tempfile.mkdtemp(), "Saira%s.ttf" % name)
+    p = os.path.join(tempfile.mkdtemp(), "Tall%s.ttf" % name)
     f.save(p)
     return p
 
@@ -102,6 +113,7 @@ def jr106_faces(fallback):
             ("N", tall("N"), 11, (32, 126), [], 0.0, PHASES_L),
             ("X", str(sa / "SairaExtraCondensed-SemiBold.ttf"), 18, (32, 122), [], 0.0, PHASES_L),
             ("J", f, 24, (32, 126), [], 0.0, PHASES_L),
+            ("T", tall("T", f, 0) if r.exists() else f, 24, (32, 32), [ord(c) for c in T_CHARS], 0.0, 1),
             ("K", f, 28, (32, 32), [ord(c) for c in "-0123456789ABEFGKNPRSTVX"], 0.0, PHASES_L),   # (0.4: ENV / FX in the footer)
             ("P", f, 34, (32, 126), [], 0.0, PHASES_L),
             ("Q", f, 46, (32, 126), [], 0.0, 1),
@@ -236,7 +248,7 @@ def emit(face, tracking, gamma, kern_min):
             table.append((len(data), adv16, bx, by, bw, bh))
             data += b
         table += [(off,) + table[-1][1:]] * (phases - len(ph))   # one phase (aa_raster.FIXED): the same bitmap
-    if ftrack is not None and name in SHIFT and "Saira" in font:
+    if ftrack is not None and name in SHIFT and "Tall" in font:
         d, h = SHIFT[name]
         table = [(o, adv, bx, max(by - d, 0), bw, bh) for o, adv, bx, by, bw, bh in table]
         r["h"], r["asc"] = h, r["asc"] - d

@@ -5,6 +5,7 @@
  *   N-2  each of those notices, and the framework's (listed), in the font of the status bar, ends before the battery;
  *        the ones that fell to the small font are printed
  *   N-3  a synth picked says nothing (its name is there); J-FAV does
+ *   N-5  AF_T (tools/gen_aa_font.py T_CHARS) has every letter of every name
  * cc -O1 -w -pthread -Ibuild/gen -Ifirmware/src -Itests -o X tests/yei_name_test.c -lm */
 #define YEI_RENDER_LIB 1
 #include "yei_render.c"
@@ -104,6 +105,14 @@ int main(void)
     CK(!lbad, "N-4  every knob's name and value fit their line (the longest %u of 214, %u do not)", lmax, lbad);
     CK(!nbad && seen_n > 100u, "N-1  %u notices on every synth: the name stays (%u gone)", seen_n, nbad);
     CK(!wbad, "N-2  .. each whole before the battery (%u in the small font, %u cut)", sbad, wbad);
+    lbad = 0;
+    for (g = 0; g < (uint32_t)YEI_NPRESET / YEI_GSIZE; g++)
+        if (g == YEI_GU || yg_count(g)) {
+            yload(g * YEI_GSIZE);
+            for (const char *c = jr_pn()->model; *c; c++)
+                lbad += glyph_at(&AF_T, (uint8_t)*c) < 0;
+        }
+    CK(!lbad, "N-5  the names' letters are all in their face (%u missing)", lbad);
     yload(0), ui.msg_t = 0, ui.msg[0] = 0;
     ui_message("X"), jr_synth_jump(1);
     CK(!ui.msg_t, "N-3  the next synth says nothing: \"%s\"", ui.msg);

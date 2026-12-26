@@ -2356,7 +2356,7 @@ static uint32_t jr_h(uint32_t h, uint32_t v) { return (h ^ v) * 16777619u; }
 static uint32_t jr_hs(uint32_t h, const char *s) { while (*s) h = jr_h(h, (uint8_t)*s++); return h; }
 
 /* the synth's name (JJ, 26-Dec, UX): "Yei" in a square of the preset band's colour at x 8, a part of the name, always there;
- * 6 px after it the model (yei_panel_t.model), Rajdhani Bold 24 (AF_J), white, on rows 5..19 as all that is on the bar. -> its right end */
+ * 6 px after it the model (yei_panel_t.model), Rajdhani Bold 24 drawn 17 px high (AF_T), white, as tall as the square, rows 5..21. -> its right end */
 #define JR_YEI_W 17
 /* the model's name from x on, a letter at a time (JJ, UX: 26-Dec: as far from one another by the eye: a 1 has more air than
  * the others in this face), for this name alone; draw 0: only its right end */
@@ -2370,8 +2370,8 @@ static int32_t jr_model(int32_t x, const char *s, int draw)
             x += K[k].a == was && K[k].b == *s ? K[k].dx : 0;
         c[0] = *s;
         if (draw)
-            cv_text(x, 20 - (int32_t)AF_J.asc, &AF_J, c, JR_WHITE);
-        x += text_w(&AF_J, c);
+            cv_text(x, 22 - (int32_t)AF_T.asc, &AF_T, c, JR_WHITE);
+        x += text_w(&AF_T, c);
     }
     return x;
 }
