@@ -244,7 +244,7 @@ async function exampleFiles() {
   }
   for (const [id, both, own = true] of [["567260", false], ["567251", true], ["567270", false, false]]) {   /* the 2.7 package: the USER > NAME notice says 2.6.1 fixed it; its own note, and 2.6's too for a unit from before; none to a unit of 2.7 */
     const { page, ctx } = await open("v27", [{ ...ELITE, identity: "SMK-37 Elite_" + id, name: "SMK-37 Elite" }]); await connect(page); const w = await text(page, "#warnBox"), t26 = await text(page, "#note26");
-    ok(/2\.6\.1 fixes/.test(t26) && /backup made before/.test(t26) && /CHIP and OPS4 are retired/.test(w) === own && /2\.6 renews/.test(w) === both, `the 2.7 package over ${id}: its notes`); await ctx.close();
+    ok(/2\.6\.1 fixes/.test(t26) && /backup made before/.test(t26) && /CHIP and OPS4 are retired/.test(w) === own && /2\.6 renews/.test(w) === both && /USER has 42 fewer places/.test(w) === own, `the 2.7 package over ${id}: its notes`); await ctx.close();
   }
   for (const [id, says] of [["567260", /It runs LIVEnPERF\./], ["016", /It runs another firmware \(factory or third party\)\.$/]]) {   /* (QW-27-10, 11) an FM-1 on the Yei Edition's page: it has no package for it, and says where to go */
     const { page, ctx } = await open("yei", [{ ...FM1, file: null, identity: "FM-1_" + id, name: "FM-1" }]); await connect(page); const w = await text(page, "#modelMsg"), f = (await text(page, "#found")).trim();
