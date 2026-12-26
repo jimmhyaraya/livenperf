@@ -130,6 +130,31 @@ int main(void)
                     bad += q != (a ? (uint32_t)MINI_TRK : (uint32_t)PM_TRK) && v[q] != TSEL->p[q];
             }
     CK(!bad, "G-6 KEYBOARD, the knob and the pads the same, nothing else moved (%u turns and presses, %u bad)", n, bad);
+    {   /* (JJ) the knob being turned is filled, and only it: a page at rest has none; 2 s and it is as the others, nothing more is drawn */
+        uint32_t g, p, k, ok = 1, seen = 0;
+        for (g = 0; g < (uint32_t)YEI_NPRESET / YEI_GSIZE; g++) {
+            if (g == YEI_GU || !yg_count(g))
+                continue;
+            yload(g * YEI_GSIZE);
+            jr_pads = jr_pk = jr_plv = jr_arpg = 0;
+            for (p = 0; p < jr_npage(jr_pn()); p++) {
+                jr_page = (uint8_t)p;
+                ok &= jr_lit() == 8u;
+                for (k = 0; k < 8u; k++) {
+                    if (!jr_knob(k))
+                        continue;
+                    jr_turn(k, 1), ok &= jr_page == p ? jr_lit() == k : 1u;
+                    fm1_ms += 1900, ok &= jr_page == p ? jr_lit() == k : 1u;
+                    if (k & 1u)                         /* (the next one takes it at once, or it goes out) */
+                        fm1_ms += 200, ok &= jr_lit() == 8u;
+                    seen++, jr_page = (uint8_t)p;
+                }
+                fm1_ms += 2100;
+            }
+        }
+        printf("yei page: the knob being turned is filled, for 2 s, on every page (%u knobs): %s\n", (unsigned)seen, ok ? "ok" : "FAIL");
+        cfails += !ok;
+    }
     printf("yei page: %s (%d FAIL)\n", cfails ? "FAILED" : "all ok", cfails);
     return cfails != 0;
 }

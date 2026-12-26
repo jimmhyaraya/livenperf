@@ -248,6 +248,19 @@ static const char *jr_pgname(const yei_panel_t *pn, uint32_t pg)   /* knob page 
     const char *s = pn->pgname ? pn->pgname(pg) : 0;
     return s ? s : pn->pg[pg % YEI_NPG].name;
 }
+/* (JJ) the knob being turned is filled, 2 s past its last detent; at rest, and on a page just opened, all eight look alike */
+#define JR_LIT_MS 2000u
+static uint8_t jr_litk, jr_litpg;                       /* 1 + that knob (0 none), and the page it was turned on */
+static uint32_t jr_litms;
+static const yei_panel_t *jr_litpn;
+static uint32_t jr_litp(void) { return jr_page | (uint32_t)jr_arpg << 3; }
+static void jr_light(uint32_t j) { jr_hot = (uint8_t)j, jr_litk = (uint8_t)(j + 1u), jr_litpg = (uint8_t)jr_litp(), jr_litms = fm1_ms, jr_litpn = jr_pn(); }
+static uint32_t jr_lit(void)                            /* the knob filled, 8: none */
+{
+    if (jr_litk && (fm1_ms - jr_litms >= JR_LIT_MS || jr_litpg != jr_litp() || jr_litpn != jr_pn()))
+        jr_litk = 0;
+    return jr_litk ? jr_litk - 1u : 8u;
+}
 static uint8_t jr_opened;                               /* (a pad opened a knob page: jr_pad shows it, not the pads) */
 static void yei_open_page(uint32_t pg, uint32_t knob)   /* (the panels' pads that choose what the knobs edit) */
 {
@@ -684,7 +697,7 @@ static void jr_turn(uint32_t j, int32_t s)
     const yei_knob_t *k = jr_knob(j);
     if (!k)
         return;                                         /* (an empty knob) */
-    jr_hot = (uint8_t)j;
+    jr_light(j);
     if (jr_pk)                                          /* (0.7.4: the pads shown by a pad: the knob's page again) */
         jr_pk = jr_pads = 0, ui.force = 1;
     jr_view_t = 0;                                      /* (the bars again, at once) */
@@ -1703,7 +1716,7 @@ static void jr_ffx(uint32_t i, uint32_t v)
         str_cpy(ui.msg + str_len(ui.msg), x < p ? " UP" : " DOWN", sizeof ui.msg - str_len(ui.msg));
     for (k = 0; k < 8u; k++)                                       /* the page shown has its knob: lit */
         if ((kn = jr_knob(k)) && kn->param == id)
-            jr_hot = (uint8_t)k;
+            jr_light(k);
     jr_view_t = 0;                                                 /* (what changed is drawn, as smk_faders: not the screen
                                                                     * whole, which held the next step 77 ms; QA YF-1) */
 }
@@ -2606,7 +2619,7 @@ static void jr_draw_bank(const yei_panel_t *pn)
     }
 }
 
-/* the page's 8 bars, always: the knob touched last (or the first) framed white, its name and value above */
+/* the page's 8 bars, always: the knob being turned framed white; the name of the one touched last (or the first), and its value above */
 /* YEI-P-14: a knob that is not the preset's (VOLUME, REV TYPE, DLY TYPE, DLY TIME, TUNE: globals, not saved with it) */
 static int jr_kglobal(const yei_knob_t *k)
 {
@@ -2740,7 +2753,7 @@ static void jr_center_dials(const yei_panel_t *pn)
     const yei_psec_t *ks = jr_ksp(pn);
     char n[JR_KN], v[24];
     const int8_t *ic;
-    uint32_t k;
+    uint32_t k, lit = jr_lit();
     for (; jr_dmask == 0xFFu && ks && ks->name; ks++) {
         uint32_t row;
         for (row = ks->a / 4u; row <= ks->b / 4u && row < 2u; row++) {
@@ -2758,7 +2771,7 @@ static void jr_center_dials(const yei_panel_t *pn)
     }
     for (k = 0; k < 8u; k++) {
         const char *nm = jr_kdp(pn, k);
-        int32_t x = 30 + (int32_t)(k % 4u) * 60 - jr_dx, y = 41 + (int32_t)(k / 4u) * 77, nv, hot = k == jr_hot, word;
+        int32_t x = 30 + (int32_t)(k % 4u) * 60 - jr_dx, y = 41 + (int32_t)(k / 4u) * 77, nv, hot = k == lit, word;
         uint16_t in = hot ? pg->col : RGB(30, 32, 38);
         uint32_t w;
         if (!nm || !jr_knob(k) || !(jr_dmask >> k & 1u))
@@ -2795,7 +2808,7 @@ static void jr_center_knobs(const yei_panel_t *pn)
     }
     const yei_page_t *pg = jr_pgp(pn);
     char n[JR_KN], v[24];
-    uint32_t k;
+    uint32_t k, lit = jr_lit();
     const yei_psec_t *ks = jr_ksp(pn);
     int32_t JR_BAR_Y_ = JR_BAR_Y + (ks ? 14 : 0), JR_BAR_H_ = JR_BAR_H - (ks ? 14 : 0);   /* (the bars shorter under the names) */
     for (; jr_cstrip && ks && ks->name; ks++) {         /* (0.7, UX / JJ) the sections' names over their bars, a line under each */
@@ -2805,14 +2818,14 @@ static void jr_center_knobs(const yei_panel_t *pn)
     }
     for (k = 0; jr_cstrip && k < 8u; k++) {
         const yei_knob_t *kn = jr_knob(k);
-        int32_t x = JR_BAR_X + (int32_t)k * 28, nv, hgt, hot = k == jr_hot;
+        int32_t x = JR_BAR_X + (int32_t)k * 28, nv, hgt, hot = k == lit;
         uint16_t c;
         if (!kn)
             continue;                                   /* (an empty knob: no bar) */
         nv = jr_kshow(k, n, v);
         c = kn->col ? kn->col : pg->col;
         hgt = clamp(nv, 0, 100) * (JR_BAR_H_ - 1) / 100;
-        if (hot)                                        /* the knob touched last: framed white, 1 px outside */
+        if (hot)                                        /* the knob being turned: framed white, 1 px outside */
             cv_rect(x - 1, JR_BAR_Y_ - 1, 14, JR_BAR_H_ + 2, JR_WHITE);
         cv_rect(x, JR_BAR_Y_, 12, JR_BAR_H_, JR_TRACK);   /* the track, 12 px; the bar 8 px in it */
         if (kn->show == 2u || kn->show == 3u) {         /* signed: from the middle */
@@ -3100,7 +3113,7 @@ static void jr_lv_fit(const char *lab, char *v)
 }
 static void jr_center_list(const yei_panel_t *pn)
 {
-    uint32_t pg, k, keep = jr_page, np = jr_npage(pn);
+    uint32_t pg, k, lit = jr_lit(), keep = jr_page, np = jr_npage(pn);
     char n[JR_KN], v[24];
     if (!jr_cstrip) {
         jr_center_knobs(pn);
@@ -3113,7 +3126,7 @@ static void jr_center_list(const yei_panel_t *pn)
         jr_page = (uint8_t)pg;
         for (k = 0; k < 8u; k++) {
             const yei_knob_t *kn = jr_knob(k);
-            int32_t y = JR_BAR_Y + (int32_t)k * JR_LV_ROW, cur = pg == keep, hot = cur && k == jr_hot;
+            int32_t y = JR_BAR_Y + (int32_t)k * JR_LV_ROW, cur = pg == keep, hot = cur && k == lit;
             if (!kn)
                 continue;
             jr_kshow(k, n, v);
@@ -3135,20 +3148,20 @@ static void jr_center_list(const yei_panel_t *pn)
 static void jr_draw_center(const yei_panel_t *pn)
 {
     static uint32_t last, dlast, clast, dsig[8];
-    static uint8_t dhot = 0xFF;                         /* (the knob drawn as moved last) */
+    static uint8_t dhot = 0xFF;                         /* (the knob drawn filled) */
     static uint8_t dok;                                 /* the round knobs are on the screen, drawn whole, as dlast / dsig say */
     uint32_t v = jr_patch || jr_write ? 3u : jr_view_t && jr_view == 2u ? 2u : jr_plv ? 4u : jr_pads ? 1u : 0u, h, k, l;
-    uint32_t dial = v == 0u && jr_dial(), dh = 0, cs = 0, ds[8] = { 0 };
-    h = jr_h(jr_h(jr_h(jr_h(2166136261u, v), jr_page | (uint32_t)jr_arpg << 7), jr_hot), (uint32_t)(uintptr_t)pn);
+    uint32_t dial = v == 0u && jr_dial(), dh = 0, cs = 0, ds[8] = { 0 }, lit = jr_lit();
+    h = jr_h(jr_h(jr_h(jr_h(2166136261u, v), jr_page | (uint32_t)jr_arpg << 7), jr_hot | lit << 4), (uint32_t)(uintptr_t)pn);
     if (v <= 1u || v == 4u) {                           /* the bars (PADS: its knob's line): what they show */
         char n[JR_KN], s[24];
         uint32_t keep = jr_page, pg;
         for (k = 0; k < 8u; k++) {
             uint32_t nv = (uint32_t)jr_kshow(k, n, s);
             h = jr_hs(jr_h(h, nv), s);
-            if (dial) {                                 /* (a cell: its knob, name, value, and if it was moved last) */
+            if (dial) {                                 /* (a cell: its knob, name, value, and if it is being turned) */
                 const char *nm = jr_kdp(pn, k);
-                ds[k] = jr_hs(jr_h(jr_h(jr_h(2166136261u, nv), (uint32_t)(k == jr_hot) | (jr_knob(k) ? 2u : 0u)),
+                ds[k] = jr_hs(jr_h(jr_h(jr_h(2166136261u, nv), (uint32_t)(k == lit) | (jr_knob(k) ? 2u : 0u)),
                                    (uint32_t)(uintptr_t)nm), s);
             }
         }
@@ -3188,10 +3201,10 @@ static void jr_draw_center(const yei_panel_t *pn)
             ch |= 1u << k;
             /* (QA Y70-27: a name wider than its cell reaches 2 px into the next ones, and its colour says if its knob
              * was the one moved last: then those cells too) */
-            if (nm && (k == jr_hot) != (k == dhot) && text_w(&AF_M, nm) > 58)
+            if (nm && (k == lit) != (k == dhot) && text_w(&AF_M, nm) > 58)
                 ch |= (k % 4u ? 1u << (k - 1u) : 0u) | (k % 4u != 3u ? 1u << (k + 1u) : 0u);
         }
-        dhot = jr_hot;
+        dhot = (uint8_t)lit;
         for (k = 0; k < 8u; k++) {
             int32_t y0 = 17 + (int32_t)(k / 4u) * 77;
             if (!(ch >> k & 1u))
@@ -3225,7 +3238,7 @@ static void jr_draw_center(const yei_panel_t *pn)
     dok = (uint8_t)dial;
     dlast = dh;
     clast = cs;
-    dhot = jr_hot;
+    dhot = (uint8_t)lit;
     for (k = 0; k < 8u; k++)
         dsig[k] = ds[k];
     /* 125 rows, more than the canvas (CV_MAX, 124): two strips, the line of the knob's name and value (rows 0..22)
