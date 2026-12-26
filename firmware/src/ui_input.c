@@ -621,7 +621,7 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
     if (pg->scope != SC_GLOBAL)
         id = (uint32_t)(vp - TSEL->p);                    /* (2.6: the value it turns, engine_t.fltv) */
     /* (LIVEnPERF 2.7, QA S27-04: every list of names over a range, PHYS's CHRD and NOISE's LEN too: they took 16 detents a name) */
-    v = d->fmt == F_INT && d->names ? names_turn(d, *vp, steps)   /* (a name a detent) */
+    v = d->fmt == F_INT && d->names && d->names[1] ? names_turn(d, *vp, steps)   /* (a name a detent; QA S262-2: not J-8's Hz, one name that is the value's text) */
                                     : clamp(*vp + accel(EN_K1 + slot, steps, d->names ? 0 : d->max - d->min), d->min, d->max);
     *vp = (int16_t)v;
     if (pg->scope != SC_GLOBAL && TSEL->engine == ENGI_POLYMOD && id == P_X8)
@@ -1198,6 +1198,9 @@ UI_SMALL static void ui_input(void)
     pc_poll();                                          /* MIDI Program Change: a sound (2.6, ui.c) */
     midi_chan_fix();                                    /* GLO > MIDI: no channel on two tracks (2.6, ui.c) */
     fm6_poll();                                         /* FM6: PTCH turned -> its patch */
+    cz_poll();                                          /* LIVEnPERF 2.7: J-CZ1: its tone's envelopes */
+    if (cz_say)
+        ui_message(cz_say), cz_say = 0;                 /* (why a knob of its panel did nothing) */
     ml_poll();                                          /* MIDI LEARN: a CC came for the picked parameter (2.6) */
     page_fix();                                         /* (a page the track does not have: its neighbour, 2.6) */
     midi_entry();                                       /* (the STEP page's MIDI notes: read every frame, 2.6) */
@@ -1402,7 +1405,7 @@ UI_SMALL static void ui_input(void)
             continue;
         if (lnp_on_knob(k, s))
             continue;                                   /* LIVEnPERF: on STAGE, the performance knobs (lnp_ui.c) */
-        if (ui.home || pg->scope == SC_STEP || pg->scope == SC_TRK || page_desc(pg, k, &hv) ||
+        if (ui.home || pg->scope == SC_STEP || pg->scope == SC_TRK || page_desc(pg, k, &hv) || lnp_panel_vp(pg, k) ||
             (pg->graph == GR_USER && k == 0u)) {     /* (not an empty column, nor "DRUM TRACK") */
             ui.hot_col = (uint8_t)k;
             ui.hot_t = 40;

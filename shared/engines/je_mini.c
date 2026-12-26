@@ -297,6 +297,17 @@ static void mini_noise(int32_t *b, uint32_t n, int32_t lv, int pink)
     }
 }
 #endif
+/* mini_render's four stages for a sample x of theirs, then the volume; out */
+#define MINI_MUL(a, k) ((int32_t)(((int64_t)(a) * (int32_t)(k)) >> 16))   /* (CPU) mulq16 as one product */
+#define MINI_POLE(st) (vv = MINI_MUL(x - st, g), x = vv + st, st = x + vv)
+#define MINI_STAGES() do { \
+        MINI_POLE(s1); \
+        MINI_POLE(s2); \
+        MINI_POLE(s3); \
+        MINI_POLE(s4); \
+        out[i] += mulq15(mulq15(x >> 7, amp0 + ((ax + ((ax >> 31) & (CTL - 1))) >> CTL_LOG2)), VOICE_FS) << 1; \
+        ax += da; \
+    } while (0)
 /* a voice's block. The filter: four one-pole stages (TPT), signals Q22, EMPH's feedback solved with no delay
  * (u = (x - k S) / (1 + k G^4), S the output the states alone give), then the input pair's saturation, tanh. The cutoff
  * moves in steps of 8 samples while it moves (a contour of 8 octaves in 10 ms). The block's values, worked out together
@@ -390,25 +401,18 @@ static void mini_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
         a1 = 0xFFFFFFFFu / (65536u + (((uint32_t)kq * ((g2 * g2) >> 16)) >> 13));
         if (a1 > 65535u)
             a1 = 65535u;
+        if (!kq)                                                       /* LIVEnPERF (CPU): EMPH at 0, no feedback: S not worked out */
+            for (; i < end; i++) {
+                int32_t x = softclip((mix[i] * drv) >> 12), vv;
+                x = softclip(MINI_MUL(x * 8, a1) >> 3) * 128;
+                MINI_STAGES();
+            }
         for (; i < end; i++) {
             int32_t s = softclip((mix[i] * drv) >> 12), x, vv;               /* the mixer, driven */
-            x = s4 + mulq16(s3 + mulq16(s2 + mulq16(s1, g), g), g);
-            x -= mulq16(x, g);                                               /* S */
-            x = softclip(mulq16(s * 8 - (mulq16(x, (uint32_t)kq) >> 1), a1) >> 3) * 128;
-            vv = mulq16(x - s1, g);
-            x = vv + s1;
-            s1 = x + vv;
-            vv = mulq16(x - s2, g);
-            x = vv + s2;
-            s2 = x + vv;
-            vv = mulq16(x - s3, g);
-            x = vv + s3;
-            s3 = x + vv;
-            vv = mulq16(x - s4, g);
-            x = vv + s4;
-            s4 = x + vv;
-            out[i] += mulq15(mulq15(x >> 7, amp0 + ((ax + ((ax >> 31) & (CTL - 1))) >> CTL_LOG2)), VOICE_FS) << 1;
-            ax += da;
+            x = s4 + MINI_MUL(s3 + MINI_MUL(s2 + MINI_MUL(s1, g), g), g);
+            x -= MINI_MUL(x, g);                                               /* S */
+            x = softclip(MINI_MUL(s * 8 - (MINI_MUL(x, (uint32_t)kq) >> 1), a1) >> 3) * 128;
+            MINI_STAGES();
         }
     }
     v->ph[0] = ph0 + inc1 * n;

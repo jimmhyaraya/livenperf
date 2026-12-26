@@ -161,7 +161,7 @@ UI_SMALL static void lnp_snd_label12(char *b, uint32_t s, uint32_t r)   /* (2.0.
 }
 /* GLO's pages, what each is for, in the footer in place of the track's sound (Jim, UX Expert 2026-12-05): by the
  * page's place in GLO, 1..11 / 1..13 (the SMK; 2.0 a port with FADERS 1..12) (14 letters at most) */
-static const char *const LNP_GLO_TI[] = {"CLICK + SYNC", "LIVE TIMING", "KEY VELOCITY", "MIDI CHANNELS", "MIDI OPTIONS",
+static const char *const LNP_GLO_TI[] = {"CLICK + SYNC", "LIVE PLAY" /* (2.7, UX: NOTES is no timing; was LIVE TIMING) */, "KEY VELOCITY", "MIDI CHANNELS", "MIDI OPTIONS",
                                          "PLAYER CH", "PEDAL MAP", "REMOTE MAP",
 #if LNP_FADERS
                                          "FADERS",                       /* (the SMK-37's; 2.0 a port's, lnp_pads.c) */
@@ -375,6 +375,7 @@ UI_SMALL static uint32_t lnp_sig(void)                  /* ui_draw.c graph_signa
            (uint32_t)(uintptr_t)lnp_setobj_xip ^ (uint32_t)lnp_pact * 0x6F3u ^ (uint32_t)lnp_plearn * 0x7A1u ^
            (uint32_t)lnp_mute * 0x3Bu ^ lnp_rmt_sig() ^ (uint32_t)arp_pref[song.sel % NPART] * 0x2Du ^
            (!ui.home && cur_page()->graph == GR_LPAT && song.playing ? TSEL->arp_idx * 0x9Du + 1u : 0u) ^   /* (0.9) */
+           (lnp_ld_mode + 4u * lnp_play_k) * 0x5E3u ^              /* (2.7: NOTES' three counts) */
            ((uint32_t)lnp_bl_n << 20 ^ (uint32_t)lnp_bl_on << 31) ^ LNP_BT_SIG * 0x3C5u ^
            ((uint32_t)vel_ed << 24 ^ (uint32_t)vel_curve << 16 ^ (uint32_t)vel_min << 8 ^ vel_max) * 0x2545F491u;   /* (1.1.2: VELO's curve drawn
                                                           * again when it changes, Jim on the Elite) */   /* (0.9.1: the battery log, -test only) */   /* (the pedal's and the remote's lists: what they show) */
@@ -1302,6 +1303,19 @@ UI_SMALL static void lnp_graph(uint32_t g)
     case GR_LSETUP:                                      /* (1.0: no menu behind it) KNOB 4's actions */
     case GR_LSET2:                                       /* (1.0, Jim 2026-12-09) what the menu had that matters */
         lnp_glo_draw(g);
+#if LNP_LOAD
+        if (g == GR_LPLAY && !is_drum(&trk[song.sel % NTRK])) {   /* (2.7, UX) the preset's notes at once in each mode */
+            static const uint8_t MO[LNP_LD_N] = {LNP_LD_SAFE, LNP_LD_NORMAL, LNP_LD_MAX}, MX[LNP_LD_N] = {14, 84, 176};
+            uint32_t i;
+            for (i = 0; i < LNP_LD_N; i++) {
+                char b[12];
+                str_cpy(b, LNP_LD_NAME[MO[i]], sizeof b);
+                str_cpy(b + str_len(b), " ", 2);
+                fmt_int(b + str_len(b), (int32_t)lnp_ld_notes(song.sel, MO[i]));
+                cv_text(MX[i], 102, &FONT_S, b, MO[i] == lnp_ld_mode ? C_HI : C_GRAY);
+            }
+        }
+#endif
         if (g == GR_LSETUP && lnp_fac_hold)              /* (1.4.3: SAVE held for ERASE ALL, the 3 s as Show's bar) */
             cv_rect(0, H_GRAPH - 6, (int32_t)((lnp_fac_hold < 3000u ? lnp_fac_hold : 3000u) * 240u / 3000u), 4,
                     RGB(255, 60, 60));
@@ -1688,8 +1702,13 @@ UI_SMALL static void lnp_columns(uint32_t g)
         draw_column(1, "COUNT", lnp_cin ? "1 BAR" : "OFF", "", VAL(1u), -1, ICON_AUTO);
         if (LNP_PARTS_KEEP)                          /* (1.1, Jim 2026-12-11: no parts; their tests keep them) */
             draw_column(2, "PARTS", lnp_parts_on ? "ON" : "OFF", "", VAL(2u), -1, ICON_AUTO);
+#if LNP_LOAD
+        else
+            draw_column(2, "NOTES", LNP_LD_NAME[lnp_ld_mode], "", VAL(2u), -1, ICON_AUTO);   /* (2.7) lnp_load.h */
+#else
         else
             draw_column(2, "", "", "", C_DIM, -1, ICON_AUTO);
+#endif
         lnp_pct1(v, song.g[G_DUCK]);   /* (a decimal: every step seen, Jim J1) */
         draw_column(3, "DUCK", v, "%", VAL(3u), song.g[G_DUCK] * 1000 / 127, ICON_AUTO);
         break;
@@ -1828,7 +1847,7 @@ UI_SMALL static void lnp_disarm(void)
 static uint32_t lnp_arm_out_t;                          /* (2.4, QA 12) when a KNOB 4 question ran out ((ms | 1), 0: none) */
 UI_SMALL static void lnp_on_page(void)
 {
-    lnp_act_pg = 0xFFu;
+    lnp_act_pg = 0xFFu, lnp_play_k = 0;
     lnp_arm_out_t = 0;                                   /* (2.5, Auditor L-5: that page's question, not this one's) */
     lnp_disarm();
 }
@@ -1967,8 +1986,8 @@ UI_SMALL static void lnp_urn_save(void)
     r = *up_crec(k);
     memset(r.name, 0, sizeof r.name);
     memcpy(r.name, lnp_urn_nm, n);
-    r.kind = (uint8_t)(lnp_urn_k | (r.kind & UP_KIND_FL));   /* (1.4: and its kind; 2.7, QA S27-08: the record's marks
-                                                          * stay: without them a J- engine's own values read as 2.5's) */
+    r.kind = (uint8_t)(lnp_urn_k | (r.kind & UP_KIND_FL));   /* (1.4: and its kind; 2.6.1, QA S27-08: the record's marks
+                                                          * stays: without it a J- engine's own values read as 2.5's) */
     lnp_urn = 0, lnp_act = 0;
     ui_message(up_putc(k, &r) ? "SAVE FAILED" : "NAME SAVED");
 }
@@ -2063,7 +2082,7 @@ UI_SMALL static int lnp_bok(uint32_t v)                  /* row v shown (TYPE, E
     } else if (v < LNP_BF) {
         if (t == 1u || !up_used(v - LNP_BO))
             return 0;
-        kd = up_kind(v - LNP_BO);                        /* (2.7, Port: without the record's marks) */
+        kd = up_kind(v - LNP_BO);                        /* (2.6.1: without the record's mark) */
         if (t >= 3u && kd != (t == 11u ? 0u : t - 2u))
             return 0;
     } else if (v >= LNP_BN || v - LNP_BF >= bank_n || (t && (t < 3u || t > 10u || BANK[bank_list[v - LNP_BF]].kind != t - 3u))) {
@@ -2780,8 +2799,8 @@ UI_SMALL static void lnp_act_cols(uint32_t from)        /* KNOB 4: ACTION; the k
     draw_column(3, lnp_bname(B_SAVE), LNP_SEQ_UI ? "" : t->g == GR_LPED && lnp_plearn ? "PRESS" : lnp_act_name(t), "",
                 VAL(3u), -1, ICON_AUTO);         /* (2.1, UX: the button that does it, as printed: the SMK's PARA) */
 }
-/* GLO > INFO (Jim 2026-12-08): the version, the model, who made it, what it stands on; a line kept for the testers */
-#define LNP_TESTERS ""                                   /* (the testers' names, when there are: one line, 28 letters) */
+/* GLO > INFO (Jim 2026-12-08): the version, the model, who made it, what it stands on; (2.7, Jim
+ * 2026-12-25) BETA: until the release he announces, an update may not keep what older ones saved */
 UI_SMALL static void lnp_graph_info(void)
 {
 #if BOARD_SMK37
@@ -2801,13 +2820,11 @@ UI_SMALL static void lnp_graph_info(void)
     lnp_bl_draw();                                       /* (0.9.1: the battery log, in place of the credits) */
     return;
 #endif
-    for (i = 0; i < 3u; i++) {                           /* (2.0: the credits in lnp_glo_help, a port's INFO too) */
+    for (i = 0; i < 4u; i++) {                           /* (2.0: the credits in lnp_glo_help, a port's INFO too) */
         lnp_gh_t h;
         const char *c = lnp_glo_help(GR_LINFO, i, &h);
         cv_text(h.x, h.y, &FONT_S, c, pal[h.tone]);
     }
-    if (LNP_TESTERS[0])                                  /* (lnp_glo_help's 4th: "TESTERS: ..." in one) */
-        cv_text(cv_text(14, 98, &FONT_S, "TESTERS:", C_DIM) + 8, 98, &FONT_S, LNP_TESTERS, C_GRAY);
 }
 #if BOARD_SMK37
 #include "lnp_smkw.c"                                   /* (0.9) the SMK-37's button names in the hints */
@@ -3831,12 +3848,12 @@ UI_SMALL static int lnp_sarm_is(uint32_t id)            /* armed, and still wher
 {
     return ui.arm == id && lnp_sarm_at == lnp_sarm_ctx();
 }
-UI_SMALL static int lnp_preset_save(void)
+UI_SMALL static int lnp_preset_save_do(int st)          /* st: STAGE, with ENGINE's pads' moves (below) */
 {
     uint32_t t = song.sel, n, k, o, ko = UP_SLOTS;
     char b[28], l[5];
     int mine, rc, lsnd = lnp_cur != LNP_NONE && !lnp_stage && !ui.home && !ui.menu && cur_page()->graph == GR_LSND;
-    if (lnp_cur == LNP_NONE || (!lsnd && !lnp_on_preset_page()) || !lnp_snd_edited(t))
+    if (lnp_cur == LNP_NONE || (!lsnd && !st && !lnp_on_preset_page()) || !lnp_snd_edited(t))
         return 0;
     if (lsnd && (t >= NPART || lnp_pv_osel || (lnp_pv.on && lnp_pv.trk == t) || lnp_tsnd[t % 3u] != lnp_snd_sel))
         return 0;                                        /* (2.3.1, the coordinator: BANK PRESETS, the row marked the
@@ -3906,6 +3923,21 @@ UI_SMALL static int lnp_preset_save(void)
     }
     lnp_say2(b, "BANK SAVED");
     return 1;
+}
+UI_SMALL static int lnp_preset_save(void)
+{
+#if LNP_PADS                                             /* (2.7, UX: what ENGINE's pads moved is heard: stored with the */
+    uint32_t t = song.sel;                               /* preset, on STAGE too; asked or failed: still the pads') */
+    int r;
+    lnp_eg_save(1);
+    r = lnp_preset_save_do(lnp_stage && !lnp_show && lnp_eg_on() && t < NPART);
+    if (r && !lnp_snd_edited(t))
+        lnp_eg_keep();
+    lnp_eg_save(0);
+    return r;
+#else
+    return lnp_preset_save_do(0);
+#endif
 }
 /* (2.3.1, UX guardado-2.3.1 C2) how many banks but skip play USER groove s (their stored parts' drums on it) */
 UI_SMALL static uint32_t lnp_ugr_in(uint32_t s, uint32_t skip)
@@ -4422,10 +4454,23 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
     case GR_LTCH: lnp_knob_tch(slot, steps); break;
     case GR_LMIDI: lnp_knob_midi(slot, steps); break;
     case GR_LPLAY:                                       /* (v0.3) kept with the setlist; DUCK by SLOOP's autosave */
+        lnp_play_k = (uint8_t)slot;                      /* (2.7, UX: its help line lit) */
         if (slot == 3u) {
             song.g[G_DUCK] = (int16_t)clamp(song.g[G_DUCK] + accel(EN_K1 + 3u, steps, 127), 0, 127);
             break;
         }
+#if LNP_LOAD
+        if (slot == 2u && !LNP_PARTS_KEEP) {             /* (2.7) NOTES: SAFE, NORMAL, MAX; the unit's, from the next note */
+            uint32_t m = (uint32_t)clamp((lnp_ld_mode == LNP_LD_SAFE ? 0 : lnp_ld_mode == LNP_LD_MAX ? 2 : 1) + steps, 0, 2);
+            m = m == 1u ? LNP_LD_NORMAL : m ? LNP_LD_MAX : LNP_LD_SAFE;
+            if (m == lnp_ld_mode)
+                break;
+            lnp_ld_mode = (uint8_t)m, settings_later = 1;
+            if (m == LNP_LD_MAX)
+                ui_message("MAX MAY CUT NOTES");
+            break;
+        }
+#endif
         if (slot == 0u)
             lnp_quant = (uint8_t)clamp((int32_t)lnp_quant + steps, 0, 3);
         else if (slot == 1u)

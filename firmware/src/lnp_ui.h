@@ -187,6 +187,8 @@ typedef struct {
 static const char *lnp_glo_help(uint32_t g, uint32_t k, lnp_gh_t *m);
 static void lnp_glo_draw(uint32_t g);
 static void lnp_foot_title(const page_t *pg, char *ti, uint32_t *k, uint32_t *n);
+static void lnp_drums_take(void);                               /* (2.7, lnp_play.c) the keys and the pages on the drums; lnp_poll gives the player back */
+static int lnp_foot_groups(const page_t *pg);                   /* (2.7) the footer's first row: the groups of pages, this one lit */
 static int32_t lnp_foot_badge(const track_t *t, char *en);
 static uint8_t lnp_ft_bare;                                     /* (2.2, Jim: ALL PRESETS, BANK PRESETS) lnp_foot_title: the
                                                                  * title whole, no sound's name beside it (ui_draw.c draw_foot) */
@@ -248,6 +250,7 @@ static uint8_t lnp_smk_play;                     /* the pads' mode: 0 the stage'
 #endif
 static int lnp_on_columns_top(void);
 static int lnp_panel_row(const page_t *pg);                     /* (2.7) the synths' panels (lnp_ui.c) */
+static const synsw_t *lnp_panel_vp(const page_t *pg, uint32_t slot);   /* (2.7) .. a place over several values (core.h) */
 static uint32_t lnp_panel_pages(const synpanel_t *pn);
 static int lnp_panel_pic(void);
 static void lnp_panel_tick(void);
@@ -281,6 +284,7 @@ static uint32_t lnp_list_pos(uint32_t place);
 static void lnp_play_place(uint32_t place);
 static void lnp_sound_step(int32_t d);
 static void lnp_sound_knob(int32_t d);                  /* (2.0.1) STAGE's knob: the list while searching (lnp_play.c) */
+static void lnp_sound_look(void);                       /* (2.7) the list shown, nothing chosen (lnp_play.c) */
 static int lnp_snd_listing(void);
 static uint32_t lnp_place_trk(uint32_t place);
 static int lnp_place_ringing(uint32_t place);

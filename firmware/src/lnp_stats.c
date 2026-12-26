@@ -38,7 +38,7 @@ static int lnp_sv_cmd(const uint8_t *a, uint32_t na);
 /* (LIVEnPERF 1.4, Web Developer 2026-12-13: the editor's Hear in one message, not ~13 TRACK_PARAM one after another)
  * cmd 101 TRACK_PUT: track, engine, preset, P_COUNT x v14 -> track, rc. The whole sound on the track, in RAM, as
  * TRACK_DUMP reads it (each value clamped for that engine), every parameter, the mix too; SHOW and playing as
- * TRACK_PARAM (no flash). (2.6) Then, optional: the engine's own values, NPX x v14 (without them: its preset's); or, in
+ * TRACK_PARAM (no flash). (2.6) Then, optional: the engine's own values, NPX x v14, then VINTAGE's (without them: its preset's); or, in
  * their place, one byte 1: a USER sound stored before 2.6 (its record's values), converted as the unit does. rc 1: the drum track, an engine there is not, a short frame */
 #define LNP_ED_TRACK_PUT 101u
 static void ed_known(uint32_t k, uint32_t id);           /* (editor.c, after this file) */
@@ -60,22 +60,26 @@ UI_SMALL static int lnp_track_put(const uint8_t *a, uint32_t na)
         if (!org_fac_live(&e, &ps))
             e = ENGI_FISA, ps = 0;
     }
-    for (i = 0; i < P_COUNT; i++) {
-        const param_desc_t *d = up_desc(e, i);
-        v[i] = (int16_t)clamp((int32_t)(a[3u + 2u * i] | a[4u + 2u * i] << 7) - 8192 - (i == P_E0 ? reg : 0), d->min, d->max);
+    for (i = 0; i < P_COUNT; i++)
+        v[i] = (int16_t)((int32_t)(a[3u + 2u * i] | a[4u + 2u * i] << 7) - 8192 - (i == P_E0 ? reg : 0));
+    {   /* (its own values alone: the others came) */
+        int16_t w[P_NALL];
+        preset_x(w, e, ps < ENGINES[e]->npresets ? ps : 0u);
+        for (i = P_X0; i < P_NALL; i++)
+            v[i] = w[i];
+        i = P_X0;
     }
-    preset_x(v, e, ps < ENGINES[e]->npresets ? ps : 0u);
-    if (na >= 3u + 2u * P_NALL) {
-        for (; i < P_NALL; i++) {
-            const param_desc_t *d = up_desc(e, i);
-            v[i] = (int16_t)clamp((int32_t)(a[3u + 2u * i] | a[4u + 2u * i] << 7) - 8192, d->min, d->max);
-        }
+    if (na >= 3u + 2u * P_VINT) {                        /* (without VINTAGE, an editor of before it: 0) */
+        for (; i < (na >= 3u + 2u * P_NALL ? P_NALL : P_VINT); i++)
+            v[i] = (int16_t)((int32_t)(a[3u + 2u * i] | a[4u + 2u * i] << 7) - 8192);
+        if (ENGINES[e]->older)                           /* (2.7: before its values are clamped) */
+            ENGINES[e]->older(v);
     } else if (na == 4u + 2u * P_COUNT && a[3u + 2u * P_COUNT] == 1u && ENGINES[e]->from25) {
         int16_t def[P_NALL];
         up_defs(e, def);
         up_xvals(e, 0, 0, v, def);
-        up_clampv(e, v);
     }
+    up_clampv(e, v);
     sound_change(t);                                     /* (as up_load_to: what sounds fades with the old sound) */
     panic_req |= (uint8_t)(1u << k);
     fm1_irq_off();
@@ -113,6 +117,16 @@ UI_SMALL static int lnp_on_ed_cmd(uint32_t cmd, const uint8_t *a, uint32_t na)  
         felucca_dbg.max_us = 0, felucca_dbg.late = 0;
 #endif
         shed_count = 0, voice_kills = 0, lnp_flash_max = 0, usb.max_gap = 0, lnp_loop_max = 0;
+#if LNP_PROF
+        memset(lnp_pf, 0, sizeof lnp_pf);
+#endif
+#if LNP_PROF || LNP_SWITCH
+        if (na >= 1u)                                    /* (STATS_CLR n: the USB audio's switches, cpu1.h; 0 as 2.6.2) */
+            lnp_pf_sw = a[0] & 127u;
+#endif
+#if LNP_SWITCH
+        fx_here_n = 0;
+#endif
 #if LNP_HW
         lnp_er_max = 0;
 #endif
@@ -177,8 +191,16 @@ UI_SMALL static int lnp_on_ed_cmd(uint32_t cmd, const uint8_t *a, uint32_t na)  
             v[LNP_ST_VOICES] += trk[i].v[k].active != 0;
     }
     ed_b(LNP_STATS_VER);
-    ed_b(LNP_ST_N);
+    ed_b(LNP_ST_N + (LNP_PROF ? 3u * PF_N + 1u : LNP_SWITCH ? 2u : 0u));
     for (i = 0; i < LNP_ST_N; i++)
         lnp_bk_u35(v[i]);
+#if LNP_PROF                                             /* (a measuring build: cpu1.h; sum, longest, count, in ticks) */
+    for (i = 0; i < PF_N; i++)
+        lnp_bk_u35(lnp_pf[i].sum), lnp_bk_u35(lnp_pf[i].max), lnp_bk_u35(lnp_pf[i].n);
+    lnp_bk_u35(lnp_pf_sw);                               /* (the last value: the switches as they are) */
+#elif LNP_SWITCH                                         /* (the switches' build: fx_here_n, then the switches, the last value) */
+    lnp_bk_u35(fx_here_n);
+    lnp_bk_u35(lnp_pf_sw);
+#endif
     return 1;
 }

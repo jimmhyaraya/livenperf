@@ -743,6 +743,11 @@ UI_SMALL static void select_engine(uint32_t e)
  * engine's preset table may change order; tests/ui_pages_test.c checks every preset is here once */
 enum { BK_BASS, BK_KEYS, BK_ORGAN, BK_PAD, BK_LEAD, BK_PLUCK, BK_STAB, BK_FX, BK_INIT, BK_GONE };
 /* (2.7: CHIP retired) a CHIP entry and what it is now: the nearest sound of another engine (lnp_parts.c LNP_NEAR_CHIP) */
+#if LNP_WAVE                      /* (after 2.7: WAVE off the FM-1: the nearest there, lnp_parts.c LNP_NEAR_WAVE) */
+#define BKW(k, n, e2, n2) {k, ENGI_WAVE, n}
+#else
+#define BKW(k, n, e2, n2) {BK_GONE, e2, n2}
+#endif
 #if LNP_OPS4                      /* (2.7: OPS4 retired: J-DX7's nearest) */
 #define BKO(k, n, n2) {k, ENGI_OPS4, n}
 #else
@@ -863,10 +868,10 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_ORGAN, 7, "COMBO ORG"}, {BK_ORGAN, 7, "GARAGE ORG"}, {BK_ORGAN, 7, "SKA ORGAN"},
     {BK_ORGAN, 7, "SURF ORGAN"}, {BK_ORGAN, 7, "PSYCH ORG"}, {BK_ORGAN, 7, "60S COMBO"}, {BK_BASS, 7, "COMBO BASS"},
 #endif
-    {BK_PAD, ENGI_WAVE, "WAVE PAD"}, {BK_PLUCK, ENGI_WAVE, "DIGI BELL"}, {BK_LEAD, ENGI_WAVE, "SYNC WAVE"},
-    {BK_PAD, ENGI_WAVE, "CHOIR WAVE"}, {BK_PAD, ENGI_WAVE, "VECTOR PAD"}, {BK_BASS, ENGI_WAVE, "RESO BASS"},
-    {BK_KEYS, ENGI_WAVE, "DIGI KEYS"}, {BK_PAD, ENGI_WAVE, "SLOW PWM"}, {BK_PLUCK, ENGI_WAVE, "GLASS WAVE"},
-    {BK_INIT, ENGI_WAVE, "INIT"},
+    BKW(BK_PAD, "WAVE PAD", 2, "PHASE PAD"), BKW(BK_PLUCK, "DIGI BELL", ENGI_LA, "DREAM BELL"), BKW(BK_LEAD, "SYNC WAVE", 2, "RESO LEAD"),
+    BKW(BK_PAD, "CHOIR WAVE", ENGI_LA, "VOX PAD"), BKW(BK_PAD, "VECTOR PAD", 2, "RESO PAD"), BKW(BK_BASS, "RESO BASS", 2, "DIGI BASS"),
+    BKW(BK_KEYS, "DIGI KEYS", ENGI_LA, "GLASS KEYS"), BKW(BK_PAD, "SLOW PWM", ENGI_DCO, "SLOW DAWN"), BKW(BK_PLUCK, "GLASS WAVE", 2, "ICE BELL"),
+    BKW(BK_INIT, "INIT", 2, "INIT"),
     {BK_LEAD, ENGI_SUPERSAW, "TRANCE LD"}, {BK_PLUCK, ENGI_SUPERSAW, "EDM PLUCK"}, {BK_PAD, ENGI_SUPERSAW, "HYPER PAD"},
     {BK_LEAD, ENGI_SUPERSAW, "ANTHEM"}, {BK_STAB, ENGI_SUPERSAW, "SAW STAB"}, {BK_BASS, ENGI_SUPERSAW, "SUPER BASS"},
     {BK_LEAD, ENGI_SUPERSAW, "DETUNE LD"}, {BK_PAD, ENGI_SUPERSAW, "WARM SAWS"}, {BK_INIT, ENGI_SUPERSAW, "INIT"},
@@ -945,6 +950,17 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_PAD, ENGI_LADDER, "HOLLOW PAD"}, {BK_PAD, ENGI_DCO, "PALE AIR"}, {BK_PAD, ENGI_DCO, "SLOW DAWN"},   /* of 2.5's kind there) */
     {BK_PLUCK, ENGI_DCO, "RAIN PLUCK"}, {BK_KEYS, ENGI_BLADE, "DUAL PIANO"}, {BK_PAD, ENGI_BLADE, "PWM ENS"},
     {BK_PLUCK, ENGI_DCO, "DRY PLUCK"},                  /* (its place is 2.5's PLUCK KEYS: a KEYS sound) */
+    /* (2.7) J-CZ1's forty of the instrument's own */
+    {BK_STAB, 2, "SYNBRASS 1"}, {BK_STAB, 2, "SYNBRASS 2"}, {BK_STAB, 2, "SYNBRASS 3"}, {BK_PAD, 2, "STRINGS 1"},
+    {BK_PAD, 2, "STRINGS 2"}, {BK_PAD, 2, "SYN STRING"}, {BK_PAD, 2, "CELLO"}, {BK_PAD, 2, "VOICE 1"},
+    {BK_PAD, 2, "VOICE 2"}, {BK_PAD, 2, "GLASS HARM"}, {BK_PAD, 2, "FANTASY"}, {BK_ORGAN, 2, "SOFT ORGAN"},
+    {BK_ORGAN, 2, "E.ORGAN 1"}, {BK_ORGAN, 2, "E.ORGAN 2"}, {BK_ORGAN, 2, "PIPE ORGAN"}, {BK_ORGAN, 2, "SYN ORGAN"},
+    {BK_KEYS, 2, "PIANO"}, {BK_KEYS, 2, "FANTA PNO1"}, {BK_KEYS, 2, "FANTA PNO2"}, {BK_KEYS, 2, "HARPSICHRD"},
+    {BK_KEYS, 2, "FUNKY CLAV"}, {BK_KEYS, 2, "SYN CLAV 1"}, {BK_KEYS, 2, "SYN CLAV 2"}, {BK_LEAD, 2, "TRUMPET"},
+    {BK_LEAD, 2, "SAXOPHONE"}, {BK_LEAD, 2, "BLUES HARP"}, {BK_LEAD, 2, "70S SYNTH"}, {BK_BASS, 2, "WOOD BASS"},
+    {BK_BASS, 2, "E.BASS"}, {BK_BASS, 2, "SYN BASS 1"}, {BK_BASS, 2, "SYN BASS 2"}, {BK_PLUCK, 2, "BELL-LYRA"},
+    {BK_PLUCK, 2, "GUITAR"}, {BK_PLUCK, 2, "E.GUITAR"}, {BK_PLUCK, 2, "SITAR"}, {BK_PLUCK, 2, "SYNTH KOTO"},
+    {BK_PLUCK, 2, "MUSIC BOX"}, {BK_PLUCK, 2, "GLASS"}, {BK_PLUCK, 2, "STEEL DRUM"}, {BK_PLUCK, 2, "SYNTH HARP"},
 };
 #define NBANK (sizeof BANK / sizeof BANK[0])
 #define NINIT 15u                                    /* (LIVEnPERF 1.1) the INIT entries at the end of 1.2.3's BANK */

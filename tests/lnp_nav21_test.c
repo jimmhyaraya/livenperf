@@ -405,14 +405,23 @@ int main(int argc, char **argv)
              if (G[i] == GR_LSND)
                  lnp_snd_sel = 0, frames(1);
              pl = lnp_snd_sel;
-             knob(EN_SELECT, 1); knob(EN_SELECT, -2);
-             CHECK(ui.page == pg && !lnp_stage && lnp_cur == c && lnp_snd_sel == pl && !lnp_unsaved(),
-                   "%s: the presets' knob does nothing (page %u, was %u)", PAGES[pg].title, ui.page, pg);
+             {   /* (2.7, Jim 2026-12-25, UX definicion-de-controles 4: the presets' knob turns the pages as SELECT does,
+                  * tests/lnp_wheels_test.c; still nothing edited) */
+                 uint32_t pa, pb;
+                 knob(EN_SELECT, 1); pa = ui.page; knob(EN_SELECT, -2); pb = ui.page;
+                 CHECK(!lnp_stage && lnp_cur == c && lnp_snd_sel == pl && !lnp_unsaved(),
+                       "%s: the presets' knob edits nothing", PAGES[pg].title);
+                 lnp_open_idx(pg); frames(2);
+                 knob(EN_PRESET, 1);
+                 CHECK(ui.page == pa, "%s: the presets' knob +1 as SELECT's (page %u, SELECT's %u)", PAGES[pg].title, pa, ui.page);
+                 knob(EN_PRESET, -2);
+                 CHECK(ui.page == pb, "%s: the presets' knob -2 as SELECT's (page %u, SELECT's %u)", PAGES[pg].title, pb, ui.page);
+             }
          }
          open_family(FAM_EDIT); frames(2);
          n = ui.page;
          knob(EN_SELECT, 1);
-         CHECK(ui.page == n && !lnp_stage, "EDIT: the presets' knob does nothing"));
+         CHECK(ui.page != n && cur_fam() == FAM_EDIT && !lnp_stage, "EDIT: the presets' knob: the next page (%u, was %u)", ui.page, n));
 
     /* 9. HOME from a preset's or the drums' pages: back where their button opened them */
     FORK(lnp_open_graph(GR_LSND); frames(2); press(B_EDIT);
@@ -1098,15 +1107,15 @@ int main(int argc, char **argv)
                                                           * walks GLO's pages, tests/lnp_glo23_test.c; the row kept) */
          lnp_open_graph(GR_LPED); frames(2);
          r = lnp_pact; knob(EN_ALGO, 3);
-         CHECK(g_now() != GR_LPED && cur_fam() == FAM_GLO && lnp_pact == r,
-               "N21-13: PEDAL MAP, ALGORITHM: another GLO page, the row kept (%u, was %u)", lnp_pact, r);
+         CHECK(g_now() == GR_LPED && cur_fam() == FAM_GLO && lnp_pact == r,   /* (2.7: ALGORITHM nothing in GLO) */
+               "N21-13: PEDAL MAP, ALGORITHM: the same page, the row kept (%u, was %u)", lnp_pact, r);
          lnp_open_graph(GR_LPED); frames(2);
          knob(EN_K1, 1);
          CHECK(lnp_pact == r + 1u, "N21-13: PEDAL MAP, KNOB 1: the next row (%u)", lnp_pact);
          lnp_open_graph(GR_LRMT); frames(2);
          r = lnp_rsel; knob(EN_ALGO, 3);
-         CHECK(g_now() != GR_LRMT && cur_fam() == FAM_GLO && lnp_rsel == r,
-               "N21-13: REMOTE MAP, ALGORITHM: another GLO page, the row kept (%u, was %u)", lnp_rsel, r);
+         CHECK(g_now() == GR_LRMT && cur_fam() == FAM_GLO && lnp_rsel == r,
+               "N21-13: REMOTE MAP, ALGORITHM: the same page, the row kept (%u, was %u)", lnp_rsel, r);
          lnp_open_graph(GR_LRMT); frames(2);
          knob(EN_K1, 1);
          CHECK(lnp_rsel == r + 1u, "N21-13: REMOTE MAP, KNOB 1: the next row (%u)", lnp_rsel));

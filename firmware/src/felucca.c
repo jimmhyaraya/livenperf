@@ -39,15 +39,11 @@
 #if JE_TAB_RAM
 #include "tab_ram.c"         /* LIVEnPERF 2.6: two tables of the engines, rebuilt in RAM at boot */
 #endif
-#pragma clang section text=".text.lnp_a"   /* (LIVEnPERF 2.7: every block's code first in the image, engines.c) */
 #include "drums.c"
-#pragma clang section text=""
 #include "params.c"
-#pragma clang section text=".text.lnp_a"   /* (LIVEnPERF 2.7: every block's code first in the image, engines.c) */
 #include "voice.c"
 #include "slicer.c"          /* per-track SLICER insert, used by fx.c */
 #include "fx.c"
-#pragma clang section text=""
 #ifndef FELUCCA_OTA
 #define FELUCCA_OTA 1            /* M-UPGRADE update entry; needs FELUCCA_FLASH */
 #endif
@@ -103,11 +99,9 @@
 #include "smk_wheel.h"           /* SMK-37: the wheels (main.c smk_wheels, voice.c) */
 #endif
 #include "lnp_vel.h"             /* LIVEnPERF 1.1: GLO > VELO, the keys' and MIDI's velocity (read by seq.c) */
-#pragma clang section text=".text.lnp_a"   /* (LIVEnPERF 2.7: every block's code first in the image, engines.c) */
 #include "seq.c"
 #include "audio.c"
 #include "cpu1.c"           /* the second core: boot, self-test, state (ABOUT, console) */
-#pragma clang section text=""
 #include "panel.c"
 #include "ui.c"
 #include "ui_song.c"

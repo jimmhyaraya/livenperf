@@ -16,16 +16,14 @@ Sources:
 One SAMPLE preset is written per set (SET_PRESETS: its name and sound), plus EXTRA_PRESETS.
 A file named ..._m<n>.wav has its root given (MIDI note n); else it comes from the note in the name.
 
-Unless FELUCCA_SLICE=0 (LIVEnPERF after 1.2.3: SLICE built by default) the SLICE engine's built-in BREAK (eng_slice.c) is rendered here
-too: one bar of 16ths arranged from the CC0 KIT's drums, stored after every set
-and not one of the SAMPLE sets. Its slice table (decoder states on a 128-point grid, the hits as AUTO
-slices) is written with it: SLC_BREAK_INIT.
+SLICE's BREAK (one bar of 16ths arranged from the CC0 KIT's drums) is out of the program since LIVEnPERF 2.7
+(Jim 2026-12-26): an example as the sets are, docs/samples/examples/break.bin, found in a user slot by its name
+(eng_slice.c slc_src); its slices are found there by the unit's own scan.
 
 The header is cached in build/gen_samples.cache under a hash of every input.
 """
 import hashlib
 import math
-import os
 import re
 import sys
 from pathlib import Path
@@ -106,7 +104,6 @@ BREAK_HITS = [(0, "kick", 1.0), (0, "chh", 0.55), (2, "kick", 0.7), (2, "chh", 0
               (4, "chh", 0.45), (6, "chh", 0.4), (7, "kick", 0.8), (8, "chh", 0.55), (9, "snare", 0.3),
               (9, "rim", 0.35), (10, "kick", 0.9), (10, "ohh", 0.4), (12, "snare", 1.0), (12, "chh", 0.45), (14, "chh", 0.4),
               (14, "snare", 0.35)]
-SLC_GRID, SLC_AUTO = 128, 32                 # eng_slice.c slc_src_t
 
 ENV = {"wave":(5, 80, 100, 50), "kit": (0, 127, 127, 60), "multi": (0, 85, 0, 75),
        "oneshot": (0, 127, 127, 70), "sus": (12, 80, 120, 60)}
@@ -254,30 +251,8 @@ def gm_kit_entry(role, path, rate=TR, mix=True):
     return [int(v * g) for v in x]
 
 
-def ima_states(data, positions):
-    """IMA ADPCM decoder state before sample p for each p (ascending), packed as eng_slice.c reads it:
-    (predictor & 0xFFFF) | index << 16 (segment 0)"""
-    pred, idx, out, want = 0, 0, [], list(positions)
-    for n in range(max(want) + 1 if want else 0):
-        while want and want[0] == n:
-            out.append((pred & 0xFFFF) | idx << 16)
-            want.pop(0)
-        code = (data[n >> 1] >> (4 * (n & 1))) & 15
-        step = sio.IMA_STEP[idx]
-        vd = step >> 3
-        if code & 4:
-            vd += step
-        if code & 2:
-            vd += step >> 1
-        if code & 1:
-            vd += step >> 2
-        pred = max(-32768, min(32767, pred - vd if code & 8 else pred + vd))
-        idx = max(0, min(88, idx + sio.IMA_IDX[code & 7]))
-    return out
-
-
 def break_loop():
-    """SLICE's BREAK: BREAK_HITS from the CC0 KIT's drums at TR -> (int16 samples, hit positions)"""
+    """SLICE's BREAK: BREAK_HITS from the CC0 KIT's drums at TR -> int16 samples"""
     src = gm_kit_sources()                          # (LIVEnPERF after 1.3, Jim 2026-12-13: CC0 only)
     n = int(round(TR * 60 / BREAK_BPM * 4))
     x = [0.0] * n
@@ -291,23 +266,21 @@ def break_loop():
         for i, v in enumerate(smp):                 # the tails wrap round: a seamless loop
             x[(pos[step] + i) % n] += v * gain
     pk = peak(x)
-    return [int(v * 30000 / pk) for v in x], sorted({pos[s] for s, _, _ in BREAK_HITS})
+    return [int(v * 30000 / pk) for v in x]
 
 
 class Builder:
     def __init__(self):
         self.zones, self.sets, self.blob, self.kinds = [], [], bytearray(), {}
-        self.brk = None
 
     def slice_break(self):
-        """SLICE's BREAK, after every set; its slice table: decoder states at k * len / SLC_GRID, the hits"""
-        x, hits = break_loop()
-        off, _ = self.add(x, 0)
-        n = len(x)
-        data = self.blob[off:off + (n + 1) // 2]
-        grid = ima_states(data, [k * n // SLC_GRID for k in range(SLC_GRID)])
-        hits = hits[:SLC_AUTO]
-        self.brk = dict(off=off, n=n, grid=grid, apos=hits, ast=ima_states(data, hits))
+        """SLICE's BREAK, an example of its own (2.7, Jim: out of the program; examples()): one zone, every key"""
+        x = break_loop()
+        off, st = self.add(x, 0)
+        self.zones.append(dict(off=off, n=len(x), ls=len(x), le=len(x), looped=False, sr=TR, root16=60 * 16,
+                               pred=st[0], idx=st[1], lo=0, hi=127))
+        self.sets.append(("BREAK", 0, 1))
+        self.kinds["BREAK"] = "kit"
 
     def add(self, s, loop_start):
         """ADPCM-encode s into the blob (each sample starts on an even offset) -> (offset, state at loop_start)"""
@@ -356,21 +329,15 @@ class Builder:
                                 key=KIT_BASE + k if kind == "kit" else None))
         self.add_set(name, kind, entries)
 
-    def header(self, brk=None):
+    def header(self):
         """LIVEnPERF 1.1 (Jim 2026-12-11): the sets' audio is no longer in the program; each set is an example
         slot image (examples()) that the installer or the editor writes into a user slot, found there by its
         name. The program keeps the names (the SET indices, so songs and presets keep theirs) and the presets.
-        SMP_DATA: the base the user zones' offsets count from, and SLICE's BREAK when that engine is built (brk)"""
+        SMP_DATA: the base the user zones' offsets count from, no more (SLICE's BREAK too is an example since 2.7)"""
         sets = self.sets
-        blob = brk.blob if brk else bytearray()
         L = ["/* generated by tools/gen_samples.py: the SAMPLE sets' names and presets (their audio: example slot "
              "images, docs/samples/examples) */", "#pragma once", "#include <stdint.h>", ""]
-        L.append(f"static const uint8_t SMP_DATA[{max(4, len(blob))}] = {{")
-        for i in range(0, len(blob), 32):
-            L.append("    " + ",".join(map(str, blob[i:i + 32])) + ",")
-        if not blob:
-            L.append("    0,")
-        L.append("};")
+        L.append("static const uint8_t SMP_DATA[4] = {0};")
         L.append(f"#define SMP_NSETS {max(1, len(sets))}")
         L.append("static const preset_t SMP_PRESET_TABLE[] = {")
         named = sets or [("NONE", 0, 0)]
@@ -400,7 +367,6 @@ class Builder:
         names = ", ".join(f'"{n}"' for n, _, _ in named)
         L.append("#define SMP_SET_NAMES_INIT " + names)
         L.append("static const char *const SMP_SET_NAMES[] = {" + names + "};")
-        L += (brk or self).break_header()
         return "\n".join(L) + "\n"
 
     def examples(self, out):
@@ -413,14 +379,16 @@ class Builder:
         out.mkdir(parents=True, exist_ok=True)
         cap = {"fm1": [80 * 1024 - 512, 80 * 1024 - 512, 76 * 1024 - 512], "smk": [80 * 1024 - 512, 76 * 1024 - 512]}
         index = []
-        for name, z0, nz in self.sets:
-            zs = self.zones[z0:z0 + nz]
+        brk = Builder()
+        brk.slice_break()
+        for b, name, z0, nz in [(self, *x) for x in self.sets] + [(brk, *x) for x in brk.sets]:
+            zs = b.zones[z0:z0 + nz]
             if nz > 16:
                 print(f"samples: {name} has {nz} zones (a slot holds 16): no example")
                 continue
             start = min(e["off"] for e in zs)
             end = max(e["off"] + (e["n"] + 1) // 2 for e in zs)
-            data = bytes(self.blob[start:end])
+            data = bytes(b.blob[start:end])
             hz = b""
             for e in zs:
                 ls, le = (e["ls"], e["le"]) if e["looped"] else (e["n"] - 1, e["n"] - 1)
@@ -432,30 +400,13 @@ class Builder:
             (out / f"{name.lower()}.bin").write_bytes(img)
             index.append(dict(id=name.lower(), name=name, bytes=len(img), data_len=len(data), zones=nz,
                               sha256=hashlib.sha256(img).hexdigest(), crc=zlib.crc32(data),
-                              boards=[b for b, c in cap.items() if len(data) <= max(c)],
-                              slots={b: [k + 1 for k, n in enumerate(c) if len(data) <= n] for b, c in cap.items()}))
+                              boards=[u for u, c in cap.items() if len(data) <= max(c)],
+                              slots={u: [k + 1 for k, n in enumerate(c) if len(data) <= n] for u, c in cap.items()}))
             print(f"samples: example {name}: {nz} zones, {len(img)} B")
         (out / "index.json").write_text(json.dumps(index, indent=1) + "\n")
 
-    def break_header(self):
-        """SLC_BREAK_INIT: an eng_slice.c slc_src_t (len, rate, nseg, nauto, seg[], grid[], apos[], ast[])"""
-        b = self.brk
-        if not b:
-            return ["#define SLC_BREAK_INIT {0}"]
-        rate = int(round(TR / 44100 * 65536))
-
-        def lst(v, k):
-            v = list(v) + [0] * (k - len(v))
-            return ", \\\n    ".join(", ".join(map(str, v[i:i + 12])) for i in range(0, len(v), 12))
-        return ["", f"/* SLICE's BREAK: one bar of {BREAK_STEPS} steps at {BREAK_BPM} BPM, {len(b['apos'])} hits */",
-                f"#define SLC_BREAK_BPM {BREAK_BPM}", f"#define SLC_BREAK_STEPS {BREAK_STEPS}",
-                f"#define SLC_BREAK_INIT {{{b['n']}, {rate}, 1, {len(b['apos'])}, {{{{{b['off']}, 0, {b['n']}}}}}, {{ \\",
-                "    " + lst(b["grid"], SLC_GRID) + "}, { \\", "    " + lst(b["apos"], SLC_AUTO) + "}, { \\",
-                "    " + lst(b["ast"], SLC_AUTO) + "}}"]
-
     def summary(self):
-        brk = f", SLICE BREAK {self.brk['n']} samples" if self.brk else ""
-        return f"samples: {len(self.sets)} sets, {len(self.zones)} zones, {len(self.blob)} B ADPCM{brk}"
+        return f"samples: {len(self.sets)} sets, {len(self.zones)} zones, {len(self.blob)} B ADPCM"
 
 
 def input_key(have_cc0):
@@ -464,7 +415,7 @@ def input_key(have_cc0):
     here = Path(__file__).resolve().parent
     for p in (here / "gen_samples.py", here / "sampleio.py"):
         h.update(p.read_bytes())
-    h.update(repr((sys.version_info[:2], have_cc0, os.environ.get("FELUCCA_SLICE", "1") != "0")).encode())   # sum() differs across versions
+    h.update(repr((sys.version_info[:2], have_cc0)).encode())   # sum() differs across versions
     files = sorted(CC0.glob("*/*.wav")) if have_cc0 else []
     for p in files:
         h.update(str(p.relative_to(SRC)).encode() + b"\0")
@@ -495,11 +446,7 @@ def main(out, examples=None):
     b.gm_kit(have_cc0)
     if examples:
         b.examples(examples)
-    brk = None
-    if os.environ.get("FELUCCA_SLICE", "1") != "0":  # SLICE's BREAK: only when that engine is built (LIVEnPERF: by default)
-        brk = Builder()
-        brk.slice_break()
-    text = b.header(brk)
+    text = b.header()
     Path(out).write_text(text)
     CACHE.parent.mkdir(parents=True, exist_ok=True)
     CACHE.write_text(f"{key}\n{b.summary()}\n{text}")

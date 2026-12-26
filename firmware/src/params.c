@@ -76,7 +76,7 @@ static const char *const N_ENGNAME[] = {"ANALOG", "-", "J-CZ1", LNP_CHIP ? "CHIP
 #else
                                              "-",
 #endif
-                                        "WAVE", "SUPERSAW",   /* (after 1.2.3) */
+                                        LNP_WAVE ? "WAVE" : "-" /* (after 2.7: off the FM-1) */, "SUPERSAW",   /* (after 1.2.3) */
                                         "LA", "REED", "J-C80",   /* (after 1.3) */
 #if LNP_CUERPO
                                         "REZO",   /* (2.1 prototype) */
@@ -476,6 +476,7 @@ static const page_t PAGES[] = {
 #define PK_ON 1
     PK_ROW(0), PK_ROW(1), PK_ROW(2), PK_ROW(3), PK_ROW(4), PK_ROW(5), PK_ROW(6), PK_ROW(7),   /* (2.7) the synth's panel,
                                                                           * a row of four a page (page_id, page_shown) */
+    PK_ROW(8), PK_ROW(9), PK_ROW(10), PK_ROW(11),                         /* (twelve rows: P_PKN) */
 #endif
     {"EDIT 1", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E0, P_E1, P_E2, P_E3}},
     {"EDIT 2", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E4, P_E5, P_E6, P_E7}},
@@ -490,6 +491,7 @@ static const page_t PAGES[] = {
 #endif
     {"VOICE", FAM_EDIT, SC_TRACK, GR_NONE, {P_VOICE, P_GLIDE, P_GLMODE, P_PRIO}},
     {"VOICE 2", FAM_EDIT, SC_TRACK, GR_NONE, {P_ALLOC, P_DETUNE, P_PAN, P_MUTE}},
+    {"VINTAGE", FAM_EDIT, SC_TRACK, GR_NONE, {P_VINT, 0xFF, 0xFF, 0xFF}},   /* every engine's (page_shown, voice.c) */
 #if BOARD_SMK37
     {"PRESSURE", FAM_EDIT, SC_TRACK, GR_LAT, {0xFF, 0xFF, 0xFF, 0xFF}},   /* LIVEnPERF 0.6: AFTERTOUCH (lnp_smk.c) */
 #endif
@@ -609,6 +611,45 @@ static int page_for_drum(const page_t *pg)
 static int lnp_page_hidden(const page_t *pg);       /* LIVEnPERF 2.3: GLO > PLAYER CH only with MULTI (lnp_ui.c) */
 /* (2.7) the value a page's place turns: its id, or for a row of the panel the selected track's engine's knob there
  * (0xFF: none) */
+/* LIVEnPERF 2.7 (Jim 2026-12-25; UX fm1-interruptores-con-giro): on a board without pads a synth's switch is a place of
+ * its panel, one switch a place: turned right it is on, left off (lnp_ui.c lnp_panel_sw). A switch is a bit of a value
+ * the sound already has, so a stored sound is what it was: bits = (value + off) & msk. A row here takes the place the
+ * engine's list has there (or its empty one); the list itself, the J Edition's too, stays as it is.
+ * J-106 (eng_dco.c: WAVE = P_E0 SAW, PLS, S+P, OFF; VCA = P_X1 ENV, GATE; CHORUS = P_E7 OFF, I, II, I+II), its last page:
+ * RANGE as it was, then PLS, SAW, the VCA's ENV; CHORUS I and II */
+#ifndef LNP_PANEL_SW                 /* (the J-106's: the FM-1; J-OBX's, bits with no other knob: every board) */
+#define LNP_PANEL_SW LNP_PANEL_SHORT
+#endif
+typedef struct { uint8_t eng, place, id, bit, off, msk, sec; char name[6]; } lnp_sw_t;
+#if LNP_PANEL_SW || LNP_OBX
+static const lnp_sw_t LNP_SW[] = {
+#if LNP_PANEL_SW
+    {ENGI_DCO, 17, P_E0, 1, 1, 3, JE_N_DCO, "PLS"}, {ENGI_DCO, 18, P_E0, 0, 1, 3, JE_N_DCO, "SAW"},
+    {ENGI_DCO, 19, P_X1, 0, 1, 1, JE_N_VCA, "ENV"},
+    {ENGI_DCO, 20, P_E7, 0, 0, 3, JE_N_CHORUS, "I"}, {ENGI_DCO, 21, P_E7, 1, 0, 3, JE_N_CHORUS, "II"},
+#endif
+#if LNP_OBX
+    {ENGI_OBX, 17, P_X4, 0, 0, 15, JE_N_LFO, "OSC 1"}, {ENGI_OBX, 18, P_X4, 1, 0, 15, JE_N_LFO, "OSC 2"},
+    {ENGI_OBX, 19, P_X12, 3, 0, 31, JE_N_LFO, "FILT"},
+    {ENGI_OBX, 20, P_X4, 2, 0, 15, JE_N_LFO, "PWM 1"}, {ENGI_OBX, 21, P_X4, 3, 0, 15, JE_N_LFO, "PWM 2"},
+    {ENGI_OBX, 26, P_X12, 0, 0, 31, JE_N_FILTER, "OSC 1"}, {ENGI_OBX, 27, P_X12, 1, 0, 31, JE_N_FILTER, "OSC 2"},
+    {ENGI_OBX, 28, P_X12, 2, 0, 31, JE_N_FILTER, "HALF"},
+    {ENGI_OBX, 24, P_X1, 0, 0, 1, JE_N_OSC, "SYNC"}, {ENGI_OBX, 25, P_X0, 0, 0, 1, JE_N_OSC, "F-ENV"},
+    {ENGI_OBX, 31, P_X6, 0, 0, 1, JE_N_FILTER, "TRACK"},
+#endif
+};
+#endif
+static const lnp_sw_t *lnp_sw_at(uint32_t eng, uint32_t place)   /* the switch at a place of the engine's panel, or 0 */
+{
+#if LNP_PANEL_SW || LNP_OBX
+    uint32_t i;
+    for (i = 0; i < sizeof LNP_SW / sizeof LNP_SW[0]; i++)
+        if (LNP_SW[i].eng == eng && LNP_SW[i].place == place)
+            return &LNP_SW[i];
+#endif
+    (void)eng, (void)place;
+    return 0;
+}
 static uint32_t page_id(const page_t *pg, uint32_t slot)
 {
     uint32_t id = pg->id[slot];
@@ -617,8 +658,11 @@ static uint32_t page_id(const page_t *pg, uint32_t slot)
         id -= P_PK0;
         if (is_drum(TSEL))
             return 0xFFu;
-        if (e->panel)
-            return id < e->panel->n ? e->panel->k[id].id : 0xFFu;
+        if (e->panel) {
+            const lnp_sw_t *w = lnp_sw_at(TSEL->eng_req % NENGINES, id);
+            id = w ? w->id : id < e->panel->n ? e->panel->k[id].id : 0xFFu;
+            return e->sw && id >= P_SW0 && id < P_SW0 + P_SWN && e->sw->sw[id - P_SW0].ml ? e->sw->sw[id - P_SW0].ml : id;
+        }
         return id < 8u && e->edit[id].label && e->edit[id].label[0] != '-' ? P_E0 + id : 0xFFu;   /* (its EDIT 1, EDIT 2) */
     }
     return id;
@@ -631,10 +675,12 @@ static int page_shown(const page_t *pg)
     if (PK_ON && (pg->scope == SC_ENGINE || (!is_drum(TSEL) &&
         (ENGINES[TSEL->eng_req % NENGINES]->panel && pg->scope == SC_TRACK && pg->id[0] >= P_X0 && pg->id[0] < P_X0 + 8u))))
         return 0;                                        /* (2.7: the panel's rows are the EDIT pages) */
+    if (pg->scope == SC_TRACK && pg->id[0] == CZ_DA && !is_drum(TSEL) && TSEL->eng_req == ENGI_PHASE && CZ_ISFULL(TSEL->p))
+        return 0;                                        /* (2.7: ENV DCW: a complete tone's envelopes are on its panel) */
     if (pg->scope == SC_TRACK && pg->id[0] >= P_X0 && pg->id[0] < P_NALL) {   /* (2.6: none of the page's four, no page) */
         const engine_t *e = ENGINES[TSEL->eng_req % NENGINES];
         uint32_t i, n = 0;
-        for (i = 0; i < 4u; i++)
+        for (i = 0; i < 4u && pg->id[i] != 0xFFu; i++)
             n |= eng_x(e, pg->id[0] - P_X0 + i)->label[0] != '-';
         return !is_drum(TSEL) && n;
     }
@@ -649,8 +695,8 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         return 0;
     }
     if (pg->scope == SC_STEP || pg->scope == SC_TRK ||
-        (pg->scope == SC_TRACK && id >= P_SW0 && id < P_SW0 + P_SWN)) {   /* (2.7: a panel's group of switches: no one */
-        *valp = 0;                                       /* value, lnp_ui.c lnp_panel_sw) */
+        (pg->scope == SC_TRACK && id >= P_SW0 && id < P_SW0 + P_SWN)) {   /* (2.7: over several values: lnp_ui.c lnp_panel_vp) */
+        *valp = 0;
         return 0;
     }
     if (pg->scope == SC_GLOBAL) {
@@ -662,7 +708,7 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         uint32_t v = id;
         if (!is_drum(TSEL) && id == P_ED_FLT && e->fltv)
             v = e->fltv;
-        else if (!is_drum(TSEL) && id >= P_X0 && e->xshow)
+        else if (!is_drum(TSEL) && id >= P_X0 && id != P_VINT && e->xshow)
             v = e->xshow(TSEL, id);
         *valp = &TSEL->p[v];
     }
@@ -672,5 +718,5 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
 static const char *param_touch(track_t *t, uint32_t id)
 {
     const engine_t *e = ENGINES[t->eng_req % NENGINES];
-    return id >= P_X0 && id < P_NALL && e->touch && !is_drum(t) ? e->touch(t, id) : 0;
+    return id >= P_X0 && id < P_VINT && e->touch && !is_drum(t) ? e->touch(t, id) : 0;
 }

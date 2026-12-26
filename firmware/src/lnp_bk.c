@@ -56,7 +56,7 @@ UI_SMALL static int lnp_bk_txt(const char *s, uint32_t n)   /* ASCII 32..126, th
 }
 /* (1.4.1) a bank of songs as stored (lnp_song4.h): each empty or whole, its references in range. Values out of range
  * are clamped where they are used (lnp_sound_put). (2.0) A USER reference in any board's range: from a unit with more
- * USER slots (the SMK's 714 on an FM-1's 546), one past this unit's plays as a USER sound gone */
+ * USER slots (the SMK's 672 on an FM-1's 504), one past this unit's plays as a USER sound gone */
 /* (2.0) a v5 record (lnp_song5.h): the Auditor's I2. A layer both ways, between two sounds; an arp slot on a sound on
  * MODE PAT, a place once; a factory engine unknown here: lnp_bk_gone_songs made it PHYS's INIT before */
 UI_SMALL static int lnp_bk_ok5(const lnp_c5song_t *s)
@@ -455,13 +455,16 @@ UI_SMALL static uint32_t lnp_on_bk_commit(uint32_t id, const uint8_t *raw, uint3
         if (b >= UP_NBANK3 && !up_hi)                    /* (1.4.1, Auditor M1: 1.4's songs still there, conv4 not done) */
             return 4;
         for (k = 0; k < UP_PER_BANK; k++, r++)
-            if (r->used && (!up_cvalid(r) || !lnp_bk_txt(r->name, sizeof r->name)))
+            if (r->used && !(b == UP_NBANK - 1u && r->used == CZT_USED) &&   /* (2.7: J-CZ1's envelopes) */
+                (!up_cvalid(r) || !lnp_bk_txt(r->name, sizeof r->name)))
                 return 2;
 #if FELUCCA_FLASH
         if (!flash_ok || st_save(OBJ_UB0 + b, raw, n))
             return 4;
 #endif
         up_bank_find(b);
+        if (b == UP_NBANK - 1u)
+            czt_fresh();
         for (t = 0; t < NTRK; t++)                       /* (a track's slot now empty: none) */
             if (trk[t].user && (trk[t].user - 1u) / UP_PER_BANK == b && !up_used(trk[t].user - 1u))
                 trk[t].user = 0;

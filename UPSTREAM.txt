@@ -906,6 +906,11 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   under -90 dB. (The first one, with 64-bit states, took a note away on the FM-1 with the drums: DevOps, 386db657.)
   djf_fine, tflt_run, djf_process (marked), djf_t.up: a quiet block is filtered 64 times finer, still in 32 bits (Jim on
   the FM-1, 956abb94: a low whistle as a tail ended; QA's fix: in whole steps the states rang a step at the cutoff).
+- (CPU, after 2.6.1; the same sound bit by bit, tests/lnp_eff_test.c) fx.c fx_buses (marked): reverb, delay and chorus skipped
+  with nothing coming in and their tails at rest. shared/engines/je_mini.c: no feedback worked out at EMPH 0, MINI_MUL.
+  eng_tine.c, eng_noise.c, eng_formant.c: no ramps run at rest; eng_tine.c: a partial that rang out. eng_clav.c: one pickup.
+  eng_phys.c, phys_dsp.c: a block's coefficients kept (px_modalc_t, px_stringc_t). eng_supersaw.c, eng_reed.c: an
+  oscillator at a time over the block.
 
 - (2.7) a synth's panel on the pages: params.c PAGES' PANEL rows, page_id (page_shown, page_desc through it), ui.c
   page_first (the first page shown), ui_input.c edit_param and ui_draw.c draw_foot by page_id / lnp_panel_count, core.h
@@ -919,27 +924,43 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
 
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.
-- (2.7) voice.c track_render (marked): J-PRO's ENV AMOUNT and what CUTOFF has past 10 glide while the part sounds
-  (eng_polymod.c lnp_pro_block, as the Yei Edition's 0.7.3 yei_pro_block); at rest the same numbers as before.
-- (2.7) voice.c lfo_wave (marked): J-PRO's SHAPE lamps SAW and SQUARE go from the note up only (the Yei Edition's 0.7.5,
-  eef7282a); the sound's LFO > WAVE as it was.
-- (2.7) ui_input.c edit_param (marked): every F_INT with a list of names turns a name a detent (QA S27-04: PHYS's
-  CHRD, NOISE's LEN; LOFI's WAV# and DCY with them); J-PRO's P_X8 turned there clears P_X18 (QA S27-05).
-- (2.7) CHIP (with TRIO) and OPS4 retired, behind LNP_CHIP and LNP_OPS4 (core.h): the guards in engines.c, voice.c and
-  icons.c; ui.c's bank rows BKC / BKO name each retired sound's nearest (BK_GONE); eng_bbd.c lnp_side_rest.
-- (2.7, Auditor A1) eng_polymod.c, voice.c: J-PRO's glides, attack count and the LFO it keeps off an oscillator are a
-  part's each (lnp_pro_g, lnp_pro_tk, lnp_pro_lfo16[NTRK]): two J-PRO parts render at once, one a core.
-- (2.7, Auditor A4) shared/engines/je_mini.c: the cutoff's index kept inside MINI_G (a voice that began in another engine).
-app.ld        .text               *(.text.lnp_a) .. (.text.lnp_d) (2.7, the J-106's load on the SMK-37 Pro) the code a block of audio runs
-  first in the image and in a fixed order; felucca.c and engines.c name the groups (#pragma clang section) around their
-  includes: no function's text changes, only where the linker puts it. release.yml prints each package's symbols.
-  JieLi's clang 4.0.1 does not know that pragma (QA): app.ld also lists each function of the groups by its own
-  section, .text.<name>, made by tools/lnp_order.py from the source (tests/run_tests.sh: --check; release.yml: --syms on
-  each linked image, no packages if a listed function lies after one that is not).
-  First in the list, the functions a block of audio was counted to run on the host (firmware/lnp_hot.txt, made by
-  tools/lnp_hot.py): the common ones together, then each engine's own (DevOps, test A: the same code moved 2.9 KB changed
-  the load on the SMK-37 Pro).
-- firmware/app.ld, tools/build.py, tools/gen_tables.py  (LIVEnPERF 2.7, the Auditor's three gaps in that order) the
-  tables the audio reads every sample or block (TANH_Q15, the J-106's three) in .rodata.lnp_hot, before its code
-  (LNP_TAB_HOT, the builds' flag; app.ld's line after crt0). The order now has the 10 kHz interrupt nested in the
-  render and the SMK-37's scan, and what two cores and the 808 kit run (tools/lnp_hot.py).
+- (2.7 paso A) ui_input.c edit_param (marked): every F_INT with a list of names turns a name a detent (QA S27-04: PHYS's
+  CHRD, NOISE's LEN; LOFI's WAV# and DCY with them).
+- firmware/src/core.h, params.c, lnp_ui.c: the panel's rows 8 -> 12 (P_PKN 48), LIVEnPERF 2.7
+- firmware/src/params.c (page_id), lnp_ui.c: a panel's switch a place (LNP_SW, J-106 on the FM-1), LIVEnPERF 2.7
+- firmware/app.ld (.lnp_pad0), firmware/src/main.c (lnp_pad0), tools/build.py (pin_app), fx.c (lnp_mute_rest out of mix_part_run): the mixing code's place, LIVEnPERF 2.7
+2.7 (Jim 2026-12-25, UX ux/logica-de-control/definicion-de-controles-lnp): the wheels. lnp_ui.c lnp_edit_step: a preset's pages one sequence (EDIT ENV LFO FX ARP SEL) by K2 and K3, the drums' four and their FX; lnp_k4_turn: the fourth wheel the intensity of what is seen (LNP_K4_ROW from UX's table), nothing in GLO. lnp_stage.c: Show's shift (SAVE tapped: K3 the drums' volume, K4 the preset's), K2 the bank there, SAVE held and a knob turned cancels the save. lnp_smk.c: < > in Show the presets' wheel. No inherited file touched.
+- firmware/src/fx.c (LNP_FILL1 in mix_part_run), firmware/src/main.c (lnp_pada, lnp_padb), tools/build.py (pin_plan, pin_fill, PIN_FRONT): a measuring build's mix_part_run as long as the 2.6.2's, and (measure X.Y.7) the J-106's renders at their places, LIVEnPERF 2.7
+- tools/build.py pin_app (PIN_NEAR): the bytes around the nearest build tried, and that one taken up to 2 bytes from its place; the build given back is always the last one built (DevOps, 2.7).
+- firmware/src/voice.c track_render (PAD_GL_IN, PAD_GL_OUT, boards with pads only), eng_drawbar.c and shared/engines/je_organ.c (ORG_TABS: J-FISA's five tabs past REG 7; the Yei does not define it): the pads' ENGINE mode, LIVEnPERF 2.7 (Port).
+- tools/build.py main: LNP_PIN is 1 unless set (2.7, the Pro's and the Elite's measures of 2026-12-25); LNP_PIN=0 builds without the pin.
+- firmware/src/panel.c (LIGHTS_NS): the dim lights' MID and HIGH 1300 and 2600 ns (were 1000, 2000), LIVEnPERF 2.7 (Port); tests/ui_pages_test.c asks for these.
+- tests/target_budget.py, .txt: without CHIP's and TRIO's loops (no longer built), LIVEnPERF 2.7.
+- firmware/src/ui_draw.c (draw_foot): lnp_foot_groups, the footer's row of groups while editing, LIVEnPERF 2.7
+- seq.c midi_cc (marked): CC 1, the mod wheel, to lnp_modw; its two calls of events_block tell lnp_on_wheel first (a
+  wheel left up on the track chosen before); voice.c track_render (marked): that much vibrato at least,
+  AFTERTOUCH's own (SLOOP takes no CC 1).
+- J-OBX as the Yei Edition's 0.9.7 (LIVEnPERF 2.7): core.h engine_t.older and upreset.c (every loaded sound passes it
+  before its values are clamped), voice.c env_tick (marked: J-OBX's attack), params.c LNP_SW on every board (J-OBX's
+  eight switches, bits of P_X4 and P_X12), shared/engines/je_obx.c OBX_F1 and OBX_KEYB (optional, for this host).
+- firmware/src/fx.c (fxq, fx_take, fx_render, pst, cpu1_units_job, mix_block; marked), punch.c (pst; marked): the three
+  buses, DUST, PUNCH and the master (post_fx, post_out, post_take) by the second core, one block late (LNP_FXLATE, 1; 0: as SLOOP), LIVEnPERF 2.7
+  fx.c fx_here, fx_w0, fx_w1, fx_t1: .. or by this core before the wait, when the other one is full with more to do in the blocks before, LIVEnPERF 2.7
+  firmware/src/cpu1.h LNP_PROF (a measuring build's counters, off: nothing compiled): fx.c mix_block, mix_units, mix_drums; main.c fm1_timer5_irq and the loop; audio.c; lnp_stats.c (after STATS' values); tools/build.py; release.yml measure Z = 9.
+  firmware/src/seq.c events_block (LNP_PROF only): PF_EV_HEAD, PF_EV_SEQ, two counters inside PF_EVENTS; off: nothing compiled.
+  firmware/src/usb.c uac_tap and main.c fm1_timer5_irq (LNP_PROF only): PF_TAP and the USB audio's two switches of a measuring build (cpu1.h LNP_PF_SW_*, STATS_CLR's byte); off: nothing compiled.
+- firmware/src/punch.c punch_freeze_feed, freeze_half (marked): FREEZE halves the reverb a piece a block, not all in one, LIVEnPERF 2.7.
+- firmware/src/punch.c punch_process (marked): the ring at rest written with one store a sample (CPU, f27b9fcb), LIVEnPERF 2.7;
+  cpu1.h LNP_PF_SW_FX0, _PUNCH, _EV: the 2.7's savings off one by one in a measuring build (STATS_CLR's byte), LIVEnPERF 2.7
+- SLICE's BREAK out of the program (LIVEnPERF 2.7, Jim 2026-12-26): tools/gen_samples.py (docs/samples/examples/break.bin,
+  no SLC_BREAK_INIT, SMP_DATA 4 B), eng_slice.c slc_src, eng_sample.c smp_named; lnp_parts.c lnp_smp_miss says it.
+- J-PRO as the Yei Edition's a56674de (LIVEnPERF 2.7), marked: voice.c (J-PRO's volume attack, its cutoff and POLY MOD
+  gliding, .older's sounds), upreset.c (a packed record's values past 127, a retired engine's not clamped), engines.c
+  (fm6_track_loaded: lnp_pro_loaded with it), params.c, ui_input.c and core.h (synsw_t: a panel's place over several values).
+- J-CZ1 complete, as the Yei Edition's a56674de (LIVEnPERF 2.7), marked: je_cz1.c (CZ_TMIX, CZ_TONE_HOST), core.h (engine_t
+  .xload, .xprn; UP_SLOTS without the last USER bank, where its envelopes are, lnp_czt.c), engines.c (preset_x), project.c
+  (a project's engine values: those alone), upreset.c (up_putx, up_boot), voice.c (its vibrato), ui.c (BANK: its forty),
+  ui_input.c (cz_poll), params.c (its ENV DCW page). Own: lnp_cz_book.h, lnp_cz_trim.h, lnp_czt.c.
+- J-PRO's WHEEL-MOD by a part's CC 1 too, on both boards (LIVEnPERF 2.7, UX), marked: voice.c; its places on the FM-1's
+  panel. J-OBX's SYNC, F-ENV, TRACK as switches: params.c.
+- polyBLEP on a phase of a very low rate: dsp.c blep, its square unsigned (LIVEnPERF 2.7, QA Y97-3).

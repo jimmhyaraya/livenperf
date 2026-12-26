@@ -99,6 +99,12 @@ static void pro_sw_set_wmd(int16_t *p, uint32_t d)
     p[PRO_LFS] = (int16_t)((pro_sw_lfs(p) & ~8) | ((d & 12u) == 8u ? 8 : 0));
 }
 #endif
+/* the RELEASE switch off: the amplifier's and the filter envelope's RELEASE short, the knobs' values kept. The Yei
+ * Edition's mark is PRO_PMDST's bit 6 (with its bit 3); a host that keeps it elsewhere defines the two */
+#ifndef PRO_SW_RELOFF
+#define PRO_SW_RELOFF(p) (((p)[PRO_PMDST] & 72) == 72)
+#define PRO_SW_RELSET(p, off) (pro_sw_new(p), (p)[PRO_PMDST] = (int16_t)(((p)[PRO_PMDST] & ~64) | ((off) ? 64 : 0)))
+#endif
 /* group g: the switches lit. old: a sound of before with what none of the group's switches says (the LFO's SINE or
  * S&H, the filter's KEYBOARD half way): that word, to show in their place until the group is set; else 0 */
 static uint32_t pro_sw_get(const int16_t *p, uint32_t g, const char **old)
@@ -122,6 +128,7 @@ static uint32_t pro_sw_get(const int16_t *p, uint32_t g, const char **old)
         if (p[PRO_SW_TRK] != PRO_SW_TRK_ON && p[PRO_SW_TRK] != PRO_SW_TRK_OFF)
             *old = "1/2";
         return p[PRO_SW_TRK] == PRO_SW_TRK_ON;
+    case PRO_SW_REL: return !PRO_SW_RELOFF(p);
     default: return 0;
     }
 }
@@ -156,6 +163,7 @@ static void pro_sw_set(int16_t *p, uint32_t g, uint32_t m)
             p[PRO_FRQA] = (int16_t)(p[PRO_FRQA] ^ 64);
         break;
     case PRO_SW_FKBD: p[PRO_SW_TRK] = (int16_t)(m & 1u ? PRO_SW_TRK_ON : PRO_SW_TRK_OFF); break;
+    case PRO_SW_REL: PRO_SW_RELSET(p, !(m & 1u)); break;
     default: break;
     }
 }

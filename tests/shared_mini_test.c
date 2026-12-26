@@ -18,6 +18,8 @@
 #define DRIVE_ON mini_note_on
 #define DRIVE_RENDER mini_render
 #include "shared_mini_drive.h"
+/* (2.7) made again with the Yei Edition's new glide of a cutoff knob (je_common.h je_cut_glide): with the one before it, every
+ * voice was the J Edition's 0.6.5 (5419acd4) */
 static const uint32_t REF[NCASE] = {
     0x6c0da8b9u, 0x8e50bd15u, 0xdc9e98afu, 0x0ccb1415u, 0xb9b8c39fu, 0x6487448du,
     0x57548ec7u, 0xec757413u, 0xcda0fda5u, 0x38803e4fu, 0xc66adb69u, 0xce7edea5u,

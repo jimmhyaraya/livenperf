@@ -933,7 +933,7 @@ UI_SMALL static void draw_foot(void)
     } else {                                           /* page title + number in its family: "ENV DEST 2/2" */
         uint32_t n, k = page_pos(&n);
         const char *pt = pg->scope == SC_ENGINE ? e->page_title[pg->id[0] != P_E0] :   /* EDIT: the engine's */
-                         pg->scope == SC_TRACK && pg->id[0] >= P_X0 && pg->id[0] < P_NALL ? e->xtitle[(pg->id[0] - P_X0) / 4u] : 0;
+                         pg->scope == SC_TRACK && pg->id[0] >= P_X0 && pg->id[0] < P_VINT ? e->xtitle[(pg->id[0] - P_X0) / 4u] : 0;
         str_cpy(ti, pt ? pt : pg->title, 10);
         if (!LNP_SEQ_UI)
             lnp_foot_title(pg, ti, &k, &n);            /* LIVEnPERF: the level's (or button's) name, not the page's */
@@ -966,7 +966,7 @@ UI_SMALL static void draw_foot(void)
         return;
     ui.foot_sig = sig;
     cv_begin(240, H_FOOT, C_BLACK);
-    {
+    if (!lnp_foot_groups(pg)) {                       /* LIVEnPERF 2.7: editing, row 1 is the groups of pages */
         uint32_t i;
         for (i = 0; i < 16u; i++) {                   /* row 1: the cursor's bank as 16 thin bars */
             uint32_t si = ui.bank * 16u + i;

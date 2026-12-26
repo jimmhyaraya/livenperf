@@ -11,6 +11,7 @@
  * over one block (stage 4: the envelope goes to 0, the block's amplitude ramp
  * declicks it); one of the part's own is restarted in place. Extra UNISON
  * voices only start when there is room. The drum track has its own voices (drums.c). */
+#include "lnp_load.h"                                   /* LIVEnPERF 2.7: the modes' limits of notes, an engine */
 #ifndef LNP_VEL_SMK                                     /* (LIVEnPERF 0.9: the velocity, lnp_vel_played) */
 #define LNP_VEL_SMK BOARD_SMK37
 #endif
@@ -29,6 +30,8 @@ static volatile int32_t perf_modw;
 #define SMK_VIB_HZ 6u
 #define SMK_VIB_K (SMK_VIB_HZ * 179u)          /* (AFTERTOUCH's VIBRATO, as the SMK's mod wheel's) */
 #endif
+static volatile uint8_t lnp_modw[NTRK];        /* LIVEnPERF: a MIDI keyboard's mod wheel (CC 1, seq.c midi_cc), 0..127: the
+                                                * vibrato, as the SMK's own */
 static volatile uint8_t perf_at[NTRK];         /* LIVEnPERF 0.6: each track's pressure now, 0..127 (lnp_smk.c: the pads;
                                                 * 2.0-A, not the SMK: a MIDI keyboard's pressure, lnp_seq.c lnp_on_at_msg) */
 static int16_t at_g[NTRK];                      /* the pressure gliding (Q4, ~6 ms): let go at once, no step of the sound */
@@ -105,7 +108,8 @@ static __attribute__((noinline)) uint32_t lfo_sync_inc(const int16_t *p)   /* (n
 static void track_lfo_tick(track_t *t)
 {
     uint32_t old = t->lfo_ph;
-    t->lfo_ph += t->p[P_LSYNC] ? lfo_sync_inc(t->p) : LFO_INC[t->p[P_LRATE] & 127];
+    t->lfo_ph += t->p[P_LSYNC] ? lfo_sync_inc(t->p) : t->engine == ENGI_PHASE && CZ_ISFULL(t->p) ? cz_vinc(t->p[P_LRATE]) :
+                 LFO_INC[t->p[P_LRATE] & 127];          /* (LIVEnPERF 2.7: J-CZ1's own VIBRATO RATE) */
     if (t->lfo_ph < old)
         t->lfo_rnd = rng();
     t->lfo_val = lfo_wave(t, t->lfo_ph);
@@ -118,20 +122,51 @@ static void track_lfo_tick(track_t *t)
 }
 
 /* voices the engine may use (POLY and UNISON): its cap, else all of them */
+static uint32_t trk_npoly(const track_t *t, uint32_t e)  /* (engine e: the part's, or the one it is going to) */
+{
+    uint32_t c = ENGINES[e] == &ENG_PHYS ? phys_poly(t) : ENGINES[e]->poly;   /* (PHYS: by MODEL) */
+    return c && c < NPOLY ? c : NPOLY;
+}
+/* (LIVEnPERF 2.7) and within the mode's limit (lnp_load.h). A UNISON keeps the count its phrase began with (its voices'
+ * levels and its note-off go by it): a mode chosen while it sounds is the next phrase's */
+static uint8_t lnp_un[NTRK];                            /* each part's limit as its phrase began; 0: none yet */
 static uint32_t trk_nvoice(const track_t *t)
 {
-    uint32_t c = ENGINES[t->engine] == &ENG_PHYS ? phys_poly(t) : ENGINES[t->engine]->poly;   /* (PHYS: by MODEL) */
-    return c && c < NPOLY ? c : NPOLY;
+    uint32_t c = trk_npoly(t, t->engine), k = (uint32_t)(t - trk) % NTRK, l;
+    l = LNP_LOAD && t->p[P_VOICE] == V_UNISON && lnp_un[k] ? lnp_un[k] : lnp_ld_lim(t->engine, lnp_ld_mode);
+    return l < c ? l : c;
 }
 
 /* ------------------------------------------------- the shared voice budget --- */
-static uint32_t voices_busy(void)                       /* sounding voices of all parts (not the fading ones) */
+static __attribute__((unused)) uint32_t voices_busy(void)                       /* sounding voices of all parts (not the fading ones) */
 {
     uint32_t p, i, n = 0;
     for (p = 0; p < NPART; p++)
         for (i = 0; i < NVOICE; i++)
             n += trk[p].v[i].active && trk[p].v[i].stage != 4u;
     return n;
+}
+
+/* no room for one more note of part t: every part's sounding voices, each by its engine's limit in this mode (lnp_load.h),
+ * and the new one, over the whole. With no limit in play (MAX): NVOICE voices sounding, as it was. own 0: without the new
+ * one, which takes the place of another of the part's (MAX: always, as it was) */
+static int voices_full(const track_t *t, uint32_t own)
+{
+#if LNP_LOAD
+    uint32_t p, i, n = own ? LNP_LOAD_ALL / lnp_ld_lim(t->engine, lnp_ld_mode) : 0u;
+    if (!own && lnp_ld_mode == LNP_LD_MAX)
+        return 0;
+    for (p = 0; p < NPART; p++) {
+        uint32_t c = LNP_LOAD_ALL / lnp_ld_lim(trk[p].engine, lnp_ld_mode);
+        for (i = 0; i < NVOICE; i++)
+            if (trk[p].v[i].active && trk[p].v[i].stage != 4u)
+                n += c;
+    }
+    return n > LNP_LOAD_ALL;
+#else
+    (void)t;
+    return own && voices_busy() >= NVOICE;
+#endif
 }
 
 static uint32_t lowest_held(const track_t *t)           /* index of the lowest held note (the bass), NVOICE = none */
@@ -231,12 +266,13 @@ static int voice_room(track_t *t, int soft)
 {
     track_t *vp = 0;
     uint32_t k;
-    if (voices_busy() < NVOICE)
-        return 1;
-    k = voice_victim(t, soft, &vp);
-    if (k == NVOICE)
-        return !soft;                                   /* hard: over the budget (cannot happen with 3 parts) */
-    voice_kill(&vp->v[k]);
+    while (voices_full(t, 1)) {                         /* (LIVEnPERF 2.7: once, but for a note that takes more than the one
+                                                         * given up, lnp_load.h) */
+        k = voice_victim(t, soft, &vp);
+        if (k == NVOICE)
+            return !soft;                               /* hard: over the budget (cannot happen with 3 parts) */
+        voice_kill(&vp->v[k]);
+    }
     return 1;
 }
 
@@ -253,20 +289,25 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
     int32_t bd = 0x7FFFFFFF;
     for (i = 0; i < np; i++) {
         if (t->v[i].active && t->v[i].note == note) {
-            if (t->v[i].stage == 4u && voices_busy() >= NVOICE)
+            if (t->v[i].stage == 4u && voices_full(t, 1))
                 voice_room(t, 0);                       /* (2.8.3) a voice fading out (given up) sounds again: within the
                                                          * budget of NVOICE, as a new one (after Melodee's voice_reuse) */
             return &t->v[i];
         }
         nfree += !t->v[i].active;
     }
-    if (nfree && voices_busy() >= NVOICE) {
+    while (nfree && voices_full(t, 1)) {
         track_t *vp = 0;
         uint32_t k = voice_victim(t, 0, &vp);
-        if (k < np && vp == t)
+        if (k < np && vp == t && !voices_full(t, 0))
             return &t->v[k];                            /* our own: restart it in place (no click) */
-        if (k < NVOICE)
-            voice_kill(&vp->v[k]);
+        if (k == NVOICE) {                              /* (each part down to its bass, by the mode's limits: the part's own */
+            k = lowest_held(t);                         /* gives its place, as a MONO's) */
+            if (k < np)
+                return &t->v[k];
+            break;
+        }
+        voice_kill(&vp->v[k]);
     }
     if (t->p[P_ALLOC] || t->p[P_GLIDE]) {
         for (i = 0; i < np; i++) {
@@ -302,7 +343,7 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
             if (i != low && (best == np || t->v[i].age < t->v[best].age))
                 best = i;
     best = best == np ? 0 : best;
-    if (t->v[best].stage == 4u && voices_busy() >= NVOICE)
+    if (t->v[best].stage == 4u && voices_full(t, 1))
         voice_room(t, 0);                                /* (LIVEnPERF 2.6, SV26-04: as the same note's above; chords on 2 or 3
                                                          * parts at once went to 24 voices) */
     return &t->v[best];
@@ -543,6 +584,9 @@ static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
     for (i = 0; i < NVOICE; i++)
         any |= t->v[i].gate;
     if (!any) {                                        /* fresh phrase: LFO retrigger (TRIG NOTE) and fade */
+#if LNP_LOAD
+        lnp_un[(uint32_t)(t - trk) % NTRK] = (uint8_t)lnp_ld_lim(t->engine, lnp_ld_mode);   /* (UNISON's, trk_nvoice) */
+#endif
         if (!t->p[P_LTRIG])
             t->lfo_ph = (uint32_t)t->p[P_LPHASE] << 25;
         t->lfo_fade = 0;
@@ -861,6 +905,11 @@ static __attribute__((noinline)) void esync_coef(const track_t *t)   /* (not inl
         ek[0] = ENV_LIN[p[P_ATK] & 127];
         ek[1] = ENV_EXP[p[P_DEC] & 127];
         ek[2] = ENV_EXP[p[P_REL] & 127];
+        if (t->engine == ENGI_POLYMOD && (p[P_X19] & 3)) {   /* (LIVEnPERF, after 2.7: J-PRO with the original's laws, its
+                                                              * longer DECAY and RELEASE; eng_polymod.c) */
+            ek[1] = lnp_pro_envk(p, P_DEC, (uint32_t)(t - trk) % NTRK, 0);
+            ek[2] = lnp_pro_envk(p, P_REL, (uint32_t)(t - trk) % NTRK, 1);
+        }
     }
 }
 
@@ -880,13 +929,38 @@ static uint32_t lnp_vel_played(const track_t *t, const voice_t *v)
     return pv > 127u ? 127u : pv;
 }
 #endif
+/* VINTAGE (P_VINT, shared/engines/je_vint.h): each voice's own tuning, cutoff and envelope speed. By what the engine makes a
+ * note with: a generator a key (TINE CLAV REED PHYS REZO), a note's name (STRINGS, J-FISA), J-B3's wheels; SAMPLE, SLICE
+ * and CHIP take their pitch in 1/16 semitones; the rest a voice */
+static uint32_t vint_clk[NTRK];                         /* each part's blocks (its drift) */
+#define VINT_IN(e, set) (((set) >> (e)) & 1u)
+static uint32_t vint_how(uint32_t e)
+{
+    return VINT_IN(e, 1u << ENGI_TINE | 1u << ENGI_CLAV | 1u << ENGI_REED | 1u << ENGI_PHYS | 1u << ENGI_CUERPO) ? JE_VINT_KEYS :
+           VINT_IN(e, 1u << ENGI_STRINGS | 1u << ENGI_FISA) ? JE_VINT_NOTES : e == ENGI_DRAWBAR ? JE_VINT_KEYS | JE_VINT_GEARS :
+           VINT_IN(e, 1u << ENGI_SAMPLE | 1u << ENGI_SLICE | 1u << ENGI_CHIP | 1u << ENGI_NOISE) ? JE_VINT_STEP : 0u;
+}
+static __attribute__((noinline)) void vint_voice(const track_t *t, const voice_t *v, int32_t *q, int32_t *cut)
+{
+    uint32_t k = (uint32_t)(t - trk) % NTRK;
+    je_vint(t->p[P_VINT], vint_how(t->engine), k, (uint32_t)(v - t->v), v->note, v->age, vint_clk[k], q, cut);
+}
 /* one control tick (CTL samples) of the amplitude envelope; returns Q15 */
 static int32_t env_tick(track_t *t, voice_t *v)
 {
     const uint32_t *ek = esync_k[(uint32_t)(t - trk) % NTRK];   /* the part's steps (esync_coef) */
+    uint32_t vk[3];
     int32_t sus = sus_g[(uint32_t)(t - trk) % NTRK] << 9;   /* Q24 */
+    if (t->p[P_VINT] && v->stage - 1u < 3u) {           /* (VINTAGE: this voice's own) */
+        uint32_t s = v->stage - 1u;
+        vk[s] = je_vint_env(t->p[P_VINT], (uint32_t)(t - trk), (uint32_t)(v - t->v), ek[s], s ? 65535u : 1u << 24);
+        ek = vk;
+    }
     switch (v->stage) {
     case 1:
+        if (t->engine == ENGI_POLYMOD || (LNP_OBX && t->engine == ENGI_OBX))   /* LIVEnPERF 2.7: J-PRO's and J-OBX's (their chip: an RC on its way to 1.3) */
+            v->env = je_pro_atk(v->env, ek[0]);
+        else
         v->env += (int32_t)ek[0];                       /* ATK's step (esync_coef: the table's, or ENV SYNC's) */
         if (v->env >= (1 << 24)) {
             v->env = 1 << 24;
@@ -922,6 +996,57 @@ static int32_t env_tick(track_t *t, voice_t *v)
     return v->env >> 9;
 }
 
+#if LNP_PADS
+/* LIVEnPERF 2.7 (QA PE-1): the ENGINE pads (lnp_eg.c) turn a value the whole way at a tap; under sounding voices the
+ * engine gets there over PAD_GL blocks (23 ms), no step in the wave. t->p has the new value at once, for every other
+ * reader: the render alone sees the way (pad_gl_in .. pad_gl_out, the part's own core; pads move one part at a time).
+ * The list is changed with the IRQs off. A value with names goes by PE_DIP, as from a knob */
+#define PAD_GL 32
+#define PAD_GLN 24u
+static struct {
+    uint8_t t, n, eng;
+    struct { uint8_t id, k; int16_t was, now; } m[PAD_GLN];   /* k: blocks left; was: where it came from */
+} pad_gl;
+static int32_t pad_gl_at(int32_t v, uint32_t i) { return v + (pad_gl.m[i].was - v) * pad_gl.m[i].k / PAD_GL; }
+UI_SMALL static void pad_glide(const track_t *t, uint32_t id)   /* t->p[id] is about to change (IRQs off) */
+{
+    uint32_t i;
+    if (pad_gl.t != (uint8_t)(t - trk) || pad_gl.eng != t->engine)
+        pad_gl.t = (uint8_t)(t - trk), pad_gl.eng = t->engine, pad_gl.n = 0;
+    for (i = 0; i < pad_gl.n && pad_gl.m[i].id != id; i++)
+        ;
+    if (i == PAD_GLN)
+        return;
+    pad_gl.m[i].was = (int16_t)(i < pad_gl.n ? pad_gl_at(t->p[id], i) : t->p[id]);
+    pad_gl.m[i].id = (uint8_t)id, pad_gl.m[i].k = PAD_GL;
+    pad_gl.n += i == pad_gl.n;
+}
+static __attribute__((noinline)) void pad_gl_in(track_t *t)
+{
+    uint32_t i;
+    if (t->xf_on || t->engine != pad_gl.eng)             /* (another sound: its own fade) */
+        pad_gl.n = 0;
+    for (i = 0; i < pad_gl.n; i++) {
+        pad_gl.m[i].now = t->p[pad_gl.m[i].id];
+        t->p[pad_gl.m[i].id] = (int16_t)pad_gl_at(pad_gl.m[i].now, i);
+    }
+}
+static __attribute__((noinline)) void pad_gl_out(track_t *t)
+{
+    uint32_t i;
+    for (i = 0; i < pad_gl.n; i++)
+        t->p[pad_gl.m[i].id] = pad_gl.m[i].now;
+    for (i = pad_gl.n; i-- > 0;)
+        if (!--pad_gl.m[i].k)
+            pad_gl.m[i] = pad_gl.m[--pad_gl.n];
+}
+#define PAD_GL_IN(t) do { if (pad_gl.n && pad_gl.t == (uint8_t)((t) - trk)) pad_gl_in(t); } while (0)
+#define PAD_GL_OUT(t) do { if (pad_gl.n && pad_gl.t == (uint8_t)((t) - trk)) pad_gl_out(t); } while (0)
+#else
+#define PAD_GL_IN(t) do { } while (0)
+#define PAD_GL_OUT(t) do { } while (0)
+#endif
+
 /* render one block of a part into out (cleared here); returns the voices rendered */
 static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 {
@@ -946,6 +1071,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     uint8_t *dip = &pe_dip[(uint32_t)(t - trk) % NTRK];
     uint32_t held = 0, pmv = 0;
     int32_t lnp_wm = 7, lnp_lp, lnp_lf, lnp_ls;         /* (LIVEnPERF 2.7: J-PRO's WHEEL-MOD, below) */
+    PAD_GL_IN(t);                                       /* (LIVEnPERF 2.7) a pad's value on its way */
     for (i = 0; i < n; i++)
         out[i] = 0;
     if (!pe_on[(uint32_t)(t - trk) % NTRK]) {   /* (LIVEnPERF 2.2: the part's first block: as it is) */
@@ -986,6 +1112,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         pmv |= (uint32_t)(t->p[PM_IDS[i]] != pm[i]);
     track_lfo_tick(t);
     esync_coef(t);                                      /* this block's envelope steps for env_tick (ENV SYNC) */
+    vint_clk[(uint32_t)(t - trk) % NTRK]++;
     t->bend_s = (int16_t)(t->bend_s + ((t->bend - t->bend_s) >> 2) + (t->bend > t->bend_s) - (t->bend < t->bend_s));
     bendq = ((int32_t)t->bend_s * clamp(song.g[G_BEND], 1, 12)) >> 1;   /* MIDI pitch bend (2.6): 1/4096 semitone,
                                                                          * gliding (a quarter of the way a block) */
@@ -1007,6 +1134,8 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             default: break;
             }
         }
+        if (ti < NTRK && at_v < (int32_t)lnp_modw[ti] && !(t->engine == ENGI_POLYMOD && LNP_PRO_WMD(p)))
+            at_v = lnp_modw[ti];                        /* (the wheel or the pressure, the deeper) */
 #if !BOARD_SMK37
         at_ph = (at_vph[ti % NTRK] += n * (SMK_VIB_HZ * 97391u));   /* (one step a block, whatever the voices) */
 #endif
@@ -1014,7 +1143,8 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 #endif
     /* LIVEnPERF 2.7: the LFO to the pitch (1/4096 semitone), the filter and the shape. J-PRO with WHEEL-MOD on (eng_polymod.c
      * LNP_PRO_WM): the wheel brings it, to the destinations lit only (bit 0 FREQ, 1 PW, 2 FILTER), and is no vibrato; SOURCE
-     * MIX: that much of it noise, a new value a block. A keyboard without a wheel, a part not selected: the wheel at 0.
+     * MIX: that much of it noise, a new value a block. The wheel: the part's CC 1 or, on the part selected, the keyboard's
+     * own, the higher; none: at 0. No destination lit: the wheel is the vibrato again (UX: the same switches, the same).
      * J-PRO's vibrato kept off A or B: out of the pitch, the engine gives it to the other (lnp_pro_lfo16). Every other
      * sound: lnp_lf and lnp_ls are the LFO, as before */
     lnp_lf = lnp_ls = lfo;
@@ -1028,22 +1158,29 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         int32_t wl = lfo;                               /* (QA S27-07: the wheel's source apart: SOURCE MIX's noise went with
                                                          * the LFO to LFO > AMP too, the wheel at 0 or not) */
         if (p[P_X15] > 0) {
-            static uint32_t wn = 90001u;
+            static uint32_t wns[NTRK];                  /* (QA S27-06: a part's each, as je_pro.c's noise; kept ^ its seed) */
+            uint32_t wk = 90001u + ((uint32_t)(t - trk) % NTRK) * 0x9E3779B9u, wn = wns[(uint32_t)(t - trk) % NTRK] ^ wk;
             int32_t mix = clamp(p[P_X15], 0, 100);
             wn = wn * 1664525u + 1013904223u;
+            wns[(uint32_t)(t - trk) % NTRK] = wn ^ wk;
             wl = (lfo * (100 - mix) + ((int32_t)(wn >> 16) - 32768) * mix) / 100;
         }
         lnp_wm = p[P_X16];
-#if BOARD_SMK37
-        lnp_lf = t == TSEL ? wl * clamp(perf_modw, 0, 127) / 127 : 0;
-#else
-        (void)wl;
         lnp_lf = 0;
+#if LNP_AT
+        lnp_lf = lnp_modw[(uint32_t)(t - trk) % NTRK];
 #endif
+#if BOARD_SMK37
+        if (t == TSEL && perf_modw > lnp_lf)
+            lnp_lf = perf_modw;
+#endif
+        lnp_lf = wl * clamp(lnp_lf, 0, 127) / 127;
         lnp_ls = lnp_wm & 2 ? lnp_lf : 0;
         lnp_lp = lnp_wm & 1 ? (lnp_lf * p[P_LD_PIT] * 3) >> 7 : 0;
         lnp_lf = lnp_wm & 4 ? lnp_lf : 0;
-    } else
+    } else if (t->engine == ENGI_PHASE && CZ_ISFULL(p))
+        lnp_lp = (lfo * cz_vdepth(p)) >> 9;             /* (LIVEnPERF 2.7: J-CZ1's own VIBRATO DEPTH) */
+    else
         lnp_lp = (lfo * p[P_LD_PIT] * 3) >> 7;
     if (t->engine == ENGI_POLYMOD) {
         lnp_pro_lfo16[(uint32_t)(t - trk) % NTRK] = 0;
@@ -1053,7 +1190,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     for (i = 0; i < NVOICE; i++) {
         voice_t *v = &t->v[i];
         vmod_t m;
-        int32_t env, pitch;
+        int32_t env, pitch, vq = 0, vc = 0;
         if ((v->pend & VP_ON) && !v->active && !fade) {   /* (2.8.3) faded out: the sample's note, from silence */
             uint32_t pf = v->pend;
             v->pend = 0;
@@ -1118,6 +1255,8 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             v->penv = (int16_t)(v->penv - ((v->penv * 590 + 32767) >> 15));
         if (!env && !m.amp0 && v->stage == 2 && !eng_sampled(e))
             continue;                                   /* held at a silent sustain (SUS 0): nothing to render */
+        if (p[P_VINT] && !is_drum(t))
+            vint_voice(t, v, &vq, &vc);
         {   /* the pitch in 1/4096 semitone: glide, LFO, the pitch envelope; the fraction goes into the increment */
             int32_t q = (v->pitch_cur << 8) + v->pitch_frac + (lnp_b3_law(t) ? (lfo * p[P_LD_PIT] * 45) >> 12 : lnp_lp) +   /* (2.6: J-B3) */
                         ((v->penv * p[P_ED_PIT] * 3) >> 7) + bendq;
@@ -1127,7 +1266,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
                 int32_t tri = (int32_t)((ph >> 15) & 0xFFFFu);
                 tri = (ph & 0x80000000u ? 0xFFFF - tri : tri) - 32768;   /* triangle, +-32767 */
                 if (t == TSEL)
-                    q += perf_bend + (lnp_wm & 8 ? 0 : (tri * perf_modw) >> 10);   /* (2.7: J-PRO's WHEEL-MOD is no vibrato) */
+                    q += perf_bend + (lnp_wm > 8 ? 0 : (tri * perf_modw) >> 10);   /* (2.7: J-PRO's WHEEL-MOD is no vibrato) */
                 q += (tri * at_v) >> 10;
             }
             q += at_q;
@@ -1141,6 +1280,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             }
             q += at_q;
 #endif
+            q += vq;                                    /* VINTAGE */
             pitch = (q >> 8) + tune;
             m.pitch16 = clamp(pitch, 0, 2047);
             m.inc = pitch_inc(m.pitch16);
@@ -1165,6 +1305,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 #if LNP_AT
         m.cutoff += at_c;                               /* LIVEnPERF: AFTERTOUCH */
 #endif
+        m.cutoff += vc;                                 /* VINTAGE */
         m.shape = (64 << 8) + ((lnp_ls * p[P_LD_SHP]) >> 7) + ((m.envq15 * p[P_ED_SHP]) >> 7);
 #if LNP_AT
         m.shape += at_s;                                /* LIVEnPERF: AFTERTOUCH */
@@ -1203,5 +1344,6 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         t->xf -= t->xf != 0;                            /* (LIVEnPERF 2.4: 0 while xf_hold) */
     else if (*dip)
         --*dip;
+    PAD_GL_OUT(t);
     return nr;
 }

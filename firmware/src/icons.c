@@ -110,7 +110,7 @@ UI_SMALL static uint32_t param_icon(const param_desc_t *d, int32_t v)
         return ICON_SLICE;                    /* (LIVEnPERF 0.9: the SLICER's MODE, not the arp's) */
     if (d == &TP[P_ARATE] || d == &TP[P_SLRATE])
         return ICON_DIVISION;                 /* arp / SLICER RATE is a note division, not Hz */
-#if LNP_CHIP                                   /* (LIVEnPERF 2.7: CHIP and TRIO retired) */
+#if LNP_CHIP
     if (d->names == N_TRIO_MODE)
         return ICON_CUTOFF;                   /* TRIO's MODE is the filter type, not the arp mode */
 #endif

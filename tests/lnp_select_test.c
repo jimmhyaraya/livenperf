@@ -5,11 +5,12 @@
  * engine's EDIT, the families with a sound and with the drums, the lists, the bank's with MIX, GLO), the drums' four and
  * a user kit's: none is named here, so a page added later is in. On each:
  *   1. SELECT +1 / -1: the next / previous page as the footer counts them (k/n), stopping at the first and the last
- *      (no wrap), nothing edited, the same preset, bank and kit; with one page, nothing
- *   2. PRESETS: a list's rows, GLO's pages (as before); elsewhere nothing moves, and with more than one page it says
- *      "PAGES: SELECT" (the SMK: "PAGES: K2") once a turn
+ *      (no wrap), nothing edited, the same preset, bank and kit; with one page, nothing. (2.7, Jim 2026-12-25, UX
+ *      definicion-de-controles 4) a preset's pages and the drums' are one sequence: past a group's last page comes the
+ *      next group's first, and it stops at the sequence's ends
+ *   2. PRESETS: a list's rows; elsewhere the pages, as SELECT (2.7; 2.5 to 2.6.2 it only said "PAGES: SELECT")
  *   3. the SMK's < >: as SELECT, but in GLO (nothing)
- *   4. the whole level is walked: from page 1, n - 1 steps of SELECT pass every k once
+ *   4. the whole level is walked: from its first page SELECT passes every page once
  * and a kit's NAME, PUT IN BANK: none of the two leaves them; STAGE: SELECT the bank, PRESETS the preset */
 #define LNP_ATUN 1
 #define LNP_VIEW 1
@@ -54,6 +55,7 @@ static pos_t where(void)                                 /* the footer: k/n and 
     memset(&p, 0, sizeof p);
     p.k = page_pos(&p.n);
     strncpy(p.t, cur_page()->title, 9);
+    lnp_panel_count(cur_page(), p.t, &p.k, &p.n);           /* (2.7: a panel's two rows one screen, as the footer says it) */
     lnp_foot_title(cur_page(), p.t, &p.k, &p.n);
     return p;
 }
@@ -75,80 +77,107 @@ static int is_glo(void) { return !ui.home && !on_drum_page() && cur_fam() == FAM
 static const char *what;
 static void row_back(uint32_t s0, int d) { (void)s0; knob(EN_SELECT, -d); }
 
+/* (2.7, Jim 2026-12-25, UX definicion-de-controles 4) a preset's pages (EDIT ENV LFO FX ARP SEL) and the drums' (GROOVE
+ * GRID KIT DRUM, their FX; a kit's) are one sequence: past a group's last page comes the next group's first */
+static int seq_here(void)
+{
+    return !lnp_on_lists() && !is_glo() && !ui.home && !lnp_stage &&
+           (on_drum_page() || lnp_kin() || cur_page()->graph == GR_LGRV || lnp_seq_fam(cur_page()->fam));
+}
+static void turn(uint32_t w, int d)                      /* 0 SELECT, 1 PRESETS, 2 the SMK's < > */
+{
+#if BOARD_SMK37
+    if (w == 2u) { arrow(d > 0); return; }
+#endif
+    knob(w ? EN_SELECT : EN_PRESET, d);
+}
 static void check_here(void)                             /* this screen */
 {
+    static const char *const WN[3] = {"SELECT", "PRESETS", "< >"};
     uint32_t s0 = scr(), v0 = vals(), q;
     pos_t p = where(), r;
-    int lists = lnp_on_lists(), glo = is_glo(), d;
+    int lists = lnp_on_lists(), glo = is_glo(), seq = seq_here(), d;
+    int row0 = !ui.home && !lists && !glo ? lnp_panel_row(cur_page()) : -1;
     npg++;
     CHECK(p.k >= 1u && p.k <= p.n, "%s: the footer's %s %u/%u", what, p.t, p.k, p.n);
     for (d = -1; d <= 1; d += 2) {
-        uint32_t to = d < 0 ? (p.k > 1u ? p.k - 1u : 1u) : (p.k < p.n ? p.k + 1u : p.n);
-        for (q = 0; q < (BOARD_SMK37 && !glo ? 2u : 1u); q++) {
-#if BOARD_SMK37
-            if (q)
-                arrow(d > 0);
-            else
-#endif
-                knob(EN_PRESET, d);
+        int in = d < 0 ? p.k > 1u : p.k < p.n;
+        for (q = 0; q < (BOARD_SMK37 && !glo ? 3u : 2u); q++) {
+            if (q == 1u && lists)
+                continue;                                /* (PRESETS on a list: its rows, below) */
+            turn(q, d);
             r = where();
             nsteps++;
-            CHECK(r.k == to && r.n == p.n && !lnp_stage, "%s, %s %u/%u: %s %+d -> %s %u/%u, not %u", what, p.t, p.k, p.n,
-                  q ? "< >" : "SELECT", d, r.t, r.k, r.n, to);
-            CHECK((scr() != s0) == (to != p.k), "%s, %s %u/%u: %s %+d, the screen %x -> %x", what, p.t, p.k, p.n,
-                  q ? "< >" : "SELECT", d, s0, scr());
-            if (to != p.k)
-                knob(EN_PRESET, -d);
-            CHECK(scr() == s0 && (lists || vals() == v0), "%s, %s %u/%u: SELECT %+d and back: %s", what, p.t, p.k, p.n, d,
+            if (row0 >= 0 && q == 1u && lnp_panel_row(cur_page()) == row0 + d)
+                CHECK(r.k == (uint32_t)(row0 + d) / 2u + 1u && r.n == p.n, "%s, row %d: PRESETS %+d: %s %u/%u", what, row0, d,
+                      r.t, r.k, r.n);                    /* (PRESETS: a row a detent; its screen's number) */
+            else if (row0 > 0 && (row0 & 1) && q != 1u && d < 0 && !in && lnp_panel_row(cur_page()) == row0 - 1) {
+                knob(EN_SELECT, 1);                      /* (the first screen's second row, SELECT back: its first row) */
+                CHECK(scr() == s0 && vals() == v0, "%s, row %d: %s -1 to the first row, PRESETS +1: not back", what, row0, WN[q]);
+                if (scr() != s0)
+                    return;
+                continue;
+            } else if (in)
+                CHECK(r.k == p.k + (uint32_t)d && r.n == p.n && !lnp_stage, "%s, %s %u/%u: %s %+d -> %s %u/%u", what, p.t,
+                      p.k, p.n, WN[q], d, r.t, r.k, r.n);
+            else if (!seq)
+                CHECK(scr() == s0, "%s, %s %u/%u: %s %+d at the end: another screen (%s %u/%u)", what, p.t, p.k, p.n, WN[q],
+                      d, r.t, r.k, r.n);
+            else
+                CHECK(scr() == s0 || (!lnp_stage && (d > 0 ? r.k == 1u : r.k == r.n || !r.n)),
+                      "%s, %s %u/%u: %s %+d past the group: %s %u/%u, not its %s page", what, p.t, p.k, p.n, WN[q], d, r.t,
+                      r.k, r.n, d > 0 ? "first" : "last");
+            if (scr() != s0)
+                turn(q, -d);
+            if (scr() != s0 && q != 1u && row0 > 0 && lnp_panel_row(cur_page()) == row0 - 1)
+                knob(EN_SELECT, 1);                      /* (SELECT comes back to the screen's first row: the second by PRESETS) */
+            CHECK(scr() == s0 && (lists || vals() == v0), "%s, %s %u/%u: %s %+d and back: %s", what, p.t, p.k, p.n, WN[q], d,
                   scr() != s0 ? "another screen" : "something edited");
             if (scr() != s0)
                 return;
         }
         ui.msg_t = 0, ui.msg[0] = 0;
         fm1_ms += 1000, frames(1);
-        knob_now(EN_SELECT, d);
-        r = where();
-        if (glo) {
-            CHECK(r.k == to && vals() == v0, "%s, GLO %u/%u: PRESETS %+d -> %u, not %u", what, p.k, p.n, d, r.k, to);
-            if (to != p.k)
-                knob(EN_SELECT, -d);
-        } else {
-            const char *m = BOARD_SMK37 ? "PAGES: K2" : "PAGES: SELECT";
+        if (lists) {                                     /* PRESETS: the list's rows, no page, no notice */
+            knob_now(EN_SELECT, d);
+            r = where();
             CHECK(scr() == s0, "%s, %s %u/%u: PRESETS %+d changes the page (%s %u/%u)", what, p.t, p.k, p.n, d, r.t, r.k, r.n);
             if (scr() != s0)
                 return;
-            if (lists) {
-                CHECK(!ui.msg_t || strcmp(ui.msg, m), "%s, %s: PRESETS walks the rows, no notice", what, p.t);
-                row_back(s0, d);
-            } else {
-                CHECK(vals() == v0, "%s, %s %u/%u: PRESETS %+d edits something", what, p.t, p.k, p.n, d);
-                CHECK((ui.msg_t && !strcmp(ui.msg, m)) == (p.n > 1u), "%s, %s %u/%u: PRESETS says \"%s\" (%s)", what, p.t,
-                      p.k, p.n, m, ui.msg_t ? ui.msg : "");
-                ui.msg_t = 0;
-                fm1_ms += 100, knob_now(EN_SELECT, d);
-                CHECK(!ui.msg_t && scr() == s0 && vals() == v0, "%s, %s: the same turn: said once (%s)", what, p.t, ui.msg);
-            }
+            CHECK(!ui.msg_t || strncmp(ui.msg, "PAGES:", 6), "%s, %s: PRESETS walks the rows, no notice", what, p.t);
+            row_back(s0, d);
         }
         fm1_ms += 1000, frames(2);
     }
 }
-static void walk_level(void)                             /* from this level's first page to its last, SELECT alone */
+static void walk_level(void)                             /* from the first page to the last, SELECT alone */
 {
-    pos_t p, r;
-    uint32_t i, seen[24], j;
-    for (i = 0; i < 24u && where().k > 1u; i++)
+    pos_t p, r, q;
+    uint32_t i, seen[64], j, s1;
+    int seq = seq_here();
+    for (i = 0; i < 64u; i++) {
+        s1 = scr();
         knob(EN_PRESET, -1);
+        if (scr() == s1)
+            break;
+    }
     p = where();
-    CHECK(p.k == 1u, "%s: back to page 1 with SELECT (%s %u/%u)", what, p.t, p.k, p.n);
-    for (i = 0; i < p.n && i < 24u; i++) {
+    CHECK(p.k == 1u && i < 64u, "%s: back to page 1 with SELECT (%s %u/%u)", what, p.t, p.k, p.n);
+    for (i = 0, q = p; i < 64u; i++) {
         r = where();
-        CHECK(r.k == i + 1u && r.n == p.n, "%s: page %u of %u by SELECT is %s %u/%u", what, i + 1u, p.n, r.t, r.k, r.n);
+        if (i)
+            CHECK((r.k == q.k + 1u && r.n == q.n) || (seq && q.k >= q.n && (r.k == 1u || !r.n)),
+                  "%s: after %s %u/%u comes %s %u/%u", what, q.t, q.k, q.n, r.t, r.k, r.n);
         seen[i] = scr();
         for (j = 0; j < i; j++)
             CHECK(seen[j] != seen[i], "%s: page %u is page %u again", what, i + 1u, j + 1u);
+        q = r;
         knob(EN_PRESET, 1);
+        if (scr() == seen[i])
+            break;
     }
-    CHECK(where().k == p.n, "%s: it stops at the last (%u/%u)", what, where().k, p.n);
+    CHECK(i < 64u && (where().k == where().n || !where().n) && (seq || i + 1u == p.n), "%s: it stops at the last (%s %u/%u, %u pages)",
+          what, where().t, where().k, where().n, i + 1u);
 }
 
 int main(void)
@@ -192,7 +221,8 @@ int main(void)
              CHECK(TSEL->eng_req == e, "%s: the engine loaded (%u)", nm, TSEL->eng_req);
              uint32_t m = where().n;
              walk_level();
-             for (uint32_t k = m; k; k--) { check_here(); if (k > 1u) knob(EN_PRESET, -1); });
+             open_family(FAM_EDIT); frames(4);
+             for (uint32_t k = 1; k <= m; k++) { check_here(); if (k < m) knob(EN_PRESET, 1); });
     }
     CHECK(n >= 20u, "the engines tried (%u)", n);
     /* the bank's last, MIX; the drums' four; a user kit's; a NAME alone */
@@ -208,14 +238,16 @@ int main(void)
     FORK(strcpy(nm, "a user's kit"); lnp_drums_open(2); frames(4);
          TDRUM->p[P_E0] = (int16_t)(DRUM_SAMPLED + 1u); frames(3);
          press(B_SAVE); press(B_SAVE); frames(260); ui.msg_t = 0;
-         CHECK(lnp_kin() == LNP_KP_SOUND && where().n == 2u, "in the kit, SOUND 1/2 (%u, %u)", lnp_kin(), where().n);
+         /* (2.7, Jim 2026-12-25, UX: NAME in the sequence, 3/3; 2.5: alone, reached by SAVE only) */
+         CHECK(lnp_kin() == LNP_KP_SOUND && where().n == 3u, "in the kit, SOUND 1/3 (%u, %u)", lnp_kin(), where().n);
          check_here(); knob(EN_PRESET, 1);
-         CHECK(lnp_kin() == LNP_KP_MORE, "MORE 2/2"); check_here(); walk_level();
-         lnp_kpg = LNP_KP_NAME; frames(3); ui.msg_t = 0;
-         CHECK(lnp_kin() == LNP_KP_NAME && !where().n, "NAME, no number");
+         CHECK(lnp_kin() == LNP_KP_MORE, "MORE 2/3"); check_here(); walk_level();
+         CHECK(lnp_kin() == LNP_KP_NAME && where().k == 3u && where().n == 3u, "NAME 3/3 the last (%u, %u/%u)", lnp_kin(),
+               where().k, where().n);
          uint32_t s0 = scr();
-         knob(EN_PRESET, 1); knob(EN_PRESET, -2); CHECK(scr() == s0, "NAME: SELECT nothing");
-         knob_now(EN_SELECT, 1); CHECK(scr() == s0 && !ui.msg_t, "NAME: PRESETS nothing, no notice (%s)", ui.msg));
+         knob(EN_PRESET, 1); CHECK(scr() == s0, "NAME: SELECT +1 stays");
+         knob_now(EN_SELECT, 1); CHECK(scr() == s0, "NAME: PRESETS +1 stays");
+         knob(EN_PRESET, -1); CHECK(lnp_kin() == LNP_KP_MORE, "NAME: SELECT -1: MORE (%u)", lnp_kin()));
     /* (the Auditor's) a detent of SELECT with a button's hold pending: dropped, KIT's kit never its */
     FORK(lnp_drums_open(2); frames(4); int16_t kit = TDRUM->p[P_E0];
          enc_hold = 0; ui.hold_kind = 1; ENC_ADD(EN_PRESET, 1); lnp_lvl_wheel(); drum_screen_input(0, 0, 0);
@@ -232,6 +264,6 @@ int main(void)
          knob(EN_SELECT, 1); CHECK(lnp_stage && lnp_cur == b0 && (lnp_place != k0 || vals() != v0), "STAGE: PRESETS the preset (%u, was %u)", lnp_place, k0);
          fm1_ms += 1000; knob(EN_PRESET, lnp_at(lnp_cur, lnp_spos) > 0 ? -1 : 1);
          CHECK(lnp_stage && lnp_cur != b0, "STAGE: SELECT the bank (%u)", lnp_cur));
-    printf(fails ? "FAILED: %d\n" : "PASS: SELECT turns the pages on every screen, PRESETS none (GLO apart)\n", fails);
+    printf(fails ? "FAILED: %d\n" : "PASS: SELECT and PRESETS turn the pages on every screen, a list's rows apart\n", fails);
     return fails != 0;
 }

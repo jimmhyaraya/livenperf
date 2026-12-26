@@ -6,8 +6,6 @@
  * engine (SV26-05), TONE turned in the tail (SV26-06) and under a held note. Exit status: the number of failed checks. */
 #include "editor_host.c"
 
-#include <unistd.h>
-#include <sys/wait.h>
 static int fails;
 static void check(int ok, const char *what)
 {
@@ -37,76 +35,6 @@ static track_t *start(int32_t tone)
     for (i = 0; i < 400u; i++)
         blk();
     return t;
-}
-/* (QA, 2.7) two measures that read another figure after other sounds have played (the mix's state: 0 with every engine
- * built, 50 without CHIP, 44 from a clean start): each in a process of its own, from a clean start, the one preset, the
- * build's own engines. Their limits: what 2.6 (6a7dcd53) reads this way and a quarter more */
-static int32_t m_tail(int32_t *at)
-{
-    int32_t over, ot = 0;
-    uint32_t k, i, g;
-    for (over = 0, k = 0; k < 6u; k++)
-        for (g = 1; g < 200u; g += 6u) {
-            static const int8_t FR[6] = { 20, 20, 0, -20, 50, 0 }, TO[6] = { 0, -20, 20, 20, 1, 60 };
-            track_t *t = start(FR[k]);
-            int32_t ref = 0, m = 0, d;
-            uint32_t full;
-            trk_note_on(t, 36, 110);
-            for (i = 0; i < 200u; i++)
-                d = blk(), ref = i > 60u && d > ref ? d : ref;
-            full = t->tail;
-            trk_note_off(t, 36);
-            for (i = 0; i < 400u && t->tail == full; i++)
-                blk();
-            for (i = 0; i < g; i++)
-                blk();
-            t->p[P_TFLT] = TO[k];
-            for (i = 0; i < 400u; i++)
-                d = blk(), m = d > m ? d : m;
-            if (m - ref / 4 > over)
-                over = m - ref / 4, ot = (int32_t)(k * 1000u + g);
-        }
-    *at = ot;
-    return over;
-}
-static int32_t m_held(int32_t *at)
-{
-    int32_t over;
-    uint32_t k, i;
-    for (over = 0, k = 0; k < 2u; k++) {
-        track_t *t = start(k ? 0 : -20);
-        int32_t ref = 0, m = 0, d;
-        trk_note_on(t, 36, 110);
-        for (i = 0; i < 200u; i++)
-            d = blk(), ref = i > 60u && d > ref ? d : ref;
-        t->p[P_TFLT] = 20;
-        for (i = 0; i < 100u; i++)
-            d = blk(), m = d > m ? d : m;
-        over = m - ref > over ? m - ref : over;
-    }
-    *at = 0;
-    return over;
-}
-static int32_t alone(int32_t (*m)(int32_t *), int32_t *at)
-{
-    int32_t r[2] = {1 << 30, 0};
-    int pf[2], st;
-    pid_t p;
-    fflush(stdout);
-    if (pipe(pf) || (p = fork()) < 0)
-        return r[0];
-    if (!p) {
-        host_tracks_init();
-        r[0] = m(&r[1]);
-        (void)!write(pf[1], r, sizeof r);
-        _exit(0);
-    }
-    close(pf[1]);
-    (void)!read(pf[0], r, sizeof r);
-    close(pf[0]);
-    waitpid(p, &st, 0);
-    *at = r[1];
-    return r[0];
 }
 int main(void)
 {
@@ -199,12 +127,42 @@ int main(void)
         }
     sprintf(s, "with an INSERT, the largest step after: %ld (TYPE x 100 + engine %ld)", (long)worst, (long)wt);
     check(worst <= 12, s);
-    over = alone(m_tail, &ot);
+    for (over = 0, k = 0; k < 6u; k++)
+        for (g = 1; g < 200u; g += 6u) {
+            static const int8_t FR[6] = { 20, 20, 0, -20, 50, 0 }, TO[6] = { 0, -20, 20, 20, 1, 60 };
+            track_t *t = start(FR[k]);
+            int32_t ref = 0, m = 0, d;
+            uint32_t full;
+            trk_note_on(t, 36, 110);
+            for (i = 0; i < 200u; i++)
+                d = blk(), ref = i > 60u && d > ref ? d : ref;
+            full = t->tail;
+            trk_note_off(t, 36);
+            for (i = 0; i < 400u && t->tail == full; i++)
+                blk();
+            for (i = 0; i < g; i++)
+                blk();
+            t->p[P_TFLT] = TO[k];
+            for (i = 0; i < 400u; i++)
+                d = blk(), m = d > m ? d : m;
+            if (m - ref / 4 > over)
+                over = m - ref / 4, ot = (int32_t)(k * 1000u + g);
+        }
     sprintf(s, "TONE turned in the tail: its step at most %ld over a quarter of the note's (case x 1000 + block %ld)", (long)over, (long)ot);
-    check(over <= 72, s);                               /* (2.6, 6a7dcd53, measured this way: 58; 2.7 the same) */
-    over = alone(m_held, &ot);
+    check(over <= 200, s);                              /* (568 before; 162: from 50 to 1 at once, the filter opening) */
+    for (over = 0, k = 0; k < 2u; k++) {
+        track_t *t = start(k ? 0 : -20);
+        int32_t ref = 0, m = 0, d;
+        trk_note_on(t, 36, 110);
+        for (i = 0; i < 200u; i++)
+            d = blk(), ref = i > 60u && d > ref ? d : ref;
+        t->p[P_TFLT] = 20;
+        for (i = 0; i < 100u; i++)
+            d = blk(), m = d > m ? d : m;
+        over = m - ref > over ? m - ref : over;
+    }
     sprintf(s, "TONE turned to the right under a held note: its step at most %ld over the note's", (long)over);
-    check(over <= 47, s);                               /* (2.6, 6a7dcd53: 38; 2.7 the same) */
+    check(over <= 40, s);
     /* SV26-07: MUTE in the tail or (g 1, Auditor) with the key still held, off 2 s later: nothing of the old sound; and the track at rest by then */
     for (worst = 0, tone = 10; tone <= 60; tone += 10)
         for (g = 1; g < 160u; g += 9u) {

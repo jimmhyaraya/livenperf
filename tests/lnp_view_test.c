@@ -167,7 +167,7 @@ static void lists(void)
     for (i = 0, eng = 0; i < lnp_view.nrows; i++)
         eng += lnp_view.row[i].eng[0] != 0;
     CHECK(eng >= 5u, "BROWSE: engines (%u of %u)", eng, lnp_view.nrows);
-    {   /* (2.7, found by Port) a J- engine's USER sound keeps marks in its kind byte: its TYPE is still its own, in the
+    {   /* (2.6.1; 2.7, found by Port) a J- engine's USER sound keeps marks in its kind byte: its TYPE is still its own, in the
          * filter and on its row; never "----" */
         uint32_t k = UP_SLOTS - 1u, was = TSEL->eng_req, wp = TSEL->preset;
         uint16_t wu = TSEL->user;
@@ -182,7 +182,7 @@ static void lists(void)
             CHECK(strcmp(lnp_u_kind(up_kind(k)), "----") != 0, "its tag is its type");
         }
         up_put(k, 0, 0);
-        {   /* (2.7, QA S27-08; in 2.6 too) USER > NAME saved: the record's marks stay, the sound loads as it was stored.
+        {   /* (2.6.1; 2.7, QA S27-08) USER > NAME saved: the record's marks stay, the sound loads as it was stored.
              * Every engine, its first presets: stored, renamed and its TYPE set, another sound on, loaded, compared */
             uint32_t e, pi, i;
             for (e = 0; e < NENGINES; e++) {

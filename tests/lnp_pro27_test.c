@@ -17,7 +17,8 @@ static int fails;
 #define CHK(ok, ...) do { int ok_ = (ok); printf("pro27: "); printf(__VA_ARGS__); printf("  %s\n", ok_ ? "ok" : "FAIL"); fails += !ok_; } while (0)
 enum { N = 16384 };
 static int32_t A[N], B[N], C[N], D27[N];
-static int32_t wheel;                                   /* the mod wheel for the next render (the SMK-37's) */
+static int32_t wheel;                                   /* the mod wheel for the next render (own: the SMK-37's) */
+static int own, other;                                  /* (other: the part played is not the one selected) */
 static uint8_t mid_id; static int16_t mid_v;            /* a value set in the middle of the next render (N / 2), 0: none */
 static void (*after)(int16_t *p);                       /* run on the sound once its settings are in, for the next render */
 typedef struct { uint8_t id; int16_t v; } set_t;
@@ -40,8 +41,14 @@ static void play(int32_t *x, const set_t *s)
         after(t->p);
     after = 0;
 #if BOARD_SMK37
-    perf_modw = wheel;
+    perf_modw = own ? wheel : 0;                        /* (the keyboard's own; else the part's CC 1, every board) */
 #endif
+#if !BOARD_SMK37
+    memset(at_vph, 0, sizeof at_vph);                   /* (the vibrato's phase, a track's: the same sound twice) */
+#endif
+    lnp_modw[trk_index(t) % NTRK] = (uint8_t)(own ? 0 : wheel);
+    if (other)
+        song.sel = trk_index(t) ? 0u : 1u;
     trk_note_on(t, 57 - t->p[P_TRANS], 100);
     for (f = 0; f < N; f += CTL) {
         if (mid_id && f == N / 2)
@@ -136,6 +143,7 @@ static void wheelmod(void)
 {
     static const set_t NOLFO[] = {END}, PLAIN[] = {{P_LD_FLT, 40}, END}, WF[] = {{P_LD_FLT, 40}, {P_X16, 8 | 4}, END};
     static const set_t WP[] = {{P_LD_FLT, 40}, {P_X16, 8 | 1}, END}, WN[] = {{P_LD_FLT, 40}, {P_X16, 8 | 4}, {P_X15, 100}, END};
+    static const set_t W0[] = {{P_LD_FLT, 40}, {P_X16, 8}, END};
     static const set_t OFFMIX[] = {{P_LD_FLT, 40}, {P_X15, 100}, END};
     static const set_t AM0[] = {{P_LD_AMP, 60}, {P_X16, 8 | 4}, END}, AM100[] = {{P_LD_AMP, 60}, {P_X16, 8 | 4}, {P_X15, 100}, END};
     play(A, NOLFO), play(B, PLAIN);
@@ -143,22 +151,27 @@ static void wheelmod(void)
     CHK(same(A, C), "WHEEL-MOD on, the wheel down: no LFO to the filter");
     play(C, OFFMIX);
     CHK(same(B, C), "SOURCE MIX with WHEEL-MOD off: nothing");
-#if BOARD_SMK37
+    for (own = 0; own <= BOARD_SMK37; own++) {
     wheel = 127, play(C, WF);
     CHK(same(B, C), "WHEEL-MOD's FILTER lit, the wheel up: the LFO to the filter as without WHEEL-MOD, and no vibrato");
     wheel = 127, play(C, NOLFO);
     CHK(!same(A, C), "(without WHEEL-MOD the wheel is the vibrato)");
+    wheel = 127, play(D27, W0);
+    CHK(same(D27, C), "its last destination turned off: the wheel is the vibrato again, the LFO none");
     wheel = 64, play(C, WF);
     CHK(dif(A, C) > 0.02 && dif(B, C) > 0.02, "the wheel half up: between the two (%.3f, %.3f)", dif(A, C), dif(B, C));
     wheel = 127, play(C, WP);
     CHK(same(A, C), "FILTER not lit: the wheel brings nothing to it");
     wheel = 127, play(C, WN);
     CHK(dif(B, C) > 0.05 && dif(A, C) > 0.05, "SOURCE MIX 100: noise moves the filter (%.3f from the LFO's)", dif(B, C));
-    song.sel = 0;
-#else
-    play(C, WN);
-    CHK(same(A, C), "a keyboard without a wheel: WHEEL-MOD brings nothing, SOURCE MIX neither");
+    }
+    own = 0, other = 1, wheel = 127, play(C, WF);
+    CHK(same(B, C), "the part's CC 1, a part not selected: heard too");
+#if BOARD_SMK37
+    own = 1, wheel = 127, play(C, WF);
+    CHK(same(A, C), "the keyboard's own wheel: the part selected only");
 #endif
+    own = other = 0, song.sel = 0;
     play(A, AM0), play(B, AM100);                       /* (QA S27-07) the wheel at 0 */
     CHK(same(A, B), "WHEEL-MOD on, the wheel at 0, LFO > AMP: SOURCE MIX's noise is not in the volume (%.4f apart)", dif(A, B));
 }
@@ -197,22 +210,52 @@ static void sw_lo(int16_t *p)
     polymod_swv(p, PRO_SW_BMODE, (int32_t)(m ^ 1u), &o);
     polymod_swv(p, PRO_SW_BMODE, (int32_t)m, &o);
 }
+/* (after 2.7) no part holds a sound of the kind of before: the factory ones are the original's kind as they are, and
+ * one that a song or the web app brings is made it where the part takes it (engines.c) */
+static void loaded(void)
+{
+    uint32_t i, bad = 0;
+    track_t *t = &trk[0];
+    host_tracks_init();
+    for (i = 0; i < ENG_POLYMOD.npresets; i++) {
+        host_preset(t, ENGI_POLYMOD, i);
+        bad += !(t->p[P_X5] & 8) || ((t->p[P_E1] & 3) == 3 && t->p[P_E3]);
+    }
+    CHK(!bad, "every factory sound: the original's kind (%u not)", bad);
+    host_preset(t, ENGI_POLYMOD, 4);
+    t->p[P_X5] = 0, t->p[P_X6] = 0, t->p[P_E4] = 44, t->p[P_E5] = 3, t->p[P_E1] = 3, t->p[P_E3] = 60;
+    fm6_track_loaded(t);
+    CHK(t->p[P_X5] == 10 && t->p[P_X6] == 44 && !t->p[P_E4] && !t->p[P_E3], "one of before into a part: the original's kind (%d %d %d %d)",
+        t->p[P_X5], t->p[P_X6], t->p[P_E4], t->p[P_E3]);
+}
+/* (2.8, QA S28-01) an oscillator with none of its waves lit is not heard: with POLY MOD's old kind gone (PRO_NO_ROUT) the
+ * engine read the kind as a constant and lost the two marks beside it (PRO_PMDST's bits 4 and 5) */
+static void unlit(void)
+{
+    static const set_t on[] = {{P_X5, 8}, END}, offa[] = {{P_X5, 8 | 16}, END}, off[] = {{P_X5, 8 | 16 | 32}, END};
+    uint32_t i, n0 = 0, n1 = 0, n2 = 0;
+    play(A, on), play(B, offa), play(C, off);
+    for (i = 0; i < N; i++)
+        n0 += A[i] != 0, n1 += B[i] != A[i], n2 += C[i] != 0;
+    CHK(n0 > N / 2 && n1 > N / 2 && !n2, "no wave lit: A's alone changes the sound (%u of %u samples), A's and B's is silence (%u samples not 0; lit: %u)", n1, (unsigned)N, n2, n0);
+}
 static void switches(void)
 {
     uint32_t rt, wb, bad = 0, bad2 = 0, bad3 = 0;
     for (rt = 0; rt < 5u; rt++)                         /* (ALL apart: je_pro_sw.h) */
         for (wb = 0; wb < 4u; wb++) {
             const set_t s[] = {{P_E5, (int16_t)rt}, {P_E4, 70}, {P_E3, 60}, {P_E1, (int16_t)wb}, {P_E0, (int16_t)(rt & 3u)}, {P_E2, 7},
-                               {P_LD_FLT, 30}, {P_LWAVE, (int16_t)(1 + rt % 3u)}, END};
-            play(A, s);
-            after = sw_new, play(B, s);
-            bad += !same(A, B);
+                               {P_LD_FLT, 30}, {P_LWAVE, (int16_t)(1 + rt % 3u)}, {P_X5, 0}, END};
+            /* (after 2.7: this build plays no sound of before, PRO_NO_ROUT; that the one made from it has the same
+             * samples: tests/shared_pro_test.c, with the engine whole. Here the made one against itself) */
+            after = sw_new, play(A, s);
+            bad += !trk[0].p[P_X5] || (rt != 2u && wb == 3u && trk[0].p[P_E3]);
             after = sw_same, play(B, s);
             bad2 += !same(A, B);
             after = sw_lo, play(B, s);
             bad3 += !same(A, B);
         }
-    CHK(!bad, "a sound of before made the original's kind: the same samples, every route but ALL and every wave of B (%u of 20 differ)", bad);
+    CHK(!bad, "a sound of before made the original's kind: marked, LO FREQ's B out of the mixer (%u of 20 not)", bad);
     CHK(!bad2, "every group set to what it shows: the same samples (%u of 20 differ)", bad2);
     CHK(!bad3, "LO FREQ on and off again: the same samples (%u of 20 differ)", bad3);
     { const set_t s[] = {{P_E6, 127}, {P_X17, 10}, END}, s0[] = {{P_E6, 0}, {P_X17, 50}, END};
@@ -304,6 +347,93 @@ static void yei074(void)
             lnp_pro_block(i & 1u, p, 0), m[i & 1u] += lnp_pro_fak(p, i & 1u) != 0;
         CHK(m[0] == 2 && m[1] == 2, "two J-PRO parts, the attack past 127: each moves one block in 16 (%d and %d of 32)", m[0], m[1]);
     }
+    {   /* (2.7: eight voices, the Yei Edition five) POLY holds eight notes, UNISON stacks eight */
+        track_t *tt = &trk[0];
+        int32_t o[CTL];
+        uint32_t j, na, md;
+        for (md = 0; md < 2u; md++) {
+            host_tracks_init();
+            memset(tt->v, 0, sizeof tt->v);
+            host_preset(tt, ENGI_POLYMOD, 4);
+            song.sel = 0;
+            tt->p[P_VOICE] = (int16_t)(md ? V_UNISON : V_POLY);
+            for (j = 0; j < (md ? 1u : 8u); j++)
+                trk_note_on(tt, 48 + j * 3, 100);
+            track_render(tt, o, CTL);
+            for (na = 0, j = 0; j < NVOICE; j++)
+                na += tt->v[j].active && tt->v[j].gate;
+            CHK(na == NVOICE, "%s: every voice held (%u)", md ? "UNISON, a note" : "POLY, eight notes", na);
+        }
+    }
+    {   /* (after 2.7) the original's laws, a sound's own mark (P_X19's bit 0): one code with the Yei Edition
+         * (shared/engines/je_pro_laws.h). Without the mark every time is the table's own, as in 2.7 */
+        int16_t q[sizeof t->p / sizeof t->p[0]];
+        uint32_t d, bad = 0, mv = 0;
+        int32_t fe0, fe1;
+        memset(q, 0, sizeof q);
+        for (d = 0; d < 128u; d++) {
+            q[P_DEC] = q[P_REL] = (int16_t)d;
+            bad += lnp_pro_envk(q, P_DEC, 2, 0) != ENV_EXP[d] || lnp_pro_envk(q, P_REL, 2, 1) != ENV_EXP[d];
+        }
+        CHK(!bad, "no mark: DECAY and RELEASE by the table, every value (%u differ)", bad);
+        q[P_X19] = 1;
+        for (bad = 0, d = 0; d < 128u; d++) {
+            uint32_t ix = d * 165u / 127u, k;
+            q[P_DEC] = (int16_t)d;
+            for (mv = 0, i = 0; i < 16u; i++)
+                lnp_pro_block(2, q, 0), k = lnp_pro_envk(q, P_DEC, 2, 0), mv += k != 0,
+                bad += k != 0 && k != (ix <= 127u ? ENV_EXP[ix] : ENV_EXP[ix - 38u]);
+            bad += mv != (ix <= 127u ? 16u : 1u);
+        }
+        CHK(!bad, "the mark: the original's times, the knob's top a third 16 times slower, one block in 16 (%u differ)", bad);
+        q[P_DEC] = 127;
+        {
+            uint32_t m[2] = {0, 0};
+            for (i = 0; i < 64u; i++)
+                lnp_pro_block(i & 1u, q, 0), m[i & 1u] += lnp_pro_envk(q, P_DEC, i & 1u, 0) != 0;
+            CHK(m[0] == 2 && m[1] == 2, "the mark, two J-PRO parts: each has its one block in 16 (%u and %u of 32)", m[0], m[1]);
+        }
+        fe0 = (int32_t)(((int64_t)32767 * 1280) >> 15), fe1 = JE_PRO_FENV(32767, 1280);
+        CHK(fe1 > fe0 && PRO_BPW(q) == ((q[P_E1] & 3) == 0 || (q[P_X3] & 2) ? JE_PRO_BPW_SAW : JE_PRO_BPW) && PRO_WFULL(q) && PRO_BFILT(q) == JE_PRO_BFILT_AUDIO,
+            "the mark: the filter envelope reaches further (%d over %d), the pulse goes all the way, B's own reach", fe1, fe0);
+        /* the RELEASE switch off: RELEASE never past the table's 40, DECAY untouched; with the laws, by their scale */
+        q[P_X19] = 2;
+        for (bad = 0, d = 0; d < 128u; d++) {
+            q[P_DEC] = q[P_REL] = (int16_t)d;
+            bad += lnp_pro_envk(q, P_REL, 2, 1) != ENV_EXP[d < 40u ? d : 40u] || lnp_pro_envk(q, P_DEC, 2, 0) != ENV_EXP[d];
+        }
+        CHK(!bad, "RELEASE off: the short one, the table's 40 at the most; DECAY as it was (%u differ)", bad);
+        q[P_X19] = 3;
+        for (bad = 0, d = 0; d < 128u; d++) {
+            uint32_t ix = d * 165u / 127u;
+            q[P_REL] = (int16_t)d;
+            bad += lnp_pro_envk(q, P_REL, 2, 1) != ENV_EXP[ix < 40u ? ix : 40u];
+        }
+        CHK(!bad, "RELEASE off with the original's laws: the short one on their scale (%u differ)", bad);
+        {   /* heard: a note let go, the tail a second later */
+            static const set_t SR[] = {{P_REL, 110}, {P_X11, 110}, {P_SUS, 127}, END};
+            double e[2];
+            uint32_t z;
+            for (z = 0; z < 2u; z++) {
+                track_t *tt = &trk[0];
+                int32_t o[CTL];
+                uint32_t ff, j;
+                play(A, SR);
+                tt->p[P_X19] = (int16_t)(z ? 2 : 0);
+                trk_note_off(tt, 57 - tt->p[P_TRANS]);
+                for (e[z] = 0, ff = 0; ff < 48000u; ff += CTL) {
+                    track_render(tt, o, CTL);
+                    if (ff >= 24000u)
+                        for (j = 0; j < CTL; j++)
+                            e[z] += (double)o[j] * o[j];
+                }
+            }
+            CHK(e[0] > 1e6 && e[1] < e[0] / 100, "RELEASE at 110: the tail rings half a second on; the switch off, gone (%.0f, %.0f)", e[0], e[1]);
+        }
+        q[P_X19] = 0;
+        CHK(!PRO_WFULL(q) && PRO_BPW(q) == 142 && PRO_BFILT(q) == 99 && PRO_LORATE(q, 40) == (uint32_t)(40 * 40 / 4 + 1) * 24348u,
+            "no mark: the pulse, B's reach and LO FREQ's rate of 2.7");
+    }
     memset(t->p, 0, sizeof t->p);
     t->engine = ENGI_POLYMOD;
     for (w = 0; w < 3; w++) {
@@ -317,6 +447,39 @@ static void yei074(void)
     for (x = 0, ph = 0, i = 0; i < 4096u; i++, ph += 1u << 20)
         w = lfo_wave(t, ph), x = w < x ? w : x;
     CHK(x < -32000, "a sound of before, LFO > WAVE's saw: both ways, as it was (%d)", x);
+}
+/* (QA S27-06) a noise generator a part: part 2's noise is the same whether part 1 plays noise beside it or not, and
+ * part 1's is the sequence it always was (seed 22222, a draw a sample) */
+static void noises(void)
+{
+    static int32_t X[2][N];
+    int32_t o[CTL];
+    uint32_t r, k, f, i, s = 22222u;
+    for (r = 0; r < 2u; r++) {
+        host_tracks_init();
+        memset(pro_rngs, 0, sizeof pro_rngs);
+        for (k = 0; k < 2u; k++) {
+            track_t *t = &trk[k];
+            memset(t->v, 0, sizeof t->v);
+            host_preset(t, ENGI_POLYMOD, 4);
+            t->p[P_AMODE] = 0, t->p[P_X5] = 8, t->p[P_X2] = 100, t->p[P_X12] = 127, t->p[P_E6] = 127;
+            if (k >= r)
+                trk_note_on(t, 57 - t->p[P_TRANS], 100);
+        }
+        for (f = 0; f < N; f += CTL) {
+            for (k = 0; k < 2u; k++) {
+                track_render(&trk[k], o, CTL);
+                for (i = 0; i < CTL && k; i++)
+                    X[r][f + i] = o[i];
+            }
+        }
+        if (!r)
+            for (i = 0; i < N; i++)
+                s = s * 1664525u + 1013904223u;
+        if (!r)
+            CHK((pro_rngs[0] ^ 22222u) == s && pro_rngs[1] && rms(X[0]) > 200, "part 1's noise: seed 22222, a draw a sample, as it was (rms %.0f)", rms(X[0]));
+    }
+    CHK(same(X[0], X[1]), "part 2's noise with and without part 1's beside it: the same samples (%.4f apart)", dif(X[0], X[1]));
 }
 static uint32_t rs = 2727u;
 static uint32_t rnd(uint32_t n) { return ((rs = rs * 1664525u + 1013904223u) >> 12) % n; }
@@ -356,9 +519,12 @@ int main(void)
     wheelmod();
     vib();
     switches();
+    unlit();
     glides();
     yei074();
+    noises();
     bounded();
+    loaded();
     printf(fails ? "pro27: %d FAILED\n" : "pro27: passed\n", fails);
     return fails != 0;
 }

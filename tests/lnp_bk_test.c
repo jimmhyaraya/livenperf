@@ -248,7 +248,7 @@ int main(void)
     CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: a USER slot past any board's last, rc 2");
     memcpy(bank, bank2, sizeof bank); B5[0].pl[0].rlo = 0, B5[0].pl[0].rhi = 0x80u;
     CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "2.0 bank: a USER reference to slot 0, rc 2");
-    /* (2.0) one past this unit's, in another board's (the SMK's 714 on the FM-1): taken, played as a USER sound
+    /* (2.0) one past this unit's, in another board's (the SMK's 672 on the FM-1): taken, played as a USER sound
      * gone (tests/lnp_xplat_test.c) */
     memcpy(bank, bank2, sizeof bank); B5[0].pl[0].level = 128;
     CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: level 128, rc 2");
@@ -1194,6 +1194,19 @@ int main(void)
             for (ok = 1, i = 0; i < P_NALL; i++)
                 ok &= trk[1].p[i] == trk[0].p[i];
             CHECK(rx_last[6] == 0 && ok, "TRACK_PUT: the engine's own values too");
+            {   /* VINTAGE, the value after them: put, and from an editor of before it (shorter): 0, the rest as put */
+                b2[0] = 0, b2[1] = P_VINT, b2[2] = (8192 + 7) & 127, b2[3] = (8192 + 7) >> 7;
+                ed(ED_TRACK_PARAM, b2, 4);
+                a2[0] = 0;
+                ed(ED_TRACK_DUMP, a2, 1);
+                memcpy(a2, rx_last + 5, 3 + 2 * P_NALL);
+                a2[0] = 1;
+                ed(101, a2, 3 + 2 * P_NALL);
+                CHECK(trk[0].p[P_VINT] == 7 && trk[1].p[P_VINT] == 7, "TRACK_PUT: VINTAGE (%d)", trk[1].p[P_VINT]);
+                ed(101, a2, 3 + 2 * P_VINT);
+                CHECK(trk[1].p[P_VINT] == 0 && trk[1].p[P_X0 + 2] == trk[0].p[P_X0 + 2], "TRACK_PUT of before VINTAGE");
+                trk[0].p[P_VINT] = 0, a2[3 + 2 * P_VINT] = 0, a2[4 + 2 * P_VINT] = 64;
+            }
             ed(101, a2, 3 + 2 * P_COUNT);
             preset_x(w, e2, 0);
             for (ok = 1, i = P_X0; i < P_NALL; i++)

@@ -41,8 +41,14 @@ enum { V_POLY, V_MONO, V_LEGATO, V_UNISON };   /* P_VOICE */
 #ifndef LNP_OPS4
 #define LNP_OPS4 0
 #endif
+/* (after 2.7, Jim 2026-12-24: WAVE leaves the FM-1 and, the same day, the SMK-37 too, for the room the classic synths
+ * and the panels need: 10 KB, most of it its tables. Its sounds become the nearest of another engine as CHIP's did
+ * (lnp_parts.c); a USER sound or a song's keeps what it had stored. A port with the room: -DLNP_WAVE=1) */
+#ifndef LNP_WAVE
+#define LNP_WAVE 0
+#endif
 #define ENG_HIDDEN(e) ((e) == ENGI_DIGITAL || (e) == ENGI_TRIO || (e) == ENGI_GRAIN || (!LNP_CHIP && (e) == ENGI_CHIP) || \
-                       (!LNP_OPS4 && (e) == 19u /* ENGI_OPS4 */) || \
+                       (!LNP_OPS4 && (e) == 19u /* ENGI_OPS4 */) || (!LNP_WAVE && (e) == 21u /* ENGI_WAVE */) || \
                        (!LNP_CUERPO && (e) == ENGI_CUERPO) || ((e) >= ENGI_JU8 && !LNP_NEW26(e)) || (!FELUCCA_SLICE && (e) == ENGI_SLICE))   /* never offered (engines.c) */
 #define ENGI_PHYS 10u
 #define ENGI_NOISE 11u
@@ -97,7 +103,7 @@ enum { V_POLY, V_MONO, V_LEGATO, V_UNISON };   /* P_VOICE */
 #define UP_NBANK2 6u
 #endif
 #define UP_PER_BANK 42u          /* (LIVEnPERF 1.4: 24 before, 144 / 240; now 336 / 504) */
-#define UP_SLOTS (UP_NBANK * UP_PER_BANK)
+#define UP_SLOTS ((UP_NBANK - 1u) * UP_PER_BANK)   /* (2.7: the last bank keeps J-CZ1's envelopes, lnp_czt.c) */
 #define UP_SLOTS_ANY (17u * UP_PER_BANK)   /* (LIVEnPERF 2.0) the most of any board (the SMK's): a song or a favourite
                                           * brought from it keeps its USER reference; one past this unit's is a USER
                                           * sound gone (lnp_bk.c; tests/lnp_xplat_test.c) */
@@ -157,6 +163,8 @@ enum {                          /* per-track parameters */
      * (upreset.c UP_XAT, then the engine's own list, engine_t.xat); a bank's sound is a reference */
     P_X0 = P_COUNT, P_X1, P_X2, P_X3, P_X4, P_X5, P_X6, P_X7, P_X8, P_X9, P_X10, P_X11,
     P_X12, P_X13, P_X14, P_X15, P_X16, P_X17, P_X18, P_X19, P_X20, P_X21, P_X22, P_X23,
+    P_VINT,                                    /* VINTAGE, every engine's (shared/engines/je_vint.h): 0..10, 0 as before it. A
+                                                * USER record keeps it with PRIO (upreset.c up_vint) */
     P_NALL
 };
 #define NPX 24u
@@ -271,23 +279,17 @@ typedef struct { uint8_t id, s, n; } synknob_t;
 #endif
 typedef struct synpanel { uint8_t n; synknob_t k[]; } synpanel_t;
 #define P_PK0 0xC0u
-#define P_PKN 32u
-/* (2.7, UX 24-Dec) a knob of a panel that is no single value: a group of the original's switches (its n lamps, their
- * words; one switch: ON / OFF), or with n 0 a dial 0 .. top over more than one value. Its id on the panel: P_SW0 + its
- * number in the engine's table (engine_t.sw); no page reads a value by such an id (params.c page_desc: none) */
-#define P_SW0 0x60u
-#define P_SWN 16u
-typedef struct {
-    uint8_t n, top;
-    uint8_t ml;                                          /* a dial: the value MIDI LEARN takes when it is turned (0: none) */
-#if LNP_PANEL_SHORT
-    const char *lab;                                     /* (the FM-1: the name under it) */
-#endif
-    const char *w[3];
-} synsw_t;
-/* .. and an engine's: v reads group g of the sound p (set < 0) or sets it to `set`; old: a word a sound of before
- * shows in the group's place until it is set (0: none) */
+#define P_PKN 48u                /* (UX fm1-interruptores-con-giro: twelve rows, a switch a place) */
+/* (2.7, J-PRO) a place of a panel that is no single value: a switch kept over several (top 1), or a dial 0 .. top over
+ * more than one. Its id on the panel: P_SW0 + its number in the engine's table (engine_t.sw). ml: the value under it for
+ * everything that knows values alone (MIDI LEARN, a fader, the controllers' text), 0: none (params.c page_id) */
+#define P_SW0 0x80u
+#define P_SWN 32u
+typedef struct { uint8_t top, ml; char lab[6]; } synsw_t;   /* lab: a switch's name; the FM-1: a dial's too */
+/* v reads place g of the sound p (set < 0) or sets it to `set`; *old: a word that says what a sound of before has there
+ * and no switch does, until one is set (0: none) */
 typedef struct { int32_t (*v)(int16_t *p, uint32_t g, int32_t set, const char **old); synsw_t sw[]; } synsws_t;
+_Static_assert((uint32_t)P_NALL <= P_SW0 && P_SW0 + P_SWN <= P_PK0, "the panel's own ids");
 typedef struct {
     const char *name;
     int8_t e[8];                 /* P_E0..P_E7 (signed: an interval below the note; every value fits) */
@@ -345,12 +347,16 @@ typedef struct {
     uint8_t xn;
     int32_t (*fenv)(struct track *t, voice_t *v, int32_t env);
     void (*from25)(int16_t *p);
+    void (*xload)(int16_t *v, uint32_t pi);   /* (2.7) preset pi's values, any of them, over what the tables give (J-CZ1's forty) */
+    uint8_t xprn;                /* (2.7) how many presets xpre has a row for (0: all) */
+    void (*older)(int16_t *p);   /* (2.7) every sound that is loaded passes here before its values are clamped: one stored with
+                                  * this engine's values of before is told by the values themselves (J-OBX: OBX_SW_27) */
     const char *xtitle[3];       /* the pages' titles: P_X0..3 EDIT 3, P_X4..7 EDIT 4, P_X8..11 ENV FLT (0: those); a page is
                                   * shown if any of its four has a label; P_X12.. are on no page (the web editor's) */
     /* (LIVEnPERF 2.7; optional) the synth's panel, from the list both firmwares read (shared/engines/je_<engine>_panel.h):
      * its knobs in the original's order, pages of eight, each shown as two rows of four (PAGES' PANEL rows, P_PK0 ..) */
     const struct synpanel *panel;
-    const synsws_t *sw;          /* (2.7) the panel's groups of switches and dials over several values */
+    const synsws_t *sw;          /* (2.7) the panel's places over several values */
     const param_desc_t *(*cdesc)(const struct track *t, uint32_t id);   /* a common value (not P_E0..) as this engine means it
                                   * (its label, names, range: P_ED_SHP, P_LD_SHP ...; "--": nothing here), 0: as every engine's */
     const int8_t *xpk;           /* (2.7) its own values packed in a USER record (lnp_xpack.h): {x, bits, min} each, x < 0

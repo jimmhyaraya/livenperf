@@ -14,13 +14,7 @@
  *   8. LNP_PANEL_SHORT (the FM-1, Jim 2026-12-23): no name under a knob is built; there the value's own short label
  *      (CUT); the sections' names as the list has them. Run both ways (run_tests.sh)
  *   9. a value turned draws its own knob and the large line only
- *  10. .. and every knob whose words changed with it: the pieces drawn are what the whole screen drawn again gives
- *  11. (UX 24-Dec) J-PRO's switches as groups, a knob each: looking changes no value; a sound of 2.6 shows what it has in
- *      the groups' words; a detent walks none, each alone, two, all, and the ends hold; the first one set makes the
- *      sound the original's kind; a word of before (the LFO's SINE, the filter's KEYBOARD 1/2) stays until the group is
- *      turned, and the first detent never leaves none lit; the two WIDTHs 0.0 .. 10 with the square at 5.0; LO FREQ leaves B's KEYBOARD as it shows; the cutoff one dial over CUT and what is past it, A's FREQUENCY
- *      without the bit of B's KEYBOARD; no group of WHEEL-MOD on the FM-1 (no wheel). A value no knob has is one a
- *      group moves (4), ROUT apart: the destinations stand in its place */
+ *  10. .. and every knob whose words changed with it: the pieces drawn are what the whole screen drawn again gives */
 #define LNP_ATUN 1
 #define LNP_VIEW 1
 #define LNP_NO_CALIB 1
@@ -52,14 +46,13 @@ static int nlab, nbad;
 #define JE_DIAL(s, n) nbad += strlen(JE_NAMES[JE_N_##n]) > 7 || !JE_NAMES[JE_N_##s][0] || JE_N_##s >= JE_N_SEC;
 #endif
 #define JE_KNOB_NONE nlab++;
-#define JE_SW(lab, name, g, n, ...) nlab++, nbad += strlen(lab) != 3 || !name[0] || n < 1 || n > 3;
 #define JE_PAD(n, name, lab, f)
 #define JE_SEQ(name)
 static void list_check(void)
 {
 #include "../shared/engines/je_106_panel.h"
 }
-static uint32_t rowpg[8], rows, npages;                  /* the panel's rows shown (PAGES' places), EDIT's pages in all */
+static uint32_t rowpg[P_PKN / 4u], rows, npages;                  /* the panel's rows shown (PAGES' places), EDIT's pages in all */
 static void count(void)
 {
     uint32_t i;
@@ -72,22 +65,21 @@ static void count(void)
                 rowpg[rows++] = i;
         }
 }
-/* the values an engine's groups move: each group on its panel set to every state from the sound as it is */
+/* (2.7) the values the panel's places over several move (core.h synsw_t): each set to its ends from the sound as it is */
 static uint8_t reach[P_NALL];
 static void reached(uint32_t e)
 {
     const synpanel_t *q = ENGINES[e]->panel;
     uint32_t i, j;
-    int32_t s;
+    int32_t v;
     int16_t keep[P_NALL];
     const char *old;
     memset(reach, 0, sizeof reach);
     memcpy(keep, TSEL->p, sizeof keep);
     for (i = 0; q && ENGINES[e]->sw && i < q->n; i++)
         if (q->k[i].id >= P_SW0 && q->k[i].id < P_SW0 + P_SWN) {
-            const synsw_t *w = &ENGINES[e]->sw->sw[q->k[i].id - P_SW0];
-            for (s = 0; s <= (w->n ? (1 << w->n) - 1 : w->top); s++) {
-                ENGINES[e]->sw->v(TSEL->p, q->k[i].id - P_SW0, s, &old);
+            for (v = 0; v < 2; v++) {
+                ENGINES[e]->sw->v(TSEL->p, q->k[i].id - P_SW0, v ? ENGINES[e]->sw->sw[q->k[i].id - P_SW0].top : 0, &old);
                 for (j = 0; j < P_NALL; j++)
                     reach[j] |= TSEL->p[j] != keep[j];
             }
@@ -106,26 +98,26 @@ static void all_on(uint32_t e)                           /* every value of the e
         for (r = 0; r < rows; r++)
             for (k = 0; k < 4u; k++)
                 on += page_id(&PAGES[rowpg[r]], k) == id;
-        CHECK(on == 1u || (!on && (reach[id] || (e == ENGI_POLYMOD && id == P_E5))),
-              "%s: its value %s is on the panel once, or in a group (%u)", ENGINES[e]->name, l, on);
+        for (r = 0, k = 0; r < P_PKN; r++)                 /* (a value with switches: a place each, LNP_SW) */
+            k |= lnp_sw_at(e, r) && lnp_sw_at(e, r)->id == id;
+        CHECK(on == 1u || (k && on >= 1u) || (!on && (reach[id] || (e == ENGI_POLYMOD && id == P_E5) ||   /* (J-PRO's ROUT: its destinations' switches) */
+              (e == ENGI_PHASE && (id == P_E6 || id == P_E7 || id == P_X1 || id == P_X2)))),   /* (J-CZ1's of the engine before, that the instrument has not) */
+              "%s: its value %s is on the panel once (%u)", ENGINES[e]->name, l, on);
     }
 }
 static const char *shown(uint32_t slot) { static char s[16]; lnp_panel_val(cur_page(), slot, s, 0); return s; }
-/* to the row of the selected sound's panel with the place id; its KNOB there (0 .. 3), 9: no such place */
-static uint32_t go(uint32_t id)
+static uint32_t go(uint32_t id)                          /* (EDIT's row with the value id; its knob, 9: none) */
 {
     uint32_t r, k;
     press(B_HOME); press(B_EDIT);
-    count();
-    for (r = 0; r < rows; r++) {
+    for (r = 0; r < 60u; r++) {
         for (k = 0; k < 4u; k++)
             if (page_id(cur_page(), k) == id)
                 return k;
-        knob(EN_PRESET, 1);
+        knob(EN_SELECT, 1);
     }
     return 9u;
 }
-static int32_t grp(uint32_t g) { const char *o; return ENGINES[ENGI_POLYMOD]->sw->v(TSEL->p, g, -1, &o); }
 
 int main(void)
 {
@@ -134,6 +126,12 @@ int main(void)
     int r0;
     harness_init();
     frames(10);
+    {   /* (the rows: P_PKN places, four a page, all of them in a line; ids that are no value's and not 0xFF) */
+        uint32_t p, nr = 0;
+        for (p = 0; p < NPAGES; p++)
+            nr += PAGES[p].scope == SC_TRACK && PAGES[p].id[0] == P_PK0 + 4u * nr && PAGES[p].id[3] == P_PK0 + 4u * nr + 3u;
+        CHECK(nr == P_PKN / 4u && P_PKN >= 48u && P_PK0 + P_PKN <= 0xFFu && P_PK0 >= P_NALL, "the panel's rows: %u of %u", (unsigned)nr, (unsigned)(P_PKN / 4u));
+    }
     engine(ENGI_DCO);
     CHECK(pn && pn->n && pn->n % 8u == 0u, "the J-106 has a panel");
     press(B_EDIT);
@@ -163,21 +161,21 @@ int main(void)
     r0 = row();
     for (i = 1; i < rows; i++) {
         int was = row();
-        knob(EN_PRESET, 1);
+        knob(EN_SELECT, 1);
         CHECK(row() > was, "SELECT: the next row (%d after %d)", row(), was);
     }
     if (npages > rows) {                                 /* (the pages every sound has follow: VOICE ...) */
-        knob(EN_PRESET, 1);
+        knob(EN_SELECT, 1);
         fm1_ms += 3000; frames(2); ui.msg_t = 0; ui.force = 1; frames(3);
         lnp_view_foot_now();
         CHECK(row() < 0 && lnp_view.k == lnp_panel_pages(pn) + 1u && lnp_view.n == lnp_panel_pages(pn) + npages - rows,
               "after the panel: the next page, counted on (%s %u/%u)", lnp_view.title, (unsigned)lnp_view.k, (unsigned)lnp_view.n);
-        knob(EN_PRESET, -1);
+        knob(EN_SELECT, -1);
     }
     for (i = 1; i < rows; i++)
-        knob(EN_PRESET, -1);
+        knob(EN_SELECT, -1);
     CHECK(row() == r0, "SELECT back to the first row (%d)", row());
-    knob(EN_PRESET, -1);
+    knob(EN_SELECT, -1);
     CHECK(row() == r0, "SELECT stops at the first row");
     for (i = 0; i < npages; i++) {
         int was = row();
@@ -198,7 +196,9 @@ int main(void)
       TSEL->p[P_LD_PIT] = d->min; CHECK(!strcmp(shown(2), "-10"), "its bottom is -10 (%s)", shown(2));
       TSEL->p[P_LD_PIT] = (int16_t)(d->min / 2); CHECK(shown(2)[0] == '-' && shown(2)[1] >= '4' && shown(2)[1] <= '5' && shown(2)[2] == '.', "half way down: -5 (%s)", shown(2)); }
     for (i = 1; i < rows; i++)
-        knob(EN_PRESET, 1);
+        knob(EN_SELECT, 1);
+    if (LNP_PANEL_SW)                                    /* (the FM-1: CHORUS' two switches are the row after) */
+        knob(EN_SELECT, -1);
     CHECK(page_id(cur_page(), 0) == P_TRANS, "the last row: RANGE first");
     { static const int8_t FROM[6] = {0, 12, 0, -12, 5, -5}, STEP[6] = {1, 1, -1, -1, 1, -1}, TO[6] = {12, 12, -12, -12, 12, -12};
       static const char *const FT[3] = {"16'", "8'", "4'"};
@@ -214,6 +214,41 @@ int main(void)
       knob(EN_K1, -1); CHECK(TSEL->p[P_TRANS] == 12, "RANGE: from 19 down: 4' (%d)", TSEL->p[P_TRANS]);
       TSEL->p[P_TRANS] = 0; }
     CHECK(strlen(shown(1)) <= 4u && strlen(shown(2)) <= 4u && strlen(shown(3)) <= 4u, "the switches' words: four letters");
+#if LNP_PANEL_SW
+    {   /* 5b (Jim 2026-12-25, UX fm1-interruptores-con-giro): a switch a place: right on, left off; the first detent
+         * lights it only; a bit of the value the sound has. J-106: RANGE, PLS, SAW, the VCA's ENV; then CHORUS I, II */
+        const char *sec = 0;
+        uint32_t h;
+        CHECK(page_id(cur_page(), 1) == P_E0 && page_id(cur_page(), 2) == P_E0 && page_id(cur_page(), 3) == P_X1,
+              "RANGE's row: PLS and SAW the WAVE's, ENV the VCA's");
+        CHECK(!strcmp(lnp_panel_name(17, &sec), "PLS") && !strcmp(sec, "DCO") && !strcmp(lnp_panel_name(18, &sec), "SAW") &&
+              !strcmp(lnp_panel_name(19, &sec), "ENV") && !strcmp(sec, "VCA"), "their names and sections");
+        TSEL->p[P_E0] = 0, TSEL->p[P_X1] = 0, TSEL->p[P_E7] = 0; frames(2);
+        h = sum();
+        CHECK(!strcmp(shown(1), "OFF") && !strcmp(shown(2), "ON") && !strcmp(shown(3), "ON"), "WAVE SAW, VCA ENV: PLS OFF, SAW ON, ENV ON (%s)", shown(1));
+        fm1_ms += 5000;
+        knob(EN_K2, 1); CHECK(TSEL->p[P_E0] == 0 && sum() == h, "PLS: the first detent changes nothing (%d)", TSEL->p[P_E0]);
+        knob(EN_K2, 1); CHECK(TSEL->p[P_E0] == 2 && !strcmp(shown(1), "ON"), "PLS: the second sets it: S+P (%d)", TSEL->p[P_E0]);
+        knob(EN_K2, 1); CHECK(TSEL->p[P_E0] == 2, "PLS: right again, on as it was (%d)", TSEL->p[P_E0]);
+        knob(EN_K3, -2); CHECK(TSEL->p[P_E0] == 1 && !strcmp(shown(2), "OFF") && !strcmp(shown(1), "ON"), "SAW: two detents left: off, PLS alone (%d)", TSEL->p[P_E0]);
+        knob(EN_K2, -2); CHECK(TSEL->p[P_E0] == 3, "PLS off too: WAVE OFF (%d)", TSEL->p[P_E0]);
+        knob(EN_K2, -2); CHECK(TSEL->p[P_E0] == 3, "PLS: left again, off as it was (%d)", TSEL->p[P_E0]);
+        knob(EN_K3, 2); CHECK(TSEL->p[P_E0] == 0, "SAW on: WAVE SAW (%d)", TSEL->p[P_E0]);
+        fm1_ms += 5000;
+        knob(EN_K3, -1); CHECK(TSEL->p[P_E0] == 0, "SAW: a detent after 3 s is a first one again (%d)", TSEL->p[P_E0]);
+        knob(EN_K2, 1); knob(EN_K3, -1); CHECK(TSEL->p[P_E0] == 0, "a detent on another switch between: a first one again (%d)", TSEL->p[P_E0]);
+        knob(EN_K4, -2); CHECK(TSEL->p[P_X1] == 1 && !strcmp(shown(3), "OFF"), "the VCA's ENV off: GATE (%d)", TSEL->p[P_X1]);
+        knob(EN_K4, 2); CHECK(TSEL->p[P_X1] == 0 && sum() == h, "and on: ENV; no other value moved");
+        knob(EN_SELECT, 1);
+        CHECK(page_id(cur_page(), 0) == P_E7 && page_id(cur_page(), 1) == P_E7 && page_id(cur_page(), 2) == 0xFFu, "the row after: CHORUS I, II");
+        CHECK(!strcmp(lnp_panel_name(20, &sec), "I") && !strcmp(sec, "CHORUS") && !strcmp(lnp_panel_name(21, &sec), "II"), "their names");
+        knob(EN_K1, 2); CHECK(TSEL->p[P_E7] == 1 && !strcmp(shown(0), "ON") && !strcmp(shown(1), "OFF"), "CHORUS I (%d)", TSEL->p[P_E7]);
+        knob(EN_K2, 2); CHECK(TSEL->p[P_E7] == 3, "and II: I+II (%d)", TSEL->p[P_E7]);
+        knob(EN_K1, -2); CHECK(TSEL->p[P_E7] == 2, "I off: II (%d)", TSEL->p[P_E7]);
+        knob(EN_K2, -2); CHECK(TSEL->p[P_E7] == 0 && sum() == h, "II off: OFF; no other value moved (%d)", TSEL->p[P_E7]);
+        knob(EN_SELECT, -1);
+    }
+#endif
     /* 6: every engine without a list */
     for (e = 0; e < NENGINES; e++) {
         if (ENG_HIDDEN(e))
@@ -246,6 +281,7 @@ int main(void)
     engine(ENGI_DCO);
     for (i = 0; i < pn->n; i++) {
         const char *sec = 0, *nm = lnp_panel_name(i, &sec);
+        if (lnp_sw_at(ENGI_DCO, i)) { CHECK(nm && sec && strlen(nm) <= 3u, "a switch: its name and section"); continue; }
         if (pn->k[i].id == 0xFFu) { CHECK(!nm, "an empty place has no name"); continue; }
         CHECK(nm && nm[0] && sec && !strcmp(sec, JE_NAMES[pn->k[i].s & (LNP_PANEL_SHORT ? 63u : 255u)]), "knob %u: a name and its section", i);
 #if LNP_PANEL_SHORT
@@ -288,17 +324,121 @@ int main(void)
                 CHECK(!n1 || !n2 || strcmp(s1, s2) || strcmp(n1, n2), "%s: %s has two %s in a row", ENGINES[e]->name, s1, n1);
             }
     }
+    /* 11 (Jim 2026-12-25: a knob a switch, none grouped) J-PRO: every switch of the original's in a place of its own;
+     * looking changes nothing; the first detent only lights it; one switch moves no other of its group */
+    { static const uint8_t SW[] = {PRO_S_PMA, PRO_S_PMW, PRO_S_PMF, PRO_S_LSAW, PRO_S_LTRI, PRO_S_LSQR, PRO_S_ASAW, PRO_S_APLS, PRO_S_SYNC,
+          PRO_S_BSAW, PRO_S_BTRI, PRO_S_BPLS, PRO_S_BLO, PRO_S_BKBD, PRO_S_FKBD, PRO_S_REL,
+          PRO_S_WFA, PRO_S_WFB, PRO_S_WPA, PRO_S_WPB, PRO_S_WFL,
+      };
+      int16_t *p = TSEL->p;
+      const synsws_t *sw = ENGINES[ENGI_POLYMOD]->sw;
+      const char *old;
+      uint32_t h, j, m0;
+      press(B_HOME); engine(ENGI_POLYMOD); frames(4);
+      h = sum();
+      CHECK(go(0xFEu) == 9u && sum() == h, "J-PRO: its rows looked at, no value changed");
+      for (i = 0; i < sizeof SW; i++) {
+          k = go(SW[i]);
+          CHECK(k < 4u && lnp_panel_swv(cur_page(), k) >= 0, "J-PRO: the switch %u has its place", i);
+          if (k > 3u)
+              continue;
+          for (j = 0, m0 = 0; j < sizeof SW; j++)
+              m0 |= (uint32_t)sw->v(p, SW[j] - P_SW0, -1, &old) << j;
+          h = sum(), fm1_ms += 5000;
+          knob(EN_K1 + k, m0 >> i & 1u ? -1 : 1);
+          CHECK(sum() == h, "switch %u: the first detent changes nothing", i);
+          knob(EN_K1 + k, m0 >> i & 1u ? -1 : 1);
+          for (j = 0; j < sizeof SW; j++)
+              m0 ^= (uint32_t)sw->v(p, SW[j] - P_SW0, -1, &old) << j;
+          /* (the LFO's first shape set: SINE gone; WHEEL-MOD's first: its own only) */
+          CHECK(m0 == 1u << i, "switch %u: it turned, no other (%x)", i, m0);
+          CHECK(!strcmp(shown(k), sw->v(p, SW[i] - P_SW0, -1, &old) ? "ON" : "OFF"), "switch %u: its box says it (%s)", i, shown(k));
+      }
+      k = go(PRO_MIXA); CHECK(k < 4u && p[P_X12] == 0 && !strcmp(shown(k), "10"), "A's level: full, 10 (%s)", k < 4u ? shown(k) : "-");
+      k = go(PRO_FRQAK); CHECK(k < 4u, "A's FREQUENCY has its place");
+      p[P_X13] = 64 | 5; frames(2); CHECK(!strcmp(shown(k), "5"), "A's FREQUENCY: its semitones (%s)", shown(k));
+      for (i = 0; i < 60u; i++) knob(EN_K1 + k, 1);
+      CHECK(p[P_X13] == (64 | 48), "to its end: 48, B's KEYBOARD bit kept (%d)", p[P_X13]);
+      /* a dial whose value goes on in another: page_id says the value (a fader, MIDI LEARN), the knob goes past it */
+      p[P_E6] = 120, p[P_X17] = 0;
+      k = go(P_E6); CHECK(k < 4u && lnp_panel_vp(cur_page(), k), "CUTOFF's place is CUT's");
+      for (i = 0; i < 80u && k < 4u; i++) knob(EN_K1 + k, 1);
+      CHECK(p[P_E6] == 127 && p[P_X17] == 40 && !strcmp(shown(k), "10"), "to its end: 127 and 40 more, 10 (%d, %d, %s)", p[P_E6], p[P_X17], shown(k));
+      for (i = 0; i < 240u; i++) knob(EN_K1 + k, -1);
+      CHECK(p[P_E6] == 0 && p[P_X17] == 80 && !strcmp(shown(k), "0.0"), "to its bottom: 0 and 40 less, 0.0 (%d, %d, %s)", p[P_E6], p[P_X17], shown(k));
+      CHECK(go(P_X15) < 4u, "the FM-1: WHEEL-MOD's SOURCE MIX has its place (UX: the wheel is a MIDI keyboard's CC 1)");
+      press(B_HOME); engine(ENGI_DCO); press(B_EDIT); }
+    /* 12 J-CZ1: the instrument's panel. Looking at a sound of before changes nothing; the first turn of the tone's makes it
+     * a complete one; its six envelopes; a tone of the book's keeps its envelopes until one is turned; ATK .. REL are the
+     * volume's */
+    { int16_t *p = TSEL->p;
+      const synsws_t *sw = ENGINES[ENGI_PHASE]->sw;
+      const char *old;
+      const cz_tone_t *q;
+      uint32_t h, j;
+#define CV(i) sw->v(p, (i) - P_SW0, -1, &old)
+#define CT(i, n) do { for (j = 0; j < (uint32_t)((n) < 0 ? -(n) : (n)); j++) fm1_ms += 500, knob(EN_K1 + k, (n) < 0 ? -1 : 1); } while (0)
+      press(B_HOME); engine(ENGI_PHASE); apply_preset(0); frames(4);
+      h = sum();
+      CHECK(go(0xFEu) == 9u && sum() == h && !CZ_ISFULL(p), "J-CZ1: its rows looked at, no value changed");
+      k = go(CZ_S_RING); CHECK(k < 4u, "RING has its place");
+      j = (uint32_t)CV(CZ_S_L1); CHECK(CV(CZ_S_L1) + CV(CZ_S_L2) + CV(CZ_S_L12) + CV(CZ_S_L11) == 1, "one LINE SELECT lit");
+      k = go(CZ_S_L1); CT(CZ_S_L1, 2);
+      CHECK(CZ_ISFULL(p) && p[CZ_TREF] == CZ_T_LIVE && CV(CZ_S_L1) && !CV(CZ_S_L12), "LINE SELECT 1: a complete tone now (%d %d)", p[CZ_HW], p[CZ_TREF]);
+      k = go(CZ_S_RING); CT(CZ_S_RING, 2); CHECK(!CV(CZ_S_RING) && p[CZ_LINE] != 1, "RING with one line: not set");
+      CHECK(!strcmp(ui.msg, "USE 1+2' OR 1+1'"), "and said (%s)", ui.msg);
+      k = go(CZ_S_L12); CT(CZ_S_L12, 2); CHECK(CV(CZ_S_L12) && !CV(CZ_S_L1), "1+2'");
+      k = go(CZ_S_RING); CT(CZ_S_RING, 2); CHECK(CV(CZ_S_RING) && !CV(CZ_S_NOISE), "RING");
+      k = go(CZ_S_NOISE); CT(CZ_S_NOISE, 2); CHECK(!CV(CZ_S_RING) && CV(CZ_S_NOISE), "NOISE: not both");
+      /* FIRST and SECOND: one of the two from 6 .. 8 */
+      k = go(CZ_S_W1A); CT(CZ_S_W1A, 9); CHECK(CV(CZ_S_W1A) == 8 && !strcmp(shown(k), "8"), "FIRST to its end: 8 (%s)", shown(k));
+      CT(CZ_S_W1A, -12); CHECK(CV(CZ_S_W1A) == 1 && !strcmp(shown(k), "1"), "to its least: 1 (%s)", shown(k));
+      k = go(CZ_S_W1B); CT(CZ_S_W1B, -9); CHECK(!strcmp(shown(k), "OFF"), "SECOND off (%s)", shown(k));
+      CT(CZ_S_W1B, 8); CHECK(CV(CZ_S_W1B) == 8, "SECOND 8");
+      k = go(CZ_S_W1A); CT(CZ_S_W1A, 6); CHECK(CV(CZ_S_W1A) == 7 && CV(CZ_S_W1B) == 5, "FIRST 7: SECOND to 5 (%d %d)", CV(CZ_S_W1A), CV(CZ_S_W1B));
+      /* a tone of the book's */
+      press(B_HOME); apply_preset(NELEM(PHASE_X) + 31u); frames(4);
+      CHECK(CZ_ISFULL(p) && p[CZ_TREF] == 32, "VOICE 1: the book's 32 (%d)", p[CZ_TREF]);
+      h = sum(); CHECK(go(0xFEu) == 9u && sum() == h, "a complete tone's rows looked at, no value changed");
+      k = go(CZ_S_FINE); CT(CZ_S_FINE, 3); CHECK(p[CZ_TREF] == 32, "a value that is not an envelope's: those of the book");
+      k = go(CZ_S_ENV); CT(CZ_S_ENV, -6); CHECK(!strcmp(shown(k), "DCO1"), "ENV: DCO1 (%s)", shown(k));
+      CT(CZ_S_ENV, 1); CHECK(!strcmp(shown(k), "DCW1") && p[CZ_TREF] == 32, "DCW1 (%s): only shown", shown(k));
+      q = cz_tone_of(TSEL);
+      i = q->rate[1][0];
+      k = go(CZ_S_RATE); CT(CZ_S_RATE, i > 50u ? -1 : 1);
+      CHECK(p[CZ_TREF] == CZ_T_LIVE && cz_tone_of(TSEL)->rate[1][0] == (i > 50u ? i - 1u : i + 1u), "RATE of DCW1's first step (%u from %u)", cz_tone_of(TSEL)->rate[1][0], i);
+      k = go(CZ_S_STEP); CT(CZ_S_STEP, 8); q = cz_tone_of(TSEL);
+      CHECK(CV(CZ_S_STEP) == q->end[1], "STEP stops at END (%d, %u)", CV(CZ_S_STEP), q->end[1]);
+      k = go(CZ_S_LEVEL); ui.msg[0] = 0; CT(CZ_S_LEVEL, 1); CHECK(!strcmp(ui.msg, "END: LEVEL 0") && CV(CZ_S_LEVEL) == 0, "END's level is 0 (%s)", ui.msg);
+      k = go(CZ_S_END); CT(CZ_S_END, -8); CHECK(q->end[1] == q->sus[1] + 1u, "END: after SUSTAIN (%u %u)", q->end[1], q->sus[1]);
+      k = go(CZ_S_SUS); CT(CZ_S_SUS, 8); CHECK(q->sus[1] == q->end[1] - 1u, "SUSTAIN: before END");
+      CT(CZ_S_SUS, -8); CHECK(!strcmp(shown(k), "OFF"), "SUSTAIN off (%s)", shown(k));
+      /* ENV's four: the volume's envelopes */
+      press(B_HOME); apply_preset(NELEM(PHASE_X) + 31u); frames(4);
+      CHECK(p[P_ATK] == ((99 - cz_tone_of(TSEL)->rate[CZE_DCA][0]) * 127 + 49) / 99, "ATK is DCA's first RATE (%d)", p[P_ATK]);
+      frames(4); CHECK(p[CZ_TREF] == 32, "nothing turned: the book's still");
+      p[P_ATK] = 100; frames(3);
+      CHECK(p[CZ_TREF] == CZ_T_LIVE && cz_tone_of(TSEL)->rate[CZE_DCA][0] == 99 - 78, "a fader: ATK 100, RATE 21 (%u)", cz_tone_of(TSEL)->rate[CZE_DCA][0]);
+      i = cz_tone_of(TSEL)->rate[CZE_DCA][1]; frames(4);
+      CHECK(cz_tone_of(TSEL)->rate[CZE_DCA][1] == i && cz_tone_of(TSEL)->rate[CZE_DCA][0] == 21, "once");
+      apply_preset(NELEM(PHASE_X) + 31u); frames(4);
+      CHECK(p[CZ_TREF] == 32 && p[P_ATK] != 100, "the preset again: as it was");
+#undef CV
+#undef CT
+      press(B_HOME); engine(ENGI_DCO); press(B_EDIT); }
     /* 9: a turn draws its knob and the large line, not the screen (the first lights the knob: all of it) */
     engine(ENGI_DCO);
     encs[panel.enc[EN_K1]] += 1; frames(3);
-    { uint32_t px = host_blit_px;
+    { uint32_t px = host_blit_px, p2;                    /* (2.8: the smaller of two turns: the header's own 240 x 20, */
+      encs[panel.enc[EN_K1]] += 1; frames(2);            /* drawn when one of its marks changes, fell in the first one's */
+      px = host_blit_px - px, p2 = host_blit_px;         /* frames with the long names and no WAVE, the SMK-37's now) */
       encs[panel.enc[EN_K1]] += 1; frames(2);
-      px = host_blit_px - px;
+      p2 = host_blit_px - p2, px = p2 < px ? p2 : px;
       CHECK(px >= 240u * 28u + 60u * 62u && px < 240u * 180u / 3u, "a turn's pixels: one knob and the large line (%u)", (unsigned)px); }
     /* 10 (QA S27-02): drawn in pieces, the screen is what all of it drawn again gives: a knob whose words hang on
      * another's value (PHYS's STRC is ROOT with MODEL at SYMP, NOISE's DENS by its MODE) is drawn again with it.
      * Every engine, every row, each value to its least and its most */
-    { uint32_t bad = 0, n = 0, ngrp = 0;
+    { uint32_t bad = 0, n = 0;
       static uint16_t was[240 * 240];
       for (e = 0; e < NENGINES; e++) {
           uint32_t r;
@@ -311,22 +451,6 @@ int main(void)
                   uint32_t id = page_id(cur_page(), k & 3u), id2;
                   int16_t *vp, keep;
                   const param_desc_t *d = page_desc(cur_page(), k & 3u, &vp);
-                  if (id >= P_SW0 && id < P_SW0 + P_SWN && ENGINES[e]->sw) {   /* (11: a group, none lit and all) */
-                      const synsw_t *w = &ENGINES[e]->sw->sw[id - P_SW0];
-                      const char *old;
-                      int16_t all[P_NALL];
-                      memcpy(all, TSEL->p, sizeof all);
-                      ENGINES[e]->sw->v(TSEL->p, id - P_SW0, k < 4u ? 0 : w->n ? (1 << w->n) - 1 : w->top, &old);
-                      frames(2);
-                      memcpy(was, screen, sizeof was);
-                      ui.force = 1; frames(2);
-                      if (memcmp(was + 22 * 240, screen + 22 * 240, 196u * 240u * sizeof was[0]) && bad++ < 6u)
-                          printf("   %s row %u group %u: the pieces are not the whole\n", ENGINES[e]->name, r, k & 3u);
-                      n++, ngrp++;
-                      memcpy(TSEL->p, all, sizeof all);
-                      frames(2);
-                      continue;
-                  }
                   if (id == 0xFFu || !d || !vp)
                       continue;
                   keep = *vp;
@@ -344,131 +468,10 @@ int main(void)
                   frames(2);
               }
               if (r + 1u < rows)
-                  knob(EN_PRESET, 1);
+                  knob(EN_SELECT, 1);
           }
       }
-      CHECK(!bad && n > 300u && ngrp >= 16u, "drawn in pieces: the screen all of it drawn again gives (%u of %u turns differ; %u of groups)", bad, n, ngrp); }
-    /* (QA S27-10) J-PRO, a sound of before: POLY MOD's one amount shown where the original's kind has it, and the first
-     * turn of FILT ENV or OSC B makes it that kind: OSC B turned stays turned, a switch after it takes nothing back */
-    { uint32_t pi, ke, kb, ks;
-      int16_t *p = TSEL->p;
-      for (pi = 0; pi < ENGINES[ENGI_POLYMOD]->npresets && strcmp(ENGINES[ENGI_POLYMOD]->presets[pi].name, "GROWL BASS"); pi++)
-          ;
-      press(B_HOME); set_engine_of(TSEL, ENGI_POLYMOD); apply_preset_to(TSEL, pi); TSEL->engine = TSEL->eng_req; frames(10);
-      CHECK(p[P_X5] == 0 && p[P_E4] == 76 && p[P_E5] == 1, "GROWL BASS: B > A 76, a sound of before (%d %d %d)", p[P_X5], p[P_E4], p[P_E5]);
-      ke = go(P_E4); CHECK(ke < 4u && !strcmp(shown(ke), "0.0"), "its FILT ENV: 0.0 (%s)", ke < 4u ? shown(ke) : "-");
-      kb = go(P_X6); CHECK(kb < 4u && !strcmp(shown(kb), "6.0"), "its OSC B: 6.0 (%s)", kb < 4u ? shown(kb) : "-");
-      CHECK(p[P_X5] == 0 && p[P_E4] == 76 && p[P_X6] == 0, "looked at: no value changed");
-      knob(EN_K1 + kb, 1);
-      CHECK(p[P_X5] == (1 | 8) && p[P_X6] == 77 && p[P_E4] == 0, "OSC B a detent up: the original's kind, B 77, the envelope 0 (%d %d %d)", p[P_X5], p[P_X6], p[P_E4]);
-      ks = go(P_SW0 + PRO_SW_PMDST); knob(EN_K1 + ks, 1);
-      CHECK(p[P_X6] == 77 && p[P_E4] == 0, "DEST turned after it: OSC B as turned (%d %d)", p[P_X6], p[P_E4]);
-      press(B_HOME); engine(ENGI_POLYMOD);                /* SYNC SWEEP: E > A 70 */
-      kb = go(P_X6); CHECK(kb < 4u && !strcmp(shown(kb), "0.0"), "SYNC SWEEP's OSC B: 0.0 (%s)", kb < 4u ? shown(kb) : "-");
-      ke = go(P_E4); CHECK(ke < 4u && !strcmp(shown(ke), "5.5"), "its FILT ENV: 5.5 (%s)", ke < 4u ? shown(ke) : "-");
-      knob(EN_K1 + ke, -1);
-      CHECK(p[P_X5] == (1 | 8) && p[P_E4] == 69 && p[P_X6] == 0, "FILT ENV a detent down: the original's kind, 69, B 0 (%d %d %d)", p[P_X5], p[P_E4], p[P_X6]); }
-    /* 11 */
-    { uint32_t h, wk, seq[9], ok = 1;
-      static const uint8_t WALK[8] = {1, 2, 4, 3, 5, 6, 7, 7};
-      int16_t *p = TSEL->p;
-      press(B_HOME); engine(ENGI_POLYMOD);                /* SYNC SWEEP: A's saw with SYNC, B's saw, POLY MOD E>A 70 */
-      h = sum();
-      k = go(0xFEu);                                      /* (every row looked at) */
-      CHECK(k == 9u && sum() == h, "J-PRO: its rows looked at, no value changed");
-      k = go(P_SW0 + PRO_SW_PMDST); CHECK(k < 4u && !strcmp(shown(k), "FRQ A"), "a sound of 2.6, its route E>A: FRQ A (%s)", k < 4u ? shown(k) : "-");
-      k = go(P_SW0 + PRO_SW_WAVA); CHECK(k < 4u && !strcmp(shown(k), "SAW"), "A's wave: SAW (%s)", shown(k));
-      k = go(P_SW0 + PRO_SW_SYNC); CHECK(k < 4u && !strcmp(shown(k), "ON"), "SYNC: ON (%s)", shown(k));
-      k = go(P_SW0 + PRO_SW_BMODE); CHECK(k < 4u && !strcmp(shown(k), "KBD"), "B's mode: KBD alone (%s)", shown(k));
-      CHECK(sum() == h, ".. and still no value changed");
-      wk = go(P_SW0 + PRO_SW_WAVB);
-      CHECK(wk < 4u && grp(PRO_SW_WAVB) == 1 && !strcmp(shown(wk), "SAW"), "B's wave: SAW (%s)", shown(wk));
-      for (i = 0; i < 8u; i++) { knob(EN_K1 + wk, 1); seq[i] = (uint32_t)grp(PRO_SW_WAVB); ok &= seq[i] == WALK[i + 1u > 7u ? 7u : i + 1u]; }
-      CHECK(ok, "a detent a step: each alone, two, all, and the end holds (%u %u %u %u %u %u %u %u)", seq[0], seq[1], seq[2], seq[3], seq[4], seq[5], seq[6], seq[7]);
-      CHECK(!strcmp(shown(wk), "ALL"), "all three lit: ALL (%s)", shown(wk));
-      CHECK(p[P_X5] == (1 | 8) && p[P_X6] == 0 && p[P_E4] == 70, "the first one set: the original's kind, its route the destination (%d, %d, %d)", p[P_X5], p[P_X6], p[P_E4]);
-      for (i = 0; i < 9u; i++) knob(EN_K1 + wk, -1);
-      CHECK(grp(PRO_SW_WAVB) == 0 && !strcmp(shown(wk), "NONE") && (p[P_X5] & 32), "back to none lit, and it holds: NONE, B not heard (%s, %d)", shown(wk), p[P_X5]);
-      knob(EN_K1 + wk, 1);
-      /* LO FREQ: B's KEYBOARD as it shows */
-      k = go(P_SW0 + PRO_SW_BMODE);
-      knob(EN_K1 + k, 1);
-      CHECK(grp(PRO_SW_BMODE) == 3 && (p[P_E1] & 3) == 3 && (p[P_X13] & 64), "LO FRQ on: KBD still lit, its bit the other way (%d, %d, %d)", grp(PRO_SW_BMODE), p[P_E1], p[P_X13]);
-      knob(EN_K1 + k, -1);
-      CHECK(grp(PRO_SW_BMODE) == 2 && (p[P_E1] & 3) == 0 && !(p[P_X13] & 64) && grp(PRO_SW_WAVB) == 1, "and off: B's saw again (%d, %d)", grp(PRO_SW_BMODE), p[P_E1]);
-      /* the words of before */
-      k = go(P_SW0 + PRO_SW_FKBD);
-      p[P_X1] = 1; frames(2);
-      CHECK(k < 4u && !strcmp(shown(k), "1/2"), "the filter's KEYBOARD of before: 1/2 (%s)", shown(k));
-      knob(EN_K1 + k, -1); CHECK(p[P_X1] == 0 && !strcmp(shown(k), "OFF"), "turned left: OFF (%d)", p[P_X1]);
-      p[P_X1] = 1; knob(EN_K1 + k, 1); CHECK(p[P_X1] == 2 && !strcmp(shown(k), "ON"), "turned right: ON (%d)", p[P_X1]);
-      k = go(P_SW0 + PRO_SW_LFO);
-      p[P_LWAVE] = 0, p[P_X14] = 0; frames(2);
-      h = sum();
-      CHECK(k < 4u && !strcmp(shown(k), "SINE"), "the LFO's wave of before: SINE (%s)", shown(k));
-      knob(EN_K1 + k, -1); CHECK(sum() == h, "turned left: as it is");
-      knob(EN_K1 + k, 1); CHECK(p[P_X14] == (0x30 | 2) && !strcmp(shown(k), "TRI"), "turned right: TRI, never none lit (UX) (%d, %s)", p[P_X14], shown(k));
-      /* (UX) the two widths on one scale, the square 5.0; B's 0 of before is the square and turns from there */
-      k = go(PRO_PWAK);
-      p[P_X0] = 0, p[P_X4] = 0; frames(2);
-      CHECK(k < 4u && !strcmp(shown(k), "5.0"), "A's width, the square: 5.0 (%s)", shown(k));
-      knob(EN_K1 + k, -1); CHECK(p[P_X0] == -1, "a detent down: -1 (%d)", p[P_X0]);
-      k = go(PRO_PWBK);
-      CHECK(k < 4u && !strcmp(shown(k), "5.0"), "B's width, 0 of before: 5.0 too (%s)", shown(k));
-      knob(EN_K1 + k, 1); CHECK(p[P_X4] == 65, "a detent up: from the square, 65 (%d)", p[P_X4]);
-      for (i = 0; i < 100u; i++) knob(EN_K1 + k, -1);
-      CHECK(p[P_X4] == 1 && !strcmp(shown(k), "0.0"), "to its narrow end: 1, never the 0 that is the square (%d, %s)", p[P_X4], shown(k));
-      for (i = 0; i < 160u; i++) knob(EN_K1 + k, 1);
-      CHECK(p[P_X4] == 127 && !strcmp(shown(k), "10"), "to its wide end: 10 (%d, %s)", p[P_X4], shown(k));
-      /* (UX) the knob last turned an empty place of this row: the large line is the row's first knob, not blank */
-      k = go(P_GLIDE);
-      { uint32_t px = 0, j;
-        ui.hot_col = 3; ui.force = 1; frames(2);
-        for (j = 23u * 240u; j < 49u * 240u; j++) px += screen[j] != 0;
-        CHECK(k == 0u && page_id(cur_page(), 3) == 0xFFu && px > 200u, "the large line over an empty place: the row's first knob (%u px)", (unsigned)px); }
-      /* the two dials */
-      k = go(PRO_CUTALL);
-      p[P_E6] = 100, p[P_X17] = 10; frames(2);            /* (steps away from the ends: none) */
-      CHECK(k < 4u && !strcmp(shown(k), "6.7"), "the cutoff: 100, 140 of the dial's 207: 6.7 (%s)", shown(k));
-      knob(EN_K1 + k, 1); CHECK(p[P_E6] == 101 && p[P_X17] == 0, "a detent: 101, all in CUT (%d, %d)", p[P_E6], p[P_X17]);
-      for (i = 0; i < 90u; i++) knob(EN_K1 + k, 1);
-      CHECK(p[P_E6] == 127 && p[P_X17] == 40 && !strcmp(shown(k), "10"), "to its end: 127 and 40 more, 10 (%d, %d, %s)", p[P_E6], p[P_X17], shown(k));
-      knob(EN_K1 + k, -1); CHECK(p[P_E6] == 127 && p[P_X17] == 39, "one back: past CUT's end first (%d, %d)", p[P_E6], p[P_X17]);
-      for (i = 0; i < 260u; i++) knob(EN_K1 + k, -1);
-      frames(2);
-      CHECK(p[P_E6] == 0 && p[P_X17] == 80 && !strcmp(shown(k), "0.0"), "to its start: 0 and 40 under, 0.0 (%d, %d, %s)", p[P_E6], p[P_X17], shown(k));
-      mlu.on = 1, mlu.pick = 0; knob(EN_K1 + k, 1);       /* (Auditor A2: 2.6 took CUTOFF from its page) */
-      CHECK(mlu.pick && mlu.id == P_E6, "MIDI LEARN on, the cutoff's dial turned: CUTOFF's value taken (%d, %d)", mlu.pick, mlu.id);
-      mlu.on = 0, mlu.pick = 0;
-      k = go(PRO_FRQAK);
-      p[P_X13] = 64 | 5; frames(2);
-      CHECK(k < 4u && !strcmp(shown(k), "5"), "A's FREQUENCY: its semitones (%s)", shown(k));
-      for (i = 0; i < 60u; i++) knob(EN_K1 + k, 1);
-      CHECK(p[P_X13] == (64 | 48), "to its end: 48, B's KEYBOARD bit kept (%d)", p[P_X13]);
-#if !BOARD_SMK37
-      CHECK(go(P_SW0 + PRO_SW_WMFREQ) == 9u && go(P_SW0 + PRO_SW_WMREST) == 9u && go(P_X15) == 9u, "the FM-1: no place of WHEEL-MOD's");
-#else
-      CHECK(go(P_SW0 + PRO_SW_WMFREQ) < 4u && go(P_SW0 + PRO_SW_WMREST) < 4u && go(P_X15) < 4u, "the SMK-37: WHEEL-MOD's three places");
-#endif
-      CHECK(go(P_SW0 + PRO_SW_REL) == 9u, "no RELEASE switch yet"); }
-    {   /* (QA S27-05) the filter's ATTACK at its end, then turned on ENV > ENV FLT: no steps past 127 left under it */
-        int16_t *p = TSEL->p;
-        uint32_t k = 9u, r, j;
-        p[P_X8] = 127, p[P_X18] = 27;
-        press(B_HOME); press(B_ENV);
-        for (r = 0; r < 8u && k == 9u; r++) {
-            for (j = 0; j < 4u; j++)
-                if (page_id(cur_page(), j) == P_X8)
-                    k = j;
-            if (k == 9u)
-                knob(EN_PRESET, 1);
-        }
-        CHECK(k < 4u, "ENV FLT's ATK found");
-        knob(EN_K1 + k, -1);
-        CHECK(p[P_X8] < 127 && p[P_X18] == 0, "one detent down there: under 127, the steps past it gone (%d, %d)", p[P_X8], p[P_X18]);
-        for (j = 0; j < 40u && p[P_X8] < 127; j++) knob(EN_K1 + k, 1);
-        CHECK(p[P_X8] == 127 && p[P_X18] == 0 && grp(PRO_FATKD - P_SW0) == 127, "and up again: 127, not the end at once (%d, %d)", p[P_X8], p[P_X18]);
-    }
+      CHECK(!bad && n > 300u, "drawn in pieces: the screen all of it drawn again gives (%u of %u turns differ)", bad, n); }
     {   /* (QA S27-04) a list of names over a 0 .. 127: a name a detent (16 detents a name before) */
         int16_t *p;
         uint32_t k, j;
@@ -491,6 +494,21 @@ int main(void)
         CHECK(k < 4u && !strcmp(a, "127") && !strcmp(shown(k), "127B"), "NOISE META, LEN: a detent, the next register (%s, %s)", a, shown(k));
         for (j = 0; j < 6u; j++) knob(EN_K1 + k, 1);
         CHECK(!strcmp(shown(k), "7"), "7 detents: the last (%s)", shown(k));
+    }
+    {   /* (QA S262-2) J-8's TUN2 with SYNC at LOFRQ: its "list" is one name, the value's own text in Hz: a detent a step,
+         * not a name (S27-04's rule took it for a list of one: a detent either way put it at -24 and held it there) */
+        int16_t *p;
+        uint32_t k;
+        press(B_HOME); engine(ENGI_JU8);
+        p = TSEL->p, p[J8_V2MD] = 2, p[J8_TUN2] = 0; frames(4);
+        k = go(J8_TUN2);
+        CHECK(k < 4u, "J-8's TUN2 found (%u)", k);
+        knob(EN_K1 + k, 1);
+        CHECK(p[J8_TUN2] == 1, "LOFRQ, TUN2: a detent up, a step (%d)", p[J8_TUN2]);
+        knob(EN_K1 + k, 1); knob(EN_K1 + k, 1);
+        CHECK(p[J8_TUN2] == 3, "two more: 3 (%d)", p[J8_TUN2]);
+        knob(EN_K1 + k, -1);
+        CHECK(p[J8_TUN2] == 2, "and one down: 2 (%d)", p[J8_TUN2]);
     }
     printf(fails ? "FAILED: %d\n" : "PASS: the synths' panels on the pages\n", fails);
     return fails != 0;

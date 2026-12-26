@@ -26,6 +26,9 @@
  * B (PRO_WMORE bits 5, 6: taken out of the pitch and given here, 1/16 semitones). CUTOFF past the value's 127: PRO_CUTP,
  * 0 .. 40 steps more */
 #define PRO_MORE 1
+#ifndef PRO_TEST_ROUT                  /* (tests/shared_pro_test.c: the engine whole, as the J Edition builds it) */
+#define PRO_NO_ROUT 1
+#endif
 static int32_t lnp_pro_lfo16[NTRK];                    /* (a part each: two J-PRO parts render at once, one a core) */
 #define PRO_TI ((uint32_t)(t - trk) % NTRK)
 #define PRO_LFO16 lnp_pro_lfo16[PRO_TI]
@@ -34,8 +37,18 @@ static int32_t lnp_pro_lfo16[NTRK];                    /* (a part each: two J-PR
  * time for the whole part (voice.c track_render: lnp_pro_block); a part that is silent: at the knobs at once, so a note
  * after a load starts where the sound has them. At rest the same numbers as before */
 static int32_t lnp_pro_g[NTRK][2];   /* q8: ENV AMOUNT, CUT + */
+/* (the Yei Edition's 0.7.8) POLY-MOD's FILT ENV amount as it reaches A's pitch: 35 ms after the knob (Q12), a step of it a
+ * short glide; a part that was silent, or a jump of more than 32 (another sound): there at once */
+static int32_t lnp_pro_pmq[NTRK];
+static int32_t lnp_pro_pmodc(uint32_t ti)
+{
+    int32_t q = lnp_pro_pmq[ti], a = q >> 12, f = q & 4095;
+    int32_t c0 = a * (4936 - 16 * a) / 30, c1 = (a + 1) * (4936 - 16 * (a + 1)) / 30;
+    return c0 + (((c1 - c0) * f) >> 12);
+}
+#define PRO_PMODC(t, p, a) lnp_pro_pmodc(PRO_TI)
 static uint8_t lnp_pro_gon[NTRK];                      /* the part sounded in the block before */
-static uint8_t lnp_pro_tk[NTRK];         /* the part's blocks counted (F-ATTACK past 127, below) */
+static uint32_t lnp_pro_tk[NTRK];        /* the part's blocks counted (F-ATTACK past 127, below) */
 /* (the Yei Edition's 0.7.4) CUTOFF's steps past its value, P_X17: 1 .. 40 over a CUTOFF at 127; 41 .. 80 under one at 0,
  * to the original's 0.0; anywhere else none (a CC that brings the cutoff down drops them) */
 static inline int32_t lnp_pro_cutn(const int16_t *p)
@@ -54,6 +67,9 @@ static void lnp_pro_block(uint32_t ti, const int16_t *p, int sounding)
             r = JE_CGL_MIN;
         lnp_pro_g[ti][i] = sounding && lnp_pro_gon[ti] ? lnp_pro_g[ti][i] + clamp(d, -r, r) : to[i];
     }
+    d = clamp(p[P_E4], 0, 127) << 12, r = d - lnp_pro_pmq[ti];
+    lnp_pro_pmq[ti] = !(sounding && lnp_pro_gon[ti]) || r > (32 << 12) || r < -(32 << 12) || (r > -48 && r < 48) ? d
+                      : lnp_pro_pmq[ti] + r / 48;
     lnp_pro_gon[ti] = (uint8_t)sounding;
     ++lnp_pro_tk[ti];
 }
@@ -62,17 +78,43 @@ static void lnp_pro_block(uint32_t ti, const int16_t *p, int sounding)
  * steps more are P_X18's 1 .. 27, over an F-ATTACK at 127; its 0, every sound's of before: none. The knob: PRO_FATKD */
 #define PRO_FAP P_X18
 static inline int32_t lnp_pro_fax(const int16_t *p) { return p[P_X8] + (p[P_X8] == 127 ? clamp(p[PRO_FAP], 0, 27) : 0); }
-static inline uint32_t lnp_pro_fak(const int16_t *p, uint32_t ti)
-{
-    int32_t x = lnp_pro_fax(p);
-    if (x <= 127)
-        return 1u + ((ENV_EXP[x & 127] * 21u) >> 6);
-    return lnp_pro_tk[ti] & 15u ? 0u : 1u + ((ENV_EXP[x - 39] * 21u) >> 6);
-}
+#include "../../shared/engines/je_pro_laws.h"           /* (the original's laws: one code with the Yei Edition) */
+static inline uint32_t lnp_pro_fak(const int16_t *p, uint32_t ti) { return je_pro_fatk(lnp_pro_fax(p), lnp_pro_tk[ti]); }
 #define PRO_FATKK(p) lnp_pro_fak(p, PRO_TI)
 #define PRO_CUTX(p) lnp_pro_g[PRO_TI][1]
-#define PRO_FENV(e, p) ((int32_t)(((int64_t)(e) * lnp_pro_g[PRO_TI][0]) >> 15))
+/* (after 2.7) the original's laws, a sound's own mark: P_X19's bit 0 (0 in every sound of 2.7 and before: those play as
+ * they did). With it the sound is one of the original's programs as the Yei Edition plays it (its PM_LAW 3 with
+ * PRO_CUTP set): the pulse's width goes all the way and closes, B in LO FREQ runs at the original knob's rates and the
+ * LFO on B moves that rate, B reaches the filter and A's pulse width as measured, the envelopes' DECAY and RELEASE are
+ * the original's times (voice.c esync_coef for the amplifier's) and the filter envelope reaches 11.2 octaves. A sound
+ * brought over from the Yei Edition has it; nothing on the unit sets it yet */
+#define LNP_PRO_ORIG(p) ((p)[P_X19] & 1)
+#define PRO_WFULL(p) LNP_PRO_ORIG(p)
+#define PRO_BFILT(p) (!LNP_PRO_ORIG(p) ? 99 : ((p)[P_E1] & 3) == 3 ? je_pro_bfilt_lo((p)[P_X6]) : JE_PRO_BFILT_AUDIO)
+/* (B's saw shuts A's pulse; the Yei Edition 0.7.9) */
+#define PRO_BPW(p) (!LNP_PRO_ORIG(p) ? 142 : ((p)[P_E1] & 3) == 0 || ((p)[P_X3] & 2) ? JE_PRO_BPW_SAW : JE_PRO_BPW)
+/* (.. and B in LO FREQ runs on, each voice at its own point of the wave) */
+#define PRO_LOPH(t, v) (LNP_PRO_ORIG((t)->p) && ((t)->p[P_E1] & 3) == 3 ? \
+                        ((uint32_t)((v) - (t)->v) + 1u) * 0x9E3779B9u + lnp_pro_tk[PRO_TI] * 0x00C6EF37u : 0u)
+#define PRO_LORATE(p, t) (LNP_PRO_ORIG(p) ? je_pro_lo(t) : (uint32_t)((t) * (t) / 4 + 1) * 24348u)
+#define PRO_LOMOD(p, r, l) (LNP_PRO_ORIG(p) && (l) ? je_pro_lomod(r, l) : (r))
+#define PRO_EPWX(p) (LNP_PRO_ORIG(p) ? je_pro_epwx(clamp((p)[PRO_PMOD], 0, 127)) : 16)   /* (the Yei Edition 0.7.7: J-PRO's sound 2) */
+/* the RELEASE switch off (P_X19's bit 1; the Yei Edition's PRO_PMDST bit 6): the two envelopes' RELEASE the short
+ * one, never past the table's 40, the knobs' values kept. Its 0, every sound of before: RELEASE on */
+#define LNP_PRO_RELOFF(p) (((p)[P_X19] & 2) != 0)
+#define PRO_SW_RELOFF(p) LNP_PRO_RELOFF(p)
+#define PRO_SW_RELSET(p, off) ((p)[P_X19] = (int16_t)(((p)[P_X19] & ~2) | ((off) ? 2 : 0)))
+static inline uint32_t lnp_pro_envk(const int16_t *p, uint32_t id, uint32_t ti, int rel)
+{
+    uint32_t i = (uint32_t)p[id] & 127u, x = LNP_PRO_ORIG(p) ? i * 165u / 127u : i;
+    if (rel && LNP_PRO_RELOFF(p))
+        return ENV_EXP[x < 40u ? x : 40u];
+    return LNP_PRO_ORIG(p) ? je_pro_envk(i, lnp_pro_tk[ti]) : ENV_EXP[i];
+}
+#define PRO_EXPK(p, id, rel) lnp_pro_envk(p, id, PRO_TI, rel)
+#define PRO_FENV(e, p) (LNP_PRO_ORIG(p) ? JE_PRO_FENV(e, lnp_pro_g[PRO_TI][0]) : (int32_t)(((int64_t)(e) * lnp_pro_g[PRO_TI][0]) >> 15))
 #define LNP_PRO_WM(p) ((p)[P_X16] >= 8)
+#define LNP_PRO_WMD(p) ((p)[P_X16] > 8)          /* (with a destination: the wheel is no vibrato) */
 #define PRO_NOISE P_X2
 #define PRO_WMORE P_X3
 #define PRO_PWB P_X4
@@ -104,47 +146,49 @@ static const char *const N_PM_RT[] = {"E>A", "B>A", "E>PW", "B>PW", "B>FL", "ALL
 static const char *const N_PM_TK[] = {"OFF", "1/2", "1/1"};
 
 static const preset_t POLYMOD_PRESETS[] = {
-    /* name, {WAVA, WAVB, TUNB, MIXB, PMOD, ROUT, CUT, RES}, {A D S R}, fenv, mono. (2.6) The J Edition's, by its table;
+    /* name, {WAVA, WAVB, TUNB, MIXB, PMOD, ROUT, CUT, RES}, {A D S R}, fenv, mono. (2.6) The J Edition's, by its table
+     * (after 2.7: each the original's kind, as je_pro_sw.h pro_sw_new makes it: POLY MOD's two amounts, PMOD the
+     * envelope's and PMX's the oscillator B's, and its destinations; ROUT, what it had, read by nothing);
      * 0 .. 11 are the numbers 2.5's banks name: each has the sound nearest to what it had. GLIDE: its ms an octave (39
      * 49 56) on this scale */
     {"SYNC SWEEP", {2, 0, 7, 0, 70, 0, 100, 24}, {0, 96, 94, 36}, 10, 1, FX(0, 10, 0, 0), XP(P_GLIDE + 1, 50)},
     {"POLY BRASS", {0, 0, 7, 70, 0, 0, 52, 20}, {18, 86, 103, 46}, 22, 0, FX(0, 20, 0, 0)},
-    {"BELL MOD", {1, 1, 19, 60, 44, 3, 80, 16}, {0, 78, 64, 68}, 6, 0, FX(0, 20, 0, 0)},
-    {"CHOIR PAD", {0, 3, 20, 0, 15, 4, 58, 34}, {56, 94, 112, 87}, 10, 0, FX(0, 40, 0, 0)},
+    {"BELL MOD", {1, 1, 19, 60, 0, 3, 80, 16}, {0, 78, 64, 68}, 6, 0, FX(0, 20, 0, 0)},
+    {"CHOIR PAD", {0, 3, 20, 0, 0, 4, 58, 34}, {56, 94, 112, 87}, 10, 0, FX(0, 40, 0, 0)},
     {"INIT", {0, 0, 7, 60, 0, 0, 70, 16}, {0, 64, 127, 20}, 0, 0, FX(0, 0, 0, 0)},
     {"POLY PAD", {0, 0, 12, 50, 0, 0, 56, 8}, {66, 94, 116, 87}, 10, 0, FX(0, 40, 0, 0)},
-    {"PWM STRING", {1, 3, 0, 0, 26, 3, 64, 8}, {47, 94, 121, 77}, 5, 0, FX(0, 30, 0, 0)},
-    {"BELL HAZE", {0, 1, 19, 40, 24, 4, 66, 16}, {37, 94, 103, 96}, 5, 0, FX(0, 30, 0, 0)},
+    {"PWM STRING", {1, 3, 0, 0, 0, 3, 64, 8}, {47, 94, 121, 77}, 5, 0, FX(0, 30, 0, 0)},
+    {"BELL HAZE", {0, 1, 19, 40, 0, 4, 66, 16}, {37, 94, 103, 96}, 5, 0, FX(0, 30, 0, 0)},
     {"SYNC BRASS", {2, 0, 5, 0, 36, 0, 60, 16}, {10, 86, 103, 46}, 18, 0, FX(0, 20, 0, 0)},
-    {"GROWL BASS", {2, 0, 7, 40, 76, 1, 78, 32}, {0, 76, 94, 24}, 25, 1, FX(0, 0, 0, 0), XP(P_TRANS + 1, -24)},
+    {"GROWL BASS", {2, 0, 7, 40, 0, 1, 78, 32}, {0, 76, 94, 24}, 25, 1, FX(0, 0, 0, 0), XP(P_TRANS + 1, -24)},
     {"SNAP KEYS", {1, 0, 12, 40, 0, 0, 80, 24}, {0, 94, 0, 24}, 25, 0, FX(0, 0, 0, 0)},
     {"SWEEP LEAD", {2, 2, 12, 0, 84, 0, 70, 24}, {2, 86, 112, 40}, 15, 1, FX(0, 0, 0, 0), XP(P_GLIDE + 1, 56)},
     {"SCREAM", {2, 0, 0, 0, 110, 0, 84, 36}, {0, 86, 103, 36}, 15, 1, FX(0, 0, 0, 0), XP(P_GLIDE + 1, 54)},
-    {"SHARD BELL", {1, 1, 24, 30, 110, 1, 95, 8}, {0, 86, 0, 90}, 0, 0, FX(0, 20, 0, 0)},
+    {"SHARD BELL", {1, 1, 24, 30, 0, 1, 95, 8}, {0, 86, 0, 90}, 0, 0, FX(0, 20, 0, 0)},
     {"80S SYNC", {2, 2, 0, 40, 64, 0, 80, 16}, {2, 78, 94, 36}, 10, 1, FX(0, 10, 0, 0), XP(P_GLIDE + 1, 50)},
-    {"WAH CHORD", {0, 3, 30, 0, 30, 4, 60, 40}, {0, 64, 127, 36}, 0, 0, FX(0, 20, 0, 0)},
+    {"WAH CHORD", {0, 3, 30, 0, 0, 4, 60, 40}, {0, 64, 127, 36}, 0, 0, FX(0, 20, 0, 0)},
     {"QUACK BASS", {0, 0, 12, 80, 0, 0, 30, 50}, {0, 70, 77, 24}, 30, 1, FX(0, 0, 0, 0), XP(P_TRANS + 1, -24)},   /* (MIXB 60 there: its level) */
 };
-#define PMX(pw, trk, a, d, s, r) {pw, trk, 0, 0, 0, 0, 0, 0, a, d, s, r}
+#define PMX(pw, trk, dst, pmb, a, d, s, r) {pw, trk, 0, 0, 0, dst, pmb, 0, a, d, s, r}
 enum { POLYMOD_NX = 12 };                 /* how many P_X a preset's row has (2.7: 24 in all, the rest at their defaults) */
-static const int8_t POLYMOD_X[][POLYMOD_NX] = {               /* PW TRK, ENV FLT's ATK DEC SUS REL */
-    PMX(0, 2, 0, 102, 30, 60),       /* SYNC SWEEP */
-    PMX(0, 1, 50, 92, 86, 50),       /* POLY BRASS */
-    PMX(0, 2, 0, 86, 40, 74),        /* BELL MOD */
-    PMX(0, 1, 70, 98, 96, 86),       /* CHOIR PAD */
-    PMX(0, 1, 0, 84, 64, 50),        /* INIT */
-    PMX(0, 1, 80, 102, 100, 88),     /* POLY PAD */
-    PMX(0, 1, 60, 96, 100, 78),      /* PWM STRING */
-    PMX(0, 2, 50, 100, 80, 96),      /* BELL HAZE */
-    PMX(0, 1, 46, 94, 72, 50),       /* SYNC BRASS */
-    PMX(0, 1, 0, 86, 70, 40),        /* GROWL BASS */
-    PMX(40, 2, 0, 90, 0, 30),        /* SNAP KEYS */
-    PMX(0, 1, 76, 112, 40, 60),      /* SWEEP LEAD */
-    PMX(0, 1, 0, 110, 50, 50),       /* SCREAM */
-    PMX(0, 2, 0, 90, 0, 90),         /* SHARD BELL */
-    PMX(0, 1, 0, 98, 0, 50),         /* 80S SYNC */
-    PMX(0, 1, 0, 84, 64, 50),        /* WAH CHORD */
-    PMX(0, 1, 56, 84, 60, 30),       /* QUACK BASS */
+static const int8_t POLYMOD_X[][POLYMOD_NX] = {               /* PW TRK, POLY MOD's destinations (8: the kind) and B's amount, ENV FLT's ATK DEC SUS REL */
+    PMX(0, 2, 9, 0, 0, 102, 30, 60), /* SYNC SWEEP */
+    PMX(0, 1, 8, 0, 50, 92, 86, 50), /* POLY BRASS */
+    PMX(0, 2, 10, 44, 0, 86, 40, 74), /* BELL MOD */
+    PMX(0, 1, 12, 15, 70, 98, 96, 86), /* CHOIR PAD */
+    PMX(0, 1, 8, 0, 0, 84, 64, 50), /* INIT */
+    PMX(0, 1, 8, 0, 80, 102, 100, 88), /* POLY PAD */
+    PMX(0, 1, 10, 26, 60, 96, 100, 78), /* PWM STRING */
+    PMX(0, 2, 12, 24, 50, 100, 80, 96), /* BELL HAZE */
+    PMX(0, 1, 9, 0, 46, 94, 72, 50), /* SYNC BRASS */
+    PMX(0, 1, 9, 76, 0, 86, 70, 40), /* GROWL BASS */
+    PMX(40, 2, 8, 0, 0, 90, 0, 30), /* SNAP KEYS */
+    PMX(0, 1, 9, 0, 76, 112, 40, 60), /* SWEEP LEAD */
+    PMX(0, 1, 9, 0, 0, 110, 50, 50), /* SCREAM */
+    PMX(0, 2, 9, 110, 0, 90, 0, 90), /* SHARD BELL */
+    PMX(0, 1, 9, 0, 0, 98, 0, 50), /* 80S SYNC */
+    PMX(0, 1, 12, 30, 0, 84, 64, 50), /* WAH CHORD */
+    PMX(0, 1, 8, 0, 56, 84, 60, 30), /* QUACK BASS */
 };
 #undef PMX
 _Static_assert(NELEM(POLYMOD_X) == NELEM(POLYMOD_PRESETS), "a row of P_X a preset");
@@ -209,7 +253,7 @@ UI_SMALL static void polymod_from25(int16_t *p)
     default: break;
     }
     p[P_E4] = (int16_t)a;
-    p[P_ED_FX] = (int16_t)clamp(tr, -64, 63);
+    p[P_ED_FX] = (int16_t)clamp(tr - 2, -64, 63);       /* (2.7: 1 dB, the filter that keeps its body under resonance) */
 }
 
 /* (2.7) the original's mixer, waves and WHEEL-MOD (je_pro.c's optional values; voice.c): P_X2 .. 7 and 12 .. 17. Every one
@@ -224,6 +268,7 @@ static const param_desc_t POLYMOD_XEDIT[NPX] = {
     [5] = {"DEST", F_INT, 0, 63, 0, 0, 0}, [6] = {"OSCB", F_PCT, 0, 127, 0, 0, 0}, [7] = {"FINB", F_PCT, 0, 127, 0, 0, 0},
     [12] = {"ACUT", F_PCT, 0, 127, 0, 0, 0}, [13] = {"FRQA", F_INT, 0, 112, 0, 0, "st"}, [14] = {"LFS", F_INT, 0, 63, 0, 0, 0},
     [15] = {"MIX", F_INT, 0, 100, 0, 0, "%"}, [16] = {"WMOD", F_INT, 0, 15, 0, 0, 0}, [17] = {"CUT+", F_INT, 0, 80, 0, 0, 0}, [18] = {"ATK+", F_INT, 0, 27, 0, 0, 0},
+    [19] = {"ORIG", F_INT, 0, 3, 0, 0, 0},              /* (LNP_PRO_ORIG: the original's laws) */
 };
 
 /* (2.7, UX 24-Dec) the original's switches as groups, a knob each (shared/engines/je_pro_sw.h: what each means in the
@@ -239,88 +284,98 @@ static const param_desc_t POLYMOD_XEDIT[NPX] = {
 /* (a sound of before in LO FREQ: B was not in the mixer; the original's kind has it there at its level: that level
  * to 0, the same sound) */
 #define PRO_SW_ONNEW(p) do { if (((p)[PRO_WAVB] & 3) == 3) (p)[PRO_MIXB] = 0; } while (0)
-#if !BOARD_SMK37
-#define JE_NO_WHEEL 1
-#endif
 #include "../../shared/engines/je_pro_sw.h"
-#undef JE_NO_WHEEL
-/* (2.7, QA S27-10) a sound of before has one POLY MOD amount, the envelope's or B's by its route, and reads no P_X6: the
- * panel's two knobs show that amount where the original's kind will have it (the envelope's, id P_E4; B's: P_X6), and
- * the first turn of either makes the sound that kind (lnp_ui.c), so OSC B turned is heard and a switch set after it
- * does not take the turn back */
-static int32_t lnp_pro_pm_old(const int16_t *p, uint32_t id)
+/* (after 2.7) no sound of PRO_ROUT's kind is played: one amount and a route, 2.6's and every factory sound's. Each is
+ * made the original's kind as it comes into a part (a preset, a USER sound, a song, the web app: wherever J-DX7's patch
+ * is fetched, engines.c), the same sound but the route ALL, and je_pro.c has none of that kind's code (PRO_NO_ROUT) */
+static void lnp_pro_loaded(const track_t *t)
 {
-    int32_t rt = p[PRO_ROUT];
-    return (id == P_E4 ? rt == PRO_R_BA || rt == PRO_R_BPW || rt == PRO_R_BFL : rt == PRO_R_EA || rt == PRO_R_EPW) ? 0 : p[PRO_PMOD];
+    uint32_t tr = (uint32_t)(t - trk);
+    if (tr < NTRK && t->eng_req == ENGI_POLYMOD)
+        pro_sw_new(trk[tr].p);
 }
-#define LNP_PRO_PM_OLD(p, id) (!(p)[PRO_PMDST] && ((id) == P_E4 || (id) == P_X6))
-#define PRO_NO_REL 1
-enum { PRO_CUTALL = P_SW0 + PRO_SW_N, PRO_FRQAK, PRO_PWAK, PRO_PWBK, PRO_MIXA, PRO_FATKD };
-_Static_assert(PRO_FATKD < P_SW0 + P_SWN, "the groups' ids");
-#if LNP_PANEL_SHORT
-#define PRO_DIAL(top, lab, ml) {0, top, ml, lab, {0}}
-#else
-#define PRO_DIAL(top, lab, ml) {0, top, ml, {0}}
-#endif
-#define PRO_SW_PMDST_LAB "DEST"         /* (the FM-1: the names under them) */
-#define PRO_SW_LFO_LAB "SHAPE"
-#define PRO_SW_WMFREQ_LAB "FREQ"
-#define PRO_SW_WMREST_LAB "PWFLT"
-#define PRO_SW_WAVA_LAB "WAVE"
-#define PRO_SW_SYNC_LAB "SYNC"
-#define PRO_SW_WAVB_LAB "WAVE"
-#define PRO_SW_BMODE_LAB "MODE"
-#define PRO_SW_FKBD_LAB "KBD"
-#define PRO_SW_REL_LAB "REL"
+/* The panel's places over several values (core.h synsw_t): six dials, then the original's switches, one a place (Jim
+ * 2026-12-25: a knob a switch, none grouped): each is lamp `& 7` of je_pro_sw.h's group `>> 4` */
+enum { PRO_CUTALL = P_SW0, PRO_FRQAK, PRO_PWAK, PRO_PWBK, PRO_MIXA, PRO_FATKD, PRO_S0,
+       PRO_S_PMA = PRO_S0, PRO_S_PMW, PRO_S_PMF, PRO_S_LSAW, PRO_S_LTRI, PRO_S_LSQR, PRO_S_ASAW, PRO_S_APLS, PRO_S_SYNC,
+       PRO_S_BSAW, PRO_S_BTRI, PRO_S_BPLS, PRO_S_BLO, PRO_S_BKBD, PRO_S_FKBD, PRO_S_REL,
+       PRO_S_WFA, PRO_S_WFB, PRO_S_WPA, PRO_S_WPB, PRO_S_WFL, PRO_S_END };
+_Static_assert(PRO_S_END <= P_SW0 + P_SWN, "the places' ids");
+#define PRO_LAMP(g, k) (uint8_t)((g) << 4 | (k))
+static const uint8_t PRO_LAMPS[] = {
+    PRO_LAMP(PRO_SW_PMDST, 0), PRO_LAMP(PRO_SW_PMDST, 1), PRO_LAMP(PRO_SW_PMDST, 2),
+    PRO_LAMP(PRO_SW_LFO, 0), PRO_LAMP(PRO_SW_LFO, 1), PRO_LAMP(PRO_SW_LFO, 2),
+    PRO_LAMP(PRO_SW_WAVA, 0), PRO_LAMP(PRO_SW_WAVA, 1), PRO_LAMP(PRO_SW_SYNC, 0),
+    PRO_LAMP(PRO_SW_WAVB, 0), PRO_LAMP(PRO_SW_WAVB, 1), PRO_LAMP(PRO_SW_WAVB, 2),
+    PRO_LAMP(PRO_SW_BMODE, 0), PRO_LAMP(PRO_SW_BMODE, 1), PRO_LAMP(PRO_SW_FKBD, 0), PRO_LAMP(PRO_SW_REL, 0),
+    PRO_LAMP(PRO_SW_WMFREQ, 0), PRO_LAMP(PRO_SW_WMFREQ, 1),
+    PRO_LAMP(PRO_SW_WMREST, 0), PRO_LAMP(PRO_SW_WMREST, 1), PRO_LAMP(PRO_SW_WMREST, 2),
+};
 UI_SMALL static int32_t polymod_swv(int16_t *p, uint32_t g, int32_t set, const char **old)
 {
-    if (g == PRO_CUTALL - P_SW0) {
-        int32_t v = set < 0 ? clamp(p[PRO_CUT], 0, 127) + lnp_pro_cutn(p) : set - 40;   /* (-40 .. 167, the knob's 0 .. 207) */
-        *old = 0;
+    int32_t v;
+    *old = 0;
+    switch (g + P_SW0) {
+    case PRO_CUTALL:
+        v = set < 0 ? clamp(p[PRO_CUT], 0, 127) + lnp_pro_cutn(p) : set - 40;   /* (-40 .. 167, the knob's 0 .. 207) */
         if (set >= 0)
             p[PRO_CUT] = (int16_t)clamp(v, 0, 127), p[PRO_CUTP] = (int16_t)(v > 127 ? v - 127 : v < 0 ? 40 - v : 0);
         return v + 40;
-    }
-    if (g == PRO_FATKD - P_SW0) {                        /* (the filter's ATTACK, 0 .. 154 over its value and PRO_FAP) */
-        *old = 0;
+    case PRO_FATKD:                                      /* (the filter's ATTACK, 0 .. 154 over its value and PRO_FAP) */
         if (set >= 0)
             p[P_X8] = (int16_t)(set > 127 ? 127 : set), p[PRO_FAP] = (int16_t)(set > 127 ? set - 127 : 0);
         return lnp_pro_fax(p);
-    }
-    if (g == PRO_FRQAK - P_SW0) {
-        *old = 0;
+    case PRO_FRQAK:
         if (set >= 0)
             p[PRO_FRQA] = (int16_t)((p[PRO_FRQA] & 64) | set);
         return clamp(p[PRO_FRQA] & 63, 0, 48);
-    }
-    if (g == PRO_PWAK - P_SW0) {                         /* (UX: the two widths on one scale, the square at 5.0) */
-        *old = 0;
+    case PRO_PWAK:                                       /* (UX: the two widths on one scale, the square at 5.0) */
         if (set >= 0)
             p[PRO_PW] = (int16_t)(set - 64);
         return clamp(p[PRO_PW] + 64, 0, 127);
-    }
-    if (g == PRO_MIXA - P_SW0) {                         /* (A's level, kept as 127 - level: PRO_ACUT) */
-        *old = 0;
-        if (set >= 0)
-            p[P_X12] = (int16_t)(127 - set);
-        return 127 - clamp(p[P_X12], 0, 127);
-    }
-    if (g == PRO_PWBK - P_SW0) {                         /* (B's: 0, what every sound of before has, is the square, 64) */
-        *old = 0;
+    case PRO_PWBK:                                       /* (B's: 0, what every sound of before has, is the square, 64) */
         if (set >= 0)
             p[PRO_PWB] = (int16_t)(set < 1 ? 1 : set);
         return p[PRO_PWB] ? clamp(p[PRO_PWB], 1, 127) : 64;
+    case PRO_MIXA:                                       /* (A's level, kept as 127 - level: PRO_ACUT) */
+        if (set >= 0)
+            p[P_X12] = (int16_t)(127 - set);
+        return 127 - clamp(p[P_X12], 0, 127);
+    default: break;
     }
-    if (set >= 0)
-        pro_sw_set(p, g, (uint32_t)set);
-    return (int32_t)pro_sw_get(p, g, old);
+    g -= PRO_S0 - P_SW0;
+    if (g >= sizeof PRO_LAMPS)
+        return 0;
+    {
+        uint32_t k = PRO_LAMPS[g] & 15u, m = pro_sw_get(p, PRO_LAMPS[g] >> 4, old);
+        if (set >= 0) {
+            m = (m & ~(1u << k)) | (set ? 1u : 0u) << k;
+            pro_sw_set(p, PRO_LAMPS[g] >> 4, m);
+            m = pro_sw_get(p, PRO_LAMPS[g] >> 4, old);
+        }
+        return (int32_t)(m >> k & 1u);
+    }
 }
+#define PSW(i) [(i) - P_SW0]
 static const synsws_t POLYMOD_SW = {polymod_swv, {
-#define JE_PANEL_LIST "../../shared/engines/je_pro_panel.h"
-#include "lnp_panel_sw.h"
-    [PRO_SW_N] = PRO_DIAL(207, "CUT", P_E6), PRO_DIAL(48, "FRQA", 0), PRO_DIAL(127, "PW", 0), PRO_DIAL(127, "PWB", 0), PRO_DIAL(127, "MIXA", 0),
-    PRO_DIAL(154, "FATK", 0),    /* (MIDI LEARN: CUTOFF's value, as 2.6; it takes none of an engine's own values, P_X..) */
+    PSW(PRO_CUTALL) = {207, P_E6, "CUT"}, PSW(PRO_FRQAK) = {48, 0, "FRQA"}, PSW(PRO_PWAK) = {127, P_X0, "PW"},
+    PSW(PRO_PWBK) = {127, P_X4, "PWB"}, PSW(PRO_MIXA) = {127, 0, "MIXA"}, PSW(PRO_FATKD) = {154, P_X8, "ATK"},
+    PSW(PRO_S_PMA) = {1, 0, "FRQ A"}, PSW(PRO_S_PMW) = {1, 0, "PW A"}, PSW(PRO_S_PMF) = {1, 0, "FILT"},
+    PSW(PRO_S_LSAW) = {1, 0, "SAW"}, PSW(PRO_S_LTRI) = {1, 0, "TRI"}, PSW(PRO_S_LSQR) = {1, 0, "SQR"},
+    PSW(PRO_S_ASAW) = {1, 0, "SAW"}, PSW(PRO_S_APLS) = {1, 0, "PLS"}, PSW(PRO_S_SYNC) = {1, 0, "SYNC"},
+    PSW(PRO_S_BSAW) = {1, 0, "SAW"}, PSW(PRO_S_BTRI) = {1, 0, "TRI"}, PSW(PRO_S_BPLS) = {1, 0, "PLS"},
+    PSW(PRO_S_BLO) = {1, 0, "LO FR"}, PSW(PRO_S_BKBD) = {1, 0, "KEYB"}, PSW(PRO_S_FKBD) = {1, 0, "KEYB"},
+    PSW(PRO_S_REL) = {1, 0, "REL"},
+    PSW(PRO_S_WFA) = {1, 0, "FRQ A"}, PSW(PRO_S_WFB) = {1, 0, "FRQ B"}, PSW(PRO_S_WPA) = {1, 0, "PW A"},
+    PSW(PRO_S_WPB) = {1, 0, "PW B"}, PSW(PRO_S_WFL) = {1, 0, "FILT"},
 }};
+#undef PSW
+/* LFO > WAVE turns nothing once the panel's three shapes are set (voice.c lfo_wave) */
+static const param_desc_t PRO_PD_NONE = {"--", F_INT, 0, 0, 0, 0, 0};
+static const param_desc_t *polymod_cdesc(const track_t *t, uint32_t id)
+{
+    return id == P_LWAVE && (t->p[PRO_LFS] & 0x70) == 0x30 ? &PRO_PD_NONE : 0;
+}
 /* (2.7) the panel, from the shared list (lnp_panel.h) */
 static const synpanel_t POLYMOD_PANEL = {
 #define JE_PANEL_LIST "../../shared/engines/je_pro_panel.h"
@@ -331,7 +386,7 @@ static const engine_t ENG_POLYMOD = {
     {
         {"WAVA", F_ENUM, 0, 3, 0, N_PM_WA, 0},
         {"WAVB", F_ENUM, 0, 3, 0, N_PM_WB, 0},
-        {"TUNB", F_INT, 0, 36, 7, 0, "st"},
+        {"FRQB", F_INT, 0, 36, 7, 0, "st"},
         {"MIXB", F_PCT, 0, 127, 60, 0, 0},
         {"FENV", F_PCT, 0, 127, 0, 0, 0},              /* (2.7, UX: the FM-1 shows these under the knobs) */
         {"ROUT", F_ENUM, 0, 5, 0, N_PM_RT, 0},
@@ -341,5 +396,5 @@ static const engine_t ENG_POLYMOD = {
     POLYMOD_PRESETS, NELEM(POLYMOD_PRESETS), 1, pro_note_on, pro_render,
     0xE8A4, {P_E4, P_E6, P_E7, P_REL}, .amp = pro_amp, .spread = polymod_spread,
     .xedit = POLYMOD_XEDIT, .xn = NPX, .xpw = POLYMOD_NX, .xpk = POLYMOD_XPK, .xpre = POLYMOD_X[0], .fenv = pro_fenv, .from25 = polymod_from25, .xtitle = {"MORE"}, .sw = &POLYMOD_SW,
-    .panel = &POLYMOD_PANEL,
+    .panel = &POLYMOD_PANEL, .cdesc = polymod_cdesc,
 };

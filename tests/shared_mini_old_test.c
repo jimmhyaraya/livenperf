@@ -49,6 +49,7 @@
 #define DRIVE_ON mini_note_on
 #define DRIVE_RENDER ladder_render
 #include "shared_mini_drive.h"
+/* (2.7) made again with the new glide of a cutoff knob, as shared_mini_test.c's */
 static const uint32_t REF[3][NCASE] = {
     {   /* law 0 */
     0x62e2041fu, 0x01812ebbu, 0x2d1617edu, 0xc2dc7d2bu, 0xedc08b91u, 0xcfb2e193u,

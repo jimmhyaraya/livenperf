@@ -59,6 +59,17 @@ static void fm1_irq_on(void) {}
 #include "../firmware/src/voice.c"
 #include "../firmware/src/slicer.c"
 #include "../firmware/src/fx.c"
+/* LIVEnPERF 2.7: a test that calls a piece of what comes after the mix by itself (fx.c post_vals): the song's values first,
+ * as mix_block takes them; the three buses at once, in their own block */
+static void __attribute__((unused)) fx_buses(const int32_t *c, const int32_t *d, const int32_t *v, int32_t *wl, int32_t *wr, uint32_t n)
+{
+    fx_take(n);
+    fxq.frz = rev_frz;
+    fx_render(c, d, v, wl, wr, n);
+    fxq.n = 0;
+}
+#define punch_process(l, r, n) (post_vals(), punch_process(l, r, n))
+#define djf_process(l, r, n) (post_vals(), djf_process(l, r, n))
 static void fm1_delay_ms(uint32_t ms) { (void)ms; }
 #if BOARD_SMK37
 #include "../firmware/hal/smk_uart_tx.h"
@@ -186,6 +197,15 @@ static int host_example_preset(uint32_t k, uint32_t e, uint32_t pi, int load)
 {
     char path[64];
     uint32_t si = (uint32_t)ENGINES[e]->presets[pi % ENGINES[e]->npresets].e[0] % SMP_NALL;
+    if (e == ENGI_SLICE) {                                /* (2.7: its BREAK an example too) */
+        FILE *f = fopen("docs/samples/examples/break.bin", "rb");
+        if (!f)
+            return 0;
+        fclose(f);
+        if (load)
+            host_example(k, "docs/samples/examples/break.bin");
+        return 1;
+    }
     if ((e != 4u && e != ENGI_GRAIN) || si >= SMP_NSETS)
         return 1;
     if (!host_example_path(path, sizeof path, si))

@@ -114,6 +114,10 @@ static uint32_t lnp_drum_ix(void) { return 2; }             /* (2.3: lnp_parts.c
 static uint32_t lnp_kit_bank(void) { return DRUM_KITS; }
 static int lnp_kin(void) { return 0; }
 static int lnp_kit_page(int32_t s) { (void)s; return 0; }
+/* (2.7: the fourth wheel's intensity, lnp_ui.c lnp_k4_target: the drums' link, the lists; tests/lnp_wheels_test.c the real ones) */
+static void lnp_drlink(void) {}
+static void lnp_drums_take(void) {}
+static int lnp_on_lists(void) { return 0; }
 static void lnp_kit_input(void) {}
 static void lnp_kit_cols(void) {}
 static void lnp_kit_graph(void) {}
@@ -1178,9 +1182,9 @@ int main(int argc, char **argv)
         encs[panel.enc[EN_K1 + mi_row(ui.menu_sel)]] = 1; frame();
         check(lights_lvl == LIGHTS_LOW && fm1_led_bg_ns == 500u, "LIGHTS: KNOB 1 right: LOW (a 0.5 us pulse a frame)");
         encs[panel.enc[EN_K1 + mi_row(ui.menu_sel)]] = 1; frame();
-        check(lights_lvl == LIGHTS_MID && fm1_led_bg_ns == 1000u, "LIGHTS: MID (1 us)");
+        check(lights_lvl == LIGHTS_MID && fm1_led_bg_ns == 1300u, "LIGHTS: MID (1.3 us; LIVEnPERF 2.7)");
         encs[panel.enc[EN_K1 + mi_row(ui.menu_sel)]] = 1; frame(); encs[panel.enc[EN_K1 + mi_row(ui.menu_sel)]] = 1; frame();
-        check(lights_lvl == LIGHTS_HIGH && fm1_led_bg_ns == 2000u, "LIGHTS: HIGH (2 us, under the 4 us glow), and it stops there");
+        check(lights_lvl == LIGHTS_HIGH && fm1_led_bg_ns == 2600u, "LIGHTS: HIGH (2.6 us, under the 4 us glow), and it stops there");
         ui.force = 1; frame(); ppm("page-menu-lights");
         encs[panel.enc[EN_K1 + mi_row(ui.menu_sel)]] = -1; frame();
         check(lights_lvl == LIGHTS_MID, "LIGHTS: KNOB 1 left: dimmer");
@@ -1355,7 +1359,7 @@ int main(int argc, char **argv)
         tap(B_EDIT); SEL(-9);
         check(!strcmp(PT(), "EDIT 1"), "SELECT on EDIT: back to the first page");
         SEL(9);
-        check(!strcmp(PT(), "VOICE 2"), "SELECT on EDIT: up to VOICE 2");
+        check(!strcmp(PT(), "VINTAGE"), "SELECT on EDIT: up to the last page, VINTAGE");
         tap(B_SEQ); SEL(9);
         check(!strcmp(PT(), "PATTERN"), "SELECT on SEQ: STEP <-> PATTERN, not into the SONG screen");
         tap(B_ENV);

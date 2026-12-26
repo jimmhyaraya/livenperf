@@ -488,6 +488,12 @@ UI_SMALL static int lnp_snd_arp_pat(uint32_t t)
            (s && t < NPART && lnp_tsnd[t] < LNP_SNDS && s->snd[lnp_tsnd[t]].kind == LNP_SND_PART &&
             LNP_SP(&s->snd[lnp_tsnd[t]], P_AMODE) == AM_PAT);
 }
+#if LNP_PADS
+static int32_t lnp_eg_base(uint32_t t, uint32_t id, int32_t x);   /* (lnp_eg.c) */
+static int lnp_eg_on(void);
+static void lnp_eg_keep(void);
+static void lnp_eg_save(int on);
+#endif
 UI_SMALL static int lnp_snd_edited(uint32_t t)
 {
     const track_t *tr = &trk[t % NTRK];
@@ -506,6 +512,9 @@ UI_SMALL static int lnp_snd_edited(uint32_t t)
         for (j = 0; t < 3u && j < 3u; j++)
             if (((lnp_ovr >> (t + 3u * j)) & 1u) && LNP_OVR_P[j] == i)
                 x = lnp_keep[t][j];
+#if LNP_PADS
+        x = lnp_eg_base(t, i, x);                        /* (2.7: ENGINE's pads: playing, not an edit) */
+#endif
         if (x != v[i])
             return 1;
     }
@@ -583,7 +592,7 @@ UI_SMALL static void lnp_snd_from(lnp_snd_t *d, uint32_t t)
     uint32_t oe = o.engine, op = o.preset;               /* (2.6, QA R251-01) GRAIN's FLUTE DUST is SAMPLE's now */
     if (!lnp_su(&o))
         lnp_fac_live(&oe, &op);
-    if (lnp_smp_cap && o.kind == LNP_SND_PART && oe == ENGI_SAMPLE && lnp_smp_subbed(t)) {
+    if (lnp_smp_cap && o.kind == LNP_SND_PART && (oe == ENGI_SAMPLE || oe == ENGI_SLICE) && lnp_smp_subbed(t)) {
         for (j = 0; j < P_COUNT; j++)                    /* (the SAMPLE sound as stored, the song's own values now) */
             if (lnp_song_prm(j) && j != P_MUTE)
                 lnp_sp_set(d, j, trk[t].p[j]);
@@ -964,8 +973,10 @@ UI_SMALL static int lnp_sound_put(track_t *t, uint32_t np, const lnp_snd_t *d, i
             const param_desc_t *pd = i == P_E0 ? &DRUM_KIT_DESC : i < P_E0 ? &TP[i] : 0;
             uint32_t k = i == P_E0 ? np - 8u : i;
             v[i] = pd && np >= 8u && np <= UP_PMAX && k < np && (i == P_E0 || i < np - 8u) &&
-                           (!param_kept(i) || i == P_LEVEL || i == P_PAN) ? (int16_t)clamp(LNP_SP(d, k), pd->min, pd->max)
-                                                                          : t->p[i];   /* (the level too, as the synths') */
+                           (!param_kept(i) || i == P_LEVEL || i == P_PAN || i == P_TFLT)
+                       ? (int16_t)clamp(LNP_SP(d, k), pd->min, pd->max)
+                       : t->p[i];   /* (the level too, as the synths'; 2.6.3, QA F263-1: the drums' FILTER, stored, never
+                                     * read: it went to the next bank and its own did not come back) */
         }
         fm1_irq_off();
         for (i = 0; i < P_COUNT; i++)
@@ -1042,6 +1053,14 @@ static const lnp_near_t LNP_NEAR_OPS4[] = {
     {ENGI_FM6, "GLASS BELL"}, {ENGI_FM6, "WOOD BARS"}, {ENGI_FM6, "TINE EP"},
 };   /* HOUSE BASS, FM BASS, SLAP BASS, FM EP, HOUSE PNO, AFRO KEYS, FM BRASS, TUBE BELL, MUSIC BOX, FM MARIMBA, INIT */
 #endif
+#if !LNP_WAVE
+/* (after 2.7, Jim 2026-12-24: WAVE off the FM-1) its 10 in its order, each the nearest there is: none has its tables'
+ * sweep or its vector; the kind of sound and its place in a song are kept */
+static const lnp_near_t LNP_NEAR_WAVE[] = {
+    {2, "PHASE PAD"}, {ENGI_LA, "DREAM BELL"}, {2, "RESO LEAD"}, {ENGI_LA, "VOX PAD"}, {2, "RESO PAD"},
+    {2, "DIGI BASS"}, {ENGI_LA, "GLASS KEYS"}, {ENGI_DCO, "SLOW DAWN"}, {2, "ICE BELL"}, {2, "INIT"},
+};   /* WAVE PAD, DIGI BELL, SYNC WAVE, CHOIR WAVE, VECTOR PAD, RESO BASS, DIGI KEYS, SLOW PWM, GLASS WAVE, INIT */
+#endif
 #if !LNP_CHIP
 /* (2.7, Jim 2026-12-23: CHIP retired) its 23 in its order: the consoles' eight, TRIO's fourteen, INIT. The pulses and
  * the three-oscillator sounds have a near one; the chip arpeggios, the RAM waves and the one-key chords have none */
@@ -1090,6 +1109,10 @@ UI_SMALL static int lnp_fac_live(uint32_t *e, uint32_t *p)
 #if !LNP_OPS4
     else if (*e == ENGI_OPS4)
         m = &LNP_NEAR_OPS4[*p < NELEM(LNP_NEAR_OPS4) ? *p : NELEM(LNP_NEAR_OPS4) - 1u];
+#endif
+#if !LNP_WAVE
+    else if (*e == ENGI_WAVE)
+        m = &LNP_NEAR_WAVE[*p < NELEM(LNP_NEAR_WAVE) ? *p : NELEM(LNP_NEAR_WAVE) - 1u];
 #endif
     else if (!m)
         return 0;
@@ -1144,7 +1167,8 @@ UI_SMALL static void lnp_retired(void)
         set_engine_of(t, e);
         apply_preset_to(t, p);
         str_cpy(b, ENGINES[e]->presets[p % ENGINES[e]->npresets].name, 12);
-        str_cpy(b + str_len(b), i == ENGI_DIGITAL ? " (WAS DIGITAL)" : i == ENGI_GRAIN ? " (WAS GRAIN)" : i == ENGI_OPS4 ? " (WAS OPS4)" : " (WAS CHIP)", 15);
+        str_cpy(b + str_len(b), i == ENGI_DIGITAL ? " (WAS DIGITAL)" : i == ENGI_GRAIN ? " (WAS GRAIN)" : i == ENGI_OPS4 ? " (WAS OPS4)" :
+                !LNP_WAVE && i == ENGI_WAVE ? " (WAS WAVE)" : " (WAS CHIP)", 15);
         ui_message(b);
         ui.msg_t = 120;
     }
@@ -1164,15 +1188,25 @@ UI_SMALL static uint32_t lnp_snd_kind(const lnp_song_t *s, uint32_t n)   /* (2.0
     return e < NENGINES && p < ENGINES[e]->npresets ? LNP_SND_PART : LNP_SND_EMPTY;
 }
 /* song s's sound n into track t (a reference: its preset or user sound, as PRESETS loads it) */
-/* (1.1, Jim 2026-12-11) a SAMPLE sound whose set is not installed (its example not in a user slot, eng_sample.c
+/* (2.7: and a SLICE sound without BREAK.) (1.1, Jim 2026-12-11) a SAMPLE sound whose set is not installed (its example not in a user slot, eng_sample.c
  * smp_res) plays FM6's TINE EP instead, never silence on stage, and says so: however it came (a song, PRESETS, USER,
  * the editor, the last session). Not while EDIT shows that sound (a SET being picked: only the message, once). From
  * the main loop (lnp_poll): set_engine_of turns the audio off and on */
 static uint8_t lnp_smp_warned;                   /* (lnp_smp_fb_on: lnp_seq.h) */
+/* what engine e's sound with si in P_E0 plays and no slot has: its name (SAMPLE's set; 2.7: SLICE's BREAK, its audio
+ * out of the program, for SRC BREAK or an empty USR), else 0 */
+UI_SMALL static const char *lnp_smp_miss(uint32_t e, uint32_t si)
+{
+    const engine_t *g = ENGINES[e % NENGINES];
+#if FELUCCA_SLICE
+    if (g == &ENG_SLICE)
+        return si > SMP_USER_SLOTS || slc_src(si & 3u) ? 0 : SLC_BREAK_NAME;
+#endif
+    return g == &ENG_SAMPLE && si < SMP_NSETS && smp_res(si) >= SMP_NALL ? SMP_SET_NAMES[si] : 0;
+}
 static int lnp_smp_out(const track_t *t)
 {
-    uint32_t si = (uint32_t)t->p[P_E0] % SMP_NALL;
-    return lnp_smp_fb_on && !is_drum(t) && ENGINES[t->eng_req % NENGINES] == &ENG_SAMPLE && si < SMP_NSETS && smp_res(si) >= SMP_NALL;
+    return lnp_smp_fb_on && !is_drum(t) && lnp_smp_miss(t->eng_req, (uint32_t)t->p[P_E0]) != 0;
 }
 UI_SMALL static void lnp_smp_unsub(uint32_t tr)         /* track tr's own sound again, not TINE EP for a SAMPLE one */
 {
@@ -1197,7 +1231,7 @@ UI_SMALL static void lnp_smp_fb(void)
                                                           * editor on it too: its SET kept, Web Developer) */
         if (ed && (lnp_smp_warned & (1u << tr)))
             continue;
-        str_cpy(b, SMP_SET_NAMES[(uint32_t)trk[tr].p[P_E0] % SMP_NSETS], 9);
+        str_cpy(b, lnp_smp_miss(trk[tr].eng_req, (uint32_t)trk[tr].p[P_E0]), 9);
         str_cpy(b + str_len(b), " NOT INSTALLED", 15);
         ui_message(b);
         ui.msg_t = 120;
@@ -1285,6 +1319,43 @@ UI_SMALL static uint32_t lnp_scn_keep(uint32_t k)       /* the bank dropped + 1 
     return lost;
 }
 #define LNP_PNK_TXT "PRESET EDIT NOT KEPT"
+static uint8_t lnp_play_k;                               /* (2.7) GLO > PLAY: the knob turned last (0: QUANT, as it opens) */
+#if LNP_LOAD
+static const char *const LNP_LD_NAME[LNP_LD_N] = {"NORMAL", "SAFE", "MAX"};
+UI_SMALL static uint32_t lnp_ld_notes(uint32_t ti, uint32_t mode)   /* (2.7) how many notes track ti's sound gives in a mode */
+{
+    const track_t *t = &trk[ti % NPART];
+    uint32_t e = t->eng_req % NENGINES, c = trk_npoly(t, e), l = lnp_ld_lim(e, mode);
+    return t->p[P_VOICE] == V_MONO || t->p[P_VOICE] == V_LEGATO ? 1u : l < c ? l : c;
+}
+/* (2.7, UX) a bank just loaded, in rehearsal: a preset whose stored CHORD has more notes than the mode gives it (a limit
+ * of the mode, not of the engine) says so: "SAFE: 3 OF 4 NOTES"; 0: nothing to say. The hands' chords are not known */
+UI_SMALL static int lnp_ld_ask(void)
+{
+    uint32_t i;
+    for (i = 0; i < NPART && !lnp_show; i++) {
+        uint8_t c[8];
+        uint32_t n = lnp_ld_notes(i, lnp_ld_mode), a, m = lnp_ld_notes(i, LNP_LD_MAX);
+        if (lnp_tsnd[i] == LNP_NONE || !trk[i].p[P_CHORD] || trk[i].p[P_VOICE] != V_POLY)
+            continue;
+        a = chord_notes(&trk[i], 60, c);
+        if ((a = a < m ? a : m) > n) {
+            char b[24];
+            str_cpy(b, LNP_LD_NAME[lnp_ld_mode], sizeof b);
+            str_cpy(b + str_len(b), ": ", 3);
+            fmt_int(b + str_len(b), (int32_t)n);
+            str_cpy(b + str_len(b), " OF ", 5);
+            fmt_int(b + str_len(b), (int32_t)a);
+            str_cpy(b + str_len(b), " NOTES", 7);
+            ui_message(b);
+            return 1;
+        }
+    }
+    return 0;
+}
+#else
+#define lnp_ld_ask() 0
+#endif
 UI_SMALL static void lnp_load_now(uint32_t k)
 {
     const lnp_song_t *s = lnp_song(k);
@@ -1370,7 +1441,7 @@ UI_SMALL static void lnp_load_now(uint32_t k)
         ui_message("KIT EDIT NOT KEPT");
     else if (pnk && lnp_show)
         ui_message(LNP_PNK_TXT);                         /* (2.5, UX: Show never asks; the bank's name is on STAGE) */
-    else
+    else if (!lnp_ld_ask())                              /* (2.7: a stored chord of more notes than NOTES gives) */
         ui_say("BANK ", nm);
 }
 static int lnp_nsv_lost(void);
@@ -2013,7 +2084,7 @@ UI_SMALL static int lnp_snd_noset(const lnp_song_t *s, uint32_t n)
     }
     if (r)
         e = r->engine, si = (uint32_t)(int32_t)r->p[r->np - 8u];   /* (up_used: np in range) */
-    return ENGINES[e % NENGINES] == &ENG_SAMPLE && si < SMP_NSETS && smp_res(si) >= SMP_NALL;
+    return lnp_smp_miss(e, si) != 0;
 }
 UI_SMALL static int lnp_snd_pick(uint32_t n)
 {

@@ -351,20 +351,37 @@ UI_SMALL static int32_t lnp_vol_get(uint32_t dr, int32_t *sv)   /* the level now
     *sv = lnp_vol_sv[n];
     return (int32_t)lnp_mix_val(n, &pan);
 }
+/* (2.7, Jim 2026-12-25, UX definicion-de-controles 2: what Show's volumes were turned lasts until Show is left, another
+ * bank or not) each bank's steps from its saved levels, while Show is on: given again when the bank comes back */
+static int8_t lnp_vol_d[LNP_SONGS + 1u][LNP_SNDS + 1u];
+static uint8_t lnp_vol_any;                              /* some bank has a step kept */
+UI_SMALL static void lnp_vol_put(uint32_t n, int32_t v, uint32_t keep);
 UI_SMALL static void lnp_vol_sync(void)                  /* every pass in Show: a bank just loaded, Show just entered */
 {
-    uint32_t n;
+    uint32_t n, c = lnp_cur;
     int32_t pan;
-    if (lnp_cur == LNP_NONE || lnp_vol_k == lnp_cur + 1u)
+    if (c == LNP_NONE)
         return;
+    if (lnp_vol_k == c + 1u) {                           /* (the knob's, a fader's: whoever moved it) */
+        if (c <= LNP_SONGS)
+            for (n = 0; n <= LNP_SNDS; n++)
+                if ((lnp_vol_d[c][n] = (int8_t)clamp((int32_t)lnp_mix_val(n, &pan) - lnp_vol_sv[n], -127, 127)) != 0)
+                    lnp_vol_any = 1;
+        return;
+    }
     for (n = 0; n <= LNP_SNDS; n++)
         lnp_vol_sv[n] = (int8_t)lnp_mix_val(n, &pan);
-    lnp_vol_k = (uint8_t)(lnp_cur + 1u);
+    lnp_vol_k = (uint8_t)(c + 1u);
     lnp_vol_t = 0;
+    if (lnp_vol_any && c <= LNP_SONGS)
+        for (n = 0; n <= LNP_SNDS; n++)
+            if (lnp_vol_d[c][n])
+                lnp_vol_put(n, clamp(lnp_vol_sv[n] + lnp_vol_d[c][n], 0, 127), 1);
 }
-UI_SMALL static void lnp_vol_put(uint32_t n, int32_t v)  /* place n's level where it is: its player, MIX's kept row */
+/* place n's level where it is: its player, MIX's kept row; keep: on no player, a row is kept for it (as lnp_snd_on) */
+UI_SMALL static void lnp_vol_put(uint32_t n, int32_t v, uint32_t keep)
 {
-    uint32_t t;
+    uint32_t t, on = 0;
     if (n >= LNP_SNDS) {
         song.g[G_DRLVL] = TDRUM->p[P_LEVEL] = (int16_t)v;
         lnp_drlink();
@@ -372,7 +389,16 @@ UI_SMALL static void lnp_vol_put(uint32_t n, int32_t v)  /* place n's level wher
     }
     for (t = 0; t < NPART; t++)
         if (lnp_tsnd[t] == n)
-            trk[t].p[P_LEVEL] = (int16_t)v;
+            trk[t].p[P_LEVEL] = (int16_t)v, on = 1;
+    if (keep && !on && !(lnp_mix_k == lnp_cur + 1u && ((lnp_mix_has >> n) & 1u))) {
+        int32_t pan;
+        (void)lnp_mix_val(n, &pan);
+        if (lnp_mix_k != lnp_cur + 1u)
+            lnp_mix_k = (uint8_t)(lnp_cur + 1u), lnp_mix_has = 0, lnp_mix_mom = 0;
+        lnp_mix_pn[n] = (int8_t)clamp(pan, -64, 63);
+        lnp_mix_has |= (uint16_t)(1u << n);
+        lnp_mix_mom &= ~(3u << (2u * n));
+    }
     if (lnp_mix_k == lnp_cur + 1u && ((lnp_mix_has >> n) & 1u))
         lnp_mix_lv[n] = (int8_t)v;
 }
@@ -381,8 +407,11 @@ UI_SMALL static void lnp_vol_back(void)                  /* Show ends: every lev
     uint32_t n;
     if (lnp_cur != LNP_NONE && lnp_vol_k == lnp_cur + 1u)
         for (n = 0; n <= LNP_SNDS; n++)
-            lnp_vol_put(n, lnp_vol_sv[n]);
+            lnp_vol_put(n, lnp_vol_sv[n], 0);
     lnp_vol_k = 0, lnp_vol_t = 0;
+    if (lnp_vol_any)
+        memset(lnp_vol_d, 0, sizeof lnp_vol_d);
+    lnp_vol_any = 0;
 }
 UI_SMALL static void lnp_vol_view(uint32_t dr)
 {
@@ -404,9 +433,9 @@ UI_SMALL static int lnp_vol_knob(uint32_t dr, int32_t d) /* 0: no preset to turn
         d = clamp(d, -(v < lv ? v : lv), 127 - (v > lv ? v : lv));
     }
     nv = clamp(v + d, 0, 127);
-    lnp_vol_put(dr ? LNP_SNDS : lnp_place, nv);
+    lnp_vol_put(dr ? LNP_SNDS : lnp_place, nv, 0);
     if (l != LNP_NONE)
-        lnp_vol_put(l, clamp(lv + nv - v, 0, 127));
+        lnp_vol_put(l, clamp(lv + nv - v, 0, 127), 0);
 #if LNP_FADERS
     lnp_fader_free(dr);
 #endif
@@ -526,6 +555,28 @@ UI_SMALL static void lnp_stage_engl(uint32_t sel, uint32_t n, const char *eng, u
     if (b[0] && 236 - w >= x + 8)
         cv_text(236 - w, y, &FONT_S, b, rc);
 }
+#if LNP_PADS
+/* (2.7, UX) the ENGINE pads moved the sound that plays (lnp_eg.c: for the moment, not an edit): a dot of 8 px in the
+ * layer's purple with a black edge (purple on amber: near in brightness), 6 px right of the name, its middle at y; the
+ * name leaves it the room */
+#define LNP_EGD (lnp_eg_on() ? 16 : 0)
+UI_SMALL static void lnp_eg_dot(int32_t x, int32_t y)
+{
+    static const uint8_t IN[5] = {3, 2, 1, 0, 0};        /* (each row's inset, the edge's) */
+    int32_t i;
+    for (i = 0; i < 10 && LNP_EGD; i++) {
+        int32_t in = IN[i < 5 ? i : 9 - i];
+        cv_rect(x + 6 + in, y - 5 + i, 10 - 2 * in, 1, C_BLACK);
+        if (i && i < 9) {
+            in = i < 3 ? 3 - i : i > 6 ? i - 6 : 0;
+            cv_rect(x + 6 + in + 1, y - 5 + i, 8 - 2 * in, 1, RGB(190, 120, 255));
+        }
+    }
+}
+#else
+#define LNP_EGD 0
+#define lnp_eg_dot(x, y) ((void)(x))
+#endif
 /* the song's presets: the one playing big in the amber band; the list (the wheel's second step) over 54..150. 1: the
  * list (the knobs not drawn) */
 UI_SMALL static int lnp_stage_sounds(void)
@@ -550,8 +601,10 @@ UI_SMALL static int lnp_stage_sounds(void)
             if (LNP_VIS(LNP_SY_BAND, LNP_SY_BAND + 48)) {
                 lnp_rrect(0, LNP_SY_BAND, 240, 48, C_AMB);
                 lng_nm = nm;
-                k = lnp_kfit(nm, 232, 3);                /* (3x wide to 9 letters, 2x to 14: never cut) */
-                lnp_textk(120 - text_w(&FONT_S, nm) * (int32_t)k / 2, LNP_SY_BAND + 4, nm, C_BLACK, k ? k : 1u, 4);
+                k = lnp_kfit(nm, 232 - LNP_EGD, 3);      /* (3x wide to 9 letters, 2x to 14: never cut) */
+                x = lnp_textk(120 - (text_w(&FONT_S, nm) * (int32_t)k + LNP_EGD) / 2, LNP_SY_BAND + 4, nm, C_BLACK,
+                              k ? k : 1u, 4);
+                lnp_eg_dot(x, LNP_SY_BAND + 24);
                 lng_nm = 0;
             }
             eng[9] = 0;
@@ -586,9 +639,10 @@ UI_SMALL static int lnp_stage_sounds(void)
             x = x > 30 ? x : 30;
             lng_nm = nm;
             {                                            /* (2.2.1, QA V22-SMK-01: its own, k is the loop's end) */
-                uint32_t kf = lnp_kfit(nm, 236 - text_w(&FONT_S, "KEYS") - 6 - x, 2);   /* (narrower, then smaller:
+                uint32_t kf = lnp_kfit(nm, 236 - text_w(&FONT_S, "KEYS") - 6 - LNP_EGD - x, 2);   /* (narrower, then smaller:
                                                          * never cut) */
-                lnp_textk(x, kf ? y : y + 5, nm, C_BLACK, kf ? kf : 1u, kf ? 2u : 1u);
+                x = lnp_textk(x, kf ? y : y + 5, nm, C_BLACK, kf ? kf : 1u, kf ? 2u : 1u);
+                lnp_eg_dot(x, y + 10);
             }
             lng_nm = 0;
             cv_text(236 - text_w(&FONT_S, "KEYS"), 92, &FONT_S, "KEYS", C_BLACK);
@@ -948,6 +1002,7 @@ UI_SMALL static void lnp_stage_draw(void)
                    (uint32_t)(lnp_trk_rings(0) | lnp_trk_rings(1) << 1 | lnp_trk_rings(2) << 2) * 0x1A2B3u ^
                    (uint32_t)song.g[G_BPM] * 0x9F3Bu ^   /* (2.0: the sounds, the drums, the tempo in the right column) */
                    (uint32_t)lnp_snd_listing() * 0x5A5A3u ^   /* (2.0.1: the sounds' list or the chosen one big) */
+                   (uint32_t)LNP_EGD * 0x4C95Bu ^        /* (2.7: ENGINE's mark) */
                    lnp_vol_sig() * 0x2545Fu;             /* (2.7: Show's volumes) */
     uint32_t bt = lnp_beat_now(&x);                      /* (1.2: the beat) */
     int32_t at = lnp_at(lnp_cur, lnp_spos);
@@ -1008,14 +1063,28 @@ UI_SMALL static int lnp_stage_tap(uint32_t layer)    /* (Jim, 2026-12-04: in reh
  *   EDIT / GLO     the previous / next song of the set (playing: it waits for STOP; the same button again: at once)
  *   REC            tap tempo (from the second tap)
  *   PLAY, OCT- / OCT+, MASTER, the keys   as always
- *   SELECT         the bank's presets (not saved; Show left: the bank as saved)
- *   PRESETS, ALGORITHM   (2.7) the preset's and the drums' volume (lnp_vol_knob; Show left: as saved)
+ *   (2.7, Jim 2026-12-25, UX definicion-de-controles 1, 2) the wheels as on STAGE: the banks' wheel (K2) the bank, its
+ *                  first detent only says which is on, the next ones change it; the presets' wheel (K3) the bank's
+ *                  presets (not saved; Show left: the bank as saved); the fourth (K4) the tempo
+ *   SAVE tapped    the shift, for one action: K3 the drums' volume, K4 the preset's (lnp_vol_knob; Show left: as
+ *                  saved). Over 2 s after the last detent, 3 s if nothing is turned, or at any other control; SAVE held
+ *                  and a wheel turned does the same. Just after it K4's first detent only shows the tempo
  *   FX / SEL held  PUNCH (KNOB 4's effect) / DROP, as their pedals; ARP tapped: LATCH on / off (let go leaving Show)
  *   HOME           tapped: the setlist (to look at), again: the stage; held 3 s: back to rehearsal (REH)
  *   the rest       "SHOW LOCK" (ENV / LFO and SEQ: the scenes, phase 3)
  * HOME held 3 s in rehearsal enters it. The mode is kept in the setlist object: a unit switched off in Show starts
  * in Show, on the set's first song. */
 #define LNP_HOLD_MS 3000u
+/* Show's shift (2.7): SAVE tapped, one action */
+#define LNP_SH_IDLE 3000u
+#define LNP_SH_TURN 2000u
+#define LNP_SH_LOOK 2000u                                /* the bank's first detent: how long the next ones change it */
+static uint32_t lnp_shf_t, lnp_shf_bk, lnp_shf_bw;                   /* the shift on until (ms | 1), 0: off; the bank said at (| 1); the
+                                                          * last bank asked for at */
+static uint8_t lnp_shf_bpm;                               /* the shift just over: K4's first detent only shows the tempo */
+static uint8_t lnp_shf_k3;                               /* K3 turned a volume under this shift */
+static uint8_t lnp_shf_snd;                              /* (QA CT-1) and K3's first only shows the list: no preset changed */
+static uint32_t lnp_shf_vt;                              /* the shift over at (ms | 1): how long K3's first only shows */
 static uint32_t lnp_home_t0;                             /* HOME down since (fm1_ms | 1), 0: up */
 static uint8_t lnp_home_fired, lnp_last_dir, lnp_home_hint;   /* hint: "LET GO" shown for this MIDI hold (Jim 0.7) */
 
@@ -1091,6 +1160,7 @@ UI_SMALL static void lnp_show_exit(void)
     lnp_latch_off();
     lnp_kb_pick = 0;
     lnp_ly_off = LNP_LY_REH;
+    lnp_shf_t = 0, lnp_shf_bk = 0, lnp_shf_bpm = 0, lnp_shf_snd = 0, lnp_shf_vt = 0, lnp_shf_k3 = 0;   /* (2.7: the shift) */
     lnp_show_list = 0;
     lnp_stage = 1;                                       /* (back on the same screen: STAGE, in rehearsal) */
     vis_on = 0;
@@ -1401,26 +1471,97 @@ UI_SMALL static void lnp_stage_knob(uint32_t k, int32_t st)
     ui.force = 1;
 }
 
-/* ui_input in Show: the buttons pressed (matrix bits), HOME's tap; the STAGE's knobs, SELECT (the banks' wheel, K2) the
- * bank's presets, PRESETS and ALGORITHM (K3, K4) the preset's and the drums' volume (2.7) */
+UI_SMALL static int lnp_shf_line(void)                   /* the message up is the shift's ("DRUMS n  PRESET n") */
+{
+    return ui.msg[0] == 'D' && ui.msg[1] == 'R' && ui.msg[2] == 'U' && ui.msg[5] == ' ' && ui.msg[6] >= '0' && ui.msg[6] <= '9';
+}
+UI_SMALL static void lnp_shf_off(void)
+{
+    if (lnp_shf_t) {
+        lnp_shf_bpm = 1;
+        lnp_shf_snd = lnp_shf_k3, lnp_shf_k3 = 0;        /* (the drums' volume was turned: K3 by habit goes on) */
+        lnp_shf_vt = fm1_ms | 1u;                        /* (from here: over at) */
+        if (ui.msg_t && lnp_shf_line())  /* (its line as long as the shift, no longer) */
+            ui.msg_t = 0, ui.force = 1;
+    }
+    lnp_shf_t = 0;
+}
+UI_SMALL static int lnp_shf_on(void)
+{
+    if (lnp_shf_t && (int32_t)(lnp_shf_t - fm1_ms) <= 0 && !(fm1_in.buttons & (1u << panel.btn[B_SAVE])))
+        lnp_shf_off();                                   /* (SAVE held: on while it is) */
+    return lnp_shf_t != 0u;
+}
+UI_SMALL static void lnp_shf_say(void)                    /* the two volumes, 0..100 */
+{
+    char b[24];
+    int32_t sv, d = lnp_vol_get(1, &sv), v = lnp_vol_get(0, &sv);
+    str_cpy(b, "DRUMS ", sizeof b);
+    fmt_int(b + str_len(b), d < 0 ? 0 : d * 100 / 127);
+    str_cpy(b + str_len(b), "  PRESET ", sizeof b - str_len(b));
+    if (v < 0)
+        str_cpy(b + str_len(b), "--", sizeof b - str_len(b));
+    else
+        fmt_int(b + str_len(b), v * 100 / 127);
+    ui_message(b);
+}
+/* ui_input in Show: the buttons pressed (matrix bits), HOME's tap; the STAGE's knobs and wheels; SAVE the shift */
 UI_SMALL static void lnp_show_input(uint32_t pressed, uint32_t home)
 {
-    uint32_t id, k, locked = 0;
+    uint32_t id, k, locked = 0, sh;
     lnp_show_btn_off();
     lnp_vol_sync();
+    sh = (uint32_t)lnp_shf_on();
+    if (sh && ui.msg_t && lnp_shf_line())
+        ui.msg_t = UI_MSG_T;                             /* (UX: the shift's line while it is on) */
     for (k = 0; k < NE; k++) {
         int32_t st = panel_enc(k);
-        if (st && k >= EN_K1 && k <= EN_K4 && !lnp_show_list)
-            lnp_stage_knob(k - EN_K1, st);
-        else if (st && (k == EN_ALGO || k == EN_SELECT)) {   /* (2.7, Jim 2026-12-23: DRUMS VOL, PRESET VOL; the tempo
-                                                          * TAP's and the pedal's. 2.0: ALGORITHM the tempo) */
-            if (!lnp_vol_knob(k == EN_ALGO, accel(k, st, 127)))
+        if (!st)
+            continue;
+        if (sh && (k == EN_ALGO || k == EN_SELECT)) {    /* (2.7, Jim 2026-12-23: DRUMS VOL, PRESET VOL; 12-25: under */
+            if (!lnp_vol_knob(k == EN_SELECT, accel(k, st, 127)))   /* the shift, K3 the drums', K4 the preset's) */
                 locked = 1;
-        } else if (st && k == EN_PRESET && !lnp_show_list) {
+            else if (!lnp_show_list)
+                lnp_shf_say();                           /* (UX: the two values as they are now; HOME's list: the one turned) */
+            lnp_shf_t = (fm1_ms + LNP_SH_TURN) | 1u;
+            if (k == EN_SELECT)
+                lnp_shf_k3 = 1;
+            continue;
+        }
+        if (sh)                                          /* (any other control: the shift over) */
+            lnp_shf_off(), sh = 0;
+        if (k >= EN_K1 && k <= EN_K4 && !lnp_show_list)
+            lnp_stage_knob(k - EN_K1, st);
+        else if (k == EN_ALGO) {                         /* (2.0: the tempo; momentary, as a tempo tapped) */
+            if (lnp_shf_bpm)
+                lnp_shf_bpm = 0, ui.bpm_t = 40, ui.force = 1;   /* (shown, not moved: turned out of habit after a volume) */
+            else
+                lnp_tempo_step(accel(EN_ALGO, st, 200));
+        } else if (k == EN_SELECT && !lnp_show_list && lnp_shf_snd && (fm1_ms | 1u) - lnp_shf_vt < LNP_SH_LOOK) {
+            lnp_shf_snd = 0;                             /* (QA CT-1: the shift just over, the drums' volume still being
+                                                          * turned: the preset that sounds stays, its list is shown) */
+            lnp_sound_look();
+            ui.force = 1;
+        } else if (k == EN_SELECT && !lnp_show_list) {
+            lnp_shf_snd = 0;
             lnp_sound_knob(st);                          /* (2.0, Jim) the song's sounds; nothing saved (D3: every detent;
                                                           * 2.0.1: the list shown while searching) */
             ui.force = 1;
-        } else if (st)
+        } else if (k == EN_PRESET) {
+            if (lnp_cur == LNP_NONE || !lnp_shf_bk || fm1_ms - lnp_shf_bk >= LNP_SH_LOOK) {
+                char nm[16];                             /* the first detent: which bank is on */
+                if (lnp_cur == LNP_NONE)
+                    ui_message("NO BANK");
+                else
+                    lnp_name(lnp_cur, nm), ui_say("BANK ", nm);
+            } else if (fm1_ms - lnp_shf_bw >= 150u) {     /* (a bank a detent, one each 150 ms: lnp_bank_wheel) */
+                lnp_shf_bw = fm1_ms;
+                lnp_song_dir(st > 0 ? 1 : -1);
+                lnp_show_list = 0;
+                ui.force = 1;
+            }
+            lnp_shf_bk = fm1_ms | 1u;
+        } else
             locked = 1;
     }
     if (home == BT_TAP && !lnp_home_fired) {
@@ -1432,7 +1573,18 @@ UI_SMALL static void lnp_show_input(uint32_t pressed, uint32_t home)
         if (!((pressed >> id) & 1u))
             continue;
         b = panel_btn_of(id);
+        if (b != B_SAVE && sh)
+            lnp_shf_off(), sh = 0;
         switch (b) {
+        case B_SAVE:                                     /* (2.7) the shift, one action; again: off */
+            if (sh)
+                lnp_shf_off();
+            else {
+                lnp_shf_t = (fm1_ms + LNP_SH_IDLE) | 1u;
+                lnp_shf_bpm = 0, lnp_shf_snd = 0, lnp_shf_vt = 0, lnp_shf_k3 = 0;
+                lnp_shf_say();
+            }
+            break;
         case B_PLAY:
             transport_req = song.playing ? 2 : 1;
             break;
@@ -2199,9 +2351,13 @@ UI_SMALL static void lnp_prst_wheel(int32_t s)
         lnp_page_step(s);
         return;
     }
-    t0 = fm1_ms;
-    if (rest && !ui.menu && lnp_pages_n() > 1u)
-        ui_message(BOARD_SMK37 ? "PAGES: K2" : "PAGES: SELECT");
+    (void)t0, (void)rest;
+    if (!ui.menu && !ui.hold_kind && !lnp_drum_sib(s)) { /* (2.7, Jim 12-25, UX: the row of controls, then the next page: a */
+        lnp_step_row = 1;                                /* page is a row of four, so the pages too: a row a detent, the
+                                                          * banks' wheel a screen. 2.5 to 2.6.2 it only said "PAGES: SELECT") */
+        lnp_page_step(s);
+        lnp_step_row = 0;
+    }
 }
 /* SEQ tapped: the drums' GROOVE; on the drums' pages the next one, round (2.3, UX D7: GROOVE, GRID, KIT, DRUM,
  * GROOVE, as FX, ENV, LFO walk theirs), where HOME goes back kept (D6). From a preset's page HOME comes back to it,
@@ -2210,7 +2366,8 @@ UI_SMALL static void lnp_seq_tap(void)
 {
     uint8_t r, fs;
     if (lnp_kin()) {                                     /* (2.5, UX: in a user's kit, SOUND <-> MORE; HOME leaves) */
-        (void)lnp_kit_page(lnp_kpg == LNP_KP_SOUND ? 1 : -1);
+        if (lnp_kpg != LNP_KP_NAME)                      /* (NAME: nothing, as before; 2.7: the wheels reach it) */
+            (void)lnp_kit_page(lnp_kpg == LNP_KP_SOUND ? 1 : -1);
         return;
     }
     if (!ui.home && !lnp_stage && !ui.menu && (on_drum_page() || cur_page()->graph == GR_LGRV)) {
@@ -2282,6 +2439,14 @@ UI_SMALL static void lnp_hold(uint32_t l, uint32_t d, uint32_t dt, uint8_t *used
             lnp_fac_t = fm1_ms | 1u;
         }
         return;
+    }
+    if (l == LY_SONG && d && !*used && !lnp_show) {      /* (2.7, Jim 12-25, UX: a knob turned with SAVE down: no save, and */
+        uint32_t k;                                      /* the turn does nothing; SAVE let go and held again saves) */
+        for (k = 0; k < NE; k++)
+            if (panel_enc(k))
+                *used = 1;
+        if (*used)
+            ui_message("SAVE CANCELLED");
     }
     if (l == LY_SONG && d && dt >= 1000u && !*used) {     /* SAVE held 1 s: the loaded song saved, its scenes too */
         *used = 1;

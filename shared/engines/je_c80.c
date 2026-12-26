@@ -201,7 +201,7 @@ static void c80_block(track_t *t)
     }
     ps->res += clamp((p[C80_RES] << 8) - ps->res, -C80_SWG, C80_SWG);
     ps->resh += clamp(rh - ps->resh, -C80_SWG, C80_SWG);
-    je_cut_glide(&ps->hpf, p[C80_HPF]);              /* (JJ: the HPF's knob was heard in steps: the cutoff knobs' ramp) */
+    ps->hpf += clamp((p[C80_HPF] << 8) - ps->hpf, -JE_CGL, JE_CGL);
     for (k = 0; k < 2; k++) {
         x = C80_WB(k ? p[C80_W2] : p[C80_W1]) & 4u ? mulq15(clamp((k ? bal : 127 - bal) * 520, 0, 32767), mulq15(p[C80_SIN] * 258, C80_SGN)) : 0;
         ps->gs[k] = ps->on ? ps->gs1[k] : x;

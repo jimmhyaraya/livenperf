@@ -57,12 +57,14 @@ static uint32_t diff(const int16_t *v, const int16_t *r, const int16_t *def)   /
 }
 static uint32_t trip(const int16_t *v)
 {
-    int16_t r[P_NALL], def[P_NALL];
+    int16_t r[P_NALL], def[P_NALL], e[P_NALL];
     up_crec_t c;
     up_defs(E, def);
     up_pack(&c, E, "TEST", v, 3);
     up_cvalues(&c, r);
-    return diff(v, r, def) + (c.kind != (3u | 0xC0u)) + !up_cvalid(&c);
+    memcpy(e, v, sizeof e);                             /* (after 2.7: read, a sound is never POLY MOD's kind of before, */
+    pro_sw_new(e);                                      /* upreset.c: the same sound as the original's kind) */
+    return diff(e, r, def) + (c.kind != (3u | 0xC0u)) + !up_cvalid(&c);
 }
 static void list(void)
 {
@@ -166,12 +168,17 @@ static void from26(void)
         memcpy(&c, R26[i], sizeof c);
         inv += !up_cvalid(&c) || up_eng(&c) != E || (c.kind & 0xC0u) != 0x80u;
         up_cvalues(&c, r);
+        int16_t e[P_NALL];
+        memset(e, 0, sizeof e);
+        for (j = 0; j < P_X0 + 12u; j++)
+            e[j] = V26[i][j];
+        pro_sw_new(e);                                  /* (after 2.7: .. as the original's kind) */
         for (j = 0; j < P_NALL; j++)                    /* what 2.6 read: all but the values 2.6 had not */
             if (j < P_X0 + 12u && !(j >= P_X0 + 2u && j < P_X0 + 8u))
-                bad += r[j] != V26[i][j];
+                bad += r[j] != e[j];
         for (j = 2; j < NPX; j++)
-            if (j < 8u || j >= 12u)
-                badx += r[P_X0 + j] != def[P_X0 + j];
+            if (j < 8u || j >= 12u)                     /* (after 2.7: but POLY MOD's two, the original's kind) */
+                badx += r[P_X0 + j] != (j == 5u || j == 6u ? e[P_X0 + j] : def[P_X0 + j]);
         up_pack(&c2, E, "AGAIN", r, 1);                 /* stored by 2.7: packed, the same sound */
         up_cvalues(&c2, r2);
         again += (c2.kind & 0xC0u) != 0xC0u || diff(r, r2, def) != 0;   /* (the places: LEVEL, PAN, TYPE no more the record's) */

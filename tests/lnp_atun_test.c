@@ -216,7 +216,7 @@ int main(void)
     CHECK(!strcmp(ui.msg, "REPLACED U01") && !up_used(1), "SAVE again: %s, U02 still free", ui.msg);
     to_send(4);
     dest1(LNP_LDST_END - 1u);
-    CHECK(lnp_ldst() == LNP_LDST_END - 1u && LNP_LDST_END - LNP_LDST_USER == UP_SLOTS && UP_SLOTS == 546u,
+    CHECK(lnp_ldst() == LNP_LDST_END - 1u && LNP_LDST_END - LNP_LDST_USER == UP_SLOTS && UP_SLOTS == 504u,
           "KNOB 1 on to U546 (1.4.1: 42 a bank, 13 banks) (%u)", (unsigned)lnp_ldst());
     press(B_HOME);
 

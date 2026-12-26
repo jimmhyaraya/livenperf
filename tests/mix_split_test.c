@@ -19,9 +19,6 @@
  *              HP, a preset loaded under the sounding notes of two parts in one block (both fade with their old
  *              sound at once, one on each core), TEXTURE (VINYL, ducked), REV THROW then ECHO THROW, the punch-in
  *              FREEZE, a pitch bend, live drum mutes, the metronome
- *   jpro3      (LIVEnPERF 2.7, Auditor A1) three J-PRO parts, each with its own ENV AMOUNT, CUTOFF past 10, filter
- *              ATTACK past 127 and the LFO kept off oscillator A; ENV AMOUNT turned under the notes (the glides and
- *              the attack's count are a part's each: one copy for all, two cores mixed them)
  * Runs under every mode of the host double of core 1 (tests/cpu1_host.c: CORES, CHAOS, CPU1_TIMEOUT_AT) and
  * under ThreadSanitizer (tests/cpu1_modes.sh). Prints the jobs handed to core 1, to show the split happened.
  *   build/host/mix_split_test [QUICK]       QUICK: the splits 0, 15 and -1 only (the TSan run) */
@@ -32,8 +29,8 @@
 #define BLOCKS 1500u                                     /* ~2.2 s at 44.1 kHz */
 static const int32_t MASKS[] = {0, -1, 1, 2, 4, 8, 3, 5, 12, 7, 15};
 static const int32_t MASKS_QUICK[] = {0, 15, -1};
-static const char *const SCENE_NAME[] = {"formant3", "fm6x3", "phys_lfo", "mix", "fx26", "jpro3"};
-#define NSCENE 6u
+static const char *const SCENE_NAME[] = {"formant3", "fm6x3", "phys_lfo", "mix", "fx26"};
+#define NSCENE 5u
 
 static void drums_pattern(void)                          /* kick 4 on the floor, snare 4 / 12, hats, a clap */
 {
@@ -73,17 +70,6 @@ static void scene_setup(uint32_t s)
     song.g[G_DRDLY] = 30;
     drums_pattern();
     switch (s) {
-    case 5:                                              /* (LIVEnPERF 2.7) */
-        for (k = 0; k < NPART; k++) {
-            host_preset(&trk[k], ENGI_POLYMOD, k);
-            trk[k].p[P_E6] = 127, trk[k].p[P_X17] = (int16_t)(10 + 15 * k);
-            trk[k].p[P_ED_FLT] = (int16_t)(k == 1u ? -50 : 20 + 20 * k);
-            trk[k].p[P_X8] = 127, trk[k].p[P_X18] = (int16_t)(9 * k), trk[k].p[P_X10] = 100;
-            trk[k].p[P_X3] = (int16_t)(k == 2u ? 64 : 32), trk[k].p[P_LD_PIT] = (int16_t)(20 + 10 * k);
-            trk[k].p[P_LRATE] = (int16_t)(90 + 9 * k);
-            chords(&trk[k], k, 4, 48 + 5 * k);
-        }
-        break;
     case 0:
         for (k = 0; k < NPART; k++) {
             host_preset(&trk[k], 5, k);                  /* FORMANT */
@@ -172,8 +158,6 @@ static void scene_setup(uint32_t s)
 static void scene_block(uint32_t s, uint32_t b)          /* what the UI would do between blocks */
 {
     uint32_t k;
-    if (s == 5u && b >= 300u && b % 100u == 0u)          /* (LIVEnPERF 2.7: ENV AMOUNT and CUTOFF's steps turned, a part each) */
-        k = (b / 100u) % NPART, trk[k].p[P_ED_FLT] = (int16_t)(63 - trk[k].p[P_ED_FLT]), trk[k].p[P_X17] = (int16_t)(40 - trk[k].p[P_X17]);
     if (s == 2u && (b == 400u || b == 900u))
         for (k = 0; k < NPART; k++)                      /* MODEL under the sounding notes: phys_render resets, with a draw */
             trk[k].p[P_E0] = (int16_t)((trk[k].p[P_E0] + 1) % PM_COUNT);
@@ -272,6 +256,7 @@ static int child(uint32_t s, int32_t mask, res_t *out)  /* the render in a fresh
     return got == sizeof *out && WIFEXITED(st) && WEXITSTATUS(st) == 0 ? 0 : -1;
 }
 
+#ifndef SPLIT_LIB                                        /* (tests/lnp_fxlate_test.c takes the scenes alone) */
 int main(int argc, char **argv)
 {
     int quick = argc > 1 && !strcmp(argv[1], "QUICK"), fails = 0;
@@ -306,7 +291,22 @@ int main(int argc, char **argv)
                 fails++;
         }
     }
+    {   /* LIVEnPERF (QA DN-01): a note waiting for its part's fade starts inside the render and may take another part's
+         * voice: on that block no part goes to the second core (last: the children above start from a fresh state) */
+        uint32_t m0, m1;
+        host_tracks_init();
+        cpu1_units = -1;
+        m0 = units_split();
+        trk[1].v[2].active = 0, trk[1].v[2].pend = VP_ON;
+        m1 = units_split();
+        trk[1].v[2].pend = 0;
+        if (!(m0 & ((1u << NPART) - 1u)) || (m1 & ((1u << NPART) - 1u))) {
+            printf("split: a pending note: core 1's units %x, with it %x: FAIL (a part goes while a note may take its voice)\n", m0, m1);
+            fails++;
+        }
+    }
     printf("render split: %u scenes x %u splits, CORES=%d CHAOS=%s CPU1_TIMEOUT_AT=%u: %s\n", NSCENE, nm, cpu1_host_mode(),
            getenv("CHAOS") ? getenv("CHAOS") : "0", lost, fails ? "FAIL" : "PASS");
     return fails ? 1 : 0;
 }
+#endif

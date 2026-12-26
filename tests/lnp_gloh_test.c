@@ -7,7 +7,7 @@
  *      taken from 57bde38's drawing). A text changed on purpose: run with -g and paste the new table
  *   2. lnp_glo_help: the lines in order, NULL after the last; a knob's lines (MIDI OPTIONS: one each; PLAY: QUANT two,
  *      COUNT IN two, DUCK none); the pedal's page has lines only while its channel is off;  a page without help none;
- *      INFO: its credits (the testers' line once there are)
+ *      INFO: its credits, and BETA's line (2.7)
  *      With LNP_GH_ALL (the port's build): a phrase for the knobs the FM-1 has none for, not drawn (x 0)
  *   3. LNP_COL_HOOK (a port's, defined before ui_draw.c): every column's label and value as drawn (GLO > PLAY) */
 #define LNP_ATUN 1
@@ -88,9 +88,9 @@ static void api(void)
     CHECK(!lnp_glo_help(GR_LMIDI, 4, &m), "MIDI OPTIONS: four lines");
     CHECK(!strcmp(lnp_glo_help(GR_LMIDI, 2, 0), "BEND: PITCH BEND RANGE"), "BEND's line, m left out");
     CHECK(lnp_glo_help(GR_LMIDI, 0, &m) && m.tone == 4u, "PC's line bright with the pedal channel");
-    for (k = 0, n = 0; lnp_glo_help(GR_LPLAY, k, &m); k++)   /* PLAY: QUANT two, COUNT IN two, DUCK none */
-        n += m.knob == 0u ? 1u : m.knob == 1u ? 16u : m.knob == 3u ? 256u : 0u;
-    CHECK(k == 4u + LNP_GH_ALL && n == 2u + 32u + 256u * LNP_GH_ALL, "PLAY's lines by knob (%u lines, %x)", k, n);
+    for (k = 0, n = 0; lnp_glo_help(GR_LPLAY, k, &m); k++)   /* PLAY: QUANT two, COUNT IN two, NOTES one (2.7), DUCK none */
+        n += m.knob == 0u ? 1u : m.knob == 1u ? 16u : m.knob == 3u ? 256u : m.knob == 2u ? 4096u : 0u;
+    CHECK(k == 4u + LNP_LOAD + LNP_GH_ALL && n == 2u + 32u + 4096u * LNP_LOAD + 256u * LNP_GH_ALL, "PLAY's lines by knob (%u lines, %x)", k, n);
 #if LNP_GH_ALL
     for (k = 0, n = 0; (s = lnp_glo_help(GR_NONE, k, &m)) != 0; k++)   /* a port's: GLO's first page, a line a knob */
     {
@@ -112,9 +112,11 @@ static void api(void)
     s = lnp_glo_help(GR_LTCH, 2, &m);
     CHECK(s && !strcmp(s, "P1-P3: THE 3 PRESET PLAYERS"), "PLAYER CH: the players said (%s)", s ? s : "-");
     CHECK(!lnp_glo_help(GR_LGRV, 0, &m) && !lnp_glo_help(GR_LFAD, 0, &m), "a page without help: none");
-    s = lnp_glo_help(GR_LINFO, 0, &m);                   /* INFO: the credits, no testers yet */
-    CHECK(s && !strcmp(s, "BY JIMMHY ARAYA") && lnp_glo_help(GR_LINFO, 2, &m) && !lnp_glo_help(GR_LINFO, 3, &m),
+    s = lnp_glo_help(GR_LINFO, 0, &m);                   /* INFO: the credits, BETA */
+    CHECK(s && !strcmp(s, "BY JIMMHY ARAYA") && lnp_glo_help(GR_LINFO, 2, &m) && !lnp_glo_help(GR_LINFO, 4, &m),
           "INFO's credits");
+    s = lnp_glo_help(GR_LINFO, 3, &m);                   /* (2.7, Jim: saved data may not be kept) */
+    CHECK(s && !strncmp(s, "BETA: ", 6) && m.x + text_w(&FONT_S, s) <= 226 && m.y + 14 <= 116, "INFO's BETA line, in the graph");
     state(1);
     s = lnp_glo_help(GR_LPED, 0, &m);
     CHECK(s && !strcmp(s, "PEDAL CH OFF") && m.knob == 0xFFu && lnp_glo_help(GR_LPED, 1, &m), "PEDAL CH OFF");

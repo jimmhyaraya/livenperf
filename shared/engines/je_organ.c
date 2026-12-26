@@ -64,6 +64,7 @@
  *   neither        mono
  *
  * The host defines, before the include: ORGAN_MEM(t) the part's organ_part_t (zeroed when another engine had it),
+ * (optional) ORG_TABS(t) the combo organ's tabs, 5 bits, 0 for the registration;
  * ORG_REG(t) the registration 0..23, and the ids in t->p of ORG_SUB ORG_BODY ORG_TOP (-8..8) ORG_PERC (0..6)
  * ORG_CLICK ORG_DRIVE (0..127) ORG_ROT (0..2), ORG_UNISON(t) (the part's keys are detuned
  * voices: no tone in common). With JE_OLD_LAW also ORG_LAW(t): 0, a sound saved before the one generator
@@ -275,6 +276,28 @@ static void tone_rob(organ_part_t *P)
 }
 
 /* once per block, before the voices: bar gains, percussion, click, drive, the rotors */
+#ifdef ORG_TABS
+/* the combo organ's five 8' and 4' tabs, any of them together (ORG_TABS(t): bit 0 FLUTE 8, 1 OBOE 8, 2 TRUMPET 8,
+ * 3 STRING 8, 4 FLUTE 4; 0: the registration plays), each a list of footages as DRW_REG's: ours, by ear and by what
+ * such tabs are (a flute the fundamental, an oboe its 3rd to 5th, a trumpet all of them, a string thin). A footage in
+ * two tabs: the higher of them and 3 dB a tab more */
+static const uint8_t ORG_TAB[5][DRW_NP / 2u + 1u] = {
+    DRW_R(0, 0, 8, 0, 0, 0, 0, 0, 0),
+    DRW_R(0, 0, 4, 6, 8, 7, 6, 3, 0),
+    DRW_R(0, 0, 8, 7, 7, 6, 6, 5, 4),
+    DRW_R(0, 0, 3, 4, 5, 6, 6, 6, 6),
+    DRW_R(0, 0, 0, 8, 0, 0, 0, 0, 0),
+};
+static uint32_t organ_tab(uint32_t m, uint32_t k)        /* footage k's level 0..8 with the tabs m */
+{
+    uint32_t i, l = 0, d;
+    for (i = 0; i < 5u; i++) {
+        d = !((m >> i) & 1u) ? 0u : k & 1u ? ORG_TAB[i][k >> 1] & 15u : ORG_TAB[i][k >> 1] >> 4;
+        l = !d || !l ? l + d : (l > d ? l : d) + 1u;
+    }
+    return l < 8u ? l : 8u;
+}
+#endif
 static void organ_block(track_t *t)
 {
     organ_part_t *P = ORGAN_MEM(t);
@@ -285,6 +308,10 @@ static void organ_block(track_t *t)
     uint32_t norm, reg = ORG_REG(t) % DRW_NREG;
     for (k = 0; k < DRW_NP; k++) {                      /* a bar's level 0..8: the registration plus SUB / BODY / TOP */
         uint32_t d = DRW_REG[reg][k >> 1];
+#ifdef ORG_TABS
+        if (ORG_TABS(t))
+            d = organ_tab(ORG_TABS(t), k) * 17u;
+#endif
         int32_t l = (int32_t)(k & 1u ? d & 15u : d >> 4) + p[k < 2u ? ORG_SUB : k < 4u ? ORG_BODY : ORG_TOP];
         s += lv[k] = DRW_LV[clamp(l, 0, 8)];
     }

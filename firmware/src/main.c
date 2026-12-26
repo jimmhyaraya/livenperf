@@ -72,7 +72,11 @@ void fm1_timer5_irq(void)
     uint32_t t0 = fm1_ticks(), usb_due = sub % 5u == 0u;
     fm1_timer5_ack();
     felucca_dbg.timer_irqs++;
-    fm1_input_tick();
+    {
+        PF_T(pf_i);                             /* (LIVEnPERF, LNP_PROF: the keys' scan and the buttons' lights) */
+        fm1_input_tick();
+        PF_ADD(PF_INPUT, pf_i);
+    }
 #if BOARD_SMK37
     smo_tick();                                 /* TRS MIDI OUT: a byte when the last has gone (also nested) */
 #endif
@@ -96,19 +100,30 @@ void fm1_timer5_irq(void)
     if (felucca_dbg.in_audio) {
         felucca_dbg.nested++;
 #if FELUCCA_UAC
-        if (usb_due)
+        if (usb_due && !(lnp_pf_sw & LNP_PF_SW_NONEST)) {   /* (LIVEnPERF, LNP_PROF: the switch, cpu1.h) */
+            PF_T(pf_a);
             uac_service();
+            PF_ADD(PF_UAC, pf_a);
+        }
 #endif
         t5_nested_ticks += fm1_ticks() - t0;
+        PF_VAL(PF_T5_IN, fm1_ticks() - t0);     /* (LIVEnPERF, LNP_PROF: a tick inside the audio's render) */
         return;
     }
-    if (owed & 1u)
+    if (owed & 1u) {
+        PF_T(pf_u);
         usb_poll();
+        PF_ADD(PF_USB, pf_u);
+    }
 #if FELUCCA_UART
-    if (owed & 2u)
+    if (owed & 2u) {
+        PF_T(pf_m);
         uart_midi_poll();
+        PF_ADD(PF_UART, pf_m);
+    }
 #endif
     owed = 0;
+    PF_VAL(PF_T5_OUT, fm1_ticks() - t0);        /* (LIVEnPERF, LNP_PROF: a tick outside the render, its polls in) */
 }
 extern void isr_timer5(void);
 
@@ -224,6 +239,20 @@ UI_SMALL static void felucca_init(void)
     ui.force = 1;
 }
 
+/* LIVEnPERF 2.7 (tools/build.py LNP_PIN): LNP_PAD0 bytes after crt0, read and run by nothing. On the SMK-37 the same
+ * source plays with fewer or more notes taken off as its mixing code lies 48 to 142 bytes further in the flash (2.7
+ * against 2.6.2 on the Elite, 2026-12-25). These bytes put mix_block where the measured build has it, whole cache
+ * ways (4096 bytes) apart, whatever else grew before it */
+#if defined(LNP_PAD0) && LNP_PAD0 > 0
+__attribute__((used, section(".lnp_pad0"))) static const uint8_t lnp_pad0[LNP_PAD0] = {0};
+#endif
+/* (LNP_PIN=2) the same before the J-106's two renders, which that build puts first (app.ld as build.py writes it) */
+#if defined(LNP_PADA) && LNP_PADA > 0
+__attribute__((used, section(".lnp_pada"))) static const uint8_t lnp_pada[LNP_PADA] = {0};
+#endif
+#if defined(LNP_PADB) && LNP_PADB > 0
+__attribute__((used, section(".lnp_padb"))) static const uint8_t lnp_padb[LNP_PADB] = {0};
+#endif
 UI_SMALL static void fm1_main(void)
 {
     int32_t knob = 512 * 16;
@@ -418,15 +447,27 @@ UI_SMALL static void fm1_main(void)
         felucca_dbg.stage = 1;
         ui_input();
         felucca_dbg.stage = 2;
-        ui_leds();
+        {
+            PF_T(pf_l);
+            ui_leds();
+            PF_ADD(PF_LEDS, pf_l);
+        }
 #if BOARD_SMK37
         smk_wheels();
         lnp_smk_poll();                                 /* (LIVEnPERF, lnp_smk.c: faders, pedal) */
-        padled_flush();                                 /* the pads' colours, between LCD transfers */
+        {
+            PF_T(pf_p);                                 /* (LNP_PROF: with whatever interrupted it; its longest tells) */
+            padled_flush();                             /* the pads' colours, between LCD transfers */
+            PF_ADD(PF_PADS, pf_p);
+        }
 #elif LNP_PADS
         lnp_pads_poll();                                /* (LIVEnPERF 2.0: a port's pads, lnp_pads.c) */
 #endif
-        ui_draw();
+        {
+            PF_T(pf_w);
+            ui_draw();
+            PF_ADD(PF_DRAW, pf_w);
+        }
         felucca_dbg.stage = 8;
         audio_voice_look();                             /* LIVEnPERF 2.4 (audio.c): someone plays: no automatic write */
         if (!lnp_show) {                                /* LIVEnPERF: Show writes nothing to flash */

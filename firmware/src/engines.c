@@ -1,17 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 /* Engine table: order = PRESETS browsing order (and the engine numbers of the editor protocol). */
-/* LIVEnPERF 2.7 (the J-106 on the SMK-37 Pro, DevOps 2026-12-24): where the code that runs every block of audio lies in
- * the image. It came out in the order it is included, one function after another, so a version that made one engine or a
- * screen larger moved every function after it, and what a block costs with them (the code is read from the flash through
- * a small cache). Now in groups the linker places first and in this order (app.ld): .text.lnp_a what every block runs
- * (dsp.c, the ladder and the ensemble the engines share; felucca.c: the drums, the voices, the effects, the sequencer,
- * the audio interrupt, the second core), _b this firmware's own engines, _c the classic synths', _d J-PRO's, the one
- * being made. A change to the screens moves none of them; an engine made larger moves only the groups after its own. */
 #ifndef UI_SMALL                 /* LIVEnPERF 2.6: gfx.c's, for what runs once a sound (from25); the host tests: nothing */
 #define UI_SMALL
 #endif
-#pragma clang section text=".text.lnp_a"
 #include "dsp.c"
 /* SLOOP 2.5: the big per-part state of GRAIN, FM6 and PHYS shares one arena per synth part (a part plays one
  * engine at a time: on a switch the old engine fades out, its voices end, then the new one starts, voice.c
@@ -68,84 +60,58 @@ static uint32_t uni_turns(uint32_t r, int32_t p16, int32_t d16)
 static const int16_t *chip_trio_p(const track_t *t);
 #define TRIO_P(t) chip_trio_p(t)
 #endif
-#pragma clang section text=".text.lnp_b"
 #include "eng_analog.c"
-#pragma clang section text=".text.lnp_c"
 #include "eng_phase.c"
 #if LNP_CHIP
-#pragma clang section text=".text.lnp_b"
 #include "eng_lofi.c"
 #endif
-#pragma clang section text=".text.lnp_b"
 #include "eng_sample.c"
-#pragma clang section text=".text.lnp_b"
 #include "eng_formant.c"
 #if LNP_CHIP
-#pragma clang section text=".text.lnp_b"
 #include "eng_trio.c"
-#pragma clang section text=".text.lnp_b"
 #include "eng_chip.c"           /* LIVEnPERF 1.1: LOFI + TRIO */
 #endif
 #include "../../shared/engines/je_common.h"   /* (2.6) the engines shared with the J Edition */
+#include "../../shared/engines/je_vint.h"     /* VINTAGE (P_VINT; voice.c) */
 static inline uint32_t cents_inc(int32_t pitch16, int32_t ct, int32_t fine)   /* (Felucca-Engines dsp.c, MIT) */
 {
     int32_t d16 = ct * 16 / 100, rem = ct * 16 - d16 * 100;          /* rem: 1/1600 semitone */
     uint32_t inc = pitch_inc((uint32_t)clamp(pitch16 + d16, 0, 2047));
     return inc + (uint32_t)((int32_t)(inc >> 12) * (rem * 2367 / 16000 + fine));
 }
-#pragma clang section text=".text.lnp_c"
 #include "eng_drawbar.c"
-#pragma clang section text=".text.lnp_c"
 #include "eng_fm6.c"            /* FM6: J-DX7, 6-operator FM (shared/engines/je_dx7.c; msfa, Apache-2.0) */
-#pragma clang section text=".text.lnp_b"
 #include "eng_phys.c"           /* PHYS: physical models, from Felucca 1.0 (DaisySP, Rings: MIT); SLOOP 2.5 */
-#pragma clang section text=".text.lnp_b"
 #include "eng_noise.c"          /* NOISE: from Felucca 1.0; SLOOP 2.5 */
-#pragma clang section text=".text.lnp_a"
 #include "eng_lad4.c"           /* the ladder ACID, LA, SUPERSAW and WAVE share */
-#pragma clang section text=".text.lnp_c"
 #include "eng_ladder.c"         /* LADDER: LIVEnPERF 1.1, the first classic engine */
-#pragma clang section text=".text.lnp_a"
 #include "eng_bbd.c"            /* LIVEnPERF 1.1: STRINGS' ensemble; the parts' side channels */
-#pragma clang section text=".text.lnp_d"
 #include "eng_polymod.c"
-#pragma clang section text=".text.lnp_c"
+#define fm6_track_loaded(t) (lnp_pro_loaded(t), cz_loaded(t), fm6_track_loaded(t))   /* (2.7: a sound into a part: J-PRO's, J-CZ1's) */
 #include "eng_dco.c"
-#pragma clang section text=".text.lnp_b"
 #include "eng_acid.c"
-#pragma clang section text=".text.lnp_b"
 #include "eng_strings.c"
-#pragma clang section text=".text.lnp_b"
 #include "eng_tine.c"
-#pragma clang section text=".text.lnp_b"
 #include "eng_clav.c"
 #if LNP_OPS4
-#pragma clang section text=".text.lnp_b"
 #include "eng_ops4.c"           /* (LIVEnPERF after 1.2.3) OPS4: SLOOP's DIGITAL, its own number and sounds */
 #endif
-#pragma clang section text=".text.lnp_b"
+#if LNP_WAVE                    /* (after 2.7: not on the FM-1, core.h) */
 #include "eng_wave.c"           /* (after 1.2.3) WAVE: wavetables and vector, our own tables */
-#pragma clang section text=".text.lnp_b"
+#endif
 #include "eng_supersaw.c"       /* (after 1.2.3) SUPERSAW: seven saws a voice */
-#pragma clang section text=".text.lnp_b"
 #include "eng_la.c"             /* (after 1.3, lot B) LA: an attack over a sustain */
-#pragma clang section text=".text.lnp_b"
 #include "eng_reed.c"           /* (after 1.3) REED: accordion, bandoneon, harmonica */
 #if LNP_OBX
-#pragma clang section text=".text.lnp_c"
 #include "eng_obx.c"            /* (2.6) J-OBX: the J Edition's */
 #endif
-#pragma clang section text=".text.lnp_c"
 #include "eng_blade.c"          /* (after 1.3; 2.6: the J Edition's, shared) BLADE: two layers a voice */
 #if LNP_JU8
-#pragma clang section text=".text.lnp_c"
 #include "eng_ju8.c"            /* (2.6) J-8, shared with the J Edition */
 #endif
 #if LNP_CUERPO
-#pragma clang section text=".text.lnp_b"
 #include "eng_cuerpo.c"         /* (2.1 prototype) CUERPO: a source that excites a ringing body (PHYS's modal bank) */
 #endif
-#pragma clang section text=""
 
 typedef union {
     organ_part_t organ;                  /* eng_drawbar.c, J-B3 and J-FISA: the part's wheels, percussion and rotary */
@@ -210,9 +176,7 @@ static int phys_render_draws(const track_t *t, int32_t model)   /* model: the MO
     return 0;
 }
 #if FELUCCA_SLICE
-#pragma clang section text=".text.lnp_b"
 #include "eng_slice.c"
-#pragma clang section text=""
 #endif
 
 /* (LIVEnPERF 1.1, Jim 2026-12-11) retired engines: DIGITAL (1), TRIO (6: in CHIP) and GRAIN (8). The stores keep
@@ -235,6 +199,9 @@ static const engine_t ENG_RETIRED = {
 };   /* (one empty preset: a part on it until lnp_retired never divides by 0 presets) */
 #if !LNP_OPS4                     /* (2.7: OPS4 retired; its place stays) */
 #define ENG_OPS4 ENG_RETIRED
+#endif
+#if !LNP_WAVE                     /* (after 2.7: WAVE off the FM-1; its place stays) */
+#define ENG_WAVE ENG_RETIRED
 #endif
 #if !LNP_CHIP                     /* (2.7: CHIP and its TRIO retired; their places stay) */
 #define ENG_CHIP ENG_RETIRED
@@ -290,6 +257,8 @@ static uint32_t eng_live(uint32_t e)
         return 0u;
     if (!LNP_OPS4 && e == ENGI_OPS4)                     /* (2.7: OPS4's to J-DX7) */
         return ENGI_FM6;
+    if (!LNP_WAVE && e == ENGI_WAVE)                     /* (after 2.7, the FM-1: WAVE's to J-CZ1, the other digital one) */
+        return 2u;
     return e == ENGI_DIGITAL ? ENGI_FM6 : e == ENGI_TRIO ? ENGI_CHIP : e == ENGI_GRAIN ? ENGI_SAMPLE :
            ENG_LACK(e) ? ENGI_PHYS : e;   /* (REZO's number, never published) */
 }
@@ -299,7 +268,8 @@ static uint32_t eng_live(uint32_t e)
 #if LNP_CHIP
 #define LNP_LIVE_P(e) 0u
 #else
-#define LNP_LIVE_P(e) ((e) == ENGI_CHIP || (e) == ENGI_TRIO ? (uint32_t)(sizeof ANALOG_PRESETS / sizeof ANALOG_PRESETS[0]) - 1u : 0u)
+#define LNP_LIVE_P(e) ((e) == ENGI_CHIP || (e) == ENGI_TRIO ? (uint32_t)(sizeof ANALOG_PRESETS / sizeof ANALOG_PRESETS[0]) - 1u : \
+                       !LNP_WAVE && (e) == ENGI_WAVE ? 10u /* J-CZ1's INIT (tests/lnp_nochip_test.c) */ : 0u)
 #endif
 /* (2.6, UX, Jim 2026-12-23) the engines in the order the player meets them: ENGINE of ALL PRESETS, NEW PRESET, VELO, and
  * each kind's rows: the classic synths, the keys, the digital ones, the rest. The numbers stay (stored) */
@@ -309,7 +279,10 @@ static const uint8_t ENG_ORDER[] = {
 #if LNP_OPS4
     ENGI_OPS4,
 #endif
-    ENGI_WAVE, ENGI_LA,
+#if LNP_WAVE
+    ENGI_WAVE,
+#endif
+    ENGI_LA,
 #if LNP_CHIP
     ENGI_CHIP,
 #endif
@@ -338,7 +311,8 @@ static uint32_t eng_ord_next(int32_t i, int32_t d)
 static const param_desc_t *eng_x(const engine_t *e, uint32_t i)
 {
     static const param_desc_t NONE = {"-", F_INT, 0, 0, 0, 0, 0};
-    return i < e->xn && e->xedit[i].label ? &e->xedit[i] : &NONE;
+    static const param_desc_t VINT = {"VINTAGE", F_INT, 0, JE_VINT_MAX, 0, 0, 0};
+    return i == P_VINT - P_X0 ? &VINT : i < e->xn && e->xedit[i].label ? &e->xedit[i] : &NONE;   /* (P_VINT: any engine's) */
 }
 /* (2.6) preset pi of engine e: its own values P_X0.. -> v[P_X0..] (0 for an engine with none) */
 static void preset_x(int16_t *v, uint32_t e, uint32_t pi)
@@ -346,8 +320,11 @@ static void preset_x(int16_t *v, uint32_t e, uint32_t pi)
     const engine_t *en = ENGINES[e % NENGINES];
     uint32_t i;
     for (i = 0; i < NPX; i++)
-        v[P_X0 + i] = (int16_t)(en->xpre && pi < en->npresets && i < (en->xpw ? en->xpw : en->xn) ?
+        v[P_X0 + i] = (int16_t)(en->xpre && pi < (en->xprn ? en->xprn : en->npresets) && i < (en->xpw ? en->xpw : en->xn) ?
                                 en->xpre[pi * (en->xpw ? en->xpw : en->xn) + i] : eng_x(en, i)->def);
+    v[P_VINT] = 0;                                      /* (no factory sound has it) */
+    if (en->xload && pi < en->npresets)
+        en->xload(v, pi);
 }
 static int16_t preset_trim(uint32_t e, uint32_t pi)
 {

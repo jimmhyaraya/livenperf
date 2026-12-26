@@ -402,9 +402,11 @@ int main(void)
     ui.home = 0;
     frames(2);
     p0 = ui.page;
-    cc(86u, 1u);                                         /* (PRESET +1: nothing away from STAGE, 2.5) */
+    cc(86u, 1u);                                         /* (PRESET +1: the pages away from STAGE, as the SMK's K3: 2.7, Jim
+                                                          * 2026-12-25, UX definicion-de-controles 4; 2.5: nothing) */
     frames(3);
-    CHECK(ui.page == p0, "PRESET +1: the same page (%u)", ui.page);
+    CHECK(ui.page != p0, "PRESET +1: another page (%u)", ui.page);
+    p0 = ui.page;
     cc(87u, 1u);                                         /* (BANK +1: the pages there, as the SMK's K2) */
     frames(3);
     CHECK(ui.page != p0, "BANK +1: another page (%u)", ui.page);
@@ -527,7 +529,7 @@ int main(void)
 #if LNP_FADERS
     cc(41u, 10u);
     frames(2);
-    CHECK(lnp_fknown & 1u, "A1: seen");
+    CHECK(lnp_fknown & 0x100u, "A1: seen");
 #endif
     lnp_ctlh_pdn = 0;
     cc(23u, 127u);

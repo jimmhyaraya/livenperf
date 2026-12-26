@@ -82,6 +82,10 @@ run "LIVEnPERF 2.5: the FM-1's backup into an SMK-37 and back: every bank sounds
     sh -c "'$OUT/lnp_rest25_fm1' make '$OUT/r25f' && '$OUT/lnp_rest25_smk' take '$OUT/r25f' && '$OUT/lnp_rest25_smk' make '$OUT/r25s' && '$OUT/lnp_rest25_fm1' take '$OUT/r25s'"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_bk_test" tests/lnp_bk_test.c -lm
 run "LIVEnPERF: the setlist and the songs through the editor's backup (40..51, 52.. USER, 96 NAMES)" "$OUT/lnp_bk_test"
+$CC -O2 -w -DLNP_PROF=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_prof_test" tests/lnp_prof_test.c -lm
+run "LIVEnPERF, a measuring build (LNP_PROF): the counters after STATS' values, the USB audio's switches by STATS_CLR's byte" "$OUT/lnp_prof_test"
+$CC -O2 -w -DLNP_SWITCH=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_switch_test" tests/lnp_prof_test.c -lm
+run "LIVEnPERF, the switches' build (LNP_SWITCH): what STATS adds" "$OUT/lnp_switch_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_rmt_test" tests/lnp_rmt_test.c -lm
 run "LIVEnPERF: the MIDI remote (buttons, knobs, LEARN with its channel, kept with the setlist)" "$OUT/lnp_rmt_test"
 $CC -O2 -w -DLNP_TEST=1 -DLNP_BL=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_test_test" tests/lnp_test_test.c -lm
@@ -95,9 +99,19 @@ run "LIVEnPERF: a whole set in SHOW (pedal, PC, scenes, STOP / PLAY), then the S
 $CC -O2 -Wall -Wno-unused-function -Ifirmware/src -o "$OUT/lnp_ctl_test" tests/lnp_ctl_test.c
 run "LIVEnPERF 2.0: the SMK-37 as a MIDI controller (what each control sends, the receiver's lights and text, NO HOST, SYNTH again)" "$OUT/lnp_ctl_test"
 if san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w \
-    -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_pads_test" tests/lnp_pads_test.c -lm; then
+    -DLNP_WAVE=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_pads_test" tests/lnp_pads_test.c -lm; then
     run "LIVEnPERF 2.0: the pads' four modes and the faders on a port (STAGE, SOUNDS, PLAY, SONG+TRACKS, pickup), ASan + UBSan" "$OUT/lnp_pads_test"
 fi
+# LIVEnPERF 2.7 (Jim and UX, 2026-12-25): the pads' ENGINE mode, 23 engines, every pad on every factory preset: the sound
+# as it was after RESET, a tap back, a preset change, Show; no NOT SAVED; SAVE held keeps it; and away from STAGE and Show
+# the pads are the screen's (a switch a pad; GROOVE the drums; BANK PRESETS its presets), ASan + UBSan
+for b in pads: "smk:-DBOARD_SMK37=1"; do
+    f="${b#*:}"
+    if san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w \
+        ${f:--DLNP_PADS=1 -DLNP_FADERS=1} -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_eg_${b%%:*}" tests/lnp_eg_test.c -lm; then
+        run "LIVEnPERF 2.7 (${b%%:*}): the pads' ENGINE mode, momentary, every factory preset; the pads by the screen" "$OUT/lnp_eg_${b%%:*}"
+    fi
+done
 if san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w \
     -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_ring_test" tests/lnp_ring_test.c -lm; then
     run "LIVEnPERF 2.0 (QA QF-43): LATCH stays on its player, STOP > ends it with that player, not the chosen one's, ASan + UBSan" "$OUT/lnp_ring_test"
@@ -106,6 +120,12 @@ for v in "" "-DLNP_PADS=1 -DLNP_FADERS=1"; do
     if san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w $v \
         -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_ctlh_test" tests/lnp_ctlh_test.c -lm; then
         run "LIVEnPERF 2.0: an SMK-37 controller heard (HELLO, channel 16, the lights / text / state back, gone, TRS) $v" "$OUT/lnp_ctlh_test"
+    fi
+done
+for v in "" "-DLNP_PADS=1 -DLNP_FADERS=1"; do
+    if san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w $v \
+        -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_anyctl_test" tests/lnp_anyctl_test.c -lm; then
+        run "LIVEnPERF: any controller's 16 pads and 8 faders (channel 16), the mod wheel (CC 1) $v" "$OUT/lnp_anyctl_test"
     fi
 done
 $CC -O2 -Wall -Wno-unused-function -Ifirmware/src -o "$OUT/lnp_ctl_peer" tests/lnp_ctl_peer.c
@@ -248,7 +268,7 @@ $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_ramp_test" tes
 run "LIVEnPERF 2.2: no click when a control moves (levels, sends, SPACE, MASTER, MUTE, DUST, FILTER, PUNCH, a scene / bank change)" "$OUT/lnp_ramp_test"
 # (2.7) with CHIP and OPS4 built in: its steps are read after every engine has played, and what they left decides
 # them (the held note's 0 .. 50, the tail's 156 .. 203); the TONE filter under test is the same code either way
-$CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_tone_test" tests/lnp_tone_test.c -lm
+$CC -O2 -w -DLNP_CHIP=1 -DLNP_OPS4=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_tone_test" tests/lnp_tone_test.c -lm
 run "LIVEnPERF 2.6: TONE to the right, no tick after a sound" "$OUT/lnp_tone_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_unmute_test" tests/lnp_unmute_test.c -lm
 run "LIVEnPERF 2.7: no thump on the first note after MUTE (TONE to the left, DRIVE, J-B3 and J-FISA with the rotary)" "$OUT/lnp_unmute_test"
@@ -265,7 +285,7 @@ for b in fm1: "smk:-DBOARD_SMK37=1"; do
     $CC -O2 -w ${b#*:} -DLNP_OPS4=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_voz25_${b%%:*}" tests/lnp_voz25_test.c -lm
     run "LIVEnPERF 2.5 (${b%%:*}): OPS4's INDEX, POLYMOD's DC, WHEEL's click in a voice given up, VOICE's TALK / VOWL jumps" "$OUT/lnp_voz25_${b%%:*}"
 done
-$CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_lad25_test" tests/lnp_lad25_test.c -lm
+$CC -O2 -w -DLNP_WAVE=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_lad25_test" tests/lnp_lad25_test.c -lm
 run "LIVEnPERF 2.5: no whistle from the ladder's resonance as CUT opens (LADDER, POLYMOD, ACID, WAVE, SUPERSAW, LA)" "$OUT/lnp_lad25_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/shared_blade_test" tests/shared_blade_test.c -lm
 run "2.6: J-C80 shared: the J Edition's samples, its values' ends, no click, 2.5's sounds converted, stored and loaded, SLOW" "$OUT/shared_blade_test"
@@ -298,6 +318,13 @@ run "LIVEnPERF 2.4: no sum past 32 bits in the render: every preset at full, eve
 run "LIVEnPERF 2.4: an automatic write never while a voice sounds" sh tests/lnp_aq24.sh
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_stuck_test" tests/lnp_stuck_test.c -lm
 run "LIVEnPERF 1.4.3: no note left sounding (LATCH off with a key held, a sound changed under the ARP and the pedal, a note again on another track)" "$OUT/lnp_stuck_test"
+# LIVEnPERF 2.7: GLO > PLAY > NOTES (SAFE / NORMAL / MAX): the limits on 1..3 parts, the page, the setting; MAX sounds as with no limits
+for b in "" "-DBOARD_SMK37=1"; do
+    $CC -O2 -w $b -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_notes_test" tests/lnp_notes_test.c -lm
+    $CC -O2 -w $b -DLNP_LOAD=0 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_notes_off" tests/lnp_notes_test.c -lm
+    run "LIVEnPERF 2.7: SAFE / NORMAL / MAX, the notes at once by engine $b" "$OUT/lnp_notes_test"
+    run "LIVEnPERF 2.7: MAX sounds as the core with no limits $b" sh -c "[ \"\$($OUT/lnp_notes_test hash)\" = \"\$($OUT/lnp_notes_off hash)\" ]"
+done
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -DLNP_TEXTURE=1 -DLNP_SEQ_UI=1 -o "$OUT/fx251_test" tests/fx251_test.c -lm
 run "after Felucca 1.4 / 1.5: INSERT, filter TYPE, ENV SYNC, LFO 2, drum mutes, MIDI LEARN" "$OUT/fx251_test"
 
@@ -341,6 +368,9 @@ else
     echo "(stress under ASan: this compiler has no AddressSanitizer, skipped)"
 fi
 
+# VINTAGE (P_VINT, shared/engines/je_vint.h): every engine, the USER record, the two cores
+$CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_vint_test" tests/lnp_vint_test.c -lm
+run "VINTAGE: every engine's page and sound, small, kept in a USER sound's record as it was, the same over the two cores" env CORES=2 "$OUT/lnp_vint_test"
 $CC -o "$OUT/upreset_test" tests/upreset_test.c
 run "user presets (UP_PUT parser, bank round trip, versions)" "$OUT/upreset_test"
 
@@ -440,23 +470,17 @@ $CC -O2 -DBOARD_SMK37=1 -Ifirmware/hal -Ifirmware/src -o "$OUT/ldr_mirror_test" 
 run "SMK update loader: an older app's update record copied to the stock 016 place (0xBEF00)" "$OUT/ldr_mirror_test"
 $CC -O2 -w -DLNP_VEL_SMK=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/vel_curve" tests/vel_curve.c -lm
 run "SMK velocity (0.9): no preset brightens in one step over 110, the level follows the velocity" "$OUT/vel_curve"
-$CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/regress" tests/regress.c -lm
+$CC -O2 -w -DLNP_WAVE=1 -Ibuild/gen -Ifirmware/src -o "$OUT/regress" tests/regress.c -lm
 # the CPU budget: counted by the kernel on macOS; elsewhere under callgrind when valgrind is there (exact, ~45 s;
 # SKIP_CPU_VALGRIND=1 to time instead, which is only a rough check)
 if [ -z "$SKIP_CPU_VALGRIND" ] && command -v valgrind >/dev/null 2>&1; then export CPU_VALGRIND=1; fi
 run "regression: golden renders, health, voices, CPU budget" "$OUT/regress" tests/golden.txt tests/cpu_baseline.txt
-# LIVEnPERF 2.7: app.ld's list of the audio's functions is the one the source gives (tools/lnp_order.py; it needs a
-# clang that builds for the ARM and knows the pragma, 5 or later: without one, said and not run)
-if clang --target=thumbv7m-none-eabi -x c -fsyntax-only /dev/null 2>/dev/null && command -v llvm-objdump >/dev/null; then
-    run "app.ld: the audio's functions, listed as in the source" python3 tools/lnp_order.py --check
-else echo "SKIP  app.ld's list against the source: no clang for thumbv7m here (python3 tools/lnp_order.py --check)"; fi
 # SLOOP's step sequencer (song/4track_mix, slicer/song_gate_stut): rendered only with LNP_SEQ_UI=1 (CPU timed here)
-# (2.7: with CHIP, whose sound a track of those two songs has: retired from the product, not from this build)
-$CC -O2 -w -DLNP_SEQ_UI=1 -DLNP_CHIP=1 -DLNP_OPS4=1 -Ibuild/gen -Ifirmware/src -o "$OUT/regress_seq" tests/regress.c -lm
+$CC -O2 -w -DLNP_SEQ_UI=1 -DLNP_WAVE=1 -Ibuild/gen -Ifirmware/src -o "$OUT/regress_seq" tests/regress.c -lm
 run "regression with SLOOP's sequencer (LNP_SEQ_UI=1): the same golden file, its 2 song renders too" \
     env -u CPU_VALGRIND SKIP_CPU_VALGRIND=1 "$OUT/regress_seq" tests/golden.txt tests/cpu_baseline.txt
 # SLICE (tests/slice_test.c; LIVEnPERF after 1.2.3: built by default): a user-style loop (tests/slice_loop.py) as a
-# slot image (fm1_sample_upload.py build), the built-in BREAK
+# slot image (fm1_sample_upload.py build), and BREAK, the example docs/samples/examples/break.bin (2.7: no more built in)
 python3 tools/gen_waves.py build/genwav >/dev/null &&   # (a test input only: since 1.3 no package has its sounds)
     python3 tests/slice_loop.py "$OUT/slice_loop" >/dev/null &&
     python3 tools/fm1_sample_upload.py build LOOP "$OUT/slice_loop" "$OUT/slice_loop.wav" >/dev/null || fail=1
@@ -464,7 +488,7 @@ python3 tools/gen_waves.py build/genwav >/dev/null &&   # (a test input only: si
 # reverb's tail of the test before, gone with the presets' REVERB
 $CC -O2 -w -DLNP_SEQ_UI=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/slice_test" tests/slice_test.c -lm
 mkdir -p build/slice_demo
-run "SLICE: BREAK's table, AUTO onsets, REV, keys, ONE / GATE / LOOP, demos" "$OUT/slice_test" "$OUT/slice_loop" build/slice_demo
+run "SLICE: BREAK from its slot, AUTO onsets, REV, keys, ONE / GATE / LOOP, demos" "$OUT/slice_test" "$OUT/slice_loop" build/slice_demo
 # (after 1.3, Jim 2026-12-13) nothing of the Hügelton Sample Pack (gen_waves.py) in a package
 run "samples: CC0 only (no gen_waves.py in the build; the GM kit and BREAK from samples-cc0/KIT)" sh tests/cc0_only.sh
 
@@ -475,12 +499,22 @@ if [ -n "$TARGET_BUDGET_WARN" ]; then
     echo "== regression: target cost of the render loops (a warning only: TARGET_BUDGET_WARN)"
     python3 tests/target_budget.py build/felucca.dis tests/target_budget.txt || echo "target cost: OVER BUDGET (warning)"
 else
+run "LIVEnPERF 2.7: the bytes that put the mixing code where a measured build has it (tools/build.py LNP_PIN)" python3 tests/lnp_pin_test.py
 run "regression: target cost of the render loops" python3 tests/target_budget.py \
     build/felucca.dis tests/target_budget.txt
 fi
 # the render split over the two cores (fx.c mix_units): the golden renders and tests/mix_split_test.c (three
 # FORMANT, FM6 or PHYS parts, S&H LFOs, mutes, the drums through the SLICER and the FILTER, the metronome: every
 # split of the units against none) under every mode of the host double of core 1, and under ThreadSanitizer
+for k in 0 1; do $CC -O2 -w -Ibuild/gen -Ifirmware/src -DLNP_TEXTURE=1 -DLNP_SEQ_UI=1 -DLNP_FXLATE=$k -o "$OUT/lnp_fxlate$k" tests/lnp_fxlate_test.c -lm; done
+"$OUT/lnp_fxlate0" "$OUT/fxlate0.bin" && "$OUT/lnp_fxlate1" "$OUT/fxlate1.bin" || fail=1
+run "LIVEnPERF 2.7: the buses, DUST, PUNCH and the master on the second core: the same sound, one block late" "$OUT/lnp_fxlate1" CMP "$OUT/fxlate0.bin" "$OUT/fxlate1.bin"
+rm -f "$OUT/fxlate0.bin" "$OUT/fxlate1.bin"
+for b in 0 1; do
+    $CC -O2 -w $([ $b = 1 ] && echo -DBOARD_SMK37=1) -DFRZ_STEP=100000u -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_freeze0" tests/lnp_freeze_test.c -lm
+    $CC -O2 -w $([ $b = 1 ] && echo -DBOARD_SMK37=1) -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_freeze1" tests/lnp_freeze_test.c -lm
+    run "LIVEnPERF 2.7: FREEZE's reverb halved a piece a block: the same sound as at once (board $b)" "$OUT/lnp_freeze1" $("$OUT/lnp_freeze0")
+done
 run "the render split over the two cores: every mode of the second core's host double (tests/cpu1_modes.sh)" sh tests/cpu1_modes.sh
 
 run "installer CLI (fm1_install.py) against a simulated FM-1" python3 tests/install_test.py
@@ -503,6 +537,13 @@ fi
 $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w \
     -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_view_test" tests/lnp_view_test.c -lm
 run "LIVEnPERF 2.0-A: the page's model for a port (lnp_view: columns, title k/n, footer, rows, header)" "$OUT/lnp_view_test"
+$CC -O1 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -Itests -o "$OUT/lnp_drumfx_test" tests/lnp_drumfx_test.c -lm
+run "LIVEnPERF 2.6.3: FX pressed on the drums' pages: FILTER, SLICER and INSERT move the drums, not the preset" "$OUT/lnp_drumfx_test"
+for b in fm1: "smk:-DBOARD_SMK37=1"; do
+    $CC -O1 -w ${b#*:} -Ibuild/gen -Ifirmware/src -Ifirmware/hal -Itests -o "$OUT/lnp_wheels_${b%%:*}" tests/lnp_wheels_test.c -lm
+    run "LIVEnPERF 2.7 (${b%%:*}): the wheels: a preset's pages one sequence, Show's shift, the fourth wheel the intensity of what is seen" \
+        "$OUT/lnp_wheels_${b%%:*}"
+done
 # LIVEnPERF 2.1 (Jim 2026-12-18, the presets first): the navigation, FM-1 and SMK-37 (the same code), ASan + UBSan
 for b in fm1: "smk:-DBOARD_SMK37=1"; do
     san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \
@@ -513,17 +554,18 @@ done
 for b in fm1: "smk:-DBOARD_SMK37=1"; do
     san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \
         -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_glo23_${b%%:*}" tests/lnp_glo23_test.c -lm &&
-    run "LIVEnPERF 2.3 (${b%%:*}): GLO: SELECT, PRESETS, ALGORITHM walk its pages and edit nothing; SAVE held nothing; PLAYER CH only with MULTI, GLO k/n; CLICK OFF/ON; the SMK: MODE CONTROL asked, < > and the pads nothing" "$OUT/lnp_glo23_${b%%:*}"
+    run "LIVEnPERF 2.3 (${b%%:*}): GLO: SELECT, PRESETS walk its pages and edit nothing, ALGORITHM nothing; SAVE held nothing; PLAYER CH only with MULTI, GLO k/n; CLICK OFF/ON; the SMK: MODE CONTROL asked, < > and the pads nothing" "$OUT/lnp_glo23_${b%%:*}"
 done
 # LIVEnPERF 2.5 (Jim 2026-12-22): SELECT turns the pages on every screen that has more than one, ASan + UBSan
 for b in fm1: "smk:-DBOARD_SMK37=1"; do
     san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \
         -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_select_${b%%:*}" tests/lnp_select_test.c -lm &&
-    run "LIVEnPERF 2.5 (${b%%:*}): SELECT turns the pages on every screen, no wrap, nothing edited; PRESETS none (GLO apart), said once" "$OUT/lnp_select_${b%%:*}"
+    run "LIVEnPERF 2.5 (${b%%:*}): SELECT and PRESETS turn the pages on every screen, no wrap, nothing edited; a preset's pages and the drums' one sequence" "$OUT/lnp_select_${b%%:*}"
 done
 # LIVEnPERF 2.7 (Jim 2026-12-23): a synth's panel on the pages, from the list both firmwares read, ASan + UBSan
 for b in short:-DLNP_PANEL_SHORT=1 long:-DLNP_PANEL_SHORT=0; do   # (the FM-1's short names; the list's own, as the SMK-37 shows)
-    san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \
+    pw=   # (after 2.7: neither board has WAVE)
+    san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} $pw \
         -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_panel_${b%%:*}" tests/lnp_panel_test.c -lm &&
     run "LIVEnPERF 2.7 (${b%%:*} names): the J-106's panel on the pages: its rows, the knobs' values, SELECT and EDIT, no value lost" "$OUT/lnp_panel_${b%%:*}"
 done
@@ -531,7 +573,7 @@ done
 for b in fm1: "smk:-DBOARD_SMK37=1"; do
     san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \
         -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_showvol_${b%%:*}" tests/lnp_showvol_test.c -lm &&
-    run "LIVEnPERF 2.7 (${b%%:*}): SHOW: PRESETS the preset's volume, ALGORITHM the drums', given back leaving Show" "$OUT/lnp_showvol_${b%%:*}"
+    run "LIVEnPERF 2.7 (${b%%:*}): SHOW's shift (SAVE): ALGORITHM the preset's volume, PRESETS the drums', given back leaving Show" "$OUT/lnp_showvol_${b%%:*}"
 done
 # LIVEnPERF 2.6 (Jim on the Pro): the red mark only for what was edited, FM-1 and SMK-37, ASan + UBSan
 for b in fm1: "smk:-DBOARD_SMK37=1"; do
@@ -553,6 +595,11 @@ for b in fm1: "smk:-DBOARD_SMK37=1"; do
         -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_lang_${b%%:*}" tests/lnp_lang_test.c -lm &&
     run "LIVEnPERF 2.5 (${b%%:*}): GLO > LANGUAGE, the editor's cmd 102 (cut, damaged, out of order, PLAY, SHOW: refused, only its own flash written), every text, names as they are; es pt it fr de ru" \
         sh -c 'for l in es pt it fr de ru; do "$0" "$1/$l.lnplang" "$1/$l.exp" || exit 1; done' "$OUT/lnp_lang_${b%%:*}" "$OUT"
+done
+# LIVEnPERF 2.6.3 (QA): a value that is a list of names, a name a detent, on both panels
+for b in fm1: "smk:-DBOARD_SMK37=1"; do
+    $CC -O1 -w ${b#*:} -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_names_${b%%:*}" tests/lnp_names_test.c -lm &&
+    run "LIVEnPERF 2.6.3 (${b%%:*}): a value that is a list of names: a name a detent, up and down, on every engine" "$OUT/lnp_names_${b%%:*}"
 done
 # LIVEnPERF 2.2 (ux/lectura-1m, Jim 2026-12-18): STAGE read at 1 m, FM-1 and SMK-37, ASan + UBSan, nothing cut
 for b in fm1: "smk:-DBOARD_SMK37=1"; do

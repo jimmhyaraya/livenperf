@@ -1683,9 +1683,9 @@ int main(void)
                                                           * stays. A detent counted after the wheel's read waits */
             int16_t kit = TDRUM->p[P_E0], bpm = song.g[G_BPM], ff = song.g[G_FXFADE];
             uint32_t i;
-            for (i = 0; i < 4u; i++)
-                wheel(1);
-            CHECK(on_drum_page() && drum_page == 2u && TDRUM->p[P_E0] == kit, "K2 on KIT: DRUM, the last (2.5)");
+            wheel(1);                                    /* (2.7: after DRUM the drums' FX, one sequence; 2.5: DRUM the
+                                                          * last, four detents stayed on it) */
+            CHECK(on_drum_page() && drum_page == 2u && TDRUM->p[P_E0] == kit, "K2 on KIT: DRUM (2.5)");
             wheel(-1);
             enc_hold = 0;
             lnp_lvl_wheel();
@@ -1865,23 +1865,35 @@ int main(void)
             uint32_t w = fl_erases + fl_progs;
             song.playing = 0;
             ui.msg[0] = 0;
-            wheel(1);                                    /* (2.0: PRESETS and SELECT walk the song's sounds) */
+            wheel(1);                                    /* (2.7, Jim 2026-12-25: the banks' wheel says the bank first) */
+            CHECK(lnp_show && lnp_place == p0 && !strncmp(ui.msg, "BANK ", 5), "Show: the banks' wheel, its first detent "
+                  "says the bank (%u, was %u; %s)", (unsigned)lnp_place, (unsigned)p0, ui.msg);
+            fm1_ms += 2500;                              /* (past the time its next detents change the bank) */
+            frames(2);
+            encs[panel.enc[EN_SELECT]] += 1;             /* (2.0: the presets' wheel walks the song's sounds) */
+            frames(2);
+            fm1_ms += 200;
             CHECK(lnp_show && (lnp_nsounds() < 2u || lnp_place != p0) && lnp_tsnd[song.sel] == lnp_place &&
                   strcmp(ui.msg, "SHOW LOCK") != 0, "Show: PRESETS steps to the next sound (%u, was %u; %s)",
                   (unsigned)lnp_place, (unsigned)p0, ui.msg);
-            wheel(-1);
+            encs[panel.enc[EN_SELECT]] -= 1;
+            frames(2);
+            fm1_ms += 200;
             CHECK(lnp_place == p0, "Show: and back (%u)", (unsigned)lnp_place);
             s0 = song.sel;
-            {                                            /* (2.7, Jim 2026-12-23: the drums' volume; 2.0: the tempo) */
+            {                                            /* (2.7, Jim 2026-12-25: the tempo again, as 2.0; the volumes
+                                                          * under SAVE's shift: lnp_showvol_test, lnp_wheels_test) */
                 int16_t d0 = song.g[G_DRLVL];
+                fm1_ms += 1000;
                 encs[panel.enc[EN_ALGO]] -= 1;
                 frames(2);
-                CHECK(song.g[G_DRLVL] == d0 - 1 && song.g[G_BPM] == b0 && song.sel == s0 && strcmp(ui.msg, "SHOW LOCK") != 0,
-                      "Show: ALGORITHM, the drums' volume (2.7; %d -> %d, the tempo %d -> %d)", d0, song.g[G_DRLVL], b0,
+                CHECK(song.g[G_DRLVL] == d0 && song.g[G_BPM] == b0 - 1 && song.sel == s0 && strcmp(ui.msg, "SHOW LOCK") != 0,
+                      "Show: ALGORITHM, the tempo (2.7; the drums %d -> %d, the tempo %d -> %d)", d0, song.g[G_DRLVL], b0,
                       song.g[G_BPM]);
+                fm1_ms += 1000;
                 encs[panel.enc[EN_ALGO]] += 1;
                 frames(2);
-                CHECK(song.g[G_DRLVL] == d0, "Show: ALGORITHM back (%d, was %d)", song.g[G_DRLVL], d0);
+                CHECK(song.g[G_BPM] == b0, "Show: ALGORITHM back (%d, was %d)", song.g[G_BPM], b0);
             }
             CHECK(song.sel == s0 && fl_erases + fl_progs == w, "Show: the sound kept, nothing written");
             hold_btn(B_FX, 1);                           /* (UX Expert, Jim 2026-12-05) FX held: PUNCH */
@@ -2737,14 +2749,17 @@ int main(void)
             uint8_t p0 = lnp_place;
             int16_t l0 = trk[song.sel].p[P_LEVEL];
             ui.msg[0] = 0;
-            encs[panel.enc[EN_SELECT]] -= 1;
+            press(B_SAVE);                               /* (2.7, Jim 2026-12-25: under SAVE's shift, the fourth wheel) */
+            encs[panel.enc[EN_ALGO]] -= 1;
             frames(2);
             CHECK(lnp_place == p0 && trk[song.sel].p[P_LEVEL] == l0 - 1 && strcmp(ui.msg, "SHOW LOCK") != 0,
-                  "2.7: Show: PRESETS, the preset's volume (%d -> %d, the preset %u -> %u)", l0, trk[song.sel].p[P_LEVEL],
-                  (unsigned)p0, (unsigned)lnp_place);
-            encs[panel.enc[EN_SELECT]] += 1;
+                  "2.7: Show: SAVE, ALGORITHM, the preset's volume (%d -> %d, the preset %u -> %u)", l0,
+                  trk[song.sel].p[P_LEVEL], (unsigned)p0, (unsigned)lnp_place);
+            encs[panel.enc[EN_ALGO]] += 1;
             frames(2);
-            CHECK(trk[song.sel].p[P_LEVEL] == l0, "2.7: Show: PRESETS back (%d, was %d)", trk[song.sel].p[P_LEVEL], l0);
+            CHECK(trk[song.sel].p[P_LEVEL] == l0, "2.7: Show: ALGORITHM back (%d, was %d)", trk[song.sel].p[P_LEVEL], l0);
+            fm1_ms += 4000;                              /* (the shift over by itself) */
+            frames(3);
         }
         press(B_ENV);
         CHECK(lnp_scene == 0 && trk[0].eng_req == ENGI_TINE, "Show: ENV, the previous scene");
@@ -4044,8 +4059,8 @@ int main(void)
                       "1.4: U2, U24, U25, U42, U43, U101, U126, U144 as they were; SUB BASS a bass, WARM PAD a pad, OLD unknown");
                 for (i = ok = 0; i < UP_SLOTS; i++)
                     ok += (uint32_t)up_used(i);
-                CHECK(ok == 8u && up_bank_xip[0] && up_bank_xip[3] && !up_bank_xip[4] && UP_SLOTS == 546u,
-                      "1.4: nothing else (%u), banks 1..4 written, 546 slots (1.4.1)", (unsigned)ok);
+                CHECK(ok == 8u && up_bank_xip[0] && up_bank_xip[3] && !up_bank_xip[4] && UP_SLOTS == 504u,
+                      "1.4: nothing else (%u), banks 1..4 written, 504 slots (2.7)", (unsigned)ok);
                 if (!j) {
                     st_erase(st_sector(OBJ_UB0 + 3, 0)), st_erase(st_sector(OBJ_UB0 + 3, 1));
                     st_erase(st_sector(OBJ_UB0 + 2, 0)), st_erase(st_sector(OBJ_UB0 + 2, 1));
@@ -4297,6 +4312,39 @@ int main(void)
             t->p[P_E0] = 2;                              /* VIBES: not installed, silent (no fallback for the knob) */
             sample_note_on(t, &v);
             CHECK(v.s[6] == 1, "1.1: a set not installed: silent");
+        }
+        {   /* 2.7 (Jim): SLICE's BREAK out of the program, an example: without it each of its presets plays TINE EP and says
+             * so, a save keeps the SLICE sound, SOUND -/+ passes it; with it in a slot it plays */
+            uint32_t pi, bad = 0;
+            FILE *g = fopen("docs/samples/examples/break.bin", "rb");
+            n = g ? fread(img, 1, sizeof img, g) : 0;
+            if (g)
+                fclose(g);
+            memset(nor + SMP_USER_OFF(1), 0xFF, SMP_USER_LEN(1)), smp_user_scan(1);
+            sg.snd[LNP_SND].engine = ENGI_SLICE;
+            for (pi = 0; pi < ENG_SLICE.npresets; pi++) {
+                lnp_snd_t d;
+                sg.snd[LNP_SND].preset = (uint8_t)pi;
+                ui.msg[0] = 0;
+                lnp_snd_to(t, &sg, LNP_SND, 1);
+                bad += t->eng_req != ENGI_SLICE || !lnp_snd_noset(&sg, LNP_SND);
+                frames(2);
+                bad += t->eng_req != ENGI_FM6 || strncmp(ui.msg, "BREAK NOT INSTALLED", 19) != 0;
+                d = sg.snd[LNP_SND];
+                lnp_smp_cap = 1, lnp_snd_from(&d, (uint32_t)(t - trk)), lnp_smp_cap = 0;
+                bad += d.engine != ENGI_SLICE || d.preset != pi;
+            }
+            CHECK(!bad, "2.7: SLICE without BREAK: TINE EP, BREAK NOT INSTALLED, a save keeps SLICE (%u wrong of %u)", bad, pi);
+            CHECK(n > 512u && n <= SMP_USER_LEN(1), "2.7: the BREAK example fits a slot (%u B)", (unsigned)n);
+            memcpy(nor + SMP_USER_OFF(1), img, n), smp_user_scan(1);
+            for (bad = pi = 0; pi < ENG_SLICE.npresets; pi++) {
+                sg.snd[LNP_SND].preset = (uint8_t)pi;
+                ui.msg[0] = 0;
+                lnp_snd_to(t, &sg, LNP_SND, 1);
+                frames(2);
+                bad += t->eng_req != ENGI_SLICE || ui.msg[0] || lnp_snd_noset(&sg, LNP_SND);
+            }
+            CHECK(!bad, "2.7: with BREAK in USR2 all of SLICE's presets play as SLICE (%u not)", bad);
         }
         memset(nor + SMP_USER_OFF(1), 0xFF, SMP_USER_LEN(1)), smp_user_scan(1);
         lnp_smp_fb_on = 0;

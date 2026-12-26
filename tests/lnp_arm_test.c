@@ -150,8 +150,19 @@ int main(void)
         FORK(stage(); uint32_t s0 = song.sel; press(B_SEQ); for (i = 0; i < c; i++) knob(EN_PRESET, 1); fm1_ms += 300;
              uint32_t pg = ui.page, dp = drum_page, od = (uint32_t)on_drum_page(), ds = song.sel;
              knob(EN_SELECT, -1);                        /* (2.5: the presets' wheel; SELECT walks them) */
-             CHECK(!lnp_stage && ui.page == pg && (uint32_t)on_drum_page() == od && (!od || drum_page == dp) && song.sel == ds,
-                   "drums %u: the presets' wheel does nothing (%u %s)", c, ui.page, PAGES[ui.page].title);
+             /* (2.7, Jim 2026-12-25, UX: the two wheels walk the same pages; 2.1 to 2.6.2: the presets' did nothing here)
+              * a page back, GROOVE the first: no level left, the keys still on the drums */
+             if (!c)
+                 CHECK(!lnp_stage && ui.page == pg && (uint32_t)on_drum_page() == od && song.sel == ds,
+                       "drums 0: the presets' wheel back off the first page (%u %s)", ui.page, PAGES[ui.page].title);
+             else {
+                 uint32_t p1 = ui.page, d1 = drum_page, o1 = (uint32_t)on_drum_page();
+                 CHECK(!lnp_stage && (!o1 || song.sel == ds) && (p1 != pg || o1 != od || d1 != dp),
+                       "drums %u: the presets' wheel -1: no page back (%u %s)", c, ui.page, PAGES[ui.page].title);
+                 knob(EN_SELECT, 1), knob(EN_PRESET, -1);
+                 CHECK(ui.page == p1 && drum_page == d1 && (uint32_t)on_drum_page() == o1,
+                       "drums %u: SELECT -1 and the presets' wheel -1: not the same page", c);
+             }
              press(B_HOME);
              CHECK(lnp_stage, "drums %u: HOME: STAGE, where SEQ was tapped", c);
              CHECK(song.sel == s0, "drums %u: the keys back on %u (%u)", c, s0, song.sel));

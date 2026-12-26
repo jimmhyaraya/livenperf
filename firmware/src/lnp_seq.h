@@ -286,6 +286,7 @@ static int lnp_on_show_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2);
 static volatile uint8_t lnp_ccm_on, lnp_ccm_new;   /* (new: set here, its place not taken yet: lnp_ccm_bind) */
 static volatile int16_t lnp_ccm_v[NTRK][2];
 static uint8_t lnp_ccm_pl[NTRK];
+static void lnp_on_wheel(uint32_t ch, const track_t *t, uint32_t cc);   /* seq.c events_block: a CC on a track's channel */
 static void lnp_on_cc_mix(const track_t *t, const int16_t *slot);   /* seq.c midi_cc: a value the map set */
 #if LNP_AT
 static int lnp_on_at_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2);   /* (2.0-A) a keyboard's pressure */

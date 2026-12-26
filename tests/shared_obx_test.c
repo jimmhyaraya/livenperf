@@ -9,25 +9,29 @@
  *   gcc -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o out tests/shared_obx_test.c -lm */
 #define RAMP_NO_MAIN
 #include "lnp_ramp_test.c"
-#define DRV_SWEEP(p, st) ((p)[P_X0] = (int16_t)(st))
+#define DRV_SWEEP(p, on) ((p)[OBX_SWP] = (int16_t)(on))
+#define DRV_F1(p, st) ((p)[OBX_FRQ1] = (int16_t)(st))
+#define DRV_SW(p, b) ((p)[OBX_SW] = (int16_t)(OBX_SW_27 | (b)))
+#define DRV_TRK(p, on) ((p)[OBX_TRK] = (int16_t)(on))
+#define NVD (8u + OBX_NX)
 #include "shared_obx_drv.h"
 static const uint64_t OBX_REF[DRV_N] = {
-    0xa3c764b069d348fbull, 0xdeff3cfbc2a91143ull, 0xee3a6839b937161bull, 0xeb0f99f84fd5c7fdull,
-    0x2418601cf0425fedull, 0x485d63e598423649ull, 0x90110d4d750ef379ull, 0x75c26b93ce9da6a5ull,
-    0xd7aa09ccbb633dcfull, 0xde89aedd128e02b1ull, 0xb914dd1c75ab8757ull, 0x65659a7023b462c9ull,
-    0x39a67b0b6c310affull, 0x2597a599c21f0e0bull, 0xfa2071fe2fc48809ull, 0x359528c1a8f8095dull,
-    0xafa9f51cb424511dull, 0x7203eaeef71130a5ull, 0x0d49e5c9418e620dull, 0x7df38a7d5ceea6a1ull,
-    0x6e243da928f04f8bull, 0x3bb4c5fa0ff89b21ull, 0x23992c35ccddc455ull, 0x8c7899d616190f77ull,
-    0xeb8fd71b9d7e7951ull, 0xb8b920c1df37478full, 0x72235ba532076bd9ull, 0xa1609d82bc9574c7ull,
-    0x0d89d9d1b73d85c9ull, 0x60d5c33e5e7f9fe5ull, 0x37475b8a24651bd1ull, 0x6ce054544fec7bc5ull,
-    0x06f571f5d43a854bull, 0x4b59a017a33ca59full, 0x2dbcd4e68d6796a7ull, 0x78386d46a26837adull,
-    0x3efea13f81daf7b5ull, 0x1231579e3ffe2735ull, 0xdf175bd537fb380bull, 0xbb81b94e3870496full,
-    0xeb5b4ce61507d851ull, 0x32446c9c58945d21ull, 0x2833fb7fd68fb5d5ull, 0xc12eca01ea536b49ull,
-    0xcbc5c61faf3bf71bull, 0x977d527a82f26f91ull, 0x6f1d412a96603c65ull, 0x6bbe84d86f3154a9ull,
-    0x82bb7b0c12b912b1ull, 0xc40dd81fc7916389ull, 0xc622a826209c0745ull, 0x8ef5be8ad1bc0471ull,
-    0xe0ef1f0b4cdc22f7ull, 0xd0dfe03f07a01667ull, 0x851cb76b2a72243bull, 0x02a8f0d8d1c11ad3ull,
-    0x11be1d8230371253ull, 0xe5cb31b5e7ddd563ull, 0x9a48eee7950a8f13ull, 0x572221fe81b12827ull,
-    0x05a37796baf8d061ull, 0xd653f01a2d07c2e7ull, 0x407246bff4ced81full, 0xc944f1f2289a81a9ull,
+    0xd48d0f6cc440ac8full, 0xb635a00913aaaa97ull, 0x9aef1f0e4d316f6bull, 0x19fc2e7f426612e9ull,
+    0x4fdb140fd58ed1b1ull, 0xb1423f285c87952bull, 0xf3fb2a6b97276845ull, 0xc0de2d5b1eb51fc3ull,
+    0xdcaaa0121dec7b05ull, 0x162735a67118a519ull, 0xe00da096ee53cd2bull, 0x0d2eed78c679eb8full,
+    0xfbea7248c2a6f4bbull, 0x84bde173c1c90b1dull, 0x367f2023cb13abb9ull, 0x866258912adda64full,
+    0x2a807497b05579e7ull, 0x178341da67ccdf35ull, 0x08a07c6dd5ffbb69ull, 0xcc23bdba134d3065ull,
+    0x070e9bc4ccd50015ull, 0x0ff4adb57b7355bdull, 0xebfc34eb6d43b979ull, 0xcb4db00655b1f887ull,
+    0xd8b7cc5b83372e99ull, 0x1679c52cd5075125ull, 0x48b7b09bf7f1806full, 0xf56bdbdc0e97e6ebull,
+    0x00857a4d6af6ff45ull, 0x1c3eddce2579fe4bull, 0x12ac3d3d4b0487a1ull, 0x95619c8b4676d621ull,
+    0x1679c52cd5075125ull, 0xac736d88b2a47491ull, 0xdcb4e97b327aaa95ull, 0x4fa95e66cff9b56dull,
+    0xc228860fdd0dddf3ull, 0x0743ed0ddd530e71ull, 0x430ffbb87136dbb5ull, 0x3af865e95087729full,
+    0x4b5a7a867ff0fe47ull, 0x1679c52cd5075125ull, 0x5994ab21516bffcfull, 0x216c1b675cb04633ull,
+    0xc5215eac4e19c593ull, 0x2b0d4feefa5e4c63ull, 0x166d14583cb241c7ull, 0xad8103bfd500a461ull,
+    0xa41d4f9d28c92afdull, 0xb9cf00e99bebf417ull, 0xc67921d007ef656full, 0xbc98656e5dcce669ull,
+    0xf0db88aab527b5bfull, 0x63fbff330300e9f3ull, 0xb87d72f1834000e3ull, 0xabcd71fd71e81121ull,
+    0xa9c68eef1e071d1full, 0x8039517e761f6725ull, 0xdd36d729ce911a81ull, 0xd611f553520c0fd9ull,
+    0xbe43b5059344307full, 0x38ede66ecb1a0383ull, 0x06892108cbda332bull, 0x6bf215de99da091full,
 };
 static int32_t rmax(track_t *t, uint32_t n)                 /* n blocks of the part alone: its peak */
 {
@@ -92,7 +96,7 @@ int main(int argc, char **argv)
 
     for (bad = 0, i = 0; i < ENG_OBX.npresets; i++) {        /* the presets */
         obx_load(i);
-        for (k = 0; k < 20u; k++)
+        for (k = 0; k < NVD; k++)
             bad += t->p[vid(k)] < vd(k)->min || t->p[vid(k)] > vd(k)->max;
         bad += strlen(ENG_OBX.presets[i].name) > 10u;
         for (r = 0; r < 8u; r++) {
@@ -110,7 +114,7 @@ int main(int argc, char **argv)
     snprintf(m, sizeof m, "OBX: %u presets in range, bounded, each key heard (the softest %d)", i, mn);
     check(!bad && mn > 200, m);
 
-    for (bad = 0, mx = 0, k = 0; k < 20u; k++)               /* each value over its range, 8 keys held */
+    for (bad = 0, mx = 0, k = 0; k < NVD; k++)               /* each value over its range, 8 keys held */
         for (r = 0; r < 2u; r++) {
             obx_load(ENG_OBX.npresets - 1u);
             t->p[P_X5] = (int16_t)r;
@@ -144,7 +148,7 @@ int main(int argc, char **argv)
             if (str_eq(ENG_OBX.presets[i].name, PN[n]))
                 en.pi = i;
         obx_load(en.pi);
-        for (k = 0; k < 20u; k++) {
+        for (k = 0; k < NVD; k++) {
             int x = t->p[vid(k)], to = x - vd(k)->min > vd(k)->max - x ? vd(k)->min : vd(k)->max;
             eng_case(vd(k)->label, vid(k), x, to, 0);
             if (!vd(k)->names)
@@ -209,7 +213,7 @@ int main(int argc, char **argv)
         for (i = 0; i < NELEM(PAGES); i++) {
             if (PAGES[i].scope == SC_TRACK && PAGES[i].id[0] == P_ED_FLT)
                 pg = &PAGES[i];
-            if (PAGES[i].scope == SC_TRACK && PAGES[i].id[0] >= P_X0 && PAGES[i].id[0] < P_NALL)
+            if (PAGES[i].scope == SC_TRACK && PAGES[i].id[0] >= P_X0 && PAGES[i].id[0] < P_VINT)   /* (QA T27-1: VINTAGE is every engine's) */
                 np++, x += page_shown(&PAGES[i]) != 0;
             if (PAGES[i].id[0] >= P_PK0 && page_shown(&PAGES[i]))
                 pk++;
@@ -236,13 +240,78 @@ int main(int argc, char **argv)
             memcpy(v, t->p, sizeof v);
             up_pack(&c, ENGI_OBX, "X", v, 0);
             up_cvalues(&c, w);
-            for (i = 0; i < 20u; i++)
+            for (i = 0; i < NVD; i++)
                 bad += v[vid(i)] != w[vid(i)];
             for (i = P_ATK; i <= P_LD_AMP; i++)
                 bad += v[i] != w[i];
             bad += v[P_VOICE] != w[P_VOICE] || v[P_GLIDE] != w[P_GLIDE] || v[P_TRANS] != w[P_TRANS];
         }
         check(!bad, "OBX: 200 USER sounds stored and loaded: every value the same");
+    }
+    {   /* (2.7) a USER sound of 2.6: its MIX, SWEEP, VCO, LFO > PIT and > FLT made the original's controls, once */
+        static const struct { int16_t mix, sweep, vco, trk, pit, flt; int16_t sw, to, swp, tk, dep; } O[] = {
+            {64, 0, 0, 127, 0, 0, 3, 15, 0, 1, 0},    {0, 0, 0, 0, 5, 0, 1, 15, 0, 0, 7},     {127, 20, 1, 40, -7, 0, 2, 5, 1, 1, 10},
+            {25, 0, 2, 20, 0, 30, 1 | 2 | 4 | 8, 8, 0, 0, 45}, {100, 0, 0, 127, 30, 4, 2, 15, 0, 1, 42},
+        };
+        up_crec_t c;
+        int16_t v[P_NALL], w[P_NALL];
+        for (bad = 0, n = 0; n < NELEM(O); n++) {
+            obx_load(ENG_OBX.npresets - 1u);
+            memcpy(v, t->p, sizeof v);
+            v[P_E3] = O[n].mix, v[P_X0] = O[n].sweep, v[P_X4] = O[n].vco, v[P_X6] = O[n].trk;
+            v[P_LD_PIT] = O[n].pit, v[P_LD_FLT] = O[n].flt, v[P_TRANS] = -12, v[P_X12] = 0;
+            up_pack(&c, ENGI_OBX, "OLD", v, 0);          /* (as 2.6 wrote it: P_X12's place, TYPE's value) */
+            c.p[P_FTYPE] = (int8_t)(n % 7u);
+            up_cvalues(&c, w);
+            i = w[P_X12] != (OBX_SW_27 | O[n].sw) || w[P_X4] != O[n].to || w[P_X0] != O[n].swp || w[P_X6] != O[n].tk ||
+                w[P_LD_PIT] != O[n].dep || w[P_LD_FLT] || w[P_E3] || w[P_TRANS] != -12 || w[P_FTYPE];
+            if (i)
+                printf("  2.6's %u: %d %d %d %d %d\n", n, w[P_X12], w[P_X4], w[P_X0], w[P_X6], w[P_LD_PIT]);
+            memcpy(v, w, sizeof v);
+            up_pack(&c, ENGI_OBX, "NEW", v, 0), up_cvalues(&c, w);
+            bad += i + (memcmp(v, w, sizeof v) != 0);
+        }
+        check(!bad, "OBX: USER sounds of 2.6 made the original's controls, and only once");
+    }
+    {   /* (2.7) the panel's switches: each its own bit, the mark of 2.7 kept; the waves SAW or PLS */
+        for (bad = 0, n = 0, i = 0; i < 32u; i++) {
+            const lnp_sw_t *w = lnp_sw_at(ENGI_OBX, i);
+            const param_desc_t *d;
+            int32_t v;
+            if (!w)
+                continue;
+            n++;
+            obx_load(ENG_OBX.npresets - 1u);
+            v = t->p[w->id], d = track_desc(t, w->id);
+            v = (int32_t)(((uint32_t)(v + w->off) ^ 1u << w->bit) & w->msk) - w->off;
+            bad += v < d->min || v > d->max || ((v ^ t->p[w->id]) & ~(1 << w->bit)) || str_len(w->name) > 5u;
+        }
+        obx_load(ENG_OBX.npresets - 1u);
+        bad += track_desc(t, P_E4)->min != 1 || track_desc(t, P_E5)->max != 2;
+        t->p[P_E4] = 3, bad += track_desc(t, P_E4)->max != 3;
+        check(!bad && n == 11u, "OBX: eleven switches, a bit each; a wave SAW or PLS, one of 2.6's kept until turned");
+    }
+    {   /* (2.7) the output's two poles, a mono line's too; the volume's attack: the top in the same time, half of it sooner */
+        int32_t o[CTL], half = 0, top = 0;
+        obx_load(ENG_OBX.npresets - 1u);
+        t->p[P_VOICE] = V_LEGATO;
+        trk_note_on(t, 48, 100), rmax(t, 8);
+        bad = !obx_part(t)->oz[0][1] && !obx_part(t)->oz[0][0];
+        obx_load(ENG_OBX.npresets - 1u);
+        t->p[P_ATK] = 60;
+        trk_note_on(t, 48, 100);
+        for (i = 1; i < 4000u && !top; i++) {
+            engine_block(t), track_render(t, o, CTL);
+            for (k = 0; k < NVOICE && !t->v[k].active; k++)
+                ;
+            if (!half && t->v[k].env >= 1 << 23)
+                half = (int32_t)i;
+            if (t->v[k].env >= 1 << 24)
+                top = (int32_t)i;
+        }
+        k = (uint32_t)((1 << 24) / ENV_LIN[60]);
+        snprintf(m, sizeof m, "OBX: the output's poles on; ATK 60: half at %d blocks, the top at %d (straight: %u)", half, top, k);
+        check(!bad && half * 10 < top * 4 && abs(top - (int32_t)k) < 4, m);
     }
     printf("shared obx: %s\n", fails ? "FAILED" : "ok");
     return fails;
