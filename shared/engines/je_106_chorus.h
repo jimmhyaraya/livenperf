@@ -13,13 +13,16 @@
  * By the service manual (Yei 0.6.4, `hw`; sounds saved before keep the one above): II sweeps as far as I (the switch
  * changes the speed alone), nothing touches the dry (1, + 1.205 wet: 47K / 39K), and the four 2-pole filters around
  * each BBD, here two in front of the line, once for both sides: 7328 Hz Q 0.49 and 9166 Hz Q 1.16 (within 0.1 dB of the
- * circuit's to 13 kHz, the line's interpolation counted). */
+ * circuit's to 13 kHz, the line's interpolation counted).
+ * How much louder it is (Yei 0.9.9.5, JJ: a little softer than the original): the circuit's sum is +3.9 dB over OFF, ours
+ * was +3.4 on average; JCH_OUT takes 0.8 dB from all that leaves while it is ON, so its timbre stays. */
 #ifndef JE_106_CHORUS_H
 #define JE_106_CHORUS_H
 #define JCH_LEN 512u                                  /* > 5.43 ms at 44.1 kHz (240 samples) */
 #define JCH_DRY 14139                                 /* Q14 */
 #define JCH_WET 20595
 #define JCH_WET_HW 19743
+#define JCH_OUT 14942                                 /* .. and what leaves with it ON, dry and wet alike: 0.8 dB less (above) */
 #define JCH_ON 16384                                  /* the wet's share w, whole */
 #define JCH_FADE 24                                   /* .. a sample: 683 samples, 15 ms from OFF to ON and back */
 #define JCH_GLIDE 9                                   /* another mode's depth: a 512th of the way a sample (~12 ms) */
@@ -77,7 +80,7 @@ static void juno_chorus(juno_chorus_t *c, uint32_t mode, uint32_t hw, const int3
             c->lp[i] = hw ? in[0] : c->buf[(c->w - 146u) & (JCH_LEN - 1u)] << 1;
     }
     for (i = 0; i < n; i++) {
-        int32_t x = in[i], tap, lfo, kd, kw;
+        int32_t x = in[i], tap, lfo, kd, kw, kg;
         c->buf[c->w & (JCH_LEN - 1u)] = (hw ? jch_pre(c->lp, x) : x) >> 1;
         c->ph += INC[m];
         c->tri += (tri - c->tri) >> JCH_GLIDE;
@@ -87,6 +90,8 @@ static void juno_chorus(juno_chorus_t *c, uint32_t mode, uint32_t hw, const int3
         lfo = (osc_tri(c->ph) * (c->tri >> 8) + (c->sin >> 8 ? osc_sine(c->ph) * (c->sin >> 8) : 0)) >> 15;   /* Q8 samples */
         kd = hw ? 16384 : 16384 - ((16384 - JCH_DRY) * c->on >> 14);
         kw = (hw ? JCH_WET_HW : JCH_WET) * c->on >> 14;
+        kg = 16384 - ((16384 - JCH_OUT) * c->on >> 14);
+        kd = kd * kg >> 14, kw = kw * kg >> 14;
         for (tap = 0; tap < 2; tap++) {
             int32_t d = center + (tap ? -lfo : lfo);
             uint32_t di = (uint32_t)d >> 8;
