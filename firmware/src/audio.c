@@ -122,7 +122,11 @@ static void audio_block(int32_t *out, uint32_t n)       /* mix (fx.c), then Q15 
 /* overload: shed_voice (voice.c). LIVEnPERF 2.7: past 92 % of a half (it was 85, met on the SMK-37 by one part, the
  * drums and a PUNCH with no late half); 85 while the computer records: the USB audio takes its share between halves too */
 #define SHED_T(pct) (HALF_FRAMES * 1000000u / FS * (pct) / 100u * FM1_TICKS_PER_US)   /* ticks */
-#if FELUCCA_UAC
+#if FELUCCA_UAC && BOARD_SMK37                 /* (the SMK-37: 85 always, as 2.6.2: from 92, 5 starts to record in 40 at the
+                                                * heaviest load had a late half. Written as a choice still, 7 ticks (under 1 us)
+                                                * apart: the same instructions, so nothing of the audio moves) */
+#define SHED_NOW() (uac.feed ? SHED_T(85u) : SHED_T(85u) + 7u)
+#elif FELUCCA_UAC
 #define SHED_NOW() (uac.feed ? SHED_T(85u) : SHED_T(92u))
 #else
 #define SHED_NOW() SHED_T(92u)
