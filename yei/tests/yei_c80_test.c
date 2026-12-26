@@ -135,13 +135,13 @@ static double qof(int hp, int res, int gen)
     }
     return g;
 }
-#define LW(x) ((x) + ((x) - 102) / 2.0)               /* (je_c80b.c C8_LAWC) */
+#define LW(x) ((x) + ((x) - 114) * 37 / 64.0)          /* (je_c80b.c C8_LAWC) */
 static void res(void)
 {
     double l0 = qof(0, 0, 0), l1 = qof(0, 127, 127), h0 = qof(1, 0, 0), h1 = qof(1, 127, 127), t = 0, m = qof(0, 127, 64);
     uint32_t i, c;
     CHK(fabs(l1 - 5) < .5, "RES  low-pass at its cutoff, RES L 127: x%.2f (Q 5)", l1);
-    CHK(fabs(m - 2.8) < .2, "RES  .. with RESONANCE in the middle: x%.2f (Q 2.8)", m);
+    CHK(fabs(m - 3.45) < .2, "RES  .. with RESONANCE in the middle: x%.2f (Q 3.45)", m);
     CHK(fabs(h1 - 5) < .5, "RES  high-pass at its cutoff, RES H 127: x%.2f (Q 5)", h1);
     CHK(h0 < 1.05 && l0 < 1.05, "RES  0: x%.2f, x%.2f around it, no peak (Q 0.5)", l0, h0);
     /* never self-oscillating: both resonances full on the same cutoff, the waves gone */
@@ -182,23 +182,23 @@ static void env(void)
     t1 = CTL * 1000.0 / FS + reach(LW(112), .1, 8000);
     c1 = cutl(), h1 = cuth();
     t2 = reach(LW(80), .75, 9000);
-    run(0, FS / CTL * 8 * CTL);
+    run(0, FS / CTL * 12 * CTL);
     c2 = cutl(), h2 = cuth();
     trk_note_off(T, 60);
     t3 = reach(LW(64), .45, 9000);
-    CHK(c0 < LW(64) + 4 && fabs(c1 - LW(112)) < .2 && fabs(c2 - LW(80)) < .3 && t3 < 9000 * CTL * 1000.0 / FS,
+    CHK(c0 < LW(64) + 6 && fabs(c1 - LW(112)) < .2 && fabs(c2 - LW(80)) < .3 && t3 < 9000 * CTL * 1000.0 / FS,
         "ENV  LPF 80, INITIAL -16, ATTACK +32: from %.1f to %.1f, held %.1f, let go %.1f", c0, c1, c2, cutl());
     CHK(fabs((c1 - c2) / (h1 - h2) - 2.13) < .05, "ENV  the low-pass moves x%.2f as far as the high-pass (2.13: 100K, 47K)", (c1 - c2) / (h1 - h2));
-    CHK(t2 > 700 && t2 < 1300 && t3 > 700 && t3 < 1300, "ENV  D R at 84: %.0f, %.0f ms (970)  A %.0f", t2, t3, t1);
+    CHK(t2 > 2200 && t2 < 3700 && t3 > 700 && t3 < 1300, "ENV  D R at 84: %.0f, %.0f ms (2900: three times, as a recorded one's; 970)  A %.0f", t2, t3, t1);
     for (k = 0; k < 2; k++) {
         init();
         V1(C8_LPF) = 80, V1(C8_IL) = 40, V1(C8_AL) = 80;
         V1(C8_FA) = V1(C8_FD) = V1(C8_FR) = (int16_t)(k * 127);
         trk_note_on(T, 60, 100);
-        t1 = reach(LW(112), .1, 40000), t2 = reach(LW(80), .75, 20000);
+        t1 = reach(LW(112), .1, 40000), t2 = reach(LW(80), .75, 56000);
         trk_note_off(T, 60);
         t3 = reach(LW(64), .45, 20000);
-        CHK(k ? t1 > 400 && t1 < 5000 && t2 > 7000 && t2 < 12000 && t3 > 7000 && t3 < 12000 : t1 < 6 && t2 < 14 && t3 < 14,
+        CHK(k ? t1 > 250 && t1 < 5000 && t2 > 21000 && t2 < 36000 && t3 > 7000 && t3 < 12000 : t1 < 6 && t2 < 40 && t3 < 14,
             "ENV  A D R at %d: %.1f, %.0f, %.0f ms", k * 127, t1, t2, t3);
     }
 }

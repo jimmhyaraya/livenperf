@@ -66,13 +66,16 @@ typedef struct {
 } c8_part_t;
 static inline c8_part_t *c8_part(const track_t *t) { return (c8_part_t *)C8_MEM(t); }
 #define C8_P(t, k, x) ((int32_t)(t)->p[C8_V(k, x)])
-/* what the levers and the envelope add up to, to the filters' steps: an octave each 9.3 of theirs. The boards give how
- * much each counts against the others, not the chip's octaves a volt: as measured on eight phrases of a recorded one with
- * the levers as its panel shows them (E: from 7 to 11 fit nearly as well); its KEY is exact, a wire to the chip */
-#define C8_LAWC(x) ((x) + (((x) - (102 << 8)) >> 1))
+/* what the levers and the envelope add up to, to the filters' steps: an octave each 8.9 of theirs. The boards give how
+ * much each counts against the others, not the chip's octaves a volt, nor where it lies: measured on eight phrases of a
+ * recorded one, with the levers as its panel shows them; its KEY is exact, a wire to the chip */
+#define C8_LAWC(x) ((x) + (((x) - (114 << 8)) * 37 >> 6))
+#define C8_Q 1536                                       /* .. and what its resonance starts from (E) */
 /* a time's value to the tables': ATTACK 1 ms .. 1 s, DECAY and RELEASE 10 ms .. 10 s */
 #define C8_AT(x) (((x) * 95 + 63) / 127)
 #define C8_DR(x) (32 + C8_AT(x))
+/* .. a decay's, as that recorded one's: the filter's reaches its end in three times the table's, the amplifier's in 1.3 */
+static inline int32_t c8_dk(int32_t i) { return i < 128 ? ENV_EXP[i] : (ENV_EXP[i - 16] * 81 + 128) >> 8; }
 
 /* tan(pi fc / FS), Q20, at a cutoff of 0 .. 128 steps (30 Hz .. 16 kHz, 14.02 an octave) */
 static const uint32_t C8_TAN[129] = {
@@ -177,8 +180,8 @@ static void c8_block(track_t *t)
     int32_t x, mix = p[C8_MIX], res = p[C8_RES];
     uint32_t i, k, nz = 0;
     for (k = 0; k < 2u; k++) {
-        int32_t lp = C8_P(t, k, C8_LPF) << 8, hp = C8_P(t, k, C8_HPF) << 8, rl = (C8_P(t, k, C8_RL) + res) << 7,
-                rh = clamp((C8_P(t, k, C8_RH) + res) << 7, 0, clamp(C8_LAWC(hp), 0, 3968) << 3),      /* (at the bottom, 30 Hz, no peak) */
+        int32_t lp = C8_P(t, k, C8_LPF) << 8, hp = C8_P(t, k, C8_HPF) << 8, rl = clamp(((C8_P(t, k, C8_RL) + res) << 7) + 2 * C8_Q, 0, 127 << 8),
+                rh = clamp(((C8_P(t, k, C8_RH) + res) << 7) + 2 * C8_Q, 0, clamp(C8_LAWC(hp), 0, 3968) << 3),      /* (at the bottom, 30 Hz, no peak) */
                 m = clamp((k ? mix : 127 - mix) * 520, 0, 32767), g = mulq15(C8_P(t, k, C8_LEV) * 258, m),
                 gs = mulq15(C8_P(t, k, C8_SIN) * 258, C8_SGN), gn = C8_P(t, k, C8_NOI) * 258,
                 pw = C8_P(t, k, C8_PW) << 8, pd = C8_P(t, k, C8_PWM) << 8, st = ps->on ? C8_SWG : 1 << 20;
@@ -311,18 +314,18 @@ static void c8_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
         } else {
             if (c->fa) {                               /* (a charge, cut at ATTACK LEVEL; ATTACK's time counts as DECAY's: a recorded one is brightest at once) */
                 int32_t top = al + ((al - il) >> 4) + 65536;
-                fe += mulq16(top - fe, ENV_EXP[C8_AT(C8_P(t, k, C8_FA))]);
+                fe += mulq16(top - fe, ENV_EXP[clamp(C8_AT(C8_P(t, k, C8_FA)) - 8, 0, 127)]);
                 if (fe >= al)
                     fe = al, c->fa = 0;
             } else {
-                fe -= mulq16(fe, ENV_EXP[C8_DR(C8_P(t, k, C8_FD))]);
+                fe -= mulq16(fe, c8_dk(C8_DR(C8_P(t, k, C8_FD)) + 16));
             }
             if (c->ea) {
-                ev += (int32_t)ENV_LIN[C8_AT(C8_P(t, k, C8_A))];
+                ev += mulq16((1 << 24) + (1 << 20) + 65536 - ev, ENV_EXP[C8_AT(C8_P(t, k, C8_A))]);
                 c->ea = ev < 1 << 24;
                 ev = ev > 1 << 24 ? 1 << 24 : ev;
             } else {
-                ev += mulq16(C8_P(t, k, C8_S) * 132104 - ev, ENV_EXP[C8_DR(C8_P(t, k, C8_D))]);
+                ev += mulq16(C8_P(t, k, C8_S) * 132104 - ev, c8_dk(C8_DR(C8_P(t, k, C8_D)) + 4));
             }
         }
         ev = ev < 0 ? 0 : ev;

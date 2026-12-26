@@ -174,28 +174,28 @@ static const c8_y_t C8_Y[NELEM(DUAL_PRESETS)] = {
 };
 #define DUAL_LV(trim) (104 + (trim))
 static const uint8_t DUAL_LVL[NELEM(DUAL_PRESETS)] = {   /* (tools/yei_levels.py) */
-    DUAL_LV(-33),   /* Brass 16+8 */
+    DUAL_LV(-34),   /* Brass 16+8 */
     DUAL_LV(-32),   /* Night Brass */
-    DUAL_LV(-31),   /* Night String */
-    DUAL_LV(-22),   /* Soft Guitar */
+    DUAL_LV(-29),   /* Night String */
+    DUAL_LV(-20),   /* Soft Guitar */
     DUAL_LV(-22),   /* Guitar Bass */
-    DUAL_LV(-21),   /* Two Guitars */
-    DUAL_LV(-32),   /* Air Flute */
-    DUAL_LV(-28),   /* Strings 1+2 */
-    DUAL_LV(-5),   /* E.Piano */
-    DUAL_LV(-18),   /* Clavi 1+2 */
-    DUAL_LV(-6),   /* Harpsi 1+2 */
-    DUAL_LV(-37),   /* Organ 1+2 */
-    DUAL_LV(-21),   /* Funky 1+2 */
-    DUAL_LV(-32),   /* Funky 3+4 */
-    DUAL_LV(-33),   /* Brass 1+3 */
+    DUAL_LV(-19),   /* Two Guitars */
+    DUAL_LV(-30),   /* Air Flute */
+    DUAL_LV(-30),   /* Strings 1+2 */
+    DUAL_LV(-6),   /* E.Piano */
+    DUAL_LV(-21),   /* Clavi 1+2 */
+    DUAL_LV(-8),   /* Harpsi 1+2 */
+    DUAL_LV(-36),   /* Organ 1+2 */
+    DUAL_LV(-24),   /* Funky 1+2 */
+    DUAL_LV(-34),   /* Funky 3+4 */
+    DUAL_LV(-31),   /* Brass 1+3 */
     DUAL_LV(-28),   /* Brass+String */
-    DUAL_LV(-32),   /* Flute+String */
-    DUAL_LV(-22),   /* Bass */
-    DUAL_LV(-30),   /* Sine Lead */
-    DUAL_LV(-35),   /* Flute+Guitar */
-    DUAL_LV(-3),   /* Ring Bells */
-    DUAL_LV(-19),   /* Trem. Piano */
+    DUAL_LV(-34),   /* Flute+String */
+    DUAL_LV(-20),   /* Bass */
+    DUAL_LV(-28),   /* Sine Lead */
+    DUAL_LV(-33),   /* Flute+Guitar */
+    DUAL_LV(-13),   /* Ring Bells */
+    DUAL_LV(-21),   /* Trem. Piano */
     DUAL_LV(-30),   /* Slow Dawn */
     DUAL_LV(-27),   /* Init */
 };
