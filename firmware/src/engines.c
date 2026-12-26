@@ -87,7 +87,7 @@ static inline uint32_t cents_inc(int32_t pitch16, int32_t ct, int32_t fine)   /*
 #include "eng_ladder.c"         /* LADDER: LIVEnPERF 1.1, the first classic engine */
 #include "eng_bbd.c"            /* LIVEnPERF 1.1: STRINGS' ensemble; the parts' side channels */
 #include "eng_polymod.c"
-#define fm6_track_loaded(t) (lnp_pro_loaded(t), fm6_track_loaded(t))   /* (2.7: a sound into a part, J-PRO's too) */
+#define fm6_track_loaded(t) (lnp_pro_loaded(t), cz_loaded(t), fm6_track_loaded(t))   /* (2.7: a sound into a part: J-PRO's, J-CZ1's) */
 #include "eng_dco.c"
 #include "eng_acid.c"
 #include "eng_strings.c"
@@ -320,9 +320,11 @@ static void preset_x(int16_t *v, uint32_t e, uint32_t pi)
     const engine_t *en = ENGINES[e % NENGINES];
     uint32_t i;
     for (i = 0; i < NPX; i++)
-        v[P_X0 + i] = (int16_t)(en->xpre && pi < en->npresets && i < (en->xpw ? en->xpw : en->xn) ?
+        v[P_X0 + i] = (int16_t)(en->xpre && pi < (en->xprn ? en->xprn : en->npresets) && i < (en->xpw ? en->xpw : en->xn) ?
                                 en->xpre[pi * (en->xpw ? en->xpw : en->xn) + i] : eng_x(en, i)->def);
     v[P_VINT] = 0;                                      /* (no factory sound has it) */
+    if (en->xload && pi < en->npresets)
+        en->xload(v, pi);
 }
 static int16_t preset_trim(uint32_t e, uint32_t pi)
 {

@@ -945,6 +945,7 @@ same function, apply it by hand, add a test that fails without it, and add a lin
   eight switches, bits of P_X4 and P_X12), shared/engines/je_obx.c OBX_F1 and OBX_KEYB (optional, for this host).
 - firmware/src/fx.c (fxq, fx_take, fx_render, fx_due, cpu1_units_job, mix_block; marked), punch.c (fpend; marked): the three
   buses rendered by the second core, one block late (LNP_FXLATE, 1; 0: as SLOOP), after the Yei Edition's c1fx, LIVEnPERF 2.7
+  fx.c fx_lean, fx_t1: .. or by this core before the wait, when the other one's units took longer in the blocks before, LIVEnPERF 2.7
   firmware/src/cpu1.h LNP_PROF (a measuring build's counters, off: nothing compiled): fx.c mix_block, mix_units, mix_drums; main.c fm1_timer5_irq and the loop; audio.c; lnp_stats.c (after STATS' values); tools/build.py; release.yml measure Z = 9.
   firmware/src/seq.c events_block (LNP_PROF only): PF_EV_HEAD, PF_EV_SEQ, two counters inside PF_EVENTS; off: nothing compiled.
   firmware/src/usb.c uac_tap and main.c fm1_timer5_irq (LNP_PROF only): PF_TAP and the USB audio's two switches of a measuring build (cpu1.h LNP_PF_SW_*, STATS_CLR's byte); off: nothing compiled.
@@ -955,3 +956,7 @@ same function, apply it by hand, add a test that fails without it, and add a lin
 - J-PRO as the Yei Edition's a56674de (LIVEnPERF 2.7), marked: voice.c (J-PRO's volume attack, its cutoff and POLY MOD
   gliding, .older's sounds), upreset.c (a packed record's values past 127, a retired engine's not clamped), engines.c
   (fm6_track_loaded: lnp_pro_loaded with it), params.c, ui_input.c and core.h (synsw_t: a panel's place over several values).
+- J-CZ1 complete, as the Yei Edition's a56674de (LIVEnPERF 2.7), marked: je_cz1.c (CZ_TMIX, CZ_TONE_HOST), core.h (engine_t
+  .xload, .xprn; UP_SLOTS without the last USER bank, where its envelopes are, lnp_czt.c), engines.c (preset_x), project.c
+  (a project's engine values: those alone), upreset.c (up_putx, up_boot), voice.c (its vibrato), ui.c (BANK: its forty),
+  ui_input.c (cz_poll), params.c (its ENV DCW page). Own: lnp_cz_book.h, lnp_cz_trim.h, lnp_czt.c.

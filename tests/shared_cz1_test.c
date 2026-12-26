@@ -56,7 +56,7 @@ static void plain(void)                                 /* the engine's defaults
         T->p[XI[i]] = XD[i];
 #ifdef YEI_SIDE
     T->p[P_FM4_DEC] = 1;
-    cz_rng = 0x2545F491u;
+    memset(CZ_MEM(T), 0, sizeof(cz_part_t));
 #else
     memset(eng_arena_of(T, ENGI_PHASE), 0, sizeof(cz_part_t));
 #endif
@@ -95,15 +95,74 @@ static uint32_t one(uint32_t c)
         fwrite(y, 4, at * CTL, stderr);
     return h;
 }
+/* (2.7) the complete instrument: its forty tones (c 0 .. 39), then forty at random (every envelope, wave, line, DETUNE, key
+ * follow, vibrato), a note held and let go, a second one over its tail */
+#define NF 80u
+static uint32_t onef(uint32_t c)
+{
+    uint32_t h = 2166136261u, j, k, i, note;
+    cz_tone_t *q;
+    seed = 11u + c * 6007u;
+    plain();
+#ifdef YEI_SIDE
+    q = &cz_tone[0];
+#else
+    q = &cz_tb[0][2];
+#endif
+    cz_book_load(T->p, q, c % 40u);
+    if (c >= 40u) {
+        T->p[CF_W1A] = (int16_t)rnd(8), T->p[CF_W1B] = (int16_t)rnd(9), T->p[CF_W2A] = (int16_t)(1u + rnd(8)), T->p[CF_W2B] = (int16_t)rnd(9);
+        T->p[CF_SEL] = (int16_t)rnd(4), T->p[CZ_LINE] = (int16_t)rnd(3), T->p[CF_NEG] = (int16_t)rnd(2), T->p[CF_OCT] = (int16_t)rnd(4);
+        T->p[CF_NOTE] = (int16_t)rnd(12), T->p[CF_FINE] = (int16_t)rnd(61);
+        for (k = 0; k < 2u; k++)
+            T->p[CF_KFW(k)] = (int16_t)rnd(10), T->p[CF_KFA(k)] = (int16_t)rnd(10);
+        T->p[P_LWAVE] = (int16_t)(1u + rnd(3)), T->p[P_LRATE] = (int16_t)rnd(128), T->p[P_LFADE] = (int16_t)rnd(100);
+        cz_vdepth_set(T->p, (int32_t)rnd(100), (int)rnd(2));
+        for (k = 0; k < CZ_NENV; k++) {
+            q->end[k] = (uint8_t)(1u + rnd(8)), q->sus[k] = (uint8_t)rnd(q->end[k]);
+            for (i = 0; i < 8u; i++)
+                q->rate[k][i] = (uint8_t)rnd(100), q->level[k][i] = (uint8_t)rnd(100);
+        }
+    }
+#ifdef YEI_SIDE
+    T->p[P_LEVEL] = TP[P_LEVEL].def;
+#else
+    T->p[CZ_TREF] = CZ_T_LIVE;
+#endif
+    note = 28u + rnd(70);
+    trk_note_on(T, note, 127), run(300), trk_note_off(T, note), run(100);
+    trk_note_on(T, note + 3u, 127), run(100), trk_note_off(T, note + 3u), run(200);
+    for (j = 0; j < at * CTL; j++)
+        h = (h ^ (uint32_t)y[j]) * 16777619u;
+    if (getenv("DUMPF") && (uint32_t)atoi(getenv("DUMPF")) == c)
+        fwrite(y, 4, at * CTL, stderr);
+    return h;
+}
 #ifdef YEI_SIDE
 int main(void)
 {
     uint32_t c;
     for (c = 0; c < NC; c++)
         printf("0x%08Xu,%s", one(c), c % 8u == 7u ? "\n" : " ");
+    printf("\n");
+    for (c = 0; c < NF; c++)
+        printf("0x%08Xu,%s", onef(c), c % 8u == 7u ? "\n" : " ");
     return 0;
 }
 #else
+static const uint32_t HASHF[NF] = {                      /* (by the J Edition's a56674de; E.ORGAN 1, the eighth:
+                                                          * its own, 11 samples of the mix's tail after it are 1 to 4 apart) */
+    0xE65A538Au, 0x6C012285u, 0xAD0334BEu, 0x5857DE61u, 0xEBC819B5u, 0x54A7F178u, 0xE076752Cu, 0x1883BE26u,
+    0x9642F720u, 0xE77C98EDu, 0x5D065E6Cu, 0xFF1DAD2Eu, 0x5E5A9071u, 0xDDA114BAu, 0x8620BD7Cu, 0x36606120u,
+    0x39EDFCECu, 0x1152F9ECu, 0x4C18C802u, 0x0B829B1Au, 0x6A6FAFB7u, 0xEF504B44u, 0x3DFA57C0u, 0xB31E525Bu,
+    0xC594F455u, 0x23535082u, 0x428DA5C3u, 0x6BC757F0u, 0xEDF1DFD5u, 0x3408B3BAu, 0x585E92D8u, 0x2F7090BFu,
+    0xB84E903Eu, 0xF8545AEFu, 0x1BE4C372u, 0xE863462Du, 0x6F3E47E0u, 0x1FCD2EE5u, 0x293EB800u, 0xCA65F753u,
+    0x9721E3C5u, 0xA5E741A6u, 0xC3AB6B3Eu, 0x9721E3C5u, 0x7ED92B83u, 0x04F73784u, 0xE7E97144u, 0x15DFF535u,
+    0xC879B22Fu, 0xD9EB8A71u, 0x51E4B2BFu, 0xC3237B34u, 0x509F3F24u, 0x2BCAB3A4u, 0xB29FA1A8u, 0x9721E3C5u,
+    0x5F2B35BEu, 0x9721E3C5u, 0x439B14CAu, 0x3A3FE05Bu, 0x2402A76Fu, 0xDF9CA822u, 0x7B1805A1u, 0x4B5776E8u,
+    0x39B8100Au, 0xD3BDE60Bu, 0x9721E3C5u, 0x84C37959u, 0xD2DAFACCu, 0x9721E3C5u, 0xF5DC67CBu, 0xDB7883C2u,
+    0xF37ECAB0u, 0x7ECAE5D8u, 0x1DB1BB95u, 0x9721E3C5u, 0x05673D2Fu, 0x902A3EB7u, 0x9721E3C5u, 0x8B877E64u,
+};
 static const uint32_t HASH[NC] = {
     0x04ED1EC7u, 0x01DB5F53u, 0x288CDF19u, 0x4544F879u, 0xA8113527u, 0x2591C08Du, 0x2905AA29u, 0x40C09D0Eu,
     0x35C82BD1u, 0xF126CD15u, 0x17DD482Du, 0xA1F49848u, 0xF9AFE8C1u, 0xE9276C8Eu, 0xB05FB2ACu, 0x465C4985u,
@@ -168,12 +227,18 @@ static uint32_t inside(const int16_t *v)                /* values out of the eng
 int main(void)
 {
     char m[200];
+    static int16_t m2[P_NALL];
     uint32_t c, i, k, bad = 0;
     harness_init();
     for (c = 0; c < NC; c++)
         bad += one(c) != HASH[c];
     snprintf(m, sizeof m, "a: %u sounds as the J Edition's, sample for sample (%u differ)", NC, bad);
     if (!BOARD_SMK37)                                   /* (the SMK's velocity curve is another: LNP_VEL_SMK) */
+        check(!bad, m);
+    for (bad = c = 0; c < NF; c++)
+        bad += onef(c) != HASHF[c];
+    snprintf(m, sizeof m, "a: %u complete tones (the book's 40, 40 random) as the J Edition's (%u differ)", NF, bad);
+    if (!BOARD_SMK37)
         check(!bad, m);
     {   /* b */
         int32_t pk = 0, q;
@@ -243,6 +308,8 @@ int main(void)
                 own = fmax(step(300, 500), k == 2u ? step(0, 300) : 0), x = step(500, 540) / (own + 200);   /* (2: its strike) */
                 if (getenv("V"))
                     printf("%s %u: %.2f\n", ENG_PHASE.presets[i].name, k, x);
+                if (k == 2u && CZ_ISFULL(T->p))          /* (a complete tone's RATE 99 on a wave under way: its own edge, as */
+                    continue;                            /* the J Edition's: SYN ORGAN 15866 there 16626) */
                 w = fmax(w, x);
             }
         snprintf(m, sizeof m, "c: let go at REL 0, given up, taken back, another sound: %.2f x the sound's own steps at most", w);
@@ -313,6 +380,64 @@ int main(void)
         }
         snprintf(m, sizeof m, "e: a USER sound stored and loaded: the same values; the factory's all in range (%u wrong)", bad);
         check(!bad, m);
+    }
+    {   /* i (2.7) the envelopes edited, kept with a USER sound: the store in the last bank's places */
+        cz_tone_t q, r;
+        uint32_t n;
+        int rc = 0;
+        up_hi = 1;                                       /* (the banks past 1.4's: no songs there) */
+        cz_store = czt_get;
+        for (bad = c = 0; c < 200u; c++) {               /* what goes in comes out */
+            up_crec_t e;
+            seed = 5u + c;
+            cz_tone_init(&q);
+            for (k = 0; k < CZ_NENV; k++) {
+                q.end[k] = (uint8_t)(1u + rnd(8)), q.sus[k] = (uint8_t)rnd(q.end[k]);
+                for (i = 0; i < 8u; i++)
+                    q.rate[k][i] = i < q.end[k] ? (uint8_t)rnd(100) : 0, q.level[k][i] = i + 1u < q.end[k] ? (uint8_t)rnd(100) : 0;
+            }
+            czt_pack(&e, &q);
+            for (i = 0; i < 108u; i++) {
+                uint32_t e6 = i < 96u ? i >> 4 : (i - 96u) % 6u, j = i & 15u;
+                bad += czt_val((uint8_t *)&e + 1, i, -1) != (i >= 102u ? q.end[e6] - 1u : i >= 96u ? q.sus[e6] : j < 8u ? q.rate[e6][j] : q.level[e6][j - 8u]);
+            }
+        }
+        check(!bad, "i: a tone's envelopes in 90 bytes and back: 200 at random");
+        for (bad = c = 0; c < UP_PER_BANK; c++) {        /* 42 sounds edited, stored, each with its own */
+            host_preset(T, ENGI_PHASE, NELEM(PHASE_X) + c % 40u), cz_poll();
+            cz_own(T->p, 1)->rate[2][0] = (uint8_t)(c + 7u);
+            rc |= up_store(c, "CZ T");
+            bad += T->p[CZ_TREF] != (int16_t)(CZ_T_STORE + c) || cz_tone_of(T)->rate[2][0] != c + 7u;
+        }
+        check(!rc && !bad, "i: 42 sounds stored, the part plays on with its own");
+        memset(cz_tr, 0, sizeof cz_tr);
+        for (bad = c = 0; c < UP_PER_BANK; c++) {
+            bad += up_load(c) || (cz_poll(), cz_tone_of(T)->rate[2][0] != c + 7u) || !CZ_ISFULL(T->p);
+            cz_book_load(m2, &r, c % 40u);
+            q = *cz_tone_of(T), q.rate[2][0] = r.rate[2][0];
+            for (k = 0; k < CZ_NENV; k++)
+                bad += q.end[k] != r.end[k] || q.sus[k] != r.sus[k] || memcmp(q.rate[k], r.rate[k], q.end[k]) || memcmp(q.level[k], r.level[k], q.end[k] - 1u);
+        }
+        check(!bad, "i: loaded: each its own envelopes");
+        host_preset(T, ENGI_PHASE, NELEM(PHASE_X)), cz_poll(), cz_own(T->p, 1)->rate[2][0] = 99, cz_tb[0][2].level[1][0] = 3;
+        cz_say = 0, rc = up_store(60, "ONE MORE");
+        check(rc == 4 && cz_say && !up_used(60) && T->p[CZ_TREF] == CZ_T_LIVE, "i: a 43rd: said, nothing written, the edit still there");
+        rc = up_store(9, "OVER");
+        check(!rc && up_load(9) == 0 && (cz_poll(), cz_tone_of(T)->level[1][0] == 3) && up_load(8) == 0 && (cz_poll(), cz_tone_of(T)->rate[2][0] == 15),
+              "i: over one of them: its place taken, the others as they were");
+        up_put(20, 0, 0);
+        host_preset(T, ENGI_PHASE, NELEM(PHASE_X) + 5u), cz_poll(), cz_own(T->p, 1)->rate[2][0] = 55;
+        check(!up_store(60, "FREED") && T->p[CZ_TREF] == (int16_t)(CZ_T_STORE + 20u), "i: one erased: its place free");
+        host_preset(T, ENGI_PHASE, NELEM(PHASE_X) + 5u), cz_poll(), cz_own(T->p, 1)->rate[2][0] = 55;
+        check(!up_store(61, "TWIN") && T->p[CZ_TREF] == (int16_t)(CZ_T_STORE + 20u), "i: the same envelopes: one place");
+        host_preset(T, ENGI_PHASE, NELEM(PHASE_X) + 5u), cz_poll(), T->p[CF_FINE] = 9;
+        check(!up_store(62, "BOOK") && T->p[CZ_TREF] == 6 && !up_load(62) && T->p[CZ_TREF] == 6 && T->p[CF_FINE] == 9, "i: a book tone's envelopes: named, no place taken");
+        for (n = 0, i = 0; i < UP_SLOTS; i++)
+            n += up_used(i);
+        check(n == 41u + 3u, "i: no place of the store's is a USER sound");
+        for (i = 0; i < UP_SLOTS; i++)
+            if (up_used(i))
+                up_put(i, 0, 0);
     }
     {   /* f: the page, through the knob */
         int16_t *vp;

@@ -100,7 +100,8 @@ static void all_on(uint32_t e)                           /* every value of the e
                 on += page_id(&PAGES[rowpg[r]], k) == id;
         for (r = 0, k = 0; r < P_PKN; r++)                 /* (a value with switches: a place each, LNP_SW) */
             k |= lnp_sw_at(e, r) && lnp_sw_at(e, r)->id == id;
-        CHECK(on == 1u || (k && on >= 1u) || (!on && (reach[id] || (e == ENGI_POLYMOD && id == P_E5))),   /* (J-PRO's ROUT: its destinations' switches) */
+        CHECK(on == 1u || (k && on >= 1u) || (!on && (reach[id] || (e == ENGI_POLYMOD && id == P_E5) ||   /* (J-PRO's ROUT: its destinations' switches) */
+              (e == ENGI_PHASE && (id == P_E6 || id == P_E7 || id == P_X1 || id == P_X2)))),   /* (J-CZ1's of the engine before, that the instrument has not) */
               "%s: its value %s is on the panel once (%u)", ENGINES[e]->name, l, on);
     }
 }
@@ -370,6 +371,64 @@ int main(void)
 #if !BOARD_SMK37
       CHECK(go(P_X15) == 9u, "the FM-1: no place of WHEEL-MOD's (no wheel)");
 #endif
+      press(B_HOME); engine(ENGI_DCO); press(B_EDIT); }
+    /* 12 J-CZ1: the instrument's panel. Looking at a sound of before changes nothing; the first turn of the tone's makes it
+     * a complete one; its six envelopes; a tone of the book's keeps its envelopes until one is turned; ATK .. REL are the
+     * volume's */
+    { int16_t *p = TSEL->p;
+      const synsws_t *sw = ENGINES[ENGI_PHASE]->sw;
+      const char *old;
+      const cz_tone_t *q;
+      uint32_t h, j;
+#define CV(i) sw->v(p, (i) - P_SW0, -1, &old)
+#define CT(i, n) do { for (j = 0; j < (uint32_t)((n) < 0 ? -(n) : (n)); j++) fm1_ms += 500, knob(EN_K1 + k, (n) < 0 ? -1 : 1); } while (0)
+      press(B_HOME); engine(ENGI_PHASE); apply_preset(0); frames(4);
+      h = sum();
+      CHECK(go(0xFEu) == 9u && sum() == h && !CZ_ISFULL(p), "J-CZ1: its rows looked at, no value changed");
+      k = go(CZ_S_RING); CHECK(k < 4u, "RING has its place");
+      j = (uint32_t)CV(CZ_S_L1); CHECK(CV(CZ_S_L1) + CV(CZ_S_L2) + CV(CZ_S_L12) + CV(CZ_S_L11) == 1, "one LINE SELECT lit");
+      k = go(CZ_S_L1); CT(CZ_S_L1, 2);
+      CHECK(CZ_ISFULL(p) && p[CZ_TREF] == CZ_T_LIVE && CV(CZ_S_L1) && !CV(CZ_S_L12), "LINE SELECT 1: a complete tone now (%d %d)", p[CZ_HW], p[CZ_TREF]);
+      k = go(CZ_S_RING); CT(CZ_S_RING, 2); CHECK(!CV(CZ_S_RING) && p[CZ_LINE] != 1, "RING with one line: not set");
+      CHECK(!strcmp(ui.msg, "USE 1+2' OR 1+1'"), "and said (%s)", ui.msg);
+      k = go(CZ_S_L12); CT(CZ_S_L12, 2); CHECK(CV(CZ_S_L12) && !CV(CZ_S_L1), "1+2'");
+      k = go(CZ_S_RING); CT(CZ_S_RING, 2); CHECK(CV(CZ_S_RING) && !CV(CZ_S_NOISE), "RING");
+      k = go(CZ_S_NOISE); CT(CZ_S_NOISE, 2); CHECK(!CV(CZ_S_RING) && CV(CZ_S_NOISE), "NOISE: not both");
+      /* FIRST and SECOND: one of the two from 6 .. 8 */
+      k = go(CZ_S_W1A); CT(CZ_S_W1A, 9); CHECK(CV(CZ_S_W1A) == 8 && !strcmp(shown(k), "8"), "FIRST to its end: 8 (%s)", shown(k));
+      CT(CZ_S_W1A, -12); CHECK(CV(CZ_S_W1A) == 1 && !strcmp(shown(k), "1"), "to its least: 1 (%s)", shown(k));
+      k = go(CZ_S_W1B); CT(CZ_S_W1B, -9); CHECK(!strcmp(shown(k), "OFF"), "SECOND off (%s)", shown(k));
+      CT(CZ_S_W1B, 8); CHECK(CV(CZ_S_W1B) == 8, "SECOND 8");
+      k = go(CZ_S_W1A); CT(CZ_S_W1A, 6); CHECK(CV(CZ_S_W1A) == 7 && CV(CZ_S_W1B) == 5, "FIRST 7: SECOND to 5 (%d %d)", CV(CZ_S_W1A), CV(CZ_S_W1B));
+      /* a tone of the book's */
+      press(B_HOME); apply_preset(NELEM(PHASE_X) + 31u); frames(4);
+      CHECK(CZ_ISFULL(p) && p[CZ_TREF] == 32, "VOICE 1: the book's 32 (%d)", p[CZ_TREF]);
+      h = sum(); CHECK(go(0xFEu) == 9u && sum() == h, "a complete tone's rows looked at, no value changed");
+      k = go(CZ_S_FINE); CT(CZ_S_FINE, 3); CHECK(p[CZ_TREF] == 32, "a value that is not an envelope's: those of the book");
+      k = go(CZ_S_ENV); CT(CZ_S_ENV, -6); CHECK(!strcmp(shown(k), "DCO1"), "ENV: DCO1 (%s)", shown(k));
+      CT(CZ_S_ENV, 1); CHECK(!strcmp(shown(k), "DCW1") && p[CZ_TREF] == 32, "DCW1 (%s): only shown", shown(k));
+      q = cz_tone_of(TSEL);
+      i = q->rate[1][0];
+      k = go(CZ_S_RATE); CT(CZ_S_RATE, i > 50u ? -1 : 1);
+      CHECK(p[CZ_TREF] == CZ_T_LIVE && cz_tone_of(TSEL)->rate[1][0] == (i > 50u ? i - 1u : i + 1u), "RATE of DCW1's first step (%u from %u)", cz_tone_of(TSEL)->rate[1][0], i);
+      k = go(CZ_S_STEP); CT(CZ_S_STEP, 8); q = cz_tone_of(TSEL);
+      CHECK(CV(CZ_S_STEP) == q->end[1], "STEP stops at END (%d, %u)", CV(CZ_S_STEP), q->end[1]);
+      k = go(CZ_S_LEVEL); ui.msg[0] = 0; CT(CZ_S_LEVEL, 1); CHECK(!strcmp(ui.msg, "END: LEVEL 0") && CV(CZ_S_LEVEL) == 0, "END's level is 0 (%s)", ui.msg);
+      k = go(CZ_S_END); CT(CZ_S_END, -8); CHECK(q->end[1] == q->sus[1] + 1u, "END: after SUSTAIN (%u %u)", q->end[1], q->sus[1]);
+      k = go(CZ_S_SUS); CT(CZ_S_SUS, 8); CHECK(q->sus[1] == q->end[1] - 1u, "SUSTAIN: before END");
+      CT(CZ_S_SUS, -8); CHECK(!strcmp(shown(k), "OFF"), "SUSTAIN off (%s)", shown(k));
+      /* ENV's four: the volume's envelopes */
+      press(B_HOME); apply_preset(NELEM(PHASE_X) + 31u); frames(4);
+      CHECK(p[P_ATK] == ((99 - cz_tone_of(TSEL)->rate[CZE_DCA][0]) * 127 + 49) / 99, "ATK is DCA's first RATE (%d)", p[P_ATK]);
+      frames(4); CHECK(p[CZ_TREF] == 32, "nothing turned: the book's still");
+      p[P_ATK] = 100; frames(3);
+      CHECK(p[CZ_TREF] == CZ_T_LIVE && cz_tone_of(TSEL)->rate[CZE_DCA][0] == 99 - 78, "a fader: ATK 100, RATE 21 (%u)", cz_tone_of(TSEL)->rate[CZE_DCA][0]);
+      i = cz_tone_of(TSEL)->rate[CZE_DCA][1]; frames(4);
+      CHECK(cz_tone_of(TSEL)->rate[CZE_DCA][1] == i && cz_tone_of(TSEL)->rate[CZE_DCA][0] == 21, "once");
+      apply_preset(NELEM(PHASE_X) + 31u); frames(4);
+      CHECK(p[CZ_TREF] == 32 && p[P_ATK] != 100, "the preset again: as it was");
+#undef CV
+#undef CT
       press(B_HOME); engine(ENGI_DCO); press(B_EDIT); }
     /* 9: a turn draws its knob and the large line, not the screen (the first lights the knob: all of it) */
     engine(ENGI_DCO);
