@@ -39,7 +39,7 @@ static void yrender(uint32_t e, uint32_t pi, const pset_t *ps, float *l, float *
     rng_state = 0x1234567u;
     vage = 0;                                           /* (J-MINI's free-running phases go by it) */
     memset(t->v, 0, sizeof t->v);
-    if (t->engine == ENGI_DUAL)
+    if (e == ENGI_DUAL)
         t->lfo_ph = 0;                                   /* (J-C80's SUB OSCILLATOR runs free) */
     t->rr = 0;                                          /* (the same voices each time) */
     memset(gl_p, 0, sizeof gl_p);                       /* (GLIDE: no note before, as after a load) */
