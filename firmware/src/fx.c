@@ -260,7 +260,7 @@ static int32_t rev_g_last = -1, rev_k_last, cho_d_last;
  * the block BEFORE: at the block's end this core leaves the sends and what the buses read of the song (fxq), the next
  * block's job takes them, and their wet goes into that block's mix: one block (0.7 ms) late, else the same samples. The
  * dry sound is on time. It is so whichever core renders them (2ND CORE off, core 1 lost, no job this block), so the sound
- * does not depend on that: fx_c1 only says where. While the job runs, all fx_buses writes (fx, the lines, wet_l, wet_r,
+ * does not depend on that, LNP_PF_SW_FX0 (cpu1.h, a measuring build) only says where. While the job runs, all fx_buses writes (fx, the lines, wet_l, wet_r,
  * rev_l, rev_r, fxq) is that core's: this one touches it after cpu1_wait only (punch.c punch_freeze_feed).
  * LNP_FXLATE=0: each block's buses in their own block, on this core, as 2.6 */
 #ifndef LNP_FXLATE
@@ -273,7 +273,6 @@ static struct {
     int32_t thr;                                        /* ECHO THROW's glide (thr_dly) */
     uint8_t frz;                                        /* FREEZE (rev_frz) */
 } fxq;
-static uint8_t fx_c1 = 1;                               /* core 1 renders them when it can (0: this one; the tests) */
 static uint8_t rev_frz_w;                               /* the wet in wet_l / wet_r was rendered under FREEZE (punch.c) */
 static void fx_take(uint32_t n)                         /* what the buses read of the song, with the block's sends */
 {
@@ -1310,7 +1309,11 @@ static void mix_drums(uint32_t n, mixacc_t *mx)
     } else {
         slicer_drums(mx->l, mx->r, mx->sr, mx->sd, n);   /* drums_render, through the SLICER when on */
     }
-    click_render(mx->l, mx->r, n);                        /* the metronome: its own voice (drums.c), any kit, any mute */
+    {
+        PF_T(pf_c);
+        click_render(mx->l, mx->r, n);                    /* the metronome: its own voice (drums.c), any kit, any mute */
+        PF_ADD(PF_CLICK, pf_c);
+    }
 }
 
 /* the units of mask into the set mx, in their order. LIVEnPERF 2.3 (audit of 2.2's ramps, L2): while a part renders,
@@ -1322,8 +1325,11 @@ static void mix_units(uint32_t mask, uint32_t n, mixacc_t *mx, int32_t *scratch)
     for (k = 0; k < NPART; k++)
         if (mask & (1u << k))
             mix_part(&trk[k], n, mx, scratch);
-    if (mask & U_DRUMS)
+    if (mask & U_DRUMS) {
+        PF_T(pf_d);                                     /* (with the metronome's; on whichever core has the drums) */
         mix_drums(n, mx);
+        PF_ADD(PF_DRUMS, pf_d);
+    }
 }
 
 /* the load figures: core 1's time in its job and core 0's time waiting for it, in ticks over a half (cpu1.h
@@ -1345,7 +1351,9 @@ static void cpu1_load_half(uint32_t half_us)
 #define U_BUSES 0x80u                                   /* (in the job's arg, over the units' mask) */
 static void fx_due(void)
 {
+    PF_T(pf_x);                                         /* (LNP_PROF: the buses, on whichever core) */
     fx_render(fxq.sc, fxq.sd, fxq.sr, wet_l, wet_r, fxq.n);
+    PF_ADD(PF_BUSES, pf_x);
     fxq.n = 0;
 }
 static void cpu1_units_job(uint32_t arg)                /* core 1's job: the units of arg & U_ALL, U_BUSES, n = arg >> 8 */
@@ -1668,21 +1676,29 @@ static void mix_block(int32_t *out, uint32_t n)
         thr_rev = lnp_thr(thr_rev, q & 1u);             /* (LIVEnPERF: to SPACE's floor when let go; lnp_core.h) */
         thr_dly = lnp_thr(thr_dly, q & 2u);
     }
+    PF_T(pf_b);                                         /* (LIVEnPERF, LNP_PROF: cpu1.h) */
+    PF_T(pf_e);
     events_block(n);
+    PF_ADD(PF_EVENTS, pf_e);
     duck_block(n * (uint32_t)song.g[G_BPM]);
     c1 = cpu1_on() ? units_split() : 0;                 /* core 1's units this block */
-    if (LNP_FXLATE && fxq.n && fx_c1 && cpu1_units && cpu1_on())   /* (cpu1_units 0: 2ND CORE OFF) */
+    if (LNP_FXLATE && fxq.n && !(lnp_pf_sw & LNP_PF_SW_FX0) && cpu1_units && cpu1_on())   /* (cpu1_units 0: 2ND CORE OFF) */
         b1 = U_BUSES;
     if (c1)
         for (i = 0; i < n; i++)
             acc[1].l[i] = acc[1].r[i] = acc[1].sc[i] = acc[1].sd[i] = acc[1].sr[i] = 0;
     if ((c1 | b1) && !cpu1_run(cpu1_units_job, c1 | b1 | n << 8))
         c1 = b1 = 0;
-    mix_units(U_ALL & ~c1, n, &acc[0], part_buf[0]);    /* this core's units, meanwhile */
+    {
+        PF_T(pf_u);
+        mix_units(U_ALL & ~c1, n, &acc[0], part_buf[0]);    /* this core's units, meanwhile */
+        PF_ADD(PF_UNITS0, pf_u);
+    }
     if (c1 | b1) {
         uint32_t w0 = cpu1_ticks();
         int late = cpu1_wait();
         cpu1_wait_ticks += cpu1_ticks() - w0;
+        PF_VAL(PF_WAIT, cpu1_ticks() - w0);
         if (late) {                                     /* core 1 did not finish in time: held from now on (cpu1.h);
                                                          * its units here, once (what it half did is this block's glitch) */
             for (i = 0; i < n; i++)
@@ -1720,8 +1736,17 @@ static void mix_block(int32_t *out, uint32_t n)
         mix_l[i] = clamp(mix_l[i] + wet_l[i], -1190000, 1190000);
         mix_r[i] = clamp(mix_r[i] + wet_r[i], -1190000, 1190000);
     }
-    dust_process(mix_l, mix_r, n);
-    punch_process(mix_l, mix_r, n);
+    {
+        PF_T(pf_d);
+        dust_process(mix_l, mix_r, n);
+        PF_ADD(PF_DUST, pf_d);
+    }
+    {
+        PF_T(pf_p);
+        punch_process(mix_l, mix_r, n);
+        PF_ADD(PF_PUNCH, pf_p);
+    }
+    PF_T(pf_t);                                         /* (the rest: the master's filter, level, limiter, the output) */
     djf_process(mix_l, mix_r, n);
     for (i = 0; i < n; i++)                             /* (LIVEnPERF 2.6, Auditor: the MASTER's x 4096 in 32 bits) */
         mix_l[i] = clamp(mix_l[i], -2000000, 2000000), mix_r[i] = clamp(mix_r[i], -2000000, 2000000);
@@ -1788,4 +1813,6 @@ static void mix_block(int32_t *out, uint32_t n)
             }
         }
     }
+    PF_ADD(PF_TAIL, pf_t);
+    PF_ADD(PF_BLOCK, pf_b);
 }
