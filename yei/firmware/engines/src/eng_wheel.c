@@ -119,30 +119,30 @@ static const preset_t WHEEL_PRESETS[] = {
 #define YVIB(d, r) P_LD_PIT + 1, d, P_LRATE + 1, r
 #define YLVL(l) P_LEVEL + 1, l
 static const yei_px_t WHEEL_X[] = {
-    [WHEEL_COMBO_P0 + 0] = {{YVIB(2, 90), YLVL(80)}},                       /* GARAGE ORG */
-    [WHEEL_COMBO_P0 + 1] = {{YLVL(72)}},                                   /* SKA ORGAN */
-    [WHEEL_COMBO_P0 + 2] = {{YLVL(79)}},                                    /* SURF ORGAN */
-    [WHEEL_COMBO_P0 + 3] = {{YVIB(3, 94), YLVL(78)}},                       /* PSYCH ORG */
-    [WHEEL_COMBO_P0 + 4] = {{YVIB(2, 90), YLVL(87)}},                      /* 60S COMBO */
-    [WHEEL_COMBO_P0 + 5] = {{YVIB(2, 90), YLVL(86)}},                       /* COMBO ORG */
-    [WHEEL_COMBO_P0 + 6] = {{P_TRANS + 1, -12, YLVL(97)}},                 /* COMBO BASS */
-    [WHEEL_COMBO_P0 + 7] = {{YVIB(1, 88), YLVL(88)}},                      /* MELLOW TAB */
-    [WHEEL_COMBO_P0 + 8] = {{YVIB(2, 90), YLVL(70)}},                      /* FULL COMBO */
-    [WHEEL_COMBO_P0 + 9] = {{YVIB(3, 92), YLVL(93)}},                      /* SOLO REED */
-    [WHEEL_COMBO_P0 + 10] = {{YLVL(81)}},                                  /* BRIGHT TAB */
-    [WHEEL_COMBO_P0 + 11] = {{YLVL(81)}},                                  /* PERC COMBO */
-    [WHEEL_COMBO_P0 + 12] = {{P_LD_AMP + 1, 50, P_LRATE + 1, 88, YLVL(90)}},   /* TREMOLO OR */
-    [WHEEL_COMBO_P0 + 13] = {{YLVL(74)}},                                  /* ROTARY CMB */
-    [WHEEL_COMBO_P0 + 14] = {{YVIB(2, 90), YLVL(78)}},                      /* FUZZ ORGAN */
-    [WHEEL_COMBO_P0 + 15] = {{YVIB(3, 86), YLVL(83)}},                      /* SPY THEME */
-    [WHEEL_COMBO_P0 + 16] = {{YVIB(2, 92), YLVL(78)}},                     /* TEX MEX */
-    [WHEEL_COMBO_P0 + 17] = {{YVIB(1, 86), YLVL(80)}},                     /* BALLAD ORG */
-    [WHEEL_COMBO_P0 + 18] = {{YLVL(80)}},                                  /* DUB SKANK */
-    [WHEEL_COMBO_P0 + 19] = {{YLVL(73)}},                                  /* MOD ORGAN */
-    [WHEEL_COMBO_P0 + 20] = {{YVIB(5, 96), YLVL(80)}},                     /* CARNIVAL */
-    [WHEEL_COMBO_P0 + 21] = {{YVIB(2, 92), YLVL(84)}},                      /* DRIVE SOLO */
-    [WHEEL_COMBO_P0 + 22] = {{YVIB(3, 94), YLVL(86)}},                      /* PSYCH LEAD */
-    [WHEEL_COMBO_P0 + 23] = {{P_TRANS + 1, -12, YLVL(92)}},                /* LO BASS */
+    [WHEEL_COMBO_P0 + 0] = {{YVIB(2, 90), YLVL(100)}},                       /* GARAGE ORG */
+    [WHEEL_COMBO_P0 + 1] = {{YLVL(105)}},                                   /* SKA ORGAN */
+    [WHEEL_COMBO_P0 + 2] = {{YLVL(102)}},                                    /* SURF ORGAN */
+    [WHEEL_COMBO_P0 + 3] = {{YVIB(3, 94), YLVL(96)}},                       /* PSYCH ORG */
+    [WHEEL_COMBO_P0 + 4] = {{YVIB(2, 90), YLVL(102)}},                      /* 60S COMBO */
+    [WHEEL_COMBO_P0 + 5] = {{YVIB(2, 90), YLVL(103)}},                       /* COMBO ORG */
+    [WHEEL_COMBO_P0 + 6] = {{P_TRANS + 1, -12, YLVL(110)}},                 /* COMBO BASS */
+    [WHEEL_COMBO_P0 + 7] = {{YVIB(1, 88), YLVL(108)}},                      /* MELLOW TAB */
+    [WHEEL_COMBO_P0 + 8] = {{YVIB(2, 90), YLVL(95)}},                      /* FULL COMBO */
+    [WHEEL_COMBO_P0 + 9] = {{YVIB(3, 92), YLVL(120)}},                      /* SOLO REED */
+    [WHEEL_COMBO_P0 + 10] = {{YLVL(99)}},                                  /* BRIGHT TAB */
+    [WHEEL_COMBO_P0 + 11] = {{YLVL(95)}},                                  /* PERC COMBO */
+    [WHEEL_COMBO_P0 + 12] = {{P_LD_AMP + 1, 50, P_LRATE + 1, 88, YLVL(109)}},   /* TREMOLO OR */
+    [WHEEL_COMBO_P0 + 13] = {{YLVL(96)}},                                  /* ROTARY CMB */
+    [WHEEL_COMBO_P0 + 14] = {{YVIB(2, 90), YLVL(84)}},                      /* FUZZ ORGAN */
+    [WHEEL_COMBO_P0 + 15] = {{YVIB(3, 86), YLVL(109)}},                      /* SPY THEME */
+    [WHEEL_COMBO_P0 + 16] = {{YVIB(2, 92), YLVL(99)}},                     /* TEX MEX */
+    [WHEEL_COMBO_P0 + 17] = {{YVIB(1, 86), YLVL(101)}},                     /* BALLAD ORG */
+    [WHEEL_COMBO_P0 + 18] = {{YLVL(88)}},                                  /* DUB SKANK */
+    [WHEEL_COMBO_P0 + 19] = {{YLVL(85)}},                                  /* MOD ORGAN */
+    [WHEEL_COMBO_P0 + 20] = {{YVIB(5, 96), YLVL(96)}},                     /* CARNIVAL */
+    [WHEEL_COMBO_P0 + 21] = {{YVIB(2, 92), YLVL(95)}},                      /* DRIVE SOLO */
+    [WHEEL_COMBO_P0 + 22] = {{YVIB(3, 94), YLVL(103)}},                      /* PSYCH LEAD */
+    [WHEEL_COMBO_P0 + 23] = {{P_TRANS + 1, -12, YLVL(93)}},                /* LO BASS */
 };
 #undef YVIB
 #undef YLVL
