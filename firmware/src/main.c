@@ -169,9 +169,9 @@ static void smk_wheels(void)
     }
     perf_bend = smk_pw_bend(&pw, &wcal, fm1_in.wheel[0], fm1_ms, bend_up, bend_dn);
     perf_modw = smk_mod_wheel(&mw);
-    /* 152 bytes that do nothing: its length in the build measured, 556 */
+    /* 150 bytes that do nothing: its length in the build measured, 556 */
     fm1_nop4(); fm1_nop4(); fm1_nop4(); fm1_nop4(); fm1_nop4(); fm1_nop4(); fm1_nop4(); fm1_nop4(); fm1_nop4(); fm1_nop4();
-    fm1_nop4(); fm1_nop4(); fm1_nop4(); fm1_nop4(); fm1_nop4(); fm1_nop4(); fm1_nop4(); fm1_nop4(); fm1_nop4();
+    fm1_nop4(); fm1_nop4(); fm1_nop4(); fm1_nop4(); fm1_nop4(); fm1_nop4(); fm1_nop4(); fm1_nop4(); fm1_nop1(); fm1_nop1(); fm1_nop1();
 }
 #endif
 
