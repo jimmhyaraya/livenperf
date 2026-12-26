@@ -12,6 +12,14 @@ static uint32_t lnp_flash_id;           /* the flash's JEDEC id read at power-on
 static volatile uint8_t fx_mono;        /* the menu's OUTPUT MONO, left + right summed at the very end (fx.c) */
 /* AFTERTOUCH (0.6, after Felucca 1.8): a sound's P_AT packs SENS 0..10 (0 OFF), DEST and AMOUNT -64..63 (signed, the top
  * 7 bits: -8192..8191, as the editor's v14 carries a value; Web Developer) */
+/* (2.0-A, capabilities not boards) the pads' four modes and the faders' table (lnp_pads.c): the SMK-37's; a port sets
+ * them (the VIBE). The FM-1: none (its build the same) */
+#ifndef LNP_PADS
+#define LNP_PADS BOARD_SMK37
+#endif
+#ifndef LNP_FADERS
+#define LNP_FADERS BOARD_SMK37
+#endif
 enum { LNP_AT_OFF, LNP_AT_PITCH, LNP_AT_CUT, LNP_AT_SHAPE, LNP_AT_VIB, LNP_AT_NDST };
 #define LNP_AT_SENS(v) ((uint32_t)(v) & 15u)
 #define LNP_AT_DST(v) (((uint32_t)(v) >> 4) & 7u)
@@ -22,7 +30,7 @@ enum { LNP_AT_OFF, LNP_AT_PITCH, LNP_AT_CUT, LNP_AT_SHAPE, LNP_AT_VIB, LNP_AT_ND
 static volatile uint8_t lnp_pdepth = 127u;
 static volatile uint8_t lnp_pwet = 127u;        /* what punch.c mixes: the depth, on the SMK-37 times the PUNCH pad's
                                                    pressure while it holds the effect (lnp_smk.c) */
-#define LNP_PUNCH_WET() (lnp_pwet >= 127u ? 32767u : (uint32_t)lnp_pwet * 258u)
+#define LNP_PUNCH_WET(w) ((w) >= 127u ? 32767u : (uint32_t)(w) * 258u)
 #ifndef LNP_TEXTURE
 #define LNP_TEXTURE 0                   /* GLO > TEXTURE out (Jim, 2026-12-04; its host tests set it) */
 #endif

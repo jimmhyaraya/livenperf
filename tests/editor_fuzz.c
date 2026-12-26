@@ -264,14 +264,14 @@ static void cmd_rand(int bit8)
         ED_UP_STORE, ED_UP_LOAD, ED_UP_ERASE, ED_WATCH, ED_CHANGED, ED_RELOAD, ED_PING, ED_STEP_CHANGED, ED_TRACK,
         ED_TRACK_MIX, ED_TRACK_DUMP, ED_TRACK_STEP, ED_TRACK_PARAM, ED_TRACK_CHANGED, ED_DRUM_STEP, ED_BK_LIST, ED_BK_GET,
         ED_BK_PUT, ED_LOCK_GET, ED_LOCK_SET, ED_MICRO_GET, ED_MICRO_SET, ED_FILL_GET, ED_FILL_SET, ED_FM6_GET, ED_FM6_PUT,
-        ED_FM6_LIST, ED_FM6_ERASE, 72, 73, 74, 75, 76, ED_LIVE};
+        ED_FM6_LIST, ED_FM6_ERASE, 72, 73, 74, 75, 76, ED_LIVE, 101};
     static const uint32_t EXP[128] = {[ED_GET] = 2, [ED_SET] = 4, [ED_DESC] = 2, [ED_STEP_GET] = 1, [ED_STEP_SET] = 12,
         [ED_PRESET] = 2, [ED_PROJECT] = 2, [ED_NAMES] = 1, [ED_SMP_BEGIN] = 1, [ED_SMP_WRITE] = 300, [ED_SMP_END] = 550,
         [ED_SMP_ERASE] = 1, [ED_UP_LIST] = 2, [ED_UP_GET] = 1, [ED_UP_PUT] = 3 + 13 + 2 * P_COUNT + 32, [ED_UP_STORE] = 6,
         [ED_UP_LOAD] = 1, [ED_UP_ERASE] = 1, [ED_WATCH] = 1, [ED_TRACK] = 1, [ED_TRACK_MIX] = 4, [ED_TRACK_DUMP] = 1,
         [ED_TRACK_STEP] = 13, [ED_TRACK_PARAM] = 4, [ED_DRUM_STEP] = 14, [ED_BK_GET] = 8, [ED_BK_PUT] = 12,
         [ED_LOCK_GET] = 1, [ED_LOCK_SET] = 5, [ED_MICRO_GET] = 1, [ED_MICRO_SET] = 3, [ED_FILL_GET] = 1, [ED_FILL_SET] = 3,
-        [ED_FM6_GET] = 2, [ED_FM6_PUT] = 130, [ED_FM6_ERASE] = 1, [73] = 1, [74] = 24, [76] = 3, [ED_LIVE] = 5};
+        [ED_FM6_GET] = 2, [ED_FM6_PUT] = 130, [ED_FM6_ERASE] = 1, [73] = 1, [74] = 24, [76] = 3, [ED_LIVE] = 5, [101] = 3 + 2 * P_COUNT};   /* (101: LIVEnPERF 1.4 TRACK_PUT) */
     uint8_t f[700];
     uint32_t cmd = rn(10) == 0 ? rn(bit8 ? 256 : 128) : CMDS[rn(sizeof CMDS)], e = cmd < 128 ? EXP[cmd] : 0, na, i;
     switch (rn(8)) {
@@ -295,6 +295,7 @@ static void cmd_rand(int bit8)
     if ((cmd == ED_TRACK_PARAM || cmd == ED_LOCK_SET) && na >= 3 && rn(2)) { f[4] = (uint8_t)rn(NTRK); f[5] = (uint8_t)rn(cmd == ED_LOCK_SET ? NSTEP : P_COUNT); }
     if (cmd == ED_LOCK_SET && na >= 5 && rn(2)) { f[6] = (uint8_t)rn(P_COUNT); v14(f + 7, rval()); }
     if (cmd == ED_TRACK_PARAM && na >= 4 && rn(2)) v14(f + 6, rval());
+    if (cmd == 101 && na >= 3 && rn(2)) { f[4] = (uint8_t)rn(NTRK); f[5] = (uint8_t)rn(NENGINES + 1); }
     if (bit8)
         frame(f, 4 + na, 0);
     else
@@ -320,13 +321,13 @@ static void fz_seq_step(void)
     }
     if (r < 45) { cmdv(ED_BK_LIST, a, 0); return; }
     if (r < 48) {                                 /* GET of a random object */
-        uint32_t id = rn(2) ? rn(12) : 32 + rn(5), off = rn(2) ? 0 : rn(4096), cnt = 1 + rn(256);
+        uint32_t id = rn(2) ? rn(12) : rn(2) ? 32 + rn(5) : 52 + rn(7), off = rn(2) ? 0 : rn(4096), cnt = 1 + rn(256);
         n = 0; a[n++] = (uint8_t)id; n += put5(a + n, off); a[n++] = cnt & 127; a[n++] = (uint8_t)(cnt >> 7);
         cmdv(ED_BK_GET, a, n);
         return;
     }
-    if (r < 58) {                                 /* restore an object */
-        uint32_t id = rn(12);
+    if (r < 58) {                                 /* restore an object (52.., 1.0: the user presets' banks) */
+        uint32_t id = rn(4) ? rn(12) : 52u + rn(6);
         switch (id) {
         case 0: case 2: case 3: case 4: case 5:
             if (rn(3)) { proj_random((project_t *)raw); len = sizeof(project_t); }
@@ -334,14 +335,14 @@ static void fz_seq_step(void)
             if (id && rn(10) == 0) len = 0;
             break;
         case 1: persist_fill((persist_t *)raw); len = sizeof(persist_t); if (rn(2)) mutate(raw + 4, len - 4); break;
-        case 6: case 7: {
+        case 52: case 53: case 57: {                   /* (LIVEnPERF 1.0: the user presets' banks, lnp_bk.c) */
             up_bank_t *b = (up_bank_t *)raw;
             uint32_t i;
             rbytes(raw, sizeof *b, 1);
-            b->magic = UP_BANK_MAGIC; b->rsize = sizeof(up_rec_t); b->nslot = UP_PER_BANK;
+            if (rn(8)) b->magic = UP_BANK3_MAGIC;      /* (1.4: "UPB3", 42 x 90 B; 1.0's 3,840 B: rc 2) */
             for (i = 0; i < UP_PER_BANK; i++)
-                if (rn(2)) { b->r[i].used = UP_USED; b->r[i].ver = UP_VER; b->r[i].engine = (uint8_t)rn(NENGINES); b->r[i].np = (uint8_t)(8 + rn(UP_PMAX - 7)); b->r[i].name[0] = 'A'; }
-            len = rn(10) ? sizeof *b : 0;
+                if (rn(2)) { b->r[i].used = UP_USED; b->r[i].ver = UP_VER; b->r[i].engine = (uint8_t)rn(NENGINES); b->r[i].np = (uint8_t)(UP_ATI + 8 + rn(UP_PMAX - UP_ATI - 6)); b->r[i].kind = (uint8_t)rn(10); b->r[i].name[0] = 'A'; }
+            len = rn(10) ? (rn(8) ? sizeof *b : sizeof(up_bank2_t)) : 0;
             break;
         }
         case 8: {
@@ -518,15 +519,23 @@ static void flash_random(void)
         if (rn(10) == 0) len = rn(len + 1);
         st_put(obj, raw, len);
     }
-    for (i = 0; i < 2; i++) {                      /* the user preset banks */
+    for (i = 0; i < UP_NBANK; i++) {               /* the user preset banks (LIVEnPERF 1.0) */
         up_bank_t *b = (up_bank_t *)raw;
         uint32_t j;
         if (rn(3) == 0) continue;
+        if (rn(3) == 0) {                          /* (1.4) 1.0's bank (24 x 160 B, no header): converted at power-on */
+            up_bank2_t *o = (up_bank2_t *)raw;
+            rbytes(raw, sizeof *o, 1);
+            for (j = 0; j < 24u; j++)
+                if (rn(2)) { o->r[j].used = UP_USED; o->r[j].ver = 2; o->r[j].engine = (uint8_t)rn(NENGINES); o->r[j].np = (uint8_t)(8 + rn(UP_PMAX - 7)); o->r[j].name[0] = (char)(32 + rn(95)); }
+            st_put(OBJ_UB0 + i, raw, rn(10) ? sizeof *o : rn(sizeof *o));
+            continue;
+        }
         rbytes(raw, sizeof *b, 1);
-        b->magic = UP_BANK_MAGIC; b->rsize = sizeof(up_rec_t); b->nslot = UP_PER_BANK;
+        if (rn(8)) b->magic = UP_BANK3_MAGIC;
         for (j = 0; j < UP_PER_BANK; j++)
-            if (rn(2)) { b->r[j].used = UP_USED; b->r[j].ver = UP_VER; b->r[j].engine = (uint8_t)rn(NENGINES); b->r[j].np = (uint8_t)(8 + rn(UP_PMAX - 7)); b->r[j].name[0] = (char)(32 + rn(95)); }
-        st_put(OBJ_UPRESET0 + i, raw, rn(10) ? sizeof *b : rn(sizeof *b));
+            if (rn(2)) { b->r[j].used = UP_USED; b->r[j].ver = UP_VER; b->r[j].engine = (uint8_t)rn(NENGINES); b->r[j].np = (uint8_t)(UP_ATI + 8 + rn(UP_PMAX - UP_ATI - 6)); b->r[j].kind = (uint8_t)rn(10); b->r[j].name[0] = (char)(32 + rn(95)); }
+        st_put(OBJ_UB0 + i, raw, rn(10) ? sizeof *b : rn(sizeof *b));
     }
     if (rn(2)) {                                   /* the FM6 bank */
         fm6_bank_t *b = (fm6_bank_t *)raw;
@@ -833,7 +842,8 @@ static void round_trip(void)
         uint32_t sl = rn(4);
         project_save(sl);
         scramble_light();
-        int lost = rn(2);
+        int lost = 0;                               /* (LIVEnPERF 1.0: the sections live in RAM only, no flash copy) */
+        (void)rn(2);
         if (lost) proj_slot[sl].magic ^= 0xFFu;     /* (the RAM copy lost: from flash) */
         if (song.playing || transport_req) return;
         project_load(sl);

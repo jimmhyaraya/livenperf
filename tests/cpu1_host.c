@@ -10,12 +10,14 @@
  *                       so nothing may depend on how fast core 1 is
  *   CPU1_TIMEOUT_AT=K   the K-th job is lost: the double never runs it, cpu1_wait returns -1 and core 1 is
  *                       held from then on (cpu1_on 0, cpu1_run 0): the caller's fallback path, once
+ *   CPU1_POST=0|1|2    what comes after the mix (fx.c fx_here): core 0, core 1, by turns
  *   CPU1_UNITS=mask     the render units handed to core 1 (cpu1.h cpu1_units): 0 none, 15 all that may go
- * cpu1_ticks() is 0 here: the load figures (fx.c cpu1_load_half) are the device's.
+ * cpu1_ticks() is 0 here (CORES=2: the real time): the load figures (fx.c cpu1_load_half) are the device's.
  * cpu1_host_jobs() and cpu1_host_timeouts() tell a test what happened. Nothing of the firmware changes. */
 #include <pthread.h>
 #include <stdlib.h>
 #include <unistd.h>
+#include <time.h>
 
 static struct {
     int init, mode, chaos, on, pending;                  /* pending: a job handed over and not waited yet */
@@ -69,6 +71,9 @@ static void cpu1_host_init(void)
     c1h.seed = (uint32_t)c1h.chaos * 7919u + 1u;
     e = getenv("CPU1_TIMEOUT_AT");
     c1h.timeout_at = e ? (uint32_t)atoi(e) : 0;
+    e = getenv("CPU1_POST");
+    if (e)
+        fx_side = (int8_t)atoi(e);
     e = getenv("CPU1_UNITS");
     if (e)
         cpu1_units = atoi(e);
@@ -78,7 +83,14 @@ static void cpu1_host_init(void)
 }
 
 static int cpu1_on(void) { cpu1_host_init(); return c1h.on; }
-static uint32_t cpu1_ticks(void) { return 0; }
+static uint32_t cpu1_ticks(void)                         /* CORES=2: the real time, so what is chosen by it (fx.c fx_here) varies */
+{
+    struct timespec ts;
+    if (c1h.mode != 2)
+        return 0;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint32_t)((uint64_t)ts.tv_sec * 24000000u + (uint64_t)ts.tv_nsec * 24u / 1000u);
+}
 static uint32_t cpu1_host_jobs(void) { return c1h.jobs; }
 static uint32_t cpu1_host_timeouts(void) { return c1h.timeouts; }
 static int cpu1_host_mode(void) { cpu1_host_init(); return c1h.mode; }
