@@ -67,13 +67,13 @@ int main(void)
             for (i = 1; i < 9u; i++)
                 play(1), w[i] = wid, t[i] = turns, st = fmax(st, step);
             if (S[k].idx / YEI_GSIZE == YEI_GH)
-                play(3), play(1), w[8] = wid;          /* (its drum needs ten from FAST, as the measured one's) */
+                play(7), play(1), w[8] = wid;          /* (its drum needs ten from FAST, as the measured one's) */
             printf("  %s from %s, second by second:", S[k].n, from == 2u ? "FAST" : "SLOW");
             for (i = 0; i < 9u; i++)
                 printf(" %.2f/%u", w[i], t[i]);
             printf("  (width / half turns)\n");
             ok = from == 2u ? w[1] > w[0] * 0.6 && t[1] > 2u && (t[1] < t[0] || t[2] < t[0]) && w[2] > 0.05 : w[1] > w[0] * 0.3;
-            sprintf(m, "%s, %s to OFF: heard slowing down, then still (%.3f after 8 s, J-B3 12)", S[k].n, from == 2u ? "FAST" : "SLOW", w[8]);
+            sprintf(m, "%s, %s to OFF: heard slowing down, then still (%.3f after 8 s, J-B3 16)", S[k].n, from == 2u ? "FAST" : "SLOW", w[8]);
             ck(ok && w[8] < 0.02, m);
             sprintf(m, "%s: no step on the way: the largest %.0f (turning %.0f)", S[k].n, st, own);
             ck(st < own * 1.1, m);
@@ -84,7 +84,7 @@ int main(void)
             for (i = 0; i < 4u; i++)
                 midi_in_q[mi_w++ % MQ] = 0x9009u | (uint32_t)N[i] << 16 | 100u << 24;
             play(S[k].idx / YEI_GSIZE == YEI_GH ? 11 : 0.3), play(1);   /* (J-B3's rotors run out as the cabinet's) */
-            sprintf(m, "%s: a preset without it after one on FAST: in the middle after 0.3 s (J-B3: 11 s) (%.3f)", S[k].n, wid);
+            sprintf(m, "%s: a preset without it after one on FAST: in the middle after 0.3 s (J-B3: 15 s) (%.3f)", S[k].n, wid);
             ck(wid < 0.01, m);
             for (i = 0; i < 4u; i++)
                 midi_in_q[mi_w++ % MQ] = 0x8008u | (uint32_t)N[i] << 16;

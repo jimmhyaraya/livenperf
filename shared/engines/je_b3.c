@@ -27,7 +27,7 @@
  *     and 4.8 (two 122s, measured on their videos); 800 Hz at 12 dB an octave (a 147, measured). The horn's circle (0.18 m), how much louder and brighter it is when it points at
  *     the microphone, and the drum's swell (E); two microphones close to the box, 45 degrees
  *     from each other (a recordist's pair, 0.38 m from the axis: E). The two never lock: each motor's belt lets
- *     its rotor's speed wander by itself, ~4 % at SLOW, 1.5 at FAST (E), and they come to rest on opposite sides. Inside the box the horn is heard
+ *     its rotor's speed wander by itself, ~4 % at SLOW, 1.5 at FAST (E), and they come to rest facing front. Inside the box the horn is heard
  *     again off the wall across and off the back (a 147 is 74 by 52 cm; how much comes back, E): when it points away from a
  *     microphone it moves off from it and, in the wall, towards it. The horn moves the air: a breath as it turns, by its speed,
  *     only while the organ sounds (E)
@@ -56,7 +56,7 @@
 #define B3_DRUM_D 21500
 #endif
 #ifndef B3_AIR
-#define B3_AIR 140                                      /* the breath's gain at FAST, Q15; SLOW an eighth of it */
+#define B3_AIR 96                                       /* the breath's gain at FAST, Q15; SLOW an eighth of it */
 #endif
 #define B3_HORN 5924                                    /* the horn's circle, samples Q8: 0.18 m, 0.525 ms */
 #ifndef B3_ROT_T                                        /* 90 % of the way, s: horn up, down, drum up, down */
@@ -154,8 +154,10 @@ static void b3_block(track_t *t)
             T->rsp[k] += d < 0 ? -(st < z ? st : z) : st < z ? st : z;                  /* (never past) */
         }
         T->rph[k] += (uint32_t)(T->rsp[k] + (T->rsp[k] >> 12) * (B->wob[k] >> 12) * (rot == 2u ? 3 : 8) / 10);
-        if (!rot && T->rsp[k] < spd[1] >> 1)            /* .. and they come to rest side on: as loud left as right (E) */
-            T->rph[k] += (uint32_t)((int32_t)(((k ? 0xC0000000u : 0x40000000u) - T->rph[k]) << 1) >> 8);
+        if (!rot && !B->up && !T->rsp[k])               /* .. and they come to rest facing front: as loud left as right (E) */
+            T->rph[k] = 0x40000000u;
+        else if (!rot && T->rsp[k] < spd[1] >> 1)
+            T->rph[k] += (uint32_t)((int32_t)(0x40000000u - T->rph[k]) >> 10);
     }
 }
 
@@ -449,7 +451,7 @@ static void b3_cab(track_t *t, const int32_t *x, int32_t *l, int32_t *r, uint32_
     B->ag = (int32_t)(i * (uint32_t)(B->air >> 5) >> 10) * (B3_AIR << 8) / 1000;
     dag = (B->ag - ag) >> CTL_LOG2;
     for (i = 0; i < n; i++, w++) {
-        int32_t v = x[i], a, b, k, lo, hi;
+        int32_t v = (x[i] >> 4) * 11, a, b, k, lo, hi;  /* (-3.3 dB: so close, both rotors are louder) */
         lp0 += ((v - lp0) >> 4) * 7 >> 2;               /* 800 Hz, twice each way */
         lp1 += ((lp0 - lp1) >> 4) * 7 >> 2;
         lo = lp1;
@@ -461,11 +463,10 @@ static void b3_cab(track_t *t, const int32_t *x, int32_t *l, int32_t *r, uint32_
         hi += ((int32_t)(z >> 16) - 32768) * (ag >> 5) >> 18;
         B->hn[w % B3_HN] = hi, B->dn[w % B3_LN] = lo;
         dy[0] += ddy[0], dy[1] += ddy[1], nr[0] += dnr[0], nr[1] += dnr[1];
-        /* the drum, below 800 Hz: one microphone each sample. ~110 Hz: under it a drum hardly aims */
-        if (w & 1u)
-            lo0 = b3_tap(B->dn, B3_LN, w + 1u, dy[0]), lb += (lo0 - lb) >> 5, lo0 -= lb;
-        else
-            lo1 = b3_tap(B->dn, B3_LN, w + 1u, dy[1]), lbr += (lo1 - lbr) >> 5, lo1 -= lbr;
+        if (!(w & 1u)) {                                /* the drum, below 800 Hz: every other sample, not the walls' */
+            lo0 = b3_tap(B->dn, B3_LN, w + 1u, dy[0]), lb += (lo0 - lb) >> 5, lo0 -= lb;      /* ~110 Hz: under it a drum */
+            lo1 = b3_tap(B->dn, B3_LN, w + 1u, dy[1]), lbr += (lo1 - lbr) >> 5, lo1 -= lbr;    /* hardly aims */
+        }
         d[0] += dd[0], d[1] += dd[1], g[0] += dg[0], g[1] += dg[1], q[0] += dq[0], q[1] += dq[1], q[2] += dq[2], q[3] += dq[3];
         d[2] += dd[2], g[2] += dg[2];
         a = b3_tap(B->hn, B3_HN, w + 1u, d[0]), b = b3_tap(B->hn, B3_HN, w + 1u, d[1]);

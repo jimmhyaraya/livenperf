@@ -238,7 +238,7 @@ int main(void)
             double e = 0;
             init("888000000", 0, 0, D[i], 0, 0);
             trk_note_on(T, 55, 100), trk_note_on(T, 58, 100), trk_note_on(T, 62, 100), trk_note_on(T, 65, 100);
-            run(0, 0.3), run(y, 1.3);
+            run(0, 4), run(y, 1.3);
             for (j = 0; j < 53100; j++)
                 e += y[j] * y[j];
             lv[i] = db(sqrt(e / 53100));
