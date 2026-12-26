@@ -73,6 +73,14 @@ static void engine(uint32_t e, int *fails)
             double r0 = play(e, p, V_POLY, note);
             for (m = 0; m < NM; m++) {
                 double d = 20 * log10((play(e, p, MODE[m], note) + 1) / (r0 + 1));
+                if (d > 8.0) {                           /* (free running oscillators: both renders are a draw of phases,
+                                                          * SUPERSAW's SAW STAB 1.6 dB on average, 8.1 once: over 16 each) */
+                    double u = 0, l = 0, x;
+                    uint32_t q;
+                    for (q = 0; q < 16u; q++)
+                        x = play(e, p, V_POLY, note), l += x * x, x = play(e, p, MODE[m], note), u += x * x;
+                    d = 10 * log10((u + 1) / (l + 1));
+                }
                 if (d > 8.0) {
                     printf("unison: %-7s %-6s %-14s note %u: %+.1f dB over POLY  FAIL\n", en->name, MN[m],
                            en->presets[p].name, note, d);
