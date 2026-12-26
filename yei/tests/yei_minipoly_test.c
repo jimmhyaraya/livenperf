@@ -56,7 +56,7 @@ int main(void)
         yload(YEI_GM * YEI_GSIZE + i);
         v = TSEL->p[P_VOICE], p = TSEL->p[P_PRIO];
         ydraw();
-        bad += TSEL->p[P_VOICE] != v || TSEL->p[P_PRIO] != p || (i != 3u && p) || jr_pn()->pad_lit(14) != (v == V_POLY);
+        bad += TSEL->p[P_VOICE] != v || TSEL->p[P_PRIO] != p || p != (v != V_POLY) || jr_pn()->pad_lit(14) != (v == V_POLY);
         jr_pad(14);
         bad += (TSEL->p[P_VOICE] == V_POLY) == (v == V_POLY);
     }

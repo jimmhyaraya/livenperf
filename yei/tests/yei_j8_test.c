@@ -373,94 +373,93 @@ static void check_panel(uint32_t e, uint32_t pi0, cres_t *res)
     (void)pi0, (void)res;
     if (pn->engi != E || strcmp(pn->logo, "J-8") || tm(pn->logo) || tm(pn->model))
         FAIL("panel: engine %u, logo %s, model %s", pn->engi, pn->logo, pn->model);
-    for (g = 0; g < 3u; g++) {
+    host_tracks_init();
+    for (g = 0; g < YEI_NPG; g++) {
         if (!pn->pg[g].name || tm(pn->pg[g].name))
             FAIL("panel: page %u's name", g);
         for (k = 0; k < 8u; k++) {
             const yei_knob_t *kn = &pn->pg[g].k[k];
-            if (!kn->lab || !kn->lab[0] || strlen(kn->lab) > 3u || !kn->name || strlen(kn->name) > 13u || tm(kn->name))
+            if (kn->param == YEI_K_NONE) {
+                if (pn->kdial[g][k])
+                    FAIL("panel: page %u knob %u: a name and no function", g, k + 1u);
+                continue;
+            }
+            if (!kn->lab || !kn->lab[0] || strlen(kn->lab) > 3u || !kn->name || strlen(kn->name) > 13u || tm(kn->name) || !pn->kdial[g][k])
                 FAIL("panel: page %u knob %u: label / name", g, k + 1u);
             if (kn->param < P_COUNT) {
                 const param_desc_t *d = desc_of(E, kn->param);
-                if (seen[kn->param]++)
+                if (seen[kn->param]++ && kn->param != P_LEVEL)          /* (the VCA's LEVEL: FX's too) */
                     FAIL("panel: page %u knob %u: parameter %u twice", g, k + 1u, kn->param);
                 if (d->max <= d->min || !d->label || !d->label[0])
                     FAIL("panel: page %u knob %u: parameter %u has no range", g, k + 1u, kn->param);
                 if ((kn->show >= 2u) != (d->min < 0))
                     FAIL("panel: page %u knob %u: signed shown unsigned (or the reverse)", g, k + 1u);
-            } else if (kn->param < 0xF0u || g != 2u) {
+            } else if (YEI_IS_OWN(kn->param)) {                         /* its own: from end to end and back, always in range */
+                char v[24], w[24];
+                int a, z;
+                load(t, E, 0);
+                for (n = 0; n < 200u; n++)
+                    pn->kturn(t, kn->param, -1);
+                a = pn->kshow(t, kn->param, v);
+                for (n = 0; n < 200u; n++)
+                    pn->kturn(t, kn->param, 1);
+                z = pn->kshow(t, kn->param, w);
+                if (a != 0 || z != 100 || !strcmp(v, w))
+                    FAIL("panel: page %u knob %u: from %d (%s) to %d (%s)", g, k + 1u, a, v, z, w);
+                in_range(t, kn->name);
+            } else if (kn->param < 0xF0u || g != YEI_NPG - 1u) {
                 FAIL("panel: page %u knob %u: no parameter", g, k + 1u);
             }
         }
     }
-    if (strcmp(pn->pg[2].name, "FX") || pn->pg[2].k[1].param != YEI_K_REVTIME || pn->pg[2].k[2].param != P_REV ||
-        pn->pg[2].k[5].param != YEI_K_DLYREP || pn->pg[2].k[6].param != P_DLY)  /* (JJ: the tape echo's four, K4..K7) */
-        FAIL("panel: page 3 is not the FX page (REV TIME K2, REV K3, REPEAT K6, ECHO K7)");
-    if (pn->pad[15].name || strcmp(pn->pad[0].name, "CHORUS") || strcmp(pn->pad[1].name, "RANGE"))
-        FAIL("panel: pads 1 2 16 (CHORUS since 0.6, RANGE, the framework's)");
-    for (p = 0; p < 15; p++)
-        if (!pn->pad[p].name || strlen(pn->pad[p].name) > 10u || tm(pn->pad[p].name) || !pn->pad[p].col)
-            FAIL("panel: pad %d: name / colour", p + 1);
+    if (strcmp(pn->pg[4].name, "FX") || pn->pg[4].k[1].param != YEI_K_REVTIME || pn->pg[4].k[2].param != P_REV ||
+        pn->pg[4].k[5].param != YEI_K_DLYREP || pn->pg[4].k[6].param != P_DLY)  /* (JJ: the tape echo's four, K4..K7) */
+        FAIL("panel: the last page is not the FX page (REV TIME K2, REV K3, REPEAT K6, ECHO K7)");
+    if (pn->pad[15].name || pn->npad2 != 16u || pn->seq_btn)
+        FAIL("panel: PADS 1's 16 (the framework's), PADS 2's 16, SEQ (none)");
     host_tracks_init();
     host_preset(t, E, 0);
     song.sel = 0;
     for (pi = 0; pi < en->npresets; pi++)
-        for (p = 0; p < 15; p++) {
+        for (p = 0; p < 32; p++) {
+            /* one of several (1), or a switch (0) */
+            const yei_pad_t *pd = p < 16 ? &pn->pad[p] : &pn->pad2[p - 16];
+            int one = p < 6 || (p >= 16 && p < 20), l0;
             int16_t was[P_COUNT];
-            int lit0, lit1, c, changed = 0, rounds = 0;
+            int32_t o[CTL];
+            if (!pd->name)
+                continue;
+            if (!pi && (strlen(pd->name) > 10u || tm(pd->name) || !pd->col))
+                FAIL("panel: pad %d: name / colour", p + 1);
             load(t, E, pi);
             jr_load_gen++;
             memcpy(was, t->p, sizeof was);
-            lit0 = pn->pad_lit(p);
-            do {                                /* pressed until it is back where it was: every position, in range */
-                puts_n = 0;
-                said[0] = 0;
+            l0 = pn->pad_lit(p);
+            trk_note_on(t, 48, 100);
+            trk_note_on(t, 67, 100);
+            for (k = 0; k < 2u; k++) {
+                puts_n = 0, said[0] = 0;
                 pn->pad_press(p);
-                rounds++;
                 if (!puts_n || !said[0])
                     FAIL("panel: pad %d on %s: nothing (%u writes, says \"%s\")", p + 1, en->presets[pi].name, puts_n, said);
-                if (!in_range(t, pn->pad[p].name))
+                if (!in_range(t, pd->name))
                     break;
-                c = memcmp(was, t->p, sizeof was) != 0;
-                changed |= c;
-                lit1 = pn->pad_lit(p);
-                if (lit1 < 0 || lit1 > 100)
-                    FAIL("panel: pad %d: LED %d", p + 1, lit1);
-                {                               /* the engine plays it: a block of a held chord */
-                    int32_t o[CTL];
-                    if (rounds == 1) {
-                        trk_note_on(t, 48, 100);
-                        trk_note_on(t, 67, 100);
-                    }
-                    engine_block(t);
-                    track_render(t, o, CTL);
-                }
-            } while (c && rounds < 8);
-            if (!changed)
-                FAIL("panel: pad %d (%s) on %s changes nothing", p + 1, pn->pad[p].name, en->presets[pi].name);
-            if (rounds >= 8 && p != 2 && p != 10 && p != 12 && p != 14)   /* (the stepped ones start off their steps) */
-                FAIL("panel: pad %d (%s) on %s never comes back round", p + 1, pn->pad[p].name, en->presets[pi].name);
-            (void)lit0;
+                if (pn->pad_lit(p) != (one ? 1 : k ? l0 : !l0))
+                    FAIL("panel: pad %d (%s) on %s, press %u: its light %d", p + 1, pd->name, en->presets[pi].name, k + 1u, pn->pad_lit(p));
+                engine_block(t);
+                track_render(t, o, CTL);
+            }
+            if (!one && memcmp(was, t->p, sizeof was))
+                FAIL("panel: pad %d (%s) on %s twice: not as before", p + 1, pd->name, en->presets[pi].name);
+            for (g = 0, k = 0; k < 6u; k++)
+                g += (uint32_t)pn->pad_lit((int)k);
+            for (k = 16; k < 20u; k++)
+                g += (uint32_t)pn->pad_lit((int)k);
+            if (g != 3u)
+                FAIL("panel: pad %d (%s) on %s: %u lit of FREQ MOD, PWM and ASSIGN", p + 1, pd->name, en->presets[pi].name, g);
             trk_note_off(t, 48);
             trk_note_off(t, 67);
         }
-    /* SEQ (vibrato): on, then off again: as before (0.6: SEQ PLAY steps the synths; UNISON is ASSIGN's) */
-    for (n = 0; n < 1u; n++) {
-        int16_t was[P_COUNT];
-        load(t, E, 8);
-        jr_load_gen++;
-        memcpy(was, t->p, sizeof was);
-        ypn_which = (uint8_t)n;
-        pn->seq_btn((int)n, 1);
-        pn->seq_btn((int)n, 0);
-        if (!memcmp(was, t->p, sizeof was) || !ypn_seq_lit(n))
-            FAIL("panel: %s switches nothing on", pn->seq_name[n]);
-        in_range(t, pn->seq_name[n]);
-        pn->seq_btn((int)n, 1);
-        pn->seq_btn((int)n, 0);
-        if (memcmp(was, t->p, sizeof was) || ypn_seq_lit(n))
-            FAIL("panel: %s off: not as before", pn->seq_name[n]);
-    }
 }
 
 /* 5: ENV-2's attack: no step in the voice's level (the track's amplitude ramps between ju8_amp's values: the largest
@@ -704,7 +703,7 @@ int main(void)
     f0 = fails;
     r = child(check_panel, E, 0);
     fails += r.fails;
-    printf("j8: the panel: 16 knobs, each a parameter of its own, the FX page; 13 pads on 64 presets; SEQ, SEQ PLAY: %s\n",
+    printf("j8: the panel: 28 knobs and the FX page; 23 pads on 64 presets: %s\n",
            fails > f0 ? "FAIL" : "ok");
     f0 = fails;
     r = child(check_attack, E, 0);

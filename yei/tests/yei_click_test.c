@@ -320,8 +320,8 @@ int main(void)
     pjump("J-B3 TREMOLO on -> off", ENGI_TONE, "", 52, P_LD_AMP, 64, 0, 0);
     pjump("J-CZ1 CHORUS off -> on", ENGI_PHASE, "", 52, P_CHOR, 0, 64, 0);
     pjump("J-CZ1 CHORUS on -> off", ENGI_PHASE, "", 52, P_CHOR, 64, 0, 0);
-    pjump("J-8 CHORUS off -> on", ENGI_JU8, "", 40, P_CHOR, 0, 64, 0);
-    pjump("J-8 CHORUS on -> off", ENGI_JU8, "", 40, P_CHOR, 64, 0, 0);
+    pjump("J-8 VCF LFO 0 -> 5", ENGI_JU8, "", 40, J8_FLFO, 0, 64, 0);
+    pjump("J-8 BEND VCF on, VCA LFO 0 -> 3", ENGI_JU8, "", 40, P_LD_AMP, 0, 127, 0);
     pjump("J-DX7 MOD TIME NORMAL -> LONG", ENGI_FM6, "", 52, P_E4, 0, 63, 0);
     pjump("J-DX7 MOD TIME LONG -> SHORT", ENGI_FM6, "", 52, P_E4, 63, -64, 0);
     pjump("J-DX7 MOD TIME SHORT -> NORMAL", ENGI_FM6, "", 52, P_E4, -64, 0, 0);

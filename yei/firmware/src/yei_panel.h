@@ -113,6 +113,8 @@ typedef struct yei_panel {
     /* phead   (J-C80) what the PADS pages' line says instead of the last knob: a left, b right (24 each); 1 the right
      *         is the one the pads edit */
     int  (*phead)(char *a, char *b);
+    /* npad2   16: the second page of pads has a sixteenth too (J-8), pad_press / pad_lit see it as 31; 0: fifteen */
+    uint8_t npad2;
 } yei_panel_t;
 extern const yei_panel_t YEI_P106, YEI_PMONO, YEI_PFIVE, YEI_PCOMBO, YEI_P80, YEI_PCZ, YEI_PB3, YEI_PJ8, YEI_PDX7, YEI_POBX;   /* yei_panels_*.c */
 const yei_panel_t *yei_panel_for(uint8_t engi);   /* 0 = not a Yei synth */

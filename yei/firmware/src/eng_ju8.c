@@ -87,7 +87,7 @@ static void ju8_up(int16_t *p)
     p[J8_TUN2] = (int16_t)clamp(lo ? 2 * p[J8_TUN2] - 12 : p[J8_TUN2] + tr, -12, 24);
     p[J8_V2MD] = (int16_t)((uint32_t)p[J8_V2MD] % 3u);  /* (NORMAL, SYNC, LOW FREQ: the bits) */
     p[J8_FSEL] = (int16_t)((p[J8_FSEL] & 3) | 4);
-    p[J8_SW] = J8_SW_DEF, p[J8_BVCO] = 30, p[J8_BVCF] = 0;                              /* (a whole tone) */
+    p[J8_SW] = J8_SW_DEF, p[J8_BVCO] = 21, p[J8_BVCF] = 0;                              /* (a whole tone) */
     p[P_LD_AMP] = p[P_LD_AMP] < 19 ? 0 : p[P_LD_AMP] < 57 ? 30 : p[P_LD_AMP] < 100 ? 68 : 127;   /* VCA LFO 0 .. 3: 227 K, 517 K, 517 K */
     if (!(p[J8_VLFO] | p[J8_FLFO] | p[P_LD_AMP]) && p[J8_PWMD] % 3)
         p[P_LRATE] = 89, p[P_LWAVE] = 0;                /* (its LFO did nothing: 5.5 Hz for the wheel, the vibrato it had) */

@@ -90,7 +90,8 @@ static void y80_press(int p)
             return;
         }
         for (i = 0; i < C8_NV; i++)
-            yei_put(t, C8_V(k, i), y80_pnl[k].v[i]);
+            if (i != C8_R)                          /* (RELEASE: the SUSTAIN lever, no tone's: QA Y96-1) */
+                yei_put(t, C8_V(k, i), y80_pnl[k].v[i]);
         ui_say(c, "PANEL");
     } else if (p >= Y8_T0 && p < Y8_PNL) {
         if (c8_tone_of(t->p, k) < 0) {                 /* (PANEL's: kept, its pad brings them back) */
@@ -99,7 +100,8 @@ static void y80_press(int p)
             y80_pnl[k].gen = jr_load_gen + 1u;
         }
         for (i = 0; i < C8_NV; i++)
-            yei_put(t, C8_V(k, i), C8_TONE[k][p - Y8_T0][i]);
+            if (i != C8_R)                          /* (RELEASE: the SUSTAIN lever, no tone's: QA Y96-1) */
+                yei_put(t, C8_V(k, i), C8_TONE[k][p - Y8_T0][i]);
         ui_say(c, C8_TN[k][p - Y8_T0]);
     }
 }

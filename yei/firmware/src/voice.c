@@ -41,6 +41,10 @@ static int32_t lfo_wave(track_t *t, uint32_t ph)
 #endif
         return osc_tri(ph);
     case 2:
+#if FELUCCA_JUNO
+        if (t->engine == ENGI_JU8)                      /* (J-8's, as its panel draws it: the saw down) */
+            return 32767 - (int32_t)(ph >> 16);
+#endif
         return (int32_t)(ph >> 16) - 32768;
     case 3:
         return ph < 0x80000000u ? 32767 : -32767;

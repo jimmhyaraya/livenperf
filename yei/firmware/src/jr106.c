@@ -125,7 +125,8 @@ static uint8_t jr_plv;                 /* (Yei 0.4, JJ) PARA: every parameter of
 static uint8_t jr_pp2;                /* (0.7) the second page of pads shown (yei_panel_t.pad2) */
 static uint32_t jr_kb_ms;              /* .. KNOB BANK's last press, and what was shown before it: twice in JR_KB_DBL ms */
 #define JR_KB_DBL 350u
-#define JR_PX(pn, p) ((p) < 15u && jr_pp2 && (pn)->pad2 ? (p) + 16u : (p))   /* the pad as the panel numbers it */
+#define JR_P2(pn, p) (jr_pp2 && (pn)->pad2 && (p) < ((pn)->npad2 ? 16u : 15u))
+#define JR_PX(pn, p) (JR_P2(pn, p) ? (p) + 16u : (p))   /* the pad as the panel numbers it */
 static uint8_t jr_pads;                /* (Yei 0.3) the PADS page shown, after the last knob page: the knobs still
                                         * edit jr_page's (the page shown before it) */
 static uint8_t jr_pk;                  /* (0.7.4, JJ) the PADS page is shown because a pad was pressed (jr_pad): the knobs
@@ -1441,7 +1442,7 @@ static int jr_ins_on(void) { return TSEL->p[P_ITYPE] != 0 || (jr_ins.gen == jr_l
 static yei_pad_t JR_PAD_FW;
 /* INSERT's pad: 16, on a synth that has one of its own there (J-B3: LESLIE) 13, free on its panel */
 #define JR_PAD_INS2 12u
-static int jr_pad_ins(const yei_panel_t *pn, uint32_t p) { return p == (pn && pn->pad[JR_PAD_TAP].name ? JR_PAD_INS2 : JR_PAD_TAP); }
+static int jr_pad_ins(const yei_panel_t *pn, uint32_t p) { return !(pn && pn->npad2 && jr_pp2) && p == (pn && pn->pad[JR_PAD_TAP].name ? JR_PAD_INS2 : JR_PAD_TAP); }
 static const yei_pad_t *jr_pad_def(const yei_panel_t *pn, uint32_t p)
 {
     if (jr_pad_ins(pn, p)) {                            /* (0.7.3, JJ: TAP gone) pad 16: free and dark, but for a sound stored with
@@ -1451,7 +1452,7 @@ static const yei_pad_t *jr_pad_def(const yei_panel_t *pn, uint32_t p)
             JR_PAD_FW = (yei_pad_t){"INSERT", pn->pad[0].col, "Ins"};
         return &JR_PAD_FW;
     }
-    return jr_pp2 && pn->pad2 && p < 15u ? &pn->pad2[p] : &pn->pad[p & 15u];
+    return JR_P2(pn, p) ? &pn->pad2[p & 15u] : &pn->pad[p & 15u];
 }
 /* PATCH: "J-MINI 1-24", "J-106 65-128": the 64 its top row shows now (window w) */
 static void jr_say_window(uint32_t l, uint32_t w)

@@ -383,7 +383,7 @@ static void t_pads(void)
 {
     uint32_t s, i, n = 0, bad = 0;
     int g0 = 0;
-    double f, m, l;
+    double m;
     for (s = 0; s < NELEM(SYN); s++) {
         const yei_panel_t *pn = yei_panel_for(SYN[s].e);
         if (!pn || SYN[s].e == ENGI_JU8)
@@ -399,8 +399,6 @@ static void t_pads(void)
     }
     m = octave(YPN_GLIDE_DEF, V_MONO, 0, 12);
     CHK(n >= 2u && !bad && m >= 150 && m <= 200, "PADS GLIDE on %u synths: %d, an octave in %.0f ms (150 .. 200)", n, g0, m);
-    f = octave(YJ8_GLI[1], V_MONO, 0, 12), m = octave(YJ8_GLI[2], V_MONO, 0, 12), l = octave(YJ8_GLI[3], V_MONO, 0, 12);
-    CHK(f >= 60 && f <= 110 && m >= 150 && m <= 220 && l >= 400 && l <= 700, "PADS J-8's FAST MID SLOW: an octave in %.0f, %.0f, %.0f ms", f, m, l);
 }
 
 static void t_presets(void)

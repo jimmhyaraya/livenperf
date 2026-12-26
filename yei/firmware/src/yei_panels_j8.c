@@ -1,181 +1,188 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya */
-/* Yei Edition: J-8's panel (the eight-voice polysynth with two VCOs, cross modulation and sync, a high-pass and a
- * 12 / 24 dB low-pass filter, two envelopes; JU8, eng_ju8.c, engine 20: the voice of Mini-Ju08 by Stephane Schmitz), on
- * the panel framework (yei_panel.h).
- *   K1..K8   VCO:  VCO MOD LFO, VCO MOD ENV-1 (the pitch: the LFO's and ENV-1's depth, to the VCOs MOD DEST picks),
- *                  CROSS MOD (VCO-2 bends VCO-1's pitch), VCO-2 TUNE (semitones against VCO-1; LOW FREQ: its rate),
- *                  VCO-2 FINE (cents), SOURCE MIX (VCO-1 .. VCO-2), PULSE WIDTH (the amount PW MODE's source moves it:
- *                  MAN the width itself, 50 % .. 5 %), LFO RATE
- *            VCF:  CUTOFF, RESONANCE, VCF ENV (how far the envelope VCF ENV picks opens it), HPF (the high-pass's
- *                  cutoff), ENV-1 ATTACK DECAY SUSTAIN RELEASE
- *            FX:   INSERT, the Yei's effects and LEVEL (the preset's), as the other synths'
- *            the four faders: ENV-2 (the VCA's; the VCF's too with VCF ENV on ENV-2)
- *   PADS     CHORUS (0.6: the send on / off, its amount, the FX faders' fourth, kept) RANGE (VCO-1's: 16' 8' 4' 2') KEY FOLLOW (0.6: the VCF's, OFF 33 67 100 120 %) | V1 WAVE (TRI SAW PULSE SQUARE), V2 WAVE (SINE SAW
- *            PULSE NOISE), V2 MODE (NORMAL, SYNC: VCO-2 restarts with VCO-1, LOW FREQ: VCO-2 slow, apart from the keys,
- *            a second LFO for CROSS MOD) | MOD DEST (VCO MOD to both VCOs, VCO-1, VCO-2), PW MODE (the pulse width by
- *            hand, by the LFO, by ENV-1), 24 DB (the VCF's slope: 24 dB full, 12 dB the least), VCF ENV (the VCF's envelope:
- *            ENV-2, ENV-1, ENV-1 inverted, ENV-2 with ENV-1 inverted for VCO MOD) | VCF LFO (the LFO to the cutoff:
- *            OFF and four depths), LFO WAVE (SINE SAW SQUARE S&H), LFO DLY (OFF 0.25 s 1 s 2.5 s) | ASSIGN (the
- *            keys' mode: POLY, UNISON: the eight voices on one note, detuned, SOLO: one voice), GLIDE (OFF FAST MID
- *            SLOW) | (TAP: the framework's)
- *   SEQ      VIBRATO on / off (VCO MOD LFO at least 12: about a third of a semitone) */
+/* Yei Edition: J-8's panel, the original's (its owner's manual and its panel; UX's drawing, JJ's yes of 26-Dec): JU8,
+ * eng_ju8.c, engine 20, on the panel framework (yei_panel.h). What is a slider or a knob there is a knob here, what is a
+ * switch or a button a pad, in the order of the panel.
+ *   K1..K8   LFO:    LFO: RATE, DELAY, WAVE | FREQ: LFO, ENV-1 (VCO MOD, to the VCOs PADS 1 picks) | PULSE: PWM
+ *            VCO:    VCO-1: X-MOD, RANGE (16' 8' 4' 2'), WAVE | VCO-2: RANGE (16' .. 2' by semitones, whatever VCO-1's),
+ *                    FINE, WAVE | MIX
+ *            VCF:    HPF | VCF: CUTOFF, RESO, ENV, LFO, KEY (KEY FOLLOW) | VCA: LEVEL (the preset's, FX's too), LFO (0 .. 3)
+ *            ENV-1:  ATTACK DECAY SUST RELEASE | BEND: to the VCOs, to the VCF | PORTA: TIME
+ *            FX:     as every synth's
+ *            the four faders: ENV-2
+ *   PADS 1   FREQ MOD: VCO 1, 1+2 or VCO 2 | PWM: LFO, Man or Env 1 | VCO-2: Syn, Low Frq || VCF: 24 dB, Env 1 (off: ENV-2) |
+ *            ENVELOPES: Key 1, Inv 1, Key 2 (KEY FOLLOW of ENV-1, ENV-1 inverted, KEY FOLLOW of ENV-2)
+ *   PADS 2   ASSIGN: Solo, Uni, Ply 1 or Ply 2 | MOD: the wheel's LFO to the VCOs, to the VCF | PORTA: On || BEND: VCO 1,
+ *            VCO 2, VCF (pad 16 too) */
 #include "yei_panels_common.h"
 #ifdef ENGI_JU8
 
 /* one hue per synth (yei_panels_five.c): J-8 a light red */
 #define YJ8_COL0 0xDB0Cu   /* #df6262 */
-#define YJ8_COL1 YJ8_COL0
 #define YJ8_COLFX YJ8_COL0
-#define YJ8_COLLFO 0xF618u   /* #f2c0c0 */
 #define YJ8_PA 0xFF5050u         /* the synth's pads (on the LEDs a salmon, away from TAP's red) */
 
-/* a pad that steps parameter id through st[0..n-1] (st[0] its OFF): from the step it is at, or nearest to, to the next,
- * round to OFF (so its light always moves on); says the step's name */
-static void yj8_step(track_t *t, uint32_t id, const uint8_t *st, uint32_t n, const char *say, const char *const *nm)
-{
-    uint32_t i = (ypn_near(t->p[id], st, n) + 1u) % n;
-    yei_put(t, id, st[i]);
-    ui_say(say, nm[i]);
-}
-/* RANGE: 16' 8' 4' 2' (P_TRANS -12 0 +12 +24): the position 0..3 */
-static uint32_t yj8_range(const track_t *t)
-{
-    int32_t r = t->p[P_TRANS];
-    return r < -6 ? 0u : r < 6 ? 1u : r < 18 ? 2u : 3u;
-}
-static const uint8_t YJ8_FLFO[5] = {0, 24, 48, 80, 127}, YJ8_DLY[4] = {0, 76, 95, 108}, YJ8_GLI[4] = {0, 46, 64, 88},
-                     YJ8_FSEL[4] = {0, 1, 3, 2}, YJ8_KEY[5] = {0, 35, 71, 106, 127};   /* (J8_FKEY: 106 an octave an octave) */
+/* its own knobs */
+enum { YJ8_LW = YEI_K_OWN, YJ8_R1, YJ8_R2, YJ8_VL };
 
-static void yj8_press(int p)
-{
-    track_t *t = TSEL;
-    static const char *const W1[4] = {"TRIANGLE", "SAW", "PULSE", "SQUARE"}, *const W2[4] = {"SINE", "SAW", "PULSE", "NOISE"};
-    static const char *const MD[3] = {"NORMAL", "SYNC", "LOW FREQ"}, *const DS[3] = {"VCO 1+2", "VCO-1", "VCO-2"};
-    static const char *const PM[3] = {"LFO", "MANUAL", "ENV-1"};
-    static const char *const VE[4] = {"ENV-2", "ENV-1", "ENV-2, E1 INV", "ENV-1 INV"};
-    static const char *const FL[5] = {"OFF", "1", "2", "3", "4"}, *const KF[5] = {"OFF", "33 %", "67 %", "100 %", "120 %"};
-    static const char *const DL[4] = {"OFF", "0.25 S", "1 S", "2.5 S"}, *const GL[4] = {"OFF", "FAST", "MID", "SLOW"};
-    static const char *const RG[4] = {"16'", "8'", "4'", "2'"};
-    int32_t v;
-    uint32_t i;
-    switch (p) {
-    case 0:
-        ypn_chorus(t);
-        break;
-    case 1:                                         /* RANGE: VCO-1's, 16' 8' 4' 2' (the other synths': 32' .. 4') */
-        i = (yj8_range(t) + 1u) & 3u;
-        yei_put(t, P_TRANS, (int32_t)i * 12 - 12);
-        ui_say("RANGE ", RG[i]);
-        break;
-    case 2:                                         /* KEY FOLLOW: how far the VCF's cutoff goes up with the keys */
-        yj8_step(t, J8_FKEY, YJ8_KEY, 5, "KEY FOLLOW ", KF);
-        break;
-    case 3:
-        v = ((t->p[J8_WAV1] & 3) + 1) & 3;
-        yei_put(t, J8_WAV1, v);
-        ui_say("VCO-1 ", W1[v]);
-        break;
-    case 4:
-        v = ((t->p[J8_WAV2] & 3) + 1) & 3;
-        yei_put(t, J8_WAV2, v);
-        ui_say("VCO-2 ", W2[v]);
-        break;
-    case 5:
-        v = ((uint32_t)t->p[J8_V2MD] % 3u + 1u) % 3u;
-        yei_put(t, J8_V2MD, v);
-        ui_say("VCO-2 ", MD[v]);
-        break;
-    case 6:
-        v = ((uint32_t)t->p[J8_DEST] % 3u + 1u) % 3u;
-        yei_put(t, J8_DEST, v);
-        ui_say("VCO MOD ", DS[v]);
-        break;
-    case 7:                                         /* MAN -> LFO -> ENV-1 (the engine's 1 0 2) */
-        v = (uint32_t)t->p[J8_PWMD] % 3u;
-        v = v == 1 ? 0 : v == 0 ? 2 : 1;
-        yei_put(t, J8_PWMD, v);
-        ui_say("PW ", PM[v]);
-        break;
-    case 8:
-        yei_put(t, J8_SLOPE, t->p[J8_SLOPE] ? 0 : 127);
-        ui_say("VCF ", t->p[J8_SLOPE] ? "24 DB" : "12 DB");
-        break;
-    case 9:                                         /* ENV-2 -> ENV-1 -> ENV-1 inverted -> ENV-2 (ENV-1 inverted) */
-        for (i = 0; i < 3u && YJ8_FSEL[i] != (t->p[J8_FSEL] & 3); i++)
-            ;
-        v = YJ8_FSEL[(i + 1u) & 3u];
-        yei_put(t, J8_FSEL, v);
-        ui_say("VCF ", VE[v]);
-        break;
-    case 10:
-        yj8_step(t, J8_FLFO, YJ8_FLFO, 5, "VCF LFO ", FL);
-        break;
-    case 11:
-        ypn_lwave(t);
-        break;
-    case 12:
-        yj8_step(t, P_LFADE, YJ8_DLY, 4, "LFO DELAY ", DL);
-        break;
-    case 13:                                        /* ASSIGN: POLY -> UNISON -> SOLO (LEGATO, from elsewhere: a SOLO) */
-        v = t->p[P_VOICE] == V_POLY ? V_UNISON : t->p[P_VOICE] == V_UNISON ? V_MONO : V_POLY;
-        yei_put(t, P_VOICE, v);
-        ui_say("ASSIGN ", v == V_POLY ? "POLY" : v == V_UNISON ? "UNISON" : "SOLO");
-        break;
-    case 14:
-        yj8_step(t, P_GLIDE, YJ8_GLI, 4, "GLIDE ", GL);
-        break;
-    default:
-        break;
-    }
-}
+enum { YJ8_D1, YJ8_D12, YJ8_D2, YJ8_PL, YJ8_PM, YJ8_PE, YJ8_SYN, YJ8_LOW, YJ8_24, YJ8_FE, YJ8_KF1, YJ8_INV, YJ8_KF2,
+       YJ8_SOLO = 16, YJ8_UNI, YJ8_PLY1, YJ8_PLY2, YJ8_MV, YJ8_MF, YJ8_PON, YJ8_BV1 = 29, YJ8_BV2, YJ8_BVF };
 
-/* the lights: each pad's options in the order it steps them, an OFF among them dark */
 static int yj8_lit(int p)
 {
-    static const uint8_t PW[3] = {1, 0, 2}, VE[4] = {0, 1, 3, 2};   /* (the engine's codes -> the pad's order) */
-    const track_t *t = TSEL;
+    const int16_t *q = TSEL->p;
+    uint32_t dest = (uint32_t)(q[J8_DEST] & 3) % 3u, pw = (uint32_t)q[J8_PWMD] % 3u;
+    int32_t v = q[P_VOICE];
     switch (p) {
-    case 0: return t->p[P_CHOR] != 0;
-    case 1: return ypn_step(yj8_range(t), 4);
-    case 2: return ypn_off_step(ypn_near(t->p[J8_FKEY], YJ8_KEY, 5), 5);
-    case 3: return ypn_step((uint32_t)t->p[J8_WAV1] & 3u, 4);
-    case 4: return ypn_step((uint32_t)t->p[J8_WAV2] & 3u, 4);
-    case 5: return ypn_step((uint32_t)t->p[J8_V2MD] % 3u, 3);
-    case 6: return ypn_step((uint32_t)t->p[J8_DEST] % 3u, 3);
-    case 7: return ypn_step(PW[(uint32_t)t->p[J8_PWMD] % 3u], 3);
-    case 8: return ypn_step(t->p[J8_SLOPE] != 0, 2);
-    case 9: return ypn_step(VE[t->p[J8_FSEL] & 3], 4);
-    case 10: return ypn_off_step(ypn_near(t->p[J8_FLFO], YJ8_FLFO, 5), 5);
-    case 11: return ypn_lwave_lit(t);
-    case 12: return ypn_off_step(ypn_near(t->p[P_LFADE], YJ8_DLY, 4), 4);
-    case 13: return ypn_step(t->p[P_VOICE] == V_POLY ? 0u : t->p[P_VOICE] == V_UNISON ? 1u : 2u, 3);
-    case 14: return ypn_off_step(ypn_near(t->p[P_GLIDE], YJ8_GLI, 4), 4);
+    case YJ8_D1: return dest == 1u;
+    case YJ8_D12: return dest == 0u;
+    case YJ8_D2: return dest == 2u;
+    case YJ8_PL: return pw == 0u;
+    case YJ8_PM: return pw == 1u;
+    case YJ8_PE: return pw == 2u;
+    case YJ8_SYN: case YJ8_LOW: return q[J8_V2MD] >> (p - YJ8_SYN) & 1;
+    case YJ8_24: return q[J8_SLOPE] != 0;
+    case YJ8_FE: return q[J8_FSEL] & 1;
+    case YJ8_INV: return q[J8_FSEL] >> 1 & 1;
+    case YJ8_KF1: return q[J8_SW] & 1;
+    case YJ8_KF2: return q[J8_SW] >> 1 & 1;
+    case YJ8_SOLO: return v == V_MONO || v == V_LEGATO;
+    case YJ8_UNI: return v == V_UNISON;
+    case YJ8_PLY1: return v == V_POLY && !(q[J8_SW] & 4);
+    case YJ8_PLY2: return v == V_POLY && (q[J8_SW] & 4);
+    case YJ8_MV: case YJ8_MF: return q[J8_FSEL] >> (p - YJ8_MV + 2) & 1;
+    case YJ8_PON: return q[J8_SW] >> 3 & 1;
+    case YJ8_BV1: case YJ8_BV2: case YJ8_BVF: return q[J8_SW] >> (p - YJ8_BV1 + 4) & 1;
     default: return 0;
     }
 }
 
-static ypn_hold_t yj8_seq1;
-static void yj8_seq(int which, int held)
+static void yj8_press(int p)
 {
+    /* what it says; ending in a space: ON or OFF after it */
+    static const char *const SAY[32] = {"MOD: VCO 1", "MOD: VCO 1+2", "MOD: VCO 2", "PWM: LFO", "PWM: MANUAL", "PWM: ENV-1", "SYNC ",
+        "LOW FREQ ", 0, 0, "ENV-1 KEY ", "ENV-1 INV ", "ENV-2 KEY ", 0, 0, 0, "SOLO", "UNISON", "POLY 1", "POLY 2", "MOD VCO ",
+        "MOD VCF ", "PORTA ", 0, 0, 0, 0, 0, 0, "BEND VCO 1 ", "BEND VCO 2 ", "BEND VCF "};
     track_t *t = TSEL;
-    (void)which;
-    ypn_momentary(&yj8_seq1, t, J8_VLFO, ypn_more(t->p[J8_VLFO], 12), held, "VIBRATO ");
+    int32_t sw = t->p[J8_SW];
+    uint32_t k;
+    switch (p) {
+    case YJ8_D1: case YJ8_D12: case YJ8_D2:
+        yei_put(t, J8_DEST, (t->p[J8_DEST] & 12) | (p == YJ8_D1 ? 1 : p == YJ8_D2 ? 2 : 0));
+        break;
+    case YJ8_PL: case YJ8_PM: case YJ8_PE: yei_put(t, J8_PWMD, p - YJ8_PL); break;
+    case YJ8_SYN: case YJ8_LOW: yei_put(t, J8_V2MD, (t->p[J8_V2MD] & 3) ^ 1 << (p - YJ8_SYN)); break;
+    case YJ8_24:
+        yei_put(t, J8_SLOPE, t->p[J8_SLOPE] ? 0 : 127);
+        ui_say("VCF ", t->p[J8_SLOPE] ? "24 DB" : "12 DB");
+        return;
+    case YJ8_FE:
+        yei_put(t, J8_FSEL, t->p[J8_FSEL] ^ 1);
+        ui_say("VCF: ENV-", t->p[J8_FSEL] & 1 ? "1" : "2");
+        return;
+    case YJ8_INV: yei_put(t, J8_FSEL, t->p[J8_FSEL] ^ 2); break;
+    case YJ8_KF1: yei_put(t, J8_SW, sw ^ 1); break;
+    case YJ8_KF2: yei_put(t, J8_SW, sw ^ 2); break;
+    case YJ8_SOLO: yei_put(t, P_VOICE, V_MONO); break;
+    case YJ8_UNI: yei_put(t, P_VOICE, V_UNISON); break;
+    case YJ8_PLY1: case YJ8_PLY2:
+        yei_put(t, J8_SW, p == YJ8_PLY2 ? sw | 4 : sw & ~4);
+        yei_put(t, P_VOICE, V_POLY);
+        break;
+    case YJ8_MV: case YJ8_MF: yei_put(t, J8_FSEL, t->p[J8_FSEL] ^ 4 << (p - YJ8_MV)); break;
+    case YJ8_PON: yei_put(t, J8_SW, sw ^ 8); break;
+    case YJ8_BV1: case YJ8_BV2: case YJ8_BVF: yei_put(t, J8_SW, sw ^ 16 << (p - YJ8_BV1)); break;
+    default: return;
+    }
+    k = str_len(SAY[p]);
+    ui_say(SAY[p], SAY[p][k - 1u] != ' ' ? "" : yj8_lit(p) ? "ON" : "OFF");
 }
 
-/* (0.7, JJ) the pads of several options: the one chosen as the label (yei_panel.h opt) */
-static const yei_opt_t yj8_opt[] = {{"RANGE", {"Rng 16'", "Rng 8'", "Rng 4'", "Rng 2'"}}, {"KEY FOLLOW", {"Key 33", "Key 67", "Key 100", "Key 120"}}, {"V1 WAVE", {"V1 Tri", "V1 Saw", "V1 Pls", "V1 Sqr"}}, {"V2 WAVE", {"V2 Sin", "V2 Saw", "V2 Pls", "V2 Noi"}}, {"V2 MODE", {"V2 Nrm", "V2 Syn", "V2 Low"}}, {"MOD DEST", {"Mod 1+2", "Mod V1", "Mod V2"}}, {"PW MODE", {"PW Man", "PW LFO", "PW E1"}}, {"24 DB", {"12 dB", "24 dB"}}, {"VCF ENV", {"VCF E2", "VCF E1", "VCF E1-", "VCF E2-"}}, {"VCF LFO", {"VCF L1", "VCF L2", "VCF L3", "VCF L4"}}, {"LFO WAVE", {"LFO Sin", "LFO Saw", "LFO Sqr", "LFO S&H"}}, {"LFO DLY", {"Dly .25", "Dly 1s", "Dly 2.5"}}, {"ASSIGN", {"Poly", "Uni", "Solo"}}, {"GLIDE", {"Glid Fst", "Glid Mid", "Glid Slo"}}, {0}};
-/* (UX) the knob pages in the order of the original panel, eight round knobs: sections and names */
-static const yei_psec_t YJ8_KS_0[] = {{"LFO", 0, 0}, {"VCO MODULATOR", 1, 3}, {"VCO-1", 4, 4}, {"VCO-2", 5, 6}, {"MIX", 7, 7}, {0}};
-static const yei_psec_t YJ8_KS_1[] = {{"HPF", 0, 0}, {"VCF", 1, 3}, {"ENV-1", 4, 7}, {0}};
+/* the LFO's four waves of P_LWAVE's five (SINE, the saw going down, SQUARE, RANDOM), the VCA LFO's four positions */
+static const uint8_t YJ8_WV[4] = {0, 2, 3, 4}, YJ8_VA[4] = {0, 30, 68, 127};
+static uint32_t yj8_lw(const track_t *t) { int32_t w = t->p[P_LWAVE]; return w < 2 ? 0u : (uint32_t)(w - 1) & 3u; }
+static uint32_t yj8_va(const track_t *t) { return ypn_near(t->p[P_LD_AMP], YJ8_VA, 4); }
+static int yj8_kshow(const track_t *t, uint32_t id, char *v)
+{
+    static const char *const W[4] = {"SIN", "SAW", "SQR", "RND"}, *const FT[4] = {"16'", "8'", "4'", "2'"};
+    int32_t x;
+    switch (id) {
+    case YJ8_LW:
+        x = (int32_t)yj8_lw(t);
+        str_cpy(v, W[x], 24);
+        return x * 100 / 3;
+    case YJ8_R1:
+        x = J8_R1(t->p);
+        str_cpy(v, FT[x], 24);
+        return x * 100 / 3;
+    case YJ8_R2:                                    /* its feet, or semitones from 8' */
+        x = clamp(t->p[J8_TUN2], -12, 24);
+        if (x % 12 == 0)
+            str_cpy(v, FT[x / 12 + 1], 24);
+        else {
+            v[0] = '+';
+            fmt_int(v + (x > 0), x);
+        }
+        return (x + 12) * 100 / 36;
+    case YJ8_VL:
+        x = (int32_t)yj8_va(t);
+        fmt_int(v, x);
+        return x * 100 / 3;
+    default: return -1;
+    }
+}
+static void yj8_kturn(track_t *t, uint32_t id, int32_t s)
+{
+    int32_t d = s > 0 ? 1 : -1;
+    switch (id) {
+    case YJ8_LW: yei_put(t, P_LWAVE, YJ8_WV[clamp((int32_t)yj8_lw(t) + d, 0, 3)]); break;
+    case YJ8_R1: yei_put(t, J8_DEST, (t->p[J8_DEST] & 3) | clamp(J8_R1(t->p) + d, 0, 3) << 2); break;
+    case YJ8_R2: yei_put(t, J8_TUN2, clamp(t->p[J8_TUN2] + s, -12, 24)); break;
+    case YJ8_VL: yei_put(t, P_LD_AMP, YJ8_VA[clamp((int32_t)yj8_va(t) + d, 0, 3)]); break;
+    default: break;
+    }
+}
+static uint32_t yj8_kparam(uint32_t id)
+{
+    return id == YJ8_LW ? P_LWAVE : id == YJ8_R2 ? J8_TUN2 : id == YJ8_VL ? P_LD_AMP : P_COUNT;   /* (RANGE 1 shares its parameter) */
+}
+/* the waves as the panel draws them */
+#define YI YEI_ICON_END
+static const int8_t YJ8_WI[6][20] = {
+    {-12, 0, -9, -6, -6, -8, -3, -6, 3, 6, 6, 8, 9, 6, 12, 0, YI, YI},                      /* a sine */
+    {-12, 7, 0, -8, 12, 7, YI, YI},                                                         /* a triangle */
+    {-12, 7, 12, -8, 12, 7, YI, YI},                                                        /* a saw up */
+    {-12, 7, -12, -8, 12, 7, YI, YI},                                                       /* .. down */
+    {-12, 7, -12, -8, 0, -8, 0, 7, 12, 7, 12, -8, YI, YI},                                  /* a square */
+    {-12, 7, -12, -8, -6, -8, -6, 7, 12, 7, 12, -8, YI, YI}};                               /* a pulse */
+static const int8_t *yj8_kicon(const track_t *t, uint32_t id)
+{
+    static const uint8_t L[4] = {0, 3, 4, 9}, W1[4] = {1, 2, 5, 4}, W2[4] = {0, 2, 5, 9};
+    uint32_t k = id == YJ8_LW ? L[yj8_lw(t)] : id == J8_WAV1 ? W1[t->p[J8_WAV1] & 3] : id == J8_WAV2 ? W2[t->p[J8_WAV2] & 3] : 9u;
+    return k < 6u ? YJ8_WI[k] : 0;
+}
+#undef YI
+
+static const yei_psec_t YJ8_KS_0[] = {{"LFO", 0, 2}, {"FREQ", 3, 3}, {"FREQ", 4, 4}, {"PULSE", 5, 5}, {0}};
+static const yei_psec_t YJ8_KS_1[] = {{"VCO-1", 0, 2}, {"VCO-2", 3, 3}, {"VCO-2", 4, 5}, {"MIX", 6, 6}, {0}};
+static const yei_psec_t YJ8_KS_2[] = {{"HPF", 0, 0}, {"VCF", 1, 3}, {"VCF", 4, 5}, {"VCA", 6, 7}, {0}};
+static const yei_psec_t YJ8_KS_3[] = {{"ENV-1", 0, 3}, {"BEND", 4, 5}, {"PORTA", 6, 6}, {0}};
 static const yei_psec_t YJ8_KS_FX[] = {{"SOUND", 0, 0}, {"REVERB", 1, 2}, {"ECHO", 3, 6}, {"OUTPUT", 7, 7}, {0}};
+static const yei_psec_t YJ8_PSEC[] = {{"FREQ MOD", 0, 2}, {"PWM", 3, 5}, {"VCO-2", 6, 7}, {"VCF", 8, 9}, {"ENVELOPES", 10, 12},
+                                      {"ASSIGN", 16, 19}, {"MOD", 20, 21}, {"BEND", 29, 31}, {0}};
 static const char *const YJ8_DIAL[YEI_NPG][8] = {
-    {"RATE", "LFO", "ENV", "WIDTH", "X-MOD", "TUNE", "FINE", "1 - 2"},
-    {"HPF", "CUTOFF", "RESO", "ENV", "ATTACK", "DECAY", "SUST", "RELEASE"},
+    {"RATE", "DELAY", "WAVE", "LFO", "ENV-1", "PWM", 0, 0},
+    {"X-MOD", "RANGE", "WAVE", "RANGE", "FINE", "WAVE", "1 - 2", 0},
+    {"HPF", "CUTOFF", "RESO", "ENV", "LFO", "KEY", "LEVEL", "LFO"},
+    {"ATTACK", "DECAY", "SUST", "RELEASE", "VCO", "VCF", "TIME", 0},
     {"VINTAGE", "TIME", "LEVEL", "HEADS", "TIME", "REPEAT", "LEVEL", "LEVEL"}};
+static const yei_pad_t YJ8_PAD2[16] = {
+    {"SOLO", YJ8_PA, "Solo"}, {"UNISON", YJ8_PA, "Uni"}, {"POLY 1", YJ8_PA, "Ply 1"}, {"POLY 2", YJ8_PA, "Ply 2"},
+    {"MOD VCO", YJ8_PA, "VCO"}, {"MOD VCF", YJ8_PA, "VCF"}, {"PORTA ON", YJ8_PA, "Prt On"}, YEI_PAD_FREE,
+    YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE,
+    {"BEND VCO 1", YJ8_PA, "VCO 1"}, {"BEND VCO 2", YJ8_PA, "VCO 2"}, {"BEND VCF", YJ8_PA, "VCF"}};
+#define YJ8_NONE {"", 0, YEI_K_NONE, 0, 0}
 const yei_panel_t YEI_PJ8 = {
-    .tint = {{0xFF5080, 0xFF8150}, {0xFF5080, 0xFF5050, 0xFF8150}, {0xFF5080, 0xFF505F, 0xFF5F50, 0xFF8150}},   /* (0.7, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
-    .opt = yj8_opt,
     .engi = ENGI_JU8,
     .logo = "J-8",
     .model = "8",
@@ -183,28 +190,36 @@ const yei_panel_t YEI_PJ8 = {
     .band2 = 0x2061u,   /* #240c0c: the band at 22 % */
     .seg = 0xDB0Cu,   /* #df6262: the preset number, the bars' colour */
     .pg = {
-        {"VCO", YJ8_COL0, {{"RTE", "LFO RATE", P_LRATE, 0, YJ8_COLLFO}, {"LFO", "VCO MOD LFO", J8_VLFO, 0, YJ8_COLLFO},
-            {"ENV", "VCO MOD ENV-1", J8_VENV, 0, 0}, {"PW", "PULSE WIDTH", J8_PW, 0, 0},
-            {"XMD", "CROSS MOD", J8_XMOD, 0, 0}, {"TN2", "VCO-2 TUNE", J8_TUN2, 3, 0},
-            {"FIN", "VCO-2 FINE", J8_FINE, 3, 0}, {"MIX", "SOURCE MIX", J8_MIX, 0, 0}}},
-        {"VCF", YJ8_COL1, {{"HPF", "HPF", J8_HPF, 0, 0}, {"CUT", "CUTOFF", J8_CUT, 0, 0},
-            {"RES", "RESONANCE", J8_RES, 0, 0}, {"ENV", "VCF ENV", J8_FENV, 0, 0},
-            {"A1", "ENV-1 ATTACK", J8_E1A, 0, 0}, {"D1", "ENV-1 DECAY", J8_E1D, 0, 0},
-            {"S1", "ENV-1 SUSTAIN", J8_E1S, 0, 0}, {"R1", "ENV-1 RELEASE", J8_E1R, 0, 0}}},
+        {"LFO", YJ8_COL0, {{"RTE", "LFO RATE", P_LRATE, 0, 0}, {"DLY", "LFO DELAY", P_LFADE, 0, 0}, {"WAV", "LFO WAVE", YJ8_LW, 0, 0},
+            {"LFO", "VCO MOD LFO", J8_VLFO, 0, 0}, {"ENV", "VCO MOD ENV-1", J8_VENV, 0, 0}, {"PWM", "PULSE WIDTH", J8_PW, 0, 0},
+            YJ8_NONE, YJ8_NONE}},
+        {"VCO", YJ8_COL0, {{"XMD", "CROSS MOD", J8_XMOD, 0, 0}, {"RG1", "VCO-1 RANGE", YJ8_R1, 0, 0}, {"WV1", "VCO-1 WAVE", J8_WAV1, 1, 0},
+            {"RG2", "VCO-2 RANGE", YJ8_R2, 0, 0}, {"FIN", "VCO-2 FINE", J8_FINE, 3, 0}, {"WV2", "VCO-2 WAVE", J8_WAV2, 1, 0},
+            {"MIX", "SOURCE MIX", J8_MIX, 0, 0}, YJ8_NONE}},
+        {"VCF", YJ8_COL0, {{"HPF", "HPF", J8_HPF, 0, 0}, {"CUT", "CUTOFF", J8_CUT, 0, 0}, {"RES", "RESONANCE", J8_RES, 0, 0},
+            {"ENV", "VCF ENV", J8_FENV, 0, 0}, {"LFO", "VCF LFO", J8_FLFO, 0, 0}, {"KEY", "KEY FOLLOW", J8_FKEY, 0, 0},
+            {"LVL", "VCA LEVEL", P_LEVEL, 0, 0}, {"VLF", "VCA LFO", YJ8_VL, 0, 0}}},
+        {"ENV-1", YJ8_COL0, {{"A1", "ENV-1 ATTACK", J8_E1A, 0, 0}, {"D1", "ENV-1 DECAY", J8_E1D, 0, 0},
+            {"S1", "ENV-1 SUSTAIN", J8_E1S, 0, 0}, {"R1", "ENV-1 RELEASE", J8_E1R, 0, 0}, {"BVO", "BEND VCO", J8_BVCO, 0, 0},
+            {"BVF", "BEND VCF", J8_BVCF, 0, 0}, {"PRT", "PORTA TIME", P_GLIDE, 0, 0}, YJ8_NONE}},
         YEI_FX_PAGE_INS(YJ8_COLFX),
     },
     .pad = {
-        {"CHORUS", YJ8_PA, "Cho"}, {"RANGE", YJ8_PA, "Rng"}, {"KEY FOLLOW", YJ8_PA, "Key Flw"}, {"V1 WAVE", YJ8_PA, "V1 Wav"},
-        {"V2 WAVE", YJ8_PA, "V2 Wav"}, {"V2 MODE", YJ8_PA, "V2 Md"}, {"MOD DEST", YJ8_PA, "Mod Dst"}, {"PW MODE", YJ8_PA, "PW Md"},
-        {"24 DB", YJ8_PA, "24 dB"},
-        {"VCF ENV", YJ8_PA, "VCF Env"}, {"VCF LFO", YJ8_PA}, {"LFO WAVE", YJ8_PA, "LFO Wav"}, {"LFO DLY", YJ8_PA, "LFO Dly"}, {"ASSIGN", YJ8_PA, "Asg"},
-        {"GLIDE", YJ8_PA, "Glid"}, YEI_PAD_FREE,
+        {"MOD VCO 1", YJ8_PA, "VCO 1"}, {"MOD 1+2", YJ8_PA, "1+2"}, {"MOD VCO 2", YJ8_PA, "VCO 2"}, {"PWM LFO", YJ8_PA, "LFO"},
+        {"PWM MAN", YJ8_PA, "Man"}, {"PWM ENV-1", YJ8_PA, "Env 1"}, {"SYNC", YJ8_PA, "Syn"}, {"LOW FREQ", YJ8_PA, "Low Frq"},
+        {"24 DB", YJ8_PA, "24 dB"}, {"VCF ENV-1", YJ8_PA, "Env 1"}, {"ENV-1 KEY", YJ8_PA, "Key 1"}, {"ENV-1 INV", YJ8_PA, "Inv 1"},
+        {"ENV-2 KEY", YJ8_PA, "Key 2"}, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE,
     },
+    .pad2 = YJ8_PAD2,
+    .npad2 = 16,
+    .psec = YJ8_PSEC,
     .pad_press = yj8_press,
     .pad_lit = yj8_lit,
-    .seq_btn = yj8_seq,
-    .seq_name = {"VIBRATO"},
-    .ksec = {YJ8_KS_0, YJ8_KS_1, YJ8_KS_FX},
+    .kshow = yj8_kshow,
+    .kturn = yj8_kturn,
+    .kparam = yj8_kparam,
+    .ksec = {YJ8_KS_0, YJ8_KS_1, YJ8_KS_2, YJ8_KS_3, YJ8_KS_FX},
     .kdial = YJ8_DIAL,
+    .kicon = yj8_kicon,
 };
 #endif /* ENGI_JU8 */

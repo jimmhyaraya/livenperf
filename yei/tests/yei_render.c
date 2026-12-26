@@ -2272,20 +2272,24 @@ int main(int argc, char **argv)
     }
 #ifdef ENGI_JU8
     {                                                   /* J-8 (J, JU8): its panel, its pages, its pads, its 64 presets */
-        static const char *const SH[4] = {"j8_vco", "j8_vcf", "j8_fx", "j8_pads"};
+        static const char *const SH[7] = {"j8_lfo", "j8_vco", "j8_vcf", "j8_env1", "j8_fx", "j8_pads", "j8_pads2"};
         uint32_t pg;
         int bad = 0;
         char b[17];
         yload(YEI_GJ * YEI_GSIZE + 8u);                  /* Grand Pad */
         bad |= eng_idx(TSEL->eng_req) != ENGI_JU8 || jr_pn() != &YEI_PJ8 || jr_cur(TSEL) != YEI_GJ * YEI_GSIZE + 8u ||
                jr_synth_of(TSEL) != JR_LJ8 || yg_count(YEI_GJ) != 64u;
-        for (pg = 0; pg < 4u; pg++) {
-            jr_pads = pg == 3u;
-            jr_page = (uint8_t)(pg < 3u ? pg : 0u);
+        for (pg = 0; pg < 7u; pg++) {
+            jr_pads = pg >= 5u;
+            jr_pp2 = pg == 6u;
+            jr_page = (uint8_t)(pg < 5u ? pg : 0u);
             ydraw();
             yshot(SH[pg]);
         }
-        jr_pads = 0;
+        jr_dirty = 0;
+        jr_pad(15);                                     /* PADS 2's sixteenth, BEND to the VCF */
+        bad |= !jr_dirty || !(TSEL->p[J8_SW] & 64);
+        jr_pads = jr_pp2 = 0;
         jr_page = 0;
         jr_dirty = 0;
         jr_pad(8);                                      /* 24 DB */

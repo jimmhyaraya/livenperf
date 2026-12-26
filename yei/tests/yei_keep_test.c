@@ -93,45 +93,45 @@ static void child(uint32_t idx, const int16_t *p, int16_t *q, uint32_t *h)
     wait(0);
 }
 #ifndef KEEP_WRITE
-/* J-8's mark, 1 in a factory preset, in a sound of 0.6.5 the default: through a U slot, the store of the user's versions, a
- * project and the switch of synth; another sound with it than without (a SYNC preset) */
+/* J-8's mark (eng_ju8.c J8_LAW), 2 in every sound that has played: a factory preset has it, a sound saved before gets it with
+ * its values brought to today's ranges (ju8_up) at its first block; once, and kept through a U slot, the store of the user's
+ * versions, a project and the switch of synth */
 static uint32_t mark_check(void)
 {
     static const uint32_t P = 872u;                     /* J-8's Sync Lead */
     static int16_t old[P_COUNT];
     int fails = 0;
-    uint32_t i, h0 = 0, h1 = 0;
-    int16_t q[P_COUNT];
+    uint32_t i, h0 = 0;
+    int16_t q[P_COUNT], r[P_COUNT];
     for (i = 0; i < NK; i++)
         if (K[i].idx == P && K[i].p[J8_XMOD] == 0)
             memcpy(old, K[i].p, sizeof old);
     child(P, 0, q, 0);
 #define MK(c, s) do { if (!(c)) { fails++; printf("yei keep: J-8's mark: %s   FAIL\n", s); } } while (0)
-    MK(q[J8_LAW] == 1 && JU8_LAW(q), "a factory preset has it");
-    MK(old[J8_LAW] == TP[J8_LAW].def && !JU8_LAW(old), "a sound of 0.6.5 has none");
-    memcpy(q, old, sizeof q);
-    child(P, q, 0, &h0);
-    q[J8_LAW] = 1;
-    child(P, q, 0, &h1);
-    MK(h0 && h1 && h0 != h1, "with it SYNC is the clean one");
-    for (i = 0; i < 2u; i++) {
-        int16_t m = i ? 1 : TP[J8_LAW].def;
-        jr_load_q(P, 1);
-        TSEL->p[J8_LAW] = m;
-        TSEL->p[J8_CUT] = 77;                           /* (a user's edit) */
-        MK(up_store(3, "KEEP") == 3, "saved in a U slot");      /* (3: no flash here, in RAM) */
-        MK(yei_store_save((uint16_t)P) == 0, "saved over its preset");
-        MK(project_save(1) >= 0, "saved in a project");
-        jr_load_q(0, 1);
-        MK(TSEL->p[J8_LAW] == TP[J8_LAW].def, "another synth has none");
-        MK(up_load(3) == 0 && TSEL->p[J8_LAW] == m && TSEL->p[J8_CUT] == 77, "a U slot keeps it");
-        jr_load_q(0, 1);
-        MK(yei_store_apply((uint16_t)P) == 0 && TSEL->p[J8_LAW] == m && TSEL->p[J8_CUT] == 77, "a user's version keeps it");
-        jr_load_q(0, 1);
-        project_load(1);
-        MK(TSEL->eng_req == ENGI_JU8 && TSEL->p[J8_LAW] == m && TSEL->p[J8_CUT] == 77, "a project keeps it");
-        yei_store_reset((uint16_t)P);
-    }
+    MK(q[J8_LAW] == 2 && !q[P_CHOR] && !q[P_TRANS], "a factory preset has it");
+    MK(old[J8_LAW] != 2, "a sound of 0.6.5 has none");
+    memcpy(r, old, sizeof r);
+    ju8_up(r);
+    MK(r[J8_LAW] == 2 && r[J8_SW] == J8_SW_DEF, "a sound of 0.6.5 gets it");
+    memcpy(q, r, sizeof q);
+    ju8_up(q);
+    MK(!memcmp(q, r, sizeof q), "once");
+    child(P, r, 0, &h0);
+    MK(h0, "it sounds");
+    jr_load_q(P, 1);
+    TSEL->p[J8_CUT] = 77;                               /* (a user's edit) */
+    MK(up_store(3, "KEEP") == 3, "saved in a U slot");  /* (3: no flash here, in RAM) */
+    MK(yei_store_save((uint16_t)P) == 0, "saved over its preset");
+    MK(project_save(1) >= 0, "saved in a project");
+    jr_load_q(0, 1);
+    MK(TSEL->p[J8_LAW] == TP[J8_LAW].def, "another synth has none");
+    MK(up_load(3) == 0 && TSEL->p[J8_LAW] == 2 && TSEL->p[J8_CUT] == 77, "a U slot keeps it");
+    jr_load_q(0, 1);
+    MK(yei_store_apply((uint16_t)P) == 0 && TSEL->p[J8_LAW] == 2 && TSEL->p[J8_CUT] == 77, "a user's version keeps it");
+    jr_load_q(0, 1);
+    project_load(1);
+    MK(TSEL->eng_req == ENGI_JU8 && TSEL->p[J8_LAW] == 2 && TSEL->p[J8_CUT] == 77, "a project keeps it");
+    yei_store_reset((uint16_t)P);
 #undef MK
     return (uint32_t)fails;
 }
