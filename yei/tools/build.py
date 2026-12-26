@@ -406,6 +406,8 @@ def mmio_check():
 def main():
     global PRODUCT, VERSION, BOARD, APP_SLOT
     ap = argparse.ArgumentParser()
+    ap.add_argument("--ident", metavar="NNN", help="the identity's three digits, when X.Y.Z.W is not to share X.Y.Z's "
+                    "(an installer tells two builds apart by them alone)")
     ap.add_argument("--release", metavar="X.Y", help="release build: identity FM-1_9XY, version string vX.Y")
     ap.add_argument("--board", choices=sorted(BOARD_PREFIX), default=None,
                     help="target board: fm1 (default) or smk37 (default: $BOARD, else fm1)")
@@ -436,7 +438,9 @@ def main():
         m = re.fullmatch(r"(\d)\.(\d)(\.\d)?(?:\.\d)?(-[A-Za-z0-9]+)?", a.release)   # (Yei: X.Y.Z in the identity)
         if not m:
             raise SystemExit(f"--release {a.release}: use X.Y, X.Y.Z, X.Y.Z.W or X.Y-suffix, one digit each")
-        PRODUCT = BOARD_PREFIX[BOARD] + m[1] + m[2] + (m[3][1:] if m[3] else "0")
+        PRODUCT = BOARD_PREFIX[BOARD] + (a.ident or m[1] + m[2] + (m[3][1:] if m[3] else "0"))
+        if not re.fullmatch(r".*_568\d{3}", PRODUCT):
+            raise SystemExit(f"--ident {a.ident}: three digits")
         VERSION = "v" + a.release.lower()      # e.g. v1.0, v1.1-rc1
         name = f"{stem}-{a.release}.fwsc"
     if not (FW / "engines" / "src" / "felucca_engine.h").exists():
