@@ -18,8 +18,8 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from cpu_motores import BLOQUE_US, CC_EFECTO, CC_PUNCH, NFX  # noqa: E402
-from medicion_26 import OCHO, PARTES, PUNCH  # noqa: E402
+from cpu_motores import BLOQUE_US, CC_EFECTO, CC_PUNCH, NFX, v14  # noqa: E402
+from medicion_26 import OCHO, P_MUTE, PARTES, PUNCH, TRACK_PARAM  # noqa: E402
 from modos_27 import Modos  # noqa: E402
 from targets import FS, PORT_RE, EmuTarget, FM1Target, TargetError  # noqa: E402
 
@@ -46,6 +46,7 @@ class Corte(Modos):
             t.wait(300)
             if not m.q.carga(*x):
                 raise TargetError("part %d: no OPEN SWEEP" % (k + 1))
+            m.q.pide(TRACK_PARAM, bytes([k, P_MUTE]) + v14(0))   # (a muted part would leave the load at half)
         t.wait(1500)
         for b in range(n):
             t.stats(clear=True)
@@ -142,15 +143,18 @@ class Corte(Modos):
             nombre, len(ida), ida[len(ida) // 2], ida[int(len(ida) * .99)], ida[-1],
             "; gaps the computer told: %d" % self.huecos if con_usb else ""), flush=True)
 
-    def todo(self, bloques, minutos, usb):
+    def todo(self, bloques, minutos, usb, solo):
         self.res, self.rec, lista = [], None, self.lista()
         try:
-            self.sonidos_apretados(bloques)
-            self.sostenido(minutos / 2 if usb else minutos, False, bloques)
-            if usb:
+            if "sounds" in solo:
+                self.sonidos_apretados(bloques)
+            if "hold" in solo:
+                self.sostenido(minutos / 2 if usb else minutos, False, bloques)
+            if usb and "usb" in solo:
                 self.sostenido(minutos / 2, True, bloques)
             self.m.play(False)
-            self.saltos(bloques)
+            if "jumps" in solo:
+                self.saltos(bloques)
         finally:
             if (self.t.stats() or {}).get("playing"):
                 self.m.play(False)
@@ -179,6 +183,7 @@ def main():
     a.add_argument("--bloques", type=int, default=5)
     a.add_argument("--minutos", type=float, default=10)
     a.add_argument("--sin-usb", action="store_true")
+    a.add_argument("--solo", default="sounds,hold,usb,jumps", help="these cases alone")
     a.add_argument("--salida", default="corte-27")
     o = a.parse_args()
     if not o.emulador and not o.jim_dijo_si:
@@ -187,7 +192,7 @@ def main():
     s = t.stats()
     if not s or s.get("playing") or s.get("show"):
         raise SystemExit("no answer, playing or in SHOW")
-    Corte(t, o.canal, o.salida).todo(o.bloques, o.minutos, not o.sin_usb and not o.emulador)
+    Corte(t, o.canal, o.salida).todo(o.bloques, o.minutos, not o.sin_usb and not o.emulador, o.solo.split(","))
 
 
 if __name__ == "__main__":
