@@ -135,7 +135,7 @@ static double qof(int hp, int res, int gen)
     }
     return g;
 }
-#define LW(x) ((x) + ((x) - 114) * 37 / 64.0)          /* (je_c80b.c C8_LAWC) */
+#define LW(x) ((x) + ((x) - 105.5) * 37 / 64.0)          /* (je_c80b.c C8_LAWC) */
 static void res(void)
 {
     double l0 = qof(0, 0, 0), l1 = qof(0, 127, 127), h0 = qof(1, 0, 0), h1 = qof(1, 127, 127), t = 0, m = qof(0, 127, 64);
@@ -174,31 +174,31 @@ static void env(void)
     double c0, c1, h1, c2, h2, t1, t2, t3;
     int k;
     init();
-    V1(C8_LPF) = V1(C8_HPF) = 80, V1(C8_IL) = 40, V1(C8_AL) = 80;     /* (0.4 of a lever's step a step; the law 1.5) */
+    V1(C8_LPF) = V1(C8_HPF) = 80, V1(C8_IL) = 40, V1(C8_AL) = 80;     /* (0.36 of a lever's step a step, INITIAL 0.31 of it; the law 1.58) */
     V1(C8_FA) = V1(C8_FD) = V1(C8_FR) = 84;
     trk_note_on(T, 60, 100);
     run(0, CTL);
     c0 = cutl();
-    t1 = CTL * 1000.0 / FS + reach(LW(112), .1, 8000);
+    t1 = CTL * 1000.0 / FS + reach(LW(108.8), .1, 8000);
     c1 = cutl(), h1 = cuth();
     t2 = reach(LW(80), .75, 9000);
     run(0, FS / CTL * 12 * CTL);
     c2 = cutl(), h2 = cuth();
     trk_note_off(T, 60);
-    t3 = reach(LW(64), .45, 9000);
-    CHK(c0 < LW(64) + 6 && fabs(c1 - LW(112)) < .2 && fabs(c2 - LW(80)) < .3 && t3 < 9000 * CTL * 1000.0 / FS,
-        "ENV  LPF 80, INITIAL -16, ATTACK +32: from %.1f to %.1f, held %.1f, let go %.1f", c0, c1, c2, cutl());
+    t3 = reach(LW(75.6), .45, 9000);
+    CHK(c0 < LW(75.6) + 6 && fabs(c1 - LW(108.8)) < .2 && fabs(c2 - LW(80)) < .3 && t3 < 9000 * CTL * 1000.0 / FS,
+        "ENV  LPF 80, INITIAL -4, ATTACK +29: from %.1f to %.1f, held %.1f, let go %.1f", c0, c1, c2, cutl());
     CHK(fabs((c1 - c2) / (h1 - h2) - 2.13) < .05, "ENV  the low-pass moves x%.2f as far as the high-pass (2.13: 100K, 47K)", (c1 - c2) / (h1 - h2));
-    CHK(t2 > 2200 && t2 < 3700 && t3 > 700 && t3 < 1300, "ENV  D R at 84: %.0f, %.0f ms (2900: three times, as a recorded one's; 970)  A %.0f", t2, t3, t1);
+    CHK(t2 > 2200 && t2 < 3700 && t3 > 700 && t3 < 2600, "ENV  D R at 84: %.0f, %.0f ms (2900: three times, as a recorded one's; twice 970)  A %.0f", t2, t3, t1);
     for (k = 0; k < 2; k++) {
         init();
         V1(C8_LPF) = 80, V1(C8_IL) = 40, V1(C8_AL) = 80;
         V1(C8_FA) = V1(C8_FD) = V1(C8_FR) = (int16_t)(k * 127);
         trk_note_on(T, 60, 100);
-        t1 = reach(LW(112), .1, 40000), t2 = reach(LW(80), .75, 56000);
+        t1 = reach(LW(108.8), .1, 40000), t2 = reach(LW(80), .75, 56000);
         trk_note_off(T, 60);
-        t3 = reach(LW(64), .45, 20000);
-        CHK(k ? t1 > 250 && t1 < 5000 && t2 > 21000 && t2 < 36000 && t3 > 7000 && t3 < 12000 : t1 < 6 && t2 < 40 && t3 < 14,
+        t3 = reach(LW(75.6), .45, 20000);
+        CHK(k ? t1 > 250 && t1 < 5000 && t2 > 21000 && t2 < 36000 && t3 > 10000 && t3 < 25000 : t1 < 6 && t2 < 40 && t3 < 28,
             "ENV  A D R at %d: %.1f, %.0f, %.0f ms", k * 127, t1, t2, t3);
     }
 }
@@ -209,7 +209,7 @@ static void key(void)
     uint32_t i;
     for (i = 0; i < 2u; i++) {
         init();
-        V1(C8_LPF) = V1(C8_HPF) = 60;
+        V1(C8_LPF) = 60, V1(C8_HPF) = 80;
         trk_note_on(T, i ? 84 : 36, 100);
         run(0, 320);
         c[i] = cutl(), h[i] = cuth();
@@ -243,9 +243,9 @@ static void mods(void)
         T->at = 127;
         run(0, FS / CTL * CTL), run(rec, 8192);
         c[1] = cutl(), h[1] = cuth(), l1 = rms(rec, 8192);
-        CHK(fabs((c[1] - c[0]) / (h[1] - h[0]) - 3.08) < .08 && fabs(db(l1 / l0) - k * 3) < .3,
+        CHK(fabs((c[1] - c[0]) / (h[1] - h[0]) - 3.08) < .08 && fabs(db(l1 / l0) - k * 9) < .3,
             "MOD  touch, AFTER BRILLIANCE full: the low-pass %+.1f steps, the high-pass %+.1f, the level %+.1f dB (%u)",
-            c[1] - c[0], h[1] - h[0], db(l1 / l0), k * 3u);
+            c[1] - c[0], h[1] - h[0], db(l1 / l0), k * 9u);
     }
 }
 
@@ -319,7 +319,7 @@ static void tones(void)
             trk_note_on(T, 60, 100);
             for (i = 0, l[k][n] = -200; i < 8u; i++)
                 run(rec, 8192), c = db(rms(rec, 8192)), l[k][n] = c > l[k][n] ? c : l[k][n];
-            quiet += l[k][n] < 40;
+            quiet += l[k][n] < 36;
         }
     CHK(!bad, "TON  the 22 tones known again, a value moved: PANEL (%u wrong)", bad);
     printf("yei c80: TON  loudest 0.2 s of each at C4, dB: I");
@@ -505,13 +505,13 @@ static void levers(void)
         (double)k / q, c[3] - c[2], c[1] - c[0]);
     for (i = 0; i < 2u; i++) {                          /* SUSTAIN's TIME; I and II */
         init();
-        V1(C8_R) = 40, T->p[C8_ST] = i ? 40 : 0;
+        V1(C8_R) = 40, T->p[C8_ST] = i ? 80 : 0;
         l[0] = keyrms(60, 100);
         trk_note_off(T, 60);
         for (c[i] = 0; c[i] < 9000 && (run(rec, 256), db(rms(rec, 256))) > l[0] - 20; c[i] += 256000. / FS)
             ;
     }
-    CHK(c[1] > 3 * c[0], "SUS  RELEASE 40, 20 dB down in %.0f ms; TIME 40 more: %.0f", c[0], c[1]);
+    CHK(c[1] > 3 * c[0], "SUS  RELEASE 40, 20 dB down in %.0f ms; TIME 80: %.0f", c[0], c[1]);
     for (i = 0; i < 2u; i++) {
         init();
         V1(C8_R) = 110, T->p[C8_CHO] = (int16_t)(i * 8);

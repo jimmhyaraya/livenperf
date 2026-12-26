@@ -49,8 +49,8 @@
 #define B3_VMAX 7850                                    /* the line, samples Q8: 0.695 ms, 1.5 % at 6.87 Hz */
 #define B3_VLO 55u                                      /* the velocity of the slowest key (the host's curve for an organ) */
 #define B3_HN 256u                                      /* the horn's line (5.8 ms): the way by the walls too */
-#define B3_WALL (95 << 8)                               /* the wall across: 0.74 m more; the back: 0.52 */
-#define B3_BACK (67 << 8)
+#define B3_WALL (95 << 12)                               /* the wall across: 0.74 m more; the back: 0.52 */
+#define B3_BACK (67 << 12)
 #ifndef B3_DRUM_D
 #define B3_DRUM 34479                                   /* the drum, at its microphone: the gain, and how much less when it points away: */
 #define B3_DRUM_D 19998                                 /* 200 .. 400 Hz go up and down 6 dB a turn (5 on a 122's video, in mono) */
@@ -275,12 +275,12 @@ static void b3_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
         out[i] += mulq15(mulq15(acc[i] >> 1, amp >> CTL_LOG2), VOICE_FS) << 1;
 }
 
-/* a line's sample D (Q8) ago; w: where the next one goes */
+/* a line's sample d (Q12: in whole Q8 steps a block a pure tone hissed) ago; w: where the next one goes */
 static inline int32_t b3_tap(const int32_t *q, uint32_t len, uint32_t w, int32_t d)
 {
-    uint32_t j = w - 1u - ((uint32_t)d >> 8);
+    uint32_t j = w - 1u - ((uint32_t)d >> 12);
     int32_t a = q[j % len], b = q[(j - 1u) % len];
-    return a + (((b - a) >> 4) * (d & 255) >> 4);
+    return a + (((b - a) >> 2) * ((d & 4095) >> 2) >> 8);
 }
 
 /* DRIVE d (Q8, 0..127): the gain into the curve and the one after it, Q12. The knob goes from as good as clean, 1/8, to 8,
@@ -308,7 +308,7 @@ static void b3_amp(track_t *t, int32_t *b, uint32_t n)
     g1 = on ? (sel & 1u ? 23170 : 0) : 32767, h1 = on ? (sel & 1u ? 23170 : 32767) : 0;
     B->vph += B3_VRATE;
     B->vd += B->up ? (dep - B->vd) / 16 : dep - B->vd;
-    t1 = 256 + ((((32767 - sine_i(B->vph)) >> 2) * B->vd) >> 14);
+    t1 = 4096 + ((((32767 - sine_i(B->vph)) >> 1) * B->vd) >> 11);
     r1 = clamp(p[ORG_DRIVE], 0, 127) << 8;
     if (!B->up)
         g = g1, h = h1, tap = t1, r = r1;
@@ -430,6 +430,7 @@ static void b3_cab(track_t *t, const int32_t *x, int32_t *l, int32_t *r, uint32_
     for (s = 0; s < 3u; s++) {                          /* this block's end: the horn's way and its aim, L, R and the back */
         int32_t m = s == 0u ? c : s == 1u ? cr : c1;
         int32_t e = s < 2u ? b3_near(B3_WAY, m) : 512 + B3_HORN - ((m * (B3_HORN >> 4)) >> 11), f = (32767 + m) >> 1;     /* nearer when it points here */
+        e *= 16;
         if (!B->hd[s])                                  /* (the first block) */
             B->hd[s] = e, B->hg[s] = f;
         d[s] = B->hd[s], dd[s] = (e - d[s]) >> CTL_LOG2, B->hd[s] = e;
@@ -443,7 +444,7 @@ static void b3_cab(track_t *t, const int32_t *x, int32_t *l, int32_t *r, uint32_
         q[s] = B->dg[s], dq[s] = (u - q[s]) >> CTL_LOG2, B->dg[s] = u;
         nr[s] = B->nr[s], dnr[s] = (f - nr[s]) >> CTL_LOG2, B->nr[s] = f;       /* how near the horn is to each of its two */
     }
-    ddy = b3_near(B3_WAY, a1);
+    ddy = b3_near(B3_WAY, a1) * 16;
     if (!B->dw)
         B->dw = ddy;
     dy = B->dw, B->dw = ddy, ddy = (ddy - dy) >> CTL_LOG2;
