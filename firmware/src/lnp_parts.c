@@ -592,7 +592,7 @@ UI_SMALL static void lnp_snd_from(lnp_snd_t *d, uint32_t t)
     uint32_t oe = o.engine, op = o.preset;               /* (2.6, QA R251-01) GRAIN's FLUTE DUST is SAMPLE's now */
     if (!lnp_su(&o))
         lnp_fac_live(&oe, &op);
-    if (lnp_smp_cap && o.kind == LNP_SND_PART && oe == ENGI_SAMPLE && lnp_smp_subbed(t)) {
+    if (lnp_smp_cap && o.kind == LNP_SND_PART && (oe == ENGI_SAMPLE || oe == ENGI_SLICE) && lnp_smp_subbed(t)) {
         for (j = 0; j < P_COUNT; j++)                    /* (the SAMPLE sound as stored, the song's own values now) */
             if (lnp_song_prm(j) && j != P_MUTE)
                 lnp_sp_set(d, j, trk[t].p[j]);
@@ -1188,15 +1188,25 @@ UI_SMALL static uint32_t lnp_snd_kind(const lnp_song_t *s, uint32_t n)   /* (2.0
     return e < NENGINES && p < ENGINES[e]->npresets ? LNP_SND_PART : LNP_SND_EMPTY;
 }
 /* song s's sound n into track t (a reference: its preset or user sound, as PRESETS loads it) */
-/* (1.1, Jim 2026-12-11) a SAMPLE sound whose set is not installed (its example not in a user slot, eng_sample.c
+/* (2.7: and a SLICE sound without BREAK.) (1.1, Jim 2026-12-11) a SAMPLE sound whose set is not installed (its example not in a user slot, eng_sample.c
  * smp_res) plays FM6's TINE EP instead, never silence on stage, and says so: however it came (a song, PRESETS, USER,
  * the editor, the last session). Not while EDIT shows that sound (a SET being picked: only the message, once). From
  * the main loop (lnp_poll): set_engine_of turns the audio off and on */
 static uint8_t lnp_smp_warned;                   /* (lnp_smp_fb_on: lnp_seq.h) */
+/* what engine e's sound with si in P_E0 plays and no slot has: its name (SAMPLE's set; 2.7: SLICE's BREAK, its audio
+ * out of the program, for SRC BREAK or an empty USR), else 0 */
+UI_SMALL static const char *lnp_smp_miss(uint32_t e, uint32_t si)
+{
+    const engine_t *g = ENGINES[e % NENGINES];
+#if FELUCCA_SLICE
+    if (g == &ENG_SLICE)
+        return si > SMP_USER_SLOTS || slc_src(si & 3u) ? 0 : SLC_BREAK_NAME;
+#endif
+    return g == &ENG_SAMPLE && si < SMP_NSETS && smp_res(si) >= SMP_NALL ? SMP_SET_NAMES[si] : 0;
+}
 static int lnp_smp_out(const track_t *t)
 {
-    uint32_t si = (uint32_t)t->p[P_E0] % SMP_NALL;
-    return lnp_smp_fb_on && !is_drum(t) && ENGINES[t->eng_req % NENGINES] == &ENG_SAMPLE && si < SMP_NSETS && smp_res(si) >= SMP_NALL;
+    return lnp_smp_fb_on && !is_drum(t) && lnp_smp_miss(t->eng_req, (uint32_t)t->p[P_E0]) != 0;
 }
 UI_SMALL static void lnp_smp_unsub(uint32_t tr)         /* track tr's own sound again, not TINE EP for a SAMPLE one */
 {
@@ -1221,7 +1231,7 @@ UI_SMALL static void lnp_smp_fb(void)
                                                           * editor on it too: its SET kept, Web Developer) */
         if (ed && (lnp_smp_warned & (1u << tr)))
             continue;
-        str_cpy(b, SMP_SET_NAMES[(uint32_t)trk[tr].p[P_E0] % SMP_NSETS], 9);
+        str_cpy(b, lnp_smp_miss(trk[tr].eng_req, (uint32_t)trk[tr].p[P_E0]), 9);
         str_cpy(b + str_len(b), " NOT INSTALLED", 15);
         ui_message(b);
         ui.msg_t = 120;
@@ -2037,7 +2047,7 @@ UI_SMALL static int lnp_snd_noset(const lnp_song_t *s, uint32_t n)
     }
     if (r)
         e = r->engine, si = (uint32_t)(int32_t)r->p[r->np - 8u];   /* (up_used: np in range) */
-    return ENGINES[e % NENGINES] == &ENG_SAMPLE && si < SMP_NSETS && smp_res(si) >= SMP_NALL;
+    return lnp_smp_miss(e, si) != 0;
 }
 UI_SMALL static int lnp_snd_pick(uint32_t n)
 {

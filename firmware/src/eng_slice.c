@@ -2,16 +2,17 @@
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 /* SLICE: a sample slicer, played from the keys and the sequencer. Felucca's own design.
  *
- * Material (SRC): the built-in BREAK (tools/gen_samples.py: one bar of 16ths at 120 BPM arranged
- * from Felucca's generated drums, stored after the SAMPLE sets) or a user slot USR1..3 (the same
+ * Material (SRC): BREAK (tools/gen_samples.py: one bar of 16ths at 120 BPM arranged from the CC0
+ * KIT's drums; LIVEnPERF 2.7: no more in the program, an example the installer or the editor writes
+ * into a user slot, found by its name as SAMPLE's sets are) or a user slot USR1..3 (the same
  * slots as SAMPLE's, eng_sample.c), whose zones are played one after the other as one recording
- * (a zone that shares its data with an earlier one is skipped). An empty slot plays BREAK.
+ * (a zone that shares its data with an earlier one is skipped). An empty slot plays BREAK; without
+ * BREAK either: silence, and lnp_parts.c lnp_smp_fb says BREAK NOT INSTALLED.
  *
  * Slices (DIV): 4 / 8 / 16 / 32 equal ones, or AUTO: one per onset. IMA ADPCM can only be entered
  * at a known decoder state, so each source keeps a table (slc_src_t): the states at the 128 grid
  * points k * len / 128 (every equal slice starts on one, and they are the reverse checkpoints) and
- * up to 32 AUTO starts with their states. BREAK's table is written at build time (its hits are
- * the AUTO slices); a user slot's is computed by slc_scan when the slot becomes valid
+ * up to 32 AUTO starts with their states. It is computed by slc_scan when the slot becomes valid
  * (smp_user_scan: boot, upload end; main loop, never the audio ISR): two decoding passes; per hop
  * of 32 samples the peak of the first difference (hats, snares, clicks stand out, a kick's tail
  * does not) and the plain peak (low hits); an onset is a hop where either rises 1.75x over its
@@ -53,7 +54,6 @@ typedef struct {
     uint32_t apos[SLC_AUTO], ast[SLC_AUTO];   /* AUTO slice starts (apos[0] = 0) and their states */
 } slc_src_t;
 
-static const slc_src_t SLC_BREAK = SLC_BREAK_INIT;
 static slc_src_t slc_usr[SMP_USER_SLOTS];
 static int16_t slc_rbuf[NPART][NVOICE][SLC_RB];       /* reverse windows, one per part voice */
 static const char *const N_SLC_SRC[] = {"BREAK", "USR1", "USR2", "USR3"};
@@ -63,13 +63,23 @@ static const char *const N_SLC_REV[] = {"OFF", "ON"};
 enum { SLC_ONE, SLC_GATE, SLC_LOOP };
 #define SLC_DIV_AUTO 4u
 
-/* source 0 = BREAK, 1..3 = USR1..3; 0 = no material (an empty or erased slot) */
+/* source 1..3 = USR1..3; 0 = no material (an empty or erased slot) */
 static const slc_src_t *slc_get(uint32_t src)
 {
-    if (!src)
-        return SLC_BREAK.len ? &SLC_BREAK : 0;
     src--;
     return src < SMP_USER_SLOTS && usr_nz[src] && slc_usr[src].len ? &slc_usr[src] : 0;
+}
+
+/* SRC's (0 = BREAK) source 1..3 as it is now: its own slot, else the one named BREAK; 0 = neither */
+#define SLC_BREAK_NAME "BREAK\0\0"
+static uint32_t slc_src(uint32_t src)
+{
+    if (!slc_get(src)) {
+        src = smp_named(SLC_BREAK_NAME) + 1u;
+        if (!slc_get(src))
+            src = 0;
+    }
+    return src;
 }
 
 /* ---- the ADPCM decoder over the material (segments one after the other, each from 0 / 0) */
@@ -233,14 +243,10 @@ static int16_t *slc_rb(track_t *t, voice_t *v)
 static void slice_note_on(track_t *t, voice_t *v)
 {
     const int16_t *p = t->p;
-    uint32_t src = (uint32_t)p[P_E0] & 3u, div = (uint32_t)clamp(p[P_E1], 0, SLC_DIV_AUTO), rev = p[P_E5] != 0;
+    uint32_t src = slc_src((uint32_t)p[P_E0] & 3u), div = (uint32_t)clamp(p[P_E1], 0, SLC_DIV_AUTO), rev = p[P_E5] != 0;
     uint32_t a, b, st, n;
     int32_t j;
     const slc_src_t *s = slc_get(src);
-    if (!s) {                                           /* an empty slot: the built-in BREAK */
-        src = 0;
-        s = slc_get(0);
-    }
     v->ph[1] = 0;
     v->s[2] = v->s[3] = 0;
     v->s[5] = 32767;

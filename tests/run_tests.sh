@@ -464,7 +464,7 @@ $CC -O2 -w -DLNP_SEQ_UI=1 -DLNP_WAVE=1 -Ibuild/gen -Ifirmware/src -o "$OUT/regre
 run "regression with SLOOP's sequencer (LNP_SEQ_UI=1): the same golden file, its 2 song renders too" \
     env -u CPU_VALGRIND SKIP_CPU_VALGRIND=1 "$OUT/regress_seq" tests/golden.txt tests/cpu_baseline.txt
 # SLICE (tests/slice_test.c; LIVEnPERF after 1.2.3: built by default): a user-style loop (tests/slice_loop.py) as a
-# slot image (fm1_sample_upload.py build), the built-in BREAK
+# slot image (fm1_sample_upload.py build), and BREAK, the example docs/samples/examples/break.bin (2.7: no more built in)
 python3 tools/gen_waves.py build/genwav >/dev/null &&   # (a test input only: since 1.3 no package has its sounds)
     python3 tests/slice_loop.py "$OUT/slice_loop" >/dev/null &&
     python3 tools/fm1_sample_upload.py build LOOP "$OUT/slice_loop" "$OUT/slice_loop.wav" >/dev/null || fail=1
@@ -472,7 +472,7 @@ python3 tools/gen_waves.py build/genwav >/dev/null &&   # (a test input only: si
 # reverb's tail of the test before, gone with the presets' REVERB
 $CC -O2 -w -DLNP_SEQ_UI=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/slice_test" tests/slice_test.c -lm
 mkdir -p build/slice_demo
-run "SLICE: BREAK's table, AUTO onsets, REV, keys, ONE / GATE / LOOP, demos" "$OUT/slice_test" "$OUT/slice_loop" build/slice_demo
+run "SLICE: BREAK from its slot, AUTO onsets, REV, keys, ONE / GATE / LOOP, demos" "$OUT/slice_test" "$OUT/slice_loop" build/slice_demo
 # (after 1.3, Jim 2026-12-13) nothing of the Hügelton Sample Pack (gen_waves.py) in a package
 run "samples: CC0 only (no gen_waves.py in the build; the GM kit and BREAK from samples-cc0/KIT)" sh tests/cc0_only.sh
 
