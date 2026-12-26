@@ -23,6 +23,23 @@ static uint32_t val(uint32_t i)                          /* (value i of the last
 }
 int main(void)
 {
+#if LNP_SWITCH                                          /* (built with LNP_SWITCH=1 alone: its two values) */
+    static int32_t o[2u * CTL];
+    uint8_t sw = 64u;
+    harness_init();
+    { uint32_t k; for (k = 0; k < 5u; k++) { ui_frame(); lnp_poll(); } }
+    ed(LNP_ED_STATS_CLR, &sw, 1);
+    CHECK(rx_n == 8u + 5u * (LNP_ST_N + 2u) && val(LNP_ST_N + 1u) == 64u && !val(LNP_ST_N), "LNP_SWITCH: the switches last");
+    mix_block(o, CTL);                                  /* (from here on every block has one due) */
+    sw = 0;
+    ed(LNP_ED_STATS_CLR, &sw, 1);
+    fx_side = 0;
+    mix_block(o, CTL), mix_block(o, CTL), mix_block(o, CTL);
+    ed(LNP_ED_STATS, 0, 0);
+    CHECK(val(LNP_ST_N) == 3u && !val(LNP_ST_N + 1u), "LNP_SWITCH: the blocks core 0 took (%u)", (unsigned)val(LNP_ST_N));
+    printf("lnp_prof (LNP_SWITCH): %s\n", fails ? "FAILED" : "ok");
+    return fails != 0;
+#else
     const uint32_t N = LNP_ST_N + 3u * PF_N + 1u;
     uint32_t w, i;
     uint8_t b;
@@ -35,19 +52,19 @@ int main(void)
     ed(LNP_ED_STATS, 0, 0);
     CHECK(rx_n == 8u + 5u * N && rx_last[6] == N, "STATS: %u values (%u, %u bytes)", (unsigned)N, rx_last[6], (unsigned)rx_n);
     CHECK(val(N - 1u) == 0u, "the switches off at power on (%u)", (unsigned)val(N - 1u));
-    for (i = 0; i < 32u; i++) {
+    for (i = 0; i < 128u; i++) {
         b = (uint8_t)i;
         ed(LNP_ED_STATS_CLR, &b, 1);
         CHECK(rx_n == 8u + 5u * N && val(N - 1u) == i && lnp_pf_sw == i, "STATS_CLR %u: the switches (%u)", (unsigned)i,
               (unsigned)val(N - 1u));
     }
     ed(LNP_ED_STATS_CLR, 0, 0);
-    CHECK(val(N - 1u) == 31u, "STATS_CLR without a byte: the switches stay (%u)", (unsigned)val(N - 1u));
+    CHECK(val(N - 1u) == 127u, "STATS_CLR without a byte: the switches stay (%u)", (unsigned)val(N - 1u));
     ed(LNP_ED_STATS, 0, 0);
-    CHECK(val(N - 1u) == 31u, "STATS: they stay (%u)", (unsigned)val(N - 1u));
+    CHECK(val(N - 1u) == 127u, "STATS: they stay (%u)", (unsigned)val(N - 1u));
     b = 127u;
     ed(LNP_ED_STATS_CLR, &b, 1);
-    CHECK(val(N - 1u) == 31u && lnp_pf_sw == 31u, "a byte with other bits: only the five (%u)", (unsigned)val(N - 1u));
+    CHECK(val(N - 1u) == 127u && lnp_pf_sw == 127u, "a byte with other bits: all seven (%u)", (unsigned)val(N - 1u));
     b = 0;
     ed(LNP_ED_STATS_CLR, &b, 1);
     CHECK(!lnp_pf_sw, "STATS_CLR 0: as 2.6.2");
@@ -69,4 +86,5 @@ int main(void)
     CHECK(fl_erases + fl_progs == w, "nothing written");
     printf(fails ? "lnp_prof: FAILED (%d)\n" : "lnp_prof: ok\n", fails);
     return fails != 0;
+#endif
 }

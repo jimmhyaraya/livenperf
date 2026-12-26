@@ -60,7 +60,7 @@ static struct {
 static int px_loop(int32_t fx) { return fx <= PX_STUT || fx == PX_LOOP8T; }   /* on the grid */
 static int px_replay(int32_t fx) { return fx <= PX_HALF || fx == PX_LOOP8T; } /* replays a span of the ring */
 
-static uint32_t beat_samples(void) { return (uint32_t)FS * 60u / bpm_div(); }
+static uint32_t beat_samples(void) { return (uint32_t)FS * 60u / bpm_div(); }   /* (fx.c post_take: pst.beat, pst.clk) */
 
 static int32_t ring_raw(uint32_t i) { return punch_ring[i & (PUNCH_N - 1u)]; }   /* the stored 16 bits (mix / 8) */
 static int32_t ring_at(uint32_t i) { return ring_raw(i) << 3; }
@@ -72,7 +72,7 @@ static int32_t ring_q16(uint32_t p)                 /* read at Q16 position, lin
 
 static void punch_start(int32_t fx)
 {
-    uint32_t beat = beat_samples(), len, ph = clk_samples();
+    uint32_t beat = pst.beat, len, ph = pst.clk;
     static const uint8_t DIV[8] = {1, 2, 4, 8, 6, 1, 1, 2};   /* loops: beat / DIV */
     punch.cur = (int8_t)fx;
     punch.t = 0;
@@ -88,7 +88,7 @@ static void punch_start(int32_t fx)
     punch.pre = 0;
     punch.live = 0;
     punch.start = punch.w;
-    if (px_loop(fx) && song.playing) {                /* on the grid: */
+    if (px_loop(fx) && pst.play) {                /* on the grid: */
         uint32_t back = ph % len;
         if (len - back <= 1536u) {                      /* just before a division: from that one */
             punch.pre = len - back;
@@ -110,7 +110,7 @@ static void punch_start(int32_t fx)
     memset(punch.z, 0, sizeof punch.z);
     punch.v = 65536;
     punch.fv = 32767u << 8;
-    if (fx == PX_PAN && song.playing)                   /* AUTO-PAN: a turn a beat, on the grid */
+    if (fx == PX_PAN && pst.play)                   /* AUTO-PAN: a turn a beat, on the grid */
         punch.lfo = ph * (0xFFFFFFFFu / beat);
     if (fx == PX_FLANGE)                                /* FLANGER: the sweep starts at its shortest delay */
         punch.lfo = 0xC0000000u;
@@ -323,10 +323,8 @@ static void punch_freeze_feed(int32_t *rev, const int32_t *l, const int32_t *r, 
 static void punch_process(int32_t *l, int32_t *r, uint32_t n)
 {
     uint32_t i;
-    int32_t want = punch.req, pstep, fg0 = punch.fg;    /* (FREEZE's gain, from the last block's to this one's) */
+    int32_t want = pst.req, pstep, fg0 = punch.fg;    /* (FREEZE's gain, from the last block's to this one's) */
     uint32_t beat, step, binc, fdec, wait;
-    int fpend = rev_frz && !rev_frz_w;                  /* LIVEnPERF 2.7 (LNP_FXLATE): FREEZE's first held block, the wet
-                                                         * still the one before the hold: whole, its lines not halved */
     static int32_t kl[CTL], kr[CTL];                    /* (static: the ISR stack is small) */
     tsvf_t c1, c2;
     if (punch.cur != PX_FREEZE) {                       /* (2.6) the mix's level, for FREEZE (every 4th sample) */
@@ -335,7 +333,7 @@ static void punch_process(int32_t *l, int32_t *r, uint32_t n)
             a += (l[i] < 0 ? -l[i] : l[i]) + (r[i] < 0 ? -r[i] : r[i]);
         a = a / (int32_t)((n + 3u) / 4u);
         punch.mabs += (a - punch.mabs) >> 7;
-    } else if (!fpend) {                                            /* FREEZE: the held level follows the mix's before it (a big
+    } else {                                            /* FREEZE: the held level follows the mix's before it (a big
                                                          * reverb held at x 4 jumped up to +11 dB); while it is fed,
                                                          * only down (it grows) */
         int32_t a = 0;
@@ -350,7 +348,7 @@ static void punch_process(int32_t *l, int32_t *r, uint32_t n)
         punch.fg = clamp(punch.fg, 1024, 16384);
     }
     if (punch.cur < 0 && want < 0) {                   /* idle: only the ring */
-        if (!punch.frn && punch.hw == 64 && !(lnp_pf_sw & LNP_PF_SW_PUNCH)) {   /* LIVEnPERF 2.7 (CPU): at rest punch_rec is one
+        if (!punch.frn && punch.hw == 64) {   /* LIVEnPERF 2.7 (CPU): at rest punch_rec is one
                                                          * store a sample (no feedback let go, nothing held to fade from): the
                                                          * same values, without its tests and its state written 128 times */
             uint32_t w = punch.w;
@@ -366,12 +364,12 @@ static void punch_process(int32_t *l, int32_t *r, uint32_t n)
     if (punch.cur < 0 && want >= 0)
         punch_start(want);
     wait = (uint32_t)punch_past(punch.cur);             /* (LIVEnPERF 2.5) */
-    beat = beat_samples();                              /* per block: no divide per sample */
+    beat = pst.beat;                                    /* per block: no divide per sample */
     step = beat / 4u ? beat / 4u : 1u;
     binc = 0xFFFFFFFFu / beat;                          /* a turn a beat */
     fdec = (32767u << 8) / (2u * beat);                 /* FADE OUT: to nothing in two beats */
     if (punch.cur == PX_GATE)
-        punch.gp = (song.playing ? clk_samples() : punch.t) % step;
+        punch.gp = (pst.play ? pst.clk : punch.t) % step;
     {   /* filter sweeps: per block */
         int32_t fx = punch.cur;
         if (fx == PX_LPF && punch.g > 0)
@@ -395,7 +393,7 @@ static void punch_process(int32_t *l, int32_t *r, uint32_t n)
     }
     {   /* (2.7.2) GLO > MASTER 2 > FADE: the wet gain's ramp when an effect is engaged / released. 512 (0, ~1.5 ms, as
          * before, just anti-click) down to ~2 at 15 (~0.37 s): a slow fade in and out of the effect */
-        int32_t f = (int32_t)song.g[G_FXFADE];
+        int32_t f = pst.fade;
         pstep = 512 / (1 + (f < 0 ? 0 : f > 15 ? 15 : f) * 17);
         if (pstep < 1)
             pstep = 1;
@@ -403,7 +401,7 @@ static void punch_process(int32_t *l, int32_t *r, uint32_t n)
     for (i = 0; i < n; i++) {
         int32_t x = l[i], y = r[i], wl = x, wr = y, m = (x + y) >> 1;
         int32_t fx = punch.cur;
-        uint32_t target = want == fx && fx >= 0 ? LNP_PUNCH_WET() : 0u;   /* (LIVEnPERF: PUNCH DEPTH, lnp_core.h) */
+        uint32_t target = want == fx && fx >= 0 ? LNP_PUNCH_WET(pst.pwet) : 0u;   /* (LIVEnPERF: PUNCH DEPTH, lnp_core.h) */
         if (wait || punch.pre)                          /* (a loop waiting for its division: the mix, in stereo; the
                                                          * loop, mono, fades in from there: it was a jump at full) */
             target = 0;
@@ -505,12 +503,6 @@ static void punch_process(int32_t *l, int32_t *r, uint32_t n)
             int32_t fg = fg0 + (((punch.fg - fg0) * (int32_t)i) >> CTL_LOG2);   /* (LIVEnPERF 2.6, SV26-02: a step of 1/64 a block, ticks under
                                                          * a high-passed FILTER) */
             int32_t fl = (rev_l[i & (CTL - 1u)] * fg) >> 10, fr = (rev_r[i & (CTL - 1u)] * fg) >> 10;
-            if (fpend) {                                /* (its own level is all there: half the gain, no half to give) */
-                fl >>= 1, fr >>= 1;
-                wl = x + ((((fl - x) >> 3) * (c >> 3)) >> 9);
-                wr = y + ((((fr - y) >> 3) * (c >> 3)) >> 9);
-                break;
-            }
             if (!rev_frz) {                             /* (LIVEnPERF 2.4: the key's first block, not held yet) */
                 punch.fc = 0;
             } else if (want == fx) {                    /* (LIVEnPERF 2.4, Auditor) the mix's own reverb, at half since

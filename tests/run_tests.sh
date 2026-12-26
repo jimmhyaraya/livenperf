@@ -84,6 +84,8 @@ $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_bk_test" tests
 run "LIVEnPERF: the setlist and the songs through the editor's backup (40..51, 52.. USER, 96 NAMES)" "$OUT/lnp_bk_test"
 $CC -O2 -w -DLNP_PROF=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_prof_test" tests/lnp_prof_test.c -lm
 run "LIVEnPERF, a measuring build (LNP_PROF): the counters after STATS' values, the USB audio's switches by STATS_CLR's byte" "$OUT/lnp_prof_test"
+$CC -O2 -w -DLNP_SWITCH=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_switch_test" tests/lnp_prof_test.c -lm
+run "LIVEnPERF, the switches' build (LNP_SWITCH): what STATS adds" "$OUT/lnp_switch_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_rmt_test" tests/lnp_rmt_test.c -lm
 run "LIVEnPERF: the MIDI remote (buttons, knobs, LEARN with its channel, kept with the setlist)" "$OUT/lnp_rmt_test"
 $CC -O2 -w -DLNP_TEST=1 -DLNP_BL=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_test_test" tests/lnp_test_test.c -lm
@@ -506,7 +508,7 @@ fi
 # split of the units against none) under every mode of the host double of core 1, and under ThreadSanitizer
 for k in 0 1; do $CC -O2 -w -Ibuild/gen -Ifirmware/src -DLNP_TEXTURE=1 -DLNP_SEQ_UI=1 -DLNP_FXLATE=$k -o "$OUT/lnp_fxlate$k" tests/lnp_fxlate_test.c -lm; done
 "$OUT/lnp_fxlate0" "$OUT/fxlate0.bin" && "$OUT/lnp_fxlate1" "$OUT/fxlate1.bin" || fail=1
-run "LIVEnPERF 2.7: the buses on the second core: the same wet, one block late; FREEZE in and out with no step" "$OUT/lnp_fxlate1" CMP "$OUT/fxlate0.bin" "$OUT/fxlate1.bin"
+run "LIVEnPERF 2.7: the buses, DUST, PUNCH and the master on the second core: the same sound, one block late" "$OUT/lnp_fxlate1" CMP "$OUT/fxlate0.bin" "$OUT/fxlate1.bin"
 rm -f "$OUT/fxlate0.bin" "$OUT/fxlate1.bin"
 for b in 0 1; do
     $CC -O2 -w $([ $b = 1 ] && echo -DBOARD_SMK37=1) -DFRZ_STEP=100000u -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_freeze0" tests/lnp_freeze_test.c -lm

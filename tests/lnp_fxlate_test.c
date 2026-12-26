@@ -1,16 +1,15 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* LIVEnPERF 2.7: the buses on the second core, a block late (fx.c LNP_FXLATE). Built twice, LNP_FXLATE=0 and 1; each build
- * writes what the scenes of tests/mix_split_test.c give (the wet of every block, whether FREEZE held it, the mix's
- * output), then one compares the two files:
- *   1. every block's wet with LNP_FXLATE=1 is the block before's with 0, bit for bit, in every scene (REV and ECHO THROW,
- *      a FREEZE, the BPM, REPEAT, SIZE, DAMP and DEPTH moved while it sounds): only the time moves
- *   2. a FREEZE keyed and let go over a held chord has no step the chord alone or 0 has not (punch.c fpend)
+/* LIVEnPERF 2.7: what comes after the mix (the buses, DUST, the PUNCH-IN, the master) on the second core, a block late
+ * (fx.c LNP_FXLATE). Built twice, LNP_FXLATE=0 and 1; each build writes the output of every block of the scenes of
+ * tests/mix_split_test.c and of a chord under each PUNCH in turn, then one compares the two files: every block with 1 is
+ * the block before's with 0, bit for bit (REV and ECHO THROW, FREEZE, the BPM, the effects' values, DUST, FILTER, MASTER
+ * and MUTE moved while it sounds): only the time moves. CORES=2: with the job on a thread
  *   build/host/lnp_fxlate0 FILE0; build/host/lnp_fxlate1 FILE1; build/host/lnp_fxlate1 CMP FILE0 FILE1 */
 #define SPLIT_LIB
 #include "mix_split_test.c"
 
-#define NS2 (NSCENE + 1u)                                /* (the last: a chord, reverb full, FREEZE twice) */
-typedef struct { int32_t l[CTL], r[CTL], o[2 * CTL]; int32_t frz; } rec_t;
+#define NS2 (NSCENE + 1u)                                /* (the last: a chord, reverb full, every PUNCH) */
+typedef struct { int32_t o[2 * CTL]; int32_t frz; } rec_t;
 
 static void turn(uint32_t b)                             /* the effects' values turned while they sound */
 {
@@ -21,6 +20,10 @@ static void turn(uint32_t b)                             /* the effects' values 
     if (b == 700u) song.g[G_DMIX] = 30, song.g[G_DCOLOR] = 10;
     if (b == 800u) song.g[G_DTIME] = (int16_t)(song.g[G_DTIME] ? 0 : 3);
     if (b == 900u) song.g[G_RSIZE] = 20;
+    if (b == 350u || b == 950u) song.g[G_DUST] = (int16_t)(b == 350u ? 60 : 0);
+    if (b == 450u || b == 850u) song.g[G_FILT] = (int16_t)(b == 450u ? -30 : 0);
+    if (b == 550u || b == 650u) lnp_mute = b == 550u;
+    if (b == 750u) song.master_q12 = song.master_q12 / 2u;
 }
 static void dump(uint32_t s, FILE *f)
 {
@@ -43,24 +46,15 @@ static void dump(uint32_t s, FILE *f)
         } else {
             if (!b)
                 trk_note_on(&trk[0], 48, 100), trk_note_on(&trk[0], 55, 100), trk_note_on(&trk[0], 64, 100);
-            punch.req = (int8_t)((b >= 400u && b < 700u) || (b >= 760u && b < 1000u) ? PX_FREEZE : -1);
+            turn(b);
+            punch.req = (int8_t)(b % 40u < 28u ? (b / 40u + 1u) % (PX_FADE + 1u) : -1);
+            if (b % 200u == 0)
+                trk_note_on(&trk[0], 60, 110);
         }
         mix_block(r.o, CTL);
-        memcpy(r.l, wet_l, sizeof r.l), memcpy(r.r, wet_r, sizeof r.r);
         r.frz = rev_frz;
         fwrite(&r, sizeof r, 1, f);
     }
-}
-static double step_max(const rec_t *r, uint32_t a, uint32_t b)   /* the largest second difference of the left output */
-{
-    double m = 0;
-    uint32_t i;
-    for (i = a * CTL + 2u; i < b * CTL; i++) {
-#define O(j) ((double)r[(j) / CTL].o[2u * ((j) % CTL)])
-        double d = fabs(O(i) - 2 * O(i - 1u) + O(i - 2u));
-        if (d > m) m = d;
-    }
-    return m;
 }
 int main(int argc, char **argv)
 {
@@ -87,24 +81,15 @@ int main(int argc, char **argv)
             uint32_t bad = 0, loud = 0, frz = 0;
             if (fread(a, sizeof a, 1, f0) != 1 || fread(c, sizeof c, 1, f1) != 1) { printf("a short file\n"); return 1; }
             for (b = 1; b < BLOCKS; b++) {
-                bad += memcmp(a[b - 1u].l, c[b].l, sizeof a[0].l) || memcmp(a[b - 1u].r, c[b].r, sizeof a[0].r);
-                loud += a[b].l[5] != 0;
+                bad += memcmp(a[b - 1u].o, c[b].o, sizeof a[0].o) != 0;
+                loud += a[b].o[11] != 0;
                 frz += a[b].frz != 0;
             }
-            printf("fxlate: %-9s %u of %u blocks' wet not the block before's (%u with sound, %u frozen)%s\n",
-                   s < NSCENE ? SCENE_NAME[s] : "freeze2", bad, BLOCKS - 1u, loud, frz, bad || (s >= 3u && !loud) ? "  FAIL" : "");
-            fails += bad || (s >= 3u && !loud);
-        }
-        for (b = 0; b < 4u; b++) {                      /* (a wet a block late comes back in another phase: the level of a
-                                                         * held chord is not the same, its smoothness is) */
-            static const uint16_t AT[4] = {400, 700, 760, 1000};
-            double s0 = step_max(a, AT[b], AT[b] + 40u), s1 = step_max(c, AT[b], AT[b] + 40u),
-                   own = step_max(c, AT[b] - 100u, AT[b]);
-            int bad = s1 > (s0 > own ? s0 : own) * 1.5;
-            printf("fxlate: FREEZE at %u: largest step %.0f (%.0f before it, %.0f not late)%s\n", AT[b], s1, own, s0, bad ? "  FAIL" : "");
-            fails += bad;
+            printf("fxlate: %-9s %u of %u blocks not the block before's (%u with sound, %u frozen)%s\n",
+                   s < NSCENE ? SCENE_NAME[s] : "punch", bad, BLOCKS - 1u, loud, frz, bad || !loud ? "  FAIL" : "");
+            fails += bad || !loud;
         }
     }
-    printf("the buses a block late: %s\n", fails ? "FAIL" : "PASS");
+    printf("what comes after the mix a block late: %s\n", fails ? "FAIL" : "PASS");
     return fails != 0;
 }
