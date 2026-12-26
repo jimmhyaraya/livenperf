@@ -17,7 +17,6 @@
 #define DRUM_VOICE_GR(k, g) (g)
 #endif
 #include "drum_synth.c"       /* synthesised kits (DS_KITS) */
-#include "drum_beat.c"        /* LIVEnPERF 2.6: 808's and VINTAGE's drums, the J Edition's (J-BEAT) */
 /* P_E0 was unused on the drum track: it holds the kit. 0..4: the GM sample kit and its four
  * treatments (as before: old projects keep their kit), 5..: the synthesised kits, then (2.4) USR1..USR4:
  * a user sample slot as a kit (the web editor's DRUM KIT: a sound per lane, zone lo..hi = the lane's note),
@@ -26,52 +25,16 @@
 #define DRUM_USR (DRUM_SAMPLED + DS_NKITS)
 #define DRUM_PAIR (DRUM_USR + SMP_USER_SLOTS)   /* USR3+4: one kit in two slots (the editor splits it), ~15 s */
 #define DRUM_SYN (DRUM_PAIR + 1u)                /* SLOOP 2.5: SYN1..SYN4, your synthesised kits (drum_synth.c dsu) */
-#include "lnp_ukt.h"                              /* LIVEnPERF 2.5: the user's kits */
-#define DRUM_UKT (DRUM_SYN + DSU_N)              /* LIVEnPERF 2.5: K1..K16, 46..61 */
-#define DRUM_KITS (DRUM_UKT + LNP_UKT_N)
-_Static_assert(DRUM_UKT == 46u && DS_NKITS == LNP_UKT_FROM, "the kits' numbers never change (banks, backups, Program Change)");
+#define DRUM_KITS (DRUM_SYN + DSU_N)
 static const char *const DRUM_KIT_NAMES[] = {"ACOUSTIC", "DEEP", "TIGHT", "BRIGHT", "DUST", DS_KIT_NAME_LIST,
                                              "USR1", "USR2", "USR3", "USR4", "USR3+4",
-                                             "SYN1", "SYN2", "SYN3", "SYN4",
-                                             "K1", "K2", "K3", "K4", "K5", "K6", "K7", "K8", "K9", "K10", "K11", "K12",
-                                             "K13", "K14", "K15", "K16"};   /* (LIVEnPERF 2.5: shown by lnp_kit_nm) */
+                                             "SYN1", "SYN2", "SYN3", "SYN4"};
 static const char *const DRUM_KIT_STYLES[] = {"STUDIO", "SOFT", "PUNCHY", "BRIGHT", "DUSTY", DS_KIT_STYLE_LIST,
                                               "YOUR KIT", "YOUR KIT", "YOUR KIT", "YOUR KIT", "BIG KIT",
-                                              "YOUR SYNTH", "YOUR SYNTH", "YOUR SYNTH", "YOUR SYNTH",
-                                              "MY KIT", "MY KIT", "MY KIT", "MY KIT", "MY KIT", "MY KIT", "MY KIT", "MY KIT",
-                                              "MY KIT", "MY KIT", "MY KIT", "MY KIT", "MY KIT", "MY KIT", "MY KIT", "MY KIT"};
+                                              "YOUR SYNTH", "YOUR SYNTH", "YOUR SYNTH", "YOUR SYNTH"};
 _Static_assert(sizeof(DRUM_KIT_NAMES) / sizeof(DRUM_KIT_NAMES[0]) == DRUM_KITS, "a name per kit");
-/* LIVEnPERF 1.1 (Jim 2026-12-11): the GM sample kits (their audio out of the program) play a synthesised kit instead:
- * ACOUSTIC JAZZ, DEEP BOOMBAP, TIGHT VINTAGE, BRIGHT 80S, DUST LO-FI (their numbers kept; the knobs skip them) */
-static const uint8_t LNP_GM_DS[DRUM_SAMPLED] = {31, 7, 4, 3, 8};
-_Static_assert(DS_NKITS > 31, "the GM kits' synthesised kits");
-static uint32_t drum_kit(void)
-{
-    uint32_t k = (uint32_t)clamp(TDRUM->p[P_E0], 0, DRUM_KITS - 1);
-    return k < DRUM_SAMPLED ? DRUM_SAMPLED + LNP_GM_DS[k] : k;
-}
+static uint32_t drum_kit(void) { return (uint32_t)clamp(TDRUM->p[P_E0], 0, DRUM_KITS - 1); }
 #define DRUM_DEFAULT_KIT DRUM_SAMPLED   /* power-on: 808 */
-/* LIVEnPERF 2.5: kit k's name as shown: a user's "K3 909MIX", "K3 EMPTY" (a bank whose kit is not here: the 808 plays).
- * One at a time (the main loop's: a static buffer for the user's) */
-#define LNP_KNM 13u                      /* "K16 " + 8 letters + 0 */
-static const char *lnp_kit_nm(uint32_t k)
-{
-    static char b[LNP_KNM];
-    const uint8_t *u;
-    uint32_t n;
-    k = k < DRUM_KITS ? k : DRUM_KITS - 1u;
-    if (k < DRUM_UKT)
-        return DRUM_KIT_NAMES[k];
-    u = lnp_ukt_at(k - DRUM_UKT);
-    str_cpy(b, DRUM_KIT_NAMES[k], sizeof b);
-    n = str_len(b);
-    b[n++] = ' ';
-    if (u)
-        memcpy(b + n, u + LNP_UKT_NAME, 8u), b[n + 8u] = 0;
-    else
-        str_cpy(b + n, "EMPTY", sizeof b - n);
-    return b;
-}
 
 static struct {
     voice_t v[NDRUM];
@@ -82,15 +45,13 @@ static struct {
     uint8_t kit[NDRUM];
     int32_t filter[NDRUM], env[NDRUM], denv[NDRUM];   /* denv (2.7): the DECAY's fade, Q15 */
     uint16_t dk[NDRUM];          /* (2.7) its factor a sample (DECAY_K), 0: none */
-    uint8_t synth[NDRUM];        /* the voice plays a synthesised kit: 1 .ds, 2 (LIVEnPERF 2.6) J-BEAT's, .bt */
-    union { dsv_t ds; dbv_t bt; } sv[NDRUM];
+    uint8_t synth[NDRUM];        /* the voice plays a synthesised kit (ds[]) */
+    dsv_t ds[NDRUM];
     volatile uint16_t hits;      /* bit per lane hit since the UI last looked (pads, key LEDs) */
     volatile uint8_t kick;       /* a kick was hit (fx.c DUCK) */
     int32_t a0, a1;              /* the drum track's mute / solo attenuation over this block (fx.c), Q15, 0 = heard */
     int32_t glv, ggl, ggr;       /* (2.7) LEVEL and PAN as last mixed: a change glides (~3 ms, fx.c mix_glide) */
     uint8_t gon;
-    int32_t g1[2], g0[4];        /* LIVEnPERF 2.2: the REV and DLY sends as last mixed; PAN L, R, the sends at this
-                                  * block's start (each ramped to its end over the block: DR_RAMP; slicer.c too) */
 } drums = {.set = -2};
 
 static int32_t ds_buf[CTL];
@@ -110,7 +71,7 @@ static int32_t drum_set(void)
     if (drums.set == -2) {
         drums.set = -1;
         for (i = 0; i < SMP_NSETS; i++)
-            if (str_eq(SMP_SET_NAMES[i], "PERC"))
+            if (str_eq(SMP_SETS[i].name, "PERC"))
                 drums.set = (int16_t)i;
     }
     return drums.set;
@@ -199,7 +160,7 @@ static void dstep_clr(dstep_t *s, uint32_t l)                                /* 
 static const smp_zone_t *drum_zone_of(const voice_t *v)
 {
     int32_t z = v->s[4];
-    return z >= DZ_USR ? &usr_zone[((uint32_t)(z - DZ_USR) >> 4) % SMP_USER_SLOTS][(uint32_t)z & 15u] : &SMP_ZNONE;
+    return z >= DZ_USR ? &usr_zone[((uint32_t)(z - DZ_USR) >> 4) % SMP_USER_SLOTS][(uint32_t)z & 15u] : &SMP_ZONES[(uint32_t)z];
 }
 /* a user kit (KIT USR1..3): the zone of slot k for the lane note ln (the lane's GM note), -1 = none */
 static int32_t drum_usr_zone(uint32_t k, uint32_t ln)
@@ -284,32 +245,18 @@ static voice_t *drum_pick(uint32_t note)
 }
 /* a synthesised voice: note on the 16 sounds snd (a factory kit, SYN1..4), the oldest voice stolen */
 static void __attribute__((noinline)) drum_synth_on(uint32_t note, uint32_t vel, uint32_t kit, const dsnd_t *snd, uint32_t crush,
-                                                    int tweak, const uint8_t *ud, uint32_t from)   /* (LIVEnPERF 2.5) ud: a
-                                                    * user kit's drum (lnp_ukt.h: its TUNE and DECAY under the bank's, its
-                                                    * LEVEL); (2.6) from: snd's place in DS_KITS, DS_NKITS none (SYN) */
+                                                    int tweak)
 {
-    int32_t semi;
-    const dbt_lane_t *bl = dbt_of(from, ds_lane(note, &semi));
-    int on = 0;
-    int32_t tu = 0, de = 0;
     voice_t *v = &drums.v[0];
     uint32_t i;
     if (note == 42u || note == 44u)                 /* hi-hat choke */
         for (i = 0; i < NDRUM; i++)
             if (drums.v[i].active && drums.v[i].note == 46u) {
-                if (drums.synth[i] == 2u) {
-                    dv_choke(&drums.sv[i].bt.b.v);     /* (J-BEAT's own: 1.5 ms) */
-                    continue;
-                }
                 drums.v[i].active = 0;
                 drums.tail += drums.v[i].s[7];
             }
     v = drum_pick(note);
-    if (bl)                                         /* (2.6) J-BEAT's drums: one voice a sound, a hit starts it over */
-        for (i = 0; i < NDRUM; i++)
-            if (drums.v[i].active && drums.synth[i] == 2u && drums.v[i].note == note)
-                v = &drums.v[i], on = 1;
-    if (v->active && !on)
+    if (v->active)
         drums.tail += v->s[7];
     i = (uint32_t)(v - drums.v);
     v->note = (uint8_t)note;
@@ -317,26 +264,12 @@ static void __attribute__((noinline)) drum_synth_on(uint32_t note, uint32_t vel,
     v->active = 1;
     v->s[7] = 0;
     v->age = ++drums.age;
-    drums.synth[i] = bl ? 2 : 1;
+    drums.synth[i] = 1;
     drums.kit[i] = (uint8_t)kit;
     {
         uint32_t ln = lane_of_note(note);
         tweak = tweak && !DRUM_CLICK(note);
-        if (tweak)
-            tu = drum_tune[ln], de = drum_dec[ln];
-        if (tweak && ud) {
-            tu = clamp(tu + (int32_t)((ud[1] & 15u) ^ 8u) - 8, DRUM_TUNE_MIN, DRUM_TUNE_MAX);
-            de = clamp(de + (int32_t)(((ud[1] >> 4) & 7u) ^ 4u) - 4, DRUM_DEC_MIN, DRUM_DEC_MAX);
-        }
-        if (bl) {
-            dbt_on(&drums.sv[i].bt, bl, on, semi, vel, tu * 16, (uint32_t)(de + 4));
-            if (ud && ud[2])
-                drums.sv[i].bt.lg = ds_lg((int32_t)bl->level + 4 * clamp((int8_t)ud[2], -12, 6));
-            return;
-        }
-        ds_on(&drums.sv[i].ds, snd, crush, note, vel, tu * 16, (uint32_t)(de + 4));
-        if (ud && ud[2])
-            drums.sv[i].ds.lg = ds_lg((int32_t)drums.sv[i].ds.d->level + 4 * clamp((int8_t)ud[2], -12, 6));
+        ds_on(&drums.ds[i], snd, crush, note, vel, tweak ? drum_tune[ln] * 16 : 0, tweak ? (uint32_t)(drum_dec[ln] + 4) : 4u);
     }
 }
 /* the editor's audition (editor_dsyn.c DSYN_PLAY): queued, played by the audio ISR (drum_audition_poll) */
@@ -349,30 +282,24 @@ static void drum_audition_poll(void)
     dsu_aud_vel = 0;
     {
         const dsu_kit_t *u = dsu_kit(dsu_aud_k);
-        drum_synth_on(DS_LANE_NOTE[dsu_aud_lane % DS_LANES], vel, DRUM_SYN + dsu_aud_k % DSU_N, u->s, u->crush, 0, 0, DS_NKITS);   /* (as designed) */
+        drum_synth_on(DS_LANE_NOTE[dsu_aud_lane % DS_LANES], vel, DRUM_SYN + dsu_aud_k % DSU_N, u->s, u->crush, 0);   /* (as designed) */
     }
 }
 
 static void drum_on(uint32_t note, uint32_t vel)
 {
+    int32_t si = drum_set();
+    const smp_set_t *set;
     voice_t *v = &drums.v[0];
-    uint32_t i, kit = drum_kit();
+    uint32_t i, zi = 0xFFFFu, kit = drum_kit();
     int32_t zid = -1;
     if (note != 76u && note != 77u)                 /* the pads and key LEDs (not the click's wood block) */
         drums.hits |= (uint16_t)(1u << lane_of_note(note));
     if (note == 35u || note == 36u)
         drums.kick = 1;                             /* (DUCK) */
-    if (kit >= DRUM_UKT) {                          /* LIVEnPERF 2.5, K1..K16: each drum the FROM kit's, all its notes; none
-                                                     * there: the 808 */
-        const uint8_t *u = lnp_ukt_at(kit - DRUM_UKT), *d = u ? u + LNP_UKT_DR + 3u * lane_of_note(note) : 0;
-        uint32_t from = d ? d[0] % LNP_UKT_FROM : 0u;
-        const dkit_t *f = &DS_KITS[from];
-        drum_synth_on(note, vel, kit, f->s, f->crush, 1, d, from);
-        return;
-    }
     if (kit >= DRUM_SYN) {                          /* SYN1..SYN4: your synthesised kit */
         const dsu_kit_t *u = dsu_kit(kit - DRUM_SYN);
-        drum_synth_on(note, vel, kit, u->s, u->crush, 1, 0, DS_NKITS);
+        drum_synth_on(note, vel, kit, u->s, u->crush, 1);
         return;
     }
     if (kit >= DRUM_USR) {                          /* a user kit: the lane's sound, as its note (the hat choke) */
@@ -389,11 +316,20 @@ static void drum_on(uint32_t note, uint32_t vel)
         if (zid < 0)
             return;                                 /* (an empty slot, or no sound on this lane) */
     } else if (kit >= DRUM_SAMPLED) {               /* synthesised kit */
-        drum_synth_on(note, vel, kit, DS_KITS[kit - DRUM_SAMPLED].s, DS_KITS[kit - DRUM_SAMPLED].crush, 1, 0, kit - DRUM_SAMPLED);
+        drum_synth_on(note, vel, kit, DS_KITS[kit - DRUM_SAMPLED].s, DS_KITS[kit - DRUM_SAMPLED].crush, 1);
         return;
     }
-    if (zid < 0)                                    /* (LIVEnPERF 1.1: no GM sample kit, drum_kit) */
-        return;
+    if (zid < 0) {                                  /* the GM sample kit */
+        if (si < 0)
+            return;
+        set = &SMP_SETS[si];
+        for (i = 0; i < set->nz; i++)
+            if (note >= SMP_ZONES[set->z0 + i].lo && note <= SMP_ZONES[set->z0 + i].hi)
+                zi = set->z0 + i;
+        if (zi == 0xFFFFu)
+            return;
+        zid = (int32_t)zi;
+    }
     if (note == 42u || note == 44u)                 /* hi-hat choke */
         for (i = 0; i < NDRUM; i++)
             if (drums.v[i].active && drums.v[i].note == 46u) {
@@ -435,43 +371,6 @@ static void drum_on(uint32_t note, uint32_t vel)
     }
 }
 
-/* LIVEnPERF 2.2 (the Yei Edition's VOLUME click, 6c177684): LEVEL, PAN and the sends were each held for the block, so
- * a move (and each block of LEVEL's and PAN's glide) was a step at the block's edge (tests/lnp_ramp_test.c: 8 to 62
- * times the kick's slope). Now each goes from its value at the block's start (a) to its end (b), sample by sample
- * (i of CTL). At rest a == b: the same samples. Worked out once per block (dr_ramps), not per voice and sample: each
- * voice's loop only reads them (LIVEnPERF 2.2, the audit's M1: drums_mix had grown 14 %) */
-#define DR_RAMP(a, b, i) ((a) + ((((b) - (a)) * (int32_t)(i)) >> CTL_LOG2))
-enum { DRQ_LA, DRQ_MU, DRQ_GL, DRQ_GR, DRQ_SR, DRQ_SD, DRQ_N };
-static int32_t dr_q[DRQ_N][CTL];   /* LIVEnPERF 2.2: the synthesised voices' LEVEL x the mute fade, the mute fade, PAN L,
-                                    * PAN R, the REV and DLY sends, sample by sample over this block */
-/* LIVEnPERF 2.2: dr_q for this block; pan != 0: PAN and the sends too (not mono). Each half is filled only when its
- * values differ from those it holds (dr_key): at rest (the same values block after block) not at all */
-static int32_t dr_key[2][4];
-static uint8_t dr_ok;
-static __attribute__((noinline)) void dr_ramps(int32_t lv0, int32_t lvl, const int32_t *g0, const int32_t *g, int pan)
-{
-    int32_t a0 = drums.a0, da = drums.a1 - drums.a0;
-    uint32_t i;
-    if (!(dr_ok & 1u) || dr_key[0][0] != lv0 || dr_key[0][1] != lvl || dr_key[0][2] != a0 || dr_key[0][3] != da) {
-        dr_key[0][0] = lv0, dr_key[0][1] = lvl, dr_key[0][2] = a0, dr_key[0][3] = da, dr_ok |= 1u;
-        for (i = 0; i < CTL; i++) {
-            int32_t mu = 32767 - a0 - ((da * (int32_t)i) >> CTL_LOG2);
-            dr_q[DRQ_MU][i] = mu;
-            dr_q[DRQ_LA][i] = mulq15(DR_RAMP(lv0, lvl, i), mu);
-        }
-    }
-    if (pan && (!(dr_ok & 2u) || dr_key[1][0] != g0[0] - g[0] || dr_key[1][1] != g0[1] - g[1] ||
-                dr_key[1][2] != g0[2] - g[2] || dr_key[1][3] != g0[3] - g[3] || dr_q[DRQ_GL][0] != g0[0] ||
-                dr_q[DRQ_GR][0] != g0[1] || dr_q[DRQ_SR][0] != g0[2] || dr_q[DRQ_SD][0] != g0[3])) {
-        for (i = 0; i < 4u; i++)
-            dr_key[1][i] = g0[i] - g[i];
-        dr_ok |= 2u;
-        for (i = 0; i < CTL; i++) {
-            dr_q[DRQ_GL][i] = DR_RAMP(g0[0], g[0], i), dr_q[DRQ_GR][i] = DR_RAMP(g0[1], g[1], i);
-            dr_q[DRQ_SR][i] = DR_RAMP(g0[2], g[2], i), dr_q[DRQ_SD][i] = DR_RAMP(g0[3], g[3], i);
-        }
-    }
-}
 /* adds the drums into the dry mix and the reverb and delay sends; mono != 0: into mono instead, before
  * the pan and the sends (the SLICER, slicer.c slicer_drums, does those after it) */
 static inline void drums_mix(int32_t *ml, int32_t *mr, int32_t *rev, int32_t *dly, int32_t *mono, uint32_t n)
@@ -480,26 +379,11 @@ static inline void drums_mix(int32_t *ml, int32_t *mr, int32_t *rev, int32_t *dl
     int32_t lvl = expr_gain(song.g[G_DRLVL] * 200, TRK_DRUM), send = send_thr(song.g[G_DRREV] * 258, thr_rev),
             dsend = send_thr(song.g[G_DRDLY] * 258, thr_dly), pk = drums.peak;   /* (2.6: the THROWs) */
     int32_t pan = trk[TRK_DRUM].p[P_PAN], gl = 4096 - (pan > 0 ? pan * 64 : 0), gr = 4096 + (pan < 0 ? pan * 64 : 0);
-    int32_t lv0, gl0, gr0, sn0, ds0;                /* (LIVEnPERF 2.2) at the block's start: DR_RAMP */
-    int snd, dsnd;                                  /* (LIVEnPERF 2.2) a send heard in this block */
-    if (n > CTL)                                    /* (LIVEnPERF 2.2: dr_q holds CTL; the mix's n is CTL) */
-        n = CTL;
     if (!drums.gon)                                 /* (2.7) LEVEL and PAN glide, block by block (mix_glide) */
-        drums.glv = lvl, drums.ggl = gl, drums.ggr = gr, drums.g1[0] = send, drums.g1[1] = dsend, drums.gon = 1;
-    lv0 = drums.glv, gl0 = drums.g0[0] = drums.ggl, gr0 = drums.g0[1] = drums.ggr;
-    sn0 = drums.g0[2] = drums.g1[0], ds0 = drums.g0[3] = drums.g1[1];
-    drums.g1[0] = send, drums.g1[1] = dsend;
+        drums.glv = lvl, drums.ggl = gl, drums.ggr = gr, drums.gon = 1;
     lvl = drums.glv = mix_glide(drums.glv, lvl);
     gl = drums.ggl = mix_glide(drums.ggl, gl);
     gr = drums.ggr = mix_glide(drums.ggr, gr);
-    {   /* (LIVEnPERF 2.2) the ramps of this block, once (only if a voice sounds) */
-        const int32_t g0[4] = {gl0, gr0, sn0, ds0}, g1[4] = {gl, gr, send, dsend};
-        for (k = 0; k < NDRUM && !drums.v[k].active; k++)
-            ;
-        if (k < NDRUM)
-            dr_ramps(lv0, lvl, g0, g1, !mono);
-    }
-    snd = (send | sn0) != 0, dsnd = (dsend | ds0) != 0;
     for (i = 0; i < n && drums.tail; i++) {         /* declick tail, ~0.4 ms */
         if (mono) {
             mono[i] += drums.tail;
@@ -514,10 +398,10 @@ static inline void drums_mix(int32_t *ml, int32_t *mr, int32_t *rev, int32_t *dl
         uint32_t m = n < CTL ? n : CTL;             /* (the mix runs in blocks of CTL) */
         if (!v->active || !drums.synth[k])
             continue;
-        if (!(!LNP_NO_BEAT && drums.synth[k] == 2u ? dbt_render(&drums.sv[k].bt, ds_buf, m) : ds_render(&drums.sv[k].ds, ds_buf, m)))
+        if (!ds_render(&drums.ds[k], ds_buf, m))
             v->active = 0;
         for (i = 0; i < m; i++) {
-            int32_t s = mulq15(ds_buf[i], dr_q[DRQ_LA][i]);
+            int32_t s = mulq15(ds_buf[i], mulq15(lvl, 32767 - drums.a0 - (((drums.a1 - drums.a0) * (int32_t)i) >> CTL_LOG2)));
             s = DRUM_VOICE_FX(k, s);
             v->s[7] = s;
             if (s > pk || -s > pk)
@@ -526,12 +410,12 @@ static inline void drums_mix(int32_t *ml, int32_t *mr, int32_t *rev, int32_t *dl
                 mono[i] += s;
                 continue;
             }
-            ml[i] += (s * DRUM_VOICE_GL(k, dr_q[DRQ_GL][i])) >> 12;
-            mr[i] += (s * DRUM_VOICE_GR(k, dr_q[DRQ_GR][i])) >> 12;
-            if (snd)
-                rev[i] += mulq15(s, dr_q[DRQ_SR][i]);
-            if (dsnd)
-                dly[i] += mulq15(s, dr_q[DRQ_SD][i]);
+            ml[i] += (s * DRUM_VOICE_GL(k, gl)) >> 12;
+            mr[i] += (s * DRUM_VOICE_GR(k, gr)) >> 12;
+            if (send)
+                rev[i] += mulq15(s, send);
+            if (dsend)
+                dly[i] += mulq15(s, dsend);
         }
         if (!v->active) {
             drums.tail += v->s[7];                  /* ended: no step at the end */
@@ -545,13 +429,11 @@ static inline void drums_mix(int32_t *ml, int32_t *mr, int32_t *rev, int32_t *dl
             continue;
         z = drum_zone_of(v);
         uint32_t frac = v->ph[1], stepq = (uint32_t)v->s[5];   /* Q16 source samples per output (drum_on) */
-        int32_t g, ga;
+        int32_t g;
         if (!v->active)
             continue;
         g = mulq15(lvl, v->vel * 258);
         g += g * 3 >> 2;                           /* x1.75 (+5 dB): as loud as the synthesised kits */
-        ga = mulq15(lv0, v->vel * 258);
-        ga += ga * 3 >> 2;                         /* (LIVEnPERF 2.2: at the block's start, DR_RAMP) */
         for (i = 0; i < n; i++) {
             int32_t s;
             frac += stepq;
@@ -567,7 +449,7 @@ static inline void drums_mix(int32_t *ml, int32_t *mr, int32_t *rev, int32_t *dl
             if (!v->active)
                 break;
             s = v->s[2] + (((v->s[3] - v->s[2]) * (int32_t)(frac >> 1)) >> 15);
-            s = mulq15(s, mulq15(DR_RAMP(ga, g, i), dr_q[DRQ_MU][i]));
+            s = mulq15(s, mulq15(g, 32767 - drums.a0 - (((drums.a1 - drums.a0) * (int32_t)i) >> CTL_LOG2)));
             if (drums.kit[k] == 1u || drums.kit[k] == 4u) {
                 drums.filter[k] += (s - drums.filter[k]) >> (drums.kit[k] == 1u ? 2 : 1);
                 s = drums.filter[k];
@@ -590,12 +472,12 @@ static inline void drums_mix(int32_t *ml, int32_t *mr, int32_t *rev, int32_t *dl
                 mono[i] += s;
                 continue;
             }
-            ml[i] += (s * DRUM_VOICE_GL(k, dr_q[DRQ_GL][i])) >> 12;
-            mr[i] += (s * DRUM_VOICE_GR(k, dr_q[DRQ_GR][i])) >> 12;
-            if (snd)
-                rev[i] += mulq15(s, dr_q[DRQ_SR][i]);
-            if (dsnd)
-                dly[i] += mulq15(s, dr_q[DRQ_SD][i]);
+            ml[i] += (s * DRUM_VOICE_GL(k, gl)) >> 12;
+            mr[i] += (s * DRUM_VOICE_GR(k, gr)) >> 12;
+            if (send)
+                rev[i] += mulq15(s, send);
+            if (dsend)
+                dly[i] += mulq15(s, dsend);
         }
         v->ph[1] = frac;
     }
