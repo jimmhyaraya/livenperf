@@ -41,7 +41,7 @@ CODE = {0x2026: 0x85}                  # characters outside Latin-1 -> their one
 PHASES, PHASES_L = 4, 2                # horizontal phases per glyph (aa_raster.raster_font): S M, L
 # faces stored Huffman-coded (--huff): M and L. S, the most drawn and the least compressible (-15 %), stays
 # 2 px per byte, so the labels draw at full speed
-HUFF = [("M", "L", "J", "K", "N", "P", "Q", "R")]   # (J K P Q R: Jr-106 only, FELUCCA_JUNO=1: the patch name and the bank)
+HUFF = [("M", "L", "J", "K", "P", "Q", "R", "T", "U", "V")]   # (J K P Q R: Jr-106 only, FELUCCA_JUNO=1: the patch name and the bank)
 # L draws only "FELUCCA", the UPDATE MODE countdown digit, the calibration's control names (panel.c
 # B_NAME / E_NAME) and MENU > LARGE's card values and page titles (ui_draw.c draw_column_tall, ui_graph.c
 # graph_title: # . / J W too; a value with another character is set in M): a sparse face of those glyphs, the
@@ -50,9 +50,10 @@ HUFF = [("M", "L", "J", "K", "N", "P", "Q", "R")]   # (J K P Q R: Jr-106 only, F
 L_CHARS = " #+-./0123456789ABCDEFGHIJKLMNOPQRSTUVWXY"
 
 
-# N: the labels inside the PADS page's pads (Yei 0.9.4; jr106.c jr_center_pads), Inter Tight 500 at 13: the letters those
-# labels use, 'a' .. 'y' its range and the rest extras (tests/yei_padlabel_test.c: every label of every synth is covered)
-N_CHARS = " &'+-./012345678ABCDEFGHIKLMNOPRSTUVWY"
+# T U V: the originals' whole names (JJ, 26-Dec: OSC 2 DETUNE, PORTAMENTO), Saira Extra Condensed (SIL OFL 1.1): U the names
+# under the knobs, 14; T the sections' over them, 13; V the pads' labels, and what is too wide for the others, 11. Capitals,
+# figures and signs alone (tests/yei_padlabel_test.c: every name of every synth is covered)
+T_CHARS = "&'()+-./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 
 def jr106_faces(fallback):
@@ -67,7 +68,11 @@ def jr106_faces(fallback):
     f = str(r) if r.exists() else fallback + "@600"
     if not r.exists():
         print("gen_aa_font: Rajdhani-Bold.ttf not in assets/fonts: the UI font stands in for J and K")
-    return [("N", fallback + "@500", 13, (ord("a"), ord("y")), [ord(c) for c in N_CHARS], 0.0, PHASES_L),
+    sa = FONTS.parent / "assets" / "fonts"
+    tx = [ord(c) for c in T_CHARS]
+    return [("T", str(sa / "SairaExtraCondensed-Medium.ttf"), 13, (32, 32), tx, 0.0, PHASES_L),
+            ("U", str(sa / "SairaExtraCondensed-Medium.ttf"), 14, (32, 32), tx, 0.0, PHASES_L),
+            ("V", str(sa / "SairaExtraCondensed-SemiBold.ttf"), 11, (32, 32), tx, 0.0, PHASES_L),
             ("J", f, 24, (32, 126), [], 0.0, PHASES_L),
             ("K", f, 28, (32, 32), [ord(c) for c in "-0123456789ABEFGKNPRSTVX"], 0.0, PHASES_L),   # (0.4: ENV / FX in the footer)
             ("P", f, 34, (32, 126), [], 0.0, PHASES_L),

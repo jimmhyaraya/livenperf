@@ -34,10 +34,15 @@ static uint32_t velo_syn(uint32_t e)                    /* the engine's synth, V
         s++;
     return s;
 }
+/* (JJ, 26-Dec) the originals whose keys feel no velocity, OFF from the factory: all but J-C80 and J-DX7. Every note then at
+ * VELO_FIX, the velocity their sounds' levels are set and were approved at (yei_level_test.c; over it the accent opens the
+ * filter), J-106's at 127 as it always was */
+#define VELO_NONE (1u << 0 | 1u << 1 | 1u << 2 | 1u << 3 | 1u << 5 | 1u << 6 | 1u << 8 | 1u << 10)
+#define VELO_FIX 100u
 static uint32_t velo_get(uint32_t s)                    /* synth s's curve */
 {
     uint32_t c = yei_velo[s % VELO_NSYN] - 1u;
-    return c < VELO_N ? c : s % VELO_NSYN && s % VELO_NSYN != 3u ? VELO_HARD : VELO_OFF;   /* (J-106; J-FISA: its keys are contacts) */
+    return c < VELO_N ? c : VELO_NONE >> s % VELO_NSYN & 1u ? VELO_OFF : VELO_HARD;
 }
 static uint32_t velo_lo(uint32_t s);
 static void velo_set(uint32_t s, uint32_t c)
@@ -59,7 +64,8 @@ static uint32_t velo_lo(uint32_t s)                     /* MIN, 1..127 */
 static uint32_t velo_hi(uint32_t s)                     /* MAX, 1..127 */
 {
     uint32_t v = yei_vhi[s % VELO_NSYN];
-    return v >= 1u && v <= 127u ? v : 127u;
+    s %= VELO_NSYN;
+    return v >= 1u && v <= 127u ? v : s && (VELO_NONE >> s & 1u) && velo_get(s) == VELO_OFF ? VELO_FIX : 127u;
 }
 static void velo_set_lo(uint32_t s, uint32_t v) { if (s < VELO_NSYN) yei_vlo[s] = (uint8_t)(v >= 1u && v <= 127u ? v : 0u); }
 static void velo_set_hi(uint32_t s, uint32_t v) { if (s < VELO_NSYN) yei_vhi[s] = (uint8_t)(v >= 1u && v <= 127u ? v : 0u); }

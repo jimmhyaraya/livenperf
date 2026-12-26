@@ -148,7 +148,7 @@ static uint32_t yx_kparam(uint32_t id) { return id == YX_KF1 ? OBX_FRQ1 : id == 
 
 static const yei_psec_t YX_KS_0[] = {{"CONTROL", 0, 0}, {"MODULATION", 1, 3}, {"OSCILLATORS", 4, 6}, {0}};
 static const yei_psec_t YX_KS_1[] = {{"FILTER", 0, 2}, {"CONTROL", 3, 3}, {"FILTER ENV", 4, 7}, {0}};
-static const yei_psec_t YX_KS_FX[] = {{"SOUND", 0, 0}, {"REVERB", 1, 2}, {"ECHO", 3, 6}, {"OUTPUT", 7, 7}, {0}};
+static const yei_psec_t YX_KS_FX[] = {{"SOUND", 0, 0}, {"REVERB", 1, 2, 2}, {"ECHO", 3, 6, 1}, {"OUTPUT", 7, 7}, {0}};
 static const yei_psec_t YX_PSEC[] = {{"CONTROL", 0, 1}, {"OSCILLATORS", 2, 7}, {"FILTER", 8, 13},
                                      {"LFO WAVE", 16, 18}, {"LFO TO", 19, 21}, {"PWM TO", 22, 23}, {0}};
 static const char *const YX_DIAL[YEI_NPG][8] = {

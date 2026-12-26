@@ -43,7 +43,8 @@ credits below, it uses and thanks:
 - Fonts: [Rajdhani](https://github.com/google/fonts/tree/main/ofl/rajdhani) by Indian Type Foundry,
   [Unbounded](https://github.com/google/fonts/tree/main/ofl/unbounded) by The Unbounded Project Authors, and
   [Mr Dafoe](https://github.com/google/fonts/tree/main/ofl/mrdafoe) by Alejandro Paul (Sudtipos; the "Yei" signature),
-  [SIL OFL 1.1](LICENSES/) (`OFL-Rajdhani.txt`, `OFL-Unbounded.txt`, `OFL-MrDafoe.txt`)
+  [Saira Extra Condensed](https://github.com/google/fonts/tree/main/ofl/sairaextracondensed) by Omnibus-Type (the controls' names),
+  [SIL OFL 1.1](LICENSES/) (`OFL-Rajdhani.txt`, `OFL-Unbounded.txt`, `OFL-MrDafoe.txt`, `OFL-SairaExtraCondensed.txt`)
 
 Roland, Juno, Juno-60 and Juno-106 are trademarks of Roland Corporation; Jr-106 is not affiliated with Roland.
 

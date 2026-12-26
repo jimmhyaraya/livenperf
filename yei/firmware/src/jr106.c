@@ -232,7 +232,7 @@ static yei_page_t jr_arp_pg = {"ARP", 0, {{"BPM", "TEMPO", YEI_K_BPM, 0, 0}, {"M
                                           {"RTE", "RATE", P_ARATE, 1, 0}, {"OCT", "OCTAVES", P_AOCT, 1, 0},
                                           {"GAT", "GATE", P_AGATE, 1, 0}, {"SWG", "SWING", P_ASWING, 1, 0},
                                           {"PRB", "PROBABILITY", P_APROB, 1, 0}, {"ORD", "ORDER", P_AORDER, 1, 0}}};
-static const yei_psec_t JR_ARP_KS[] = {{"TEMPO", 0, 0}, {"ARP", 1, 3}, {"FEEL", 4, 6}, {"KEYS", 7, 7}, {0, 0, 0}};
+static const yei_psec_t JR_ARP_KS[] = {{"TEMPO", 0, 0}, {"ARP", 1, 3, 1}, {"FEEL", 4, 6, 2}, {"KEYS", 7, 7}, {0, 0, 0}};
 static const char *const JR_ARP_KD[8] = {"BPM", "MODE", "RATE", "OCT", "GATE", "SWING", "PROB", "ORDER"};
 static const yei_page_t *jr_pgp(const yei_panel_t *pn)  /* the page of knobs shown */
 {
@@ -2305,12 +2305,11 @@ static int32_t jr_logo_w(const yei_panel_t *pn, int sig)   /* its right end, dra
 static int32_t jr_draw_logo(const yei_panel_t *pn, int sig)
 {
     int32_t x = cv_text(8, 20 - (int32_t)AF_J.asc, &AF_J, pn->logo ? pn->logo : "", JR_WHITE) + 8;
-    uint16_t bg, fg;
     if (!sig)                                           /* (no room: the arpeggio's state takes it, jr_draw_status) */
         return x - 8;
-    bg = jr_pad_ink(pn->pad[0].col, &fg);
-    cv_rrect(x, 3, JR_YEI_W, 19, 5, bg, JR_BLACK);
-    cv_text_in(x, 7 - (int32_t)AF_N_CAP_Y, JR_YEI_W, &AF_N, "Yei", fg, bg);
+    /* (JJ, 26-Dec) the preset band's colour, not the synth's bright one: what must stand out is the knobs */
+    cv_rrect(x, 3, JR_YEI_W, 19, 5, pn->band, JR_BLACK);
+    cv_text_in(x, 7 - (int32_t)AF_M_CAP_Y, JR_YEI_W, &AF_M, "Yei", JR_WHITE, pn->band);
     return x + JR_YEI_W;
 }
 
@@ -2747,6 +2746,30 @@ static void smk_faders(void);           /* (main.c) */
 #endif
 static uint8_t jr_dmask = 0xFF;        /* the knobs jr_center_dials draws: all, or one cell alone (jr_draw_center) */
 static int32_t jr_dx;                  /* and that cell's left edge (the canvas is the cell) */
+/* (JJ, UX: 26-Dec) a knob's arc, its name and its section's in the section's colour (yei_psec_t c): 0 the synth's own, 1 and 2
+ * these, and white in place of the one too near the synth's own. All the colours of it here, for every synth */
+enum { JR_GC_OWN, JR_GC_TEAL, JR_GC_YEL, JR_GC_WHITE };
+static const uint16_t JR_GC[4] = {0, RGB(79, 209, 197), RGB(220, 188, 86), RGB(220, 220, 226)};
+static const struct { uint8_t engi, c; } JR_GC_NEAR[] = {
+    {ENGI_POLYMOD, JR_GC_YEL}, {ENGI_TONE, JR_GC_YEL}, {ENGI_LADDER, JR_GC_TEAL}, {ENGI_PHASE, JR_GC_TEAL}, {ENGI_FM6, JR_GC_TEAL}};
+static uint16_t jr_gcol(const yei_panel_t *pn, uint32_t c)
+{
+    uint32_t i;
+    if (!c)
+        return pn->pg[0].col;
+    for (i = 0; i < NELEM(JR_GC_NEAR); i++)
+        if (JR_GC_NEAR[i].engi == pn->engi && JR_GC_NEAR[i].c == c)
+            return JR_GC[JR_GC_WHITE];
+    return JR_GC[c & 3u];
+}
+/* the pages every synth has (FX, the arpeggio's) in the UI's own letters, a synth's own controls in the narrow ones */
+static int jr_wide(const yei_panel_t *pn) { return jr_arpg || jr_page + 1u >= jr_npage(pn); }
+/* a section's name centred on x0 .. x1, its capitals standing on row base */
+static void jr_title(int32_t x0, int32_t x1, int32_t base, const char *s, uint16_t c, int wide)
+{
+    const aafont_t *f = wide ? &AF_S : text_w(&AF_T, s) > x1 - x0 + 2 ? &AF_V : &AF_T;
+    cv_text_in((x0 + x1) / 2 - 50, base - (int32_t)f->asc, 100, f, s, c, JR_BLACK);
+}
 static void jr_center_dials(const yei_panel_t *pn)
 {
     const yei_page_t *pg = jr_pgp(pn);
@@ -2765,17 +2788,25 @@ static void jr_center_dials(const yei_panel_t *pn)
                 str_cpy(v + str_len(v), sn + 1, sizeof v - str_len(v));
                 sn = v;
             }
-            cv_text_in((x0 + x1) / 2 - 50, y0 - (int32_t)AF_S_CAP_Y, 100, &AF_S, sn, pg->col, JR_BLACK);
-            cv_rect(x0, y0 + 10, x1 - x0, 1, pg->col);
+            jr_title(x0, x1, y0 + 9, sn, jr_gcol(pn, ks->c), jr_wide(pn));
+            if (!ks->u)
+                cv_rect(x0, y0 + 10, x1 - x0, 1, jr_gcol(pn, ks->c));
         }
     }
     for (k = 0; k < 8u; k++) {
         const char *nm = jr_kdp(pn, k);
-        int32_t x = 30 + (int32_t)(k % 4u) * 60 - jr_dx, y = 41 + (int32_t)(k / 4u) * 77, nv, hot = k == lit, word;
-        uint16_t in = hot ? pg->col : RGB(30, 32, 38);
+        int32_t x = 30 + (int32_t)(k % 4u) * 60 - jr_dx, y = 41 + (int32_t)(k / 4u) * 77, nv, hot = k == lit, word, wide = jr_wide(pn);
+        const aafont_t *f = &AF_M;
+        const yei_psec_t *e = jr_ksp(pn);
+        uint16_t gc, in = RGB(30, 32, 38);
         uint32_t w;
         if (!nm || !jr_knob(k) || !(jr_dmask >> k & 1u))
             continue;
+        while (e && e->name && (k < e->a || k > e->b))
+            e++;
+        gc = jr_gcol(pn, e && e->name ? e->c : 0u);
+        if (hot)
+            in = gc;
         nv = jr_kshow(k, n, v);
         jr_nounit(jr_knob(k)->param, v);
         word = !((v[0] >= '0' && v[0] <= '9') || v[0] == '-' || v[0] == '+');
@@ -2785,17 +2816,21 @@ static void jr_center_dials(const yei_panel_t *pn)
             word = 1;
             jr_cut4(v, jr_knob(k)->show == 1u && text_w(&AF_S, v) > 30);
         }
-        jr_dial_draw(x, y, 22, nv, pg->col, in);
+        jr_dial_draw(x, y, 22, nv, gc, in);
+        if (jr_kglobal(jr_knob(k)))                     /* (a white dot: every sound's, not this one's alone) */
+            cv_rrect(x - 2, y + 14, 5, 5, 2, JR_GC[JR_GC_WHITE], JR_BLACK);
         ic = pn->kicon && !jr_arpg ? pn->kicon(TSEL, jr_knob(k)->param) : 0;
         for (; ic && ic[2] != YEI_ICON_END; ic += 2)
             cv_line_t(x + ic[0], y + ic[1], x + ic[2], y + ic[3], hot ? JR_BLACK : JR_WHITE, 2);
         if (!ic)
             cv_text_in(x - 20, y - (word ? 4 + (int32_t)AF_S_CAP_Y : 5 + (int32_t)AF_M_CAP_Y), 40, word ? &AF_S : &AF_M, v,
                    hot ? JR_BLACK : JR_WHITE, in);
-        w = (uint32_t)text_w(&AF_M, nm);
+        if (!wide)
+            f = text_w(&AF_U, nm) > 58 ? &AF_V : &AF_U;
+        w = (uint32_t)text_w(f, nm);
         /* (UX: a name as wide as its cell keeps 2 px from the screen's edge) */
         x += w <= 56u ? 0 : k % 4u == 0u ? (int32_t)(w - 55u) / 2 : k % 4u == 3u ? -(int32_t)(w - 55u) / 2 : 0;
-        cv_text_in(x - 32, y + 21 - (int32_t)AF_M_CAP_Y, 64, &AF_M, nm, jr_kglobal(jr_knob(k)) ? JR_GLOBAL_COL : hot ? JR_WHITE : RGB(216, 216, 216), JR_BLACK);
+        cv_text_in(x - 32, y + 32 - (int32_t)f->asc, 64, f, nm, gc, JR_BLACK);
     }
     if (jr_dmask == 0xFFu && pn->curve && !jr_arpg)
         pn->curve(0, 1);
@@ -2968,10 +3003,10 @@ static const char *jr_pad_opt(const yei_panel_t *pn, const yei_pad_t *pd, uint32
             return o->o[yei_step_k];
     return 0;
 }
-/* (0.7, UX) a wave's label as the panel draws it, 19 x 11, 2 px thick, in colour c: 1 if s names one (y -99: only asked) */
+/* (0.7, UX) a wave's label as the panel draws it, 19 x 11, 2 px thick, in colour c: 1 if s names one, a ~ before it (y -99: only asked) */
 static int jr_wave(int32_t x, int32_t y, const char *s, uint16_t c)
 {
-    int32_t i, k = str_eq(s, "SAW") ? 1 : str_eq(s, "TRI") ? 2 : str_eq(s, "PLS") || str_eq(s, "SQR") ? 3 : str_eq(s, "SINE") ? 4 : str_eq(s, "INV") ? 5 : 0;
+    int32_t i, k = str_eq(s, "~SAW") ? 1 : str_eq(s, "~TRI") ? 2 : str_eq(s, "~PLS") || str_eq(s, "~SQR") ? 3 : str_eq(s, "~SINE") ? 4 : str_eq(s, "~INV") ? 5 : 0;
     if (!k || y == -99)
         return k != 0;
     if (k == 3) {
@@ -2996,41 +3031,32 @@ static int jr_wave(int32_t x, int32_t y, const char *s, uint16_t c)
     return 1;
 }
 /* (0.9.4, UX, approved by JJ on 25-Dec) the PADS page: each pad as large as its place, 28 x 48, its label inside it, one
- * size on every synth (AF_N, capitals 10 px): a line, or two words one over the other; J-CZ1's 1+2' and 1+1' upright, a
- * line each. The label black or white, whichever reads better on the pad's light. A free pad its outline alone */
+ * size on every synth (AF_V: the original's word whole): a line, or two words one over the other. The label black or white, whichever reads better on the pad's light. A free pad its outline alone */
 #define JR_PAD_W 28
 #define JR_PAD_H 48
-#define JR_PAD_LH 17                                    /* the pitch of two lines */
+#define JR_PAD_LH 14                                    /* the pitch of two lines */
+/* one line of it: what is wider than the pad (TREMOLO, BRILLIANT) with its letters closer */
+static void jr_pad_line(int32_t x, int32_t y, const char *s, uint16_t fg, uint16_t bg)
+{
+    if (text_w(&AF_V, s) < JR_PAD_W - 1)
+        cv_text_in(x, y, JR_PAD_W, &AF_V, s, fg, bg);
+    else
+        cv_text_tight(x + 1, y, &AF_V, s, fg, bg, JR_PAD_W - 2);
+}
 static void jr_pad_text(int32_t x, int32_t y, const char *s, uint16_t fg, uint16_t bg)
 {
-    char b[12];
+    char b[16];
     int32_t i, n = 1;
     if (jr_wave(x + 4, y + JR_PAD_H / 2 - 5, s, fg))
         return;
     str_cpy(b, s, sizeof b);
-    if (b[0] == '1' && b[1] == '+' && b[2]) {           /* (the three on one middle; the last one's ' hangs at its right) */
-        char t[2] = {0};
-        for (i = 0; i < 3; i++) {
-            t[0] = b[i];
-            cv_text_on(x + ink_in(&AF_N, t, JR_PAD_W), y + i * 14 + CAP_IN(N, 20), &AF_N, i < 2 ? t : b + 2, fg, bg);
-        }
-        return;
-    }
     for (i = 0; b[i] && n == 1; i++)
         if (b[i] == ' ')
             b[i] = 0, n = 2;
-    y += (JR_PAD_H - 19 - (n - 1) * JR_PAD_LH) / 2 + CAP_IN(N, 19);
-    {
-        int32_t k[4], w;
-        text_ink(&AF_N, b, k);
-        w = k[2] - k[0];
-        if (w > JR_PAD_W - 2)                           /* (STOP: a pixel over, its letters closer) */
-            cv_text_tight(x + 1 - k[0], y, &AF_N, b, fg, bg, text_w(&AF_N, b) - (w - (JR_PAD_W - 2)));
-        else
-            cv_text_in(x, y, JR_PAD_W, &AF_N, b, fg, bg);
-    }
+    y += JR_PAD_H / 2 + 4 - (n - 1) * (JR_PAD_LH / 2) - (int32_t)AF_V.asc;
+    jr_pad_line(x, y, b, fg, bg);
     if (n == 2)
-        cv_text_in(x, y + JR_PAD_LH, JR_PAD_W, &AF_N, b + i, fg, bg);
+        jr_pad_line(x, y + JR_PAD_LH, b + i, fg, bg);
 }
 static void jr_center_pads(const yei_panel_t *pn)
 {
@@ -3078,8 +3104,9 @@ static void jr_center_pads(const yei_panel_t *pn)
                     str_cpy(eb + str_len(eb), en, 4);
                     en = eb;
                 }
-                cv_text_in((x0 + x1) / 2 - 50, y0 - (int32_t)AF_S_CAP_Y, 100, &AF_S, en, pn->pg[0].col, JR_BLACK);
-                cv_rect(x0, y0 + 10, x1 - x0, 1, pn->pg[0].col);
+                cv_text_in((x0 + x1) / 2 - 50, y0 + 8 - (int32_t)AF_V.asc, 100, &AF_V, en, pn->pg[0].col, JR_BLACK);
+                if (!e->u)
+                    cv_rect(x0, y0 + 10, x1 - x0, 1, pn->pg[0].col);
             }
     }
 }

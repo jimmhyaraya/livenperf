@@ -153,9 +153,15 @@ int main(void)
         memset(yei_velo, 0, sizeof yei_velo);
         memset(yei_vlo, 0, sizeof yei_vlo);
         memset(yei_vhi, 0, sizeof yei_vhi);
-        CHK(velo_get(0) == VELO_OFF && velo_get(1) == VELO_HARD && velo_get(2) == VELO_HARD &&
-            velo_get(3) == VELO_OFF && velo_get(4) == VELO_HARD && velo_lo(1) == 63u && velo_hi(1) == 127u,
-            "defaults (0.3): J-106 and J-FISA OFF, the other three HARD from LIVEnPERF's SMK MIN, MAX 127");
+        {   uint32_t s, off = 0, fix = 0;
+            for (s = 0; s < VELO_NSYN; s++)
+                off |= (uint32_t)(velo_get(s) == VELO_OFF) << s, fix |= (uint32_t)(velo_hi(s) == VELO_FIX) << s;
+            CHK(off == VELO_NONE && !(off >> 4 & 1u) && !(off >> 9 & 1u) && fix == (off & ~1u) && velo_lo(1) == 63u && velo_hi(4) == 127u,
+                "defaults: OFF where the original's keys feel no velocity, all but J-C80 and J-DX7, every note at 100 (J-106's 127)");
+            velo_set(1, VELO_HARD);
+            CHK(velo_get(1) == VELO_HARD && velo_hi(1) == 127u && velo_lo(1) == 63u, "a curve chosen in the menu: J-MINI's range back, 63 .. 127");
+            yei_velo[1] = yei_vlo[1] = 0;
+        }
         {   /* 0.3: MIN / MAX: the range, every curve inside it and never falling; OFF = MAX */
             uint32_t c2, v2, ok = 1;
             for (c2 = 0; c2 < VELO_N; c2++)

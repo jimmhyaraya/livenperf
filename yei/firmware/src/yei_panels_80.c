@@ -199,39 +199,39 @@ static void y80_seq(int which, int held)
 }
 
 /* (UX) the knob pages in the order of the original panel, eight round knobs: sections and names */
-static const yei_psec_t Y80_KS_0[] = {{"MIX", 0, 0}, {"OVERALL", 1, 2}, {"TOUCH", 3, 3}, {"SUB OSC", 4, 7}, {0}};
-static const yei_psec_t Y80_KS_1[] = {{"VCO", 0, 3}, {"VCF", 4, 7}, {0}};
+static const yei_psec_t Y80_KS_0[] = {{"MIX", 0, 0}, {"OVERALL", 1, 2, 1}, {"TOUCH RESPONSE", 3, 3, 2}, {"SUB OSCILLATOR", 4, 7}, {0}};
+static const yei_psec_t Y80_KS_1[] = {{"VCO", 0, 3}, {"VCF", 4, 7, 1}, {0}};
 static const yei_psec_t Y80_KS_2[] = {{"VCF ENV", 0, 4}, {0}};
-static const yei_psec_t Y80_KS_A[] = {{"VCA", 0, 2}, {"TOUCH", 3, 6}, {0}};
-static const yei_psec_t Y80_KS_K[] = {{"TOUCH", 0, 2}, {"SUSTAIN", 3, 3}, {"KEYBOARD CONTROL", 4, 7}, {0}};
-static const yei_psec_t Y80_KS_3[] = {{"RING MODULATOR", 0, 3}, {"RING", 4, 4}, {"CH II", 5, 5}, {"PORTA", 6, 6}, {"CHORUS", 7, 7}, {0}};
-static const yei_psec_t Y80_KS_FX[] = {{"SOUND", 0, 0}, {"REVERB", 1, 2}, {"ECHO", 3, 6}, {"OUTPUT", 7, 7}, {0}};
-static const yei_psec_t Y80_PSEC[] = {{"\2FEET", 0, 5}, {"\2VCO", 6, 7}, {"SUB OSC", 8, 12},
+static const yei_psec_t Y80_KS_A[] = {{"VCA", 0, 2}, {"", 3, 6, 1}, {"INITIAL", 3, 4, 1, 1}, {"AFTER", 5, 6, 1, 1}, {0}};
+static const yei_psec_t Y80_KS_K[] = {{"TOUCH RESPONSE", 0, 2}, {"SUSTAIN", 3, 3, 1}, {"KEYBOARD CONTROL", 4, 7, 2}, {0}};
+static const yei_psec_t Y80_KS_3[] = {{"RING MODULATOR", 0, 3}, {"RING MOD", 4, 4}, {"CH II", 5, 5, 1}, {"PORTAMENTO", 6, 6, 2}, {"CHORUS", 7, 7, 1}, {0}};
+static const yei_psec_t Y80_KS_FX[] = {{"SOUND", 0, 0}, {"REVERB", 1, 2, 2}, {"ECHO", 3, 6, 1}, {"OUTPUT", 7, 7}, {0}};
+static const yei_psec_t Y80_PSEC[] = {{"\2FEET", 0, 5}, {"\2VCO", 6, 7}, {"SUB OSCILLATOR", 8, 12},
                                       {"\2TONE SELECTOR", 16, 23}, {"\2TONE", 24, 27}, {"EFFECT", 28, 29}, {0}};
 static const char *const Y80_DIAL[YEI_NPG][8] = {
-    {"I - II", "BRILL", "RESO", "BEND", "SPEED", "VCO", "VCF", "VCA"},
+    {"I - II", "BRILLIANCE", "RESONANCE", "PITCHBEND", "SPEED", "VCO", "VCF", "VCA"},
     {"SPEED", "PWM", "PW", "NOISE", "HPF", "RES H", "LPF", "RES L"},
-    {"INI LVL", "ATT LVL", "ATTACK", "DECAY", "RELEASE", 0, 0, 0},
-    {"VCF", "SINE", "LEVEL", "INI BRI", "INI LVL", "AFT BRI", "AFT LVL", 0},
-    {"ATTACK", "DECAY", "DEPTH", "SPEED", "MOD", "DETUNE", "TIME", "SPEED"},
-    {"SPEED", "VCO", "VCF", "TIME", "BRI LO", "BRI HI", "LVL LO", "LVL HI"},
+    {"IL", "AL", "ATTACK", "DECAY", "RELEASE", 0, 0, 0},
+    {"VCF LEVEL", "SINE", "LEVEL", "BRILLIANCE", "LEVEL", "BRILLIANCE", "LEVEL", 0},
+    {"ATTACK TIME", "DECAY TIME", "DEPTH", "SPEED", "MODULATION", "DETUNE", "TIME", "SPEED"},
+    {"SPEED", "VCO", "VCF", "TIME", "BRILLIANCE LOW", "BRILLIANCE HIGH", "LEVEL LOW", "LEVEL HIGH"},
     {"VINTAGE", "TIME", "LEVEL", "HEADS", "TIME", "REPEAT", "LEVEL", "LEVEL"}};
 #define Y80_NO {"", 0, YEI_K_NONE, 0, 0}
 static const yei_pad_t Y80_PAD2[15] = {
-    {"TONE 1", Y80_PA, "Str 1"}, {"TONE 2", Y80_PA, "Str 3"}, {"TONE 3", Y80_PA, "Brs 1"}, {"TONE 4", Y80_PA, "Flu"},
-    {"TONE 5", Y80_PA, "EP"}, {"TONE 6", Y80_PA, "Clv 1"}, {"TONE 7", Y80_PA, "Hrp 1"}, {"TONE 8", Y80_PA, "Org 1"},
-    {"TONE 9", Y80_PA, "Gtr 1"}, {"TONE 10", Y80_PA, "Fnk 1"}, {"TONE 11", Y80_PA, "Fnk 3"}, {"PANEL", Y80_PA, "Pnl"},
-    {"TREMOLO", Y80_PA, "Trm"}, {"CHORUS", Y80_PA, "Cho"}, {"CHANNEL", Y80_PA, "Ch II"}};
+    {"TONE 1", Y80_PA, "STRING 1"}, {"TONE 2", Y80_PA, "STRING 3"}, {"TONE 3", Y80_PA, "BRASS 1"}, {"TONE 4", Y80_PA, "FLUTE"},
+    {"TONE 5", Y80_PA, "ELECTRIC PIANO"}, {"TONE 6", Y80_PA, "CLAVI 1"}, {"TONE 7", Y80_PA, "HARPSI 1"}, {"TONE 8", Y80_PA, "ORGAN 1"},
+    {"TONE 9", Y80_PA, "GUITAR 1"}, {"TONE 10", Y80_PA, "FUNKY 1"}, {"TONE 11", Y80_PA, "FUNKY 3"}, {"PANEL", Y80_PA, "PANEL"},
+    {"TREMOLO", Y80_PA, "TREMOLO"}, {"CHORUS", Y80_PA, "CHORUS"}, {"CHANNEL", Y80_PA, "CH II"}};
 static const char *y80_label(int i)                    /* (channel II's tones; the switches of two names) */
 {
-    static const char *const L[11] = {"Str 2", "Str 4", "Brs 2", "Brs 3", "Bas", "Clv 2", "Hrp 2", "Org 2", "Gtr 2", "Fnk 2", "Fnk 4"};
+    static const char *const L[11] = {"STRING 2", "STRING 4", "BRASS 2", "BRASS 3", "BASS", "CLAVI 2", "HARPSI 2", "ORGAN 2", "GUITAR 2", "FUNKY 2", "FUNKY 4"};
     int32_t c = TSEL->p[C8_CHO];
     if (i == Y8_CH || i == Y8_CH2)
-        return y80_ch() ? "Ch II" : "Ch I";
+        return y80_ch() ? "CH II" : "CH I";
     if (i == Y8_GLS)
-        return c & 4 ? "Gls" : "Por";
+        return c & 4 ? "GLISS- ANDO" : "PORTA- MENTO";
     if (i == Y8_SUS)
-        return c & 8 ? "Sus II" : "Sus I";
+        return c & 8 ? "SUSTAIN II" : "SUSTAIN I";
     return i >= Y8_T0 && i < Y8_PNL && y80_ch() ? L[i - Y8_T0] : 0;
 }
 const yei_panel_t YEI_P80 = {
@@ -270,9 +270,9 @@ const yei_panel_t YEI_P80 = {
     },
     .pad = {
         {"16'", Y80_PA, "16'"}, {"8'", Y80_PA, "8'"}, {"5 1/3'", Y80_PA, "5 1/3'"}, {"4'", Y80_PA, "4'"},
-        {"2 2/3'", Y80_PA, "2 2/3'"}, {"2'", Y80_PA, "2'"}, {"PULSE", Y80_PA, "SQR"}, {"SAW", Y80_PA, "INV"},
-        {"SUB SINE", Y80_PA, "SINE"}, {"SUB DOWN", Y80_PA, "INV"}, {"SUB UP", Y80_PA, "SAW"}, {"SUB SQR", Y80_PA, "SQR"},
-        {"SUB NOISE", Y80_PA, "Noi"}, {"GLISSANDO", Y80_PA, "Gls"}, {"CHANNEL", Y80_PA, "Ch II"}, {"SUSTAIN", Y80_PA, "Sus II"},
+        {"2 2/3'", Y80_PA, "2 2/3'"}, {"2'", Y80_PA, "2'"}, {"PULSE", Y80_PA, "~SQR"}, {"SAW", Y80_PA, "~INV"},
+        {"SUB SINE", Y80_PA, "~SINE"}, {"SUB DOWN", Y80_PA, "~INV"}, {"SUB UP", Y80_PA, "~SAW"}, {"SUB SQR", Y80_PA, "~SQR"},
+        {"SUB NOISE", Y80_PA, "NOISE"}, {"GLISSANDO", Y80_PA, "GLISS- ANDO"}, {"CHANNEL", Y80_PA, "CH II"}, {"SUSTAIN", Y80_PA, "SUSTAIN II"},
     },
     .pad2 = Y80_PAD2,
     .psec = Y80_PSEC,

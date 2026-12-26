@@ -158,7 +158,7 @@ int main(void)
                 continue;
             if (k == 15u && P->engi != ENGI_DUAL ? D->name || D->col || D->lab :
                            tm(D->name) || strlen(D->name) > 9u || D->col > 0xFFFFFFu ||
-                           !D->col || (D->lab && (tm(D->lab) || strlen(D->lab) > 9u)))
+                           !D->col || (D->lab && (tm(D->lab) || strlen(D->lab) > 15u)))
                 FAIL("%s pad %u: name '%s' / label / colour (pad 16: free)", P->logo, k + 1u,
                      D->name ? D->name : "-");
         }

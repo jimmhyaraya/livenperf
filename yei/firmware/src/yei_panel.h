@@ -45,7 +45,9 @@ static uint8_t yei_step_n, yei_step_k;
  * (20 .. 30; the LED is linear: to be set on the keyboard); on: full, the synth's colour, also an option of several */
 #define YEI_PAD_OFF 6u              /* (JJ, on the keyboard: 20 was far too bright; the LED is linear, the eye is not) */
 #define YEI_PAD_OFF_LO 3u           /* .. with MENU > LEDS at DIM LO */
-typedef struct yei_psec { const char *name; uint8_t a, b; } yei_psec_t;
+/* c: the knobs' colour (jr106.c JR_GC), 0 the synth's own; u: 1 the name alone, its module's line is another's (one of a
+ * name "": the line alone, a .. b), as the original draws one module with several names over it */
+typedef struct yei_psec { const char *name; uint8_t a, b, c, u; } yei_psec_t;
 typedef struct yei_opt { const char *name; const char *o[5]; } yei_opt_t;
 typedef struct yei_panel {
     uint8_t engi;                   /* ENGI_xxx this panel drives */

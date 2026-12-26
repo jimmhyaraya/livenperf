@@ -116,11 +116,11 @@ static void ydx_seq(int which, int held)
 }
 
 /* (0.7, JJ) the pads of several options: the one chosen as the label (yei_panel.h opt) */
-static const yei_opt_t ydx_opt[] = {{"RANGE", {"Rng 32'", "Rng 16'", "Rng 8'", "Rng 4'"}}, {"VOICE", {"Poly", "Mon", "Uni"}}, {"LFO WAVE", {"LFO Sin", "LFO Saw", "LFO Sqr", "LFO S&H"}}, {"LFO TRIG", {"Trg N", "Trg F"}}, {"MOD TIME", {"Mod Sht", "Mod Nrm", "Mod Lng"}}, {0}};
+static const yei_opt_t ydx_opt[] = {{"RANGE", {"RANGE 32'", "RANGE 16'", "RANGE 8'", "RANGE 4'"}}, {"VOICE", {"POLY", "MONO", "UNISON"}}, {"LFO WAVE", {"LFO SINE", "LFO SAW", "LFO SQUARE", "LFO S/H"}}, {"LFO TRIG", {"TRIG ON", "TRIG OFF"}}, {"MOD TIME", {"MOD SHORT", "MOD NORMAL", "MOD LONG"}}, {0}};
 /* (UX) the knob pages in the order of the original panel, eight round knobs: sections and names */
-static const yei_psec_t YDX_KS_0[] = {{"ALGORITHM", 0, 1}, {"OSCILLATOR", 2, 3}, {"MODULATORS", 4, 6}, {"PORTA", 7, 7}, {0}};
-static const yei_psec_t YDX_KS_1[] = {{"LFO", 0, 4}, {"EXTRA", 5, 7}, {0}};
-static const yei_psec_t YDX_KS_FX[] = {{"SOUND", 0, 0}, {"REVERB", 1, 2}, {"ECHO", 3, 6}, {"OUTPUT", 7, 7}, {0}};
+static const yei_psec_t YDX_KS_0[] = {{"ALGORITHM", 0, 1}, {"OSCILLATOR", 2, 3, 1}, {"MODULATORS", 4, 6, 2}, {"PORTAMENTO", 7, 7, 1}, {0}};
+static const yei_psec_t YDX_KS_1[] = {{"LFO", 0, 4}, {"EXTRA", 5, 7, 1}, {0}};
+static const yei_psec_t YDX_KS_FX[] = {{"SOUND", 0, 0}, {"REVERB", 1, 2, 2}, {"ECHO", 3, 6, 1}, {"OUTPUT", 7, 7}, {0}};
 /* the LFO's SPEED and DELAY as the original counts them, 0 .. 99 */
 static int ydx_kshow(const track_t *t, uint32_t id, char *v)
 {
@@ -132,7 +132,7 @@ static int ydx_kshow(const track_t *t, uint32_t id, char *v)
     return (int)(x * 100 / 127);
 }
 static const char *const YDX_DIAL[YEI_NPG][8] = {
-    {"NUM", "FEEDBK", "RATIO", "DETUNE", "LEVEL", "TIME", "VELOC", "TIME"},
+    {"NUMBER", "FEEDBACK", "RATIO", "DETUNE", "LEVEL", "TIME", "VELOCITY", "TIME"},
     {"SPEED", "DELAY", "PMD", "AMD", "TIMBRE", "UNISON", "SPREAD", "TUNE"},
     {"VINTAGE", "TIME", "LEVEL", "HEADS", "TIME", "REPEAT", "LEVEL", "LEVEL"}};
 const yei_panel_t YEI_PDX7 = {
@@ -156,10 +156,10 @@ const yei_panel_t YEI_PDX7 = {
         YEI_FX_PAGE_INS(YDX_COLFX),
     },
     .pad = {
-        {"MOD TIME", YDX_PA, "Mod Tim"}, {"RANGE", YDX_PA, "Rng"}, {"VIBRATO", YDX_PA, "Vib"}, {"OP 1", YDX_PA, "OP1"},
-        {"OP 2", YDX_PA, "OP2"}, {"OP 3", YDX_PA, "OP3"}, {"OP 4", YDX_PA, "OP4"}, {"OP 5", YDX_PA, "OP5"},
-        {"OP 6", YDX_PA, "OP6"}, {"VOICE", YDX_PA, "Voic"}, {"LFO TRIG", YDX_PA, "LFO Trg"}, {"GLIDE", YDX_PA, "Glid"},
-        {"CHORUS", YDX_PA, "Cho"}, {"LFO WAVE", YDX_PA, "LFO Wav"}, {"TREMOLO", YDX_PA, "Trm"}, YEI_PAD_FREE,
+        {"MOD TIME", YDX_PA, "MOD TIME"}, {"RANGE", YDX_PA, "RANGE"}, {"VIBRATO", YDX_PA, "VIBRATO"}, {"OP 1", YDX_PA, "OP 1"},
+        {"OP 2", YDX_PA, "OP 2"}, {"OP 3", YDX_PA, "OP 3"}, {"OP 4", YDX_PA, "OP 4"}, {"OP 5", YDX_PA, "OP 5"},
+        {"OP 6", YDX_PA, "OP 6"}, {"VOICE", YDX_PA, "VOICE"}, {"LFO TRIG", YDX_PA, "LFO TRIG"}, {"GLIDE", YDX_PA, "GLIDE"},
+        {"CHORUS", YDX_PA, "CHORUS"}, {"LFO WAVE", YDX_PA, "LFO WAVE"}, {"TREMOLO", YDX_PA, "TREMOLO"}, YEI_PAD_FREE,
     },
     .kshow = ydx_kshow,
     .pad_press = ydx_press,
