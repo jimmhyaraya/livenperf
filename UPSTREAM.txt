@@ -960,3 +960,5 @@ same function, apply it by hand, add a test that fails without it, and add a lin
   .xload, .xprn; UP_SLOTS without the last USER bank, where its envelopes are, lnp_czt.c), engines.c (preset_x), project.c
   (a project's engine values: those alone), upreset.c (up_putx, up_boot), voice.c (its vibrato), ui.c (BANK: its forty),
   ui_input.c (cz_poll), params.c (its ENV DCW page). Own: lnp_cz_book.h, lnp_cz_trim.h, lnp_czt.c.
+- J-PRO's WHEEL-MOD by a part's CC 1 too, on both boards (LIVEnPERF 2.7, UX), marked: voice.c; its places on the FM-1's
+  panel. J-OBX's SYNC, F-ENV, TRACK as switches: params.c.
