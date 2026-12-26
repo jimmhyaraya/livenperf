@@ -119,9 +119,16 @@ static void audio_block(int32_t *out, uint32_t n)       /* mix (fx.c), then Q15 
     }
 }
 
-/* overload: shed_voice (voice.c) */
+/* overload: shed_voice (voice.c). LIVEnPERF 2.7: past 92 % of a half (it was 85, met on the SMK-37 by one part, the
+ * drums and a PUNCH with no late half); 85 while the computer records: the USB audio takes its share between halves too */
+#define SHED_T(pct) (HALF_FRAMES * 1000000u / FS * (pct) / 100u * FM1_TICKS_PER_US)   /* ticks */
+#if FELUCCA_UAC
+#define SHED_NOW() (uac.feed ? SHED_T(85u) : SHED_T(92u))
+#else
+#define SHED_NOW() SHED_T(92u)
+#endif
 static volatile uint8_t shed_req;
-static uint8_t shed_over;                      /* bit k: the half k halves ago was over 85 % */
+static uint8_t shed_over;                      /* bit k: the half k halves ago was over that */
 
 void fm1_alnk0_irq(void)                       /* via isr_alnk0 (hal/fm1_isr.S) */
 {
@@ -156,7 +163,7 @@ void fm1_alnk0_irq(void)                       /* via isr_alnk0 (hal/fm1_isr.S) 
             uint32_t all = fm1_ticks() - t0;
             PF_VAL(PF_T5_HALF, t5_nested_ticks);        /* (LIVEnPERF, LNP_PROF: TIMER5's share of this half) */
             us = (all - t5_nested_ticks) / FM1_TICKS_PER_US;
-            shed_over = (uint8_t)(shed_over << 1 | (all / FM1_TICKS_PER_US * 100u > (HALF_FRAMES * 1000000u / FS) * 85u));
+            shed_over = (uint8_t)(shed_over << 1 | (all > SHED_NOW()));
         }
         if (us > audio_max_us)
             audio_max_us = us;

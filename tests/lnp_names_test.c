@@ -126,6 +126,24 @@ int main(void)
     CHECK(p[J8_TUN2] == 1, "LOFRQ, TUN2: a detent, a step (%d)", p[J8_TUN2]);
     knob(EN_K1 + (k & 3u), 1), knob(EN_K1 + (k & 3u), 1), knob(EN_K1 + (k & 3u), -1);
     CHECK(p[J8_TUN2] == 2, "two up and one down: 2 (%d)", p[J8_TUN2]);
+    {   /* LIVEnPERF 2.7 (QA V27-GLO1): GLO's names in the footer, one a page, each on its own */
+        static const struct { uint8_t g; const char *n; } W[] = {{GR_NONE, "CLICK + SYNC"}, {GR_LPLAY, "LIVE PLAY"},
+            {GR_LVEL, "KEY VELOCITY"}, {GR_LMCH, "MIDI CHANNELS"}, {GR_LMIDI, "MIDI OPTIONS"}, {GR_LTCH, "PLAYER CH"},
+            {GR_LPED, "PEDAL MAP"}, {GR_LRMT, "REMOTE MAP"}, {GR_LFAD, "FADERS"}, {GR_LSETUP, "DEVICE SETUP"},
+            {GR_LSET2, "LIGHTS + AUDIO"}, {GR_LUSB, "USB RECORDING"}, {GR_LMAP, "BUTTON MAP"}, {GR_LINFO, "INFO"},
+            {GR_LLANG, "LANGUAGE"}};
+        uint32_t j, a = 0;
+        for (i = 0; i < NPAGES; i++) {
+            if (PAGES[i].fam != FAM_GLO)
+                continue;
+            for (j = 0; j < NELEM(W) && W[j].g != PAGES[i].graph; j++)
+                ;
+            CHECK(j < NELEM(W) && a < NELEM(LNP_GLO_TI) && !strcmp(LNP_GLO_TI[a], W[j].n), "GLO page %u (%s): its name in the footer (%s)",
+                  a + 1u, PAGES[i].title, a < NELEM(LNP_GLO_TI) ? LNP_GLO_TI[a] : "none");
+            a++;
+        }
+        CHECK(a == NELEM(LNP_GLO_TI), "GLO: %u pages, %u names", a, (uint32_t)NELEM(LNP_GLO_TI));
+    }
     printf("%u lists of names walked\n", lists);
     printf(fails ? "FAILED: %d\n" : "PASS: a name a detent on every list of names\n", fails);
     return fails != 0;
