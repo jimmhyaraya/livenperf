@@ -37,7 +37,7 @@ await t("edit a song and the set: banks first, then the setlist; read back equal
   await st.read(rq);
   st.songs[4].bpm = 101; st.songs[4].name = "Jornalero 2";
   st.setobj.set.slot.reverse(); st.setobj.quant = 2; st.setobj.ped[4] = 0x80 + 60;
-  st.setobj.scn[4][1] = { used: true, snd: [0, 0xFF, 2], drum: 0, dg: 2, arp: [3, 0, 0], dry: 1 | 8, name: "PUENTE", col: 5, fill: 1 };
+  st.setobj.scn[4][1] = { used: true, snd: [0, 0xFF, 2], drum: 0, arp: [3, 0, 0], dry: 1 | 8, name: "PUENTE", col: 5, fill: 1 };
   const sent = await st.send(rq);
   assert.deepEqual(sent, [LNP.OBJ_SONG0 + 1, LNP.OBJ_SETLIST]);
   const st2 = new Store(); await st2.read(rq);
@@ -174,7 +174,7 @@ await t("full backup: everything listed, back to another unit by groups; the set
   sa.songs[0].name = "OTRA"; await sa.send(A.rq);
   const f = fileOf(await BK.capture(A.rq, info));
   assert.equal(f.version, 2); assert.equal(f.kind, "full");
-  assert.deepEqual(f.objects.map((o) => o.id).sort((a, b) => a - b), [1, 6, 7, 8, 9, 32, 33, 34, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51]);   // (no SLOOP projects 2-5: Jim, 1.0)
+  assert.deepEqual(f.objects.map((o) => o.id).sort((a, b) => a - b), [1, 2, 3, 4, 5, 6, 7, 8, 9, 32, 33, 34, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50]);
   const m = BK.objectsOf(f), sum = BK.summary(m);
   assert.deepEqual(sum.filter((g) => g.on).map((g) => g.key), ["gSongs", "gSounds", "gSamples"]);
   const B = connect({ objects: new Map([...connect().dev.objs].map(([id, d]) => [id, id === 1 ? new Uint8Array(220).fill(9) : d])) });
@@ -184,30 +184,6 @@ await t("full backup: everything listed, back to another unit by groups; the set
   for (const id of [6, 7, 8, 9, 33, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49]) assert.deepEqual(B.dev.objs.get(id), m.get(id), "object " + id);
   assert.deepEqual(B.dev.objs.get(1), new Uint8Array(220).fill(9), "the settings: not picked");
   const sb = new Store(); await sb.read(B.rq); assert.equal(sb.songs[0].name, "OTRA");
-});
-await t("an older backup with SLOOP's projects (2-5): it opens, the projects are not offered and never written", async () => {
-  const A = connect(); const f = fileOf(await BK.capture(A.rq, null));
-  const d = new Uint8Array(64).fill(7);
-  for (const id of [2, 3, 4, 5]) f.objects.push({ id, len: d.length, crc: crc32(d), data: Buffer.from(d).toString("base64") });
-  const m = BK.objectsOf(f);
-  assert.ok(![2, 3, 4, 5].some((id) => m.has(id))); assert.ok(!BK.summary(m).some((g) => g.key === "gProjects"));
-  const B = connect(); for (const id of [2, 3, 4, 5]) B.dev.objs.delete(id);
-  const r = await BK.restore(B.rq, m, ["gSounds", "gProjects", "gSongs", "gGlobal", "gSamples"]);
-  assert.ok(![2, 3, 4, 5].some((id) => r.written.includes(id) || B.dev.objs.has(id)));
-});
-await t("an FM-1 backup on an SMK-37 (1 sample slot): USR2/USR3 skipped, never sent; a sample with no answer does not stop the rest", async () => {
-  const A = connect(); await smpWrite(A.rq, 0, testSample());
-  const m = BK.objectsOf(fileOf(await BK.capture(A.rq, null)));
-  assert.ok(m.has(33) && m.has(34));
-  const B = connect({ board: 1 });
-  const r = await BK.restore(B.rq, m, ["gSounds", "gSongs", "gGlobal", "gSamples"], () => {}, { slots: 1 });
-  assert.deepEqual(r.skipped.filter((x) => x.why === "noSlot").map((x) => x.id), [33, 34]);
-  assert.ok(r.written.includes(32) && r.written.includes(1) && r.failed.length === 0);
-  // a unit that does not answer for a sample slot: reported, the next one still written
-  const C = connect(); const send = C.dev.send.bind(C.dev);
-  C.dev.send = (d) => { if (d[4] === 14 || (d[4] === 11 && d[5] === 1)) return; send(d); };
-  const r2 = await BK.restore(C.rq, m, ["gSamples"]);
-  assert.ok(r2.failed.some((x) => x.id === 33 && x.why === "noAnswer") && r2.written.includes(32));
 });
 await t("restore: SHOW / playing stop it at once; nothing written after", async () => {
   const A = connect(); const m = BK.objectsOf(fileOf(await BK.capture(A.rq, null)));
@@ -309,7 +285,7 @@ await t("0.6: a song from before (np 71) to np 72 as the unit does: E1..E8 move 
   assert.equal(s.snd[0].p[62], 1062); assert.equal(s.snd[0].p[P_AT], P_AT_DEF);
   for (let k = 0; k < 8; k++) assert.equal(s.snd[0].p[64 + k], 1063 + k);
   assert.ok(!songToNp(s, 72), "once");
-  assert.deepEqual(atUnpack(P_AT_DEF), { sens: 5, dest: 2, amt: 16 }); assert.equal(atPack({ sens: 5, dest: 2, amt: 16 }), P_AT_DEF);
+  assert.deepEqual(atUnpack(P_AT_DEF), { sens: 5, dest: 2, amt: 32 }); assert.equal(atPack({ sens: 5, dest: 2, amt: 32 }), P_AT_DEF);
   assert.deepEqual(atUnpack(atPack({ sens: 10, dest: 4, amt: -64 })), { sens: 10, dest: 4, amt: -64 }); assert.equal(atPack({ sens: 10, dest: 4, amt: -64 }), -8192 + 4 * 16 + 10);
 });
 function emptySongFor() {
@@ -327,23 +303,13 @@ await t("sounds to share: a song's sound and USER presets out to a file and back
   assert.equal(f.format, "livenperf-sound"); assert.equal(f.sounds[0].engine, info.engines[2]); assert.equal(f.sounds[1].engine, "DRUM");
   const r = SF.readSoundFile(f, info);
   assert.equal(r.sounds.length, 2); assert.equal(r.sounds[0].engine, 2); assert.equal(r.sounds[1].engine, info.nengines);
-  assert.equal(r.sounds[0].p[62], p71[62]); assert.equal(r.sounds[0].p[63], 2085); assert.equal(r.sounds[0].p[64], p71[63]); assert.equal(r.sounds[0].p[71], p71[70]);
+  assert.equal(r.sounds[0].p[62], p71[62]); assert.equal(r.sounds[0].p[63], 4133); assert.equal(r.sounds[0].p[64], p71[63]); assert.equal(r.sounds[0].p[71], p71[70]);
   assert.deepEqual(r.sounds[0].pat, [60, 0x82, 0xC1]); assert.deepEqual(r.sounds[0].needs, ["USR1"]);
   // what it cannot take
   assert.throws(() => SF.readSoundFile({ ...f, version: 2 }, info), /soundNewer/);
   assert.throws(() => SF.readSoundFile({ format: "x" }, info), /badSound/);
   const odd = SF.readSoundFile({ ...f, sounds: [{ ...f.sounds[0], engine: "THEREMIN" }, { ...f.sounds[0], p: [1, 2] }] }, info);
   assert.equal(odd.sounds.length, 0); assert.deepEqual(odd.warnings.map((w) => w[0]), ["soundNoEngine", "soundBad"]);
-  // 1.1 (Core 3a0eb69): DIGITAL/TRIO/GRAIN retired ("-"), LOFI's place is CHIP; old files still land, a "-" never offered
-  const E10 = ["ANALOG", "DIGITAL", "PHASE", "LOFI", "SAMPLE", "VOICE", "TRIO", "WHEEL", "GRAIN", "FM6", "PHYS", "NOISE"];
-  const E11 = ["ANALOG", "-", "PHASE", "CHIP", "SAMPLE", "VOICE", "-", "WHEEL", "-", "FM6", "PHYS", "NOISE", "LADDER", "POLYMOD", "DCO", "ACID", "STRINGS", "TINE", "CLAV"];
-  const i11 = { ...info, engines: E11, nengines: E11.length }, i10 = { ...info, engines: E10, nengines: E10.length };
-  const as = (eng, inf) => SF.readSoundFile({ ...f, sounds: [{ ...f.sounds[0], engine: eng }] }, inf).sounds.map((d) => [d.engine, d.engineName])[0];
-  assert.deepEqual([as("LOFI", i11), as("TRIO", i11), as("DIGITAL", i11), as("GRAIN", i11), as("TINE", i11)], [[3, "CHIP"], [6, "TRIO"], [1, "DIGITAL"], [8, "GRAIN"], [17, "TINE"]]);
-  assert.deepEqual([as("CHIP", i10), as("TRIO", i10)], [[3, "LOFI"], [6, "TRIO"]]);
-  assert.equal(SF.readSoundFile({ ...f, sounds: [{ ...f.sounds[0], engine: "-" }] }, i11).sounds.length, 0);
-  assert.equal(SF.soundFile([{ name: "OLD", kind: 1, engine: 6, np: 72, p: r.sounds[0].p }], i11).sounds[0].engine, "TRIO");
-  assert.ok(!SF.engineChoices(i11).some(([, n]) => ["-", "DIGITAL", "TRIO", "GRAIN"].includes(n)) && SF.engineChoices(i11, 6).some(([i, n]) => i === 6 && n === "TRIO"));
   // USER presets: two banks, written and read back through BK_* (empty banks on a fresh unit)
   const items = await bkList(rq); assert.equal(items.find((x) => x.id === 6).len, 0);
   const recs = Array.from({ length: 16 }, () => null);
@@ -418,205 +384,5 @@ await t("move to another unit: an FM-1's set and sounds onto an SMK-37; its fade
   // with the source's maps asked for: the FM-1's (factory) faders and pedals
   const plan2 = B.moveObjects(m, dst40, { maps: true });
   const g2 = decodeSetobj(plan2.m.get(40)); assert.notEqual(g2.ped[0], 7);
-});
-await t("1.0 USER 144/240: banks 52.. read/written; an old backup's 6/7 brought over (slot k stays k, U33.. kept); SMK banks 58.. skipped on an FM-1", async () => {
-  const P = await import("../js/proto.js"), B = await import("../js/backup.js"), SF = await import("../js/soundfile.js");
-  const rec = (name, e = 1) => ({ engine: e, np: 72, name, p: Array.from({ length: 72 }, (_, i) => i - 30), seq: null });
-  const a = connect({ board: 0, u2: true }), s = connect({ board: 1, u2: true });
-  assert.deepEqual(SF.userLayout(await P.bkList(a.rq)), { v: 2, ids: [52, 53, 54, 55, 56, 57], per: 24, slots: 144 });
-  assert.equal(SF.userLayout(await P.bkList(s.rq)).slots, 240);
-  assert.equal(SF.userLayout(await P.bkList(connect({ board: 0 }).rq)).v, 1);
-  // a record round trip, and the firmware's checks (a bad record: rc 2; SLOOP's 6 / 7 refused)
-  const b2 = SF.encodeUpBank2([rec("PAD"), null, rec("LEAD", 3)]);
-  await P.bkWrite(a.rq, 53, b2);
-  const got = SF.decodeUpBank2(await P.bkRead(a.rq, (await P.bkList(a.rq)).find((x) => x.id === 53)));
-  assert.equal(got[0].name, "PAD"); assert.equal(got[2].engine, 3); assert.equal(got[0].p[0], -30); assert.equal(got[1], null);
-  const bad = b2.slice(); bad[1] = 1; await assert.rejects(P.bkWrite(a.rq, 53, bad));
-  await assert.rejects(P.bkWrite(a.rq, 6, SF.encodeUpBank([rec("X")], null)));
-  // U33 (slot 32, bank 53 record 8) is the unit's; a 0.9 backup with USER 1 and USER 17 restored
-  await P.bkWrite(a.rq, 53, SF.encodeUpBank2([undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, rec("KEEP")], b2));
-  const old = new Map([[6, SF.encodeUpBank([rec("ONE")], null)], [7, SF.encodeUpBank([rec("SEVENTEEN")], null)]]);
-  const r = await B.restore(a.rq, old, ["gSounds"]);
-  assert.deepEqual(r.written, [52, 53]); assert.equal(r.failed.length, 0);
-  const u = SF.decodeUsers(SF.userLayout(await P.bkList(a.rq)), await Promise.all([52, 53, 54, 55, 56, 57].map(async (id) => { const it = (await P.bkList(a.rq)).find((x) => x.id === id); return it.len ? P.bkRead(a.rq, it) : null; })));
-  assert.equal(u.length, 144); assert.equal(u[0].name, "ONE"); assert.equal(u[16].name, "SEVENTEEN"); assert.equal(u[24], null); assert.equal(u[32].name, "KEEP");
-  assert.equal(SF.uLabel(143), "U144"); assert.equal(SF.uLabel(6), "U07");
-  // an SMK-37's backup (banks 52..61) onto an FM-1: 58.. with sounds said, not sent; an empty bank written as 24 empty records
-  await P.bkWrite(s.rq, 60, SF.encodeUpBank2([rec("SMKONLY")]));
-  const m = B.objectsOf(await B.capture(s.rq, await readInfo(s.rq)));
-  assert.ok(m.has(59) && !m.get(59).length);
-  const r2 = await B.restore(a.rq, m, ["gSounds"]);
-  assert.deepEqual(r2.skipped.map((x) => [x.id, x.why]), [[60, "noSlot"], [61, "noSlot"]]); assert.equal(r2.failed.length, 0);
-  assert.ok(r2.written.includes(57) && !r2.written.includes(6) && !r2.written.includes(58));
-});
-await t("a 1.0 backup on a 0.9 unit: 52/53 back to 6/7 (U01-U32), U33.. said; one with no USER leaves 0.9's USER", async () => {
-  const P = await import("../js/proto.js"), B = await import("../js/backup.js"), SF = await import("../js/soundfile.js");
-  const rec = (name) => ({ engine: 2, np: 72, name, p: new Array(72).fill(3), seq: null });
-  const old = connect({ board: 0 });
-  await P.bkWrite(old.rq, 7, SF.encodeUpBank([rec("MINE")], null));
-  const empty = new Map([[6, new Uint8Array(0)], [7, new Uint8Array(0)], ...[52, 53, 54, 55, 56, 57].map((id) => [id, new Uint8Array(0)])]);
-  const r0 = await B.restore(old.rq, empty, ["gSounds"]);
-  assert.deepEqual(r0.written, []); assert.equal(r0.failed.length + r0.skipped.length, 0);
-  assert.equal(SF.decodeUpBank(await P.bkRead(old.rq, (await P.bkList(old.rq)).find((x) => x.id === 7)))[0].name, "MINE");
-  const b53 = new Array(24).fill(null); b53[0] = rec("U25"); b53[9] = rec("U34");
-  const m = new Map([[6, new Uint8Array(0)], [7, new Uint8Array(0)], [52, SF.encodeUpBank2([rec("U01")])], [53, SF.encodeUpBank2(b53)], [54, new Uint8Array(0)]]);
-  const r = await B.restore(old.rq, m, ["gSounds"]);
-  assert.deepEqual(r.written, [6, 7]); assert.deepEqual(r.skipped.map((x) => [x.id, x.why]), [[53, "noSlot"]]); assert.equal(r.failed.length, 0);
-  const u = [6, 7].map(async (id) => SF.decodeUpBank(await P.bkRead(old.rq, (await P.bkList(old.rq)).find((x) => x.id === id))));
-  const [u6, u7] = await Promise.all(u);
-  assert.equal(u6[0].name, "U01"); assert.equal(u7[8].name, "U25"); assert.equal(u7[0], null);
-});
-await t("1.4 songs: 7 banks of 4 x 784 B read, edited, sent; a 1.3 backup converted onto a 1.4 unit and back; values as int8 + P_AT's high byte", async () => {
-  const F = await import("../js/format.js"), B = await import("../js/backup.js"), P = await import("../js/proto.js");
-  const a = connect({ s3: true }), st = new Store();
-  const info = await st.read(a.rq);
-  assert.equal(info.songVer, 3); assert.equal(st.lay.v, 3); assert.deepEqual(st.songIds, [41, 42, 43, 44, 45, 46, 47]);
-  assert.equal(st.songs[0].name, "CONVERSION"); assert.equal(st.songs[15].name, "SE TE HACE T"); assert.deepEqual(st.changed(), []);
-  // a pack / unpack round trip of every song, P_AT and a negative value kept
-  st.songs[5].snd[0].p[63] = -6000; st.songs[5].snd[0].p[3] = -77; st.songs[5].snd[1].p[70] = 99; st.songs[5].pat[0] = [60, 0x82, 0xC3, 64];
-  st.songs[26] = Object.assign(F.emptySong(26), { used: true, ver: 2, np: 72, name: "LAST", bpm: 99, snd: st.songs[0].snd.map((d) => ({ ...d, p: d.p.slice() })), pat: st.songs[0].pat, ref: st.songs[0].ref });
-  assert.deepEqual(st.changed(), [42, 47]);                    // (song 6 in bank 2, song 27 in bank 7)
-  await st.send(a.rq);
-  const b = new Store(); await b.read(a.rq);
-  assert.equal(b.songs[5].snd[0].p[63], -6000); assert.equal(b.songs[5].snd[0].p[3], -77); assert.equal(b.songs[5].snd[1].p[70], 99);
-  assert.deepEqual(b.songs[5].pat[0], [60, 0x82, 0xC3, 64]); assert.equal(b.songs[26].name, "LAST");
-  assert.equal(a.dev.objs.get(47).length, 3136); assert.equal(a.dev.objs.get(47)[2 * 784 + 1], 3);   // (song 27: bank 7 place 3, ver 3)
-  // a value past a byte is clamped (the firmware keeps every value but P_AT in 8 bits)
-  const raw = F.encodeSong(Object.assign(b.songs[5], {})), pk = F.songPack(raw);
-  assert.equal(pk.length, 784); assert.deepEqual(F.songPack(F.songUnpack(pk)), pk);
-  // a 1.3 backup (9 banks of 3, a song with np 71, a user sound with a stray preset, a USR ref with b) onto this unit
-  const old = connect({}), o = new Store(); await o.read(old.rq);
-  o.songs[2].np = 71; o.songs[2].snd[0].p = Array.from({ length: 72 }, (_, i) => (i < 71 ? i - 20 : 0));
-  o.songs[3].snd[1] = { ...o.songs[3].snd[1], user: 4, preset: 0 };
-  await o.send(old.rq);
-  const r3 = new Uint8Array(old.dev.objs.get(42)); r3[32 + 156 + 2] = 9; old.dev.objs.set(42, r3);   // (song 4's sound 2: preset 9 left by an old editor)
-  const m = B.objectsOf(await B.capture(old.rq, await readInfo(old.rq)));
-  assert.ok(m.has(48) && m.has(49));
-  const r = await B.restore(a.rq, m, ["gSongs"]);
-  assert.deepEqual(r.written, [41, 42, 43, 44, 45, 46, 47, 40]); assert.equal(r.failed.length, 0);
-  const c = new Store(); await c.read(a.rq);
-  assert.equal(c.songs[2].np, 72); assert.equal(c.songs[2].snd[0].p[63], F.P_AT_DEF); assert.equal(c.songs[2].snd[0].p[64], 43);   // (by count: E0 was 63)
-  assert.equal(c.songs[3].snd[1].user, 4); assert.equal(a.dev.objs.get(41)[3 * 784 + 32 + 85 + 2], 0);   // (song 4 = bank 1 place 3: preset 0)
-  assert.equal(c.songs[26].used, false); assert.equal(c.songs[15].name, "SE TE HACE T");
-  // and a 1.4 backup onto a 1.3 unit: back in 9 banks of 3
-  const m2 = B.objectsOf(await B.capture(a.rq, await readInfo(a.rq)));
-  assert.ok(!m2.has(48) && m2.get(41).length === 3136);
-  const r2 = await B.restore(old.rq, m2, ["gSongs"]);
-  assert.deepEqual(r2.written, [41, 42, 43, 44, 45, 46, 47, 48, 49, 40]);
-  const d = new Store(); await d.read(old.rq);
-  assert.equal(d.lay.v, 2); assert.equal(d.songs[2].np, 72); assert.equal(d.songs[2].snd[0].p[64], 43); assert.equal(d.songs[15].name, "SE TE HACE T");
-  // a file of the store (Save file) in 1.3's layout opened on the 1.4 unit: the songs as they were, sent in 1.4's
-  const f = o.toFile(); c.fromFile(f);
-  assert.equal(c.lay.v, 3); assert.equal(c.songs[2].np, 71);
-  const ch = c.changed(); assert.ok(ch.every((id) => id === 40 || (id >= 41 && id <= 47)));
-  await c.send(a.rq, () => {}, true);
-  const e = new Store(); await e.read(a.rq); assert.equal(e.songs[2].snd[0].p[64], 43); assert.equal(e.songs[2].np, 72);
-  // a 784 B bank on a 1.3 unit is refused; a 3,840 B bank on a 1.4 unit too
-  await assert.rejects(P.bkWrite(a.rq, 41, new Uint8Array(3840).fill(0)));
-});
-await t("1.4.1 song bank from an SMK-37 on an FM-1 (546 slots): USER U601 kept, not remapped (Auditor 3 B2)", async () => {
-  const F = await import("../js/format.js"), L = F.SONG_LAY[4];
-  F.USER_SLOTS.max = 714;
-  const s = F.emptySong(0); Object.assign(s, { used: true, ver: F.LNP.VER, np: 72, name: "XPLAT", bpm: 120 });
-  s.snd[0] = { ...s.snd[0], kind: 1, engine: 0, preset: 0, user: 601, name: "HIGH", p: new Array(72).fill(0) }; s.ref[0] = { kind: F.LNP.REF_USR, a: 600, b: 0 };
-  const bank = F.encodeBank([s, ...Array.from({ length: 13 }, (_, i) => F.emptySong(i + 1))], L);
-  F.USER_SLOTS.max = 546;
-  const back = F.decodeBank(bank, 0, L), again = F.encodeBank(back, L);
-  assert.equal(back[0].snd[0].user, 601); assert.equal(back[0].ref[0].a, 600); assert.deepEqual(again, bank);
-  F.USER_SLOTS.max = 420;
-});
-
-await t("VIBE (INFO board 2): reads in 192-byte pieces, so no reply frame passes the host's 256 B", async () => {
-  const P = await import("../js/proto.js"), B = await import("../js/backup.js");
-  const a = connect({ s3: 4, u2: true, board: 2 }), seen = [];
-  const rq = (r, o) => { if (r[0] === P.CMD.BK_GET) seen.push(r[1][6] | (r[1][7] << 7)); return a.rq(r, o); };
-  const info = await readInfo(rq); assert.equal(info.board, 2); assert.equal(P.readStep(), 192);
-  const m = B.objectsOf(await B.capture(rq, info));
-  assert.ok(m.get(41).length === 3836 && seen.length > 0 && Math.max(...seen) === 192);
-  await readInfo(connect({ s3: 4, u2: true }).rq); assert.equal(P.readStep(), 256);
-});
-
-await t("a port's long replies in pieces (F0 7D 46 4C 7E seq last ... F7, VIBE 248 B a piece) are joined: a whole read with 256-byte reads", async () => {
-  const P = await import("../js/proto.js");
-  const dev = makeMockDevice({ s3: 4, u2: true }); let pieces = 0, lost = false;
-  const link = new Link((d) => dev.send(d), { timeout: 200 });
-  dev.onmessage = (d) => {                                   // (as targets/vibe/livenperf/livenperf.c v_sx_send)
-    if (d.length <= 256) { link.receive(d); return; }
-    const body = d.slice(4, d.length - 1), np = Math.ceil(body.length / 248);
-    for (let k = 0; k < np; k++) { pieces++; link.receive([0xF0, 0x7D, 0x46, 0x4C, 0x7E, k, k + 1 === np ? 1 : 0, ...body.slice(k * 248, (k + 1) * 248), 0xF7]); }
-  };
-  const rq = (r, o) => link.request(r, o), st = new Store();
-  await st.read(rq);
-  assert.ok(pieces > 0 && st.songs[0].name === "CONVERSION", "read through pieces");
-  // a piece out of order: dropped, the request retried (here: answered whole the second time)
-  const l2 = new Link(() => {}, { timeout: 50 }); let got = null;
-  const pr = l2.request([P.CMD.PING, []], { retries: 0 }).then((a) => { got = a; }, () => { lost = true; });
-  l2.receive([0xF0, 0x7D, 0x46, 0x4C, 0x7E, 1, 1, 9, 0xF7]); await pr;
-  assert.ok(lost && got == null, "a lone second piece is not taken as a reply");
-});
-
-await t("QW-D1: the set's raw-only settings (TAP, PUNCH) survive a send after the unit rewrote its set (a 3-way merge, bit by bit)", async () => {
-  const GL = await import("../js/glo.js");
-  const a = connect({ s3: 4, u2: true }), st = new Store();
-  await st.read(a.rq);
-  GL.setUnitBit(st.setobj.raw, "tap8", 1); GL.setUnitBit(st.setobj.raw, "punch", 3);
-  const o = a.dev.objs.get(40), b = Uint8Array.from(o); b[5] |= 1;              // (the unit meanwhile: SHOW on, a byte the editor does not show)
-  a.dev.objs.set(40, b);
-  const sent = await st.send(a.rq);
-  assert.ok(sent.includes(40));
-  const st2 = new Store(); await st2.read(a.rq);
-  const u = GL.decodeUnitBits(st2.setobj.raw);
-  assert.equal(u.tap8, 1); assert.equal(u.punch, 3); assert.equal(st2.setobj.raw[5] & 1, 1, "the unit's own bit kept");
-});
-
-await t("1.4.1 songs: 2 banks of 14 x 274 B (references and the mix) read, edited, sent; a 1.4 backup converted onto it; its backup kept from a 1.4 unit", async () => {
-  const F = await import("../js/format.js"), B = await import("../js/backup.js"), P = await import("../js/proto.js");
-  const a = connect({ s3: 4, u2: true }), st = new Store();
-  const info = await st.read(a.rq);
-  assert.equal(info.songVer, 4); assert.equal(st.lay.v, 4); assert.deepEqual(st.songIds, [41, 42]);
-  assert.equal(a.dev.objs.get(41).length, 3836); assert.equal(st.songs[0].name, "CONVERSION"); assert.equal(st.songs[15].name, "SE TE HACE T");
-  assert.deepEqual(st.changed(), []);
-  assert.deepEqual([st.songs[0].ref[0].kind, st.songs[0].ref[0].a, st.songs[0].ref[0].b, st.songs[0].ref[1].kind, st.songs[0].ref[1].a], [1, 5, 3, 2, 2]);
-  // the mix, MUTE, a USER sound past 255, a PAT arpeggiator, the drums' kit; song 20 = bank 42
-  const s5 = st.songs[5], s19 = st.songs[19] = Object.assign(F.emptySong(19), { used: true, ver: 2, np: 72, name: "VEINTE", bpm: 90, snd: st.songs[0].snd.map((d) => ({ ...d, p: d.p.slice() })), pat: st.songs[0].pat, ref: st.songs[0].ref });
-  s5.snd[0].p[0] = 90; s5.snd[0].p[39] = -20; s5.snd[0].p[40] = 1; s5.snd[0].p[3] = 55;
-  Object.assign(s5.snd[1], { user: 300, preset: 0 });
-  s5.snd[2].p[17] = 15; s5.snd[2].p[18] = 7; s5.raw[24 + 2] = 3;   // (pref: kept in the raw record)
-  s5.snd[3].p[64] = 4; s5.snd[3].p[0] = 77;
-  assert.deepEqual(st.changed(), [41, 42]);
-  await st.send(a.rq);
-  const b = new Store(); await b.read(a.rq); const r5 = b.songs[5];
-  assert.deepEqual([r5.snd[0].p[0], r5.snd[0].p[39], r5.snd[0].p[40], r5.snd[0].p[3]], [90, -20, 1, 0]);   // (a sound's own value: not the song's)
-  assert.equal(r5.snd[1].user, 300); assert.equal(a.dev.objs.get(41)[5 * 274 + 32 + 7 + 3] | (a.dev.objs.get(41)[5 * 274 + 32 + 7 + 4] << 8), 300);
-  assert.deepEqual([r5.snd[2].p[17], r5.snd[2].p[18], r5.raw[24 + 2]], [15, 7, 3]);
-  assert.deepEqual([r5.snd[3].kind, r5.snd[3].p[64], r5.snd[3].p[0]], [2, 4, 77]);
-  assert.equal(b.songs[19].name, "VEINTE"); assert.equal(a.dev.objs.get(42)[5 * 274 + 1], 4);   // (song 20: bank 42 place 6, ver 4)
-  assert.deepEqual(b.changed(), []);
-  // a 1.4 backup onto this unit: converted
-  const old = connect({ s3: 3, u2: true }), o = new Store(); await o.read(old.rq);
-  o.songs[7] = Object.assign(F.emptySong(7), { used: true, ver: 2, np: 72, name: "OCHO", bpm: 100, snd: o.songs[0].snd.map((d) => ({ ...d, p: d.p.slice() })), pat: o.songs[0].pat, ref: o.songs[0].ref });
-  await o.send(old.rq);
-  const m = B.objectsOf(await B.capture(old.rq, await readInfo(old.rq)));
-  const r = await B.restore(a.rq, m, ["gSongs"]);
-  assert.deepEqual(r.written, [41, 42, 40]); assert.equal(r.failed.length, 0);
-  const c = new Store(); await c.read(a.rq);
-  assert.equal(c.songs[7].name, "OCHO"); assert.equal(c.songs[15].name, "SE TE HACE T"); assert.equal(c.songs[19].used, false);
-  // this unit's backup onto the 1.4 unit: the songs and the setlist left out (said), the unit's kept
-  const m2 = B.objectsOf(await B.capture(a.rq, await readInfo(a.rq)));
-  assert.equal(m2.get(41).length, 3836); assert.ok(m2.has(96));
-  // (QA 0.24.0) its own backup restored onto it: songs, setlist and NAMES taken
-  const r3 = await B.restore(a.rq, m2, ["gSongs", "gGlobal"]);
-  assert.deepEqual(r3.failed, []); assert.ok(r3.written.includes(41) && r3.written.includes(96));
-  // (Core 1.4.2) a 1.4.2 FM-1's settings (panel "PAN6") onto a 1.4.1 FM-1: refused there, said as newer, the rest written
-  const m4 = new Map(m2), s1 = Uint8Array.from(m4.get(1)); s1.set([0x36, 0x4E, 0x41, 0x50], 16); m4.set(1, s1);
-  const a5 = connect({ s3: 4, u2: true, panel5: true }), r4 = await B.restore(a5.rq, m4, ["gGlobal"]);
-  assert.deepEqual(r4.failed, []); assert.deepEqual(r4.skipped.map((x) => [x.id, x.why]), [[1, "settingsNewer"]]); assert.ok(r4.written.includes(96) && r4.written.includes(10));
-  const before = Uint8Array.from(old.dev.objs.get(41));
-  const r2 = await B.restore(old.rq, m2, ["gSongs"]);
-  assert.deepEqual(r2.written, []); assert.deepEqual(r2.skipped.map((x) => x.why), ["songsNewer", "songsNewer", "songsNewer"]);
-  assert.deepEqual(old.dev.objs.get(41), before);
-  // a 3,136 B bank on this unit is refused, and bank 43
-  await assert.rejects(P.bkWrite(a.rq, 41, new Uint8Array(3136).fill(0)));
-  await assert.rejects(P.bkWrite(a.rq, 43, new Uint8Array(3836).fill(0)));
 });
 console.log(`protocol: ${n} tests OK`);

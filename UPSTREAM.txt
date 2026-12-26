@@ -38,8 +38,6 @@ lnp_test.h     the same build: the screen's hash on lcd_blit / lcd_fill, the wat
 lnp_dhash.h    the screen's hash itself, for that build, the emulator (web/emu) and the host (tests/editor_host.c)
 lnp_bk.c       the setlist (object 40) and the song banks (41..49) through the editor's backup, for the web
                editor (web/editor/PROTOCOL.txt); INFO's LIVEnPERF bytes
-lnp_ver.h      (2.2) the version under development, the one place to bump: a development build's "X.Y-DEV" and
-               INFO's 100 + X * 10 + Y (a release's from tools/build.py --release)
 lnp_core.h     state the audio side reads (SPACE, the scene's hush, MUTE, MONO, LNP_TEXTURE) and lnp_thr();
                included once, by core.h
 lnp_seq.h      state in the sequencer (LINK, PAT, FILL / END / DROP / COUNT IN, the Show channel's queue, the
@@ -48,12 +46,6 @@ lnp_seq.c      the sequencer's hooks; included at the end of seq.c
 lnp_ui.h       state and names in the interface; included once, by ui.c
 lnp_ui.c       the interface's hooks; included at the end of ui_input.c (the last interface file)
 splash.c       the boot screen (LIVEnPERF's since 0.1; SLOOP's file name kept)
-eng_ops4.c     OPS4 (after 1.2.3): four-operator FM, SLOOP's DIGITAL (eng_digital.c, retired in 1.1) renamed
-eng_wave.c     WAVE (after 1.2.3): wavetables and a vector mode; its tables wave_tables.h (tools/gen_wavetables.py)
-eng_supersaw.c SUPERSAW (after 1.2.3): seven detuned saws a voice, the note's high-pass, the ladder
-eng_la.c       LA (after 1.3): a short attack over a synthesised sustain; its attacks la_attacks.h (tools/gen_la_attacks.py)
-eng_reed.c     REED (after 1.3): free reeds (accordion registers, bandoneon, harmonica), the bellows, the air
-eng_blade.c    BLADE (after 1.3): two layers a voice, the touch, layer II's swell
 lnp_smk.c      the SMK-37 Pro build only (BOARD_SMK37=1): the pads' colours (the tracks' notes and the scale),
                the hooks for the pads, faders and pressure (lnp_smk_leds, lnp_smk_poll); lnp.c includes it
 
@@ -63,7 +55,6 @@ lnp_smk.c      the SMK-37 Pro build only (BOARD_SMK37=1): the pads' colours (the
 file          function            call                          why
 core.h        (after is_drum)     #include "lnp_core.h"         the audio state below
 fx.c          mix_block           lnp_thr() x2                  STAGE SPACE: the THROW sends glide to its floor
-fx.c          mix_part_run        lnp_side_of(), lnp_side_mix() (after 1.2.3) a part's side channel: DCO's Juno chorus in stereo
 main.c        felucca_init        lnp_boot()                    load the setlist and the song at power-on
 main.c        fm1_main            lnp_poll()                    the main loop's tick: pedal, cue, saving
 felucca.c     (after project.c)   #define LNP_HW 1,             LIVEnPERF's files; STATS reads the hardware's
@@ -72,7 +63,6 @@ seq.c         (after ly_lock)     #include "lnp_seq.h"          the sequencer's 
 seq.c         layer_buttons       & ~lnp_ly_mask()              layers whose hold is off only tap (UX v0.2)
 seq.c         arp_list            lnp_on_arp_list()             ARP PAT: the recorded notes (6.3)
 seq.c         arp_tick            lnp_on_arp_tick()             ARP PAT: notes, ties and rests on the grid
-seq.c         arp_tick            lnp_on_arp_new()              ENTRY ON THE 1: a chord's arp waits for the 1 (1.2)
 seq.c         input_on            lnp_on_input()                PAT recording; HOLD TGL (6.2)
 seq.c         key_down            lnp_on_key_down()             LINK: the linked tracks play too (6.4)
 seq.c         key_up              lnp_on_key_up()               LINK: their notes end
@@ -85,7 +75,6 @@ seq.c         events_block        lnp_on_show_msg()             the Show channel
 seq.c         events_block        lnp_on_rmt_msg()              the MIDI remote: buttons, knobs, LEARN (0.5)
 seq.c         events_block        lnp_msrc = cable              USB or TRS, for the two above (USB gone: TRS holds)
 seq.c         events_block        lnp_on_ui_req()               REC's tap, the pedal's latch, on the audio side
-seq.c         events_block        lnp_bg_block()                (1.0.1) the clock running stopped: WAIT 1, CLOCK OFF
 seq.c         seq_stop            lnp_fill_s = ... = NONE       STOP cancels what waited for a one
 seq.c         ext_keys_block      lnp_on_ext_pad()              SMK-37 only: the pads' PLAY mode (scale / drums)
 seq.c         (end)               #include "lnp_seq.c"          the sequencer's hooks
@@ -99,13 +88,11 @@ ui.c          pc_poll             LNP_KIT_OFF()                 USR4 / USR3+4 ou
 editor.c      ed_handle           lnp_on_ed_cmd()               STATS / STATS_CLR (96, 97): the unit's counters
 editor.c      ED_INFO             lnp_on_ed_info()              INFO: LIVEnPERF, its contract, the formats
 editor.c      ED_BK_IDS           LNP_BK_IDS                    the backup lists 40..49 too
-editor.c      ed_w.on (2 places)  lnp_ed_on                     (1.1) the editor WATCHes: a SAMPLE sound without its
-                                                                set keeps its engine on the selected track (lnp_smp_fb)
 editor.c      ed_bk_obj           lnp_on_bk_obj()               40..49: read where they are stored
 editor.c      ed_backup (LIST)    lnp_on_bk_list()              what waits to be saved, first (stopped, no Show)
 editor.c      ed_backup (GET)     lnp_on_bk_get()               the snapshot of 0 kept while the editor reads (3 s)
 project.c     persist_boot        lnp_flash_id                  the flash's JEDEC id kept (STATS, the installer; DevOps P1)
-project.c     persist_boot        panel_up()                    a map from before (SMK-37 1.0, FM-1 1.4.2): SELECT / PRESETS swapped
+project.c     persist_boot, settings_restore  panel_up()    the SMK-37's map from before 1.0, K2 / K3 swapped (panel.c)
 felucca.c     st_erase, st_prog   FL_ERR_LATE_READY -> 0        a slow part's late end counts as done (read back after)
 recovery.c    recovery_main       "LIVEnPERF USB RESCUE"        the rescue screen's title (text only; DevOps P3)
 editor.c      ed_service          lnp_state_poll()              STATE's pushes (cmd 100, the Companion app)
@@ -113,13 +100,8 @@ editor.c      ed_backup (PUT)     lnp_on_bk_id()                a begin for 40..
 editor.c      ed_bk_commit        lnp_on_bk_commit()            40..49 checked, stored, read again
 editor.c      ed_tdesc            e->desc                       DESC: an engine's mode labels (SYNC / SUB), as shown
 panel.c       panel_enc           + lnp_on_enc()                the MIDI remote's knob steps (0.5)
-panel.c       panel_enc           + lnp_turned                  (1.4.3, QA QF-03) a knob turned: a question armed is not asked any more
-panel.c       panel_enc           + lnp_touched                 (2.1, QA N21-01) which role turned: the wheel's NOT SAVED (lnp_stage.c lnp_bw_poll)
 ui_input.c    remote_poll         LNP_RMT_ON()                  the remote's buttons kept with SLOOP's REMOTE off
 ui_input.c    remote_poll         keep = lnp_rtrs               USB gone: the buttons held by TRS stay held
-ui_input.c    ui_input            !lnp_on_algo(s)               (2.0) ALGORITHM: the tempo on STAGE; 2.0.1 KNOB 1's elsewhere
-ui_input.c    ui_input            lnp_sound_knob() on STAGE     (2.0) SELECT on STAGE: the song's sounds (no T1 / T2 / T3; 2.0.1 the list while searching)
-ui_input.c    ui_leds             LNP_T_LEDS()                  (2.2) the hardware tests' build only (LNP_TEST): TEST sub 13's LEDs over the picture; ((void)0) in a release
 editor.c      ed_flash_busy       lnp_flash_busy()              no flash write while playing or in Show
 editor.c      ed_backup (PUT)     lnp_flash_rc()                begin and commit (every id) refused: 3 playing, 6 Show
 editor.c      SMP_BEGIN..END      lnp_flash_busy(), lnp_flash_rc()  the samples as every other write (6.)
@@ -134,8 +116,6 @@ ui_draw.c     draw_head           lnp_head_pick(), lnp_head_sig(),  the pick (na
 ui_draw.c     draw_foot           lnp_msg_sig(), lnp_foot_msg() messages: a white bar over the screen's last line
 ui_draw.c     graph_browse,       lnp_row()                     LIBRARY and USER rows as the other lists: a bar,
               graph_user                                        "<" on the one the track plays
-ui_input.c    panel_setup         B_CAL (panel.c)               (0.9.3) the SMK-37's calibration asks for each
-                                                                button by its printed name (B_NAME on the FM-1)
 ui_draw.c     graph_browse        lnp_graph_browse()            (1.0) LIBRARY's list whole in lnp_pages.c: the
                                                                 engine at the right, KNOB 2's engine filter
 ui_draw.c     draw_foot           lnp_foot_name(),              the footer: the song's sound name, the level's
@@ -145,48 +125,23 @@ ui_draw.c     draw_columns        lnp_on_columns_top(),         the drums' colum
                                   lnp_on_columns(),             ACTION on TOOLS and USER
                                   lnp_on_user_cols()
 ui_draw.c     ui_draw             lnp_on_draw()                 the STAGE screen
-ui_input.c    panel_setup         lnp_wheel_setup() (lnp_smk.c) (1.0) the SMK-37: then the wheels, Snoop37's steps
-project.c     persist_t & co.     wcal (smk_wheel.h)            (1.0) the SMK-37: the wheels' calibration appended to
-                                                                the settings (older sizes read; a backup's not taken)
-main.c        smk_wheels          wcal_gen                      (1.0) a new calibration: the wheels start over
-project.c     sections_write      (none)                        (1.0) no project written (their sectors: the user presets')
-storage.c     enum, st_sector,    OBJ_UB0.. (upreset.c)         (1.0) the user presets' banks (144 / 240) where the
-              st_head, st_save3                                 projects were; a section's save does nothing (RAM only),
-                                                                its read finds none; SLOOP's banks read once; core.h
-                                                                taken when alone (UP_NBANK)
-ui_draw.c     graph_user          lnp_on_user_graph()           (1.0) USER > NAME: the name under edit in the list's place
-upreset.c     up_rec_t & co.      UP_VER 2, 24 a bank           (1.0) 160 B records (no pattern), up_boot brings 0.9's
-                                                                USER 1-32 over; "U144" labels
-editor.c      ed_bk_obj/commit,   lnp_bk.c 52..                 (1.0) SLOOP's banks 6, 7 and projects 2..5: none, refused
-              UP_LIST / UP_GET                                  (a 7-bit slot count; no pattern sent)
-ui_draw.c     batt_level          LNP_BT_L1..3 (lnp_ui.h)       (1.0) the battery's thresholds per board (the SMK-37's
-                                                                measured; the FM-1's as before)
 ui_menu.c     draw_menu           lnp_on_menu_draw(),           SETUP in the pages' frame (Jim N5); ABOUT's
                                   lnp_text_hugelton(),          umlaut in an ASCII font; the value at the right
                                   lnp_menu_value()
-ui_studio.c   studio_tracks_draw  lnp_on_tracks_draw(),         TRACKS: (2.0) MIX, a row per sound + DRUMS (a
-                                  lnp_on_tracks_head(),         song loaded); else the part's name and colour,
-                                  lnp_trk_label(),              the sounds, KNOB 1 sound / 3 swing
+ui_studio.c   studio_tracks_draw  lnp_on_tracks_head(),         TRACKS: the part's name and colour, the sounds,
+                                  lnp_trk_label(),              KNOB 1 sound / 3 swing
                                   lnp_on_tracks_vals()
-ui_studio.c   drum_screen_input   lnp_prst_wheel()              (2.5) PRESETS there: nothing but its notice; SELECT
-                                                                walks GROOVE|GRID|KIT|DRUM (lnp_lvl_wheel, before)
-ui_input.c    ui_input            lnp_prst_wheel()              (2.5) PRESETS off STAGE: a list's rows, GLO's pages;
-                                                                SELECT turns every screen's (lnp_lvl_wheel, before)
-ui_draw.c     draw_graph          (string)                      (2.0) the drums' unused page: "DRUMS: PRESS SEQ"
 ui_studio.c   drum_screen_input   lnp_on_drum_input(),          HOME a level up; leaving goes to the track's
                                   lnp_drum_leave(),             sound; the kits skip USR4; SELECT stays in the
                                   lnp_kit_step()                GRID or in KIT <-> SOUND (QA C11-1, marked edit)
 ui_layers.c   tap_tempo           lnp_on_tap_tempo()            an external clock rules the tempo (RF-07)
-ui_input.c    ui_leds             lnp_on_leds()                 Show lights only the stage buttons; PLAY with
-                                                                the clock (1.0.1, was lnp_show_leds)
-ui_input.c    tracks_edit         lnp_on_tracks_knob()          TRACKS: KNOB 1 the sound, 3 the swing; (2.0) MIX:
-                                                                KNOB 1 the row, DRUMS' level and pan
+ui_input.c    ui_leds             lnp_show_leds()               Show lights only the stage buttons
+ui_input.c    tracks_edit         lnp_on_tracks_knob()          TRACKS: KNOB 1 the sound, 3 the swing
 ui_input.c    edit_param          lnp_on_edit_param()           KNOB 4 ACTION; LIVEnPERF's pages' knobs
 ui_input.c    layer_tap           lnp_on_layer_tap(),           SEQ is the rhythm; the stage screen's taps; EDIT
                                   lnp_on_drum_open(),           on the drums opens KIT; SAVE twice goes a level
                                   lnp_save_tap()                down
 ui_input.c    layers_input        lnp_hold()                    SAVE / SEQ / EDIT held (their hold is ours)
-ui_input.c    ui_input            lnp_on_touch()                (2.0, QA NV-09) a button but SAVE or a key: a question armed, no
 ui_input.c    ui_input            lnp_on_ui_input()             HOME held 3 s, RF-11's question, Show's controls,
                                                             PRESETS walks the levels in rehearsal
 ui_input.c    ui_input            lnp_on_menu_home()            HOME in the menu: a level up
@@ -196,21 +151,9 @@ ui_input.c    ui_input            lnp_on_oct()                  recording PAT: O
 ui_input.c    ui_input            lnp_kit_step()                the kits skip USR4
 ui_input.c    ui_input            lnp_on_knob()                 STAGE's performance knobs
 ui_input.c    (end)               #include "lnp_ui.c"           the interface's hooks
-ui.c          midi_learn_ui       (letter)                      (2.0) MIDI LEARN says P1-P3 (GLO's players), not T1-T3
-ui.c          midi_chan_fix       (text)                        (2.0, QA QW-V20-E11) a channel taken says " = P1".."P3"
-ui_input.c    accel               LNP_ENC_RAW(role)             (2.0, QA MIDI M3) a MIDI knob's steps one value a step
-seq.c         events_block        LNP_DR_IN(), LNP_MIN_REC()    (2.0, QA MIDI M5, 7) channel 10 the drums, MULTI or not; LAST IN
-seq.c         chord_revoice, key_down, key_up  LNP_KEY_CH()     (2.0, QA MIDI 6) the keys' MIDI OUT on PLAY's channel
-seq.c         events_block        #if LNP_AT (was && !SMK)      (2.0, QA MIDI M6) a keyboard's pressure on every board
-core.h        LNP_AT              1 on every board              (2.0, QA MIDI M6) the FM-1 too (flash: the Auditor measures)
 ui.c          ui_say              lnp_on_say()                  (0.9) the SMK-37: a hint's button named as printed
-ui.c          page_entered        lnp_on_page()                 (1.4.3, QA QW-E2/E3) a question armed on the page left: gone, KNOB 4 first
-ui_draw.c     ui_timers           lnp_on_arm_out()              (1.4.3, QA A2) a question not answered in time: KNOB 4 on ENTER
 ui_studio.c   drum_screen_input   lnp_grid_len()                (0.9) GRID: OCT+ tapped turns the LEN (1-4 pages)
 upreset.c     up_ui               lnp_up_name()                 USER SAVE stores the sound's name (Jim N8)
-params.c      page_shown          && !lnp_page_hidden()         (2.3, UX's GLO review 5.5 A) GLO > PLAYER CH only while MULTI is ON
-ui_input.c    ui_input            btn_hold(.., LNP_SEQ_UI)      (2.3, QA) HOME: no 0.7 s hold without SLOOP's menu: let go before SHOW's 3 s, a tap
-ui_studio.c   grid_key            audition_lane() (!LNP_SEQ_UI) (2.3, QA H-09) GRID: a hit written from a key or a pad is heard as it is written
 
 
 4. OTHER CHANGES IN INHERITED FILES (not hooks)
@@ -238,8 +181,6 @@ ui_studio.c   grid_key            audition_lane() (!LNP_SEQ_UI) (2.3, QA H-09) G
     PEDAL's channel: no track's) and LNP_CHOTH(ch) (OTHER = OFF but PLAY's channel: the selected track) in place of
     song.g[G_CHOTH]; lnp_rmt_sync sets IN (CH n, or NOTES with MULTI) and OTHER = OFF. panel.c MIDI_SET_DEF: OTHER
     OFF by default (the MIDI part, editor object 10, not listed while default).
-  - usb.c midi_out_event (2.0): LNP_MIDI_OUT_HOOK(pkt), only where a port defines it (the VIBE's own MIDI out); the
-    FM-1 and SMK-37 builds do not define it (same .bin).
 4b. Data and identity (tables, colours, texts)
   - params.c: ARP mode PAT, HOLD TGL, the GLO pages (PLAY, MIDI CHANNELS / OPTIONS / TRACK CH, PEDALS, REMOTE, FADERS on the SMK-37, SETUP), the SAVE pages by level, ARP PAT,
     FILTER's TYPE only, short names DRMAP / RMT. F_LFOHZ shown a digit finer (tools/gen_tables.py LFO_HZ_X1000:
@@ -256,10 +197,6 @@ ui_studio.c   grid_key            audition_lane() (!LNP_SEQ_UI) (2.3, QA H-09) G
     knob's colour on the label and the bar, 6-letter values.
   - storage.c: the setlist and the 9 song banks at 0xE7000..0xFAFFF (what was the user sample slot USR4);
     eng_sample.c / eng_grain.c / editor.c: USR4 out of the sample slots (LNP_SMP_SLOTS).
-  - (Jim 2026-12-16, 1.4.2) assets/icons.png: LIVEnPERF's own 86 icons (tools/art/draw_icons.py draws them), same
-    cell, order and names as icons.json, so tools/gen_icons.py and icons.c are unchanged. Felucca's atlas
-    (Hugelton Instruments, no published licence) is no longer in the tree; a Felucca fix that adds an icon needs
-    one drawn in draw_icons.py.
   - main.c: no logo wait after a warm reset in a show (lnp_resumed, lnp_warm); Show writes nothing to flash.
 4c. Small edits (one or two lines, each marked "LIVEnPERF" in its comment): ui_input.c (the drums' EDIT / SEQ
   taps, the SELECT knob, the HOME hold, SAVE's tap), ui_draw.c (draw_foot's title and row 2), ui_studio.c
@@ -288,8 +225,7 @@ ui_studio.c   grid_key            audition_lane() (!LNP_SEQ_UI) (2.3, QA H-09) G
   ui_draw.c fit() and its two shortening loops call them. Without LNP_CUT_CHECK nothing changes.
 - LIVEnPERF 0.9, the FX pages in words (Jim 2026-12-08): params.c labels (TP: DRIVE CHORUS DELAY REVERB, the SLICER's
   MODE RHYTHM STEP AMOUNT, TONE, TYPE, WET; GP: REPEAT TONE LEVEL, DARK SPEED DEPTH; INS_DESC TONE SPEED FEEDBK),
-  N_ITYPE PHASER FLANGE CHORUS, N_SLCR REPEAT (2.1, QA M21-17: REPT, F_ENUM shows 5 letters), F_FILT 0 "OPEN".
-  icons.c: their ICON_MAP lines, param_icon P_SLCR.
+  N_ITYPE PHASER FLANGE CHORUS, N_SLCR REPEAT, F_FILT 0 "OPEN". icons.c: their ICON_MAP lines, param_icon P_SLCR.
   ui_draw.c draw_column: a label wider than 40 px (6 letters, icons on) drawn whole without its icon. Values stored
   are unchanged (names only); the editor's names are its own.
 - LIVEnPERF 0.9, the pattern bank (Jim 2026-12-08: patterns up to 64 gestures, kept apart from the songs):
@@ -337,9 +273,6 @@ ui_studio.c   grid_key            audition_lane() (!LNP_SEQ_UI) (2.3, QA H-09) G
   - tools/build.py, fm1pkg_make.py, fm1_install.py: BOARD=smk37, its package and the Pro's flash part.
   - tools/build.py --release X.Y also sets LNP_VERSION (splash.c, GLO > INFO): the screen says the package's version
     (Jim 2026-12-08, v0.6).
-  - (2.1, risks R6) tools/build.py --release X.Y also sets LNP_REL = X * 10 + Y (INFO's last byte, lnp_bk.c
-    lnp_on_ed_info; tools/build.py:70, :213-214, :397, marked "LIVEnPERF 2.1"). Without --release the default is
-    firmware/src/lnp_ver.h's development number, 100 + X * 10 + Y (2.2: build.py:70's comment says so).
   - (Jim 2026-12-06: FM-1, SMK-37 Pro and SMK-37 Elite, three packages) release.yml: the MODEL=elite builds
     (livenperf-smk37-elite-X.Y[-test].fwsc, identity SMK-37 Elite_9XY, loader ota-SMK-37 Elite_9XY, recovery
     SMK-37 Elite_000; build.py's MODEL as Snoop37's), lnp_size_smk_elite lines. hal/fm1_flash_id.h: no part tied to
@@ -367,266 +300,16 @@ ui_studio.c   grid_key            audition_lane() (!LNP_SEQ_UI) (2.3, QA H-09) G
     web/test_web.mjs (marked): SLOOP's editor (web/editor.html) keeps SLOOP's layout (P_E0 63, it names no device of
     72): its v7 and LIVE pro checks read core.h without P_AT, and check P_AT sits just before P_E0.
     (0.9) Its SLICER check: the mock keeps SLOOP's labels (SLCR PAT RATE DEPTH), params.c has MODE RHYTHM STEP AMOUNT.
-- (1.0.1, Jim 2026-12-10) the clock running stopped (TAP's background clock, lnp_seq.c lnp_bg): seq.c events_block
-  advances the clock and arp_tick takes the grid with song.playing || lnp_bg. panel.c lights_lvl LIGHTS_LOW by
-  default (a unit with saved settings keeps its own). hal/fm1_input.h and hal/smk_input.h: fm1_press_ms, the scan's
-  ms of the last press (TAP times the press, not the UI's frame; tests/hostsim.c, web/emu). hal/smk_input.h: fm1_led
-  2 = dim, smk_ledg and smk_glow (the dim LEDs lit smk_glow of the 16 ticks of a frame: LIGHTS 1-3).
-  felucca.c: the FM-1's -test (LNP_TEST) with FELUCCA_UAC_48K 0 (USB audio at 44.1 kHz only, as tools/hil records it):
-  room for the TEST build; the release keeps 48 kHz. editor.c LNP_ED_KITS: the FM-1's -test without the FM6 patches'
-  and SYN kits' commands (68-76; backups keep both), lnp_stage.c LNP_TIPS_OFF: no tips in it.
-- (1.1, Jim 2026-12-11) lcd.c LCD_BAUD 2: the screen's SPI at 20 MHz (was 12): a full frame 46 ms (was 77; the
-  FM-1's HIL: a button waited behind it), FM-1 and SMK-37 (the ST7789V writes up to 62.5 MHz).
-- (1.1, Jim 2026-12-11) the factory sample sets out of the program (283 KB, for more engines): tools/gen_samples.py
-  writes only their names and presets into the header (SMP_DATA: 4 B, or SLICE's BREAK) and, with --examples DIR,
-  each set of up to 16 zones as a user slot image (docs/samples/examples, index.json) that the installer or the
-  editor writes; eng_sample.c smp_res finds a set (SET 0..7, numbers kept) in the slot of its name (usr_nm), none:
-  silent; smp_zone without built-in zones; eng_grain.c the same through smp_res; drums.c drum_kit: the GM kits 0..4
-  play synthesised kits (LNP_GM_DS), drum_on without the GM sample path, drum_set by SMP_SET_NAMES; editor.c
-  SMP_INFO ends with each slot's room in KiB; ui.c TRK_DEF track 3 FM6 TINE EP (was SAMPLE LOFI FLUTE).
-  web/emu (livenperf_web.c web_smp_off, worklet.js, index.html): the page puts the example PIANO into USR1 while
-  that slot is empty (the installer's default).
-  The audio of a zone is read through eng_sample.c smp_mem (a volatile pointer; eng_grain.c, eng_slice.c, fx.c too):
-  with SMP_DATA 4 B, an index past it is undefined and clang dropped the reads (QA C23-1); tests/editor_fuzz.sh no
-  longer rewrites SMP_DATA into a pointer itself.
-- (1.1, Jim 2026-12-11) antialiasing: eng_phase.c phase_loop polyBLEP (dsp.c blep) on the step between a cycle's end
-  and the next one's start (RESO SAW's window, WAVE2); fx.c INSERT SOFT / HARD / FOLD / FUZZ first-order ADAA
-  (ins_adaa, ins_aint; ins_t.ax; tools/gen_tables.py TANH_LC); eng_sample.c two one-poles before the interpolator
-  when a zone plays above its rate (SMP_AAK, state in ph[2]).
-- (1.1, Jim 2026-12-11) LADDER, the first classic engine (eng_ladder.c, own): appended as engine 12 (core.h NENGINES 13,
-  ENGI_LADDER; ENGI_SLICE 13), engines.c ENGINES[], params.c N_ENGNAME, voice.c unison_spread (ladder_spread), ui.c
-  BANK (its three presets).
-- (1.1, Jim 2026-12-11) usb.c: the app's USB names are LIVEnPERF's: manufacturer "LIVEnPERF" (was Hügelton
-  Instruments), product LNP_USB_NAME "LIVEnPERF FM-1" / "LIVEnPERF " SMK_MODEL (was "Felucca" on every unit), made by
-  usb_str when the host asks; bcdDevice 4.xx (USB_BCD_MAJ; 3.xx before: hosts cache the names per version). VID:PID
-  1209:0001 kept. The update loader keeps Felucca's names and 3.xx. tests/uac_test.c checks both strings.
-- (1.1, Jim 2026-12-11) the classic engines POLYMOD, DCO, ACID, STRINGS, TINE, CLAV (eng_polymod.c .. eng_clav.c,
-  eng_bbd.c, own): appended as engines 13 .. 18 (core.h NENGINES 19, ENGI_POLYMOD .. ENGI_CLAV; ENGI_SLICE 19).
-  core.h engine_t gains two optional hooks at its end: spread (UNISON's start phases; voice.c unison_spread calls it
-  after its own list) and post (the part's block after its voices: chorus, ensemble, tremolo; voice.c track_render
-  calls it when a voice sounded). engines.c eng_arena_t gains bbd (the delay line). eng_ladder.c: lad_gk, lad_tpt,
-  lad4 (the 4-pole shared with POLYMOD, DCO, ACID). params.c N_ENGNAME, ui.c BANK, preset_trim.h rows 13 .. 18,
-  seq.c cc74_slot (their cutoff or tone for CC 74), icons.c engine_icon.
-- (1.1, Jim 2026-12-11) LOFI + TRIO = CHIP, DIGITAL and GRAIN retired (eng_chip.c, own): CHIP takes LOFI's number
-  (3) and plays LOFI's code or TRIO's (eng_trio.c trio_render reads its values through TRIO_P, engines.c: CHIP's view
-  in TRIO's order); LOFI's and TRIO's presets are CHIP's, TRIO's from 8 (the same samples: tests/lnp_chip_test.c,
-  the goldens). The stores keep engine numbers, so the places stay: 1 and 8 an empty engine (ENG_RETIRED), 6 ENG_TRIO;
-  never offered (core.h ENG_HIDDEN: ui_input.c KNOB 2, lnp_pages.c the library filter, editor.c ED_INFO names "-",
-  params.c N_ENGNAME, ui.c set_engine_of through engines.c eng_live). A part on one (any way it came) is moved by
-  lnp_parts.c lnp_retired from the main loop: TRIO's values into CHIP's order, the same sound; DIGITAL's and GRAIN's
-  factory sounds the nearest one (LNP_NEAR_DIG, LNP_NEAR_GRN), a USER one the engine's first, said on screen. A song's
-  factory reference resolves the same way (lnp_fac_live). eng_digital.c and eng_grain.c are gone (Felucca's; SLOOP's
-  arena member gr_part_t with them); voice.c voice_start keeps CHIP's states as LOFI's / TRIO's; ui.c BANK, TRK_DEF
-  (T2: TINE STAGE EP, was DIGITAL RHODES), preset_trim.h (CHIP's row: LOFI's and TRIO's trims), icons.c (CHIP).
-  Retired with them: seq.c cc74_slot's LOFI / TRIO rows (CHIP: the track FILTER on CC 74).
-- (1.1, Jim 2026-12-11) INIT, the engine as it starts: one preset appended to every engine's table but FM6's
-  (eng_analog.c, eng_phase.c, eng_formant.c, eng_drawbar.c, eng_phys.c, eng_noise.c; SAMPLE's from
-  tools/gen_samples.py), levelled (tools/level_presets.py takes a preset name too). ui.c BANK: 1.0.1's order kept
-  (it numbers the favourites and Program Change), retired entries BK_GONE (their nearest sound), the new ones
-  appended, the INITs last; the list is built in bank_resolve (the INITs first, then by kind); Program Change keeps
-  BANK's numbers without the INITs. SOUND INIT (ui_input.c G_INITSND, lnp_pages.c) loads the INIT preset (ui.c
-  sound_init). USER's NEW SOUND (lnp_pages.c, lnp_ui.c): an empty slot, KNOB 2 the engine, EDIT (shown NEW) its INIT.
-- (1.1, Jim 2026-12-11) GLO > VELO, one velocity curve (lnp_vel.h, own: CURVE LINEAR / SOFT / HARD / S / FIXED, MIN,
-  MAX): felucca.c includes it before seq.c (tests/hostsim.c too); seq.c key_vel and ext_keys_block take vel_map in
-  place of smk_vel.h's vel_apply (the SMK-37's keys and pads), and the MIDI input loop maps a note-on's velocity
-  before a track or the drums get it (both units). Kept in the settings' side record: ui.c side_rec_t vel[4]
-  (side_fill / side_take), project.c's size check 80 -> 84. The SMK-37's 0.9 KEY VELOCITY (lnp_song.c, the set's
-  ext[7]) is read while the side record has none, and still written as the nearest old mode. Its page: params.c
-  GR_LVEL after PLAY; SETUP's KNOB 2 (the SMK-37's VELO) is empty now.
-- (1.1, Jim 2026-12-11) GLO > SETUP NAMES, SONGS or BANKS (lnp_names.h, own): gfx.c includes it, and cv_text and
-  text_w draw lnp_names(s) in place of s (with BANKS: SONG, SONGS, SETLIST, S01 said BANK, BANKS, LIST, B01; a text
-  starting with \1 as it is). Kept in the settings' side record: ui.c side_rec_t lnx[4] (side_fill / side_take),
-  project.c's size check 84 -> 88; SETUP's KNOB 2 sets it.
-- (1.2, Jim 2026-12-12) FM6 follows the velocity (tools/velocity_engines.py: 2.4 dB from 40 to 127, the others ~17):
-  fm6_core.c fm6_note_init takes the carriers (eng_fm6.c fm6_note_on passes fm6_carriers of the part's algorithm)
-  and a carrier's velocity sensitivity is at least LNP_FM6_KVS (5 with the SMK-37's velocity squared, 3 on the
-  FM-1). The presets levelled again without the master's limiter (tests/preset_level.c "quiet", level_presets.py):
-  44 trims had climbed to +23 against it. The INITs levelled as held chords (they pressed the limiter in chords).
-- (1.2, Jim 2026-12-12) GLO > VELO, a curve per engine and the drums' (lnp_vel.h, own: vel_c / vel_lo / vel_hi, vel_ed
-  the page's, vel_eng / vel_map_t): seq.c key_vel, ext_keys_block and the MIDI input loop map by the track's engine
-  (vel_map_t, marked); ui.c side_rec_t vel2[68] (side_fill / side_take), project.c's size check 88 -> 156. KNOB 4
-  picks the engine (lnp_pages.c), the page opens on the selected track's (lnp_vel_poll, lnp_midi.c). The SMK-37's
-  factory: HARD, a MIN per engine (tools/velocity_engines.py); its 1.1 curve and 0.9 KEY VELOCITY no longer read.
-- (1.2.1, Jim 2026-12-12) NAMES = BANKS: on the setlist's level the banks' list (SONGS) first. ui_draw.c page_pos walks
-  the pages through lnp_pg_ord (lnp_ui.c, own; lnp_ui.h declares it), as lnp_page_walk does; SAVE on STAGE and HOME
-  from the song's level open the level with lnp_open_lv1 (lnp_stage.c). (2.1: gone, see 2.1 below.)
-- (1.2.1, Jim 2026-12-12) SETLIST's ADD SONG: one row; SAVE opens the songs to pick from (lnp_spk, lnp_ui.h; drawn
-  over the setlist, lnp_pages.c lnp_graph_pick). ui_draw.c draw_foot titles it ADD TO LIST (marked; ADD TO SET until 2.1). No KNOB 2 pick,
-  no CHANGE, no NEW SONG row (NEW SONG is the picker's first).
-- (Jim 2026-12-12) A page without a graph: after a knob turns, that knob alone, large (lnp_pages.c lnp_focus_draw,
-  lnp_focus_sig; a wave's shape drawn). ui_draw.c (marked): graph_big asks lnp_focus_draw first, graph_signature hashes
-  lnp_focus_sig, draw_column keeps the gauge's ratio (lnp_big_r, lnp_ui.h). graph_fx: the sends as filled bars in the
-  knobs' colours (the 1 px bar did not show moving).
-- (1.2.2, Jim 2026-12-12) An FX page says whose its values are, SOUND / SONG / GLOBAL (lnp_pages.c lnp_fx_tag):
-  ui_draw.c draw_graph (marked) calls it on the FX family's pages. FX opened from a sound's page (EDIT, ENV, LFO, ARP,
-  SEL): HOME goes back to that page (lnp_fx_back, lnp_ui.c lnp_on_open_family, lnp_stage.c lnp_home_tap).
-- (1.2.3, Jim 2026-12-12 on the Elite) project.c autosave_tick (marked): while the background clock runs (lnp_bg),
-  only after 30 s untouched (LNP_BG_IDLE; the flash write stopped the buttons' lights a moment, the clock showing after
-  a TAP; the clock never ends alone, so an edit is still written).
-- (2.2.1, QA V22-CI-01) project.c autosave_tick (marked): nor during the COUNT IN (ci_on) or PLAY waiting for the
-  next 1 (lnp_w1): the write cut the audio between the count's clicks.
-- (2.3, QA R23-M1) project.c sections tick (marked): the settings' / song's write waits out the COUNT IN and PLAY's
-  wait for the 1 too (a GLO setting or a kit's TUNE moved just before PLAY wrote during the count).
-- (2.3, QA M23-01) seq.c events_block (marked): CC 120 / 123 on a track's channel end the notes MIDI holds there
-  (120: the sustain let go and its voices cut, trk_all_off). (QA M23-02) midi_uart.c um_byte (marked): channel
-  messages from the TRS jack on cable 1, as its clock (seq.c lnp_msrc: the SMK-37 controller by TRS, the TRS pedal
-  kept when the USB goes).
-- (2.3, Web Developer) project.c settings_restore (marked): the panel's calibration (panel_t) stays this unit's,
-  as the SMK-37's wheels already did: a backup's settings never move another unit's buttons.
-- (2.3.1, Jim; the Auditor) seq.c events_block (marked): CC 120 / 123 on a channel the unit plays call
-  lnp_midi_panic (lnp_seq.c) in place of 2.3's loop: that channel's notes and tracks only; 120 also ends KBD HOLD, the
-  arpeggio (HOLD's and LATCH's chord: it played again a step later), what those tracks sent to MIDI OUT, and LATCH on
-  one of them or on PLAY's channel (lnp_pan_lat, lnp_midi.c lnp_poll).
-- (2.3.1, Jim: CLICK / TUNE / DUCK lost at a power-off within ~20 s) project.c autosave_tick (marked): GLO's own
-  values in the working project changed (lnp_seq.h LNP_GLO_SIG, lnp_glo_sv): written 1.5 s after the last touch (the
-  check each second), without AUTOSAVE_GAP's 20 s or the background clock's 30 s; still stopped, out of the COUNT IN /
-  WAIT 1 (and of SHOW: main.c's call).
-- (2.3.2, Jim; The Firmware Hub) loader/loader.c FELUCCA_ID (marked): an FM-1 release's update loader answers "ota-" +
-  the app's identity (ota-FM-1_567232; build.py -DFELUCCA_LDR_ID), not Felucca's ota-FM-1_900; the SMK-37's and a
-  development build's as before. fm1_install.py OWN_LOADER_RE and web/fm1ota.js OUR_LOADER take both.
-- (2.3.2, Auditor L3 of 2.3.1) project.c autosave_tick (marked): a write that failed marks GLO's values as tried, so
-  the next try is at the autosave's own pace (20 s), not each second.
-- (2.3.1, the Auditor) ui_menu.c menu_close (marked; SLOOP's menu, LNP_SEQ_UI builds only: LIVEnPERF's is a stub): the
-  settings' write waits out the COUNT IN, PLAY's wait for the 1 and SHOW too (settings_later), as every other write.
-- (2.3, Jim 2026-12-19; Auditor B1) project.c settings_write / dsu_boot / settings_save (marked): the TUNE/DECAY of
-  16 kits (lnp_dtw.c) as the settings object's last part, after the MIDI part (written whole then), only once a kit
-  is tuned; persist_t keeps 2.2's size, so 2.2's object reads whole and a unit with no kit tuned writes 2.2's object.
-- (1.2.3, Jim's card "B") PLAY's light from the audio clock, each block (lnp_seq.c lnp_pled_blk; was each UI frame:
-  +-25 ms), three levels. ui_input.c ui_leds (marked): lnp_on_leds takes bl too; fm1_led_bg_ns keeps LIGHTS LOW's
-  pulse with LIGHTS OFF while the clock drives PLAY. hal/smk_input.h (marked): a mid level, fm1_led 3 (smk_ledm,
-  smk_mid ticks), between the glow and lit.
-- (1.2.3, Jim: K2/K3/K4 only walk, never edit) ui_input.c ui_input (marked): with a layer held SELECT is read and
-  dropped (was the tempo); ui_layers.c layer_knobs (marked): FX held, SELECT read and dropped (was the punch FADE,
-  G_FXFADE, on no LIVEnPERF page). PRESETS' one reader in rehearsal is lnp_lvl_wheel (enc_hold for the pass): a detent
-  counted after it never reaches ui_studio.c's kit or ui_input.c's presets.
-- (after 1.2.3, Jim 2026-12-13: new engines) OPS4 (eng_ops4.c, own: SLOOP's DIGITAL with its own name and sounds) is
-  engine 19, appended (DIGITAL's 1 stays retired; SLICE, never stored, moves to 20): core.h NENGINES / ENGI_OPS4,
-  engines.c ENGINES[], params.c N_ENGNAME, icons.c engine_icon. ui.c BANK: the entries after 1.2.3's 200 (NOLD),
-  bank_list / bank_pos 16-bit (BANK_NONE), the INITs by kind after NOLD; preset_go_to: those on Program Change from
-  LNP_PC_NEW (512, bank 4), the INITs left out (0 .. NBASE - 1 and the USER numbers as before).
-- (after 1.2.3, Jim 2026-12-13) SLICE built (Felucca's eng_slice.c, engine 20): core.h FELUCCA_SLICE 1 by default
-  (was 0), tools/gen_samples.py renders its BREAK unless FELUCCA_SLICE=0 (22,050 B in SMP_DATA: the program, no user
-  slot). eng_slice.c SLICE_PRESETS (marked): six sounds and its INIT appended (its PAT() values are SLOOP's, read by
-  no LIVEnPERF build); slice_spread (marked): UNISON's extra voices start up to 255 source samples in (in phase they
-  stacked +9 dB over POLY). ui.c BANK: its entries after NOLD (1.2.3's numbers stay). tests/preset_level.c: SLICE plays its
-  slices in order on 16ths (R_LOOP); tests/run_tests.sh runs tests/slice_test.c.
-- (after 1.2.3, Jim 2026-12-13: lot A) WAVE 21 and SUPERSAW 22 (own files), appended: core.h NENGINES 23 (SLICE
-  keeps 20 in every build: without it, ENG_RETIRED there and ENG_HIDDEN), engines.c ENGINES[] and the arena union
-  (ssw_part_t), params.c N_ENGNAME, icons.c engine_icon. eng_drawbar.c (Felucca's WHEEL, marked): COMBO, REG 16..23
-  (DRW_NREG 24; the 60s transistor organ's registrations: wave_tables.h WT_COMBO under ~3 kHz instead of SINE) and
-  seven sounds after its INIT. The classic engines (own) get 49 sounds after their INITs (stored numbers stay).
-  tests/regress.c MAXJ 1024 (and a guard); tests/ui_pages_test.c Program Change past the list by Bank Select (a byte
-  no longer reaches past ~300 entries).
-- (after 1.3, Jim 2026-12-13: lot B) LA 23, REED 24 and BLADE 25 (own files), appended: core.h NENGINES 26,
-  engines.c ENGINES[] and the arena union (reed_part_t), params.c N_ENGNAME, icons.c engine_icon; ui.c BANK their
-  sounds at its end (Program Change from 512 on, after lot A's).
-- (after 1.3, Jim 2026-12-13: licences) SLICE's BREAK from the CC0 KIT (tools/gen_samples.py: gm_kit_sources CC0
-  only, gen_waves.py no longer run by the build; the hats choked, a sidestick on step 9's ghost snare), LICENSING.md's
-  note on it (LIVEnPERF), tests/cc0_only.sh in tests/run_tests.sh (slice_loop.py's test input still from gen_waves.py).
-- (1.4, Jim 2026-12-13: more USER sounds) upreset.c: the stored record compact (up_crec_t, 90 B: 8-bit values, P_AT's
-  high byte apart, a kind), 42 a bank behind the magic "UPB3" (core.h UP_PER_BANK, UP_NBANK fixed: 252 FM-1, 420
-  SMK-37); 1.0's banks converted once at power-on (up_boot, ascending, safe against a cut); up_put(k, r, kind),
-  up_putc, up_get, up_cvalues. core.h track_t.user and ui.c ui.uslot 16 bits (ui_input.c's cast); editor.c's UP_*
-  (LNP_ED_SEQ only) and its id 6/7 empty reply on up_crec. lnp_stats.c (own): TRACK_PUT 101 for the web editor.
-- (1.4, Jim 2026-12-13: songs compact) storage.c st_sector: OBJ_UB0 + 6, + 7 (FM-1) / + 10, + 11 (SMK-37) in the
-  sectors of the song banks 8, 9 (OBJ_SONG0 + 7, + 8, retired: the songs 4 a bank in 7, lnp_song.c converts at
-  power-on); core.h UP_NBANK 8 / 12 (336 / 504 USER sounds). The object numbers unchanged (the stored types).
-- (1.4, Jim 2026-12-13: the SMK-37's second sample slot) hal/fm1_flash_map.h (SMK part): FL_SMP2 0xEB000..0xFDFFF
-  (76 KiB) in FL_STORE_OK (DevOps' 11 backups: empty, or the stock USR resources the official package rewrites); the RAM
-  driver's net keeps 0xF4000..0xFDFFF for the update loader only (FL_LDR_NET, loader.c). eng_sample.c: LNP_SMP_SLOTS 2,
-  SMP_USER_OFF(1) 0xEB000, SMP_USER_LEN(1) 76 KiB, and on the SMK the data's CRC checked in smp_user_scan (a return to stock overwrites part of
-  the slots). storage.c: a comment. tests/smk_flash_test.c, tests/smk_ldr_net_test.c (new).
-- (1.4.1) ui.c fav_list: a USER favourite's slot read with 15 bits (& 0x7FFF, as lnp_bk.c), not 8: past U256 (1.4)
-  it listed another sound or none. tests/lnp_atun_test.c.
-- (1.4.1) params.c PAGES: LIBRARY and USER (!LNP_SEQ_UI) are one page, "BROWSE" (GR_BROWSE; lnp_pages.c lnp_brw_*:
-  favourites, own sounds, factory; KNOB 2 TYPE, KNOB 3 ENGINE, KNOB 4 USE FAV EDIT SAVE NAME ERASE / NEW). GR_USER
-  stays for the SEQ_UI build.
-- (1.4.1, Jim 2026-12-14: songs as references) storage.c st_sector: OBJ_UB0 + 8 .. 12 (FM-1) / + 12 .. 16 (SMK-37)
-  in the sectors of 1.4's song banks 3..7 (OBJ_SONG0 + 2 .. + 6, retired: the songs 14 a bank in 2, lnp_song.c
-  converts at power-on); core.h UP_NBANK 13 / 17 (546 / 714 USER sounds), UP_NBANK3 / UP_NBANK2 (1.4's, 1.0's
-  counts); upreset.c up_old reads 1.0's banks only, up_putc writes a bank past 1.4's only once the songs moved
-  (up_hi, set by lnp_song.c lnp_boot).
-- (1.4.2, Jim 2026-12-14: the messages went by in ~0.3 s) ui.c ui_say, ui_draw.c ui_timers, ui_input.c (arm_t):
-  msg_t / arm_t / bpm_t / hot_t counted in 20 ms ticks of fm1_ms with UI_MS_TICKS (lnp_ui.h; the hardware and the
-  emulator), frames in the host tests; a message 1.5 s (UI_MSG_T), a question 2.5 s (UI_ARM_T), shown while armed.
-- (1.4.2, Jim 2026-12-15: LATCH arms) seq.c arp_add / arp_remove / kh_on / input_on / the hold drop: LNP_AHOLD(t) in
-  place of t->p[P_AHOLD]: the latched track holds as KBD HOLD TGL (lnp_seq.h lnp_lat_p) without its sound changing.
-- (1.4.2, Jim 2026-12-15: every autosave clicked, the lights blinked) audio.c audio_block / fm1_alnk0_irq: the
-  output's peak and audio_gate (AUDIO_OUT_QUIET, the duck's ramps); felucca.c fl_erase4k_quiet / st_prog: the
-  output faded out before an erase unless silent (audio_duck_out, AUDIO_DUCK_TICK in lnp_poll), the LEDs' scan in
-  the erase's wait (fl_leds_keep, firmware/hal/lnp_flash_leds.h, through FL_WAIT_IDLE, firmware/hal/fm1_flash_wait.h); project.c autosave_tick /
-  sections_flush: also AUDIO_OUT_QUIET (silence ~300 ms, the tails too).
-  Then (Auditor, before compiling): audio.c audio_out_quiet, a write kept waiting 10 s goes anyway (faded);
-  main.c: fl_leds_ready = 1 after fm1_input_init (the boot's erases leave the LEDs alone); tools/build.py: .ram_text
-  may not refer to the XIP window.
-- (1.4.2, Jim 2026-12-15) panel.c: the FM-1's SELECT and PRESETS swapped as the SMK-37's (the knob printed SELECT
-  the levels, PRESETS the pages); PANEL_MAGIC "PAN6", panel_up for a map from before ("PAN5"), E_NAME by the knobs
-  printed where the roles are now.
-- (2.0, Jim 2026-12-16: the SMK-37 as a MIDI controller, lnp_ctl.c, the SMK build only) seq.c keyboard_block: its
-  first, lnp_ctl_keys (the keys and the pads out as MIDI, nothing played); audio.c audio_gate: silent while on
-  (LNP_CTL_ON); editor.c ed_service: the frames F0 7D 4C 50 (the receiver's lights and text) to lnp_ctl_frame first.
-- (2.0, the VIBE port: Port Developer's A3) core.h: RING_PUBLISH only if the port has not defined its own (a barrier
-  on a multicore ARM); the FM-1 and the SMK unchanged.
-- (2.0, Jim 2026-12-16: the pads keep their four modes wherever LIVEnPERF runs) the SMK-37's pads' modes and faders'
-  table moved out of lnp_smk.c into lnp_pads.c (LNP_PADS, LNP_FADERS, lnp_core.h: the SMK's by default, a port's when
-  it sets them). params.c: GLO > FADERS under LNP_FADERS (was BOARD_SMK37); ui_input.c ui_leds and main.c's loop: on a
-  board that is not the SMK, lnp_pads_leds and lnp_pads_poll when LNP_PADS. The FM-1's build unchanged (the same
-  preprocessed source).
-- (2.0, contract vibe/contrato-smk-controlador-core-es.txt: an SMK-37 controller heard by any board, lnp_ctlh.c)
-  seq.c keyboard_block: cur = fm1_in.notes | lnp_ctlh_kb (its pads as the white keys where the board has no pads'
-  modes; 2.5.1: lnp_ctlh_hit, a pad let go and pressed inside one block); editor.c ed_service: lnp_ctlh_out (the lights, text and state back) after STATE's pushes, and the frames
-  F0 7D 4C 50 to LNP_CTL_FRAME on every board (lnp_ctl_frame on the SMK, lnp_ctlh_frame elsewhere; was SMK only);
-  midi_uart.c um_byte: one SysEx counted, the controller's HELLO F0 7D 4C 50 07 01 .. F7 (lnp_um_hello; every other
-  SysEx still dropped), so a unit fed only by TRS hears it; ui_input.c remote_poll's LNP_RMT_ON() (lnp_seq.h) is on
-  while a controller is heard, REMOTE off too.
-- (2.0, the VIBE's GLO, Jim 2026-12-16) ui_draw.c draw_column: LNP_COL_HOOK(c, label, val, unit, vc) first, only
-  where a port defines it (it reads each column as drawn); none by default, the FM-1's and the SMK's builds the same
-  preprocessed source. draw_head: the battery and USB left out where a port sets LNP_NO_BATT (the VIBE has neither).
-- (2.0, Jim 2026-12-17: FM6's algorithm on the unit) ui_draw.c graph_big: after a big cell's label, lnp_alg_cell(c,
-  x0, y0) (lnp_pages.c) may draw that cell itself (FM6's page 1, ALG: "PAT 5" and the six operators from FM6_ALG) and
-  the value text is left out; any other cell, page or engine as before (it returns 0).
-- (2.0-A A5, the page's model for a port: lnp_view.h / lnp_view.c) ui_draw.c draw_column: LNP_VIEW_COL(c, label, val,
-  unit, vc, ratio) after LNP_COL_HOOK; draw_foot: LNP_VIEW_FOOT(ti, pn, ename) once the title is built (before its
-  cache check); draw_graph: LNP_VIEW_GRAPH() once it redraws (a list's rows start again). All empty unless a port
-  sets LNP_VIEW 1 (the VIBE): the FM-1's and the SMK's builds the same preprocessed source (checked with and without
-  LNP_TEST). The rows come from lnp_row (lnp_pages.c, LIVEnPERF's own), SOUNDS' and BROWSE's extras from there too.
-- (1.4.3, DevOps 2026-12-16: requests unanswered 2 s on the Pro and the Elite) STATS' new counters: editor.c ed_send
-  counts a reply ota_wire_send dropped (lnp_sx_drops); felucca.c fl_erase4k_quiet counts every erase and the longest
-  (lnp_er_n, lnp_er_max, us: fm1_ms stands still while the IRQs are off); usb.c usb_sysex_byte: the frames handed to
-  the main loop and those lost because the one before still waited (lnp_sx_in, lnp_sx_lost); ed_send the replies
-  queued whole (lnp_sx_out). Read only.
-- (2.1, Jim 2026-12-18: the presets first) params.c PAGES (!LNP_SEQ_UI): level 1 PRESETS (GR_BROWSE), BANKS, BANK
-  LIST, then PLACES (GR_LSND) first on level 2 and BANK for SONG; BROWSE no longer after SOUNDS. ui_draw.c page_pos
-  walks PAGES in order again: 1.2.1's lnp_pg_ord (above) is gone. params.c's BANK row (marked) was SONG. ui_draw.c
-  draw_foot: SETLIST's picker titled ADD TO LIST (was ADD TO SET, 1.2.1 above).
-- (2.1, QA SMK: TAP on a pad) hal/smk_input.h (marked): smk_pick_ms, the ms of the last hit of a "pick" pad, written
-  in smk__padq with smk_pick_hits; lnp_pads.c lnp_pad_ms reads it for the TAP pad (the hit's time, not the frame's).
-- (2.1, QA fuzz: UBSan, an array read at -1) eng_lofi.c lofi_render: the arp step's index ((s[5] / 28) % 3 + 3) % 3,
-  never negative. CHIP (eng_chip.c) picks LOFI or TRIO by its sid every block, so a voice started by trio_note_on
-  (its s[5] the cutoff drift, < 0 possible) can be rendered by lofi_render; a positive counter as before.
-  tests/lnp_nav21_test.c (the LOFI section).
-- LIVEnPERF 2.2 (ux/lectura-1m, STAGE read at 1 m): gfx.c cv_text (marked): cv_kx / cv_ky, a 1-bit font's pixel drawn
-  kx wide and ky tall (cv_rect), the advance times kx; 1 / 1 (the default) as before. Set only by lnp_gfx.h lnp_textk
-  (FONT_S at 20, 30, 40 px, narrow or wide), which puts them back to 1. LNP_CUT_CHECK counts a scaled pixel left out.
-  tests/lnp_stage22_test.c.
-- (LIVEnPERF 2.2, Jim on 2.1's unit: the two lists told apart) params.c PAGES (marked): PRESETS (GR_BROWSE) is ALL
-  PRESETS, PLACES (GR_LSND) is BANK PRESETS, BANK LIST (GR_LSET) is BANK ORDER (the footer, STATE's SCREEN, the TEST
-  state); the lists' four rows in their new order, BANK PRESETS, BANKS, ALL PRESETS, BANK ORDER (lnp_ui.c lnp_level:
-  GR_LSND on level 1; the order is these rows'). ui_draw.c draw_foot
-  (marked): after LNP_VIEW_FOOT, no sound's name when lnp_ft_bare (lnp_ui.c lnp_foot_title: those two pages' titles
-  whole, "BANK PRESETS 1/6" and a 10-letter name do not fit 240 px together). web/EDITOR_PROTOCOL.md: a note on the
-  names (web/editor/PROTOCOL.txt, 10). tests/lnp_nav21_test.c, lnp_bk_test.c "SCREEN".
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------
 Felucca (Leo Kuroshita / Hugelton Instruments; ported into SLOOP from Felucca 1.0 to 1.6.1, see SLOOP's README),
 as SLOOP 2.8.5 left it:
-  audio.c console.c core.h drums.c dsp.c editor.c editor_fm6.c eng_analog.c eng_drawbar.c eng_fm6.c
-  eng_formant.c eng_lofi.c eng_noise.c eng_phase.c eng_phys.c eng_sample.c eng_slice.c eng_trio.c
+  audio.c console.c core.h drums.c dsp.c editor.c editor_fm6.c eng_analog.c eng_digital.c eng_drawbar.c eng_fm6.c
+  eng_formant.c eng_grain.c eng_lofi.c eng_noise.c eng_phase.c eng_phys.c eng_sample.c eng_slice.c eng_trio.c
   engines.c felucca.c fm6_bank.c fm6_core.c (Dexed / msfa, Apache-2.0) fx.c gfx.c icons.c lcd.c libc.c main.c
   midi_uart.c ota.c panel.c params.c phys_dsp.c phys_symp.c project.c seq.c slicer.c storage.c ui.c ui_draw.c
   ui_input.c ui_menu.c upreset.c usb.c voice.c; firmware/hal/ fm1_*.h, fm1_isr.S, fm1_vec.S
-  (eng_digital.c, eng_grain.c: removed in LIVEnPERF 1.1, section 4)
 SLOOP's own (2.x):
   arranger.c arranger.h arranger_scene.c bootguard.h drum_synth.c editor_dsyn.c (2.5) editor_live.c (2.7)
   fm1_flash_id.h preset_trim.h punch.c recovery.c uac_fir.h ui_layers.c ui_song.c ui_studio.c ui_vis.c (2.4)
@@ -652,40 +335,6 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   (73a615e)
 - fx.c dc_block / lowcut1, fm6_core.c (phase wraps, LFO, velocity), eng_phys.c: signed arithmetic without overflow
   or a shift of a negative (Felucca #265, 1.7.0); tests/lnp_signed_test.c. (01bc1c0)
-- fx.c fx_buses (LIVEnPERF's fix, 1.4.3; Jim on the FM-1 and the Pro, 2026-12-16, DevOps measured it on the delay's
-  LEVEL alone): a new delay time (the BPM moved, TIME, a song loaded) jumped the echo's read point from one sample to
-  the next, a glitch at every BPM step (SPACE's floor sends every track to the delay). The old read now fades out and
-  the new one in over 512 samples (~12 ms); nothing changes while the time stays (the golden renders the same).
-  tests/lnp_dly_test.c. Not reported upstream yet (SLOOP / Felucca have the same fx_buses).
-- usb.c sysex_byte / ota_frame_get / ota_frame_done, editor.c ed_service, main.c (LIVEnPERF's fix, 1.4.3; DevOps on the
-  Elite, 2026-12-16: INFO at 20/s, ~1 in 1,700 unanswered, at 1/s none): two ways a host request was lost. (a) Only
-  one received frame could wait: a request arriving before the main loop took the last one was dropped. Frames now
-  queue two deep (the ISR moves sx_fw, the main loop sx_fr; a third while two wait is dropped and counted). (b) A
-  web-editor frame completing between the main loop's ed_service() and ota_service() was decoded by ota_take as not
-  M-UPGRADE's and thrown away. ed_service now returns 1 when it left a waiting frame that is not its own, and the
-  main loop calls ota_service only then (only the main loop takes frames, so it is the same one); recovery's
-  ota_service is unchanged. tests/midi_uart_test.c, tests/lnp_bk_test.c. Not reported
-  upstream yet (SLOOP / Felucca have the same one-frame buffer and the same order).
-  (2.0, DevOps on the Elite: ~4 % lost at 20/s sent without waiting, the 2.0 main loop slower) the queue is four
-  deep (SXF, +1,280 B of RAM) and the main loop takes every frame waiting in a pass (up to four), not one.
-- seq.c arp_remove, the sound change, midi_route and the SEL channel's notes (LIVEnPERF's fix, 1.4.3; QA firmware
-  QF-07/08/09): three ways a note kept sounding. (a) LATCH off with a key still held: the latched list stayed under
-  it, the arpeggio went on after the last key up (even STOP). Off LATCH and on the keys, a key up leaves only the keys
-  held. (b) A sound changed with the ARP on and the sustain pedal down: the keys released under the pedal were
-  forgotten but stayed in the arpeggio; they leave it now. (c) The same note again on another track (SEL moved in
-  between): the first track's voice was never sent its note off (the note's track was taken over); midi_sel_again
-  ends it first. tests/lnp_stuck_test.c. Not reported upstream yet (SLOOP has the same arp and the same routing).
-- seq.c arp_add / arp_remove (LIVEnPERF's fix, 1.4.4; QA firmware's fuzz, seed 1029): the arpeggio's key count
-  (arp_phys) went up on a repeated note-on (MIDI sends one) and on a 17th key not taken in, but came down once
-  per key up: it ended above zero and the arpeggio kept the last notes after every key was up. A repeated note-on
-  is not a key more, a key is counted only when taken in, and a key up counts only a note found in the list.
-  tests/lnp_stuck_test.c. Not reported upstream yet (SLOOP has the same arp).
-- editor.c ed_send / ed_service (LIVEnPERF's fix, 1.4.5; DevOps on the Pro, 2026-12-16): a host that sends the port's
-  own output back into it (REAPER with the port as input and output) made each reply a request again: answered, echoed,
-  ~45 frames a second without end, and a backup read took those for its answers. A frame equal to one of the last 4
-  replies, within 250 ms, is not answered (2.0, QA VBF-SX-4: the last 8, within 2 s: a slower loop looped; QA QW-V20-E32: a
-  reply the same as its request, PRESET's, within 250 ms, or within 2 s while no other request came since). tests/lnp_bk_test.c. Not reported upstream yet (SLOOP / Felucca answer the
-  same way).
 - Felucca #321 (TRIO retriggered in its release) and Felucca-Engines #4 (LOFI's tone multiply): already fixed in
   SLOOP 2.8.5 its own way; tests/lnp_upstream_test.c keeps them. (01bc1c0)
 - midi_uart.c um_drain / um_find: after a TRS ring overrun the input stayed deaf; it now finds the next message
@@ -707,251 +356,8 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   pair a part for the two cores) from Felucca-Engines 9a304aa (MIT, Felucca #104); presets HARD SYNC, SUB SAW, FOLD
   BASS, FOLD LEAD (ui.c BANK). WAVE 0..4 and FOLD 0 render as before, bit for bit (tests/golden.txt). Felucca #316
   (nd_late, the chains) does not apply. (Jim via Product Owner, 2026-12-06)
-- (after 1.2.3, Jim 2026-12-13) DCO's voice from Jr-106 (github.com/fabiolopesmusic/Jr-106, GPL-3.0-only, Fabio Lopes
-  Music; constants from Ultramaster KR-106, GPL-3.0): eng_dco.c (own file) takes its eng_juno.c render (polyBLEP saw /
-  pulse, sub and noise by the 106's curves, the KR-106's TPT ladder through the BA662's tanh, the 4-position HPF, the
-  VCA curve as engine_t.amp) on LIVEnPERF's eight parameters (a stored DCO sound loads; HPF now 0 boost, 1 flat, 2, 3);
-  dco_tables.h = the 106's tables of its juno_tables.h, unchanged. 6 voices (engine_t.poly, as the 106 and Jr-106 on
-  the SMK). Its juno_chorus.c (the KR-106's two MN3009 lines) as eng_bbd.c bbd_juno: the lines' mean into the
-  part's mono block, their half difference into a side channel that fx.c adds left and takes right after LEVEL, MUTE
-  and PAN (Jim 2026-12-13: the chorus in stereo; mono while the part runs DIST, INSERT, SLICER or FILTER; 1.1's
-  bbd_chorus removed). Not taken: the Juno-60 mode, GATE, KYBD (fixed at its default), the
-  its own fx.c chorus and its voice.c changes, juno_patches.h (Jim: our own sounds). Credited in LICENSING.md.
-- eng_ops4.c (own) and eng_slice.c (marked): UNISON. OPS4's INDEX follows the played velocity (UNISON's voices hold
-  36 % of it: FM EP sounded darker and +8 dB over POLY); SLICE's start spread up to 255 source samples (+4.5 dB mean).
-- voice.c mono_play (LIVEnPERF's own, after 1.2.3, marked): UNISON's random start phases sometimes stacked the
-  voices' fundamentals (DCO STRING, AFRO KEYS +8 dB over POLY, depending on the draw). A phase that would take the
-  fundamentals' sum over twice its expected power is turned half a turn; the usual draws are as they were (engine
-  means within ~1 dB). tests/unison_level_test.c (any render over +8 dB fails) passes on every seed tried.
 - Not ported: the timestamped USB queue behind Felucca's external-clock fix (a fixed 0-15 ms lag remains with an
   external clock).
 
-- (LIVEnPERF 1.4.3, web editor on the SMK-37) project.c panel_valid: the buttons and knobs by the board's FM1_NBTN /
-  FM1_NENC, not the FM-1's 14 / 7: the SMK-37's own map (buttons 14-17, knob 7) was refused, so a settings PUT (object 1:
-  LIGHTS, LOWCUT, USB, a backup's settings) answered rc 2. The FM-1's constants are the same (.bin unchanged).
-  tests/lnp_xplat_test.c (2.0 branch: GET + PUT of object 1 on FM-1, SMK-37, VIBE).
-- LIVEnPERF 2.0 (QA QF-59, the Auditor's M1): engines.c phys_render_draws, its loop bounded by the arena's size
-  ((i + 1) * sz <= sizeof eng_arena[0]), as eng_phys can hold. (QA NV-15) hal/smk_input.h smk__extq: smk_ext_touch, an
-  ext key or a DAW / DRUM KIT / STEPS pad hit, read by lnp_pads_poll (a no to a question armed).
-- LIVEnPERF 2.0 (QA QW-V20-M2, the coordinator): seq.c midi_cc, after the value is set: lnp_on_cc_mix(t, slot)
-  (lnp_seq.c): CC 7 / CC 10 of the standard map are momentary, not "unsaved", as the tempo ALGORITHM moves; SAVE / STORE
-  writes them (lnp_parts.c lnp_ccm_back). tests/lnp_bk_test.c "M2".
-- LIVEnPERF 2.0 (QA BF-H-01): ui_studio.c drum_screen_input, ALGORITHM: lnp_on_algo first (the tempo on the drums'
-  pages, as on STAGE and GROOVE), SLOOP's track_select only when it declines (LNP_SEQ_UI). tests/lnp_tempo_test.c 6.
-- LIVEnPERF 2.1 (Jim 2026-12-18, the names PRESET / BANK / BANK LIST): upreset.c up_ui "DRUMS: NO PRESET" (was DRUM
-  TRACK: NO SOUND), as lnp_pages.c says it; ui_studio.c drum_black_pick "DRUM KICK" (was SOUND KICK, QA M21-20).
-  SLOOP's own song arranger texts (project.c, ui_song.c, ui_layers.c,
-  ui_studio.c, ui_input.c) keep SONG: that song is the arrangement, not a bank.
-- LIVEnPERF 2.2 (Jim: no click when a control moves; the Yei Edition's VOLUME fix, 6c177684): gains held for a block
-  of CTL samples stepped at its edge. Each now goes from the last block's value to this one's sample by sample, the
-  same samples while nothing moves (the golden renders unchanged). fx.c: mix_part_run a part's CHO / DLY / REV sends
-  (snd_last; THROW and STAGE SPACE through them); fx_buses the delay's REPEAT and LEVEL (dly_fb_last, dly_mix_last);
-  dust_process the drive, and the block DUST leaves or reaches 0 a fade (dust.d); mix_block USB AUDIO = FULL's MUTE
-  (usb_mute_was); djf_block / djf_run (master FILTER and the track FILTER): at open a fade to the signal over DJF_XO
-  blocks (djf_t xo), across the centre open first. drums.c drums_mix LEVEL, PAN and the sends (DR_RAMP, drums.g0 /
-  g1); slicer.c slicer_drums PAN and the sends from those. punch.c FLANGER's feedback in over its first 64 samples.
-  tests/lnp_ramp_test.c (each control, PUNCH's 27 effects, a scene / bank change in rehearsal and SHOW).
-- LIVEnPERF 2.2, second pass (Jim: no click from any value turned live): an engine's values read once per block
-  stepped under a held note. engines.c pe_last / pe_was / pe_moved / pe_rmp (the values as last rendered, a ramp);
-  voice.c track_render: PE_DIP (a value with names, VCE or the filter TYPE switched under sounding voices: out over 2
-  blocks, switched, back in over 2), pm_last and vmod cut0 / shp0 (core.h: the ENV / LFO amounts on FLT and SHP as
-  last rendered), pe_on; ramps in eng_blade.c, eng_tine.c, eng_clav.c, eng_acid.c, eng_sample.c, eng_drawbar.c,
-  eng_la.c (ALEN kept per note in v->s[6]), eng_ops4.c, eng_noise.c (noise_lvl), eng_formant.c; eng_phase.c
-  phase_move (the block rendered twice, crossfaded); eng_phys.c / phys_dsp.c px_modal_run (each mode's gain ramped,
-  da); eng_bbd.c bbd_juno_move, bbd_ensemble's depth0, bbd_feed while off, lnp_side_of's mono gating faded; eng_dco.c
-  dco_post, eng_strings.c strings_post. fx.c track_dist (DRIVE's gain, tone, make-up ramped, 0 <-> on crossfaded;
-  dist_was), fx_buses the reverb's SIZE / DAMP and the chorus' DEPTH (rev_g_last, rev_k_last, cho_d_last). The audit
-  (revision-2.2-rampas.txt): drums.c dr_ramps / dr_q (the drums' ramps once per block); djf_run's fade without 32-bit
-  overflow, djf_block DJF_ACROSS; mix_block lnp_mute read once; mix_part_run snd_rest. tests/lnp_ramp_test.c
-  engines_all, bus_into, the bank change's STAGE knobs back in 32 blocks.
-- LIVEnPERF 2.3 (audit of 2.2's clicks, L2 / L5): eng_phys.c phys_render, the old-values px_modal_block /
-  px_memb_block call of a POS / STRC move keeps the modes' states (S->u.m.s saved and put back: it zeroed the modes
-  above its own count, a ringing top mode with them). fx.c mix_units: a comment only (a part's t->p may hold its last
-  block's values while it renders). tests/lnp_ramp_test.c phys_modes.
-- LIVEnPERF 2.4 (the Auditor's 2.3.1 note, Jim's list): seq.c events_block, CC 120 / 123 on the drums' own channel
-  under IN = CH n is a channel the unit plays (LNP_DR_IN): the drums' voices cut; CC 121 calls lnp_midi_rac (lnp_seq.c:
-  the bend, the sustain, the pressure back) before the rest, midi_cc still sets EXPRESSION full.
-- (2.4, Jim 2026-12-21: the drums' tuning a bank's) project.c settings_write / dsu_boot / settings_save (marked): the
-  tunings' table now LNP_DTW_N 32 rows, "DTW2" (4 + 32 + 32 x 14 B packed, 7 bits a drum, lnp_dtw_pk) after the MIDI
-  part; 2.3's "DTW1" length still read, its table not taken. lnp_dtw_row / lnp_dtw_new / lnp_dtw_sig (a row's
-  signature, kept in the bank, Auditor M1) declared there; settings_write calls lnp_dtw_tidy first (rows no bank
-  names not written, Auditor M3).
-- (2.4, QA on 28abc69f) editor.c ed_service (marked): every controller frame waiting is taken in one pass (a host's
-  refresh arrives as several SysEx at once; one a loop lost the last ones). ui_draw.c draw_column (marked): the value
-  "FACTORY" fitted to 56 px as an engine name (GLO > SETUP's KNOB 4); fit (marked) keeps its 7 letters before
-  measuring (QA M-1 on 8e960e58: cut to 6 first, "FACTOR").
-- (2.4) project.c dsu_boot (marked): a settings object longer than this version's is read (its SYN kits, MIDI part and
-  tunings), the rest left: going back from a later version keeps them.
-- (2.4, the Auditor's sound pass: a note into a sounding voice no longer clicks) note_on of eng_ladder.c, eng_polymod.c,
-  eng_supersaw.c, eng_wave.c, eng_strings.c, eng_blade.c, eng_reed.c, eng_la.c, eng_ops4.c, eng_tine.c: the voice's
-  filters, feedback and pickup go on when it still sounds (env or env_out), cleared only when it is silent (they were
-  cleared at once: a step). engines.c swell_again / swell_fall: a swell started over falls ~4 ms first (STRINGS' CRSC,
-  BLADE's SLOW, LA's SWEL). A fresh note of every preset renders as before, bit for bit.
-- (2.4, the Auditor's sound pass) fx.c fx_buses (marked): the reverb's input clamped before its gain (SPACE full and
-  several parts: past 32 bits its sign turned).
-- (2.4, the Auditor's sound pass) voice.c track_render / engine_block (marked): the DCO's and STRINGS' post runs POST_TAIL
-  blocks after the last voice; a sound changed under sounding voices keeps the old one (XF_OLD, xf_hold) until its tail
-  is quiet, then switches. fx.c mix_part, mix_part_run, units_split use XF_OLD and xf_hold.
-- (2.4, the Auditor's sound pass) voice.c xf_tail: a sound with DRIVE, an INSERT or a FILTER the next one lacks rings out
-  before the switch, as the chorus. fx.c mix_part_run (marked): the DRIVE's and the FILTER's tail 40 blocks (16, or none
-  for the FILTER, before); a tail faded out leaves no state behind.
-- (2.4, the Auditor's sound pass) fx.c ins_swept (marked): FLANG's and CHOR's input into their empty line over 256
-  samples; mix_part_run: a muted part's INSERT at rest.
-- (2.4, the Auditor's sound pass) punch.c (marked): a loop begun on the division plays its first pass without the
-  seam's fade in (punch.live); REWIND's silence latched (k); ECHO's feedback in over 512 samples; FREEZE: the reverb's
-  halved lines given back in the mix (fc), the diffusers halved with them, its feed and the sends after it ramped
-  (fin). tests/lnp_snd24_test.c.
-- (2.4, the Auditor's sound pass) audio.c audio_out_quiet (marked): its 10 s run only while no voice sounds (project.c
-  audio_quiet): an automatic write no longer pauses a player's sound. lnp_stage.c lnp_as_late: the header's mark when
-  one has waited over 10 s. tests/lnp_aq24.sh.
-- (2.4) ui_layers.c layer_title (marked): a message too long beside the layer's name is drawn in its place.
-- (2.4) fx.c fx_buses (marked): the reverb's four lines: the difference to their low-pass clamped to 17 bits before its
-  gain (all four full: past 32 bits its sign turned; tests/lnp_ovf24_test.c).
-- (2.4, QA) fx.c track_dist (marked): DRIVE's ramp taken once a sample, out of MULQ12R (which takes its gain twice); mix_part_run
-  (marked): LEVEL and PAN start at the sound's own after silence, as the sends. audio.c audio_voice_look (new, main.c calls it each
-  turn): an automatic write's 10 s counted from the last voice seen.
-- (2.4, DevOps on the Elite) audio.c audio_out_quiet (marked): no automatic write before 3 s without a voice (AUDIO_REST):
-  notes by MIDI touch no control, and a write in a rest took 230 ms of the next one.
-- (2.5, Auditor L4 of 2.3) project.c settings_restore (marked): a backup's panel map is not checked any more (it is
-  never used, 2.3), so a bad one does not refuse the palette, the lights and the rest; panel_valid, its only user, out.
-- (2.5) project.c settings_write, settings_save, dsu_boot (marked): the user's 16 drum kits (lnp_ukt.h), the settings
-  object's last part, only while there is one; dsu_boot reads an object longer than it knows, the rest left.
-- (2.5, Port) midi_uart.c um_byte (marked): the controller HELLO's model byte kept (lnp_um_hm), so that another make on
-  the TRS jack is not called an SMK. tests/lnp_ctlh_test.c 11.
-- (2.5) drums.c, drum_synth.c, seq.c midi_cc_set, ui.c pc_poll, ui_draw.c, ui_studio.c (marked): the user's kits K1..K16
-  (46..61: DRUM_UKT, DRUM_KITS 62): drum_on plays each drum as its FROM kit's, drum_synth_on takes a kit's drum (TUNE,
-  DECAY, LEVEL), ds_on's level a function (ds_lg), a kit's name by lnp_kit_nm; a learned CC on KIT keeps its 46 kits;
-  Program Change leaves an empty K alone.
-- (2.5) ui_draw.c draw_column (marked): a column's gauge may fill from inside (lnp_col_z: a kit's LEVEL, from 0 dB);
-  ui_studio.c drum_screen_input (marked): a key picks its drum in a user's kit too. The kit's pages: lnp_kit.c.
-- (2.5, UX) ui_draw.c draw_foot (marked): a page title with n = 0 draws no "k/n" (a kit's NAME, one screen of its own).
-- (2.5) ui_draw.c fit, draw_column (marked): lnp_val7, the 7-letter values drawn whole (FACTORY, DRUM's RST ALL,
-  a kit's FROM: VINTAGE).
-- (2.5, the Auditor's sound pass) eng_ops4.c (own) ops4_render: the INDEX in Q8 and ramped every block, not only when a
-  knob moved (its envelope fell in whole steps: a buzz at the block's rate); tests/lnp_voz25_test.c.
-- (2.5, the Auditor's sound pass) eng_polymod.c (own) polymod_render: a DC blocker a voice (s[5], ~14 Hz) when WAVA is not
-  SAW (GROWL BASS, SWEEP LEAD); tests/lnp_voz25_test.c.
-- (2.5, the Auditor's sound pass) eng_drawbar.c drawbar_render (marked): no key-release click in a voice given up (stage 4);
-  tests/lnp_voz25_test.c.
-- (2.5, the Auditor's sound pass) eng_formant.c formant_block (new, marked), formant_render: VOWL, VOWL2 and TALK's share
-  glide under a sounding voice (fmt_gl, per part); tests/lnp_voz25_test.c.
-- (2.5, the Auditor's sound pass) fx.c master_pre, master_pre_usb, mix_block (marked): LOWCUT and OUTPUT MONO fade over
-  512 samples (out_w, out_fade), LOWCUT's filter from rest; the pedal's MUTE over 8 blocks, DAC and USB FULL (mute_g).
-  tests/lnp_fx25_test.c.
-- (2.5, the Auditor's sound pass) fx.c ins_drive, ins_swept, ins_run (marked): INSERT's LEVEL and FDBK glide (ins_rmp),
-  FLANG's and CHOR's DEPTH at INS_DSTEP a block; kept in ins_t's fields the type does not use.
-- (2.5, the Auditor's sound pass) fx.c djf_process (marked): a mix past +-140000 through the master FILTER scaled down for
-  the block (djf_sh), not clipped; within it, bit for bit as before.
-- (2.5, the Auditor's sound pass) punch.c (marked): ECHO's time held as it was keyed (punch.len); WOBBLE, FLANGER and
-  OCT UP after a loop held past the ring wait, dry, for the ring's past (punch.gap, punch_past).
-- (2.5, QA) eng_ladder.c (own) lad_k, LAD_KM (from eng_acid.c): the resonance held under what the ladder bears, in LADDER,
-  POLYMOD, WAVE, SUPERSAW and LA too (a whistle at 11 kHz with CUT near the top); tests/lnp_lad25_test.c.
-- (2.5, the Auditor's sound pass) eng_phase.c (marked): the bend (DCW) goes from the last block's to this one's sample by
-  sample while it moves (pd_glide, phase_bend, v->s[7]; a third copy of phase_loop, a still bend's as it was); a note
-  repeated keeps FOLD's DC blocker and the bend; a voice given up fades out with its bend. tests/lnp_phase25_test.c.
-- (2.4, DevOps) project.c settings_save (marked) and felucca.c: in the -test build only, the settings' write is capped, counted
-  and marked as every st_save, and MARKS type 10 says what changed (lnp_test.c lnp_t_st_save3, lnp_t_set_why).
-- (2.4.1, Jim 2026-12-22: the factory presets came with too much reverb) every eng_*.c preset table: the FX() sends REVERB and
-  DELAY only, lower (dry or near it; pads, strings and bells keep a light one, 24 of 127 at most); preset_trim.h follows, so
-  each is as loud as in 2.4. eng_la.c: DIGI PIANO (attack, chorus; DETUNE 0: two triangles apart cancelled a held note) and HAMR's attack (tools/gen_la_attacks.py).
-  eng_phase.c FOLD BASS / FOLD LEAD, eng_wave.c RESO BASS: a longer REL (they ended at once with no tail).
-- (2.5, on the Yei Edition's player's reports) main.c (marked): the battery's reading by lnp_batt.c lnp_bt_filt (the filter
-  in whole numbers stuck 31 off, as SLOOP's); its tables and thresholds 31 lower. hal/smk_input.h (marked): the pads as
-  function buttons by smk__pad_fn, one press = one hit (the notes' detector as it was); smk_master kept in the settings'
-  side record, its last three bytes (ui.c vol_put, project.c sections_flush, settings_write);
-  the last bank with it, where a power-on in rehearsal comes back (lnp_song.c lnp_boot).
-- (2.5, Jim 2026-12-22) eng_drawbar.c, fx.c (lnp_side_of), eng_bbd.c drw_side: WHEEL's rotary in stereo, a mono sum as it was.
-  GLIDE of the lead presets 54..64 (it was 20..40): eng_acid, analog, chip, dco, ladder, lofi, phase,
-  polymod, supersaw, trio.
-- (2.5, QA S24-R1) hal/lnp_flash_usb.h (new): the USB audio stream goes on while the flash erases or programs, from the wait
-  loop (felucca.c FL_WAIT_IDLE, fl_usb_begin / fl_usb_end); hal/fm1_flash.h fl_write (marked): FL_BEGIN / FL_END around a
-  page. tests/lnp_flusb25_test.c.
-- (2.6, Jim on the Pro) ui.c vol_put, vol_take, vol_poll: the last preset's place with the last bank (the side record's
-  last byte: its high half; 2.5's three bytes still read). tests/lnp_red26_test.c, lnp_vol25_test.c.
-- (2.6, QA FRZ-01) fx.c fx_buses (marked): the reverb's gains after PUNCH's FREEZE ramp from the hold (32767), not from the
-  gain before it: a tick in the tail. editor.c ED_NAMES (marked): the drums (NENGINES) answered, no names.
-- (2.6, the sound review of 2.5, SV25-01..12) all marked, at rest the same samples (golden renders unchanged):
-  punch.c: the ring written in and out of a held loop's span over 64 samples (punch_rec), ECHO's and FLANGER's feedback
-  out of it (punch.fr), GATE's gain slewed (punch.gg), WOBBLE read between samples, the next effect faded in with DEPTH
-  under 127, a loop waiting for its division heard in stereo. fx.c: TONE as it is now after silence (tflt_snap), the
-  filter's low-pass faded in (djf.xi). voice.c: SUS and the pressure glide (sus_g, at_g). eng_analog.c MIX, DRV and
-  eng_formant.c RAND ramped over the block.
-- (2.6, Jim 2026-12-22) eng_drawbar.c's sound is shared/engines/je_organ.c now, the J Edition's eng_wheel.c (Felucca-Engines, MIT:
-  LICENSES/MIT-Felucca-Engines.txt), with the stereo rotary; J-B3 (7) and J-FISA (29, LNP_FISA). wave_tables.h's WT_COMBO is in
-  je_organ_tables.h. upreset.c up_eng, lnp_parts.c lnp_fac_live / lnp_retired, project.c, editor.c ED_PRESET: 2.5's combo sounds, read as J-FISA's.
-- (2.6, Jim 2026-12-23) DCO's voice, envelopes, LFO and chorus are the J Edition's J-106: shared/engines/je_106.c, je_106_chorus.h,
-  je_106_tables.h (its eng_juno.c, juno_env.h, juno_chorus.c; Jr-106, KR-106: GPL-3.0), one copy for both firmwares; eng_dco.c the
-  host's side (pages, the envelope in engine_t.amp / fenv, dco_from25: a 2.5 sound). Its 256 patches stay in the J Edition.
-  eng_bbd.c bbd_juno and dco_tables.h removed. tests/shared_106_test.c (shared_106_ref.h: made in the J Edition's tree).
-- (2.6, the J Edition 0.6.5, fb9549ee) shared/engines/je_organ.c DRW_LAW: J-B3 is one generator of 91 tones, always (2.5's sounds
-  too); J-FISA as it was. voice.c lnp_b3_law (marked): LFO > PITCH on J-B3 is the scanner's vibrato, 8.8 cents a step.
-- (2.6) ui_input.c cur_btn (marked): GROOVE lights SEQ, as the drum pages beside it; punch.c, fx.c (marked): FREEZE's ramps.
-- (2.6) UI_SMALL on what runs once a sound or a load (gfx.c palette_set, theme_check; params.c param_format; project.c
-  proj_apply; eng_sample.c smp_user_scan; eng_slice.c slc_user_scan; felucca.c ota_show); engines.c defines it empty for
-  the host tests. drum_beat.c LNP_NO_BEAT=1: a build without J-BEAT. tools/gen_tables.py, main.c (marked):
-  JE_TAB_RAM (tab_ram.c), FM6_EXP2 in RAM.
-- (2.6) core.h, ui.c: a factory sound's mono field 2 = UNISON (PRESET_VOICE); J-OBX's UNI LEAD.
-- (2.6) tests/run_tests.sh SHARD / SHARDS: a part of the tests (release.yml, release-check: the packages first, the suite in 4 jobs).
-- (2.6) fx.c mix_part_run: with TONE to the right the track's tail is 160 blocks and fades out over its last 128, the
-  filter's state cleared after it (the high-pass held a fixed value, cut to 0 at the end: a tick after every note).
-  tests/lnp_tone_test.c.
-- (2.6) fx.c mix_block: the sum of the parts and the effects held at 36 times full scale (no turn past 32 bits after it).
-- (2.6) voice.c voice_alloc: a voice fading out (stage 4) taken for another note asks for room in the budget too (8 at most).
-- (2.6) punch.c: LPF, HPF and PHONE take 12 times full scale at most; GATE, AUTO-PAN and FADE OUT multiply in 64 bits.
-- (2.6) fx.c mix_part_run: a muted track's tail with TONE to the right runs out unheard, its filter at zero after it.
-- (2.6, Jim on the FM-1) shared/engines/je_106_chorus.h: the dry and the wet mixed in 64 bits, rounded (they were cut to steps
-  of 64: a hiss under a dying note). The J Edition's has the same line (its 407da673).
-- (2.6, QA RUIDO-03) fx.c djf_lp, djf_run, djf_process (marked): the FILTER's low-pass keeps what its shifts cut off for the
-  next sample, in 32 bits (dsp.c tsvf_lp as it was, for the others): no value left after a note to the left, the floor back
-  under -90 dB. (The first one, with 64-bit states, took a note away on the FM-1 with the drums: DevOps, 386db657.)
-  djf_fine, tflt_run, djf_process (marked), djf_t.up: a quiet block is filtered 64 times finer, still in 32 bits (Jim on
-  the FM-1, 956abb94: a low whistle as a tail ended; QA's fix: in whole steps the states rang a step at the cutoff).
-- (CPU, after 2.6.1; the same sound bit by bit, tests/lnp_eff_test.c) fx.c fx_buses (marked): reverb, delay and chorus skipped
-  with nothing coming in and their tails at rest. shared/engines/je_mini.c: no feedback worked out at EMPH 0, MINI_MUL.
-  eng_tine.c, eng_noise.c, eng_formant.c: no ramps run at rest; eng_tine.c: a partial that rang out. eng_clav.c: one pickup.
-  eng_phys.c, phys_dsp.c: a block's coefficients kept (px_modalc_t, px_stringc_t). eng_supersaw.c, eng_reed.c: an
-  oscillator at a time over the block.
-
-- (2.7) a synth's panel on the pages: params.c PAGES' PANEL rows, page_id (page_shown, page_desc through it), ui.c
-  page_first (the first page shown), ui_input.c edit_param and ui_draw.c draw_foot by page_id / lnp_panel_count, core.h
-  synpanel_t, JE_N_* and engine_t.panel, params.c JE_NAMES and PK_HAS, eng_dco.c DCO_PANEL. The lists and their words:
-  shared/engines/je_<engine>_panel.h, je_panel_names.h; lnp_panel.h, lnp_ui.c.
-  icons.c ICON_MAP: the engines' EDIT labels only with LNP_SEQ_UI (no icon on the rows).
-- (2.7) J-PRO's new controls, from the Yei Edition (its voice.c 4fecd91a, e4f524f6, 225bbc19). voice.c lfo_wave: the
-  three SHAPE switches summed (marked). track_render: lnp_lp / lnp_lf / lnp_ls, the LFO to pitch, filter and shape, which
-  WHEEL-MOD gates by the wheel and SOURCE MIX mixes with noise (marked; every other sound: the LFO as it was); the SMK's
-  wheel vibrato not with WHEEL-MOD on. The values: eng_polymod.c, packed in a USER record (lnp_xpack.h).
-
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.
-- (2.7 paso A) ui_input.c edit_param (marked): every F_INT with a list of names turns a name a detent (QA S27-04: PHYS's
-  CHRD, NOISE's LEN; LOFI's WAV# and DCY with them).
-- firmware/src/core.h, params.c, lnp_ui.c: the panel's rows 8 -> 12 (P_PKN 48), LIVEnPERF 2.7
-- firmware/src/params.c (page_id), lnp_ui.c: a panel's switch a place (LNP_SW, J-106 on the FM-1), LIVEnPERF 2.7
-- firmware/app.ld (.lnp_pad0), firmware/src/main.c (lnp_pad0), tools/build.py (pin_app), fx.c (lnp_mute_rest out of mix_part_run): the mixing code's place, LIVEnPERF 2.7
-2.7 (Jim 2026-12-25, UX ux/logica-de-control/definicion-de-controles-lnp): the wheels. lnp_ui.c lnp_edit_step: a preset's pages one sequence (EDIT ENV LFO FX ARP SEL) by K2 and K3, the drums' four and their FX; lnp_k4_turn: the fourth wheel the intensity of what is seen (LNP_K4_ROW from UX's table), nothing in GLO. lnp_stage.c: Show's shift (SAVE tapped: K3 the drums' volume, K4 the preset's), K2 the bank there, SAVE held and a knob turned cancels the save. lnp_smk.c: < > in Show the presets' wheel. No inherited file touched.
-- firmware/src/fx.c (LNP_FILL1 in mix_part_run), firmware/src/main.c (lnp_pada, lnp_padb), tools/build.py (pin_plan, pin_fill, PIN_FRONT): a measuring build's mix_part_run as long as the 2.6.2's, and (measure X.Y.7) the J-106's renders at their places, LIVEnPERF 2.7
-- tools/build.py pin_app (PIN_NEAR): the bytes around the nearest build tried, and that one taken up to 2 bytes from its place; the build given back is always the last one built (DevOps, 2.7).
-- firmware/src/voice.c track_render (PAD_GL_IN, PAD_GL_OUT, boards with pads only), eng_drawbar.c and shared/engines/je_organ.c (ORG_TABS: J-FISA's five tabs past REG 7; the Yei does not define it): the pads' ENGINE mode, LIVEnPERF 2.7 (Port).
-- tools/build.py main: LNP_PIN is 1 unless set (2.7, the Pro's and the Elite's measures of 2026-12-25); LNP_PIN=0 builds without the pin.
-- firmware/src/panel.c (LIGHTS_NS): the dim lights' MID and HIGH 1300 and 2600 ns (were 1000, 2000), LIVEnPERF 2.7 (Port); tests/ui_pages_test.c asks for these.
-- tests/target_budget.py, .txt: without CHIP's and TRIO's loops (no longer built), LIVEnPERF 2.7.
-- firmware/src/ui_draw.c (draw_foot): lnp_foot_groups, the footer's row of groups while editing, LIVEnPERF 2.7
-- seq.c midi_cc (marked): CC 1, the mod wheel, to lnp_modw; its two calls of events_block tell lnp_on_wheel first (a
-  wheel left up on the track chosen before); voice.c track_render (marked): that much vibrato at least,
-  AFTERTOUCH's own (SLOOP takes no CC 1).
-- J-OBX as the Yei Edition's 0.9.7 (LIVEnPERF 2.7): core.h engine_t.older and upreset.c (every loaded sound passes it
-  before its values are clamped), voice.c env_tick (marked: J-OBX's attack), params.c LNP_SW on every board (J-OBX's
-  eight switches, bits of P_X4 and P_X12), shared/engines/je_obx.c OBX_F1 and OBX_KEYB (optional, for this host).
-- firmware/src/fx.c (fxq, fx_take, fx_render, fx_due, cpu1_units_job, mix_block; marked), punch.c (fpend; marked): the three
-  buses rendered by the second core, one block late (LNP_FXLATE, 1; 0: as SLOOP), after the Yei Edition's c1fx, LIVEnPERF 2.7
-  firmware/src/cpu1.h LNP_PROF (a measuring build's counters, off: nothing compiled): fx.c mix_block, mix_units, mix_drums; main.c fm1_timer5_irq and the loop; audio.c; lnp_stats.c (after STATS' values); tools/build.py; release.yml measure Z = 9.
-  firmware/src/seq.c events_block (LNP_PROF only): PF_EV_HEAD, PF_EV_SEQ, two counters inside PF_EVENTS; off: nothing compiled.
-  firmware/src/usb.c uac_tap and main.c fm1_timer5_irq (LNP_PROF only): PF_TAP and the USB audio's two switches of a measuring build (cpu1.h LNP_PF_SW_*, STATS_CLR's byte); off: nothing compiled.
-- firmware/src/punch.c punch_process (marked): the ring at rest written with one store a sample (CPU, f27b9fcb), LIVEnPERF 2.7;
-  cpu1.h LNP_PF_SW_FX0, _PUNCH, _EV: the 2.7's savings off one by one in a measuring build (STATS_CLR's byte), LIVEnPERF 2.7
-- SLICE's BREAK out of the program (LIVEnPERF 2.7, Jim 2026-12-26): tools/gen_samples.py (docs/samples/examples/break.bin,
-  no SLC_BREAK_INIT, SMP_DATA 4 B), eng_slice.c slc_src, eng_sample.c smp_named; lnp_parts.c lnp_smp_miss says it.
-- J-PRO as the Yei Edition's a56674de (LIVEnPERF 2.7), marked: voice.c (J-PRO's volume attack, its cutoff and POLY MOD
-  gliding, .older's sounds), upreset.c (a packed record's values past 127, a retired engine's not clamped), engines.c
-  (fm6_track_loaded: lnp_pro_loaded with it), params.c, ui_input.c and core.h (synsw_t: a panel's place over several values).
