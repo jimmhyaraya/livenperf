@@ -962,4 +962,4 @@ same function, apply it by hand, add a test that fails without it, and add a lin
   ui_input.c (cz_poll), params.c (its ENV DCW page). Own: lnp_cz_book.h, lnp_cz_trim.h, lnp_czt.c.
 - J-PRO's WHEEL-MOD by a part's CC 1 too, on both boards (LIVEnPERF 2.7, UX), marked: voice.c; its places on the FM-1's
   panel. J-OBX's SYNC, F-ENV, TRACK as switches: params.c.
-- polyBLEP on a phase of a very low rate: dsp.c blep, two stops (LIVEnPERF 2.7, QA Y97-3), as the J Edition.
+- polyBLEP on a phase of a very low rate: dsp.c blep, its square unsigned (LIVEnPERF 2.7, QA Y97-3).
