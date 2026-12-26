@@ -3,7 +3,7 @@
 // unplug() / plug() let the tests (and anyone curious) pull the virtual cable.
 import { makePort } from "./port.js";
 import { makeMockDevice } from "#core/mock.js";
-import { decodeSetobj, decodeBank, LNP } from "#core/format.js";
+import { decodeSetobj, decodeBank, LNP, songLayOf } from "#core/format.js";
 import { encodeState } from "../state.js";
 
 export function demoBackend(opts = {}) {
@@ -16,7 +16,11 @@ export function demoBackend(opts = {}) {
   const sim = {
     watched: false, screen: null, timer: null, pos: 0, part: 0, next: null, barsLeft: null, six: 0, bar: 0, cue: null,
     set() { const so = decodeSetobj(dev.objs.get(LNP.OBJ_SETLIST)); return { so, slots: so.set.slot }; },
-    song(slot) { return slot == null ? null : decodeBank(dev.objs.get(LNP.OBJ_SONG0 + Math.floor(slot / 3)), Math.floor(slot / 3))[slot % 3]; },
+    song(slot) {                                         // (the unit's own song layout: 3, 4 or 14 a bank)
+      if (slot == null) return null;
+      const L = songLayOf(dev.objs), b = Math.floor(slot / L.perBank);
+      return decodeBank(dev.objs.get(LNP.OBJ_SONG0 + b), b, L)[slot % L.perBank];
+    },
     parts(so, slot) { const n = so.scn[slot].filter((p) => p.used).length; return Math.max(1, n); },
     state() {
       const { slots } = sim.set(), slot = slots[sim.pos] ?? null, sg = sim.song(slot);
