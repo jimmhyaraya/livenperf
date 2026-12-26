@@ -84,31 +84,31 @@ static const preset_t WHEEL_PRESETS[] = {
     {"Soft Flute", {1, 0, -2, 0, 0, 10, 0, 1}, {0, 64, 127, 55}, 0, 0, FX(0, 20, 15, 55), PAT(5)},
     {"Rock Drive", {7, 0, 0, 0, 0, 70, 100, 2}, {0, 64, 127, 40}, 0, 0, FX(35, 0, 10, 25), PAT(4)},
     /* Yei Edition: J-FISA's sounds, group O (WHEEL_COMBO_P0 on, three banks of 8). The first seven are LIVEnPERF's
-     * COMBO presets (eng_drawbar.c, after 1.2.3), as they were; their vibrato, transpose and level trim: WHEEL_X */
-    {"Garage Org", {20, 0, 0, 0, 0, 40, 60, 0}, {0, 64, 127, 30}, 0, 0, FX(20, 0, 6, 16)},           /* O11 */
-    {"Ska Organ", {18, 0, 0, 0, 0, 30, 10, 0}, {0, 70, 40, 20}, 0, 0, FX(0, 0, 14, 16)},
-    {"Surf Organ", {19, 0, 0, 0, 0, 20, 0, 1}, {0, 64, 127, 40}, 0, 0, FX(0, 0, 30, 40)},
-    {"Psych Org", {22, 0, 0, 0, 0, 30, 30, 2}, {0, 64, 127, 40}, 0, 0, FX(0, 0, 20, 30)},
-    {"60s Combo", {16, 0, 0, 0, 0, 10, 0, 0}, {0, 64, 127, 30}, 0, 0, FX(0, 0, 12, 24)},
-    {"Combo Org", {17, 0, 0, 0, 0, 20, 0, 0}, {0, 64, 127, 30}, 0, 0, FX(0, 0, 10, 20)},
-    {"Combo Bass", {21, 0, 0, 0, 0, 30, 20, 0}, {0, 64, 127, 16}, 0, 1, FX(0, 0, 0, 8)},
-    {"Mellow Tab", {23, 0, 0, 0, 0, 10, 0, 0}, {4, 64, 127, 50}, 0, 0, FX(0, 10, 10, 40)},
-    {"Full Combo", {20, 0, 1, 1, 0, 30, 20, 0}, {0, 64, 127, 35}, 0, 0, FX(0, 0, 10, 24)},           /* O21 */
-    {"Solo Reed", {19, 0, 0, 2, 0, 20, 30, 0}, {0, 64, 127, 30}, 0, 1, FX(0, 0, 24, 22)},
-    {"Bright Tab", {17, 0, 0, 2, 0, 40, 0, 0}, {0, 64, 127, 30}, 0, 0, FX(0, 0, 12, 20)},
-    {"Perc Combo", {18, 0, 0, 0, 1, 30, 0, 0}, {0, 64, 127, 30}, 0, 0, FX(0, 0, 10, 20)},
-    {"Tremolo Org", {16, 0, 1, 0, 0, 10, 0, 0}, {0, 64, 127, 40}, 0, 0, FX(0, 0, 16, 30)},
-    {"Rotary Cmb", {20, 0, 0, 0, 0, 30, 30, 1}, {0, 64, 127, 35}, 0, 0, FX(0, 0, 8, 22)},
-    {"Fuzz Organ", {22, 0, 1, 0, 0, 40, 110, 0}, {0, 64, 127, 30}, 0, 0, FX(40, 0, 8, 16)},
-    {"Spy Theme", {19, 0, 0, 0, 0, 20, 10, 0}, {0, 64, 127, 60}, 0, 0, FX(0, 0, 40, 50)},
-    {"Tex Mex", {20, 0, 0, 1, 0, 40, 40, 0}, {0, 64, 127, 25}, 0, 0, FX(0, 0, 6, 14)},               /* O31 */
-    {"Ballad Org", {23, 0, 1, 0, 0, 5, 0, 1}, {10, 64, 127, 70}, 0, 0, FX(0, 30, 10, 50)},
-    {"Dub Skank", {18, 0, 0, 0, 0, 40, 20, 0}, {0, 60, 0, 18}, 0, 0, FX(0, 0, 30, 20)},
-    {"Mod Organ", {16, 0, 0, 3, 0, 30, 20, 2}, {0, 64, 127, 40}, 0, 0, FX(0, 0, 14, 26)},
-    {"Carnival", {17, 0, 0, 1, 0, 20, 0, 0}, {0, 64, 127, 40}, 0, 0, FX(0, 0, 10, 30)},
-    {"Drive Solo", {22, 0, 0, 0, 0, 50, 90, 2}, {0, 64, 127, 35}, 0, 1, FX(20, 0, 20, 20)},
-    {"Psych Lead", {19, 0, 0, 2, 0, 30, 60, 2}, {0, 64, 127, 40}, 0, 1, FX(0, 0, 30, 40)},
-    {"Lo Bass", {21, 2, 0, 0, 0, 40, 0, 0}, {0, 64, 127, 12}, 0, 1, FX(0, 0, 0, 6)},
+     * COMBO presets (eng_drawbar.c, after 1.2.3), on the organ's own tabs (fisa_up) and with its keys: on and off at once; their vibrato, transpose and level trim: WHEEL_X */
+    {"Garage Org", {20, 0, 0, 0, 0, 40, 60, 0}, {0, 64, 127, 8}, 0, 0, FX(20, 0, 6, 16)},           /* O11 */
+    {"Ska Organ", {18, 0, 0, 0, 0, 30, 10, 0}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 14, 16)},
+    {"Surf Organ", {19, 0, 0, 0, 0, 20, 0, 1}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 30, 40)},
+    {"Psych Org", {22, 0, 0, 0, 0, 30, 30, 2}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 20, 30)},
+    {"60s Combo", {16, 0, 0, 0, 0, 10, 0, 0}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 12, 24)},
+    {"Combo Org", {17, 0, 0, 0, 0, 20, 0, 0}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 10, 20)},
+    {"Combo Bass", {21, 0, 0, 0, 0, 30, 20, 0}, {0, 64, 127, 8}, 0, 1, FX(0, 0, 0, 8)},
+    {"Mellow Tab", {23, 0, 0, 0, 0, 10, 0, 0}, {0, 64, 127, 8}, 0, 0, FX(0, 10, 10, 40)},
+    {"Full Combo", {20, 0, 1, 1, 0, 30, 20, 0}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 10, 24)},           /* O21 */
+    {"Solo Reed", {19, 0, 0, 2, 0, 20, 30, 0}, {0, 64, 127, 8}, 0, 1, FX(0, 0, 24, 22)},
+    {"Bright Tab", {17, 0, 0, 2, 0, 40, 0, 0}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 12, 20)},
+    {"Perc Combo", {18, 0, 0, 0, 1, 30, 0, 0}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 10, 20)},
+    {"Tremolo Org", {16, 0, 1, 0, 0, 10, 0, 0}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 16, 30)},
+    {"Rotary Cmb", {20, 0, 0, 0, 0, 30, 30, 1}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 8, 22)},
+    {"Fuzz Organ", {22, 0, 1, 0, 0, 40, 110, 0}, {0, 64, 127, 8}, 0, 0, FX(40, 0, 8, 16)},
+    {"Spy Theme", {19, 0, 0, 0, 0, 20, 10, 0}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 40, 50)},
+    {"Tex Mex", {20, 0, 0, 1, 0, 40, 40, 0}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 6, 14)},               /* O31 */
+    {"Ballad Org", {23, 0, 1, 0, 0, 5, 0, 1}, {0, 64, 127, 8}, 0, 0, FX(0, 30, 10, 50)},
+    {"Dub Skank", {18, 0, 0, 0, 0, 40, 20, 0}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 30, 20)},
+    {"Mod Organ", {16, 0, 0, 3, 0, 30, 20, 2}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 14, 26)},
+    {"Carnival", {17, 0, 0, 1, 0, 20, 0, 0}, {0, 64, 127, 8}, 0, 0, FX(0, 0, 10, 30)},
+    {"Drive Solo", {22, 0, 0, 0, 0, 50, 90, 2}, {0, 64, 127, 8}, 0, 1, FX(20, 0, 20, 20)},
+    {"Psych Lead", {19, 0, 0, 2, 0, 30, 60, 2}, {0, 64, 127, 8}, 0, 1, FX(0, 0, 30, 40)},
+    {"Lo Bass", {21, 2, 0, 0, 0, 40, 0, 0}, {0, 64, 127, 8}, 0, 1, FX(0, 0, 0, 6)},
 };
 #define WHEEL_COMBO_P0 5u        /* (Yei Edition) the first COMBO preset: J-FISA's group O is WHEEL_PRESETS[5..28] */
 #ifdef YEI_PX
@@ -119,30 +119,30 @@ static const preset_t WHEEL_PRESETS[] = {
 #define YVIB(d, r) P_LD_PIT + 1, d, P_LRATE + 1, r
 #define YLVL(l) P_LEVEL + 1, l
 static const yei_px_t WHEEL_X[] = {
-    [WHEEL_COMBO_P0 + 0] = {{YVIB(2, 90), YLVL(75)}},                       /* GARAGE ORG */
-    [WHEEL_COMBO_P0 + 1] = {{YLVL(86)}},                                   /* SKA ORGAN */
-    [WHEEL_COMBO_P0 + 2] = {{YLVL(68)}},                                    /* SURF ORGAN */
-    [WHEEL_COMBO_P0 + 3] = {{YVIB(3, 94), YLVL(73)}},                       /* PSYCH ORG */
-    [WHEEL_COMBO_P0 + 4] = {{YVIB(2, 90), YLVL(77)}},                      /* 60S COMBO */
-    [WHEEL_COMBO_P0 + 5] = {{YVIB(2, 90), YLVL(76)}},                       /* COMBO ORG */
-    [WHEEL_COMBO_P0 + 6] = {{P_TRANS + 1, -12, YLVL(79)}},                 /* COMBO BASS */
-    [WHEEL_COMBO_P0 + 7] = {{YVIB(1, 88), YLVL(77)}},                      /* MELLOW TAB */
-    [WHEEL_COMBO_P0 + 8] = {{YVIB(2, 90), YLVL(74)}},                      /* FULL COMBO */
-    [WHEEL_COMBO_P0 + 9] = {{YVIB(3, 92), YLVL(77)}},                      /* SOLO REED */
-    [WHEEL_COMBO_P0 + 10] = {{YLVL(74)}},                                  /* BRIGHT TAB */
-    [WHEEL_COMBO_P0 + 11] = {{YLVL(77)}},                                  /* PERC COMBO */
-    [WHEEL_COMBO_P0 + 12] = {{P_LD_AMP + 1, 50, P_LRATE + 1, 88, YLVL(73)}},   /* TREMOLO OR */
-    [WHEEL_COMBO_P0 + 13] = {{YLVL(73)}},                                  /* ROTARY CMB */
-    [WHEEL_COMBO_P0 + 14] = {{YVIB(2, 90), YLVL(72)}},                      /* FUZZ ORGAN */
-    [WHEEL_COMBO_P0 + 15] = {{YVIB(3, 86), YLVL(71)}},                      /* SPY THEME */
-    [WHEEL_COMBO_P0 + 16] = {{YVIB(2, 92), YLVL(73)}},                     /* TEX MEX */
-    [WHEEL_COMBO_P0 + 17] = {{YVIB(1, 86), YLVL(73)}},                     /* BALLAD ORG */
-    [WHEEL_COMBO_P0 + 18] = {{YLVL(89)}},                                  /* DUB SKANK */
-    [WHEEL_COMBO_P0 + 19] = {{YLVL(73)}},                                  /* MOD ORGAN */
-    [WHEEL_COMBO_P0 + 20] = {{YVIB(5, 96), YLVL(73)}},                     /* CARNIVAL */
-    [WHEEL_COMBO_P0 + 21] = {{YVIB(2, 92), YLVL(75)}},                      /* DRIVE SOLO */
-    [WHEEL_COMBO_P0 + 22] = {{YVIB(3, 94), YLVL(76)}},                      /* PSYCH LEAD */
-    [WHEEL_COMBO_P0 + 23] = {{P_TRANS + 1, -12, YLVL(81)}},                /* LO BASS */
+    [WHEEL_COMBO_P0 + 0] = {{YVIB(2, 90), YLVL(78)}},                       /* GARAGE ORG */
+    [WHEEL_COMBO_P0 + 1] = {{YLVL(82)}},                                   /* SKA ORGAN */
+    [WHEEL_COMBO_P0 + 2] = {{YLVL(78)}},                                    /* SURF ORGAN */
+    [WHEEL_COMBO_P0 + 3] = {{YVIB(3, 94), YLVL(75)}},                       /* PSYCH ORG */
+    [WHEEL_COMBO_P0 + 4] = {{YVIB(2, 90), YLVL(93)}},                      /* 60S COMBO */
+    [WHEEL_COMBO_P0 + 5] = {{YVIB(2, 90), YLVL(85)}},                       /* COMBO ORG */
+    [WHEEL_COMBO_P0 + 6] = {{P_TRANS + 1, -12, YLVL(91)}},                 /* COMBO BASS */
+    [WHEEL_COMBO_P0 + 7] = {{YVIB(1, 88), YLVL(86)}},                      /* MELLOW TAB */
+    [WHEEL_COMBO_P0 + 8] = {{YVIB(2, 90), YLVL(76)}},                      /* FULL COMBO */
+    [WHEEL_COMBO_P0 + 9] = {{YVIB(3, 92), YLVL(85)}},                      /* SOLO REED */
+    [WHEEL_COMBO_P0 + 10] = {{YLVL(83)}},                                  /* BRIGHT TAB */
+    [WHEEL_COMBO_P0 + 11] = {{YLVL(80)}},                                  /* PERC COMBO */
+    [WHEEL_COMBO_P0 + 12] = {{P_LD_AMP + 1, 50, P_LRATE + 1, 88, YLVL(88)}},   /* TREMOLO OR */
+    [WHEEL_COMBO_P0 + 13] = {{YLVL(72)}},                                  /* ROTARY CMB */
+    [WHEEL_COMBO_P0 + 14] = {{YVIB(2, 90), YLVL(76)}},                      /* FUZZ ORGAN */
+    [WHEEL_COMBO_P0 + 15] = {{YVIB(3, 86), YLVL(85)}},                      /* SPY THEME */
+    [WHEEL_COMBO_P0 + 16] = {{YVIB(2, 92), YLVL(76)}},                     /* TEX MEX */
+    [WHEEL_COMBO_P0 + 17] = {{YVIB(1, 86), YLVL(79)}},                     /* BALLAD ORG */
+    [WHEEL_COMBO_P0 + 18] = {{YLVL(82)}},                                  /* DUB SKANK */
+    [WHEEL_COMBO_P0 + 19] = {{YLVL(82)}},                                  /* MOD ORGAN */
+    [WHEEL_COMBO_P0 + 20] = {{YVIB(5, 96), YLVL(82)}},                     /* CARNIVAL */
+    [WHEEL_COMBO_P0 + 21] = {{YVIB(2, 92), YLVL(82)}},                      /* DRIVE SOLO */
+    [WHEEL_COMBO_P0 + 22] = {{YVIB(3, 94), YLVL(84)}},                      /* PSYCH LEAD */
+    [WHEEL_COMBO_P0 + 23] = {{P_TRANS + 1, -12, YLVL(91)}},                /* LO BASS */
 };
 #undef YVIB
 #undef YLVL
@@ -154,7 +154,7 @@ static const yei_px_t WHEEL_X[] = {
 static void fisa_up(int16_t *p)
 {
     enum { B16 = 1, S16 = 2, F8 = 4, O8 = 8, T8 = 16, S8 = 32, F4 = 64, S4 = 128, Q = 256, BR = 512 };
-    static const uint16_t REG[8] = {F8, F8 | F4 | Q, S8 | S4, O8 | T8, B16 | F8 | T8 | S8 | F4 | Q, B16 | F8, F8 | O8 | S8 | Q, B16 | F8 | F4};
+    static const uint16_t REG[8] = {F8, F8 | F4 | Q, S8 | F4, O8 | T8, B16 | F8 | T8 | S8 | F4 | Q, B16 | F8, F8 | O8 | S8 | Q, B16 | F8 | F4};
     uint32_t r = (uint32_t)p[P_E0], x;
     if (p[TONE_LAW] == 2)
         return;

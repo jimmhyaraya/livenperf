@@ -400,7 +400,7 @@ static void ypad3(void)
             int d3;
             yload(YG11[g] * 64u + pi);
             pn = jr_pn();
-            if (pn == &YEI_PCZ || pn == &YEI_PB3 || pn == &YEI_POBX || pn == &YEI_P80 || pn == &YEI_PJ8)   /* (their pads are the original's; tests/yei_czpanel_test.c,
+            if (pn == &YEI_PCOMBO || pn == &YEI_PCZ || pn == &YEI_PB3 || pn == &YEI_POBX || pn == &YEI_P80 || pn == &YEI_PJ8)   /* (their pads are the original's; tests/yei_czpanel_test.c,
                                                          * yei_b3panel_test.c, yei_obxpanel_test.c) */
                 break;
             memcpy(p0, t->p, sizeof p0);
@@ -650,6 +650,7 @@ static void ylim(void)
             jr_page = (uint8_t)(k < 3u ? k : 2u), jr_pads = k == 3u, jr_patch = k == 4u, jr_write = k == 5u;
             jr_plist = 0, jr_ppage = (uint8_t)(k == 4u ? 31u : 0u);
             smk_fbank = k & 1u;
+            jr_page = jr_pn()->pg[jr_page].name ? jr_page : 0u;   /* (J-FISA has two) */
             jr_view_t = k == 6u ? 50 : 0, jr_view = 2;
             jr_lm.db = 888;                             /* (the widest) */
             jr_lm.t = jr_lm.hold = fm1_ms;
@@ -921,7 +922,7 @@ int main(int argc, char **argv)
         ysynth();
         ysynth();
         jr_draw();
-        ycheck(jr_pads && jr_page == 2u, "Yei 0.3.1: another synth from the PADS page: the PADS page stays");
+        ycheck(jr_pads, "Yei 0.3.1: another synth from the PADS page: the PADS page stays");
         jr_pads = 0;
         jr_page = 1;
         jr_draw();
@@ -1311,14 +1312,14 @@ int main(int argc, char **argv)
             }
             ok = ok && (jr_pn()->pad[2].name || jr_pn() == &YEI_PCZ || jr_pn() == &YEI_PB3) && !jr_pn()->pad[15].name == (jr_pn() != &YEI_PB3 && jr_pn() != &YEI_P80) && jr_pn()->pad[0].name &&
                  strcmp(jr_pn()->pad[0].name, "KNOBS") && nf == (YG11[g] == YEI_GA ? 2u : YG11[g] == YEI_GP ? 5u :
-                        jr_pn() == &YEI_PB3 ? 7u : jr_pn() == &YEI_PCOMBO || jr_pn() == &YEI_POBX ? 2u : jr_pn() == &YEI_P80 ? 0u : jr_pn() == &YEI_PCZ || jr_pn() == &YEI_PJ8 ? 3u : 1u);   /* (0.7.9, JJ: no ROT pad, the wheel) */
+                        jr_pn() == &YEI_PB3 ? 7u : jr_pn() == &YEI_POBX ? 2u : jr_pn() == &YEI_P80 ? 0u : jr_pn() == &YEI_PCZ || jr_pn() == &YEI_PJ8 ? 3u : 1u);   /* (0.7.9, JJ: no ROT pad, the wheel) */
         }
         if (!ok)
             for (g = 0; g < 11u; g++)
                 for (yload(YG11[g] * YEI_GSIZE), q = 0; q < 16u; q++)
                     if (!jr_pn()->pad[q].name || (q == 15u))
                         printf("yei:   %s pad %u %s\n", jr_pn()->logo, (unsigned)q + 1u, jr_pn()->pad[q].name ? jr_pn()->pad[q].name : "free");
-        ycheck(ok, "Yei 0.7: pad 16 free but for J-B3's and J-C80's, 1 and 3 the synth's, one colour; free pads: J-106's 14, J-PRO's 4, 5, 14, 15, J-B3's 3, 8 .. 13, J-FISA's 6, J-CZ1's 3, 4, J-OBX's 15");
+        ycheck(ok, "Yei 0.7: pad 16 free but for J-B3's and J-C80's, 1 and 3 the synth's, one colour; free pads: J-106's 14, J-PRO's 4, 5, 14, 15, J-B3's 3, 8 .. 13, J-CZ1's 3, 4, J-OBX's 15");
         ysetup();
         TSEL->p[P_AMODE] = 0;
         yui_button(B_ARP, 100);
@@ -1475,7 +1476,7 @@ int main(int argc, char **argv)
             }
         }
         ysetup();
-        ycheck(ok && n == 2u, "P-03: RANGE pad lit 10 / 26 / 55 / 100 % on the two synths that have it");
+        ycheck(ok && n == 1u, "P-03: RANGE pad lit 10 / 26 / 55 / 100 % on the synth that has it");
     }
 
     /* YEI-P-04: the faders pick the value up again after the same preset is loaded again (A12 Brass Swell: A11's
@@ -1976,16 +1977,13 @@ int main(int argc, char **argv)
                    "YEI-P-10: B27's VCF LFO 64 reads 10.0, a click down 63");
         }
     }
-    {   /* YEI-P-13: what a pad keeps to put back (GLIDE, VIB ON, PERC) is forgotten by a load (0.7: J-MINI's GLIDE is
+    {   /* YEI-P-13: what a pad keeps to put back (GLIDE) is forgotten by a load (0.7: J-MINI's GLIDE is
          * pad 3; J-PRO's B LO FREQ keeps nothing, B's waves are lit pads of their own: below) */
-        struct { uint32_t g; const yei_panel_t *pn; int pad; uint32_t id; int16_t set, def; const char *what; } C[3] = {
-            {YEI_GM, &YEI_PMONO, 2, P_GLIDE, 90, YPN_GLIDE_DEF, "YEI-P-13: J-MINI GLIDE: what it kept is forgotten by a load"},
-            {YEI_GO, &YEI_PCOMBO, 3, P_LD_PIT, 40, YC_VIB_DEF, "YEI-P-13: J-FISA VIB ON: the same"},
-            {YEI_GO, &YEI_PCOMBO, 4, P_E4, 4, 1, "YEI-P-13: J-FISA PERC: the same"}};
+        struct { uint32_t g; const yei_panel_t *pn; int pad; uint32_t id; int16_t set, def; const char *what; } C[1] = {
+            {YEI_GM, &YEI_PMONO, 2, P_GLIDE, 90, YPN_GLIDE_DEF, "YEI-P-13: J-MINI GLIDE: what it kept is forgotten by a load"}};
         uint32_t c, i;
-        ycheck(!strcmp(YEI_PMONO.pad[2].name, "GLIDE") && !strcmp(YEI_PCOMBO.pad[3].name, "VIB ON") &&
-               !strcmp(YEI_PCOMBO.pad[4].name, "PERC"), "YEI-P-13: the pads that keep a value are where the check presses");
-        for (c = 0; c < 3u; c++) {
+        ycheck(!strcmp(YEI_PMONO.pad[2].name, "GLIDE"), "YEI-P-13: the pad that keeps a value is where the check presses");
+        for (c = 0; c < 1u; c++) {
             int ok = 1;
             yload(C[c].g * YEI_GSIZE);
             TSEL->p[C[c].id] = C[c].set;                /* (this preset's value, edited) */
@@ -2056,10 +2054,10 @@ int main(int argc, char **argv)
         }
         yload(0);
     }
-    {   /* YEI-P-14: the global knobs (not the preset's) are marked: FX RTM HDS ETM REP, J-106 / J-FISA TUNE */
+    {   /* YEI-P-14: the global knobs (not the preset's) are marked: FX RTM HDS ETM REP, J-106 TUNE */
         static const yei_panel_t *const PN[5] = {&YEI_P106, &YEI_PMONO, &YEI_PFIVE, &YEI_PCOMBO, &YEI_P80};
-        /* (TUNE on J-106's DCO, J-MINI's CTRL and J-FISA's) */
-        static const uint32_t NG[5] = {5, 5, 4, 5, 4};
+        /* (TUNE on J-106's DCO and J-MINI's CTRL) */
+        static const uint32_t NG[5] = {5, 5, 4, 4, 4};
         uint32_t y, pg, k, n;
         int ok = 1;
         for (y = 0; y < 5u; y++) {

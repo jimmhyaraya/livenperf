@@ -52,8 +52,8 @@ static const char *const YCB_DIAL[YEI_NPG][8] = {
     {"VOLUME", "SPEED", "LEVEL"},
     {"VINTAGE", "TIME", "LEVEL", "HEADS", "TIME", "REPEAT", "LEVEL", "LEVEL"}};
 static const yei_pad_t YCB_PAD2[15] = {
-    {"BOOST 16'", YC_PA, "16'"}, {"BOOST 8'", YC_PA, "8'"}, {"BOOST 4'", YC_PA, "4'"}, {"BOOST 2 2/3'", YC_PA, "2 2/3'"},
-    {"BOOST ALL", YC_PA, "All"}, {"MULTI-TONE", YC_PA, "Mlt"}, {"BASS ON", YC_PA, "On"}, {"BASS SHARP", YC_PA, "Shp"},
+    {"BOOST 16'", YC_PA, "16'"}, {"BOOST 8'", YC_PA, "8'"}, {"BOOST 4'", YC_PA, "4'"}, {"BOOST 2 2", YC_PA, "2 2/3'"},
+    {"BOOST ALL", YC_PA, "All"}, {"MULTITONE", YC_PA, "Mlt"}, {"BASS ON", YC_PA, "On"}, {"BASS SHRP", YC_PA, "Shp"},
     {"BASS PERC", YC_PA, "Per"}, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE};
 #define YC_NO {"", 0, YEI_K_NONE, 0, 0}
 const yei_panel_t YEI_PCOMBO = {
@@ -69,10 +69,10 @@ const yei_panel_t YEI_PCOMBO = {
         YEI_FX_PAGE_C(YC_COLFX),
     },
     .pad = {
-        {"BASS 16'", YC_PA, "Bas 16'"}, {"STRINGS 16'", YC_PA, "Str 16'"}, {"FLUTE 8'", YC_PA, "Flu 8'"}, {"OBOE 8'", YC_PA, "Obo 8'"},
-        {"TRUMPET 8'", YC_PA, "Trp 8'"}, {"STRINGS 8'", YC_PA, "Str 8'"}, {"FLUTE 4'", YC_PA, "Flu 4'"}, {"STRINGS 4'", YC_PA, "Str 4'"},
+        {"BASS 16'", YC_PA, "Bas 16'"}, {"STRING 16", YC_PA, "Str 16'"}, {"FLUTE 8'", YC_PA, "Flu 8'"}, {"OBOE 8'", YC_PA, "Obo 8'"},
+        {"TRUMPET 8", YC_PA, "Trp 8'"}, {"STRINGS 8", YC_PA, "Str 8'"}, {"FLUTE 4'", YC_PA, "Flu 4'"}, {"STRINGS 4", YC_PA, "Str 4'"},
         {"2 2/3'", YC_PA, "2 2/3'"}, {"BRILLIANT", YC_PA, "Bri"}, {"VIB FAST", YC_PA, "Fst"}, {"VIB HEAVY", YC_PA, "Hvy"},
-        {"VIB ON", YC_PA, "On"}, {"PERC SHORT", YC_PA, "Sht"}, {"PERC ON", YC_PA, "On"}, YEI_PAD_FREE,
+        {"VIB ON", YC_PA, "On"}, {"PERC SHRT", YC_PA, "Sht"}, {"PERC ON", YC_PA, "On"}, YEI_PAD_FREE,
     },
     .pad2 = YCB_PAD2,
     .psec = YCB_PSEC,

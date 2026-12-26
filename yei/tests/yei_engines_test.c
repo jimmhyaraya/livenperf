@@ -22,6 +22,8 @@
 
 #define YEI_CPU_MAX 1.6           /* a J-MINI / J-PRO / J-FISA voice: at most this many JUNO voices */
 #define YEI_CPU_MAX80 1.0         /* a J-C80 voice: at most one JUNO voice (eight of them, the JUNO six) */
+/* a block of the engine alone; J-FISA's organ is one for all its keys, after the voices (fx.c) */
+#define ENG_BLOCK(t, o) (track_render(t, o, CTL), (t)->engine == ENGI_WHEEL ? fisa_amp(t, o, CTL) : (void)0)
 #define LIM_RAW (8 * 32768)       /* one voice into track_render: at most 8x full scale (a Q15 voice is out << 1 of VOICE_FS;
                                    * the ladder's resonance and the mixer drive go past it by design, as in LIVEnPERF);
                                    * past this, a sum of eight could wrap int32 in fx.c */
@@ -146,7 +148,7 @@ static void check_raw(uint32_t e, uint32_t pi, cres_t *res)
                 trk_note_on(t, CH[k], 127);
         for (b = 0; b < FS / CTL; b++) {        /* 1 s */
             engine_block(t);
-            track_render(t, o, CTL);
+            ENG_BLOCK(t, o);
             for (i = 0; i < CTL; i++) {
                 int32_t a = o[i] < 0 ? -o[i] : o[i];
                 pk = a > pk ? a : pk;
@@ -160,7 +162,7 @@ static void check_raw(uint32_t e, uint32_t pi, cres_t *res)
                                                  * 1.9 s, as the original): a whole slow cycle more before "silent" */
             for (b = 0; b < 2u * FS / CTL; b++) {
                 engine_block(t);
-                track_render(t, o, CTL);
+                ENG_BLOCK(t, o);
                 for (i = 0; i < CTL; i++) {
                     int32_t a = o[i] < 0 ? -o[i] : o[i];
                     pk = a > pk ? a : pk;

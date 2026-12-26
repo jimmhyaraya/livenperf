@@ -50,7 +50,7 @@ static void yrender(uint32_t e, uint32_t pi, const pset_t *ps, float *l, float *
     for (k = 0; k < 4u && ps[k].id >= 0; k++)
         t->p[ps[k].id] = ps[k].v;
     for (k = 0; k < 3u; k++)
-        trk_note_on(t, K[k], 100);
+        trk_note_on(t, K[k] - (e == ENGI_WHEEL ? 24u : 0u), 100);   /* (J-FISA: the grey keys too) */
     for (b = 0; b < NS / CTL; b++) {
         if (b == NS / CTL / 3u) {                       /* (a new note, legato over the first: the glide) */
             trk_note_on(t, 69, 100);
@@ -129,7 +129,7 @@ static const struct {
     {"J-PRO   MOD K7  F-SUSTAIN", ENGI_POLYMOD, "Init", {{P_ED_FLT, 30}, END}, PM_FSUS, 0, 120},
     {"J-PRO   MOD K8  F-RELEASE", ENGI_POLYMOD, "Init", {{P_ED_FLT, 30}, {P_REL, 100}, END}, PM_FREL, 0, 110},
     {"J-PRO   pad 5   KEY TRACK", ENGI_POLYMOD, "Init", {{P_E6, 50}, END}, PM_TRK, 1, 2},
-    {"J-FISA  VOI K1  SPREAD", ENGI_WHEEL, "", {END}, P_SPRD, 0, 100, 1},
+    {"J-FISA  ORG K1  BASS VOLUME", ENGI_WHEEL, "", {{FS_BAS, 1}, END}, FS_BVOL, 20, 100},
     {"J-C80   VCF K6  SINE LEVEL", ENGI_DUAL, "", {END}, P_FM2_DEC, 20, 100},
     {"J-C80   VCF K3  F-ATTACK", ENGI_DUAL, "", {END}, P_FM1_DEC, 20, 100},
     {"J-C80   VCF K4  F-DECAY", ENGI_DUAL, "", {END}, P_FM1_SUS, 20, 100},
@@ -159,8 +159,8 @@ static const struct {
     {"J-DX7   LFO K2  UNISON DETUNE", ENGI_FM6, "", {{P_VOICE, V_UNISON}, END}, P_DETUNE, 0, 100, 2},
     {"J-DX7   LFO K8  SPREAD", ENGI_FM6, "", {END}, P_SPRD, 0, 100, 1},
     {"J-DX7   pad 11  LFO TRIG", ENGI_FM6, "", {{P_LD_SHP, 40}, {P_LRATE, 40}, END}, P_LTRIG, 0, 1},
-    {"J-FISA  VIB K3  LFO WAVE", ENGI_WHEEL, "", {{P_LD_PIT, 40}, END}, P_LWAVE, 0, 3},
-    {"J-FISA  VIB K6  INSERT MIX", ENGI_WHEEL, "", {{P_ITYPE, 1}, END}, P_IMIX, 127, 0},
+    {"J-FISA  ORG K2  VIB SPEED", ENGI_WHEEL, "", {{FS_VIB, 4}, END}, FS_VSPD, 0, 100},
+    {"J-FISA  ORG K3  PERC LEVEL", ENGI_WHEEL, "", {{FS_PER, 2}, END}, FS_PLEV, 0, 100},
     {"J-B3    VIB K1  LFO WAVE", ENGI_TONE, "", {{P_LD_PIT, 40}, END}, P_LWAVE, 0, 3},
     {"J-B3    VIB K4  VIB DELAY", ENGI_TONE, "", {{P_LD_PIT, 40}, END}, P_LFADE, 0, 100},
     {"J-B3    VIB K5  GLIDE", ENGI_TONE, "", {{P_VOICE, V_MONO}, END}, P_GLIDE, 0, 60},

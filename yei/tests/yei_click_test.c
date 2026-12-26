@@ -266,9 +266,9 @@ int main(void)
     pjump("J-C80 PW 0 -> 127", ENGI_DUAL, "Brass 16+8", 40, C8_V(0, C8_PW), 0, 127, 0);
     pjump("J-C80 BRILLIANCE 0 -> 127", ENGI_DUAL, "Brass 16+8", 40, C8_BRI, 0, 127, 0);
     pjump("J-C80 INITIAL LEVEL 0 -> 127", ENGI_DUAL, "Brass 16+8", 40, C8_V(0, C8_IL), 0, 127, 0);
-    pjump("J-FISA BODY -8 -> 8", ENGI_WHEEL, "Garage Org", 52, P_E2, -8, 8, 0);
-    pjump("J-FISA REG 0 -> 23 (wheels to COMBO)", ENGI_WHEEL, "Garage Org", 52, P_E0, 0, 23, 0);
-    pjump("J-FISA DRV 0 -> 127", ENGI_WHEEL, "Garage Org", 52, P_E6, 0, 127, 0);
+    pjump("J-FISA tabs, none -> all", ENGI_WHEEL, "Garage Org", 52, FS_TAB, 0, 127, 0);
+    pjump("J-FISA boosters, none -> all", ENGI_WHEEL, "Garage Org", 52, FS_BOO, 0, 31, 0);
+    pjump("J-FISA BASS VOLUME 0 -> 127", ENGI_WHEEL, "Garage Org", 40, FS_BVOL, 0, 127, 0);
     pjump("J-106 chorus OFF -> I", ENGI_JUNO, "", 40, P_CHOR, 0, 1, 0);
     pjump("J-106 chorus I -> OFF", ENGI_JUNO, "", 40, P_CHOR, 1, 0, 0);
     pjump("J-106 chorus I -> II", ENGI_JUNO, "", 40, P_CHOR, 1, 2, 0);

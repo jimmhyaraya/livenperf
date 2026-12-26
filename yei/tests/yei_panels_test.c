@@ -146,7 +146,7 @@ int main(void)
                 if (seen[id]++)
                     FAIL("%s %s K%u (%s): parameter %u on two knobs", P->logo, P->pg[g].name, k + 1u, K->name, id);
             }
-        if (seen[P_LEVEL] || seen[P_ITYPE] || (seen[P_IMIX] && P->engi != ENGI_DUAL) || np < 3u || P->pg[np - 1u].k[7].param != P_LEVEL || P->pg[np - 1u].k[0].param != P_VINT)
+        if (seen[P_LEVEL] || seen[P_ITYPE] || (seen[P_IMIX] && P->engi != ENGI_DUAL) || np < (P->engi == ENGI_WHEEL ? 2u : 3u) || P->pg[np - 1u].k[7].param != P_LEVEL || P->pg[np - 1u].k[0].param != P_VINT)
             FAIL("%s: LEVEL is the FX page's K8 only, VINTAGE its K1, INSERT on no knob", P->logo);
         for (k = 0; k < 31u; k++) {         /* (0.7: a second page, where there is one; with it a pad may be free) */
             const yei_pad_t *D = k < 16u ? &P->pad[k] : P->pad2 ? &P->pad2[k - 16u] : 0;

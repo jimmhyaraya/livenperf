@@ -29,7 +29,6 @@ static const struct { uint8_t list; int8_t off, n; uint8_t p[12]; } GROUP[] = {
     {0, 0, 3, {2, 3, 4}},                                   /* J-106 RANGE */
     {8, 0, 3, {0, 1, 2}}, {8, 0, 3, {3, 4, 5}}, {8, 0, 4, {16, 17, 18, 19}}, {8, 0, 3, {24, 25, 26}},   /* J-8 FREQ MOD, PWM, ASSIGN MODE, KEY MODE */
     {6, 0, 3, {13, 14, 15}},                                 /* J-B3's LESLIE */
-    {3, 0, 8, {7, 8, 9, 10, 11, 12, 13, 14}},               /* J-FISA's voices */
     {4, 0, 6, {0, 1, 2, 3, 4, 5}}, {4, 0, 5, {8, 9, 10, 11, 12}}, {4, 0, 12, {16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27}},   /* J-C80 FEET, SUB OSC, TONE */
     {5, 0, 4, {4, 5, 6, 7}},                                /* J-CZ1 LINE SELECT */
     {10, 0, 2, {2, 3}}, {10, 0, 2, {6, 7}}, {10, 1, 2, {9, 10}}, {10, 0, 3, {16, 17, 18}},   /* J-OBX SAW / PULSE, OSC 2, LFO */
@@ -105,7 +104,7 @@ int main(void)
             for (q = seen, at = 0; q; q &= q - 1u)
                 at++;
             done[9]++;
-            if (i > 11u || at != i || at < 4u || !(seen >> 8) || b2 != nb - 1u)
+            if (i > 11u || at != i || at < (pn == &YEI_PCOMBO ? 3u : 4u) || !(seen >> 8) || b2 != nb - 1u)
                 FAIL(9, "%s: KNOB BANK: %u presses round, pages %x, the other bank %u", pn->logo, i, (unsigned)seen, b2);
             jr_page = jr_pads = jr_pp2 = 0;
         }

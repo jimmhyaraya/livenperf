@@ -3309,6 +3309,8 @@ static void jr_draw(void)
         jr_page_for(pn);
         ui.force = 1;
     }
+    if (jr_page >= jr_npage(pn))                        /* (a page this synth does not have: its first) */
+        jr_page = 0;
     if (mono || light) {                                /* the panel's screen keeps its colours in any palette (GREY */
         ux.mono = ux.light = 0;                         /* and MONO would grey the text): the text ramps in colour */
         ux.gen++;
