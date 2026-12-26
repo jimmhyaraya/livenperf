@@ -10,6 +10,7 @@ jumps    three parts of OPEN SWEEP held with the drums, the first one's chord le
 sounds   the drums and eight notes held, the sound changed under them (RAIN PLUCK, E-PIANO), 20 times a block
 hold     RAIN PLUCK, the drums, KILL MID held 3 s of every 4, the chord struck again every 12 s: --minutos, half of them with
          the USB audio being recorded (thrown away). Meanwhile STATS is asked for again and again: how long the answer takes
+rec      the USB audio's recording started and stopped four times a block, under eight notes, the drums and KILL MID
 A case fails with late halves in 2 or more of its 5 blocks. It SOUNDS and changes the live sound; it stores no song and no
 preset. MULTI is switched on for the jumps through object 40, put back at the end as medicion_26.py does, and compared."""
 import argparse
@@ -143,6 +144,31 @@ class Corte(Modos):
             nombre, len(ida), ida[len(ida) // 2], ida[int(len(ida) * .99)], ida[-1],
             "; gaps the computer told: %d" % self.huecos if con_usb else ""), flush=True)
 
+    def empieza_y_para(self, n):
+        """the recording started and stopped under eight held notes, the drums and KILL MID (the cut's limit may change with it)"""
+        t, m = self.t, self.m
+        m.q.carga(*m.busca("RAIN PLUCK", 14))
+        m.q.cc(CC_EFECTO, (PUNCH["KILL MID"] * 128 + NFX - 1) // NFX)
+        m.play(True)
+        try:
+            for b in range(n):
+                t.stats(clear=True)
+                m.notas(OCHO, 110)
+                t.wait(500)
+                m.q.cc(CC_PUNCH, 127)
+                for _ in range(4):
+                    self.usb(True)
+                    t.wait(1000)
+                    self.usb(False)
+                m.q.cc(CC_PUNCH, 0)
+                m.notas(OCHO, 0)
+                self.bloque("rec on / off", b + 1)
+                t.wait(1000)
+        finally:
+            m.q.cc(CC_PUNCH, 0)
+            m.notas(OCHO, 0)
+            self.usb(False)
+
     def todo(self, bloques, minutos, usb, solo):
         self.res, self.rec, lista = [], None, self.lista()
         try:
@@ -152,6 +178,8 @@ class Corte(Modos):
                 self.sostenido(minutos / 2 if usb else minutos, False, bloques)
             if usb and "usb" in solo:
                 self.sostenido(minutos / 2, True, bloques)
+            if usb and "rec" in solo:
+                self.empieza_y_para(bloques)
             self.m.play(False)
             if "jumps" in solo:
                 self.saltos(bloques)
@@ -183,7 +211,7 @@ def main():
     a.add_argument("--bloques", type=int, default=5)
     a.add_argument("--minutos", type=float, default=10)
     a.add_argument("--sin-usb", action="store_true")
-    a.add_argument("--solo", default="sounds,hold,usb,jumps", help="these cases alone")
+    a.add_argument("--solo", default="sounds,hold,usb,rec,jumps", help="these cases alone")
     a.add_argument("--salida", default="corte-27")
     o = a.parse_args()
     if not o.emulador and not o.jim_dijo_si:
