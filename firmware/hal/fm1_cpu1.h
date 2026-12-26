@@ -42,6 +42,15 @@
 #define FM1_C1_SYNC() __asm__ volatile("csync" ::: "memory")
 /* the same for src/ (tools/build.py: no inline asm nor register macro there); LNP_FILL1 (fx.c), a measuring build */
 static inline __attribute__((always_inline)) void fm1_c1_sync(void) { FM1_C1_SYNC(); }
+/* LNP_PADE of them in a row (eng_slice.c lnp_pade; tools/build.py pin_eng): bytes in the image, run by nothing */
+#if defined(LNP_PADE) && LNP_PADE > 0
+#define FM1_STR_(x) #x
+#define FM1_STR(x) FM1_STR_(x)
+static inline __attribute__((always_inline)) void fm1_c1_fill(void)
+{
+    __asm__ volatile(".rept " FM1_STR(LNP_PADE) "\n\tcsync\n\t.endr" ::: "memory");
+}
+#endif
 
 extern void fm1_c1_entry(void);
 extern uint32_t _c1_ustack[], _c1_sstack_top[];

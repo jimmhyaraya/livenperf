@@ -204,12 +204,19 @@ def build_loader():
 PIN_FRONT = "KEEP(*(.lnp_pada)) *(.text.dco_render) KEEP(*(.lnp_padb)) *(.text.dco_post) "
 
 
-def build_app(pad=0, fill=0, front=None):
+PIN_LAST = (0, 0, None)             # (the last build_app's: pin_eng adds its own to them)
+
+
+def build_app(pad=0, fill=0, front=None, eng=0):
+    global PIN_LAST
+    PIN_LAST = (pad, fill, front)
     flags = [*CFLAGS, *BOARD_DEFS[BOARD], "-Ifirmware/hal", "-Ifirmware/src", "-Ibuild/gen"]
     if pad:                         # LIVEnPERF 2.7: main.c lnp_pad0 (pin_app)
         flags.append(f"-DLNP_PAD0={pad}")
     if fill:                        # fx.c LNP_FILL1
         flags.append(f"-DLNP_PAD1={fill}")
+    if eng:                         # eng_slice.c lnp_pade
+        flags.append(f"-DLNP_PADE={eng}")
     if front is not None:           # main.c lnp_pada, lnp_padb: the J-106's renders first, each at its place
         flags += [f"-DLNP_PADA={front[0]}", f"-DLNP_PADB={front[1]}"]
     for flag in ("FELUCCA_FLASH", "FELUCCA_OTA", "FELUCCA_OTA_DRYRUN", "FELUCCA_CDC", "FELUCCA_UART",
@@ -408,6 +415,43 @@ def pin_app(built, j106=False):
     return build_app()
 
 
+PIN_ENG = "supersaw_note_on"        # the first function of the engines that follow SLICE's: SUPERSAW .. J-8, J-OBX
+
+
+def pin_eng(built):
+    """(2.7, LNP_PIN=3, measure X.Y.6) after pin_app: those engines too a whole number of ways from the measured build,
+    with instructions of eng_slice.c lnp_pade. The FM-1, 2026-12-26: J-8 and J-OBX, the same instructions as the 2.6.2's
+    but 2036 bytes further, took a note more off with the drums. Not there, or mix_block moved: built without, and said"""
+    key = BOARD + ("-test" if os.environ.get("LNP_TEST") == "1" else "")
+    ref, mix, last = pin_ref(f"{key}:{PIN_ENG}"), pin_ref(key), PIN_LAST
+
+    def off(b, name, r):
+        return (pin_sym(b[1], name)[0] - r + PIN_WAY // 2) % PIN_WAY - PIN_WAY // 2
+    if ref is None or mix is None:
+        print(f"pin: no measured place for {key}:{PIN_ENG}: the engines as they fall")
+        return built
+    n, out = 0, built
+    try:
+        for _ in range(6):
+            at = off(out, PIN_ENG, ref)
+            if abs(at) <= PIN_NEAR:
+                if abs(off(out, "mix_block", mix)) > PIN_NEAR:
+                    break
+                print(f"pin: {PIN_ENG} {at:+d} bytes from {ref:#x} (whole ways apart), {n} instructions before it; "
+                      f"mix_block {off(out, 'mix_block', mix):+d}")
+                return out
+            if n:
+                unit = max(2, (pin_sym(out[1], "lnp_pade") or (0, 0))[1] // n // 2 * 2)
+                n = (n - at // unit) % (PIN_WAY // unit)
+            else:
+                n = 16                                          # (a few first: they say how long one is)
+            out = build_app(*last, eng=n)
+    except SystemExit:
+        pass
+    print(f"pin: {PIN_ENG} did not come to its place ({n} instructions): the engines as they fall")
+    return build_app(*last)
+
+
 def check(img, syms, dis, rt):
     errors, notes = [], []
     m = re.search(r"^([0-9a-f]+) .*\s_start$", syms, re.M)
@@ -578,8 +622,10 @@ def main():
         img, syms, dis, rt = build_app()
     # (2.7, measured on the Pro and the Elite 2026-12-25: with LNP_PIN=1 the 2.7 sheds what the 2.6.2 does and the
     # passage's F3 sounds; without, more notes are shed; 2 is worse) every build pins the mixing; LNP_PIN=0: as it falls
-    if os.environ.get("LNP_PIN", "1") in ("1", "2"):   # (2: the J-106's renders at their places too)
+    if os.environ.get("LNP_PIN", "1") in ("1", "2", "3"):   # (2: the J-106's renders at their places too; 3: pin_eng)
         img, syms, dis, rt = pin_app((img, syms, dis, rt), os.environ.get("LNP_PIN") == "2")
+    if os.environ.get("LNP_PIN") == "3":
+        img, syms, dis, rt = pin_eng((img, syms, dis, rt))
     errors, notes = check(img, syms, dis, rt)
     hal_err = mmio_check()
     errors += hal_err

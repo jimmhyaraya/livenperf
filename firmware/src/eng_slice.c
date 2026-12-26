@@ -433,6 +433,14 @@ static void slice_spread(track_t *t, voice_t *v, uint32_t r)
     v->s[4] = (int32_t)((pk & ~(15u << 2)) | d.seg << 2);
 }
 
+/* LIVEnPERF 2.7 (tools/build.py pin_eng, a measuring build): bytes that put the engines after this one, SUPERSAW to
+ * J-OBX, where the measured build has them. In .done, which no engine without its own envelope is asked (voice.c .ownenv):
+ * the compiler lays the functions in the order the engines name them, and these come just before SUPERSAW's */
+#if defined(LNP_PADE) && LNP_PADE > 0
+static int lnp_pade(track_t *t, voice_t *v) { (void)t; (void)v; fm1_c1_fill(); return 1; }
+#else
+#define lnp_pade 0
+#endif
 static const engine_t ENG_SLICE = {
     "SLICE", {"SLCE", "PLAY"},
     {
@@ -447,5 +455,5 @@ static const engine_t ENG_SLICE = {
     },
     SLICE_PRESETS, sizeof(SLICE_PRESETS) / sizeof(SLICE_PRESETS[0]), -1, slice_note_on, slice_render,
     0xFB2C, {P_E0, P_E1, P_E3, P_E6}, 0, slice_amp,
-    0, 0, 0, 0, slice_spread,                           /* (LIVEnPERF after 1.2.3: UNISON's spread) */
+    0, 0, 0, lnp_pade, slice_spread,                    /* (LIVEnPERF after 1.2.3: UNISON's spread) */
 };

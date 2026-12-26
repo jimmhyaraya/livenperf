@@ -19,3 +19,8 @@ smk37:dco_render       020569f6
 smk37:dco_post         020579e4
 smk37-test:dco_render  02057a30
 smk37-test:dco_post    02058a1e
+# (LNP_PIN=3, measure X.Y.6) the first of the engines from SUPERSAW to J-OBX
+fm1:supersaw_note_on         02052b6c
+fm1-test:supersaw_note_on    02053018
+smk37:supersaw_note_on       0205a93a
+smk37-test:supersaw_note_on  0205b974

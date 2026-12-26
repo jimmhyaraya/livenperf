@@ -160,5 +160,37 @@ check(off == 0, f"landed on by a neighbour: found {off} {calls}")
 off, calls = jumpy(lambda p: p - 10 if p <= 542 else p + 10)
 check(off is None, f"far from it whatever the bytes: a release stops {off} {calls}")
 
+# (2.7, 2026-12-26) the engines after SLICE's at their places too, whatever a filling instruction takes
+def eng(shift, unit, moves=0, fits=4096):
+    er, calls = build.pin_ref("fm1:supersaw_note_on"), []
+    mr = build.pin_ref("fm1")
+
+    def fake(pad=0, fill=0, front=None, eng=0):
+        calls.append((pad, fill, eng))
+        if eng * unit > fits:
+            raise SystemExit("overflow")
+        return (b"%d" % eng, (f"{er + shift + (eng * unit + 14 if eng else 0):08x} l     F .text\t\t 00000068 supersaw_note_on\n"
+                f"{mr + (moves if eng else 0):08x} l     F .text\t\t 00002b4a mix_block\n") +
+                (f"02054000 l     F .text\t\t {eng * unit + 2:08x} lnp_pade\n" if eng else ""), "", "")
+    keep, board, last = build.build_app, build.BOARD, build.PIN_LAST
+    build.build_app, build.BOARD, build.PIN_LAST = fake, "fm1", (3894, 0, None)
+    try:
+        out = build.pin_eng(fake())
+    finally:
+        build.build_app, build.BOARD, build.PIN_LAST = keep, board, last
+    check(all(c[:2] == (3894, 0) for c in calls[1:]), f"mix_block's bytes kept {calls}")
+    check(len(calls) == 1 or out[0] == b"%d" % calls[-1][2], "the build given back is the last one built")
+    return (build.pin_sym(out[1], "supersaw_note_on")[0] - er + 2048) % 4096 - 2048, out[0]
+
+
+check(build.pin_ref("fm1:supersaw_note_on") == 0x02052B6C, "the engines' measured place")
+check(eng(0, 2) == (0, b"0"), "there already: nothing")
+for d in (2600, 2036, 3592, 30, 4000):
+    for u in (2, 4):
+        o = eng(d, u)[0]
+        check(abs(o) <= 2, f"{d} bytes further, {u} bytes each: {o} from its place")
+check(eng(2600, 2, moves=8)[1] == b"0", "mix_block moved with them: without")
+check(eng(2600, 2, fits=1000)[1] == b"0", "they do not fit: without")
+
 print("lnp_pin:", "FAILED" if fails else "ok")
 sys.exit(1 if fails else 0)
