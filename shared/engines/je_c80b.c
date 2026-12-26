@@ -20,7 +20,8 @@
  * ring modulator C8_RM C8_RS C8_RD C8_RA C8_RE (as je_c80.c), and the ensemble after the voices: C8_CHO (0 off, 1 chorus,
  * 2 tremolo), C8_CSP C8_CDP (its speed and depth).
  * The key moves all the filters an octave an octave; the host's LFO (the SUB OSCILLATOR), the velocity and the touch the
- * low-pass 3.08 times as far as the high-pass (39K, 120K), BRILLIANCE 3.1 (220K, 680K).
+ * low-pass 3.08 times as far as the high-pass (39K, 120K), BRILLIANCE 3.1 (220K, 680K). A channel's resonance and
+ * RESONANCE count the same, half each (220K, 220K): with it in the middle a Q of 0.9 to 2.8.
  *
  * The host defines, before the include, C8_V and those of both, C8_MEM(t) (the part's c8_part_t, zeros when the engine
  * takes it), C8_TOUCH(t), C8_VEL(t, v) as je_c80.c's; it calls c8_note_on, c8_block (once a block, before the voices),
@@ -53,6 +54,9 @@ typedef struct {
 } c8_part_t;
 static inline c8_part_t *c8_part(const track_t *t) { return (c8_part_t *)C8_MEM(t); }
 #define C8_P(t, k, x) ((int32_t)(t)->p[C8_V(k, x)])
+/* what the levers and the envelope add up to, to the filters' steps: an octave each 9.3 of theirs, as told apart
+ * by six tones of a recorded one beside these (E: the chip's own is not printed); its KEY is exact, a wire to the chip */
+#define C8_LAWC(x) ((x) + (((x) - (102 << 8)) >> 1))
 /* a time's value to the tables': ATTACK 1 ms .. 1 s, DECAY and RELEASE 10 ms .. 10 s */
 #define C8_AT(x) (((x) * 95 + 63) / 127)
 #define C8_DR(x) (32 + C8_AT(x))
@@ -130,11 +134,11 @@ static void c8_block(track_t *t)
 {
     c8_part_t *ps = c8_part(t);
     const int16_t *p = t->p;
-    int32_t x, mix = p[C8_MIX], res = p[C8_RES] - 64;
+    int32_t x, mix = p[C8_MIX], res = p[C8_RES];
     uint32_t i, k, nz = 0;
     for (k = 0; k < 2u; k++) {
-        int32_t lp = C8_P(t, k, C8_LPF) << 8, hp = C8_P(t, k, C8_HPF) << 8, rl = clamp(C8_P(t, k, C8_RL) + res, 0, 127) << 8,
-                rh = clamp(C8_P(t, k, C8_RH) + res, 0, clamp(hp >> 5, 0, 127)) << 8,      /* (at the bottom, 30 Hz, no peak) */
+        int32_t lp = C8_P(t, k, C8_LPF) << 8, hp = C8_P(t, k, C8_HPF) << 8, rl = (C8_P(t, k, C8_RL) + res) << 7,
+                rh = clamp((C8_P(t, k, C8_RH) + res) << 7, 0, clamp(C8_LAWC(hp), 0, 3968) << 3),      /* (at the bottom, 30 Hz, no peak) */
                 m = clamp((k ? mix : 127 - mix) * 520, 0, 32767), g = mulq15(C8_P(t, k, C8_LEV) * 258, m),
                 gs = mulq15(C8_P(t, k, C8_SIN) * 258, C8_SGN), gn = C8_P(t, k, C8_NOI) * 258,
                 pw = C8_P(t, k, C8_PW) << 8, pd = C8_P(t, k, C8_PWM) << 8, st = ps->on ? C8_SWG : 1 << 20;
@@ -286,8 +290,9 @@ static void c8_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
         /* what moves both filters: the key as far as the note; 3.08 to 1 the LFO and the host's, the velocity (from 84, the
          * middle of what the keys give), the touch; BRILLIANCE 22.5 steps and 7.3 either way */
         mv = m->cutoff + ((((int32_t)C8_VEL(t, v) - 84) * C8_P(t, k, C8_IB) * 115) >> 6) + (((at >> 3) * C8_P(t, k, C8_AB)) >> 5);
-        cl = clamp(ps->lp[k] + kv + mv + (fe >> 8) + bri * 90, 0, 127 << 8);
-        ch = clamp(ps->hp[k] + kv + ((mv * 83) >> 8) + (((fe >> 8) * 120) >> 8) + bri * 29, 0, 127 << 8);
+        fe = c8_hi(fe, 0x00CCCCCC);                    /* (5 V by 47K beside the levers' 10.6 by 39K: 50 steps at the most) */
+        cl = clamp(C8_LAWC(ps->lp[k] + fe + bri * 90) + mv + kv, 0, 127 << 8);
+        ch = clamp(C8_LAWC(ps->hp[k] + ((fe * 120) >> 8) + bri * 29) + ((mv * 83) >> 8) + kv, 0, 127 << 8);
         cl0 = c->cl ? c->cl - 1 : cl, ch0 = c->cl ? c->ch - 1 : ch;
         c->cl = cl + 1, c->ch = ch + 1;
         if (!(a0 | a1)) {                              /* silent: its filters rest */
