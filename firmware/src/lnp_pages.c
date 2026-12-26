@@ -2820,7 +2820,7 @@ UI_SMALL static void lnp_graph_info(void)
     lnp_bl_draw();                                       /* (0.9.1: the battery log, in place of the credits) */
     return;
 #endif
-    for (i = 0; i < 4u; i++) {                           /* (2.0: the credits in lnp_glo_help, a port's INFO too) */
+    for (i = 0; i < 6u; i++) {                           /* (2.0: the credits in lnp_glo_help, a port's INFO too) */
         lnp_gh_t h;
         const char *c = lnp_glo_help(GR_LINFO, i, &h);
         cv_text(h.x, h.y, &FONT_S, c, pal[h.tone]);

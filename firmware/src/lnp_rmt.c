@@ -602,11 +602,12 @@ static const lnp_ghl_t LNP_GH_PED[] = {{"PEDAL CH OFF", 14, 22, 1, 0xFF}, {0, 14
                                                           * GLO k/n", lnp_glo_ref) */
 static const lnp_ghl_t LNP_GH_RMT[] = {{"REMOTE OFF", 14, 22, 1, 0xFF},
                                        {0, 14, 40, 1, 0xFF}};   /* (2.3: "CTRL CHANNEL: GLO k/n") */
-static const lnp_ghl_t LNP_GH_INFO[] = {{"JIMMHY ARAYA, JAIME MEDEL", 14, 40, 4, 0xFF},   /* (the credits, Jim 2.7: some engines are the
-                                          * Yei Edition's; then BETA) */
-                                        {"THANKS TO FELUCCA, SLOOP", 14, 62, 2, 0xFF},
-                                        {"AND SNOOP37", 14, 80, 2, 0xFF},
-                                        {"BETA: UPDATE MAY WIPE DATA", 14, 98, 4, 0xFF}};
+static const lnp_ghl_t LNP_GH_INFO[] = {{"CREATED BY JIMMHY ARAYA", 14, 36, 4, 0xFF},   /* (the credits, Jim 2.7; then BETA) */
+                                        {"FEATURING YEI ENGINES", 14, 49, 4, 0xFF},
+                                        {"BY JAIME MEDEL", 14, 62, 4, 0xFF},
+                                        {"THANKS TO FELUCCA, SLOOP", 14, 76, 2, 0xFF},
+                                        {"AND SNOOP37", 14, 89, 2, 0xFF},
+                                        {"BETA: UPDATE MAY WIPE DATA", 14, 102, 4, 0xFF}};
 static const lnp_ghl_t LNP_GH_SETUP[] = {{"KNOB 4, SAVE: CALIB, FACTORY", 14, 4, 4 | LNP_GH_BW, 3},
 #if BOARD_SMK37
                                          {"CALIB ALL, OR WHEELS ONLY", 14, 26, 2, 3},   /* (2.4, Marketing) */
