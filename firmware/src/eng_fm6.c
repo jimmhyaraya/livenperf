@@ -1,172 +1,85 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
-/* FM6: classic 6-operator FM (SLOOP 2.4, from Felucca 1.0.1). The synthesis is msfa (Dexed's core), ported to
- * integer C in fm6_core.c (Apache-2.0); this file is the engine around it.
+ * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
+ * Copyright (C) 2026 Jimmhy Araya (LIVEnPERF) */
+/* J-DX7 (engine 9, FM6 up to 2.5): six-operator FM, the engine shared with the J Edition (shared/engines/je_dx7.c). Here:
+ * where LIVEnPERF's patches come from, and how its values name the engine's.
  *
- * The patch is the sound: every synth part has one (fm6_patch, the generic 155-byte single-voice layout: six
- * operators with their 4-rate / 4-level envelopes, keyboard level and rate scaling, velocity, ratio or fixed
- * frequency, detune; 32 algorithms, feedback, LFO, pitch envelope, transpose). It is edited in the web editor
- * (EDITOR_PROTOCOL.md FM6_*) and loaded from the PTCH slots. Unlike Felucca 1.0, a SLOOP project does not hold
- * it (project_t is full): the project keeps PTCH (P_E7) as it keeps every macro, and a load (project, preset,
- * user preset, PTCH turned) puts the slot's patch back on the track (fm6_track_loaded / fm6_poll). A patch the
- * editor sent is the track's own until the track loads another; "Store in bank" (fm6_bank.c) keeps it.
- * On the device the eight EDIT values are macros on top of it:
- *   ALG   PAT = the patch's algorithm, 1..32 another one
- *   FB    added to the patch's feedback (0..7)
- *   MLVL  the output level of every operator that is not a carrier (-36 .. +36 dB): the brightness
- *   MRAT  added to the coarse ratio of the modulators (ratio mode only)
- *   MEG   the modulators' envelope times: + slower (rates down to 40 steps), - faster
- *   VMOD  added to the modulators' velocity sensitivity (0..7)
- *   DTUN  spreads the carriers apart in pitch (up to about +-36 cents between the outer ones)
- *   PTCH  loads a patch: F1..F8 the factory patches, B1..B27 the patch bank (fm6_bank.c, flash)
- * The operator envelopes are the voice's amplitude and end it (engine_t.ownenv / done): the track's ADSR and
- * ENV DEST do nothing here. The track's FLT moves MLVL (LFO -> FLT), SHP the feedback, PIT the pitch (glide,
- * tune: the voice's pitch and fine factor). Six voices per part at most (engine_t.poly).
- *
- * State (RAM, NPART parts: the drum track runs no engine): per voice an fm6_note_t (fm6_note, 244 bytes, a
- * side array in the pool: voice_t.s[] is too small), per part the patch, the patch through the macros
- * (fm6_eff, rebuilt in the audio ISR when either changes) and the LFO (once a block). Adapted from Felucca
- * 1.0.1: no modulation matrix, the velocity is the voice's (UNISON scales it), the fine factor comes in
- * vmod_t.fine (voice.c folds it into inc for the other engines). */
-#include "fm6_core.c"
+ * A part's patch comes from a PTCH slot: F1..F8 the factory's, B1..B27 the patch bank in flash (fm6_bank.c, imported
+ * voices), F9..F16 (2.6, after the bank: PTCH is never renumbered). A USER sound keeps PTCH and the macros, not the
+ * patch. A patch the web editor sent is the part's own until it loads another; "Store in bank" keeps it.
+ * ALG and FB are the values themselves (2.6): a patch put in from PTCH or the editor brings its own. DX7_X_ALG, DX7_X_FB
+ * keep the bank patch's they were set with: another voice stored in that slot later brings its own to the sounds that
+ * had not changed them (fm6_relink). ALG 0 is a sound of before 2.6 (PAT), or one made from the defaults (the web app). */
+#define DX7_ALG P_E0
+#define DX7_FB P_E1
+#define DX7_MLVL P_E2
+#define DX7_MRAT P_E3
+#define DX7_MEG P_E4
+#define DX7_VMOD P_E5
+#define DX7_DTUN P_E6
+#define DX7_OFF P_X12            /* the operators off; EDIT 3 shows one: */
+#define DX7_X_OP P_X0            /* which (1..6) */
+#define DX7_X_ON P_X1            /* it, on or off (fm6_ops) */
+#define DX7_X_ALG P_X13          /* the bank patch's ALG (1..32), FB + 1; 0: not a bank's */
+#define DX7_X_FB P_X14
+#define FM6_POLY 6               /* engine_t.poly */
+#define DX7_POLY FM6_POLY
+#define DX7_NT NPART
+#define DX7_MEM(t) ((fm6_part_t *)eng_arena_of(t, ENGI_FM6))
+#define DX7_BUS(t, out) ((out) == cv_buf ? cv_aux : DX7_MEM(t)->bus)   /* (core 1's voices: voice.c cv_go) */
+#ifndef DX7_UNI_K
+#define DX7_UNI_K (VOICE_FS * 2 / 5)
+#endif
+/* Jim 2026-12-12 (tools/velocity_engines.py: 2.4 dB from 40 to 127 against ~17 for the other engines): 5 ~17 dB, as the
+ * SMK-37's velocity squared; 3 ~10 dB, the FM-1's linear */
+#ifndef DX7_KVS_MIN
+#if defined(LNP_VEL_SMK) ? LNP_VEL_SMK : BOARD_SMK37
+#define DX7_KVS_MIN 5
+#else
+#define DX7_KVS_MIN 3
+#endif
+#endif
+#ifndef DX7_DECLICK
+#define DX7_DECLICK 1
+#endif
+#define DX7_SPREAD 1
+static uint32_t trk_nvoice(const track_t *t);            /* voice.c */
+static uint32_t fm6_vel(const track_t *t, const voice_t *v)   /* (mono_play: UNISON's voices hold a share) */
+{
+    uint32_t nv = t->p[P_VOICE] == V_UNISON ? trk_nvoice(t) : 1u, x = v->vel;
+    x = nv >= NVOICE ? (x * 100u + 35u) / 36u : nv > 1u ? x * 2u : x;
+    return x > 127u ? 127u : x;
+}
+#ifndef DX7_VEL
+#define DX7_VEL(t, v) fm6_vel(t, v)
+#endif
+#define DX7_AT_SHP(m) ((m)->at_shp)      /* AFTERTOUCH > SHAPE moves the feedback, as before */
+#include "../../shared/engines/je_dx7.c"
+#include "../../shared/engines/je_dx7_voices.h"
 #include "felucca_fm6.h"         /* tools/gen_fm6_patches.py: FM6_INIT, FM6_FACTORY[] */
 
-#define FM6_POLY 6               /* engine_t.poly */
-typedef struct {                 /* a part's FM6 state: its engine arena (engines.c) */
-    fm6_note_t note[FM6_POLY];
-    int32_t bus[2][FM6_N];       /* fm6_core_render's modulator buses: the part's own, so parts render on both cores */
-} fm6_part_t;
 #define FM6_BANK_N 27u           /* patch bank slots (fm6_bank.c) */
-#define FM6_NSLOT (FM6_NFACTORY + FM6_BANK_N)   /* PTCH: F1..F8, B1..B27 */
-#define FM6_PACKED 128u
+static const uint8_t FM6_FACTORY2[][FM6_PACKED] = {      /* F9.. */
+    DX7V_CRYSTAL_EP, DX7V_SLAP_BASS, DX7V_FRETLESS, DX7V_VIBES, DX7V_STEEL_DRUM, DX7V_FLUTE, DX7V_HARMONICA, DX7V_CHOIR_AAH,
+};
+#define FM6_F2 (FM6_NFACTORY + FM6_BANK_N)               /* PTCH of F9 */
+#define FM6_NSLOT (FM6_F2 + NELEM(FM6_FACTORY2))         /* PTCH: F1..F8, B1..B27, F9..F16 */
 
-static uint8_t fm6_patch[NPART][FP_SIZE + 1u];  /* the parts' patches (main loop writes, then fm6_pgen) */
-static volatile uint32_t fm6_pgen[NPART];        /* +1 after each write of fm6_patch[t] (LIVEnPERF, Felucca #315: 32 bits,
-                                                 * no wrap back to a stale gen) */
 static uint8_t fm6_slot[NPART];                  /* the PTCH value last loaded (main loop); 0xFF = none */
-static struct {                                  /* the patch through the macros: the audio ISR's copy */
-    uint8_t p[FP_SIZE + 1u];
-    uint32_t gen;                                /* (LIVEnPERF, Felucca #315: as fm6_pgen) */
-    uint8_t alg, fb, ok;
-    int16_t e[7];                                /* P_E0..P_E6 it was made with */
-    int32_t dt[6];                               /* DTUN: per operator, Q24 log2 */
-} fm6_eff[NPART];
-static fm6_lfo_t fm6_lfo[NPART];
-static int32_t fm6_lfo_v[NPART], fm6_lfo_d[NPART];   /* this block's LFO value and delay (Q24) */
-/* the voices' fm6_note_t: the part's engine arena (engines.c eng_arena_of) */
-
-/* ------------------------------------------------------- patch formats --- */
-/* the highest value of each byte of the 155-byte voice */
-static uint32_t fm6_max(uint32_t i)
-{
-    static const uint8_t OPMAX[21] = {99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 3, 3, 7, 3, 7, 99, 1, 31, 99, 14};
-    static const uint8_t VMAX[19] = {99, 99, 99, 99, 99, 99, 99, 99, 31, 7, 1, 99, 99, 99, 99, 1, 5, 7, 48};
-    if (i < 126u)
-        return OPMAX[i % 21u];
-    if (i < FP_NAME)
-        return VMAX[i - 126u];
-    return 126u;
-}
-
-/* every value inside its range (a name byte outside 32..126 becomes a space) */
-static void fm6_sanitize(uint8_t *v)
-{
-    uint32_t i;
-    for (i = 0; i < FP_SIZE; i++) {
-        if (i >= FP_NAME)
-            v[i] = v[i] < 32u || v[i] > 126u ? ' ' : v[i];
-        else if (v[i] > fm6_max(i))
-            v[i] = (uint8_t)fm6_max(i);
-    }
-    v[FP_SIZE] = 0;
-}
-
-/* 128-byte packed record (the 32-voice bank's) -> 155-byte voice; bits a record does not use are ignored */
-static void fm6_unpack(const uint8_t *b, uint8_t *v)
-{
-    uint32_t k, i;
-    for (k = 0; k < 6u; k++) {
-        const uint8_t *o = b + k * 17u;
-        uint8_t *d = v + k * FP_OP;
-        for (i = 0; i < 11u; i++)
-            d[i] = o[i] & 0x7Fu;
-        d[FP_LC] = o[11] & 3u;
-        d[FP_RC] = (o[11] >> 2) & 3u;
-        d[FP_RS] = o[12] & 7u;
-        d[FP_DET] = (o[12] >> 3) & 15u;
-        d[FP_AMS] = o[13] & 3u;
-        d[FP_KVS] = (o[13] >> 2) & 7u;
-        d[FP_OL] = o[14] & 0x7Fu;
-        d[FP_MODE] = o[15] & 1u;
-        d[FP_FC] = (o[15] >> 1) & 31u;
-        d[FP_FF] = o[16] & 0x7Fu;
-    }
-    for (i = 0; i < 9u; i++)
-        v[FP_PR1 + i] = b[102 + i] & 0x7Fu;              /* pitch EG, algorithm */
-    v[FP_ALG] &= 31u;
-    v[FP_FB] = b[111] & 7u;
-    v[FP_OKS] = (b[111] >> 3) & 1u;
-    for (i = 0; i < 4u; i++)
-        v[FP_LFS + i] = b[112 + i] & 0x7Fu;
-    v[FP_LKS] = b[116] & 1u;
-    v[FP_LFW] = (b[116] >> 1) & 7u;
-    v[FP_LPMS] = (b[116] >> 4) & 7u;
-    v[FP_TRNSP] = b[117] & 0x7Fu;
-    for (i = 0; i < 10u; i++)
-        v[FP_NAME + i] = b[118 + i] & 0x7Fu;
-    fm6_sanitize(v);
-}
-
-/* 155-byte voice -> 128-byte packed record (7-bit bytes: it travels in SysEx as it is) */
-static void fm6_pack(const uint8_t *v, uint8_t *b)
-{
-    uint32_t k, i;
-    for (k = 0; k < 6u; k++) {
-        const uint8_t *o = v + k * FP_OP;
-        uint8_t *d = b + k * 17u;
-        for (i = 0; i < 11u; i++)
-            d[i] = o[i] & 0x7Fu;
-        d[11] = (uint8_t)((o[FP_LC] & 3u) | (o[FP_RC] & 3u) << 2);
-        d[12] = (uint8_t)((o[FP_RS] & 7u) | (o[FP_DET] & 15u) << 3);
-        d[13] = (uint8_t)((o[FP_AMS] & 3u) | (o[FP_KVS] & 7u) << 2);
-        d[14] = o[FP_OL] & 0x7Fu;
-        d[15] = (uint8_t)((o[FP_MODE] & 1u) | (o[FP_FC] & 31u) << 1);
-        d[16] = o[FP_FF] & 0x7Fu;
-    }
-    for (i = 0; i < 9u; i++)
-        b[102 + i] = v[FP_PR1 + i] & 0x7Fu;
-    b[110] &= 31u;
-    b[111] = (uint8_t)((v[FP_FB] & 7u) | (v[FP_OKS] & 1u) << 3);
-    for (i = 0; i < 4u; i++)
-        b[112 + i] = v[FP_LFS + i] & 0x7Fu;
-    b[116] = (uint8_t)((v[FP_LKS] & 1u) | (v[FP_LFW] & 7u) << 1 | (v[FP_LPMS] & 7u) << 4);
-    b[117] = v[FP_TRNSP] & 0x7Fu;
-    for (i = 0; i < 10u; i++)
-        b[118 + i] = v[FP_NAME + i] & 0x7Fu;
-}
+static uint8_t fm6_opv[NPART];                   /* the operator EDIT 3 shows, 0: not yet (fm6_ops) */
+static uint8_t fm6_offv[NPART];                  /* DX7_OFF as EDIT 3 last saw it */
 
 /* ---------------------------------------------------- the track's patch --- */
 /* the patch bank (fm6_bank.c sets it with FELUCCA_FLASH): slot k's packed record -> pk, 0 = got it */
 static int (*fm6_bank_read)(uint32_t k, uint8_t *pk);
 
-/* part tr's patch = v (155 bytes, sanitized). Main loop: the ISR takes it at its next block */
-static void fm6_set_patch(uint32_t tr, const uint8_t *v)
-{
-    uint8_t s[FP_SIZE + 1u];
-    if (tr >= NPART)
-        return;
-    memcpy(s, v, FP_SIZE);
-    fm6_sanitize(s);                                /* not in place: fm6_sync must never copy an unsanitized byte */
-    memcpy(fm6_patch[tr], s, FP_SIZE + 1u);
-    RING_PUBLISH();
-    fm6_pgen[tr]++;
-}
-
-/* PTCH value s -> its packed record (F1..F8; the bank, an empty slot: the init voice) */
+/* PTCH value s -> its packed record (an empty bank slot: the init voice) */
 static void fm6_slot_get(uint32_t s, uint8_t *pk)
 {
     if (s < FM6_NFACTORY)
         memcpy(pk, FM6_FACTORY[s], FM6_PACKED);
+    else if (s >= FM6_F2 && s < FM6_NSLOT)
+        memcpy(pk, FM6_FACTORY2[s - FM6_F2], FM6_PACKED);
     else if (s >= FM6_NSLOT || !fm6_bank_read || fm6_bank_read(s - FM6_NFACTORY, pk))
         memcpy(pk, FM6_INIT, FM6_PACKED);
 }
@@ -182,6 +95,51 @@ static void fm6_load_slot(uint32_t tr, uint32_t s)
     fm6_slot[tr] = (uint8_t)s;
 }
 
+/* (2.6) the sound p (P_NALL values) against its PTCH's patch as it is now: ALG and FB still the bank voice's it was made
+ * with follow the slot's; ALG 0 (2.5's PAT, FB an offset; nothing of its own): the engine's values, engine_t.from25 */
+static void fm6_relink(int16_t *p)
+{
+    uint8_t pk[FM6_PACKED];
+    int32_t s = clamp(p[P_E7], 0, (int32_t)FM6_NSLOT - 1), alg, fb, bank = s >= (int32_t)FM6_NFACTORY && s < (int32_t)FM6_F2;
+    fm6_slot_get((uint32_t)s, pk);
+    alg = (pk[110] & 31) + 1, fb = pk[111] & 7;
+    if (p[DX7_ALG] < 1 || p[DX7_ALG] > 32) {
+        p[DX7_ALG] = (int16_t)alg;
+        p[DX7_FB] = (int16_t)clamp(fb + p[DX7_FB], 0, 7);
+        p[P_ATK] = 0, p[P_DEC] = p[P_SUS] = p[P_REL] = 64;   /* (they did nothing) */
+        p[P_ESYNC] = p[P_ED_FLT] = p[P_ED_SHP] = 0;
+        p[P_LD_SHP] = 0;                                /* (it moved the feedback; a vibrato now) */
+        p[DX7_OFF] = 0;
+    } else {
+        if (p[DX7_X_ALG] && p[DX7_ALG] == p[DX7_X_ALG])
+            p[DX7_ALG] = (int16_t)alg;
+        if (p[DX7_X_FB] && p[DX7_FB] == p[DX7_X_FB] - 1)
+            p[DX7_FB] = (int16_t)fb;
+    }
+    p[DX7_X_ALG] = (int16_t)(bank ? alg : 0);
+    p[DX7_X_FB] = (int16_t)(bank ? fb + 1 : 0);
+}
+UI_SMALL static void fm6_from25(int16_t *p)               /* a USER sound of before 2.6: its FB an offset whatever its ALG */
+{
+    int32_t alg = p[DX7_ALG];
+    p[DX7_ALG] = 0;
+    fm6_relink(p);
+    if (alg >= 1 && alg <= 32)
+        p[DX7_ALG] = (int16_t)alg;
+}
+
+/* a patch put into part tr from outside a sound (PTCH turned, the editor): ALG and FB are its own */
+static void fm6_own(uint32_t tr, int own)        /* own: the editor's, not the slot's */
+{
+    int16_t *p = trk[tr % NPART].p;
+    int32_t alg = (fm6_patch[tr % NPART][FP_ALG] & 31) + 1, fb = fm6_patch[tr % NPART][FP_FB] & 7,
+            bank = own || (p[P_E7] >= (int32_t)FM6_NFACTORY && p[P_E7] < (int32_t)FM6_F2);
+    fm1_irq_off();
+    p[DX7_ALG] = (int16_t)alg, p[DX7_FB] = (int16_t)fb;
+    p[DX7_X_ALG] = (int16_t)(bank ? alg : 0), p[DX7_X_FB] = (int16_t)(bank ? fb + 1 : 0);
+    fm1_irq_on();
+}
+
 /* a sound load put a PTCH value in (a preset, a user preset, a project, an engine change): its patch */
 static uint8_t fm6_pend;                            /* (2.6) bit per part: a preset's patch waiting for the fade */
 static void fm6_track_loaded(const track_t *t)
@@ -189,6 +147,8 @@ static void fm6_track_loaded(const track_t *t)
     uint32_t tr = (uint32_t)(t - trk);
     if (tr < NPART && t->eng_req == ENGI_FM6) {
         uint32_t i, any = 0;
+        fm6_relink(trk[tr].p);
+        fm6_opv[tr] = 0;
         for (i = 0; i < NVOICE; i++)
             any |= t->v[i].active;
         if (any && (t->pold || t->xf_on)) {             /* the old sound still fading out (voice.c sound_change): */
@@ -211,6 +171,24 @@ static void fm6_init(void)
     }
 }
 
+/* EDIT 3 (UX): KNOB 1 the operator, KNOB 2 it on or off, a view of DX7_OFF */
+static void fm6_ops(uint32_t tr)
+{
+    int16_t *p = trk[tr].p;
+    uint32_t op = (uint32_t)clamp(p[DX7_X_OP], 1, 6), bit = 1u << (op - 1u);
+    if (fm6_opv[tr] != op || fm6_offv[tr] != (uint8_t)p[DX7_OFF]) {   /* (or OFF itself written: the editor, a lock) */
+        fm6_offv[tr] = (uint8_t)p[DX7_OFF];
+        fm6_opv[tr] = (uint8_t)op;
+        p[DX7_X_OP] = (int16_t)op;
+        p[DX7_X_ON] = (int16_t)!((uint32_t)p[DX7_OFF] & bit);
+    } else if (!p[DX7_X_ON] != !!((uint32_t)p[DX7_OFF] & bit)) {
+        p[DX7_OFF] = (int16_t)(p[DX7_OFF] ^ (int32_t)bit);
+        fm6_offv[tr] = (uint8_t)p[DX7_OFF];
+    }
+}
+/* (lnp_parts.c lnp_snd_edited) what EDIT 3 looks at is no edit: DX7_OFF is */
+static int fm6_view(const track_t *t, uint32_t i) { return t->eng_req == ENGI_FM6 && (i == DX7_X_OP || i == DX7_X_ON); }
+
 /* main loop: PTCH turned (a knob, the editor, MIDI, a lock) -> that patch */
 static void fm6_poll(void)
 {
@@ -219,197 +197,98 @@ static void fm6_poll(void)
         if ((trk[tr].pold || trk[tr].xf_on) && !(trk[tr].xf_on && !trk[tr].xf))
             continue;                                   /* (a fade under way: the patch after it; faded out, the
                                                          * notes wait for it: voice.c engine_block) */
-        if (trk[tr].eng_req == ENGI_FM6 && (trk[tr].p[P_E7] != fm6_slot[tr] || ((fm6_pend >> tr) & 1u)))
-            fm6_load_slot(tr, (uint32_t)clamp(trk[tr].p[P_E7], 0, FM6_NSLOT - 1));
+        if (trk[tr].eng_req == ENGI_FM6) {
+            uint32_t was = fm6_slot[tr], pend = (fm6_pend >> tr) & 1u;
+            if (pend || trk[tr].p[P_E7] != (int32_t)was) {
+                fm6_load_slot(tr, (uint32_t)clamp(trk[tr].p[P_E7], 0, FM6_NSLOT - 1));
+                if (was == 0xFFu && !pend)              /* (another voice stored in its bank slot) */
+                    fm6_relink(trk[tr].p);
+                else if (!pend)
+                    fm6_own(tr, 0);
+            }
+            fm6_ops(tr);
+        }
         fm6_pend &= (uint8_t)~(1u << tr);
     }
 }
 
-/* the part left FM6: its ISR copy no longer trusted, made again when it comes back (LIVEnPERF, Felucca #315) */
-static void fm6_eff_drop(const track_t *t)
-{
-    uint32_t tr = (uint32_t)(t - trk);
-    if (tr < NPART)
-        fm6_eff[tr].ok = 0;
-}
-
-/* -------------------------------------------------------------- macros --- */
-/* the patch through E0..E6 (audio ISR; cheap when nothing changed) */
-static void fm6_sync(const track_t *t)
-{
-    uint32_t tr = (uint32_t)(t - trk), k, j, car, n = 0;
-    const int16_t *e = &t->p[P_E0];
-    int32_t meg, step;
-    if (tr >= NPART)
-        return;
-    if (fm6_eff[tr].ok && fm6_eff[tr].gen == fm6_pgen[tr]) {
-        for (k = 0; k < 7u && fm6_eff[tr].e[k] == e[k]; k++)
-            ;
-        if (k == 7u)
-            return;
-    }
-    fm6_eff[tr].gen = fm6_pgen[tr];
-    RING_PUBLISH();                                 /* (LIVEnPERF, Felucca #315: the gen read before the patch) */
-    memcpy(fm6_eff[tr].p, fm6_patch[tr], FP_SIZE);
-    for (k = 0; k < 7u; k++)
-        fm6_eff[tr].e[k] = e[k];
-    {
-        uint8_t *p = fm6_eff[tr].p;
-        uint32_t alg = e[0] >= 1 && e[0] <= 32 ? (uint32_t)e[0] - 1u : p[FP_ALG] & 31u;
-        fm6_eff[tr].alg = (uint8_t)alg;
-        fm6_eff[tr].fb = (uint8_t)clamp(p[FP_FB] + e[1], 0, 7);
-        car = fm6_carriers(alg);
-        meg = clamp(e[4], -64, 63) * 40 / 64;               /* MEG: rate steps (+ slower) */
-        step = clamp(e[6], 0, 127) * (12 * 13981) / 127;    /* DTUN: up to 12 cents a step (1 cent = 13981) */
-        for (k = 0; k < 6u; k++) {
-            uint8_t *op = p + (5u - k) * FP_OP;              /* OP1 first: carriers in their order */
-            uint32_t ki = 5u - k;
-            fm6_eff[tr].dt[ki] = 0;
-            if ((car >> ki) & 1u) {                          /* carriers 0, +1, -1, +2, -2, +3 steps apart */
-                static const int8_t SPREAD[6] = {0, 1, -1, 2, -2, 3};
-                fm6_eff[tr].dt[ki] = SPREAD[n++] * step;
-                continue;
-            }
-            if (!op[FP_MODE])
-                op[FP_FC] = (uint8_t)clamp(op[FP_FC] + e[3], 0, 31);
-            for (j = 0; j < 4u; j++)
-                op[FP_R1 + j] = (uint8_t)clamp(op[FP_R1 + j] - meg, 0, 99);
-            op[FP_KVS] = (uint8_t)clamp(op[FP_KVS] + e[5], 0, 7);
-        }
-        fm6_lfo_reset(&fm6_lfo[tr], p);
-    }
-    fm6_eff[tr].ok = 1;
-}
-
-/* --------------------------------------------------------------- voice --- */
-static fm6_part_t *fm6_part_of(track_t *t)
-{
-    return t < &trk[0] || t >= &trk[NPART] ? 0 : (fm6_part_t *)eng_arena_of(t, ENGI_FM6);
-}
-static fm6_note_t *fm6_note_of(track_t *t, voice_t *v)
-{
-    fm6_part_t *P = fm6_part_of(t);
-    uint32_t i;
-    if (!P)
-        return 0;
-    i = (uint32_t)(v - t->v);
-    return i < FM6_POLY ? &P->note[i] : 0;
-}
-
-static void fm6_note_on(track_t *t, voice_t *v)
-{
-    fm6_note_t *n = fm6_note_of(t, v);
-    uint32_t tr = (uint32_t)(t - trk);
-    const uint8_t *p;
-    if (!n)
-        return;
-    fm6_sync(t);
-    p = fm6_eff[tr].p;
-    fm6_note_init(n, p, (int32_t)v->note + p[FP_TRNSP] - 24, v->vel,
-                  (!v->env && !v->env_out) || !n->live);    /* from silence: phases and gains from 0 */
-    fm6_lfo_key(&fm6_lfo[tr]);
-}
-
-static void fm6_block(track_t *t)       /* once a block and part: the macros, the LFO */
-{
-    uint32_t tr = (uint32_t)(t - trk);
-    if (tr >= NPART)
-        return;
-    fm6_sync(t);
-    fm6_lfo_v[tr] = fm6_lfo_sample(&fm6_lfo[tr]);
-    fm6_lfo_d[tr] = fm6_lfo_delay(&fm6_lfo[tr]);
-}
-
-/* every carrier has gone silent for good: the voice ends (voice.c, engine_t.done) */
-static int fm6_done(track_t *t, voice_t *v)
-{
-    fm6_note_t *n = fm6_note_of(t, v);
-    uint32_t tr = (uint32_t)(t - trk);
-    if (!n || !n->live)
-        return 1;
-    if (!fm6_note_done(n, fm6_eff[tr].p, fm6_eff[tr].alg))
-        return 0;
-    n->live = 0;
-    return 1;
-}
-
-static void fm6_render(track_t *t, voice_t *v, int32_t *out, uint32_t len, const vmod_t *m)
-{
-    fm6_part_t *P = fm6_part_of(t);
-    fm6_note_t *n = fm6_note_of(t, v);
-    uint32_t tr = (uint32_t)(t - trk), i;
-    const uint8_t *p;
-    int32_t bus[FM6_N], lf, fb, lvl, k, a, da;
-    if (!n || !n->live || len != FM6_N)
-        return;
-    p = fm6_eff[tr].p;
-    if (!v->gate && n->down)
-        fm6_note_key(n, p, 0);
-    lf = fm6_note_logfreq(m->pitch16 + (p[FP_TRNSP] - 24) * 16, m->fine);
-    fb = clamp(fm6_eff[tr].fb + ((m->shape - (64 << 8)) >> 11), 0, 7);
-    lvl = clamp(t->p[P_E2], -64, 63) * 24 + clamp(m->cutoff >> 8, -150, 150) * 16;   /* microsteps */
-    if (!fm6_note_compute(n, p, bus, P->bus, fm6_lfo_v[tr], fm6_lfo_d[tr], lf, fm6_eff[tr].alg, fb, fm6_eff[tr].dt, lvl << 16))
-        return;                                         /* every carrier below the threshold */
-    /* the voice's amplitude ramp x VOICE_FS (one carrier at full: VOICE_FS / 2), six voices in unison ~ one */
-    k = t->p[P_VOICE] == V_UNISON ? VOICE_FS * 2 / 5 : VOICE_FS;
-    a = mulq15(m->amp0, k);
-    da = (mulq15(m->amp1, k) - a) >> FM6_LG_N;
-    for (i = 0; i < FM6_N; i++) {
-        int32_t x = bus[i] - n->dc;
-        n->dc += x >> 10;                                 /* a one-pole high-pass, ~7 Hz: FM puts sidebands at 0 Hz */
-        a += da;
-        out[i] += (int32_t)(((int64_t)x * a) >> 26);
-    }
-}
-
 /* --------------------------------------------------------- the engine --- */
+/* (names: a change of ALG goes through voice.c's PE_DIP, no click) */
 static const char *const N_FM6_ALG[] = {"PAT", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13",
                                         "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25",
                                         "26", "27", "28", "29", "30", "31", "32", 0};
 static const char *const N_FM6_PATCH[] = {"F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "B1", "B2", "B3", "B4",
                                           "B5", "B6", "B7", "B8", "B9", "B10", "B11", "B12", "B13", "B14", "B15",
                                           "B16", "B17", "B18", "B19", "B20", "B21", "B22", "B23", "B24", "B25",
-                                          "B26", "B27", 0};
+                                          "B26", "B27", "F9", "F10", "F11", "F12", "F13", "F14", "F15", "F16", 0};
 _Static_assert(NELEM(N_FM6_PATCH) == FM6_NSLOT + 1u, "a PTCH name per slot");
 
-/* {ALG, FB, MLVL, MRAT, MEG, VMOD, DTUN, PTCH}: the factory patch F1..F8 as it is, DTUN on the pad. The ADSR
- * does nothing on this engine (ownenv): kept at its defaults. Names as ui.c BANK[] lists them (by kind) */
-static const preset_t FM6_PRESETS[] = {
-    {"TINE EP", {0, 0, 0, 0, 0, 0, 0, 0}, {0, 0, 127, 0}, 0, 0, FX(0, 45, 25, 35)},
-    {"GLASS BELL", {0, 0, 0, 0, 0, 0, 0, 1}, {0, 0, 127, 0}, 0, 0, FX(0, 10, 30, 70)},
-    {"ROUND BASS", {0, 0, 0, 0, 0, 0, 0, 2}, {0, 0, 127, 0}, 0, 1, FX(0, 0, 10, 10)},
-    {"BRASS SECT", {0, 0, 0, 0, 0, 0, 0, 3}, {0, 0, 127, 0}, 0, 0, FX(0, 25, 20, 40)},
-    {"SOFT PAD", {0, 0, 0, 0, 0, 0, 30, 4}, {0, 0, 127, 0}, 0, 0, FX(0, 60, 30, 70)},
-    {"WOOD BARS", {0, 0, 0, 0, 0, 0, 0, 5}, {0, 0, 127, 0}, 0, 0, FX(0, 0, 25, 40)},
-    {"DRAWBARS", {0, 0, 0, 0, 0, 0, 0, 6}, {0, 0, 127, 0}, 0, 0, FX(10, 40, 0, 30)},
-    {"NYLON PICK", {0, 0, 0, 0, 0, 0, 0, 7}, {0, 0, 127, 0}, 0, 0, FX(0, 20, 35, 30)},
-};
-
-/* (after Clipper 1.2) UNISON (voice.c unison_spread): the six operators moved together by r (Q32) of a turn of
- * the note, each by its own frequency's share (fixed ones too): the relative phases, the timbre, kept (phases 0 from
- * silence: every voice in phase) */
-static void fm6_spread(track_t *t, voice_t *v, uint32_t r)
+/* the knob: 1..32 (0, "as the patch", only in what is stored: fm6_relink) */
+static const param_desc_t *fm6_desc(const track_t *t, uint32_t k)
 {
-    fm6_note_t *nt = fm6_note_of(t, v);
-    uint32_t tr = (uint32_t)(t - trk), k;
-    int32_t lf, f0;
-    if (!nt || tr >= NPART)
-        return;
-    lf = fm6_note_logfreq(v->pitch16 + (fm6_eff[tr].p[FP_TRNSP] - 24) * 16, v->fine);
-    f0 = fm6_freq(lf);
-    if (f0 <= 0)
-        return;
-    for (k = 0; k < 6u; k++) {
-        int32_t fk = fm6_freq((nt->fixed >> k) & 1u ? nt->base[k] : lf + nt->base[k]);   /* Q24 cycles a sample */
-        nt->op[k].phase = (int32_t)((uint32_t)nt->op[k].phase + (uint32_t)(((uint64_t)(r >> 8) * (uint32_t)fk) / (uint32_t)f0));
-    }
+    static const param_desc_t ALG = {"ALG", F_INT, 1, 32, 1, N_FM6_ALG + 1, 0};
+    (void)t;
+    return k ? 0 : &ALG;
 }
+/* the common values as this engine means them: ENV from the voice's own (0 % DEC SUS REL: as the voice has them), LFO > SHP
+ * the vibrato; the ADSR moves nothing else */
+static const param_desc_t *fm6_cdesc(const track_t *t, uint32_t id)
+{
+    static const param_desc_t D[] = {{"ATK", F_PCT, 0, 127, 0, 0, 0}, {"DEC", F_BIPCT, 0, 127, 64, 0, 0},
+                                     {"SUS", F_BIPCT, 0, 127, 64, 0, 0}, {"REL", F_BIPCT, 0, 127, 64, 0, 0},
+                                     {"VIB", F_BIPCT, -64, 63, 0, 0, 0}, {"--", F_INT, 0, 0, 0, 0, 0}};
+    (void)t;
+    return id >= P_ATK && id <= P_REL ? &D[id - P_ATK] : id == P_LD_SHP ? &D[4] :
+           id == P_ED_FLT || id == P_ED_SHP || id == P_ESYNC ? &D[5] : 0;
+}
+enum { FM6_NX = 15 };                 /* how many P_X it has */
+static const param_desc_t FM6_X[FM6_NX] = {
+    [0] = {"OP", F_INT, 1, 6, 1, 0, 0},
+    [1] = {"ON/OFF", F_ONOFF, 0, 1, 1, 0, 0},
+    [12] = {"OFF", F_INT, 0, 63, 0, 0, 0},
+    [13] = {"ALG0", F_INT, 0, 32, 0, 0, 0},
+    [14] = {"FB0", F_INT, 0, 8, 0, 0, 0},
+};
+/* where a USER record keeps P_X12..: the places of P_X4..11, which this engine has not; P_X20.. (none) in ANALOG's TYPE */
+static const uint8_t FM6_XAT[12] = {P_SDIV, P_SSWING, P_SGATE, P_CHORD, P_TFLT, P_STRUM, P_VLEAD, P_MUTE,
+                                    P_FTYPE, P_FTYPE, P_FTYPE, P_FTYPE};
 
+/* {ALG, FB, MLVL, MRAT, MEG, VMOD, DTUN, PTCH}: the factory patch as it is (its ALG and FB: tests/shared_dx7_test.c), DTUN
+ * on the pad. Names as ui.c BANK[] lists them (by kind). From the ninth: the J Edition's */
+#define FE {0, 64, 64, 64}
+static const preset_t FM6_PRESETS[] = {
+    {"TINE EP", {5, 3, 0, 0, 0, 0, 0, 0}, FE, 0, 0, FX(0, 45, 6, 5)},
+    {"GLASS BELL", {5, 0, 0, 0, 0, 0, 0, 1}, FE, 0, 0, FX(0, 10, 9, 12)},
+    {"ROUND BASS", {5, 0, 0, 0, 0, 0, 0, 2}, FE, 0, 1, FX(0, 0, 0, 0)},
+    {"BRASS SECT", {5, 5, 0, 0, 0, 0, 0, 3}, FE, 0, 0, FX(0, 25, 0, 6)},
+    {"SOFT PAD", {5, 2, 0, 0, 0, 0, 30, 4}, FE, 0, 0, FX(0, 60, 9, 12)},
+    {"WOOD BARS", {5, 0, 0, 0, 0, 0, 0, 5}, FE, 0, 0, FX(0, 0, 6, 5)},
+    {"DRAWBARS", {32, 0, 0, 0, 0, 0, 0, 6}, FE, 0, 0, FX(10, 40, 0, 5)},
+    {"NYLON PICK", {5, 0, 0, 0, 0, 0, 0, 7}, FE, 0, 0, FX(0, 20, 12, 5)},
+    {"CRYSTAL EP", {5, 2, 0, 0, 0, 0, 0, 35}, FE, 0, 0, FX(0, 45, 0, 0)},
+    {"FM SLAP", {3, 4, 0, 0, 0, 0, 0, 36}, FE, 0, 0, FX(0, 0, 0, 0), XP(P_TRANS + 1, -12)},
+    {"FRETLESS", {5, 0, 0, 0, 0, 0, 0, 37}, FE, 0, 1, FX(0, 0, 0, 0),
+     XP(P_TRANS + 1, -12, P_GLIDE + 1, 40, P_LD_SHP + 1, 4, P_LFADE + 1, 84)},
+    {"FM VIBES", {5, 0, 0, 0, 0, 0, 0, 38}, FE, 0, 0, FX(0, 0, 0, 8), XP(P_LD_AMP + 1, 36, P_LRATE + 1, 88)},
+    {"STEEL DRUM", {5, 2, 0, 0, 0, 0, 0, 39}, FE, 0, 0, FX(0, 20, 0, 8)},
+    {"FLUTE", {5, 7, 0, 0, 0, 0, 0, 40}, FE, 0, 0, FX(0, 0, 0, 8), XP(P_LD_SHP + 1, 4, P_LRATE + 1, 88, P_LFADE + 1, 90)},
+    {"FM HARP", {5, 6, 0, 0, 0, 0, 0, 41}, FE, 0, 0, FX(0, 0, 0, 6), XP(P_LD_SHP + 1, 5, P_LRATE + 1, 90, P_LFADE + 1, 82)},
+    {"FM CHOIR", {5, 5, 0, 0, 0, 0, 10, 42}, FE, 0, 0, FX(0, 60, 0, 10),
+     XP(P_LD_SHP + 1, 4, P_LRATE + 1, 88, P_LFADE + 1, 86)},
+};
+#undef FE
+
+/* (2.7) the panel, from the shared list (lnp_panel.h) */
+#define DX7_PATCH P_E7
+static const synpanel_t FM6_PANEL = {
+#define JE_PANEL_LIST "../../shared/engines/je_dx7_panel.h"
+#include "lnp_panel.h"
+};
 static const engine_t ENG_FM6 = {
-    "FM6", {"OPS", "PATCH"},
+    "J-DX7", {"ALG", "PATCH"},                           /* (EDIT 3 is OPS) */
     {
         {"ALG", F_INT, 0, 32, 0, N_FM6_ALG, 0},
-        {"FB", F_INT, -7, 7, 0, 0, 0},
+        {"FB", F_INT, 0, 7, 0, 0, 0},
         {"MLVL", F_BIPCT, -64, 63, 0, 0, 0},
         {"MRAT", F_INT, -16, 16, 0, 0, 0},
         {"MEG", F_BIPCT, -64, 63, 0, 0, 0},
@@ -418,6 +297,8 @@ static const engine_t ENG_FM6 = {
         {"PTCH", F_INT, 0, FM6_NSLOT - 1, 0, N_FM6_PATCH, 0},
     },
     FM6_PRESETS, NELEM(FM6_PRESETS), -1, fm6_note_on, fm6_render,
-    0x4E99, {P_E2, P_E3, P_E4, P_E7}, FM6_POLY, 0, 0, fm6_block,
+    0x4E99, {P_E2, P_E3, P_E4, P_E7}, FM6_POLY, 0, fm6_desc, fm6_block,
     .ownenv = 1, .done = fm6_done,
+    .xedit = FM6_X, .xn = FM6_NX, .from25 = fm6_from25, .xtitle = {"OPS"}, .cdesc = fm6_cdesc, .xat = FM6_XAT,
+    .panel = &FM6_PANEL,
 };
