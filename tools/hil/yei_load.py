@@ -192,8 +192,13 @@ def main():
     ap.add_argument("--set", type=pairs, default=[], metavar="P=V,..", help="values of the sound's, after each load")
     ap.add_argument("--gset", type=pairs, default=[], metavar="G=V,..", help="global values (the echo's), after each load")
     ap.add_argument("--only", type=int, default=None, metavar="PRESET", help="this preset number alone, 1 to 8 notes")
+    ap.add_argument("--chord", default=None, metavar="48,52,..", help="eight notes in place of the usual ones (J-8's SPLIT: four a side)")
     ap.add_argument("-o", "--out", default="yei-load.csv")
     a = ap.parse_args()
+    if a.chord:
+        CHORD[:] = [int(x) for x in a.chord.split(",")]
+        if len(CHORD) != 8 or not all(0 <= x < 128 for x in CHORD):
+            sys.exit("--chord: eight notes, 0 .. 127")
     global SENDS, SETS
     SENDS = a.sends
     SETS = [(0, p, v) for p, v in a.set] + [(1, p, v) for p, v in a.gset]
@@ -257,7 +262,7 @@ def main():
     finally:
         u.notes(8, False)
         if a.c1v:
-            u.ask(YEI_LOADSTAT, [0, C1V_AUTO, 1])    # (as from power-on: its own share, the effects there too)
+            u.ask(YEI_LOADSTAT, [0, C1V_AUTO, 1])    # (as it starts since 0.8.7: its own share, the effects there too)
         for p, v in was:
             put(u, 1, p, v)
         if back != 16383:
