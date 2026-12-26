@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * SMK-37 Pro port: Copyright (C) 2026 M. Geisler (genkigenki/makkuro)
- * LIVEnPERF: from Snoop37 (genkigenki/sloop-fm1, snoop37 259c7bb); the wheels calibrate themselves (no HARDWARE
- * CALIBRATION step yet), BEND 2 semitones up and down */
+ * LIVEnPERF: from Snoop37 (genkigenki/sloop-fm1, snoop37 259c7bb); the wheels calibrate themselves until HARDWARE
+ * CALIBRATION teaches them (1.0: lnp_smk.c lnp_wheel_setup), BEND 2 semitones up and down */
 /* The SMK-37's wheels (main.c smk_wheels; voice.c applies them to the selected synth track). No hardware here: the
  * host tests (tests/smk_wheel_test.c) run it.
  * Pitch wheel: raw ADC reading -> 1/4096 semitone, +bend_up / -bend_dn semitones (HOME menu > MIDI > BEND UP, BEND
@@ -55,6 +55,13 @@ static int32_t smk_wcal_dead(int32_t noise)          /* a dead band for the nois
     int32_t d = 2 * noise + 6;
     return d < 8 ? 8 : d > 24 ? 24 : d;
 }
+/* (LIVEnPERF 2.4, QA M-2 on 8e960e58) the rest taken with the wheel let go: its middle within 15 % of the travel of the
+ * travel's middle (a wheel held off centre at LET IT REST would bend at rest); 1: centred */
+static int smk_wcal_centred(int32_t rlo, int32_t rhi, int32_t down, int32_t up)
+{
+    int32_t d = rlo + rhi - down - up;                   /* (twice the rest's distance from the middle) */
+    return up > down && (d < 0 ? -d : d) * 10 <= 3 * (up - down);
+}
 /* the pitch wheel taught: the readings at rest (lowest, highest), the lowest at full down, the highest at full up;
  * 1: taken, 0: too little travel (c unchanged) */
 static int smk_wcal_pitch(smk_wcal_t *c, int32_t rlo, int32_t rhi, int32_t down, int32_t up)
@@ -69,6 +76,12 @@ static int smk_wcal_pitch(smk_wcal_t *c, int32_t rlo, int32_t rhi, int32_t down,
         return 0;
     *c = n;
     return 1;
+}
+/* (LIVEnPERF 2.4, QA M-2R) the pitch wheel's rest again, read while the MOD wheel is taught (nobody on it: where its
+ * spring leaves it); still and centred: it is the rest, else (held) the one taught stays */
+static int smk_wcal_rest(smk_wcal_t *c, int32_t rlo, int32_t rhi, int32_t down, int32_t up)
+{
+    return rhi - rlo <= 24 && smk_wcal_centred(rlo, rhi, down, up) && smk_wcal_pitch(c, rlo, rhi, down, up);
 }
 /* the mod wheel taught: the readings at the bottom (lowest, highest), the lowest at full up */
 static int smk_wcal_mod(smk_wcal_t *c, int32_t rlo, int32_t rhi, int32_t up)
