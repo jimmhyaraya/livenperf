@@ -10,7 +10,7 @@ drums playing.
   modos_27.py --jim-dijo-si --casos NADA                   the same cases in a version without NOTES (2.6.2)
   modos_27.py --emulador livenperf.wasm --casos NORMAL     tries the script
 
-The cases: J-106 RAIN PLUCK and J-8 E-PIANO plain, LOOP 8, KILL MID, AUTO-PAN; J-PRO and J-OBX, three sounds each, plain;
+The cases: J-106 RAIN PLUCK and J-8 E-PIANO plain, LOOP 8, KILL MID, AUTO-PAN; J-PRO and J-OBX, three sounds each, plain; J-CZ1's three heaviest;
 FREEZE with the REV send at 127 on RAIN PLUCK and on J-PRO's middle one. voces: the most that sounded at once; with the mode's
 limit below 8 it is lower by design, and "limite" is how many it held back. shed: let go by the load, never by design.
 It SOUNDS and changes the live sound. At the end the mode it found is back, and it checks it."""
@@ -27,6 +27,7 @@ MODOS = {"NORMAL": 0, "SAFE": 1, "MAX": 2}                 # (lnp_load.h, as sto
 MIDI, B = 10, 38                                           # (project.c midi_part_fill: bits 6, 7 of its byte 2 x 16 + 6)
 DEF = bytes(32) + bytes([1, 2, 3, 10 | 128, 2, 0, 0, 0])   # (MIDI_SET_DEF: the object is listed only when it is not this)
 FREEZE = 23
+CZ1 = ("SYN CLAV 1", "SOFT ORGAN", "SITAR")               # (J-CZ1's heaviest, where the version has them)
 CC_REV = 91
 
 
@@ -63,6 +64,7 @@ class Modos:
         for e in (13, 28):
             ns = m.tabla.get(e, [])
             x += [("%s" % ns[k], (e, k), "plain", None, None) for k in dict.fromkeys((len(ns) // 4, len(ns) // 2, len(ns) * 3 // 4)) if ns]   # (the first and the last of J-PRO: mono)
+        x += [(son, (e, ns.index(son)), "plain", None, None) for e, ns in m.tabla.items() for son in CZ1 if son in ns]
         pro = len(m.tabla.get(13, [])) // 2
         x += [(son, q, "FREEZE, REV 127", FREEZE, 127) for son, q in
               [(s, q) for s, q, c, _, _ in x if c == "plain" and (s == "RAIN PLUCK" or q == (13, pro))]]
