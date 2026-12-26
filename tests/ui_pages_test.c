@@ -1148,8 +1148,10 @@ int main(int argc, char **argv)
             remote_poll();
             check(ok, "REMOTE (2.7): the labels held over MIDI become the panel's buttons; a quick up waits for the down");
         }
-        {   /* 2.7 beta: USB RATE, its knob in AUDIO (KNOB 3; KNOB 4 with USB SERIAL): AUTO 44.1 48, at the next start */
-            int ok = usb_rate == 0u && !(lights_word() >> 28 & 3u);
+        {   /* 2.7 beta: USB RATE, its knob in AUDIO (KNOB 3; KNOB 4 with USB SERIAL): AUTO 44.1 48, at the next start.
+            * LIVEnPERF 2.7 (Jim): 44.1 unless chosen, AUTO is 3 in the word, an older word (0) reads 44.1 */
+            int ok = usb_rate == 1u && (lights_word() >> 28 & 3u) == 1u;
+            usb_rate = 0;
             encs[panel.enc[EN_K1 + mi_row(MI_RATE)]] = 1; frame();
             ok &= ui.menu_sel == MI_RATE && usb_rate == 1u && (lights_word() >> 28 & 3u) == 1u;
             ui.force = 1; frame(); ppm("menu-rate");
@@ -1159,9 +1161,11 @@ int main(int argc, char **argv)
             lights_from_word(lights_word());
             ok &= usb_rate == 2u;
             tap(B_OCTUP);                             /* round: AUTO */
-            ok &= usb_rate == 0u && ui.menu == 1;
-            lights_from_word((lights_word() & ~(3u << 28)) | 3u << 28);   /* (a value no SLOOP writes: AUTO) */
+            ok &= usb_rate == 0u && ui.menu == 1 && (lights_word() >> 28 & 3u) == 3u;
+            lights_from_word(lights_word());          /* (AUTO chosen: kept) */
             ok &= usb_rate == 0u;
+            lights_from_word(lights_word() & ~(3u << 28));   /* (2.6.2's and older: 44.1) */
+            ok &= usb_rate == 1u;
             check(!strcmp(MI_NAME[MI_RATE], "USB RATE") && ok,
                   "menu USB RATE (2.7): its knob, AUTO -> 44.1 -> 48 (stops), saved in bits 28-29, OCT+ round");
         }

@@ -65,7 +65,7 @@ static const uint8_t GS[] = {GR_LPLAY, GR_LVEL, GR_LMCH, GR_LMIDI, GR_LTCH, GR_L
 #if LNP_FADERS
                              GR_LFAD,
 #endif
-                             GR_LSETUP, GR_LSET2, GR_LINFO};
+                             GR_LSETUP, GR_LSET2, GR_LUSB, GR_LINFO};
 #define NG (sizeof GS)
 #include "lnp_gloh_golden.h"                             /* G (as the FM-1 ships), GF (the faders); -g makes them */
 #if LNP_FADERS

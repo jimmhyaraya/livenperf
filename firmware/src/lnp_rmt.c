@@ -624,6 +624,11 @@ static const lnp_ghl_t LNP_GH_SET2[] = {{"LIGHTS: THE BUTTONS' LEDS", 14, 4, 2, 
                                         {"LOWCUT: LESS LOW END", 14, 40, 2, 2},
                                         {"USB: THE MIX OR", 14, 58, 2, 3},
                                         {"EACH PLAYER (FULL)", 14, 76, 2, 3}};
+static const lnp_ghl_t LNP_GH_USB[] = {{"RATE THE COMPUTER RECORDS", 14, 4, 2, 0},   /* (2.7) */
+                                       {"44.1: AS IT IS PLAYED", 14, 22, 2, 0},
+                                       {"48: LOADS THE UNIT MORE", 14, 40, 2, 0},
+                                       {"AUTO: THE COMPUTER PICKS", 14, 58, 2, 0},
+                                       {"NEW RATE: TURN OFF AND ON", 14, 76, 1, 0}};
 #define LNP_GH_N(t) (uint32_t)(sizeof(t) / sizeof((t)[0]))
 UI_SMALL static uint32_t lnp_tch_taken(void)            /* the first track on PLAY's, CTRL's or PEDAL's channel (4: none) */
 {
@@ -653,6 +658,7 @@ UI_SMALL static const char *lnp_glo_help(uint32_t g, uint32_t k, lnp_gh_t *m)
     case GR_LINFO: t = LNP_GH_INFO, n = LNP_GH_N(LNP_GH_INFO); break;
     case GR_LSETUP: t = LNP_GH_SETUP, n = LNP_GH_N(LNP_GH_SETUP); break;
     case GR_LSET2: t = LNP_GH_SET2, n = LNP_GH_N(LNP_GH_SET2); break;
+    case GR_LUSB: t = LNP_GH_USB, n = LNP_GH_N(LNP_GH_USB); break;
     default: return 0;
     }
     if (k >= n)
