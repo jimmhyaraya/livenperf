@@ -97,11 +97,28 @@ static void lnp_stage_draw(void) {}
 static int lnp_home_poll(void) { return 0; }
 static void lnp_show_input(uint32_t pressed, uint32_t home) { (void)pressed; (void)home; }
 static void lnp_ask_input(uint32_t pressed, uint32_t home) { (void)pressed; (void)home; }
+static void lnp_on_page(void) {}                       /* (1.4.3: ui.c page_entered) */
+static void lnp_on_arm_out(uint32_t id) { (void)id; }   /* (1.4.3: ui_draw.c, a question timed out) */
 static void lnp_scene_step(int32_t d) { (void)d; }
 static void lnp_show_leds(uint8_t *nl, uint8_t *dl) { (void)nl; (void)dl; }
 static int lnp_stage_tap(uint32_t layer) { (void)layer; lnp_stage = 0; return 0; }
 static void lnp_stage_knob(uint32_t k, int32_t st) { (void)k; (void)st; }
 static void lnp_grid_title(char *b) { b[0] = 0; }
+static uint32_t lnp_drum_ix(void) { return 2; }             /* (2.3: lnp_parts.c, the bank's drums: ROCK) */
+/* (2.5: lnp_dtw.c, lnp_kit.c, the user's kits: none here) */
+static uint32_t lnp_kit_bank(void) { return DRUM_KITS; }
+static int lnp_kin(void) { return 0; }
+static int lnp_kit_page(int32_t s) { (void)s; return 0; }
+static void lnp_kit_input(void) {}
+static void lnp_kit_cols(void) {}
+static void lnp_kit_graph(void) {}
+static const char *lnp_kit_hint(char *b, uint32_t sz) { (void)b; (void)sz; return ""; }
+static void lnp_kq_draw(void) {}
+static void lnp_kq_input(uint32_t pressed, uint32_t home) { (void)pressed; (void)home; }
+static int lnp_dtw_tuned(uint32_t kit) { (void)kit; return 0; }   /* (2.3: lnp_dtw.c) */
+static uint32_t lnp_drum_grv(void) { return 1; }
+static void lnp_grv_none(int32_t x, int32_t y, uint32_t ix) { (void)x; (void)y; (void)ix; }
+static int lnp_armed(uint32_t id, const char *what) { (void)id; (void)what; return 1; }
 static int lnp_save_tap(void) { return 0; }
 static void lnp_home_tap(void) {}
 static void lnp_snd_step(int32_t d) { (void)d; }
@@ -188,7 +205,7 @@ int main(void)
     uint32_t n, r, g, SB;
     host_tracks_init();
     t = &trk[1];
-    host_preset(t, 1, 0);                           /* DIGITAL RHODES: POLY */
+    host_preset(t, ENGI_TINE, 0);                   /* TINE STAGE EP: POLY (1.1: was DIGITAL RHODES) */
     t->p[P_SLEN] = 16;
     song.sel = 1;
     SB = div_samples(2) / CTL;
@@ -203,6 +220,7 @@ int main(void)
     g = gated_blocks(t, 36, 0, 10, &r);
     check(g >= 10u * SB - 4u && !r, "plays: C1 sounds 10 steps in one go under the melody");
     transport_req = 2; block();
+    transport_req = 2; block();                         /* (1.0.1: a second STOP, the background clock off: PLAY at once) */
     for (n = 0; n < 40; n++) block();
     transport_req = 1; block();
     g = gated_blocks(t, 50, 4, 6, &r);
