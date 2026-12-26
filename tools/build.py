@@ -349,7 +349,10 @@ def pin_app(built, j106=False):
 
     def make():
         b = build_app(pads[-1], fill, (pads[0], pads[1]) if j106 else None)
-        off = (pin_sym(b[1], "mix_block")[0] - refs[-1][1] + PIN_WAY // 2) % PIN_WAY - PIN_WAY // 2
+        at = pin_sym(b[1], "mix_block")
+        if not at:
+            raise SystemExit("pin: mix_block is not in the image")
+        off = (at[0] - refs[-1][1] + PIN_WAY // 2) % PIN_WAY - PIN_WAY // 2
         seen.append((off, pads[-1], fill))
         return b
     try:
@@ -396,11 +399,11 @@ def pin_app(built, j106=False):
                 print(f"pin: mix_block {off:+d} bytes from {refs[-1][1]:#x} (whole ways apart), {p0} bytes before it, "
                       f"{fill} filling instructions, {len(seen)} builds")
                 return built
-    except SystemExit:
+    except SystemExit as why:       # (it says which: a function that is no symbol of the image, or what did not fit)
         if strict:
-            raise SystemExit(f"pin: {pads} bytes and {fill} instructions do not build or do not fit: a release is not "
-                             "built without them (LNP_PIN=0 to build one so)")
-        print(f"pin: {pads} bytes and {fill} instructions do not build or do not fit: built without them")
+            raise SystemExit(f"{why}\npin: {pads} bytes and {fill} instructions do not build or do not fit: a release is "
+                             "not built without them (LNP_PIN=0 to build one so)")
+        print(f"{why}\npin: {pads} bytes and {fill} instructions do not build or do not fit: built without them")
         return build_app()          # (again: felucca.elf is what the symbols and the sizes are read from)
     if strict:
         raise SystemExit(f"pin: the code did not come to its place: {seen}")
