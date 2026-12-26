@@ -1,41 +1,22 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Every factory preset plays a phrase that fits it (a bass line, held chords, comping or a melody),
  * 4.75 s each, through the whole mix (sends, master), for tools/level_presets.py.
- *   argv[1]: a WAV of them all, argv[2]: the list (engine preset role name), argv[3]: mono int32 raw,
- *   argv[4] (LIVEnPERF 1.2, tools/velocity_engines.py): every note at this velocity (0: as the phrase has it),
- *   argv[5] "quiet" (1.2): MASTER 12 dB down, so the master's limiter never acts: a preset's own level, which the
- *   limiter hid (its trim climbed to the top of the table and it sat on the limiter at any velocity)
+ *   argv[1]: a WAV of them all, argv[2]: the list (engine preset role name), argv[3]: mono int32 raw
  *   cc -O2 -Ibuild/gen -Ifirmware/src -Ifirmware/hal tests/preset_level.c -lm -o build/host/preset_level */
 #define main hostsim_main
 #include "hostsim.c"
 #undef main
-#include <unistd.h>
 
-enum { R_BASS, R_HELD, R_COMP, R_MELODY, R_ONE, R_LOOP };
+enum { R_BASS, R_HELD, R_COMP, R_MELODY, R_ONE };
 static int has(const char *n, const char *w) { return strstr(n, w) != 0; }
 static int role_of(const char *n)
 {
-    if (!strcmp(n, "INIT"))                            /* (LIVEnPERF 1.2, Jim: PHASE's INIT pressed the limiter with a
-                                                        * chord) an engine as it starts is played in chords too */
-        return R_HELD;
-    if (!strcmp(n, "SNAP FUNK"))                       /* (J-MINI, 2.6) a bass without the word */
+    if (has(n, "BASS") || has(n, "808") || has(n, "ACID") || has(n, "REESE") || has(n, "WOBBLE") || has(n, "SUB") || has(n, "BOOM"))
         return R_BASS;
-    if (!strcmp(n, "OPEN SWEEP") || !strcmp(n, "RANDOM") || !strcmp(n, "LOW MIST"))   /* (2.6, J-OBX: chords held; chords, struck) */
-        return R_HELD;
-    if (!strcmp(n, "ARENA BRS") || !strcmp(n, "MELLOW KEY") || !strcmp(n, "ARENA STAB"))
-        return R_COMP;
-    if (has(n, "BASS") || has(n, "808") || has(n, "ACID") || has(n, "REESE") || has(n, "WOBBLE") || has(n, "SUB") || has(n, "BOOM") ||
-        has(n, "FRETLESS"))
-        return R_BASS;
-    if (!strcmp(n, "RAIN PLUCK"))
-        return R_MELODY;
-    if (!strcmp(n, "WAH CHORD") || !strcmp(n, "BELL MOD") || !strcmp(n, "HARD STAB") || !strcmp(n, "HOUSE CHRD") || !strcmp(n, "EPIC CHORD"))   /* (2.6: a key a note) */
-        return R_COMP;
     if (has(n, "PAD") || has(n, "STR") || has(n, "CHOIR") || has(n, "OOH") || has(n, "ORGAN") || has(n, "ORGN") || has(n, "GOSPEL") ||
         has(n, "B3") || has(n, "CLOUD") || has(n, "HAZE") || has(n, "ATMOS") || has(n, "ENSEMBLE") || has(n, "DRONE") ||
         has(n, "SHIMMER") || has(n, "OCEAN") || has(n, "RISER") || has(n, "WIND") || has(n, "HISS") || has(n, "VINYL") ||
-        has(n, "RAIN") || has(n, "BOWL") || has(n, "BOW") || has(n, "TANPURA") || has(n, "PIPE TONE") || has(n, "STATIC SEA") ||
-        has(n, "SLOW SWEEP") || has(n, "PALE AIR") || has(n, "SLOW DAWN"))
+        has(n, "RAIN") || has(n, "BOWL") || has(n, "BOW") || has(n, "TANPURA"))
         return R_HELD;
     if ((has(n, "STAB") && !has(n, "HORN") && !has(n, "STRING")) || has(n, "CHORD"))
         return R_ONE;                                  /* TRIO stabs: one key plays the chord */
@@ -54,11 +35,10 @@ static const uint8_t CHORD[2][4] = {{60, 63, 67, 70}, {58, 62, 65, 68}};   /* Cm
 static const uint8_t COMP[] = {0, 3, 6, 10, 12, 16, 19, 22, 26, 28};
 
 static uint8_t held[128];
-static uint32_t vfix, quiet;                           /* (1.2) 0: as the phrase has it; MASTER -12 dB */
 static uint32_t off_at[128];
 static void play(uint32_t note, uint32_t vel, uint32_t off)
 {
-    trk_note_on(&trk[0], note, vfix ? vfix : vel);
+    trk_note_on(&trk[0], note, vel);
     held[note] = 1;
     off_at[note] = off;
 }
@@ -71,31 +51,12 @@ int main(int argc, char **argv)
     int32_t o[2 * CTL];
     if (!w || !rep || !raw)
         return 1;
-    vfix = argc > 4 ? (uint32_t)atoi(argv[4]) : 0u;
-    quiet = argc > 5 && !strcmp(argv[5], "quiet");
     wav_hdr(w, 0);
-    if (getenv("SETS")) {                                 /* (2.6, SV26-03) SAMPLE's sets are on no factory flash: SETS=piano,.. */
-        char sets[120], *q;                               /* puts docs/samples/examples' in the user slots, else it is silence */
-        uint32_t k = 0;
-        snprintf(sets, sizeof sets, "%s", getenv("SETS"));
-        for (q = strtok(sets, ","); q; q = strtok(0, ",")) {
-            char path[200];
-            snprintf(path, sizeof path, "docs/samples/examples/%s.bin", q);
-            if (access(path, R_OK)) {                     /* (else it would measure silence and say nothing) */
-                fprintf(stderr, "SETS: no %s\n", path);
-                return 1;
-            }
-            host_example(k++, path);
-        }
-    }
     for (e = 0; e < NENGINES; e++)
         for (pi = 0; pi < ENGINES[e]->npresets; pi++) {
             const char *name = ENGINES[e]->presets[pi].name;
-            int role = ENGINES[e] == &ENG_SLICE ? R_LOOP : role_of(name);   /* (after 1.2.3) SLICE: its slices in
-                                                                              * order on 16ths, as a pattern plays them */
+            int role = role_of(name);
             host_tracks_init();
-            if (quiet)
-                song.master_q12 = 1024;
             song.g[G_BPM] = 100;
             host_preset(&trk[0], e, pi);
             song.sel = 0;
@@ -120,8 +81,6 @@ int main(int argc, char **argv)
                         for (i = 0; i < ne; i++)
                             if (ev[i].step == st)
                                 play(ev[i].note, 100, at + ev[i].len * step - step / 4u);
-                    } else if (role == R_LOOP) {
-                        play(60u + st % 16u, 100, at + step - step / 4u);
                     } else if (role == R_HELD) {
                         if (st == 0 || st == 16)
                             for (i = 0; i < 4u; i++)
