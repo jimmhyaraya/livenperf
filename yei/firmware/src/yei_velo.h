@@ -99,6 +99,8 @@ static uint32_t velo_map(uint32_t c, uint32_t v) { return velo_map_r(c, v, 1u, 1
 static uint32_t velo_apply(uint32_t e, uint32_t v)
 {
     uint32_t s = velo_syn(e);
+    if (e == ENGI_TONE && velo_get(s) == VELO_OFF)      /* (an organ's level never heeds it; how fast a key's nine contacts */
+        return velo_map_r(VELO_HARD, v, VELO_LO_DEF[6], 127u);      /* close does, as on the original: je_b3.c) */
     return s < VELO_NSYN ? velo_map_r(velo_get(s), v, velo_lo(s), velo_hi(s)) : v;
 }
 /* where synth s's bytes are, as an index into rows VELO_ROW (0..31) and VELO_ROW2 (32..63): the first five as 0.3

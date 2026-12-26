@@ -172,7 +172,20 @@ def apply(rows):
     if lv(14):
         sub_rows(SRC / "eng_ladder.c", "LADDER_X[", r"LADDER_LV\((-?\d+)\)", lv(14), trim)
     if lv(15):
-        sub_rows(SRC / "eng_polymod.c", "POLYMOD_X[", r"POLYMOD_LV\((-?\d+)\)", lv(15), trim)
+        q = [r["new"] for r in sorted((r for r in rows if r["eng"] == 15), key=lambda r: r["pi"])]
+        h, f = SRC / "yei_p5_patches.h", ROOT / "tools/yei_p5_levels.txt"
+        t = h.read_text(encoding="utf-8").split("\n")
+        ids = re.search(r"P5_ID\[\] = \{(.*?)\}", "\n".join(t)).group(1).split(", ")
+        at = next(i for i, x in enumerate(t) if "P5_V[" in x) + 1
+        old = f.read_text().split()
+        for i in range(35):                     # (the original's 35 programs, after its own 24; the generator's list has one more, 33rd)
+            v = re.findall(r"-?\d+", t[at + i].split("/*")[0])
+            assert len(v) == len(ids)
+            v[ids.index("P_LEVEL")] = old[i + (i >= 32)] = str(q[len(q) - 35 + i])
+            t[at + i] = "    {" + ", ".join(v) + "}," + ("   " + t[at + i][t[at + i].index("/*"):] if "/*" in t[at + i] else "")
+        h.write_text("\n".join(t), encoding="utf-8")
+        f.write_text(" ".join(old) + "\n")
+        sub_rows(SRC / "eng_polymod.c", "POLYMOD_X[", r"POLYMOD_LV\((-?\d+)\)", q[:-35], trim)
     if lv(16):
         sub_rows(SRC / "eng_dual.c", "DUAL_LVL[", r"DUAL_LV\((-?\d+)\)", lv(16), trim)
     if lv(7, WHEEL_P0):

@@ -246,10 +246,10 @@ static const yei_px_t POLYMOD_X[NELEM(POLYMOD_PRESETS)] = {
     {{POLYMOD_GL(30), POLYMOD_LV(-15)}},   /* 80S SYNC */
     {{P_LD_PIT + 1, 1, P_LRATE + 1, 84, POLYMOD_LV(-29)}},   /* STRINGS 5 */
     {{POLYMOD_LV(-20)}},   /* GLASS BELL */
-    {{P_ED_FX + 1, 40, POLYMOD_LV(-27)}},   /* CLAV 5 */
+    {{P_ED_FX + 1, 40, POLYMOD_LV(-23)}},   /* CLAV 5 */
     {{POLYMOD_LV(-18)}},   /* CHOIR PAD */
-    {{POLYMOD_LV(-19)}},   /* FIFTH STAB */
-    {{POLYMOD_LV(-23)}},   /* PLUCK 5 */
+    {{POLYMOD_LV(-15)}},   /* FIFTH STAB */
+    {{POLYMOD_LV(-21)}},   /* PLUCK 5 */
     {{P_TRANS + 1, -24, POLYMOD_LV(-5)}},   /* WOW BASS */
     {{P_TRANS + 1, -24, P_ED_FX + 1, 20, POLYMOD_LV(-14)}},   /* PULSE BASS */
     {{POLYMOD_LV(-18)}},   /* WAH CHORD */

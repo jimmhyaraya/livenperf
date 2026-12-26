@@ -108,13 +108,13 @@ static const ladder_x_t LADDER_X[NELEM(LADDER_PRESETS)] = {
     {0, 74, 20, 2, O3(2, 0), 38, LADDER_LV(-21), -24, 32, 0, 0, 60, 0},    /* Rubber Bass */
     {0, 68, 20, 2, O3(0, 0), 38, LADDER_LV(-21), -24, 0, 0, 0, 60, 0},    /* Bounce Bass */
     {0, 88, 60, 3, O3(0, 1), 38, LADDER_LV(-21), 0, 52, 0, 0, 60, 0},    /* Prog Lead */
-    {0, 84, 60, 3, O3(1, 0), 38, LADDER_LV(-21), 0, 42, 0, 0, 60, 0},    /* Tri Lead */
+    {0, 84, 60, 3, O3(1, 0), 38, LADDER_LV(-20), 0, 42, 0, 0, 60, 0},    /* Tri Lead */
     {30, 90, 60, 3, O3(1, 0), 38, LADDER_LV(-21), 0, 36, 0, 0, 60, 0},    /* Soft Lead */
     {108, 114, 30, 2, O3(0, 0), 38, LADDER_LV(-21), 0, 0, 0, 0, 60, 0},    /* Sweep Pad */
     {0, 80, 20, 2, O3(0, 0), 38, LADDER_LV(-20), 0, 0, 0, 0, 60, 0},    /* Fat Stab */
     {0, 72, 15, 2, O3(2, 0), 38, LADDER_LV(-19), -24, 0, 0, 0, 60, 0},    /* Funk Bass */
     {0, 70, 20, 2, O3(1, 0), 38, LADDER_LV(-21), -12, 0, 0, 0, 60, 0},    /* Sub Bass */
-    {0, 68, 10, 2, O3(0, 0), 38, LADDER_LV(-16), -12, 40, 0, 0, 60, 0},    /* Acid Ladder */
+    {0, 68, 10, 2, O3(0, 0), 38, LADDER_LV(-15), -12, 40, 0, 0, 60, 0},    /* Acid Ladder */
     {0, 84, 60, 3, O3(2, 0), 38, LADDER_LV(-24), 0, 60, 1, 0, 88, 0},    /* Lucky Lead */
     {0, 84, 50, 3, O3(0, 0), 38, LADDER_LV(-21), 0, 42, 0, 0, 60, 0},    /* Fifth Lead */
     {0, 84, 50, 3, O3(0, 0), 38, LADDER_LV(-21), 0, 42, 0, 0, 60, 0},    /* Octave Lead */
@@ -122,7 +122,7 @@ static const ladder_x_t LADDER_X[NELEM(LADDER_PRESETS)] = {
     {72, 96, 70, 2, O3(0, 0), 38, LADDER_LV(-21), 0, 0, 0, 0, 60, 0},    /* Soft Brass */
     {38, 82, 20, 2, O3(0, 0), 38, LADDER_LV(-21), 0, 0, 0, 0, 60, 0},    /* Brass Stab */
     {98, 110, 40, 2, O3(1, 0), 38, LADDER_LV(-21), 0, 0, 0, 6, 50, 0},    /* Hollow Pad */
-    {0, 84, 0, 3, O3(2, 0), 38, LADDER_LV(-17), 0, 0, 0, 0, 60, 0},    /* Tine Bell */
+    {0, 84, 0, 3, O3(2, 0), 38, LADDER_LV(-13), 0, 0, 0, 0, 60, 0},    /* Tine Bell */
     {0, 62, 0, 2, O3(2, 0), 38, LADDER_LV(2), -12, 0, 0, 0, 60, 40},    /* Zap Bass */
 };
 #undef LADDER_LV
