@@ -46,6 +46,8 @@ static void vs_render(uint32_t e, uint32_t pr, int32_t share, uint32_t part)
             t->p[P_ED_FLT] = (int16_t)(b - 230u), t->p[P_LD_PIT] = (int16_t)((b - 200u) / 3u);
         if (b == 280u)
             t->bend = 4000;
+        if (b == 300u && ENGINES[e]->edit[0].names)     /* its first switch under the notes (PHYS: MODEL, which draws) */
+            t->p[P_E0] = (int16_t)(t->p[P_E0] + 1 > ENGINES[e]->edit[0].max ? ENGINES[e]->edit[0].min : t->p[P_E0] + 1);
         if (b == 350u) {                                /* another preset under the notes (ui.c apply_preset_to) */
             sound_change(t);
             panic_req |= (uint8_t)(1u << part);

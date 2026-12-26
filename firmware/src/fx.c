@@ -1456,6 +1456,12 @@ CV_FAR static uint32_t cv_plan(uint32_t c1, uint32_t bus)   /* core 1's units, U
         if (!(c1 & (1u << k)) && v[k] > 1u && (CV_ENGINES >> (trk[k].engine & 31u) & 1u) && (best == NPART || v[k] > v[best]))
             best = k;
     q = cv_set >= 0 ? (uint32_t)cv_set : w0 > w1 ? (w0 - w1) / 16u : 0u;
+    if (best < NPART && ENGINES[trk[best].engine] == &ENG_PHYS) {   /* (MODEL changed under its notes: each draws from */
+        const track_t *t = &trk[best];                  /* rng() inside the render, in order: as in units_split) */
+        uint32_t fade = XF_OLD(t);
+        if (phys_render_draws(t, fade ? t->pe_old[0] : t->p[P_E0]))
+            q = 0;
+    }
     if (best < NPART && q && !pend_any()) {             /* (pend_any: a note may start inside the render, units_split) */
         cv.t = &trk[best];
         cv.q = q;
