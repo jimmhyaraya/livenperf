@@ -38,6 +38,7 @@ Do not touch the keyboard while it runs: a knob or a pad changes the sound being
 """
 import argparse
 import csv
+import os
 import sys
 import time
 
@@ -275,3 +276,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+    sys.stdout.flush()
+    os._exit(0)                                          # (rtmidi's close may hang on the Mac at the exit)
