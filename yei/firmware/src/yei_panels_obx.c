@@ -242,23 +242,22 @@ static const char *yx_pgname(uint32_t pg)
 
 /* the sections: a name over its knobs or pads, and which of the synth's colours they are (jr106.c JR_GC); one of no name only that */
 static const yei_psec_t YX_KS_0[] = {{"MANUAL", 0, 0, 1}, {"CONTROL", 1, 2}, {"MOD", 4, 7, 2}, {0}};
-static const yei_psec_t YX_KS_1[] = {{"LFO", 0, 0}, {"FREQUENCY", 1, 1, 2}, {"PULSE WIDTH", 2, 2}, {"1", 4, 4, 1},
-    {"OSCILLATORS", 4, 6, 1}, {"2", 6, 6, 1}, {0}};
-static const yei_psec_t YX_KS_2[] = {{"FILTER", 0, 2, 2}, {"FILTER ENVELOPE", 4, 7, 1}, {0}};
+static const yei_psec_t YX_KS_1[] = {{"LFO", 0, 0}, {"FREQ", 1, 1, 2}, {"PWM", 2, 2}, {"OSCILLATORS", 4, 6, 1}, {0}};
+static const yei_psec_t YX_KS_2[] = {{"FILTER", 0, 2, 2}, {"FILTER ENV", 4, 7, 1}, {0}};
 static const yei_psec_t YX_KS_FX[] = {{"SOUND", 0, 0}, {"REVERB", 1, 2, 2}, {"ECHO", 3, 6, 1}, {"OUTPUT", 7, 7}, {0}};
-static const yei_psec_t YX_PSEC[] = {{"MANUAL", 0, 0, 1}, {"CONTROL", 1, 1}, {"OSCILLATORS", 2, 7, 1},
-    {"FILTER", 8, 13, 2}, {"BEND", 14, 15}, {"LFO", 16, 18}, {"FREQUENCY", 19, 21, 2}, {"PULSE WIDTH", 22, 23},
+static const yei_psec_t YX_PSEC[] = {{"MAN", 0, 0, 1}, {"CTRL", 1, 1}, {"OSCILLATORS", 2, 7, 1},
+    {"FILTER", 8, 13, 2}, {"BEND", 14, 15}, {"LFO", 16, 18}, {"FREQ", 19, 21, 2}, {"PWM", 22, 23},
     {"KEYBOARD", 24, 27, 1}, {"LEVERS", 28, 29}, {"MOD", 30, 31, 2}, {0}};
 static const char *const YX_DIAL[YEI_NPG][8] = {
-    {"BALANCE", "PORTAMENTO", "OSC 2 DETUNE", 0, "RATE", "DEPTH", "PULL FOR SAW", "PULL ON"},
-    {"RATE", "DEPTH", "DEPTH", 0, "FREQUENCY", "PULSE WIDTH", "FREQUENCY", 0},
-    {"FREQUENCY", "RESONANCE", "MODULATION", 0, "ATTACK", "DECAY", "SUSTAIN", "RELEASE"},
+    {"BAL", "PORTA", "DETUNE", 0, "RATE", "DEPTH", "SAW", "ON"},
+    {"RATE", "DEPTH", "DEPTH", 0, "FREQ 1", "WIDTH", "FREQ 2", 0},
+    {"FREQ", "RESO", "MOD", 0, "ATTACK", "DECAY", "SUST", "RELEASE"},
     {"VINTAGE", "TIME", "LEVEL", "HEADS", "TIME", "REPEAT", "LEVEL", "LEVEL"}};
 static const yei_pad_t YX_PAD2[16] = {
-    {"LFO SINE", "SINE"}, {"LFO SQUARE", "SQUARE"}, {"LFO S/H", "S/H"}, {"LFO OSC 1", "OSC 1"},
-    {"LFO OSC 2", "OSC 2"}, {"LFO FILTER", "FILTER"}, {"PW OSC 1", "OSC 1"}, {"PW OSC 2", "OSC 2"},
-    {"SPLIT", "SPLIT"}, {"DOUBLE", "DOUBLE"}, {"LOWER", "LOWER"}, {"UPPER", "UPPER"},
-    {"LEVERS LOWER", "LOWER"}, {"LEVERS UPPER", "UPPER"}, {"MOD OSC 1", "OSC 1"}, {"MOD OSC 2", "OSC 2"}};
+    {"LFO SINE", "Sin"}, {"LFO SQUARE", "Sqr"}, {"LFO S/H", "S/H"}, {"LFO OSC 1", "Osc|1"},
+    {"LFO OSC 2", "Osc|2"}, {"LFO FILTER", "Filt"}, {"PW OSC 1", "Osc|1"}, {"PW OSC 2", "Osc|2"},
+    {"SPLIT", "Splt"}, {"DOUBLE", "Dbl"}, {"LOWER", "Low"}, {"UPPER", "Upp"},
+    {"LEVERS LOWER", "Low"}, {"LEVERS UPPER", "Upp"}, {"MOD OSC 1", "Osc|1"}, {"MOD OSC 2", "Osc|2"}};
 #define YX_NONE {"", 0, YEI_K_NONE, 0, 0}
 const yei_panel_t YEI_POBX = {
     .engi = ENGI_OBX,
@@ -282,10 +281,10 @@ const yei_panel_t YEI_POBX = {
         YEI_FX_PAGE_INS(YX_COLFX),
     },
     .pad = {
-        {"CHORD", "CHORD"}, {"UNISON", "UNISON"}, {"SAW 1", "OSC 1|SAW"}, {"PULSE 1", "OSC 1|PULSE"},
-        {"SYNC", "OSC 2|SYNC"}, {"F-ENV", "OSC 2|F-ENV"}, {"SAW 2", "OSC 2|SAW"}, {"PULSE 2", "OSC 2|PULSE"},
-        {"OSC 1", "OSC 1"}, {"OSC 2 HALF", "OSC 2|HALF"}, {"OSC 2 FULL", "OSC 2|FULL"}, {"NOISE", "NOISE"},
-        {"4 POLE", "4|POLE"}, {"TRACK", "TRACK"}, {"BEND 2 ONLY", "OSC 2|ONLY"}, {"BEND NARROW", "NARROW"},
+        {"CHORD", "Crd"}, {"UNISON", "Uni"}, {"SAW 1", "Saw|1"}, {"PULSE 1", "Pls|1"},
+        {"SYNC", "Syn"}, {"F-ENV", "F|Env"}, {"SAW 2", "Saw|2"}, {"PULSE 2", "Pls|2"},
+        {"OSC 1", "Osc|1"}, {"OSC 2 HALF", "Half"}, {"OSC 2 FULL", "Full"}, {"NOISE", "Noi"},
+        {"4 POLE", "4|Pol"}, {"TRACK", "Trk"}, {"BEND 2 ONLY", "Osc|2"}, {"BEND NARROW", "Nar"},
     },
     .pad2 = YX_PAD2,
     .npad2 = 16,

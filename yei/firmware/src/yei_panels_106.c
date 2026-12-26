@@ -112,7 +112,7 @@ static void j6_pad(int p)
 }
 
 /* the switches between two that have a name each (JJ): always lit, a shade each, the pad says the one chosen */
-static const yei_opt_t J6_OPT[] = {{"PWM LFO", {"MAN", "LFO"}}, {"VCF INV", {"NORMAL", "INV"}}, {"VCA ENV", {"GATE", "ENV"}}, {0}};
+static const yei_opt_t J6_OPT[] = {{"PWM LFO", {"Man", "LFO"}}, {"VCF INV", {"Nrm", "Inv"}}, {"VCA ENV", {"Gat", "Env"}}, {0}};
 static int j6_lit(int p)
 {
     const track_t *t = TSEL;
@@ -153,13 +153,13 @@ static const char *j6_status(void)
 /* (0.7, JJ) the pads of several options: the one chosen as the label (yei_panel.h opt) */
 /* (UX) the knob pages in the order of the original panel, eight round knobs: sections and names */
 /* the sections: a name over its knobs or pads, and which of the synth's colours they are (jr106.c JR_GC); one of no name only that */
-static const yei_psec_t J6_KS_0[] = {{"LFO", 0, 1, 2}, {"DCO", 2, 6}, {"", 7, 7, 1}, {0}};
+static const yei_psec_t J6_KS_0[] = {{"LFO", 0, 1, 2}, {"DCO", 2, 6}, {"PORTA", 7, 7, 1}, {0}};
 static const yei_psec_t J6_KS_1[] = {{"HPF", 0, 0, 1}, {"VCF", 1, 5}, {0}};
 static const yei_psec_t J6_KS_FX[] = {{"SOUND", 0, 0}, {"REVERB", 1, 2, 2}, {"ECHO", 3, 6, 1}, {"OUTPUT", 7, 7}, {0}};
 static const yei_psec_t J6_PSEC[] = {{"POLY", 0, 1, 2}, {"DCO", 2, 7}, {"VCF", 8, 8}, {"VCA", 9, 9, 1},
     {"CHORUS", 10, 12, 2}, {"", 14, 14, 1}, {0}};
 static const char *const J6_DIAL[YEI_NPG][8] = {
-    {"RATE", "DELAY TIME", "LFO", "PWM", "SUB", "NOISE", "TUNE", "PORTAMENTO"},
+    {"RATE", "DELAY", "LFO", "PWM", "SUB", "NOISE", "TUNE", "TIME"},
     {"FREQ", "FREQ", "RES", "ENV", "LFO", "KYBD", 0, 0},
     {"VINTAGE", "TIME", "LEVEL", "HEADS", "TIME", "REPEAT", "LEVEL", "LEVEL"}};
 const yei_panel_t YEI_P106 = {
@@ -176,9 +176,9 @@ const yei_panel_t YEI_P106 = {
         YEI_FX_PAGE_INS(J6_COLFX),
     },
     {{"POLY 1", "1"}, {"POLY 2", "2"}, {"16'"}, {"8'"}, {"4'"}, {"PWM LFO", "LFO"},
-     {"PULSE", "~PLS"}, {"SAW", "~SAW"}, {"VCF INV", "INV"}, {"VCA ENV", "ENV"},
-     {"CHORUS OFF", "OFF"}, {"CHORUS I", "I"}, {"CHORUS II", "II"}, YEI_PAD_FREE,
-     {"PORTA", "PORTA-|MENTO"}, YEI_PAD_FREE},
+     {"PULSE", "~PLS"}, {"SAW", "~SAW"}, {"VCF INV", "Inv"}, {"VCA ENV", "Env"},
+     {"CHORUS OFF", "Off"}, {"CHORUS I", "I"}, {"CHORUS II", "II"}, YEI_PAD_FREE,
+     {"PORTA", "Por"}, YEI_PAD_FREE},
     j6_pad, j6_lit, j6_seq, j6_status, {"VIBRATO"},
     .opt = J6_OPT,
     .psec = J6_PSEC,

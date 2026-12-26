@@ -82,8 +82,8 @@ static int yb3_on(int p)
     return p == 1 ? q[B3_VON] > 0 : (q[B3_PERC] & YB_SW[p].bit) != 0;
 }
 /* the switches between two that have a name each (JJ): always lit, a shade each, the pad says the one chosen */
-static const yei_opt_t YB3_OPT[] = {{"VOL SOFT", {"VOLUME|NORMAL", "VOLUME|SOFT"}}, {"PERC SOFT", {"NORMAL", "SOFT"}}, {"PERC FAST", {"SLOW", "FAST"}},
-                                   {"PERC 3RD", {"SECOND", "THIRD"}}, {0}};
+static const yei_opt_t YB3_OPT[] = {{"VOL SOFT", {"Vol|Nrm", "Vol|Soft"}}, {"PERC SOFT", {"Nrm", "Soft"}}, {"PERC FAST", {"Slw", "Fast"}},
+                                   {"PERC 3RD", {"2nd", "3rd"}}, {0}};
 static int yb3_lit(int p) { return p == 0 || (p >= 4 && p <= 6) ? ypn_step(yb3_on(p) != 0, 2) : yb3_on(p); }
 static void yb3_press(int p)
 {
@@ -107,7 +107,7 @@ static void yb3_press(int p)
 
 /* the sections: a name over its knobs or pads, and which of the synth's colours they are (jr106.c JR_GC); one of no name only that */
 static const yei_psec_t YB3_KS_0[] = {{"DRAWBARS", 0, 7}, {0}};
-static const yei_psec_t YB3_KS_1[] = {{"DRAWBARS", 0, 0}, {"VIBRATO AND", 1, 1, 1}, {"LESLIE", 2, 3, 2}, {0}};
+static const yei_psec_t YB3_KS_1[] = {{"BARS", 0, 0}, {"VIBRATO", 1, 1, 1}, {"LESLIE", 2, 3, 2}, {0}};
 static const yei_psec_t YB3_KS_FX[] = {{"SOUND", 0, 0}, {"REVERB", 1, 2, 2}, {"ECHO", 3, 6, 1}, {"OUTPUT", 7, 7}, {0}};
 static const yei_psec_t YB3_PSEC[] = {{"PERCUSSION", 3, 6}, {"LESLIE", 13, 15, 2}, {"", 0, 0, 2}, {"", 1, 1, 1}, {0}};
 static const char *const YB3_DIAL[YEI_NPG][8] = {
@@ -133,10 +133,10 @@ const yei_panel_t YEI_PB3 = {
         YEI_FX_PAGE_C(YB_COLFX),
     },
     .pad = {
-        {"VOL SOFT", "VOLUME|SOFT"}, {"VIB ON", "VIBRATO|ON"}, YEI_PAD_FREE, {"PERC ON", "ON"},
-        {"PERC SOFT", "SOFT"}, {"PERC FAST", "FAST"}, {"PERC 3RD", "THIRD"}, YEI_PAD_FREE,
+        {"VOL SOFT", "Vol|Soft"}, {"VIB ON", "Vib|On"}, YEI_PAD_FREE, {"PERC ON", "On"},
+        {"PERC SOFT", "Soft"}, {"PERC FAST", "Fast"}, {"PERC 3RD", "3rd"}, YEI_PAD_FREE,
         YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE,
-        {"LESLIE SLOW", "SLOW"}, {"LESLIE STOP", "STOP"}, {"LESLIE FAST", "FAST"},
+        {"LESLIE SLOW", "Slw"}, {"LESLIE STOP", "Stp"}, {"LESLIE FAST", "Fast"},
     },
     .psec = YB3_PSEC,
     .kshow = yb3_kshow,

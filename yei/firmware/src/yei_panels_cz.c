@@ -506,27 +506,27 @@ static int ycz_lit(int p)
 }
 
 /* the sections: a name over its knobs or pads, and which of the synth's colours they are (jr106.c JR_GC); one of no name only that */
-static const yei_psec_t YCZ_KS_0[] = {{"BEND", 0, 0}, {"PORTAMENTO", 1, 1, 1}, {"KEY", 2, 2}, {"VIBRATO", 3, 6, 2}, {0}};
+static const yei_psec_t YCZ_KS_0[] = {{"BEND", 0, 0}, {"PORTA", 1, 1, 1}, {"KEY", 2, 2}, {"VIBRATO", 3, 6, 2}, {0}};
 static const yei_psec_t YCZ_KS_1[] = {{"DCO 1 WAVE FORM", 0, 1}, {"KEY FOLLOW", 2, 3, 2}, {"DCO 2 WAVE FORM", 4, 5, 1},
     {"KEY FOLLOW", 6, 7, 2}, {0}};
 static const yei_psec_t YCZ_KS_2[] = {{"\1 ENV STEP", 0, 2}, {"POINT", 3, 4, 2}, {0}};
 static const yei_psec_t YCZ_KS_3[] = {{"DETUNE", 0, 3, 2}, {"TONE MIX", 4, 5}, {0}};
 static const yei_psec_t YCZ_KS_FX[] = {{"SOUND", 0, 0}, {"REVERB", 1, 2, 2}, {"ECHO", 3, 6, 1}, {"OUTPUT", 7, 7}, {0}};
-static const yei_psec_t YCZ_SEC[] = {{"EFFECT", 0, 1, 2}, {"LINE SELECT", 4, 7}, {"PORTAMENTO", 8, 9, 1},
-    {"MODULATION", 13, 14, 1}, {"", 10, 10, 2}, {"", 11, 11}, {"", 12, 12, 2}, {"DCO 1", 17, 18}, {"DCW 1", 19, 20, 2},
+static const yei_psec_t YCZ_SEC[] = {{"EFFECT", 0, 1, 2}, {"LINE SELECT", 4, 7}, {"PORTA", 8, 9, 1},
+    {"MOD", 13, 14, 1}, {"", 10, 10, 2}, {"", 11, 11}, {"", 12, 12, 2}, {"DCO 1", 17, 18}, {"DCW 1", 19, 20, 2},
     {"DCA 1", 21, 22, 1}, {"DCO 2", 25, 26, 1}, {"DCW 2", 27, 28}, {"DCA 2", 29, 30, 2}, {"", 16, 16, 2}, {"", 23, 23, 2},
     {0}};
 static const char *const YCZ_DIAL[YEI_NPG][8] = {
-    {"RANGE", "TIME", "TRANSPOSE", "WAVE FORM", "DELAY", "RATE", "DEPTH", 0},
+    {"RANGE", "TIME", "TRANS", "WAVE", "DELAY", "RATE", "DEPTH", 0},
     {"FIRST", "SECOND", "DCW 1", "DCA 1", "FIRST", "SECOND", "DCW 2", "DCA 2"},
-    {"STEP", "RATE", "LEVEL", "SUSTAIN", "END", 0, 0, 0},
-    {"+ / -", "OCTAVE", "NOTE", "FINE", "TONE", "LEVEL", 0, 0},
+    {"STEP", "RATE", "LEVEL", "SUST", "END", 0, 0, 0},
+    {"+ / -", "OCT", "NOTE", "FINE", "TONE", "LEVEL", 0, 0},
     {"VINTAGE", "TIME", "LEVEL", "HEADS", "TIME", "REPEAT", "LEVEL", "LEVEL"}};
 static const yei_pad_t YCZ_PAD2[15] = {
-    {"VIBRATO", "VIBRATO"}, {"DCO 1 WAVE", "WAVE|FORM"}, {"DCO 1 ENV", "ENV"}, {"DCW 1 KEY", "KEY|FOLLOW"},
-    {"DCW 1 ENV", "ENV"}, {"DCA 1 KEY", "KEY|FOLLOW"}, {"DCA 1 ENV", "ENV"}, {"DETUNE", "DETUNE"},
-    YEI_PAD_FREE, {"DCO 2 WAVE", "WAVE|FORM"}, {"DCO 2 ENV", "ENV"}, {"DCW 2 KEY", "KEY|FOLLOW"},
-    {"DCW 2 ENV", "ENV"}, {"DCA 2 KEY", "KEY|FOLLOW"}, {"DCA 2 ENV", "ENV"}};
+    {"VIBRATO", "Vib"}, {"DCO 1 WAVE", "Wav|Frm"}, {"DCO 1 ENV", "Env"}, {"DCW 1 KEY", "Key|Flw"},
+    {"DCW 1 ENV", "Env"}, {"DCA 1 KEY", "Key|Flw"}, {"DCA 1 ENV", "Env"}, {"DETUNE", "Det"},
+    YEI_PAD_FREE, {"DCO 2 WAVE", "Wav|Frm"}, {"DCO 2 ENV", "Env"}, {"DCW 2 KEY", "Key|Flw"},
+    {"DCW 2 ENV", "Env"}, {"DCA 2 KEY", "Key|Flw"}, {"DCA 2 ENV", "Env"}};
 #define YZ_EMPTY {"", 0, YEI_K_NONE, 0, 0}
 const yei_panel_t YEI_PCZ = {
     .engi = ENGI_PHASE,
@@ -551,10 +551,10 @@ const yei_panel_t YEI_PCZ = {
         YEI_FX_PAGE_INS(YZ_COLFX),
     },
     .pad = {
-        {"BEND RANGE", "BEND|RANGE"}, {"VIBRATO ON", "VIBRATO|ON"}, YEI_PAD_FREE, YEI_PAD_FREE, {"LINE 1", "1"},
-        {"LINE 2", "2"}, {"LINE 1+2'", "1+2'"}, {"LINE 1+1'", "1+1'"}, {"PORTA TIME", "TIME"},
-        {"PORTA ON", "ON"}, {"SOLO", "SOLO"}, {"TONE MIX", "TONE|MIX"}, {"KEY TRANS", "KEY|TRANS-|POSE"}, {"RING", "RING"},
-        {"NOISE", "NOISE"}, YEI_PAD_FREE,
+        {"BEND RANGE", "Bnd|Rng"}, {"VIBRATO ON", "Vib|On"}, YEI_PAD_FREE, YEI_PAD_FREE, {"LINE 1", "1"},
+        {"LINE 2", "2"}, {"LINE 1+2'", "1+2'"}, {"LINE 1+1'", "1+1'"}, {"PORTA TIME", "Tim"},
+        {"PORTA ON", "On"}, {"SOLO", "Solo"}, {"TONE MIX", "Ton|Mix"}, {"KEY TRANS", "Key|Trn"}, {"RING", "Ring"},
+        {"NOISE", "Noi"}, YEI_PAD_FREE,
     },
     .pad2 = YCZ_PAD2,
     .psec = YCZ_SEC,

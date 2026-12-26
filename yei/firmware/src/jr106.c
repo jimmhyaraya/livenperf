@@ -2339,7 +2339,7 @@ static void jr_pad_leds(void)
 #define JR_TRACK RGB(28, 29, 33)
 #define JR_LED_ON RGB(255, 59, 47)
 #define JR_HEAD_H 28                   /* (Yei 0.4, screen B) the status bar: rows 0..27 */
-#define JR_STAT_Y 6                    /* .. its small text (AF_S): capitals on rows 8..18, half way up the square of Yei (5..21) */
+#define JR_STAT_Y 6                    /* .. its small text (AF_B): capitals on rows 7..19, half way up the square of Yei (5..21) */
 /* (0.7, Jim; every screen since 25-Dec, JJ) the preset's band and the footer thin, the centre taller; UX's measures */
 #define JR_BAND_HC 28                  /* the band: rows 28..55 */
 #define JR_FOOT_HC 30                  /* the footer: rows 210..239 */
@@ -2382,7 +2382,7 @@ static int32_t jr_logo_w(const yei_panel_t *pn) { return jr_model(14 + JR_YEI_W,
 static int32_t jr_draw_logo(const yei_panel_t *pn)
 {
     cv_rrect(8, 5, JR_YEI_W, 17, 3, pn->band, JR_BLACK);
-    cv_text_in(8, 7 - (int32_t)AF_M_CAP_Y, JR_YEI_W, &AF_M, "Yei", JR_WHITE, pn->band);
+    cv_text_in(8, 7 - (int32_t)AF_B_CAP_Y, JR_YEI_W, &AF_B, "Yei", JR_WHITE, pn->band);
     return jr_model(14 + JR_YEI_W, pn->model, 1);
 }
 
@@ -2419,6 +2419,7 @@ static int jr_two(const char *m, int32_t x)
     uint8_t dim[4];
     uint32_t n = 0, i, k = 0, all, c = 0;
     int32_t w;
+    const aafont_t *f = &AF_S;
     for (i = 0; m[i]; i++)
         k |= m[i] == UI_DIM || m[i] == UI_LIT;
     if (!k)
@@ -2435,15 +2436,16 @@ static int jr_two(const char *m, int32_t x)
         }
         b[n][c] = 0;
     }
-    for (all = 1u;; all = 0) {
+    for (all = 1u;; f = &AF_B) {                         /* (in the narrow letters before without the other) */
         for (w = 0, i = 0; i <= n; i++)
-            w += all || !dim[i] ? text_w(&AF_S, b[i]) : 0;
+            w += all || !dim[i] ? text_w(f, b[i]) : 0;
         if (!all || w <= JR_BAT_X - 4 - x)
             break;
+        all = f != &AF_B;
     }
     for (i = 0; i <= n; i++)
         if (all || !dim[i])
-            x = cv_text(x, CAP_IN(S, JR_HEAD_H), &AF_S, b[i], dim[i] ? RGB(120, 120, 120) : JR_AMBER);
+            x = cv_text(x, f == &AF_S ? CAP_IN(S, JR_HEAD_H) : 7 - (int32_t)AF_B_CAP_Y, f, b[i], dim[i] ? RGB(120, 120, 120) : JR_AMBER);
     return 1;
 }
 /* (0.6) LIM: how much the output limiter (fx.c master_out) turns the sound down, in dB with one decimal: its true lowest
@@ -2503,9 +2505,9 @@ static int32_t jr_draw_lim(int32_t xr)                   /* its label, its right
     fmt_int(b + 4, jr_lm.show / 10);
     w = (int32_t)str_len(b);
     b[w] = '.', b[w + 1] = (char)('0' + jr_lm.show % 10u), b[w + 2] = 0;
-    w = text_w(&AF_M, b) + 8;
+    w = text_w(&AF_B, b) + 8;
     cv_rrect(xr - w, 5, w, 17, 3, JR_LIM_RED, JR_BLACK);
-    cv_text_in(xr - w, 7 - (int32_t)AF_M_CAP_Y, w, &AF_M, b, JR_WHITE, JR_LIM_RED);
+    cv_text_in(xr - w, 7 - (int32_t)AF_B_CAP_Y, w, &AF_B, b, JR_WHITE, JR_LIM_RED);
     return xr - w;
 }
 static void jr_draw_status(const yei_panel_t *pn)
@@ -2545,10 +2547,10 @@ static void jr_draw_status(const yei_panel_t *pn)
         x = jr_draw_logo(pn) + 8;
         if (jr_two(m, x))
             goto done;
-        f = text_w(&AF_M, m) <= JR_BAT_X - 4 - x ? &AF_M : &AF_S;
-        cv_text(x, CAP_IN(S, JR_HEAD_H) + (f == &AF_M ? (int32_t)AF_S_CAP_Y - AF_M_CAP_Y - 1 : 0), f, m, JR_AMBER);
+        f = text_w(&AF_M, m) <= JR_BAT_X - 4 - x ? &AF_M : text_w(&AF_S, m) <= JR_BAT_X - 4 - x ? &AF_S : &AF_B;
+        cv_text(x, f == &AF_S ? CAP_IN(S, JR_HEAD_H) : 7 - (int32_t)(f == &AF_M ? AF_M_CAP_Y : AF_B_CAP_Y), f, m, JR_AMBER);
     } else {
-        int32_t xr = jr_draw_lim(JR_BAT_X - 6), xl, sw = st && st[0] ? text_w(&AF_S, st) + 8 : 0, k;
+        int32_t xr = jr_draw_lim(JR_BAT_X - 6), xl, sw = st && st[0] ? text_w(&AF_B, st) + 8 : 0, k;
         xr -= jr_lm.show ? 4 : -2;
         x = xr;
         if (arp) {                                      /* "UPDN", "CHORD HOLD", "HOLD" (no arpeggio: the notes held) */
@@ -2562,18 +2564,18 @@ static void jr_draw_status(const yei_panel_t *pn)
                     str_cpy(ab + str_len(ab), k ? "H" : "HOLD", sizeof ab - str_len(ab));
                 }
                 xl = jr_logo_w(pn) + 6;
-                if (xr - text_w(&AF_S, ab) - 10 - sw >= xl)
+                if (xr - text_w(&AF_B, ab) - 10 - sw >= xl)
                     break;
             }
             str_cpy(jr_arp_txt, ab, sizeof jr_arp_txt);
-            x = cv_text_r(xr, JR_STAT_Y, &AF_S, ab, JR_AMBER, JR_BLACK) - 10;
+            x = cv_text_r(xr, JR_STAT_Y, &AF_B, ab, JR_AMBER, JR_BLACK) - 10;
             cv_rrect(x, JR_STAT_Y + 4, 7, 7, 3, JR_AMBER, JR_BLACK);
             x -= 8;
         }
         xl = jr_logo_w(pn) + 6;
         jr_draw_logo(pn);
-        if (st && st[0] && x - text_w(&AF_S, st) >= xl)  /* the panel's state (J-106: the chorus mode) */
-            cv_text_r(x, JR_STAT_Y, &AF_S, st, jr_gcol(pn, 1), JR_BLACK);
+        if (st && st[0] && x - text_w(&AF_B, st) >= xl)  /* the panel's state (J-106: the chorus mode) */
+            cv_text_r(x, JR_STAT_Y, &AF_B, st, jr_gcol(pn, 1), JR_BLACK);
     }
 done:
     cv_blit(0, 0);
@@ -2673,11 +2675,15 @@ static void jr_draw_bank(const yei_panel_t *pn)
             return;
         }
         if (lay) {                                      /* centred in the room left (by ENV: still when the bank changes) */
-            int32_t w1 = text_w(&AF_M, sub), x = (10 + text_w(&AF_J, pgn) + 230 - text_w(&AF_J, jr_fbn()) - w1 - 8 - text_w(&AF_M, num)) / 2;
-            cv_text(x, CAP_IN(M, JR_FOOT_HC), &AF_M, sub, ux_mix(pn->band2, JR_WHITE, 65));
-            cv_text(x + w1 + 8, CAP_IN(M, JR_FOOT_HC), &AF_M, num, JR_WHITE);
+            int32_t l = 11 + text_w(&AF_J, pgn), r = 230 - text_w(&AF_J, jr_fbn()), w1, x, y = CAP_IN(S, JR_FOOT_HC);
+            const aafont_t *f = &AF_S;
+            if (text_w(f, sub) + 8 + text_w(f, num) > r - l - 6)   /* (three figures twice, beside BARS) */
+                f = &AF_B, y = CAP_IN(B, JR_FOOT_HC);
+            w1 = text_w(f, sub), x = (l + r - w1 - 8 - text_w(f, num)) / 2;
+            cv_text(x, y, f, sub, ux_mix(pn->band2, JR_WHITE, 65));
+            cv_text(x + w1 + 8, y, f, num, JR_WHITE);
         } else {
-            cv_text_r(231 - fw - 5, 11 - (int32_t)AF_S_CAP_Y, &AF_S, "FADERS", ux_mix(pn->band2, JR_WHITE, 65), pn->band2);
+            cv_text_r(231 - fw - 5, 10 - (int32_t)AF_S_CAP_Y, &AF_S, "FADERS", ux_mix(pn->band2, JR_WHITE, 65), pn->band2);
         }
         cv_text(231 - fw, CAP_IN(J, JR_FOOT_HC), &AF_J, fs, jr_fb_col(pn));   /* (twice, a pixel apart: as the page's name) */
         cv_text(232 - fw, CAP_IN(J, JR_FOOT_HC), &AF_J, fs, jr_fb_col(pn));
@@ -2811,7 +2817,7 @@ static uint8_t jr_dmask = 0xFF;        /* the knobs jr_center_dials draws: all, 
 static int32_t jr_dx;                  /* and that cell's left edge (the canvas is the cell) */
 /* a section's name on the canvas, centred on cx, 2 px from the screen's edges at the least, its capitals from row y. (J-CZ1)
  * "\1 ENV STEP": the page's own name first; (J-C80) "\2FEET": of the channel the pads edit, I or II */
-static void jr_title(const yei_panel_t *pn, const yei_psec_t *e, int32_t cx, int32_t y, const aafont_t *f, int32_t cap)
+static void jr_title(const yei_panel_t *pn, const yei_psec_t *e, int32_t cx, int32_t y)
 {
     char b[24], c[24];
     const char *s = e->name;
@@ -2826,9 +2832,9 @@ static void jr_title(const yei_panel_t *pn, const yei_psec_t *e, int32_t cx, int
         str_cpy(b + str_len(b), w ? " II" : " I", 4);
         s = b;
     }
-    w = (text_w(f, s) + 1) / 2;
+    w = (text_w(&AF_S, s) + 1) / 2;
     cx = clamp(cx, 2 + w, 238 - w);
-    cv_text_in(cx - 100, y - cap, 200, f, s, jr_gcol(pn, e->c), JR_BLACK);
+    cv_text_in(cx - 100, y - (int32_t)AF_S_CAP_Y, 200, &AF_S, s, jr_gcol(pn, e->c), JR_BLACK);
 }
 static void jr_center_dials(const yei_panel_t *pn)
 {
@@ -2839,7 +2845,7 @@ static void jr_center_dials(const yei_panel_t *pn)
     for (e = ks; jr_dmask == 0xFFu && e && e->name; e++) {
         int32_t r;
         for (r = e->a / 4; e->name[0] && r <= e->b / 4; r++)
-            jr_title(pn, e, ((r == e->a / 4 ? e->a % 4 : 0) + (r == e->b / 4 ? e->b % 4 : 3) + 1) * 30, 5 + r * 77, &AF_S, AF_S_CAP_Y);
+            jr_title(pn, e, ((r == e->a / 4 ? e->a % 4 : 0) + (r == e->b / 4 ? e->b % 4 : 3) + 1) * 30, 3 + r * 77);
     }
     for (k = 0; k < 8u; k++) {
         const char *nm = jr_kdp(pn, k);
@@ -2852,10 +2858,10 @@ static void jr_center_dials(const yei_panel_t *pn)
         in = hot ? gc : RGB(30, 32, 38), ink = hot ? JR_BLACK : gc;
         nv = jr_kshow(k, n, v);
         jr_nounit(jr_knob(k)->param, v);
-        /* the figures large; a word, or what does not go in the disc so, in the names' letters; a long word its first four */
+        /* the figures large; a word, or what does not go in the disc so, smaller; a long word its first four */
         if ((!((v[0] >= '0' && v[0] <= '9') || v[0] == '-' || v[0] == '+') && str_len(v) > 2u) || text_w(f, v) > 28) {
-            f = &AF_M, cap = AF_M_CAP_Y;
-            jr_cut4(v, text_w(f, v) > 29);
+            f = &AF_S, cap = AF_S_CAP_Y;
+            jr_cut4(v, text_w(f, v) > 30);
         }
         jr_dial_draw(x, y, nv, gc, in);
         ic = pn->kicon && !jr_arpg ? pn->kicon(TSEL, jr_knob(k)->param) : 0;
@@ -2868,7 +2874,7 @@ static void jr_center_dials(const yei_panel_t *pn)
         w = text_w(&AF_M, nm);                          /* (UX: a name wider than its cell keeps 2 px from the screen's edge) */
         if (w > 56)
             x += k % 4u == 0u ? w / 2 - 28 : k % 4u == 3u ? 28 - w / 2 : 0;
-        cv_text_in(x - 60, y + 22 - (int32_t)AF_M_CAP_Y, 120, &AF_M, nm, gc, JR_BLACK);
+        cv_text_in(x - 60, y + 21 - (int32_t)AF_M_CAP_Y, 120, &AF_M, nm, gc, JR_BLACK);
     }
     if (jr_dmask == 0xFFu && pn->curve && !jr_arpg)
         pn->curve(0, 1);
@@ -2920,8 +2926,8 @@ static void jr_center_knobs(const yei_panel_t *pn)
         return;
     k = jr_knob(jr_hot) ? jr_hot : jr_first_knob();
     jr_kshow(k, n, v);
-    cv_text(10, 3, &AF_M, n, pg->col);                  /* (capitals on rows 83..93: UX's 84..93) */
-    cv_text_r(230, 3, &AF_M, v, JR_WHITE, JR_BLACK);
+    cv_text(10, 2, &AF_M, n, pg->col);                  /* (capitals on rows 4..17 of the centre) */
+    cv_text_r(230, 2, &AF_M, v, JR_WHITE, JR_BLACK);
 }
 
 /* an envelope's four segments: v = A D S R (0..127), its colour; hot: the segment drawn thicker (-1 none) */
@@ -2949,8 +2955,8 @@ static void jr_center_env(void)
         fv[k] = (jr_caught >> k) & 1u ? pv[k] : clamp(JR_FADER(k), 0, 127);
     }
     if (!jr_cstrip) {
-        cv_text(10, 3, &AF_M, jr_name, JR_WHITE);
-        cv_text_r(230, 3, &AF_M, jr_val, JR_AMBER, JR_BLACK);
+        cv_text(10, 2, &AF_M, jr_name, JR_WHITE);
+        cv_text_r(230, 2, &AF_M, jr_val, JR_AMBER, JR_BLACK);
         return;
     }
     if (jr_pn()->fbank) {                               /* drawbars: each as its fader stands, up is more, 0 .. 8 */
@@ -3062,11 +3068,11 @@ static int jr_wave(int32_t x, int32_t y, const char *s, uint16_t c)
     return 1;
 }
 /* (0.9.4, UX, approved by JJ on 25-Dec) the PADS page: each pad as large as its place, 28 x 48, its label inside it, one
- * size on every synth (AF_Y, 12 px: JJ, 26-Dec), the original's word whole, in up to three lines (yei_pad_t.lab). (JJ, 26-Dec) in its section's colour:
+ * size on every synth (AF_Y, 13 px: JJ, 26-Dec), short, the whole name on top when touched, in up to three lines (yei_pad_t.lab). (JJ, 26-Dec) in its section's colour:
  * lit, all of it, the label black; off, a fifth of it, the label in the colour. A free pad its outline alone */
 #define JR_PAD_W 28
 #define JR_PAD_H 48
-#define JR_PAD_LH(n) ((n) > 2u ? 15 : 16)               /* the pitch of its n lines */
+#define JR_PAD_LH(n) ((n) > 2u ? 15 : 19)               /* the pitch of its n lines */
 static void jr_pad_text(int32_t x, int32_t y, const char *s, uint16_t fg, uint16_t bg)
 {
     char b[3][12];
@@ -3076,7 +3082,7 @@ static void jr_pad_text(int32_t x, int32_t y, const char *s, uint16_t fg, uint16
     if (s[0] && s[1] == '+' && s[2]) {                  /* 1+2, 1+2': one over the other, 3 px from a sign in the pad's middle (JJ) */
         char d[2] = {s[0], 0};
         cv_rect(x + 11, y + 23, 6, 2, fg), cv_rect(x + 13, y + 21, 2, 6, fg);
-        cv_text_in(x, y + 6 - (int32_t)AF_Y_CAP_Y, JR_PAD_W, &AF_Y, d, fg, bg);
+        cv_text_in(x, y + 5 - (int32_t)AF_Y_CAP_Y, JR_PAD_W, &AF_Y, d, fg, bg);
         d[0] = s[2], y += 30 - (int32_t)AF_Y_CAP_Y;
         cv_text_in(x, y, JR_PAD_W, &AF_Y, d, fg, bg);
         if (s[3])                                       /* (the ' beside it: the numbers stay in line) */
@@ -3107,8 +3113,8 @@ static void jr_center_pads(const yei_panel_t *pn)
             jr_center_knobs(pn);
             return;
         }
-        cv_text(10, 3, &AF_M, a, r ? JR_GRAY : JR_WHITE);
-        cv_text_r(230, 3, &AF_M, b, r ? JR_WHITE : JR_GRAY, JR_BLACK);
+        cv_text(10, 2, &AF_M, a, r ? JR_GRAY : JR_WHITE);
+        cv_text_r(230, 2, &AF_M, b, r ? JR_WHITE : JR_GRAY, JR_BLACK);
         return;
     }
     if (!jr_cstrip) {
@@ -3134,7 +3140,7 @@ static void jr_center_pads(const yei_panel_t *pn)
     for (e = pn->psec; e && e->name; e++) {             /* (0.7, UX) the sections' names over their pads */
         int32_t r, a = e->a - (int32_t)g, b = e->b - (int32_t)g;
         for (r = a / 8; e->name[0] && a >= 0 && a < 16 && r <= b / 8; r++)
-            jr_title(pn, e, ((r == a / 8 ? a % 8 : 0) + (r == b / 8 ? b % 8 : 7) + 1) * 15, 23 + r * JR_PADS_PITCH, &AF_N, AF_N_CAP_Y);
+            jr_title(pn, e, ((r == a / 8 ? a % 8 : 0) + (r == b / 8 ? b % 8 : 7) + 1) * 15, 22 + r * JR_PADS_PITCH);
     }
 }
 
@@ -3146,7 +3152,7 @@ static void jr_center_pads(const yei_panel_t *pn)
 #define JR_LV_GAP 5
 /* the name and the value the same size (JJ); a word with no room beside its name: its first letters, three at the least
  * (DTY MON) */
-static int32_t jr_lv_over(const char *lab, const char *v) { return text_w(&AF_M, lab) + JR_LV_GAP + text_w(&AF_M, v) - (JR_LV_W - 2 * JR_LV_X); }
+static int32_t jr_lv_over(const char *lab, const char *v) { return text_w(&AF_S, lab) + JR_LV_GAP + text_w(&AF_S, v) - (JR_LV_W - 2 * JR_LV_X); }
 static void jr_lv_fit(const char *lab, char *v)
 {
     uint32_t l;
@@ -3185,12 +3191,12 @@ static void jr_center_list(const yei_panel_t *pn)
                 continue;
             jr_kshow(k, n, v);
             jr_lv_fit(kn->lab, v);
-            cv_text(x + JR_LV_X, y, &AF_M, kn->lab, hot ? JR_WHITE : cur ? pc : JR_GRAY);
-            cv_text_r(x + JR_LV_W - JR_LV_X, y, &AF_M, v, hot || cur ? JR_WHITE : JR_GRAY, JR_BLACK);
+            cv_text(x + JR_LV_X, y + 1, &AF_S, kn->lab, hot ? JR_WHITE : cur ? pc : JR_GRAY);
+            cv_text_r(x + JR_LV_W - JR_LV_X, y + 1, &AF_S, v, hot || cur ? JR_WHITE : JR_GRAY, JR_BLACK);
         }
         for (k = 0; pn->pgname && pn->pgname(pg) && k < 8u; k++)   /* (UX: a page of one of several: which, in its first free row) */
             if (!jr_knob(k)) {
-                cv_text(x + JR_LV_X, JR_BAR_Y + (int32_t)k * JR_LV_ROW, &AF_M, pn->pgname(pg), pg == keep ? pc : JR_GRAY);
+                cv_text(x + JR_LV_X, JR_BAR_Y + (int32_t)k * JR_LV_ROW + 1, &AF_S, pn->pgname(pg), pg == keep ? pc : JR_GRAY);
                 break;
             }
         if (x)

@@ -35,7 +35,7 @@ static void look(const char *who)
     if (i == seen_n && seen_n < 800u) {
         strcpy(seen[seen_n++], ui.msg);
         if (text_w(&AF_M, ui.msg) > (int32_t)room) {
-            int cut = text_w(&AF_S, ui.msg) > (int32_t)room;
+            int cut = text_w(&AF_B, ui.msg) > (int32_t)room;
             sbad++, wbad += cut;
             printf("  %s %-10s \"%s\" %d of %u\n", cut ? "CUT  " : "small", who, ui.msg, (int)text_w(&AF_M, ui.msg), room);
         }

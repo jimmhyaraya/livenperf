@@ -32,7 +32,7 @@ typedef struct { const char *lab;   /* 3-letter label under the bar, e.g. "FRQ" 
 typedef struct { const char *name; uint16_t col; yei_knob_t k[8]; } yei_page_t;
 typedef struct { const char *name;
                  const char *lab;   /* (added) its label on the PADS page, 0 = name: up to three lines, a | between them,
-                                     * each up to 28 px of AF_N (its letters: tools/gen_aa_font.py N_CHARS), or a wave
+                                     * each up to 28 px of AF_Y, or a wave
                                      * (jr106.c jr_wave). Its colour: its section's (psec below) */
 } yei_pad_t;
 /* a free pad (pad 16 in the tables: the framework's TAP): no name, dark, pad_press never called */

@@ -35,8 +35,8 @@ static int ycombo_on(int p)
     return p >= 0 && p < 31 && i < 15u && YC_SW[g][i].bit && (TSEL->p[YC_SW[g][i].id] & YC_SW[g][i].bit) != 0;
 }
 /* the switches between two that have a name each (JJ): always lit, the pad says the one chosen */
-static const yei_opt_t YCB_OPT[] = {{"VIB FAST", {"SLOW", "FAST"}}, {"VIB HEAVY", {"LIGHT", "HEAVY"}}, {"PERC SHRT", {"LONG", "SHORT"}},
-                                   {"BASS SHRP", {"SOFT", "SHARP"}}, {0}};
+static const yei_opt_t YCB_OPT[] = {{"VIB FAST", {"Slw", "Fast"}}, {"VIB HEAVY", {"Lgt", "Hvy"}}, {"PERC SHRT", {"Lng", "Shrt"}},
+                                   {"BASS SHRP", {"Soft", "Shp"}}, {0}};
 static int ycombo_lit(int p)
 {
     return p >= 0 && p < 31 && (p & 15) < 15 && YC_SW[p >= 16][p & 15].on ? ypn_step(ycombo_on(p) != 0, 2) : ycombo_on(p);
@@ -55,17 +55,17 @@ static void ycombo_press(int p)
 }
 
 /* the sections: a name over its knobs or pads, and which of the synth's colours they are (jr106.c JR_GC); one of no name only that */
-static const yei_psec_t YCB_KS_0[] = {{"BASS", 0, 0}, {"VIBRATO", 1, 1, 1}, {"PERCUSSION", 2, 2, 2}, {0}};
+static const yei_psec_t YCB_KS_0[] = {{"BASS", 0, 0}, {"VIBRATO", 1, 1, 1}, {"PERC", 2, 2, 2}, {0}};
 static const yei_psec_t YCB_KS_FX[] = {{"SOUND", 0, 0}, {"REVERB", 1, 2, 2}, {"ECHO", 3, 6, 1}, {"OUTPUT", 7, 7}, {0}};
-static const yei_psec_t YCB_PSEC[] = {{"VOICES", 0, 9}, {"VIBRATO", 10, 12, 1}, {"PERCUSSION", 13, 14, 2},
+static const yei_psec_t YCB_PSEC[] = {{"VOICES", 0, 9}, {"VIBRATO", 10, 12, 1}, {"PERC", 13, 14, 2},
     {"MULTI-TONE BOOSTER", 16, 21, 2}, {"BASS", 22, 24}, {0}};
 static const char *const YCB_DIAL[YEI_NPG][8] = {
     {"VOLUME", "SPEED", "LEVEL", 0, 0, 0, 0, 0},
     {"VINTAGE", "TIME", "LEVEL", "HEADS", "TIME", "REPEAT", "LEVEL", "LEVEL"}};
 static const yei_pad_t YCB_PAD2[15] = {
-    {"BOOST 16'", "16'"}, {"BOOST 8'", "8'"}, {"BOOST 4'", "4'"}, {"BOOST 2 2", "2  2/3'"},
-    {"BOOST ALL", "ALL"}, {"MULTITONE", "MULTI-|TONE"}, {"BASS ON", "ON"}, {"BASS SHRP", "SHARP"},
-    {"BASS PERC", "PERCUS-|SION"}, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE};
+    {"BOOST 16'", "16'"}, {"BOOST 8'", "8'"}, {"BOOST 4'", "4'"}, {"BOOST 2 2", "2|2/3'"},
+    {"BOOST ALL", "All"}, {"MULTITONE", "Mlt|Ton"}, {"BASS ON", "On"}, {"BASS SHRP", "Shp"},
+    {"BASS PERC", "Per"}, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE};
 #define YC_NO {"", 0, YEI_K_NONE, 0, 0}
 const yei_panel_t YEI_PCOMBO = {
     .engi = ENGI_WHEEL,
@@ -81,10 +81,10 @@ const yei_panel_t YEI_PCOMBO = {
         YEI_FX_PAGE_C(YC_COLFX),
     },
     .pad = {
-        {"BASS 16'", "BASS|16'"}, {"STRING 16", "STRING|16'"}, {"FLUTE 8'", "FLUTE|8'"}, {"OBOE 8'", "OBOE|8'"},
-        {"TRUMPET 8", "TRUM-|PET|8'"}, {"STRINGS 8", "STRING|8'"}, {"FLUTE 4'", "FLUTE|4'"}, {"STRINGS 4", "STRING|4'"},
-        {"2 2/3'", "2  2/3'"}, {"BRILLIANT", "BRIL-|LIANT"}, {"VIB FAST", "FAST"}, {"VIB HEAVY", "HEAVY"},
-        {"VIB ON", "ON"}, {"PERC SHRT", "SHORT"}, {"PERC ON", "ON"}, YEI_PAD_FREE,
+        {"BASS 16'", "Bas|16'"}, {"STRING 16", "Str|16'"}, {"FLUTE 8'", "Flu|8'"}, {"OBOE 8'", "Obo|8'"},
+        {"TRUMPET 8", "Trp|8'"}, {"STRINGS 8", "Str|8'"}, {"FLUTE 4'", "Flu|4'"}, {"STRINGS 4", "Str|4'"},
+        {"2 2/3'", "2|2/3'"}, {"BRILLIANT", "Bril"}, {"VIB FAST", "Fast"}, {"VIB HEAVY", "Hvy"},
+        {"VIB ON", "On"}, {"PERC SHRT", "Shrt"}, {"PERC ON", "On"}, YEI_PAD_FREE,
     },
     .pad2 = YCB_PAD2,
     .psec = YCB_PSEC,

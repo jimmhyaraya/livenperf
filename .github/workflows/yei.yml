@@ -21,7 +21,7 @@ jobs:
         python3 -m pip install -q fonttools Pillow
         cd yei
         # a measuring build: J-B3, J-MINI and J-OBX on one engine each, the large pads; no voice's code in RAM
-        for v in "0.9.9.3 0 097"; do
+        for v in "0.9.9.4 0 098"; do
           set -- $v
           FELUCCA_SLICE=0 FELUCCA_CPU2=1 FELUCCA_JUNO=1 YEI_HOT=$2 BOARD=smk37 MODEL=elite sh ./build.sh --release $1 --ident $3
           mv build/felucca-smk37-elite-$1.fwsc build/yei-smk37-elite-$1-test.fwsc

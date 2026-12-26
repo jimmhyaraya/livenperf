@@ -279,7 +279,7 @@ static void c8_block(track_t *t)
         if (ps->re >= 1 << 24)
             ps->re = 1 << 24, ps->ratk = 0;
     } else {
-        ps->re -= mulq16(ps->re, ENV_EXP[C8_DR(p[C8_RE])]);
+        ps->re -= mulq16(ps->re, ENV_EXP[C8_DR(clamp(p[C8_RE], 0, 127))]);
     }
     if (ps->rm | ps->rm1) {
         x = clamp((p[C8_RS] << 8) + (((ps->re >> 10) * p[C8_RD]) >> 6), 0, 127 << 8);

@@ -38,7 +38,7 @@ typedef struct { const char *text; uint8_t kind; } menu_credit_t;
 static const menu_credit_t MENU_CREDITS[] = {
 #if YEI
     {"LIVEnPERF Yei Edition", MC_TITLE},     /* the edition: who makes it, what it adds (Auditor L-B1 / L-M3) */
-    {"by Jimmhy Araya. (C) 2026 Jimmhy Araya, GPL-3.0-only.", MC_TEXT},
+    {"by Jaime Medel and Jimmhy Araya. (C) 2026 Jimmhy Araya, GPL-3.0-only.", MC_TEXT},
     {"Ten synths, each with Yei before its name: 106, MINI, PRO, FISA, C80, CZ1, B3, 8, DX7, OBX, and FAV, the player's favourites. The MINI and PRO voices come from LIVEnPERF, J-BEAT's drums from Felucca, 8's from Mini-Ju08 by Stephane Schmitz (GPL-3.0); C80, OBX, DX7's sounds, the CZ1, B3 and J-BEAT sounds and the preset store are the edition's.", MC_TEXT},
     {"Built on Jr-106 by FLM Firmware Lab (Fabio Lopes Music), on Felucca and the Ultramaster KR-106; their credits follow, unchanged.", MC_TEXT},
     {"https://github.com/jimmhyaraya/livenperf", MC_URL},
@@ -156,8 +156,8 @@ static int32_t menu_document(int32_t y, int draw)
 #if YEI
         /* LIVEnPERF Yei Edition (Auditor L-B1 / L-M3): the edition's name and author first, then what it is built on;
          * every upstream credit follows in CREDITS, unchanged */
-        cv_text(6, y + 6, &AF_J, "LIVEnPERF", T_THEME);
-        cv_text(6, y + 38, &AF_S, "Yei Edition, by Jimmhy Araya", T_TEXT);
+        cv_text(6, y + 6, &AF_J, "LIVEnPERF Yei Edition", T_THEME);
+        cv_text(6, y + 38, &AF_S, "by Jaime Medel and Jimmhy Araya", T_TEXT);
         cv_text(6, y + 58, &AF_M, FELUCCA_VERSION, T_THEME);   /* (the release's version: build.py --release) */
         cv_text_r(232, y + 61, &AF_S, __DATE__, T_MID, T_BG);
         cv_text(6, y + 82, &AF_S, "Built on Jr-106 (FLM Firmware Lab),", T_TEXT);

@@ -166,8 +166,8 @@ static uint32_t ymono_kparam(uint32_t id) { return ym_place(id); }
  * 3 DECAY, 4 OSC MOD, 5 OSC 3 KEYB, 6 7 8 9 the mixer's OSC 1 2 3 NOISE, 10 the noise WHITE or PINK, 11 none, 12 FILTER MOD,
  * 13 14 KEYBOARD CONTROL 1 and 2 (1/3 and 2/3, summed), 15 POLY (ours: off, one note as the original; 0.9.1, JJ) */
 static const struct { uint8_t sw2, bit; const char *say; const char *of[2]; } YM_SW[16] = {
-    {1, 2, 0, {"OSC. 3", "FILTER|EG"}}, {1, 4, 0, {"NOISE", "LFO"}}, {2}, {1, 8, "DECAY "}, {0, 32, "OSC MOD "}, {1, 1, "OSC 3 KEYB "},
-    {0, 1, "OSC 1 "}, {0, 2, "OSC 2 "}, {0, 4, "OSC 3 "}, {0, 8, "NOISE "}, {0, 16, 0, {"WHITE", "PINK"}}, {2},
+    {1, 2, 0, {"Osc|3", "Flt|EG"}}, {1, 4, 0, {"Noi", "LFO"}}, {2}, {1, 8, "DECAY "}, {0, 32, "OSC MOD "}, {1, 1, "OSC 3 KEYB "},
+    {0, 1, "OSC 1 "}, {0, 2, "OSC 2 "}, {0, 4, "OSC 3 "}, {0, 8, "NOISE "}, {0, 16, 0, {"Wht", "Pnk"}}, {2},
     {0, 64, "FILTER MOD "}, {2}, {2}, {2}};
 static uint32_t ym_trk(const track_t *t) { return t->p[MINI_TRK] > 0 ? (uint32_t)clamp(t->p[MINI_TRK] - 1, 0, 3) : 1u; }
 static uint32_t ym_on(const track_t *t, int p) { return (t->p[YM_SW[p].sw2 ? MINI_SW2 : MINI_SW] & YM_SW[p].bit) != 0; }
@@ -226,18 +226,18 @@ static void ymono_seq(int which, int held)
 
 /* (UX) the knob pages in the order of the original panel, eight round knobs: sections and names */
 /* the sections: a name over its knobs or pads, and which of the synth's colours they are (jr106.c JR_GC); one of no name only that */
-static const yei_psec_t YM_KS_0[] = {{"CONTROLLERS", 0, 2}, {"LFO", 3, 4, 2}, {0}};
-static const yei_psec_t YM_KS_1[] = {{"OSCILLATOR-1", 0, 1}, {"OSCILLATOR-2", 2, 4, 2}, {"OSCILLATOR-3", 5, 7, 1}, {0}};
+static const yei_psec_t YM_KS_0[] = {{"CONTROL", 0, 2}, {"LFO", 3, 4, 2}, {0}};
+static const yei_psec_t YM_KS_1[] = {{"OSC-1", 0, 1}, {"OSC-2", 2, 4, 2}, {"OSC-3", 5, 7, 1}, {0}};
 static const yei_psec_t YM_KS_2[] = {{"MIXER", 0, 3}, {0}};
 static const yei_psec_t YM_KS_3[] = {{"FILTER", 0, 5}, {0}};
 static const yei_psec_t YM_KS_FX[] = {{"SOUND", 0, 0}, {"REVERB", 1, 2, 2}, {"ECHO", 3, 6, 1}, {"OUTPUT", 7, 7}, {0}};
-static const yei_psec_t YM_PSEC[] = {{"MOD SOURCE", 0, 1, 2}, {"PLAY", 2, 3, 1}, {"OSCILLATORS", 4, 5, 2},
+static const yei_psec_t YM_PSEC[] = {{"MOD SRC", 0, 1, 2}, {"PLAY", 2, 3, 1}, {"OSC", 4, 5, 2},
     {"MIXER", 6, 10}, {"MODIFIERS", 12, 14, 1}, {"", 15, 15, 2}, {0}};
 static const char *const YM_DIAL[YEI_NPG][8] = {
-    {"TUNE", "GLIDE", "MODULATION MIX", "RATE", "WAVE", 0, 0, 0},
-    {"RANGE", "WAVEFORM", "RANGE", "FREQUENCY", "WAVEFORM", "RANGE", "FREQUENCY", "WAVEFORM"},
+    {"TUNE", "GLIDE", "MOD MIX", "RATE", "WAVE", 0, 0, 0},
+    {"RANGE", "WAVE", "RANGE", "FREQ", "WAVE", "RANGE", "FREQ", "WAVE"},
     {"OSC. 1", "OSC. 2", "OSC. 3", "NOISE", 0, 0, 0, 0},
-    {"CUTOFF", "EMPHASIS", "AMT OF CONTOUR", "ATTACK", "DECAY", "SUSTAIN", 0, 0},
+    {"CUTOFF", "EMPH", "AMT", "ATTACK", "DECAY", "SUST", 0, 0},
     {"VINTAGE", "TIME", "LEVEL", "HEADS", "TIME", "REPEAT", "LEVEL", "LEVEL"}};
 #define YM_NO {"", 0, YEI_K_NONE, 0, 0}
 const yei_panel_t YEI_PMONO = {
@@ -267,10 +267,10 @@ const yei_panel_t YEI_PMONO = {
     },
     .page0 = 1,
     .pad = {
-        {"MOD SRC 1", "OSC. 3"}, {"MOD SRC 2", "LFO"}, {"GLIDE", "GLIDE"}, {"DECAY", "DECAY"},
-        {"OSC MOD", "MODU-|LATION"}, {"OSC3 KEYB", "OSC. 3|CONTROL"}, {"OSC 1", "OSC. 1"}, {"OSC 2", "OSC. 2"},
-        {"OSC 3", "OSC. 3"}, {"NOISE", "NOISE"}, {"NOISE COL", "WHITE"}, YEI_PAD_FREE,
-        {"FLT MOD", "FILTER|MODU-|LATION"}, {"KB 1", "KEY-|BOARD|1"}, {"KB 2", "KEY-|BOARD|2"}, {"POLY", "POLY"},
+        {"MOD SRC 1", "Osc|3"}, {"MOD SRC 2", "LFO"}, {"GLIDE", "Glid"}, {"DECAY", "Dec"},
+        {"OSC MOD", "Osc|Mod"}, {"OSC3 KEYB", "3|Ctl"}, {"OSC 1", "Osc|1"}, {"OSC 2", "Osc|2"},
+        {"OSC 3", "Osc|3"}, {"NOISE", "Noi"}, {"NOISE COL", "Wht"}, YEI_PAD_FREE,
+        {"FLT MOD", "Flt|Mod"}, {"KB 1", "KB|1"}, {"KB 2", "KB|2"}, {"POLY", "Poly"},
     },
     .psec = YM_PSEC,
     .kshow = ymono_kshow,

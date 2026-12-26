@@ -475,7 +475,7 @@ static void ypad3(void)
         yload(YEI_GE * 64u);
         pn = jr_pn();
         for (k = 0; k < 2u; k++) {
-            ok &= pn->pad_lit(14) && pn->pad_lit(30) && str_eq(pn->pad_label(14), k ? "CH II" : "CH I") && str_eq(pn->pad_label(30), pn->pad_label(14));
+            ok &= pn->pad_lit(14) && pn->pad_lit(30) && str_eq(pn->pad_label(14), k ? "Ch|II" : "Ch|I") && str_eq(pn->pad_label(30), pn->pad_label(14));
             for (n = 0; n < 11u; n++) {
                 pn->pad_press((int)(16u + n));
                 ok &= c8_tone_of(t->p, k) == (int32_t)n && pn->pad_lit((int)(16u + n)) == 1 && !pn->pad_lit(27);
@@ -493,7 +493,7 @@ static void ypad3(void)
         }
         pn->pad_press(14);
         yload(YEI_GE * 64u + 1u);
-        ok &= str_eq(pn->pad_label(14), "CH I");
+        ok &= str_eq(pn->pad_label(14), "Ch|I");
         ycheck(ok, "J-C80: Ch II, the 22 tones, PANEL lit by a knob and back by its pad, a load: channel I");
         ok = 1;
         for (k = 0; k < 2u; k++) {                      /* the pages' knobs and the faders: the channel's own */
@@ -1626,7 +1626,7 @@ int main(int argc, char **argv)
         ycheck(TSEL->p[P_VOICE] == V_LEGATO && !YEI_PMONO.pad_lit(15), "J-MINI POLY: off, one note, dark");
         /* (0.9.10, JJ) its switches between two names say both, the one chosen marked, never OFF, and stay lit */
         {
-            static const struct { uint8_t p; const char *a, *b; } T2[3] = {{0, "OSC. 3", "FILTER|EG"}, {1, "NOISE", "LFO"}, {10, "WHITE", "PINK"}};
+            static const struct { uint8_t p; const char *a, *b; } T2[3] = {{0, "Osc|3", "Flt|EG"}, {1, "Noi", "LFO"}, {10, "Wht", "Pnk"}};
             for (ok = 1, k = 0; k < 6u; k++) {
                 const char *was = YEI_PMONO.pad_label(T2[k / 2u].p), *now;
                 jr_pad(T2[k / 2u].p);
@@ -2675,9 +2675,9 @@ int main(int argc, char **argv)
     ycheck(str_eq(MENU_CREDITS[0].text, "LIVEnPERF Yei Edition") && MENU_CREDITS[0].kind == MC_TITLE,
            "L-B1: CREDITS start with LIVEnPERF Yei Edition");
     {
-        static const char *const ab[] = {"Yei Edition, by Jimmhy Araya", "Built on Jr-106 (FLM Firmware Lab),",
+        static const char *const ab[] = {"by Jaime Medel and Jimmhy Araya", "Built on Jr-106 (FLM Firmware Lab),",
                                          "Felucca (H\xFCgelton Instr.), KR-106.", "GPL-3.0-only"};
-        int fit = text_w(&AF_J, "LIVEnPERF") <= 228 && text_w(&AF_M, FELUCCA_VERSION) + 6 < 232 - text_w(&AF_S, __DATE__);
+        int fit = text_w(&AF_J, "LIVEnPERF Yei Edition") <= 228 && text_w(&AF_M, FELUCCA_VERSION) + 6 < 232 - text_w(&AF_S, __DATE__);
         for (i = 0; i < NELEM(ab); i++)
             fit = fit && text_w(&AF_S, ab[i]) <= 228;
         ycheck(fit, "L-B1: ABOUT's Yei lines fit the screen (228 px)");

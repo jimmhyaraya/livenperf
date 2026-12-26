@@ -13,7 +13,8 @@ states what was changed, and when.
 | [Felucca, SMK-37 port](https://github.com/genkigenki/Felucca) (branch `smk37`, commit `b67312c`) | M. Geisler (genkigenki / makkuro) | GPL-3.0-only | the SMK-37 Pro hardware layer and build target |
 | [Ultramaster KR-106](https://github.com/kayrockscreenprinting/ultramaster_kr106) | Karl LaRocca, David Mansfield | GPL-3.0 | the Juno voice's constants and curves, the chorus constants, the factory patches (`KR106_Presets_JUCE.h`) |
 | [Rajdhani](https://github.com/google/fonts/tree/main/ofl/rajdhani) | Indian Type Foundry | SIL OFL 1.1 | screen text (patch names, banks) |
-| [Saira Extra Condensed](https://github.com/google/fonts/tree/main/ofl/sairaextracondensed) | Omnibus-Type | SIL OFL 1.1 | screen text (the controls' names) |
+| [Barlow Condensed](https://github.com/google/fonts/tree/main/ofl/barlowcondensed) | The Barlow Project Authors | SIL OFL 1.1 | screen text (the controls' names) |
+| [Saira Extra Condensed](https://github.com/google/fonts/tree/main/ofl/sairaextracondensed) | Omnibus-Type | SIL OFL 1.1 | screen text (the numbers in the knobs, the status bar) |
 | [Unbounded](https://github.com/google/fonts/tree/main/ofl/unbounded) | The Unbounded Project Authors | SIL OFL 1.1 | the Jr-106 logo |
 
 Jr-106 uses no JUCE code: the KR-106's DSP was re-written in fixed-point C for the SMK-37's chip.

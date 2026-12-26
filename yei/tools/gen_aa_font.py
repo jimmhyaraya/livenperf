@@ -42,7 +42,7 @@ CODE = {0x2026: 0x85}                  # characters outside Latin-1 -> their one
 PHASES, PHASES_L = 4, 2                # horizontal phases per glyph (aa_raster.raster_font): S M, L
 # faces stored Huffman-coded (--huff): M and L. S, the most drawn and the least compressible (-15 %), stays
 # 2 px per byte, so the labels draw at full speed
-HUFF = [("M", "L", "J", "K", "P", "Q", "R", "S", "N", "X", "T", "Y")]   # (J K P Q R: Jr-106 only, FELUCCA_JUNO=1: the patch name and the bank)
+HUFF = [("M", "L", "J", "K", "P", "Q", "R", "S", "X", "T", "Y", "B")]   # (J K P Q R: Jr-106 only, FELUCCA_JUNO=1: the patch name and the bank)
 # L draws only "FELUCCA", the UPDATE MODE countdown digit, the calibration's control names (panel.c
 # B_NAME / E_NAME) and MENU > LARGE's card values and page titles (ui_draw.c draw_column_tall, ui_graph.c
 # graph_title: # . / J W too; a value with another character is set in M): a sparse face of those glyphs, the
@@ -51,35 +51,28 @@ HUFF = [("M", "L", "J", "K", "P", "Q", "R", "S", "N", "X", "T", "Y")]   # (J K P
 L_CHARS = " #+-./0123456789ABCDEFGHIJKLMNOPQRSTUVWXY"
 
 
-# S M N X (JJ, 26-Dec: the originals' whole names, OSC 2 DETUNE, PORTAMENTO), Yei's small letters everywhere, in place of Inter
-# Tight's: Saira Extra Condensed (SIL OFL 1.1), S the sections' titles and the lists, M the names under the knobs, N the pads' sections',
-# Y (JJ, 26-Dec) what is inside the pads, as wide as N, capitals of 12 px (N's 10), only Y_CHARS (yei_padlabel_test.c);
-# all of them drawn taller than the font has them (UX: the same width, more to read); X the figures inside the knobs, as it is
-TALL = {"S": ("Medium", 1.2, 0.95, 2, 19), "M": ("Medium", 1.29, 0.95, 1, 22), "N": ("SemiBold", 1.24, 0.88, 0, 18),
-        "Y": ("SemiBold", 0, 0.86, 0, 18)}
-SHIFT = {k: v[3:] for k, v in TALL.items()}   # rows less over the capitals, the line's height
+# S M Y (JJ, 26-Dec: short names, larger and heavier; UX's drawing), Yei's small letters everywhere, in place of Inter Tight's:
+# Barlow Condensed SemiBold (SIL OFL 1.1), S (capitals of 12 px) the sections' titles, a word in a knob and the lists, M (14) the
+# names under the knobs, Y (13) what is inside the pads; X the figures inside the knobs and B the status bar's:
+# Saira Extra Condensed's (SIL OFL 1.1), B drawn taller than the font has it
+SHIFT = {"S": (2, 19), "M": (4, 22), "Y": (4, 21), "B": (1, 22)}   # rows less over the capitals, the line's height
 
 
 # T (JJ, 26-Dec, UX): the synth's name in the status bar alone, J at the height of the square beside it (capitals 17): only the
 # glyphs of the names (yei_panel_t.model; yei_name_test.c checks them)
 T_CHARS = "013678ABCDFIMNOPRSVXZ"
-Y_CHARS = "'+-./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZd"
 
 
-def tall(name, src=None, sy=None):
-    """TALL's face (or the font src): its outlines sy times as high and sx as wide, unhinted, in a file of its own; sy 0: capitals
-    of 17 px at 24 (Y: a hair under 12 at 11)"""
+def tall(name, src, sy=None):
+    """the font src: its outlines taller and as wide or less, unhinted, in a file of its own: B's 1.29 times (0.95 as wide);
+    T's to capitals of 17 px at 24"""
     from fontTools.pens.recordingPen import DecomposingRecordingPen
     from fontTools.pens.transformPen import TransformPen
     from fontTools.pens.ttGlyphPen import TTGlyphPen
     from fontTools.ttLib import TTFont
-    if src is None:
-        w, sy, sx = TALL[name][:3]
-        src = str(FONTS.parent / "assets" / "fonts" / ("SairaExtraCondensed-%s.ttf" % w))
-    else:
-        sx = 1
+    sx = 0.95 if name == "B" else 1
     f = TTFont(src)
-    sy = sy or (17 / 24 if name == "T" else 11.95 / 11) * f["head"].unitsPerEm / f["OS/2"].sCapHeight
+    sy = sy or 17 / 24 * f["head"].unitsPerEm / f["OS/2"].sCapHeight
     gs, g = f.getGlyphSet(), {}
     for n in f.getGlyphOrder():
         rec, pen = DecomposingRecordingPen(gs), TTGlyphPen(None)
@@ -111,13 +104,14 @@ def jr106_faces(fallback):
     if not r.exists():
         print("gen_aa_font: Rajdhani-Bold.ttf not in assets/fonts: the UI font stands in for J and K")
     sa = FONTS.parent / "assets" / "fonts"
-    return [("S", tall("S"), 13, (32, 126), EXTRAS, 0.0, PHASES),
-            ("M", tall("M"), 14, (32, 126), EXTRAS, 0.0, PHASES),
-            ("N", tall("N"), 11, (32, 126), [], 0.0, PHASES_L),
-            ("Y", tall("Y"), 11, (32, 32), [ord(c) for c in Y_CHARS], 0.0, PHASES),
+    ba = str(sa / "BarlowCondensed-SemiBold.ttf")
+    return [("S", ba, 16, (32, 126), EXTRAS, 0.0, PHASES),
+            ("M", ba, 20, (32, 126), EXTRAS, 0.0, PHASES),
+            ("Y", ba, 18, (32, 126), [], -0.035, PHASES_L),
+            ("B", tall("B", str(sa / "SairaExtraCondensed-Medium.ttf"), 1.29), 14, (32, 126), [], 0.0, PHASES_L),
             ("X", str(sa / "SairaExtraCondensed-SemiBold.ttf"), 18, (32, 122), [], 0.0, PHASES_L),
             ("J", f, 24, (32, 126), [], 0.0, PHASES_L),
-            ("T", tall("T", f, 0) if r.exists() else f, 24, (32, 32), [ord(c) for c in T_CHARS], 0.0, 1),
+            ("T", tall("T", f) if r.exists() else f, 24, (32, 32), [ord(c) for c in T_CHARS], 0.0, 1),
             ("K", f, 28, (32, 32), [ord(c) for c in "-0123456789ABEFGKNPRSTVX"], 0.0, PHASES_L),   # (0.4: ENV / FX in the footer)
             ("P", f, 34, (32, 126), [], 0.0, PHASES_L),
             ("Q", f, 46, (32, 126), [], 0.0, 1),
@@ -252,7 +246,7 @@ def emit(face, tracking, gamma, kern_min):
             table.append((len(data), adv16, bx, by, bw, bh))
             data += b
         table += [(off,) + table[-1][1:]] * (phases - len(ph))   # one phase (aa_raster.FIXED): the same bitmap
-    if ftrack is not None and name in SHIFT and "Tall" in font:
+    if ftrack is not None and name in SHIFT and ("Barlow" in font or "Tall" in font):
         d, h = SHIFT[name]
         table = [(o, adv, bx, max(by - d, 0), bw, bh) for o, adv, bx, by, bw, bh in table]
         r["h"], r["asc"] = h, r["asc"] - d

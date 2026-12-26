@@ -2,7 +2,7 @@
  * Copyright (C) 2026 Jimmhy Araya */
 /* LIVEnPERF Yei Edition: the labels inside the PADS page's pads (0.9.4; jr106.c jr_center_pads).
  *   D-1  every label a pad can show, of every synth, both banks: each pad's own, each option it steps through, and the
- *        tables of options whole: every letter is in the face (tools/gen_aa_font.py N_CHARS), three lines at the most and
+ *        tables of options whole: every letter is in the face (AF_Y), three lines at the most and
  *        none wider than the pad, 28 px
  *   D-2  drawn: with each of them, nothing of the text's colour on the pad's edge, some of it inside
  *   D-3  its colour, black on a lit pad, the section's on one that is off, stands 3 to 1 at least from the pad's (each synth's, lit and dim)
