@@ -65,6 +65,9 @@ static uint8_t lnp_pf_sw;
 #else
 #define lnp_pf_sw 0u
 #endif
+#if LNP_SWITCH
+static uint32_t fx_here_n;                               /* blocks since STATS_CLR whose rest after the mix core 0 took (fx_here) */
+#endif
 #if LNP_PROF
 static struct { uint32_t sum, max, n; } lnp_pf[PF_N];
 #define PF_T(x) uint32_t x = cpu1_ticks()
