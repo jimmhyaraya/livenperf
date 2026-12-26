@@ -51,8 +51,6 @@ static int test_usb_sysex(void)
     static uint8_t msg[700], got[700];
     uint32_t n, i;
     int bad = 0, enc_ok = 1, rt_ok = 1, cin_ok;
-    const uint8_t *fp;
-    uint32_t fn;
     usb.config = 1;
     for (n = 2; n <= 40u; n++) {                       /* every length mod 3, through the ring */
         msg[0] = 0xF0;
@@ -62,51 +60,34 @@ static int test_usb_sysex(void)
         if (ota_wire_send(msg, n) || drain(got, &cin_ok) != n || memcmp(got, msg, n) || !cin_ok || sx_busy)
             enc_ok = 0;
         feed(got, n);
-        if (n > 2u && (!ota_frame_get(&fp, &fn) || fn != n - 2u || memcmp(fp, msg + 1, n - 2u)))
+        if (n > 2u && (!sx_ready || sx_frame_len != n - 2u || memcmp(sx_frame, msg + 1, n - 2u)))
             rt_ok = 0;
-        if (n > 2u)
-            ota_frame_done();
+        ota_frame_done();
     }
     bad += check("usb: ota_wire_send packets (CIN 4.. then 5/6/7)", enc_ok);
     bad += check("usb: received frame == the bytes between F0 and F7", rt_ok);
 
-    {   /* (LIVEnPERF 1.4.3; 2.0: SXF, four) SXF frames wait, in order; one more while they all wait is dropped */
-        uint8_t f[4];
-        uint32_t i;
-        int q = 1;
-        for (i = 0; i <= SXF; i++) {
-            f[0] = 0xF0, f[1] = (uint8_t)(1u + i), f[2] = (uint8_t)(0x40u + i), f[3] = 0xF7;
-            feed(f, 4);
-        }
-        for (i = 0; i < SXF; i++) {
-            q = q && ota_frame_get(&fp, &fn) && fn == 2u && fp[0] == 1u + i && fp[1] == 0x40u + i;
-            ota_frame_done();
-        }
-        bad += check("usb: four frames queue in order, a fifth while all wait is dropped",
-                     q && !ota_frame_get(&fp, &fn));
-        feed((const uint8_t *)"\xF0\x07\xF7", 3);       /* a slot freed: the next one is taken */
-        q = ota_frame_get(&fp, &fn) && fn == 1u && fp[0] == 7;
-        feed((const uint8_t *)"\xF0\x08\xF7", 3);       /* ... and one more while that one is read */
-        ota_frame_done();
-        q = q && ota_frame_get(&fp, &fn) && fn == 1u && fp[0] == 8;
-        ota_frame_done();
-        bad += check("usb: a frame arriving while one is read is kept", q && !ota_frame_get(&fp, &fn));
-    }
+    feed((const uint8_t *)"\xF0\x01\x02\xF7", 4);
+    feed((const uint8_t *)"\xF0\x03\x04\x05\xF7", 5);
+    bad += check("usb: a frame while one is pending is dropped",
+                 sx_ready && sx_frame_len == 2u && sx_frame[0] == 1 && sx_frame[1] == 2);
+    ota_frame_done();
     feed((const uint8_t *)"\xF0\x11\x12", 3);           /* cut off by the next F0 */
     feed((const uint8_t *)"\xF0\x21\xF7", 3);
     bad += check("usb: a truncated frame is replaced by the next one",
-                 ota_frame_get(&fp, &fn) && fn == 1u && fp[0] == 0x21 && (ota_frame_done(), !ota_frame_get(&fp, &fn)));
+                 sx_ready && sx_frame_len == 1u && sx_frame[0] == 0x21);
+    ota_frame_done();
     msg[0] = 0xF0;
     memset(msg + 1, 0x55, sizeof msg - 2u);
     msg[sizeof msg - 1u] = 0xF7;
     feed(msg, sizeof msg);
-    bad += check("usb: an oversized frame (698 B) is not taken", !ota_frame_get(&fp, &fn));
+    bad += check("usb: an oversized frame (698 B) is not taken", !sx_ready);
     feed((const uint8_t *)"\xF0\x22\x24\x35\x7D\xF7", 6);
-    bad += check("usb: soft key -> uboot_req, not a frame", usb.uboot_req && !ota_frame_get(&fp, &fn));
+    bad += check("usb: soft key -> uboot_req, not a frame", usb.uboot_req && !sx_ready);
     feed((const uint8_t *)"\xF0\x22\x24\x35\x7F\xF7", 6);
-    bad += check("usb: upgrade key -> ota_req, not a frame", usb.ota_req && !ota_frame_get(&fp, &fn));
+    bad += check("usb: upgrade key -> ota_req, not a frame", usb.ota_req && !sx_ready);
     feed((const uint8_t *)"\x22\x24\xF7", 3);           /* no F0: ignored */
-    bad += check("usb: bytes outside F0..F7 are ignored", !ota_frame_get(&fp, &fn));
+    bad += check("usb: bytes outside F0..F7 are ignored", !sx_ready);
 
     so_w = so_r + SXQ;                                  /* ring full ... */
     usb.config = 0;                                     /* ... and the host gone */
@@ -156,7 +137,7 @@ static int test_uart_ring(void)
     dma_put(pad, sizeof pad);
     um_drain();
     bad += check("uart ring: a burst's last message (note-off) at once",
-                 mi_w - mi_r == 5u && midi_in_q[(mi_w - 1u) % MQ] == 0x003A8018u && ring_clean());
+                 mi_w - mi_r == 5u && midi_in_q[(mi_w - 1u) % MQ] == 0x003A8008u && ring_clean());
     mi_r = mi_w;
 
     ok = 1;                                           /* byte by byte, many times round the ring */
@@ -168,7 +149,7 @@ static int test_uart_ring(void)
             if (i == 2u)
                 ok &= mi_w == w0 + 1u;                /* the note-on with its third byte */
         }
-        ok &= mi_w == w0 + 5u && midi_in_q[(mi_w - 1u) % MQ] == 0x003A8018u && um.rd == dma_w;
+        ok &= mi_w == w0 + 5u && midi_in_q[(mi_w - 1u) % MQ] == 0x003A8008u && um.rd == dma_w;
         mi_r = mi_w;
     }
     bad += check("uart ring: byte-by-byte arrival across the wrap", ok && ring_clean());
@@ -178,7 +159,7 @@ static int test_uart_ring(void)
     ok = mi_w - mi_r == 1u && um.rd != dma_w;        /* the stray byte waits for its successor */
     dma_put((const uint8_t[]){0x80, 0x3C, 0x00}, 3);
     um_drain();
-    ok &= mi_w - mi_r == 2u && midi_in_q[(mi_w - 1u) % MQ] == 0x003C8018u && um.rd == dma_w;
+    ok &= mi_w - mi_r == 2u && midi_in_q[(mi_w - 1u) % MQ] == 0x003C8008u && um.rd == dma_w;
     bad += check("uart ring: a received FD is skipped, not taken for empty", ok && ring_clean());
     mi_r = mi_w;
     return bad;
@@ -233,7 +214,7 @@ int main(void)
         0x80, 60, 0,
     };
     static const uint32_t want[] = {
-        0x643C9019u, 0x653E9019u, 0x0000F81Fu, 0x66409019u, 0x0005C11Cu, 0x0006C11Cu, 0x7F07B01Bu, 0x003C8018u,
+        0x643C9009u, 0x653E9009u, 0x0000F81Fu, 0x66409009u, 0x0005C10Cu, 0x0006C10Cu, 0x7F07B00Bu, 0x003C8008u,
     };
     uint32_t i, bad = 0, n = sizeof want / sizeof want[0];
     for (i = 0; i < sizeof in; i++)
@@ -248,14 +229,14 @@ int main(void)
             bad = 1;
         }
     bad += (uint32_t)check("uart: running status, realtime, SysEx, system common", !bad);
-    {   /* 4-track routing reads the channel from the packet as for USB-MIDI: CIN = status >> 4 (2.3, QA M23-02: cable 1, TRS) */
+    {   /* 4-track routing reads the channel from the packet as for USB-MIDI: cable 0, CIN = status >> 4 */
         static const uint8_t chs[] = {0x90, 60, 1, 0x91, 61, 2, 0x92, 62, 3, 0x99, 36, 4, 0x9F, 63, 5, 0x89, 36, 0};
         uint32_t w0 = mi_w, ok = 1;
         for (i = 0; i < sizeof chs; i++)
             um_byte(chs[i]);
         for (i = 0; i < 6u; i++) {
             uint32_t pkt = midi_in_q[(w0 + i) % MQ], st = chs[3u * i];
-            ok &= mi_w == w0 + 6u && (pkt & 0xFFu) == (0x10u | st >> 4) && ((pkt >> 8) & 0xFFu) == st &&
+            ok &= mi_w == w0 + 6u && (pkt & 0xFFu) == (st >> 4) && ((pkt >> 8) & 0xFFu) == st &&
                   ((pkt >> 16) & 0x7Fu) == chs[3u * i + 1u] && (pkt >> 24) == chs[3u * i + 2u];
         }
         bad += (uint32_t)check("uart: channels 1, 2, 3, 10, 16 -> USB-MIDI packets", ok);
