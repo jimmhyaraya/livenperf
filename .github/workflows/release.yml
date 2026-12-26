@@ -63,6 +63,8 @@ jobs:
           [ "$LNP_ID_Z" = 8 ] && export LNP_PIN=1
           # Z = 7: the same, and the J-106's two renders first in the image, each where the 2.6.2 has it (LNP_PIN=2)
           [ "$LNP_ID_Z" = 7 ] && export LNP_PIN=2
+          # Z = 6: the mixing not pinned but a function of its own (fx.c LNP_MIX_OUT); Z = 5: as a release is built
+          [ "$LNP_ID_Z" = 6 ] && export LNP_MIX_OUT=1
           # (LIVEnPERF) Z = 9: the build with a counter a function (LNP_PROF, firmware/src/cpu1.h), identity 567XY9
           [ "$LNP_ID_Z" = 9 ] && export LNP_PROF=1
           # the two that are measured first, and they must build; a -test image that does not fit is said and is not

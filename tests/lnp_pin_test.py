@@ -24,7 +24,7 @@ def table(addr):
 
 
 os.environ.pop("LNP_PIN", None)
-for b, want in (("fm1", "0"), ("smk37", "1")):
+for b, want in (("fm1", "0"), ("smk37", "0")):
     build.BOARD = b
     check(build.pin_mode() == want, f"{b}: LNP_PIN {want} when nothing is said (as measured on each)")
 os.environ["LNP_PIN"] = "2"

@@ -208,6 +208,8 @@ def build_app(pad=0, fill=0, front=None):
     flags = [*CFLAGS, *BOARD_DEFS[BOARD], "-Ifirmware/hal", "-Ifirmware/src", "-Ibuild/gen"]
     if pad:                         # LIVEnPERF 2.7: main.c lnp_pad0 (pin_app)
         flags.append(f"-DLNP_PAD0={pad}")
+    if pin_mode() != "0" or os.environ.get("LNP_MIX_OUT") == "1":   # (fx.c: mix_block a function of its own)
+        flags.append("-DLNP_MIX_OUT=1")
     if fill:                        # fx.c LNP_FILL1
         flags.append(f"-DLNP_PAD1={fill}")
     if front is not None:           # main.c lnp_pada, lnp_padb: the J-106's renders first, each at its place
@@ -327,7 +329,7 @@ def pin_ref(key, path=None):
 
 
 def pin_mode():
-    return os.environ.get("LNP_PIN") or ("1" if BOARD == "smk37" else "0")
+    return os.environ.get("LNP_PIN") or "0"
 
 
 def pin_app(built, j106=False):
@@ -584,8 +586,9 @@ def main():
         os.environ["FELUCCA_LOGO_TEXT"] = "1"
         img, syms, dis, rt = build_app()
     # (2.7, measured on the Pro and the Elite 2026-12-25: with LNP_PIN=1 the 2.7 sheds what the 2.6.2 does and the
-    # passage's F3 sounds; without, more notes are shed; 2 is worse) the SMK-37's builds pin the mixing, LNP_PIN=0: as it
-    # falls. The FM-1's does not (measured on it 2026-12-26: 0 notes shed without, 2 and 3 with), LNP_PIN=1: it does
+    # passage's F3 sounds; without, more notes are shed; 2 is worse) LNP_PIN=1 pins the mixing. With the load split
+    # between the cores it is the other way (measured 2026-12-26, notes shed: the Pro 45 and 48 without, 127 and 131
+    # with; the FM-1 0 without, 2 and 3 with): nothing said, it lies as it falls
     if pin_mode() in ("1", "2"):   # (2: the J-106's renders at their places too)
         img, syms, dis, rt = pin_app((img, syms, dis, rt), pin_mode() == "2")
     errors, notes = check(img, syms, dis, rt)
