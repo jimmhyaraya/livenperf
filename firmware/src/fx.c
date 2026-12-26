@@ -1372,9 +1372,13 @@ static uint32_t fx_here(void)
         return (fx_side & 2 ? fx_side ^= 1 : fx_side) & 1 ? 0u : 1u;
     return fx_w1 > FX_FULL && fx_w1 > fx_w0 && !(lnp_pf_sw & LNP_PF_SW_LEAN);
 }
-static void cpu1_units_job(uint32_t arg)                /* core 1's job: the units of arg & U_ALL, n = arg >> 8 & 255, then U_BUSES, U_TAIL */
-{
+static void cpu1_units_job(uint32_t arg)                /* core 1's job: the voices lent (U_LENT, voice.c), the units of */
+{                                                       /* arg & U_ALL, n = arg >> 8 & 255, then U_BUSES, U_TAIL */
     uint32_t t0 = cpu1_ticks();
+    if (LNP_VSPLIT && (arg & U_LENT)) {
+        cv_lent();
+        cpu1_mark();
+    }
     mix_units(arg & U_ALL, (arg >> 8) & 255u, &acc[1], part_buf[1]);
     fx_t1 = cpu1_ticks() - t0;
     if (arg & U_BUSES)
@@ -1431,6 +1435,63 @@ static uint32_t units_split(void)
             mask &= ~(1u << k);
     }
     return mask;
+}
+
+/* LIVEnPERF 2.7 (CPU): the block shared out by what sounds, in eighths of a voice (as measured on the SMK-37 Pro: a J-106
+ * voice about 7 % of a block, the drums about 6 a voice, the buses 12, DUST, PUNCH and the master 12, 24 with an effect keyed, and CV_CORE0
+ * what this core has besides: the events, the interrupts). What comes after the mix goes where there is less; then the part with the most
+ * voices on this core lends the last ones to the other (voice.c cv_go) until both have about the same. The last part
+ * comes back here to be shared as any other when core 1 would have more with it. The same sound, bit for bit, whatever this says */
+#define CV_CORE0 14u
+#define CV_DRUM 6u
+#define CV_BUSES 12u
+#define CV_TAIL (punch.cur >= 0 || pst.req >= 0 ? 24u : 12u)
+CV_FAR static uint32_t cv_plan(uint32_t c1, uint32_t bus)   /* core 1's units, U_BUSES with them; cv: the part and its voices.
+                                                         * bus: what comes after the mix: 0 none due, 1 to choose, 2 core 1's, 3 here */
+{
+    uint32_t v[NPART], k, i, tail = CV_TAIL, w0 = CV_CORE0, w1 = 0, best = NPART, last = NPART - 1u, q;
+    for (k = 0; k < NPART; k++) {
+        for (v[k] = i = 0; i < NVOICE; i++)
+            v[k] += trk[k].v[i].active != 0;
+        if (c1 & (1u << k))
+            w1 += 8u * v[k];
+        else
+            w0 += 8u * v[k];
+    }
+    for (i = 0, k = 0; i < NDRUM; i++)
+        k += drums.v[i].active != 0;
+    if (c1 & U_DRUMS)
+        w1 += CV_DRUM * k;
+    else
+        w0 += CV_DRUM * k;
+    if (cpu1_units < 0 && (c1 >> last & 1u) && v[last] > 2u && (CV_ENGINES >> (trk[last].engine & 31u) & 1u) &&
+        w1 > w0)                                        /* (core 1 would be the fuller one: shared out from here) */
+        c1 &= ~(1u << last), w0 += 8u * v[last], w1 -= 8u * v[last];
+    if (lnp_pf_sw & LNP_PF_SW_TAIL)
+        w0 += tail, tail = 0;
+    if (bus) {
+        if (bus == 1u ? w1 <= w0 : bus == 2u)
+            c1 |= U_BUSES, w1 += CV_BUSES + tail;
+        else
+            w0 += CV_BUSES + tail;
+    }
+    for (k = 0; k < NPART; k++)
+        if (!(c1 & (1u << k)) && v[k] > 1u && (CV_ENGINES >> (trk[k].engine & 31u) & 1u) && (best == NPART || v[k] > v[best]))
+            best = k;
+    q = cv_set >= 0 ? (uint32_t)cv_set : w0 > w1 ? (w0 - w1) / 16u : 0u;
+    if (best < NPART && ENGINES[trk[best].engine] == &ENG_PHYS) {   /* (MODEL changed under its notes: each draws from */
+        const track_t *t = &trk[best];                  /* rng() inside the render, in order: as in units_split) */
+        uint32_t fade = XF_OLD(t);
+        if (phys_render_draws(t, fade ? t->pe_old[0] : t->p[P_E0]))
+            q = 0;
+    }
+    if (best < NPART && q && !pend_any()) {             /* (pend_any: a note may start inside the render, units_split) */
+        cv.t = &trk[best];
+        cv.q = q;
+        cv.st = CV_DUE;
+        CV_ON(cv.t) = 1;
+    }
+    return c1;
 }
 
 static int32_t master_cur = -1;                        /* the volume knob, ramped per sample (no zipper) */
@@ -1833,12 +1894,25 @@ static LNP_MIX_FN void mix_block(int32_t *out, uint32_t n)
     c1 = cpu1_on() ? units_split() : 0;                 /* core 1's units this block */
     if (LNP_FXLATE && fxq.n && !(lnp_pf_sw & LNP_PF_SW_FX0) && cpu1_units && cpu1_on())   /* (cpu1_units 0: 2ND CORE OFF) */
         b1 = !fx_here() ? U_BUSES | (lnp_pf_sw & LNP_PF_SW_TAIL ? 0u : U_TAIL) : 0u, b0 = !b1;
+#if LNP_VSPLIT
+    cv.st = CV_OFF;
+    for (i = 0; i < NTRK; i++)
+        CV_ON(&trk[i]) = 0;
+    if (cpu1_units && !(lnp_pf_sw & LNP_PF_SW_CV) && cpu1_on()) {
+        c1 = cv_plan(c1, !(b0 | b1) ? 0u : fx_side < 0 && !(lnp_pf_sw & LNP_PF_SW_LEAN) ? 1u : b1 ? 2u : 3u);
+        b0 |= b1 != 0;                                  /* (sharing voices: cv_plan's own choice) */
+        b1 = c1 & U_BUSES ? U_BUSES | (lnp_pf_sw & LNP_PF_SW_TAIL ? 0u : U_TAIL) : 0u;
+        b0 = b0 && !b1;
+        c1 &= U_ALL;
+        cv.arg = c1 | b1 | n << 8;
+    }
+#endif
     if (c1)
         for (i = 0; i < n; i++)
             acc[1].l[i] = acc[1].r[i] = acc[1].sc[i] = acc[1].sd[i] = acc[1].sr[i] = 0;
     fx_t1 = 0;
-    if ((c1 | b1) && !cpu1_run(cpu1_units_job, c1 | b1 | n << 8))
-        c1 = b1 = 0;
+    if ((c1 | b1) && !(LNP_VSPLIT && cv.st == CV_DUE) && !cpu1_run(cpu1_units_job, c1 | b1 | n << 8))   /* (CV_DUE: */
+        c1 = b1 = 0;                                    /* track_render hands it over, once the part's voices are ready) */
     {
         PF_T(pf_u);
         u0t = cpu1_ticks();
@@ -1850,9 +1924,11 @@ static LNP_MIX_FN void mix_block(int32_t *out, uint32_t n)
             post_out();
         }
     }
-    if (c1 | b1) {
+    if (LNP_VSPLIT && cv.st == CV_DUE)                  /* (the part did not get there: the rest of the job, now) */
+        cv.st = !(c1 | b1) ? CV_OFF : cpu1_run(cpu1_units_job, cv.arg) ? CV_RUN : CV_LATE;
+    if ((c1 | b1) || (LNP_VSPLIT && cv.st != CV_OFF)) {
         uint32_t w0 = cpu1_ticks();
-        int late = cpu1_wait();
+        int late = LNP_VSPLIT && cv.st == CV_LATE ? 1 : cpu1_wait();
         cpu1_wait_ticks += cpu1_ticks() - w0;
         PF_VAL(PF_WAIT, cpu1_ticks() - w0);
         fx_w0 = (fx_w0 * 7u + u0t) / 8u, fx_w1 = (fx_w1 * 7u + fx_t1) / 8u;
@@ -1860,7 +1936,7 @@ static LNP_MIX_FN void mix_block(int32_t *out, uint32_t n)
                                                          * its units here, once (what it half did is this block's glitch) */
             for (i = 0; i < n; i++)
                 acc[1].l[i] = acc[1].r[i] = acc[1].sc[i] = acc[1].sd[i] = acc[1].sr[i] = 0;
-            cpu1_units_job(c1 | (fxq.n ? b1 & U_BUSES : 0u) | (pst.n ? b1 & U_TAIL : 0u) | n << 8);
+            cpu1_units_job(c1 | (fxq.n ? b1 & U_BUSES : 0u) | (pst.n ? b1 & U_TAIL : 0u) | n << 8);   /* (the voices lent: voice.c cv_go did them) */
         }
     }
     if (c1) {

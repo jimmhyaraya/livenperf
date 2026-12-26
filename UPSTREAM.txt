@@ -950,7 +950,8 @@ same function, apply it by hand, add a test that fails without it, and add a lin
   firmware/src/seq.c events_block (LNP_PROF only): PF_EV_HEAD, PF_EV_SEQ, two counters inside PF_EVENTS; off: nothing compiled.
   firmware/src/usb.c uac_tap and main.c fm1_timer5_irq (LNP_PROF only): PF_TAP and the USB audio's two switches of a measuring build (cpu1.h LNP_PF_SW_*, STATS_CLR's byte); off: nothing compiled.
 - firmware/src/punch.c punch_process (marked): the ring at rest written with one store a sample (CPU, f27b9fcb), LIVEnPERF 2.7;
-  cpu1.h LNP_PF_SW_FX0, _PUNCH, _EV: the 2.7's savings off one by one in a measuring build (STATS_CLR's byte), LIVEnPERF 2.7
+  firmware/src/voice.c cv_go and track_render, fx.c cv_plan, cpu1.h cpu1_mark / cpu1_wait_mark / cv_set, hal/fm1_cpu1.h fm1_cpu1_mark, engines.c cv_buf: a part's voices shared by both cores (LNP_VSPLIT, 1; 0: as SLOOP), after the Yei Edition's c1v, LIVEnPERF 2.7
+  cpu1.h LNP_PF_SW_FX0, _PUNCH, _EV, _CV: the 2.7's savings off one by one in a measuring build (STATS_CLR's byte), LIVEnPERF 2.7
 - SLICE's BREAK out of the program (LIVEnPERF 2.7, Jim 2026-12-26): tools/gen_samples.py (docs/samples/examples/break.bin,
   no SLC_BREAK_INIT, SMP_DATA 4 B), eng_slice.c slc_src, eng_sample.c smp_named; lnp_parts.c lnp_smp_miss says it.
 - J-PRO as the Yei Edition's a56674de (LIVEnPERF 2.7), marked: voice.c (J-PRO's volume attack, its cutoff and POLY MOD

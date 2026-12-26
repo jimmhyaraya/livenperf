@@ -26,6 +26,7 @@
 #define DX7_POLY FM6_POLY
 #define DX7_NT NPART
 #define DX7_MEM(t) ((fm6_part_t *)eng_arena_of(t, ENGI_FM6))
+#define DX7_BUS(t, out) ((out) == cv_buf ? cv_aux : DX7_MEM(t)->bus)   /* (core 1's voices: voice.c cv_go) */
 #ifndef DX7_UNI_K
 #define DX7_UNI_K (VOICE_FS * 2 / 5)
 #endif

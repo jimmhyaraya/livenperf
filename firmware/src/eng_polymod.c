@@ -134,6 +134,7 @@ static inline uint32_t lnp_pro_envk(const int16_t *p, uint32_t id, uint32_t ti, 
 #define JE_OLD_LAW 1
 #define PRO_LAW P_X23                  /* (no value of the engine's here) */
 #endif
+#define PRO_SPLIT(t) CV_ON(t)                          /* (voice.c cv_go: its voices on both cores this block) */
 #include "../../shared/engines/je_pro.c"
 #ifdef PRO_TEST_OLD
 #undef JE_OLD_LAW

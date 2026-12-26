@@ -5,6 +5,8 @@
  *   cpu1_wait()        0 = the job is done; -1 = core 1 did not finish in time: it is held from now on and
  *                      the caller runs the job itself, once
  *   cpu1_on()          1 while core 1 runs and answers
+ *   cpu1_mark()        core 1, inside a job: its first part is done (LIVEnPERF 2.7, the voices lent: voice.c cv_go)
+ *   cpu1_wait_mark()   core 0 waits for that; -1 as cpu1_wait's (then no cpu1_wait: nothing runs any more)
  * Between run and wait the caller must not touch what the job reads or writes. The firmware defines these
  * in cpu1.c over hal/fm1_cpu1.h; the host tests in tests/cpu1_host.c (inline, or a POSIX thread with
  * CORES=2, with random delays and a lost job on request), so the same render code is proven on the Mac. */
@@ -13,10 +15,15 @@ typedef void (*cpu1_job_t)(uint32_t);
 static int cpu1_run(cpu1_job_t fn, uint32_t arg);
 static int cpu1_wait(void);
 static int cpu1_on(void);
+static void cpu1_mark(void);
+static int cpu1_wait_mark(void);
 /* the render units core 1 gets (fx.c units_split): -1 the firmware's share (the last part and the drums), else a
  * mask of them, bit k = synth part k, bit NPART = the drums; 0 = none (the menu's 2ND CORE OFF, the tests:
  * CPU1_UNITS=mask in the host double). Whatever the value, the output is the same, bit for bit */
 static int32_t cpu1_units = -1;
+/* LIVEnPERF 2.7: of the part shared out (voice.c cv_go), the voices core 1 renders: -1 the plan's (fx.c cv_plan), else at
+ * most so many (the tests: CPU1_LEND in the host double); 0 none. The same output too */
+static int32_t cv_set = -1;
 /* what comes after the mix (fx.c fx_here): -1 the firmware's choice; the tests: 0 core 0, 1 core 1, 2 by turns
  * (CPU1_POST in the host double). The same output */
 static int8_t fx_side = -1;
@@ -50,6 +57,7 @@ enum { PF_EVENTS, PF_UNITS0, PF_WAIT, PF_BUSES, PF_DUST, PF_PUNCH, PF_TAIL, PF_B
 #define LNP_PF_SW_TAIL 8u                                /* (fx.c: DUST, PUNCH and the master on core 0, after the wait; it was
                                                           * PUNCH's idle recorder, measured) */
 #define LNP_PF_SW_EV 16u                                 /* (seq.c: the tracks' clock worked out every block) */
+#define LNP_PF_SW_CV 32u                                 /* (fx.c cv_plan: a part's voices all on one core) */
 #define LNP_PF_SW_LEAN 64u                               /* (fx.c fx_here: what comes after the mix always core 1's) */
 /* LNP_SWITCH=1 (a measuring build, never a release): the switches alone, no counter: the same image on and off */
 #if LNP_PROF || LNP_SWITCH
