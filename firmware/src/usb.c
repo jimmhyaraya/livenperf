@@ -1150,8 +1150,8 @@ static inline int32_t uac_s16(int32_t v)
 
 /* LIVEnPERF 2.7: the tap may run on core 1 (fx.c fx_tap) while TIMER5 on core 0 takes a packet: the frames are out
  * before the index */
-#ifdef FM1_C1_SYNC
-#define UA_PUBLISH() FM1_C1_SYNC()
+#ifdef LNP_C1_PUBLISH
+#define UA_PUBLISH() LNP_C1_PUBLISH()
 #else
 #define UA_PUBLISH() RING_PUBLISH()
 #endif
