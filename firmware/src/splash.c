@@ -81,7 +81,7 @@ UI_SMALL static const char *lnp_version(void) { return "v" LNP_VERSION LNP_TEST_
  * and Felucca only in GLO > INFO and the documentation, the band with room) */
 UI_SMALL static void sloop_splash(void)
 {
-    static const char *const T[2] = {"by jimmhy araya", "v" LNP_VERSION LNP_TEST_TAG};
+    static const char *const T[2] = {"by jimmhy araya, jaime medel", "v" LNP_VERSION LNP_TEST_TAG};
     static const uint8_t Y[2] = {8, 30};
     const uint16_t C[2] = {RGB(197, 198, 205), RGB(176, 112, 32)};
     lnp_spl_t s;
