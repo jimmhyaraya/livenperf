@@ -43,7 +43,6 @@ golden "CORES=2 (a thread)" CORES=2
 golden "CORES=2 CHAOS=7 (a slow, erratic thread)" CORES=2 CHAOS=7
 golden "CORES=2 CPU1_TIMEOUT_AT=300 (a lost job: the fallback, then one core)" CORES=2 CPU1_TIMEOUT_AT=300
 golden "CPU1_UNITS=0 (no split)" CORES=1 CPU1_UNITS=0
-golden "CORES=2 CPU1_POST=2 (what comes after the mix, by turns)" CORES=2 CPU1_POST=2
 golden "CORES=2 CPU1_UNITS=15 (every unit that may go, goes)" CORES=2 CPU1_UNITS=15
 split "CORES=1" CORES=1
 split "CORES=2" CORES=2

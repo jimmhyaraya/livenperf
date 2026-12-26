@@ -4,12 +4,7 @@ The FM-1 keeps SLOOP's editor protocol (web/EDITOR_PROTOCOL.md: SysEx F0 7D 46 4
 request). LIVEnPERF adds:
 
 1. INFO (cmd 1): after the protocol byte, three bytes: lnp_proto = 1, song_ver = LNP_VER (2), set_ver = 3; then one
-   byte board: 0 FM-1, 1 SMK-37 (a firmware without it reads as an FM-1; agreed with Core Developer 2026-12-06;
-   2.0-A: 2 the VIBE); then (2.1) one byte rel: LIVEnPERF's version, major * 10 + minor (21 for 2.1; a release
-   build's from its --release X.Y, tools/build.py; 7 bits). (2.2) A development build (no --release) says 100 +
-   major * 10 + minor of the version being made (122 while 2.2 is; firmware/src/lnp_ver.h), never a release's
-   number: rel >= 100 is a development build. INFO ends: ..., protocol, lnp_proto, song_ver, set_ver,
-   board, rel. A firmware before 2.1 ends after board.
+   byte board: 0 FM-1, 1 SMK-37 (a firmware without it reads as an FM-1; agreed with Core Developer 2026-12-06).
    The version string stays the inherited one. No lnp_proto byte: not LIVEnPERF, or a firmware without the door.
    The editor writes nothing to a device whose lnp_proto differs from its own.
 
@@ -28,21 +23,10 @@ request). LIVEnPERF adds:
               A = 13-16 (LEVEL T1, T2, T3, DR), B = 2-5. The editor writes only the positions the person changed.
               A V4 object (3,828 B) written to a V5 unit keeps the unit's faders (firmware); opening a file without
               faders in the editor keeps the unit's too.
-              ext[5], ext[6], ext[7] (firmware today, lnp_song.c): ext[5] = 0x5B parts shown (0 hidden), ext[6] = 0xA0 | the
-              SMK's pads mode (0 STAGE, 1 PLAY, 2 SOUNDS, 3 SONG+TRACKS), ext[7] = 0xC0 | 0.9's KEY VELOCITY (written, not
-              read since 1.2). Pad pressure is per sound (P_AT). (cc2d037's ext[5]/ext[6] pad pressure: gone.)
-              rsv[0]: bit 0 SHOW at power-off, 1 TIPS OFF, 2 GUIDE seen, 3-4 the SMK's < > (AUTO SONGS PAGES OFF), 5 TAP
-              8THS, 7 the 1.0 mark; rsv[2]: bit 1 OUTPUT MONO, 2-6 the PUNCH effect (punch.c order), 7 internal.
-              rmt[2] KNOBS (ABS REL64 REL2C), rmt[3..27] the 25 controls' codes, rmt[28..52] their channels (0 SAME),
-              rmt[54] bit 2 the SMK's MODE CONTROL (2.0; lnp_bk accepts it from PR #37). Device tab: js/glo.js.
-     41 + b   song bank b. Since 1.4.1 (lnp_song4.h): b = 0..1, 14 x lnp_csong_t of 274 B = 3,836 B (references and the
-              mix). Before: b = 0..8, 3 x lnp_song_t of 1,280 B (1.4: 7 banks of 4 x 784 B). An empty song is all zeros.
-     96       NAMES (1.4.1, firmware/src/lnp_bk.c LNP_BK_NAMES; the Global group, after 11 10 1): 4 B {0x4E, 0 SONGS /
-              1 BANKS, 0, 0} (lnp_names.h). From 2.1 the unit has no NAMES option, always BANKS: BK_GET 96 always reads
-              4E 01 00 00. BK_PUT 96 takes 4E 00 and 4E 01 (rc 0) and changes nothing; anything else (another marker,
-              a byte 1 above 1, a length other than 4) rc 2. So a check after a restore that compares what was sent
-              with what is read back (the CRC of each object) must tolerate 96: a 2.0.x backup with SONGS (4E 00 ..)
-              reads back 4E 01 00 00. A 2.1 backup carries 4E 01; a 2.0.x unit that receives it starts with BANKS.
+              ext[5], ext[6] (cc2d037, same size): the SMK's pad pressure in PLAY (GLO > PADS): ext[5] = 0x80 |
+              destination (0 OFF, 1 FILTER, 2 VIBRATO), ext[6] amount 0..127; ext[5] = 0 the factory's (FILTER 64);
+              other values rc 2. The editor keeps both as they came from the unit (it does not show them yet).
+     41 + b   song bank b (b = 0..8): songs 3b, 3b+1, 3b+2, 3 x lnp_song_t = 3,840 B. An empty song is all zeros.
    BK_LIST lists 40..49 (length 0: never saved). Before its snapshot the FM-1 saves what is pending (stopped and not
    in SHOW only).
    A commit is checked as a load: structural errors answer rc 2 (lengths, magics, versions, names, sound kinds,
@@ -73,78 +57,7 @@ web/editor/test/layout.mjs compares the editor's offsets with lnp_song.c on ever
    from: {firmware, board, pcount, pe0}, sounds: [{name, kind 1 synth / 2 drums, engine: its NAME (DRUM for drums),
    np, p[np] (by count: the last 8 the engine's), pat? (a song sound's PAT bytes), seq? ({note[16], flags[16]}, a user
    preset's), needs? (what stays on the unit: USR1.., SYN kits, FM6 bank)}]}. On import the engine is found by name and
-   the values mapped by count to this firmware's P_COUNT (missing ones their default, P_AT 2085; 4133 before 1.0). A newer version is
+   the values mapped by count to this firmware's P_COUNT (missing ones their default, P_AT 4133). A newer version is
    refused. The unit's USER presets are backup objects 6 and 7 (upreset.c up_bank_t, 3,080 B: u32 "UPB1", u16 192,
    u16 16, 16 x up_rec_t {used 0xA5, ver 1, engine, np, name[12], int16 p[72], note[16], flags[16]}), written whole
    with BK_PUT (rc 3 playing, 6 SHOW, 2 a bank of another shape); the editor changes only the slots asked.
-
-8. The unit's own settings (editor 0.25.0, the Device tab, js/glo.js; test/device-emu.mjs against the firmware):
-   - GET / SET scope 1 (cmd 2 / 3: [1, G_id, v14]): SLOOP's globals as GLO shows them: CLICK 2, TUNE 3, DLY 4-7, REV/CHO
-     8-11, OUT 12, SYNC 13, DR channel 24, DUCK 28, T1-T3 channels 33-35, BEND 44, DR MAP 46, CLOCK OUT 48. The unit
-     clamps and keeps them itself (project.c sections_flush: the settings or the working project).
-   - Object 1 (persist_t): LOWCUT u32 at 8, the lights word at 84 (bits 0-3 LIGHTS, 11 USB FULL; 12-13 SYNC, 14 OUT,
-     15/21-25 IN: not touched). Written LIST, GET, change, PUT in a row (GET is the last LIST's snapshot); applied at once;
-     the SMK's wheels after 88 are the unit's (settings_restore).
-     2.3: object 1 is the same as 2.2's. The drums' TUNE / DECAY of 16 kits is kept at the end of the unit's own
-     settings record, not in object 1: a backup does not carry it and a restore keeps the receiving unit's table.
-   - Object 97 (2.0, Core 1, PR #39): GLO > VELO: 0x76, n, n x {CURVE 0-4, MIN 1-127, MAX 1-127} (the engines in order,
-     the last the drums), a sum (s = 0x5A; s = (s * 31 + b) & 255 over every byte before it). rc 2 if anything is off;
-     a unit without it: not listed, begin rc 5.
-   - Object 98 (2.3): GLO's globals the working project carries: 'G', 1, n (3), 0, then n int16 little-endian: CLICK,
-     TUNE, DUCK (10 B). PUT: the marker, 1, n >= 3, the length 4 + 2n and each value in its range, else rc 2; only
-     these three are set. A unit without it (2.2 and older): not listed, begin rc 5.
-     2.3.1: CLICK is 0 (OFF) or 2 (ON), what GLO offers: 1 (SLOOP's REC, silent here) is rc 2, and GET sends a stored
-     1 as 0. The PUT writes the working project before it answers: rc 0 once stored (nothing written when the working
-     project is already stored), rc 4 if the write failed (the values taken all the same, as 50 and 97); 2.3 answered rc 0
-     at once and wrote with the autosave later. TUNE -50..50, DUCK 0..127 as before.
-
-9. Ports: long replies in pieces (2.0; the VIBE, the Orange Pi)
---------------------------------------------------------------
-A port whose MIDI carries at most 256 bytes a SysEx (the VIBE SDK) sends a longer reply in pieces:
-  F0 7D 46 4C 7E seq last <up to 248 bytes> F7
-seq 0, 1, 2... in order; last = 1 on the final piece. The bytes are what followed the header (F0 7D 46 4C) in
-the whole reply, its command byte first. The host joins them into F0 7D 46 4C <bytes> F7 and takes that as the
-reply (proto.js Link.join). 0x7E is no command of this protocol. A piece out of order drops what was gathered:
-the request times out and is retried, as with a lost reply. Requests stay one frame each (the editor reads
-in 192-byte pieces from a board 2 unit, so its requests and most replies fit anyway).
-
-10. STATE's SCREEN (cmd 99 sub 3, the Companion app's help; web/app/STATE.txt, firmware/src/lnp_state.c)
-------------------------------------------------------------------------------------------------------
-Reply: sub 3, rc 0, then the name of the screen shown, 0-terminated (20 letters at most): the title as the unit
-shows it, as the manual's "Every screen" annex names it (STAGE, SHOW STAGE, SHOW BANK LIST, MENU, a page's title;
-FILTER (EDIT) / FILTER (FX); GLO's pages by their GLO names). The names follow the unit's words, so they change with
-a version that renames a screen: match them by text, never by position, and keep the old ones for older units.
-  2.1  PRESETS, BANKS, BANK LIST (level 1, the lists); PLACES, BANK, NAME, DRUMS, LAYER, MIX (level 2, the bank's)
-  2.2  (Jim, 2.1 on the unit) PRESETS is ALL PRESETS (every preset of the unit, GR_BROWSE), PLACES is BANK
-       PRESETS (the bank's 16 places, GR_LSND), BANK LIST is BANK ORDER and SHOW BANK LIST is SHOW BANK ORDER. The
-       tree changed too: level 1 (STATE byte 18) is BANK PRESETS, BANKS, ALL PRESETS, BANK ORDER; level 2 is BANK,
-       NAME, DRUMS, LAYER, MIX (BANK PRESETS is no longer a level 2 screen). INFO's rel tells them apart (21 / 22,
-       122 a 2.2 development build). The same names are in the TEST state (tools/hil, cmd 98) and the VIBE's
-       lnp_view screen.
-
-11. The loaded language (2.5: cmd 102, firmware/src/editor_lang.c; GLO > LANGUAGE)
----------------------------------------------------------------------------------
-One language besides English, in the unit's flash; another one sent takes its place. The file (.lnplang, magic "LLNG")
-is made by tools/lang_pack.py CODE -o FILE from lang/fm1/CODE.tsv, at most 32 KiB, and is sent as it is. It is the same
-for the FM-1 and the SMK-37 (Pro, Elite). It is not in the backup (a file anyone can load again); whether it is chosen
-is (the setlist, object 40, rmt[54] bit 6: a 2.4 refuses that backup).
-Requests: F0 7D 46 4C 66 op ... F7. The reply starts with the same op. 3 x 7, 5 x 7: 7 bits a byte, the low ones first.
-  0 INFO    -> state (0 none, 1 good, 2 damaged), chosen (0 / 1), room in KiB, texts id (5 x 7); only with state 1:
-               its code (ASCII, 0-terminated), its length (3 x 7), its CRC (5 x 7), the texts id it was made for (5 x 7)
-  1 BEGIN   -> rc. The language that was there is gone from here on, the unit shows English
-  2 WRITE   off (3 x 7), pack7 data -> off (3 x 7), rc. The file from byte 256 on, 256 bytes a time (the last piece
-               what is left), in order, each after the reply to the one before
-  3 END     pack7 of the file's first 256 bytes -> rc. The unit checks the CRC of what its flash holds, writes these last
-               and shows the language at once ("LANGUAGE LOADED: ES")
-  4 ERASE   -> rc. No language
-rc: 0 done, 1 not a request, 2 the erase failed, 3 playing, 4 the write failed, 5 no BEGIN or out of order, 6 SHOW, 7 the
-CRC, 8 not a language file this firmware reads. After any rc but 0 in WRITE or END: BEGIN again. A cable out or the power
-off before END's rc 0 leaves English, never half a language. No reply within 1 s: the request again; a WRITE sent twice
-answers 5 when the first one was taken, so start over at BEGIN (the whole file takes a few seconds).
-The file's header (little-endian): u32 "LLNG", u16 1, u16 64, u32 length, u32 CRC-32 of the bytes from 64 on, u16 texts,
-u16 letters, u16 large letters, u16 cell, char code[4], char name[16] (as drawn: bytes over 0x7F are the pack's own
-letters, not UTF-8: keep the names to show in the editor), ... u32 texts id at 60. The texts id differs between versions
-of the firmware when a screen text is added or changed: a language made for another id works, the texts it lacks stay in
-English (LANGUAGE says SOME TEXT STAYS ENGLISH): offer the file made for the unit's id (INFO) when there is one.
-A unit without it (2.4 and older, the ports): no reply to cmd 102, as to any unknown command. Ask INFO only when INFO's
-rel is 25 or more (125 a development build).
