@@ -77,6 +77,13 @@ static inline c8_part_t *c8_part(const track_t *t) { return (c8_part_t *)C8_MEM(
 #define C8_AT(x) (((x) * 95 + 63) / 127)
 #define C8_DR(x) (32 + C8_AT(x))
 /* .. longer than the tables', as that recorded one's: the filters' DECAY takes three times its own, their RELEASE twice */
+/* the amplifier's: a tone's own RELEASE is a third of what the lever SUSTAIN gives at the same number (that recorded one: 20 dB down in
+ * 90 ms and in 18, two tones of 61 and 36 with the lever near SHORT) */
+static inline int32_t c8_rel(int32_t r, int32_t st)
+{
+    r = C8_DR(r) - 7, st = C8_DR(st) + 8;
+    return clamp(r > st ? r : st, 0, 127);
+}
 /* the amplifier opens from a sixth of its envelope: what falls does not fade for ever, it comes to an end, faster and
  * faster in dB (that recorded one: 3 dB in the first 100 ms of a release, 6 in the second, 17 in the fourth) */
 #define C8_TH (1 << 24) / 6
@@ -231,9 +238,9 @@ static void c8_block(track_t *t)
     }
 }
 
-/* 1 - e^(- 2 pi 5150 / FS), rounded: it comes to nothing */
-static inline int32_t c8_lo(int32_t d) { return (int32_t)(((int64_t)d * 1060 + 1024) >> 11); }
-/* the ring modulator on the part's voices summed, after them, and what is lost above 5 kHz on the way out, 6 dB an
+/* 1 - e^(- 2 pi 5700 / FS), rounded: it comes to nothing */
+static inline int32_t c8_lo(int32_t d) { return (int32_t)(((int64_t)d * 1140 + 1024) >> 11); }
+/* the ring modulator on the part's voices summed, after them, and what is lost above 5.7 kHz on the way out, 6 dB an
  * octave (measured on that recorded one, E): out, and side (a host's second sum, or 0) */
 static void c8_ring(track_t *t, int32_t *out, int32_t *side, uint32_t n)
 {
@@ -326,7 +333,7 @@ static void c8_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
         /* the envelopes, a block on */
         if (!v->gate) {
             fe += mulq16(il - fe, c8_dk(C8_DR(C8_P(t, k, C8_FR)) + 8));
-            ev -= mulq16(ev, ENV_EXP[ps->cut[vi] ? 40 : clamp(C8_DR(C8_P(t, k, C8_R) > p[C8_ST] ? C8_P(t, k, C8_R) : p[C8_ST]) + 8, 0, 127)]) + 64;
+            ev -= mulq16(ev, ENV_EXP[ps->cut[vi] ? 40 : c8_rel(C8_P(t, k, C8_R), p[C8_ST])]) + 64;
             c->fa = c->ea = 0;
         } else {
             if (c->fa) {                               /* (a charge, cut at ATTACK LEVEL; ATTACK's time counts as DECAY's: a recorded one is brightest at once) */
@@ -342,7 +349,7 @@ static void c8_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
                 c->ea = ev < 1 << 24;
                 ev = ev > 1 << 24 ? 1 << 24 : ev;
             } else {
-                ev += mulq16(C8_P(t, k, C8_S) * 132104 - ev, ENV_EXP[C8_DR(C8_P(t, k, C8_D)) - 2]);
+                ev += mulq16(C8_P(t, k, C8_S) * 132104 - ev, ENV_EXP[C8_DR(C8_P(t, k, C8_D))]);
             }
         }
         ev = ev < 0 ? 0 : ev;
@@ -356,8 +363,8 @@ static void c8_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
         v->ph[k] = ph + inc * n;
         /* what moves both filters: the key as far as the note; 3.08 to 1 the LFO and the host's, the velocity (from 84, the
          * middle of what the keys give), the touch; BRILLIANCE 22.5 steps and 7.3 either way */
-        mv = m->cutoff + (p[C8_TF] ? (t->lfo_val * (((at >> 4) * p[C8_TF]) >> 11)) >> 7 : 0) + ((((int32_t)C8_VEL(t, v) - 84) * C8_P(t, k, C8_IB) * 60) >> 6) + (((at >> 3) * C8_P(t, k, C8_AB)) >> 5);
-        fe = c8_hi(fe, 0x00B851EC);                    /* (5 V by 47K beside the levers' 10.6 by 39K, 50 steps; 45 as measured) */
+        mv = m->cutoff + (p[C8_TF] ? (t->lfo_val * (((at >> 4) * p[C8_TF]) >> 11)) >> 7 : 0) + ((((int32_t)C8_VEL(t, v) - 84) * C8_P(t, k, C8_IB) * 60) >> 6) + (((at >> 3) * C8_P(t, k, C8_AB)) >> 6);
+        fe = c8_hi(fe, 0x00AD4284);                    /* (5 V by 47K beside the levers' 10.6 by 39K, 50 steps; 42 as measured) */
         cl = clamp(C8_LAWC(ps->lp[k] + fe + bri * 90 + kb) + mv + kv, 0, 127 << 8);
         ch = clamp(C8_LAWC(ps->hp[k] - C8_HLOW + ((fe * 120) >> 8) + bri * 29 + ((kb * 83) >> 8)) + ((mv * 83) >> 8) + kv, 0, 127 << 8);
         cl0 = c->cl ? c->cl - 1 : cl, ch0 = c->cl ? c->ch - 1 : ch;

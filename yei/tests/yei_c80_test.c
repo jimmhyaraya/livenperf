@@ -179,15 +179,15 @@ static void env(void)
     trk_note_on(T, 60, 100);
     run(0, CTL);
     c0 = cutl();
-    t1 = CTL * 1000.0 / FS + reach(LW(108.8), .1, 8000);
+    t1 = CTL * 1000.0 / FS + reach(LW(107.1), .1, 8000);
     c1 = cutl(), h1 = cuth();
     t2 = reach(LW(80), .75, 9000);
     run(0, FS / CTL * 12 * CTL);
     c2 = cutl(), h2 = cuth();
     trk_note_off(T, 60);
-    t3 = reach(LW(75.6), .45, 9000);
-    CHK(c0 < LW(75.6) + 6 && fabs(c1 - LW(108.8)) < .2 && fabs(c2 - LW(80)) < .3 && t3 < 9000 * CTL * 1000.0 / FS,
-        "ENV  LPF 80, INITIAL -4, ATTACK +29: from %.1f to %.1f, held %.1f, let go %.1f", c0, c1, c2, cutl());
+    t3 = reach(LW(75.9), .45, 9000);
+    CHK(c0 < LW(75.9) + 6 && fabs(c1 - LW(107.1)) < .2 && fabs(c2 - LW(80)) < .3 && t3 < 9000 * CTL * 1000.0 / FS,
+        "ENV  LPF 80, INITIAL -4, ATTACK +27: from %.1f to %.1f, held %.1f, let go %.1f", c0, c1, c2, cutl());
     CHK(fabs((c1 - c2) / (h1 - h2) - 2.13) < .05, "ENV  the low-pass moves x%.2f as far as the high-pass (2.13: 100K, 47K)", (c1 - c2) / (h1 - h2));
     CHK(t2 > 2200 && t2 < 3700 && t3 > 700 && t3 < 2600, "ENV  D R at 84: %.0f, %.0f ms (2900: three times, as a recorded one's; twice 970)  A %.0f", t2, t3, t1);
     for (k = 0; k < 2; k++) {
@@ -195,9 +195,9 @@ static void env(void)
         V1(C8_LPF) = 80, V1(C8_IL) = 40, V1(C8_AL) = 80;
         V1(C8_FA) = V1(C8_FD) = V1(C8_FR) = (int16_t)(k * 127);
         trk_note_on(T, 60, 100);
-        t1 = reach(LW(108.8), .1, 40000), t2 = reach(LW(80), .75, 56000);
+        t1 = reach(LW(107.1), .1, 40000), t2 = reach(LW(80), .75, 56000);
         trk_note_off(T, 60);
-        t3 = reach(LW(75.6), .45, 20000);
+        t3 = reach(LW(75.9), .45, 20000);
         CHK(k ? t1 > 250 && t1 < 5000 && t2 > 21000 && t2 < 36000 && t3 > 10000 && t3 < 25000 : t1 < 6 && t2 < 40 && t3 < 28,
             "ENV  A D R at %d: %.1f, %.0f, %.0f ms", k * 127, t1, t2, t3);
     }
