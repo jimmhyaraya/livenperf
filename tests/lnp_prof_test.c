@@ -30,12 +30,13 @@ int main(void)
     { uint32_t k; for (k = 0; k < 5u; k++) { ui_frame(); lnp_poll(); } }
     ed(LNP_ED_STATS_CLR, &sw, 1);
     CHECK(rx_n == 8u + 5u * (LNP_ST_N + 2u) && val(LNP_ST_N + 1u) == 64u && !val(LNP_ST_N), "LNP_SWITCH: the switches last");
+    mix_block(o, CTL);                                  /* (from here on every block has one due) */
     sw = 0;
     ed(LNP_ED_STATS_CLR, &sw, 1);
     fx_side = 0;
     mix_block(o, CTL), mix_block(o, CTL), mix_block(o, CTL);
     ed(LNP_ED_STATS, 0, 0);
-    CHECK(val(LNP_ST_N) == 2u && !val(LNP_ST_N + 1u), "LNP_SWITCH: the blocks core 0 took (%u)", (unsigned)val(LNP_ST_N));
+    CHECK(val(LNP_ST_N) == 3u && !val(LNP_ST_N + 1u), "LNP_SWITCH: the blocks core 0 took (%u)", (unsigned)val(LNP_ST_N));
     printf("lnp_prof (LNP_SWITCH): %s\n", fails ? "FAILED" : "ok");
     return fails != 0;
 #else
