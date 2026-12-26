@@ -63,7 +63,7 @@ static const char *const YCB_DIAL[YEI_NPG][8] = {
     {"VOLUME", "SPEED", "LEVEL", 0, 0, 0, 0, 0},
     {"VINTAGE", "TIME", "LEVEL", "HEADS", "TIME", "REPEAT", "LEVEL", "LEVEL"}};
 static const yei_pad_t YCB_PAD2[15] = {
-    {"BOOST 16'", "16'"}, {"BOOST 8'", "8'"}, {"BOOST 4'", "4'"}, {"BOOST 2 2", "2 2/3'"},
+    {"BOOST 16'", "16'"}, {"BOOST 8'", "8'"}, {"BOOST 4'", "4'"}, {"BOOST 2 2", "2  2/3'"},
     {"BOOST ALL", "ALL"}, {"MULTITONE", "MULTI-|TONE"}, {"BASS ON", "ON"}, {"BASS SHRP", "SHARP"},
     {"BASS PERC", "PERCUS-|SION"}, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE, YEI_PAD_FREE};
 #define YC_NO {"", 0, YEI_K_NONE, 0, 0}
@@ -83,7 +83,7 @@ const yei_panel_t YEI_PCOMBO = {
     .pad = {
         {"BASS 16'", "BASS|16'"}, {"STRING 16", "STRING|16'"}, {"FLUTE 8'", "FLUTE|8'"}, {"OBOE 8'", "OBOE|8'"},
         {"TRUMPET 8", "TRUM-|PET|8'"}, {"STRINGS 8", "STRING|8'"}, {"FLUTE 4'", "FLUTE|4'"}, {"STRINGS 4", "STRING|4'"},
-        {"2 2/3'", "2 2/3'"}, {"BRILLIANT", "BRIL-|LIANT"}, {"VIB FAST", "FAST"}, {"VIB HEAVY", "HEAVY"},
+        {"2 2/3'", "2  2/3'"}, {"BRILLIANT", "BRIL-|LIANT"}, {"VIB FAST", "FAST"}, {"VIB HEAVY", "HEAVY"},
         {"VIB ON", "ON"}, {"PERC SHRT", "SHORT"}, {"PERC ON", "ON"}, YEI_PAD_FREE,
     },
     .pad2 = YCB_PAD2,

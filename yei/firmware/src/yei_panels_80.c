@@ -272,8 +272,8 @@ const yei_panel_t YEI_P80 = {
         YEI_FX_PAGE_INS(Y80_COLFX),                    /* (0.6: LEVEL last, INSERT first) */
     },
     .pad = {
-        {"16'", "16'"}, {"8'", "8'"}, {"5 1/3'", "5 1/3'"}, {"4'", "4'"},
-        {"2 2/3'", "2 2/3'"}, {"2'", "2'"}, {"PULSE", "~SQR"}, {"SAW", "~INV"},
+        {"16'", "16'"}, {"8'", "8'"}, {"5 1/3'", "5  1/3'"}, {"4'", "4'"},
+        {"2 2/3'", "2  2/3'"}, {"2'", "2'"}, {"PULSE", "~SQR"}, {"SAW", "~INV"},
         {"SUB SINE", "~SINE"}, {"SUB DOWN", "~INV"}, {"SUB UP", "~SAW"}, {"SUB SQR", "~SQR"},
         {"SUB NOISE", "NOISE"}, {"GLISSANDO", "GLISS-|ANDO"}, {"CHANNEL", "CH II"}, {"SUSTAIN", "SUSTAIN|II"},
     },
