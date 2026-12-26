@@ -50,7 +50,8 @@ SYNTHS = [("J-106", 0, 256), ("J-MINI", 256, 64), ("J-PRO", 320, 64), ("J-FISA",
           ("J-DX7", 960, 64)]
 CHORD = [48, 55, 60, 64, 67, 72, 76, 79]            # the notes of a case, in this order (C3 G3 C4 E4 G4 C5 E5 G5)
 C1 = ["c1_on", "c1_why", "c1_peak_us", "c1_wait_us", "c1_blocks", "c1_lost"]    # (a two-core build's)
-FIELDS = ["synth", "preset", "notes", "rep", "cpu", "peak", "peak_us", "late", "shed", "given_up", "c1v"] + C1 + ["no_reply"]
+PK = ["pk_voices", "pk_let_go", "pk_fading", "pk_bits"]  # what the longest buffer held; bits: 1 a flash write, 2 a sound change, 4 a new voice
+FIELDS = ["synth", "preset", "notes", "rep", "cpu", "peak", "peak_us", "late", "shed", "given_up", "c1v"] + C1 + PK + ["no_reply"]
 C1V_AUTO = 127                                      # the second core's own share (YEI_LOADSTAT's second byte)
 
 
@@ -125,6 +126,8 @@ class Unit:
              "shed": v[3], "given_up": v[4]}
         if len(r) >= 22:                             # (two cores: two flags, then four numbers more)
             s.update(zip(C1, [r[12], r[13]] + [r[14 + 2 * k] | r[15 + 2 * k] << 7 for k in range(4)]))
+        if len(r) >= 26:
+            s.update(zip(PK, r[22:26]))
         return s
 
     def notes(self, n, on):
@@ -189,13 +192,8 @@ def main():
     ap.add_argument("--set", type=pairs, default=[], metavar="P=V,..", help="values of the sound's, after each load")
     ap.add_argument("--gset", type=pairs, default=[], metavar="G=V,..", help="global values (the echo's), after each load")
     ap.add_argument("--only", type=int, default=None, metavar="PRESET", help="this preset number alone, 1 to 8 notes")
-    ap.add_argument("--chord", default=None, metavar="48,52,..", help="eight notes in place of the usual ones (J-8's SPLIT: four a side)")
     ap.add_argument("-o", "--out", default="yei-load.csv")
     a = ap.parse_args()
-    if a.chord:
-        CHORD[:] = [int(x) for x in a.chord.split(",")]
-        if len(CHORD) != 8 or not all(0 <= x < 128 for x in CHORD):
-            sys.exit("--chord: eight notes, 0 .. 127")
     global SENDS, SETS
     SENDS = a.sends
     SETS = [(0, p, v) for p, v in a.set] + [(1, p, v) for p, v in a.gset]
@@ -259,7 +257,7 @@ def main():
     finally:
         u.notes(8, False)
         if a.c1v:
-            u.ask(YEI_LOADSTAT, [0, C1V_AUTO, 1])    # (as it starts since 0.8.7: its own share, the effects there too)
+            u.ask(YEI_LOADSTAT, [0, C1V_AUTO, 1])    # (as from power-on: its own share, the effects there too)
         for p, v in was:
             put(u, 1, p, v)
         if back != 16383:

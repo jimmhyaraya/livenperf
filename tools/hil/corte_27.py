@@ -29,6 +29,29 @@ from modos_27 import Modos  # noqa: E402
 from targets import FS, PORT_RE, EmuTarget, FM1Target, TargetError  # noqa: E402
 
 
+def defectos(x):
+    """a recording's faults, x = int16 (frames, 2): frames held (the ring ran dry: 6 or more alike, not silence), pieces of 16
+    frames heard again within 4096 (a block sent twice) and jumps (a second difference over 12000). A drum has jumps too:
+    compare them with the same case copied by core 0. Nothing of the sound is kept"""
+    import numpy as np
+    if len(x) < 64:
+        return "too short"
+    y = x.view(np.uint32).ravel() if x.flags["C_CONTIGUOUS"] else np.ascontiguousarray(x).view(np.uint32).ravel()
+    igual = (y[1:] == y[:-1]) & (y[1:] != 0)
+    igual &= np.abs(x[1:].astype(np.int32)).max(axis=1) > 8
+    quietos = int(np.count_nonzero(np.convolve(igual.astype(np.int32), np.ones(5, np.int32), "valid") == 5))
+    n, h = len(y) - 15, np.zeros(len(y) - 15, np.uint64)
+    for k in range(16):
+        h = h * np.uint64(0x9E3779B97F4A7C15) + y[k:k + n].astype(np.uint64) + np.uint64(1)
+    fuerte = np.convolve((np.abs(x.astype(np.int32)).max(axis=1) > 64).astype(np.int32), np.ones(16, np.int32), "valid") >= 12
+    i = np.flatnonzero(fuerte)
+    o = i[np.argsort(h[i], kind="stable")]
+    par = (h[o[1:]] == h[o[:-1]]) & (o[1:] - o[:-1] <= 4096)
+    otra = np.unique(o[1:][par] // 64)
+    d = np.abs(np.diff(x.astype(np.int32), 2, axis=0)).max(axis=1)
+    return "held %d  repeated %d  jumps %d (the largest %d)" % (quietos, len(otra), int(np.count_nonzero(d > 12000)), int(d.max()))
+
+
 class Corte(Modos):
     def bloque(self, caso, k):
         s = self.t.stats()
@@ -112,7 +135,12 @@ class Corte(Modos):
             self.rec.stop()
             self.rec.close()
             self.rec = None
+            if self.tasa and self.trozos:                 # (at the keyboard's own rate the samples come as they were sent)
+                import numpy as np
+                print("   recorded: " + defectos(np.concatenate(self.trozos)), flush=True)
+            self.trozos = []
         if on:
+            self.trozos = []
             import sounddevice as sd
             dev = [k for k, d in enumerate(sd.query_devices()) if d["max_input_channels"] >= 2 and PORT_RE.search(d["name"])]
             if not dev:
@@ -122,6 +150,8 @@ class Corte(Modos):
             def llega(datos, n, tiempo, estado):
                 self.huecos += bool(estado)                # (an overflow told by the computer)
                 self.muestras += n
+                if self.tasa:
+                    self.trozos.append(datos.copy())
             mac = {"extra_settings": sd.CoreAudioSettings(change_device_parameters=True)} if self.tasa and sys.platform == "darwin" else {}
             self.rec = sd.InputStream(device=dev[0], channels=2, dtype="int16", samplerate=self.tasa or FS, callback=llega, **mac)
             self.rec.start()
