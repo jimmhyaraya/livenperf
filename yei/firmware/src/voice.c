@@ -789,9 +789,17 @@ static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
     {
         uint32_t sounding = t->mono_note && t->v[0].active && t->v[0].gate, want;
         mono_remove(t, note);
-        if (t->nmono >= 8u)
-            mono_remove(t, t->mono_stack[0]);
-        t->mono_stack[t->nmono++] = (uint8_t)note;
+        if (t->nmono >= 8u) {                           /* (full: the oldest goes, or the furthest from winning) */
+            uint32_t x = t->mono_stack[0], pr = (uint32_t)t->p[P_PRIO];
+#ifdef JU8_SVC
+            pr = t->engine == ENGI_JU8 ? 1u : pr;
+#endif
+            for (i = 0, x = pr == 1u || pr == 2u ? note : x; i < t->nmono && (pr == 1u || pr == 2u); i++)
+                x = (pr == 1u) == (t->mono_stack[i] > x) ? t->mono_stack[i] : x;
+            mono_remove(t, x);
+        }
+        if (t->nmono < 8u)
+            t->mono_stack[t->nmono++] = (uint8_t)note;
         want = mono_pick(t);
         if (sounding && want == t->mono_note)
             return;                                     /* LOW / HIGH priority: this key does not win */
