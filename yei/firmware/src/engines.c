@@ -176,7 +176,7 @@ static const uint8_t TONE_LV[NELEM(TONE_PRESETS)] = {67, 84, 81, 104, 73, 78, 82
  * load_end, project.c) and wherever else its mark shows up (jr106.c jr_today: an editor's values, one by one). 1: it was */
 static int yei_past(const int16_t *p, uint32_t e)       /* 1: not brought yet */
 {
-    return e == ENGI_TONE ? p[TONE_LAW] != 2 : e == ENGI_LADDER ? p[MINI_LAW] != 3 : e == ENGI_DUAL ? p[C8_LAW] != 4 : e == ENGI_OBX && p[OBX_HW] != 3;
+    return e == ENGI_TONE || e == ENGI_WHEEL ? p[TONE_LAW] != 2 : e == ENGI_LADDER ? p[MINI_LAW] != 3 : e == ENGI_DUAL ? p[C8_LAW] != 4 : e == ENGI_OBX && p[OBX_HW] != 3;
 }
 static int yei_today(int16_t *p, uint32_t e)
 {
@@ -184,6 +184,8 @@ static int yei_today(int16_t *p, uint32_t e)
         return 0;
     if (e == ENGI_TONE)
         b3_up(p);
+    else if (e == ENGI_WHEEL)
+        fisa_up(p);
     else if (e == ENGI_LADDER)
         mini_up(p);
     else if (e == ENGI_DUAL)
@@ -240,6 +242,8 @@ static void yei_preset_x(int16_t *p, uint32_t e, uint32_t pi)
         if (id >= 0 && id < P_E0)
             p[id] = x->x[i + 1u];
     }
+    if (e == ENGI_WHEEL)
+        fisa_up(p);                                     /* (every factory sound on the organ as wired, JJ) */
 }
 /* Yei Edition: UNISON's extra voice v started r (Q32, a turn of its note) sooner (voice.c mono_play moved ph[0]): LADDER's
  * and POLYMOD's other oscillators by the same time, as LIVEnPERF's unison_spread (their *_spread, after Clipper 1.2) */

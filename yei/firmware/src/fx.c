@@ -2060,6 +2060,8 @@ static uint32_t part_tail(const track_t *t, uint32_t jc)
 #if YEI
     if (ORG_B3(t))
         n += 6u;                                        /* J-B3's lines (je_b3.c): 2.9 ms, and its filters */
+    if (t->engine == ENGI_WHEEL)
+        n += 8u;                                        /* J-FISA's filters */
     if (t->engine == ENGI_DUAL && c8_ens_on(t))
         n += 14u;                                       /* J-C80's ensemble: 8.5 ms */
 #endif
@@ -2213,6 +2215,8 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
 #if YEI
     if (ORG_B3(t))
         b3_amp(t, b, n);                                /* the scanner, the percussion and the amplifier, on the whole organ */
+    if (t->engine == ENGI_WHEEL)
+        fisa_amp(t, b, n);                              /* J-FISA's whole organ: its voices only say where they are */
     if (t->engine == ENGI_OBX && OBX_MAN(t->p)) {       /* J-OBX's output: two poles, on the voices' sum and its left part */
         int32_t *l = obx_side(t);
         obx_out(obx_part(t)->oz[0], b, n);
@@ -2383,6 +2387,8 @@ static void part_fx_rest(track_t *t)
 #if YEI
     if (t->engine == ENGI_TONE)
         memset(B3_MEM(t), 0, sizeof(b3_part_t));        /* (its lines: QA YB3-1) */
+    if (t->engine == ENGI_WHEEL)
+        memset(FS_MEM(t), 0, sizeof(fisa_part_t));
     if (t->engine == ENGI_DUAL)
         memset(c8_part(t)->ln, 0, sizeof c8_part(t)->ln);
 #endif

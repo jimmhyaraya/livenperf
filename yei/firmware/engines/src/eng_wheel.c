@@ -49,6 +49,19 @@ static void *organ_mem_of(const track_t *t) { return &organ_mem[(uint32_t)(t - t
 #define B3_MEM(t) ((b3_part_t *)ENG_MEM((uint32_t)((t) - trk) % NPART))
 #include JE_SRC(je_b3.c)
 ENG_MEM_FITS("J-B3", sizeof(b3_part_t));
+/* J-FISA wired as the original (TONE_LAW 2, je_fisa.c), its tabs in the same values */
+#define FS_TAB P_FM1_ATK
+#define FS_TAB2 P_FM1_DEC
+#define FS_BOO P_FM1_SUS
+#define FS_VIB P_FM1_REL
+#define FS_PER P_FM1_LEVEL
+#define FS_BAS P_FM2_DEC
+#define FS_BVOL P_FM2_SUS
+#define FS_VSPD P_FM2_REL
+#define FS_PLEV P_FM2_LEVEL
+#define FS_MEM(t) ((fisa_part_t *)ENG_MEM((uint32_t)((t) - trk) % NPART))
+#include JE_SRC(je_fisa.c)
+ENG_MEM_FITS("J-FISA", sizeof(fisa_part_t));
 #endif
 
 /* bar k's level 0..8 as REG, SUB, BODY and TOP set it (ui_graph.c; J-B3's panel, a sound of before TONE_LAW 2) */
@@ -135,6 +148,29 @@ static const yei_px_t WHEEL_X[] = {
 #undef YLVL
 #endif
 
+#if FELUCCA_JUNO
+/* a sound of before to the organ's own tabs: the registration as the voices nearest to it, its bars added as they say, its
+ * vibrato and its percussion as the switches; its rotary (the wheel), its level and its effects stay */
+static void fisa_up(int16_t *p)
+{
+    enum { B16 = 1, S16 = 2, F8 = 4, O8 = 8, T8 = 16, S8 = 32, F4 = 64, S4 = 128, Q = 256, BR = 512 };
+    static const uint16_t REG[8] = {F8, F8 | F4 | Q, S8 | S4, O8 | T8, B16 | F8 | T8 | S8 | F4 | Q, B16 | F8, F8 | O8 | S8 | Q, B16 | F8 | F4};
+    uint32_t r = (uint32_t)p[P_E0], x;
+    if (p[TONE_LAW] == 2)
+        return;
+    x = REG[r >= DRW_COMBO && r < DRW_NREG ? r - DRW_COMBO : r % 8u];
+    x |= (p[P_E1] > 0 ? B16 : 0) | (p[P_E2] > 0 ? F4 : 0) | (p[P_E3] > 0 ? Q | BR : 0);
+    p[FS_TAB] = (int16_t)(x & 127u), p[FS_TAB2] = (int16_t)(x >> 7);
+    p[FS_BOO] = p[P_E6] > 80 ? 2 : 0;
+    p[FS_VIB] = (int16_t)(p[P_LD_PIT] ? 4 | (p[P_LRATE] >= 92) | (p[P_LD_PIT] > 2) << 1 : 1);
+    p[FS_PER] = (int16_t)(p[P_E4] ? 3 : 0);
+    p[FS_BAS] = 2, p[FS_BVOL] = 90, p[FS_VSPD] = 64, p[FS_PLEV] = 80;
+    p[P_LD_PIT] = 0, p[P_E4] = 0;
+    p[P_E6] = p[P_E5] = 0;
+    p[TONE_LAW] = 2;
+}
+#endif
+
 static const engine_t ENG_WHEEL = {
     .name = "WHEEL",
     .page_title = {"BARS", "TONE"},
@@ -150,8 +186,14 @@ static const engine_t ENG_WHEEL = {
     },
     .presets = WHEEL_PRESETS,
     .npresets = NELEM(WHEEL_PRESETS),
+    .knob = {P_E0, P_E4, P_E6, P_E7},
+#if FELUCCA_JUNO
+    .note_on = fisa_note_on,
+    .render = fisa_render,
+    .mem = sizeof(fisa_part_t),
+#else
     .note_on = organ_note_on,
     .render = organ_render,
-    .knob = {P_E0, P_E4, P_E6, P_E7},
+#endif
     .block = organ_block,
 };
