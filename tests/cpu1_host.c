@@ -12,11 +12,12 @@
  *                       held from then on (cpu1_on 0, cpu1_run 0): the caller's fallback path, once
  *   CPU1_LEND=q         the voices of a part lent to core 1 (voice.c cv_set): 0 none, -1 the firmware's share
  *   CPU1_UNITS=mask     the render units handed to core 1 (cpu1.h cpu1_units): 0 none, 15 all that may go
- * cpu1_ticks() is 0 here: the load figures (fx.c cpu1_load_half) are the device's.
+ * cpu1_ticks() is 0 here (CORES=2: the real time): the load figures (fx.c cpu1_load_half) are the device's.
  * cpu1_host_jobs() and cpu1_host_timeouts() tell a test what happened. Nothing of the firmware changes. */
 #include <pthread.h>
 #include <stdlib.h>
 #include <unistd.h>
+#include <time.h>
 
 static struct {
     int init, mode, chaos, on, pending;                  /* pending: a job handed over and not waited yet */
@@ -82,7 +83,14 @@ static void cpu1_host_init(void)
 }
 
 static int cpu1_on(void) { cpu1_host_init(); return c1h.on; }
-static uint32_t cpu1_ticks(void) { return 0; }
+static uint32_t cpu1_ticks(void)                         /* CORES=2: the real time, so what is chosen by it (fx.c fx_lean) varies */
+{
+    struct timespec ts;
+    if (c1h.mode != 2)
+        return 0;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint32_t)((uint64_t)ts.tv_sec * 24000000u + (uint64_t)ts.tv_nsec * 24u / 1000u);
+}
 static uint32_t cpu1_host_jobs(void) { return c1h.jobs; }
 static uint32_t cpu1_host_timeouts(void) { return c1h.timeouts; }
 static int cpu1_host_mode(void) { cpu1_host_init(); return c1h.mode; }

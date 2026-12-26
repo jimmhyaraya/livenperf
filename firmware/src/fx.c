@@ -1356,6 +1356,11 @@ static void fx_due(void)
     PF_ADD(PF_BUSES, pf_x);
     fxq.n = 0;
 }
+/* LIVEnPERF 2.7 (CPU): the buses go to the core whose units took less in the blocks before: fx_lean, core 0's time less
+ * core 1's, smoothed over 8 blocks. Core 1 full (three parts and the drums): they are this core's, BEFORE the wait, in
+ * the time it stood idle. The same sound on either */
+static uint32_t fx_t1;                                  /* core 1's units, ticks (written in its job, read after the wait) */
+static int32_t fx_lean;
 static void cpu1_units_job(uint32_t arg)                /* core 1's job: the voices lent (U_LENT, voice.c), the units of */
 {                                                       /* arg & U_ALL, U_BUSES, n = arg >> 8 & 255 */
     uint32_t t0 = cpu1_ticks();
@@ -1364,6 +1369,7 @@ static void cpu1_units_job(uint32_t arg)                /* core 1's job: the voi
         cpu1_mark();
     }
     mix_units(arg & U_ALL, (arg >> 8) & 255u, &acc[1], part_buf[1]);
+    fx_t1 = cpu1_ticks() - t0;
     if (arg & U_BUSES)
         fx_due();
     cpu1_job_ticks += cpu1_ticks() - t0;
@@ -1421,8 +1427,8 @@ static uint32_t units_split(void)
 /* LIVEnPERF 2.7 (CPU): the block shared out by what sounds, in eighths of a voice (as measured on the SMK-37 Pro: a J-106
  * voice about 7 % of a block, the drums about 6 a voice, the buses 12, and CV_CORE0 what this core has besides: the
  * events, the punch-ins, the master, the interrupts). The buses go where there is less; then the part with the most
- * voices on this core lends the last ones to the other (voice.c cv_go) until both have about the same. The last part,
- * alone, comes back here to be shared as any other. The same sound, bit for bit, whatever this says */
+ * voices on this core lends the last ones to the other (voice.c cv_go) until both have about the same. The last part
+ * comes back here to be shared as any other when core 1 would have more with it. The same sound, bit for bit, whatever this says */
 #define CV_CORE0 24u
 #define CV_DRUM 6u
 #define CV_BUSES 12u
@@ -1444,7 +1450,7 @@ CV_FAR static uint32_t cv_plan(uint32_t c1, uint32_t bus)   /* core 1's units, U
     else
         w0 += CV_DRUM * k;
     if (cpu1_units < 0 && (c1 >> last & 1u) && v[last] > 2u && (CV_ENGINES >> (trk[last].engine & 31u) & 1u) &&
-        w0 == CV_CORE0)                                 /* (no other part sounds; the drums are with core 1) */
+        w1 > w0)                                        /* (core 1 would be the fuller one: shared out from here) */
         c1 &= ~(1u << last), w0 += 8u * v[last], w1 -= 8u * v[last];
     if (bus) {
         if (w1 <= w0)
@@ -1723,7 +1729,7 @@ static void texture_mix(int32_t *l, int32_t *r, uint32_t n)
  * the compiler took it in (c8f43d56, measured by DevOps: no symbol, so not pinned) */
 static __attribute__((noinline)) void mix_block(int32_t *out, uint32_t n)
 {
-    uint32_t i, c1, b1 = 0;                             /* core 1's units; U_BUSES: it has the buses too */
+    uint32_t i, c1, b0 = 0, b1 = 0, u0t;                             /* core 1's units; U_BUSES: it has the buses too */
     int32_t m0, m1, u0, u1, *mix_l = acc[0].l, *mix_r = acc[0].r;
     uint8_t mute;                                       /* (LIVEnPERF 2.2) lnp_mute, read once */
     static int16_t mute_g = 4096;                       /* LIVEnPERF 2.5: the MUTE's gain at the block's end */
@@ -1742,14 +1748,16 @@ static __attribute__((noinline)) void mix_block(int32_t *out, uint32_t n)
     duck_block(n * (uint32_t)song.g[G_BPM]);
     c1 = cpu1_on() ? units_split() : 0;                 /* core 1's units this block */
     if (LNP_FXLATE && fxq.n && !(lnp_pf_sw & LNP_PF_SW_FX0) && cpu1_units && cpu1_on())   /* (cpu1_units 0: 2ND CORE OFF) */
-        b1 = U_BUSES;
+        b1 = fx_lean >= 0 ? U_BUSES : 0u, b0 = !b1;
 #if LNP_VSPLIT
     cv.st = CV_OFF;
     for (i = 0; i < NTRK; i++)
         CV_ON(&trk[i]) = 0;
     if (cpu1_units && !(lnp_pf_sw & LNP_PF_SW_CV) && cpu1_on()) {
-        c1 = cv_plan(c1, b1);
+        b0 |= b1;                                       /* (sharing voices: cv_plan's own choice) */
+        c1 = cv_plan(c1, b0);
         b1 = c1 & U_BUSES;
+        b0 = b0 && !b1;
         c1 &= U_ALL;
         cv.arg = c1 | b1 | n << 8;
     }
@@ -1757,12 +1765,17 @@ static __attribute__((noinline)) void mix_block(int32_t *out, uint32_t n)
     if (c1)
         for (i = 0; i < n; i++)
             acc[1].l[i] = acc[1].r[i] = acc[1].sc[i] = acc[1].sd[i] = acc[1].sr[i] = 0;
+    fx_t1 = 0;
     if ((c1 | b1) && !(LNP_VSPLIT && cv.st == CV_DUE) && !cpu1_run(cpu1_units_job, c1 | b1 | n << 8))   /* (CV_DUE: */
         c1 = b1 = 0;                                    /* track_render hands it over, once the part's voices are ready) */
     {
         PF_T(pf_u);
+        u0t = cpu1_ticks();
         mix_units(U_ALL & ~c1, n, &acc[0], part_buf[0]);    /* this core's units, meanwhile */
+        u0t = cpu1_ticks() - u0t;
         PF_ADD(PF_UNITS0, pf_u);
+        if (LNP_FXLATE && b0)                           /* (and the buses, when core 1 has more to do) */
+            fx_due();
     }
     if (LNP_VSPLIT && cv.st == CV_DUE)                  /* (the part did not get there: the rest of the job, now) */
         cv.st = !(c1 | b1) ? CV_OFF : cpu1_run(cpu1_units_job, cv.arg) ? CV_RUN : CV_LATE;
@@ -1771,6 +1784,7 @@ static __attribute__((noinline)) void mix_block(int32_t *out, uint32_t n)
         int late = LNP_VSPLIT && cv.st == CV_LATE ? 1 : cpu1_wait();
         cpu1_wait_ticks += cpu1_ticks() - w0;
         PF_VAL(PF_WAIT, cpu1_ticks() - w0);
+        fx_lean += ((int32_t)(u0t - fx_t1) - fx_lean) / 8;
         if (late) {                                     /* core 1 did not finish in time: held from now on (cpu1.h);
                                                          * its units here, once (what it half did is this block's glitch) */
             for (i = 0; i < n; i++)
