@@ -302,32 +302,33 @@ class Corte(Modos):
             nombre, len(ida), ida[len(ida) // 2], ida[int(len(ida) * .99)], ida[-1],
             "; gaps the computer told: %d" % self.huecos if con_usb else ""), flush=True)
 
-    def empieza_y_para(self, n):
+    def empieza_y_para(self, n, suave=False):
         """the recording started and stopped under eight held notes, the drums and KILL MID (the cut's limit may change with it)"""
         t, m = self.t, self.m
+        notas, punch, caso = (OCHO[:4], 0, "rec starts, normal") if suave else (OCHO, 127, "rec starts")
         m.q.carga(*m.busca("RAIN PLUCK", 14))
         m.q.cc(CC_EFECTO, (PUNCH["KILL MID"] * 128 + NFX - 1) // NFX)
         m.play(True)
         try:
             for b in range(4 * n):                  # (each start by itself: the voices it takes and its late halves)
-                m.notas(OCHO, 110)
+                m.notas(notas, 110)
                 t.wait(300)
-                m.q.cc(CC_PUNCH, 127)
+                m.q.cc(CC_PUNCH, punch)
                 t.stats(clear=True)
                 t.wait(500)
                 antes = t.stats(clear=True) or {"audio_max_us": 0, "shed": 0}
                 self.usb(True)
-                self.bloque("rec starts", b + 1)
+                self.bloque(caso, b + 1)
                 print("   before: peak %.1f shed %d" % (100 * antes["audio_max_us"] / BLOQUE_US, antes["shed"]), flush=True)
                 self.usb(False)
                 m.q.cc(CC_PUNCH, 0)
-                m.notas(OCHO, 0)
+                m.notas(notas, 0)
                 t.wait(500)
-            x = [f["shed"] for f in self.res if f["caso"] == "rec starts"]
-            print("rec starts: %.1f voices taken a start, %d the most" % (sum(x) / len(x), max(x)))
+            x = [f["shed"] for f in self.res if f["caso"] == caso]
+            print("%s: %.1f voices taken a start, %d the most" % (caso, sum(x) / len(x), max(x)))
         finally:
             m.q.cc(CC_PUNCH, 0)
-            m.notas(OCHO, 0)
+            m.notas(notas, 0)
             self.usb(False)
 
     def todo(self, bloques, minutos, usb, solo):
@@ -351,6 +352,8 @@ class Corte(Modos):
                 self.sostenido(minutos / 2, True, bloques)
             if usb and "rec" in solo:
                 self.empieza_y_para(bloques)
+            if usb and "recn" in solo:                     # (four notes and no PUNCH: only with --solo recn)
+                self.empieza_y_para(bloques, True)
             self.m.play(False)
             if "jumps" in solo:
                 self.saltos(bloques)
