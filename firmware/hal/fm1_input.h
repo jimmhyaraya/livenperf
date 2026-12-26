@@ -100,6 +100,7 @@ static volatile struct {
 /* SLOOP 2.7: buttons held over MIDI (GLO > MIDI 3 > REMOTE: src/ui_input.c remote_poll), bit i = button i: read as
  * closed by the debounce, so a remote press is a press like any other (taps, holds, layers) */
 static volatile uint32_t fm1_remote_btn;
+static volatile uint32_t fm1_ms, fm1_press_ms;  /* (LIVEnPERF 1.0.1: a button's press, its ms, for TAP; fm1_ms core.h's) */
 #if defined(LNP_TEST) && LNP_TEST
 static volatile uint32_t fm1_remote_keys;        /* LIVEnPERF, the hardware tests' build: the keys held by TEST */
 static volatile uint32_t fm1_t_ktk, fm1_t_kbits; /* (the same build: the frame a key went down, TEST's KEY marks) */
@@ -216,7 +217,7 @@ static void fm1__key(uint32_t id, uint32_t closed)
     } else {
         fm1_in.buttons ^= bit;
         if (!on)
-            fm1_in.pressed |= bit;
+            fm1_in.pressed |= bit, fm1_press_ms = fm1_ms;   /* (LIVEnPERF 1.0.1) */
         else
             fm1_in.released |= bit;
     }
