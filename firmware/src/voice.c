@@ -1078,7 +1078,7 @@ static struct {
 } cv;
 static struct { voice_t *v; vmod_t m; } cv_q[NVOICE];
 static void cpu1_units_job(uint32_t arg);               /* fx.c */
-#define U_LENT 0x10000u                                 /* (in its arg: the voices lent first) */
+#define U_LENT (1u << 16)                               /* (in its arg: the voices lent first) */
 #if defined(__linux__) || defined(__APPLE__) || defined(__wasm__)
 #define CV_FAR __attribute__((noinline))
 #else                                                   /* (after the rest of the code: fx.c LNP_FAR) */
