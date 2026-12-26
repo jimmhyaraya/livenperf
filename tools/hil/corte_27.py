@@ -12,6 +12,7 @@ hold     RAIN PLUCK, the drums, KILL MID held 3 s of every 4, the chord struck a
          the USB audio being recorded (thrown away). Meanwhile STATS is asked for again and again: how long the answer takes
 rec      the USB audio's recording started twenty times, each measured alone, under eight notes, the drums and KILL MID
 rates    the hold not recorded, recorded at 48 kHz and at 44.1, in turns (only with --solo rates)
+switches a measuring build's switches in turns, with the same hold (only with --solo switches; --llaves)
 A case fails with late halves in 2 or more of its 5 blocks. It SOUNDS and changes the live sound; it stores no song and no
 preset. MULTI is switched on for the jumps through object 40, put back at the end as medicion_26.py does, and compared."""
 import argparse
@@ -21,6 +22,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import lnp_proto as P  # noqa: E402
 from cpu_motores import BLOQUE_US, CC_EFECTO, CC_PUNCH, NFX, v14  # noqa: E402
 from medicion_26 import OCHO, P_MUTE, PARTES, PUNCH, TRACK_PARAM  # noqa: E402
 from modos_27 import Modos  # noqa: E402
@@ -34,9 +36,11 @@ class Corte(Modos):
             raise TargetError("STATS does not answer")
         f = {"caso": caso, "bloque": k, "late": s["late"], "shed": s["shed"], "given_up": s["given_up"],
              "pico": round(100 * s["audio_max_us"] / BLOQUE_US, 1), "erases": s["erases"], "loop_ms": s["loop_max_ms"],
-             "stack_c1": s["stack_c1"]}
+             "stack_c1": s["stack_c1"], **{k: round(s.get(k + "_q8", 0) / 2.56, 1) for k in ("c1_busy", "c1_wait")}}
         self.res.append(f)
         print("  ".join("%s %s" % x for x in f.items()), flush=True)
+        if "prof" in s:                                   # (ticks, 24 a us: sum / longest / count)
+            print("   prof " + "  ".join("%s %d/%d/%d" % (k, *v) for k, v in s["prof"].items()), flush=True)
 
     def saltos(self, n):
         t, m = self.t, self.m
@@ -141,6 +145,24 @@ class Corte(Modos):
                 self.tasa = tasa
                 self.sostenido(minutos, bool(tasa), 1, "%d Hz" % tasa if tasa else "not recorded")
 
+    def llaves(self, casos, minutos, n):
+        """a measuring build's switches (llaves.py), in turns: 48:32 = recorded at 48 kHz with 32, 0:0 = not recorded with 0"""
+        def pone(v):
+            if self.t.sysex(P.frame(P.STATS_CLR, bytes([v])), P.STATS_CLR) is None:
+                raise TargetError("STATS_CLR %d: no answer" % v)
+            s = self.t.stats() or {}
+            if s.get("usb_sw", v) != v:
+                raise TargetError("switches: asked %d, %s" % (v, s["usb_sw"]))
+        try:
+            for _ in range(n):
+                for c in casos.split(","):
+                    khz, v = (int(x) for x in c.split(":"))
+                    pone(v)
+                    self.tasa = {0: 0, 44: 44100, 48: 48000}[khz]
+                    self.sostenido(minutos, bool(khz), 1, "%s, switches %d" % ("%d kHz" % khz if khz else "not recorded", v))
+        finally:
+            pone(0)
+
     def sostenido(self, minutos, con_usb, n, nombre=None):
         t, m = self.t, self.m
         m.q.carga(*m.busca("RAIN PLUCK", 14))
@@ -212,6 +234,8 @@ class Corte(Modos):
             self.bateria_sola()
             if "rates" in solo:
                 self.tasas(minutos / 10, bloques)
+            if "switches" in solo:
+                self.llaves(self.casos_llaves, self.minutos_llaves, bloques)
             if "sounds" in solo:
                 self.sonidos_apretados(bloques)
             if "hold" in solo:
@@ -250,6 +274,7 @@ def main():
     a.add_argument("--canal", type=int, default=1)
     a.add_argument("--bloques", type=int, default=5)
     a.add_argument("--minutos", type=float, default=10)
+    a.add_argument("--llaves", default="48:0,48:32,48:12,48:8,0:0,0:12", help="with --solo switches: kHz:switches, a tenth of --minutos each")
     a.add_argument("--tasa", type=int, default=0, choices=(0, 44100, 48000), help="the keyboard's rate (0: as the computer has it)")
     a.add_argument("--sin-usb", action="store_true")
     a.add_argument("--solo", default="sounds,hold,usb,rec,jumps", help="these cases alone")
@@ -262,7 +287,7 @@ def main():
     if not s or s.get("playing") or s.get("show"):
         raise SystemExit("no answer, playing or in SHOW")
     c = Corte(t, o.canal, o.salida)
-    c.tasa = o.tasa
+    c.tasa, c.casos_llaves, c.minutos_llaves = o.tasa, o.llaves, o.minutos / 10
     c.todo(o.bloques, o.minutos, not o.sin_usb and not o.emulador, o.solo.split(","))
 
 
