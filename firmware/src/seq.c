@@ -1542,13 +1542,13 @@ static uint8_t in_key;
 static void arp_add(track_t *t, uint32_t note)
 {
     uint32_t i;
-    if (LNP_AHOLD(t) && t->arp_phys == 0u)          /* (LIVEnPERF 1.4.2: LATCH, LNP_AHOLD) */
+    if (t->p[P_AHOLD] && t->arp_phys == 0u)
         t->nheld = 0;                               /* new chord replaces the latched one */
+    t->arp_phys++;                                  /* every key-down: arp_remove counts every key-up */
     for (i = 0; i < t->nheld; i++)
         if (t->held[i] == note)
-            return;                                 /* repeated note-on: not a new note (LIVEnPERF 1.4.4, QA fuzz: */
-    if (t->nheld < 16u) {                           /* nor a key more: arp_remove counts a note it finds) */
-        t->arp_phys++;                              /* every note taken in: arp_remove counts its key-up */
+            return;                                 /* repeated note-on: not a new note */
+    if (t->nheld < 16u) {
         uint32_t k = in_key - 1u, ti = trk_index(t);
         held_key[ti][t->nheld] = in_key && kb_scaled(t) ? (uint8_t)(in_key | (uint32_t)(kb_oct[k % 27u] + 3) << 5) : 0u;   /* (the
                                                        * key's octave: a CHORD+ note added after OCT moved, too) */
@@ -1563,12 +1563,10 @@ static void arp_add(track_t *t, uint32_t note)
 
 static void arp_remove(track_t *t, uint32_t note)
 {
-    uint32_t i, k = 0, in = 0;
-    for (i = 0; i < t->nheld; i++)
-        in |= t->held[i] == note;
-    if (t->arp_phys && (in || LNP_AHOLD(t) == 2))   /* (LIVEnPERF 1.4.4, QA fuzz: a note-off for a note not in the arp, */
-        t->arp_phys--;                              /* a second one, is no key up; HOLD TGL counts each key) */
-    if (LNP_AHOLD(t))                               /* (LIVEnPERF 1.4.2: LATCH) */
+    uint32_t i, k = 0;
+    if (t->arp_phys)
+        t->arp_phys--;
+    if (t->p[P_AHOLD])
         return;
     for (i = 0; i < t->nheld; i++)
         if (t->held[i] != note) {
@@ -1576,8 +1574,6 @@ static void arp_remove(track_t *t, uint32_t note)
             held_dt[trk_index(t)][k] = held_dt[trk_index(t)][i];
             t->held[k++] = t->held[i];
         }
-    if (!t->arp_phys)                               /* (LIVEnPERF 1.4.3, QA QF-07: no key down and nothing holding: */
-        k = 0;                                      /* what a LATCH / HOLD let go with a key down kept, gone too) */
     t->nheld = (uint8_t)k;
 }
 
@@ -1746,11 +1742,10 @@ static void arp_tick(track_t *t, uint32_t adv)
         t->arp_new = 0;
         return;
     }
-    if (song.playing || lnp_bg) {                   /* (LIVEnPERF 1.0.1: stopped, on the background clock's grid) */
+    if (song.playing) {
         abs = grid_at(div, swings(div) ? swing_units(t->p[P_ASWING], u) : 0u, &into, &slen);
         if (t->arp_new) {
             t->arp_new = 0;
-            lnp_on_arp_new(t);                      /* LIVEnPERF 1.2: ENTRY ON THE 1, the arp waits for the bar's 1 */
             t->arp_abs = into * 4u >= slen * 3u ? abs : abs - 1u;   /* the last quarter: the grid plays it */
         } else if (div != t->arp_den) {
             t->arp_abs = abs;                       /* RATE changed: the next step of the new grid plays */
@@ -1847,7 +1842,7 @@ static uint32_t kh_set[NTRK][4];                   /* the notes held (bit per MI
 static uint32_t kh_mo[NTRK][4];                    /* .. of them, a key's: its MIDI note-off waits */
 static uint8_t kh_mc[NTRK];                        /* .. on this channel */
 static uint8_t kh_phys[NTRK];                      /* note-ons still down (a chord key: one per note) */
-static int kh_on(const track_t *t) { return !t->p[P_AMODE] && LNP_AHOLD(t) && !is_drum(t); }   /* (LIVEnPERF 1.4.2: LATCH) */
+static int kh_on(const track_t *t) { return !t->p[P_AMODE] && t->p[P_AHOLD] && !is_drum(t); }
 static int kh_has(const track_t *t, uint32_t note)
 {
     return (kh_set[trk_index(t) % NTRK][(note >> 5) & 3u] >> (note & 31u)) & 1u;
@@ -1920,7 +1915,7 @@ static void input_on(track_t *t, uint32_t note, uint32_t vel)
     arm_start(t);
     if (lnp_on_input(t, note, vel))
         return;                                   /* (LIVEnPERF: PAT recording, HOLD TGL; lnp_seq.c) */
-    if (kh_on(t) && LNP_AHOLD(t) != 2) {          /* (2.7) KBD HOLD (before the free take's note: the held notes end
+    if (kh_on(t) && t->p[P_AHOLD] != 2) {         /* (2.7) KBD HOLD (before the free take's note: the held notes end
                                                    * there first, then this one starts) */
         uint32_t ti = trk_index(t) % NTRK;
         if (!kh_phys[ti])
@@ -2136,7 +2131,7 @@ static uint32_t key_lvl(void)
 #if BOARD_SMK37
 /* SMK-37 Pro (Snoop37): velocity keys and pads. A key's velocity (a pad: its white key's, smk_input.h), as KEY VELOCITY
  * sets it (smk_vel.h); on the drum track it picks the level unless OCT- / OCT+ is held */
-static uint32_t key_vel(uint32_t k) { return vel_map_t(TSEL, fm1_in.key_vel[SMK_KEY_F3 + k]); }   /* (LIVEnPERF 1.1: GLO > VELO, lnp_vel.h; 1.2: the track's engine's) */
+static uint32_t key_vel(uint32_t k) { return vel_apply(vel_mode, fm1_in.key_vel[SMK_KEY_F3 + k]); }
 static uint32_t smk_vel_lvl(uint32_t v)            /* a velocity -> the drum level, unless OCT- / OCT+ is held */
 {
     if (fm1_in.buttons & (dyn_bit[0] | dyn_bit[1]))
@@ -2162,7 +2157,7 @@ static uint32_t chord_mods(void)
  * the ones it gains start; the ones it keeps ring on) */
 static void chord_revoice(uint32_t sel)
 {
-    uint32_t k, i, j, mods = chord_mods(), mc = LNP_KEY_CH(sel);   /* (LIVEnPERF 2.0: PLAY's channel) */
+    uint32_t k, i, j, mods = chord_mods(), mc = trk_midi_ch(sel);
     track_t *t = &trk[sel % NTRK];
     for (k = 0; k < 27u; k++) {
         uint8_t nw[4];
@@ -2337,7 +2332,7 @@ static void key_down(uint32_t k)
             kb_nt[k][0] = (uint8_t)n;
             kb_n[k] = 1;
         }
-        mc = LNP_KEY_CH(sel);                       /* (LIVEnPERF 2.0: PLAY's channel) */
+        mc = trk_midi_ch(sel);
         in_key = (uint8_t)(k + 1u);                 /* (the arp keeps the key: arp_add, #191) */
         for (i = 0; i < kb_n[k]; i++) {
             in_chord = kb_n[k] > 1u ? kb_nt[k] : 0;
@@ -2389,7 +2384,7 @@ static void key_up(uint32_t k)
         return;
     case KS_NOTE:
         lnp_on_key_up(k);                             /* (LIVEnPERF 6.4 LINK: the linked tracks' notes too) */
-        mc = LNP_KEY_CH(kb_trk[k] % NTRK);           /* (LIVEnPERF 2.0: PLAY's channel) */
+        mc = trk_midi_ch(kb_trk[k] % NTRK);
         for (i = 0; i < kb_n[k]; i++) {
             uint32_t n = kb_nt[k][i];
             input_off(t, n);
@@ -2453,7 +2448,7 @@ static void ext_keys_block(void)
 {
     int32_t e;
     while ((e = smk_extkey_take()) >= 0) {
-        uint32_t k = (uint32_t)e >> 8, v = vel_map_t(&trk[song.sel % NTRK], (uint32_t)e & 0xFFu), sel = song.sel % NTRK, mc;   /* (LIVEnPERF 1.2) */
+        uint32_t k = (uint32_t)e >> 8, v = vel_apply(vel_mode, (uint32_t)e & 0xFFu), sel = song.sel % NTRK, mc;
         track_t *t = &trk[sel];
         if (k >= FM1_NKEY) {                              /* LIVEnPERF: the pads' PLAY mode (lnp_smk.c) */
             lnp_on_ext_pad(k, v);
@@ -2496,14 +2491,8 @@ static void ext_keys_block(void)
 
 static void keyboard_block(void)
 {
-    uint32_t cur = fm1_in.notes | lnp_ctlh_kb, ch = cur ^ kb_prev, hit = lnp_ctlh_hit, k, r;   /* (LIVEnPERF 2.0: | an SMK-37
-                                                       * controller's pads; 2.5.1: hit, those pressed since the last block) */
-    lnp_ctlh_hit = 0;
+    uint32_t cur = fm1_in.notes, ch = cur ^ kb_prev, k, r;
     LNP_T_BLK();                                      /* (LIVEnPERF, the hardware tests' build: KEY / SOUND marks) */
-#if BOARD_SMK37
-    if (lnp_ctl_keys())                               /* (LIVEnPERF 2.0: the SMK-37 as a controller, lnp_ctl.c) */
-        return;
-#endif
     audition_block();
 #if BOARD_SMK37
     ext_keys_block();
@@ -2514,17 +2503,9 @@ static void keyboard_block(void)
         for (r = 0; r < NROLL; r++)
             if (roll[r].on && roll[r].key < 27u)        /* (2.7: not the LIVE page's, key 0x80 + note: its pad ends them) */
                 roll_end(r);
-    if (!(ch | hit))
+    if (!ch)
         return;
     for (k = 0; k < 27u; k++) {
-        if ((hit >> k) & 1u) {                        /* (LIVEnPERF 2.5.1, QA: let go and pressed inside a block, or pressed */
-            if ((kb_prev >> k) & 1u)                  /* and let go: the level alone lost the hit) */
-                key_up(k), kb_prev ^= 1u << k;
-            key_down(k), kb_prev ^= 1u << k;
-            if (!((cur >> k) & 1u))
-                key_up(k), kb_prev ^= 1u << k;
-            continue;
-        }
         if (!((ch >> k) & 1u))
             continue;
         if ((cur >> k) & 1u)
@@ -2878,10 +2859,7 @@ static void seq_ratchets(track_t *t, uint32_t into, uint32_t slen)
         return;                                     /* (its condition failed: no hit at all) */
     if (is_drum(t)) {
         const dstep_t *s = &t->dstep[t->seq_idx % NSTEP];
-        uint32_t m;
-        if (!(s->rat[0] | s->rat[1] | s->rat[2] | s->rat[3]) && !(lnp_pf_sw & LNP_PF_SW_EV))
-            return;                                 /* LIVEnPERF 2.7 (CPU): no ratchet in the step, nothing to time */
-        m = dstep_mask(s) & ~roll_lanes(t) & ~(uint32_t)drum_mute & lnp_dmask();
+        uint32_t m = dstep_mask(s) & ~roll_lanes(t) & ~(uint32_t)drum_mute & lnp_dmask();
         for (i = 0; m; i++, m >>= 1) {
             uint32_t hits = 1u + dstep_rat(s, i), h, done;
             if (!(m & 1u) || hits == 1u)
@@ -2947,9 +2925,6 @@ static void seq_tick(track_t *t, uint32_t adv)
     }
     if (!song.playing)
         return;
-    if (!LNP_SEQ_UI && !is_drum(t) && !(lnp_pf_sw & LNP_PF_SW_EV))
-        return;                                      /* LIVEnPERF 2.7 (CPU): a melodic track has no steps to play
-                                                      * (lnp_on_mel_tick): three grids less to work out every block */
     abs = trk_grid(t, &into, &slen);
     {
         uint32_t div = trk_div(t);
@@ -3060,18 +3035,6 @@ static inline void midi_sel_set(uint32_t ch, uint32_t note, uint32_t v)
     uint32_t sh = 4u * (note & 1u);
     *b = (uint8_t)((*b & ~(15u << sh)) | ((v & 15u) << sh));
 }
-/* (LIVEnPERF 1.4.3, QA QF-09) the same note on again on a channel, another track selected since: the first track's
- * ends now (the one note-off the map keeps goes to the second; the first would sound for ever) */
-static void midi_sel_again(uint32_t ch, uint32_t note)
-{
-    uint32_t w = midi_sel_get(ch, note);
-    track_t *o;
-    if (!w || w - 1u == song.sel)
-        return;
-    o = &trk[(w - 1u) % NTRK];
-    mi_trk_held[trk_index(o) % NTRK][(note >> 5) & 3u] &= ~(1u << (note & 31u));
-    input_off(o, note & 127u);
-}
 static track_t *midi_route(uint32_t ch, uint32_t note, int on)
 {
     track_t *t = midi_own(ch);
@@ -3082,7 +3045,7 @@ static track_t *midi_route(uint32_t ch, uint32_t note, int on)
                                                        * that channel started on the selected track, before) */
     t = TSEL;
     if (on)
-        midi_sel_again(ch, note), midi_sel_set(ch, note, song.sel + 1u);
+        midi_sel_set(ch, note, song.sel + 1u);
     else if (midi_sel_get(ch, note)) {
         t = &trk[(midi_sel_get(ch, note) - 1u) % NTRK];
         midi_sel_set(ch, note, 0);
@@ -3168,9 +3131,7 @@ static void midi_cc_set(track_t *t, uint32_t id, uint32_t value)
 {
     const param_desc_t *d = is_drum(t) && id == P_E0 ? &DRUM_KIT_DESC
                             : id >= P_E0 ? &ENGINES[t->eng_req % NENGINES]->edit[(id - P_E0) & 7u] : &TP[id % P_COUNT];
-    if (d == &DRUM_KIT_DESC)                        /* (LIVEnPERF 2.5: a learned CC's kits where they were; K1..K16: PC) */
-        t->p[id] = (int16_t)(((int32_t)(value & 127u) * (int32_t)(DRUM_UKT - 1u) + 63) / 127);
-    else if (d->max > d->min)
+    if (d->max > d->min)
         t->p[id % P_COUNT] = (int16_t)(d->min + ((int32_t)(value & 127u) * (d->max - d->min) + 63) / 127);
 }
 /* 1: cc is learned (set here) or taken by MIDI LEARN waiting for one */
@@ -3205,9 +3166,8 @@ static int __attribute__((noinline)) midi_learned(uint32_t cc, uint32_t value)
 static uint32_t cc74_slot(const engine_t *e)      /* 0..7, or 8: none */
 {
     static const struct { const char *name; uint8_t slot; } T[] = {
-        {"ANALOG", 4}, {"J-CZ1", 2}, {"LOFI", 7}, {"SAMPLE", 4}, {"TRIO", 5}, {"GRAIN", 7}, {"J-DX7", 2}, {"PHYS", 2}, {"J-8", 0},
-        {"NOISE", 2}, {"SLICE", 7},
-        {"J-MINI", 5}, {"J-PRO", 6}, {"J-106", 5}, {"ACID", 1}, {"STRINGS", 4}, {"TINE", 6}, {"CLAV", 2}, {"J-OBX", 0}};   /* (LIVEnPERF 1.1) */
+        {"ANALOG", 4}, {"PHASE", 2}, {"LOFI", 7}, {"SAMPLE", 4}, {"TRIO", 5}, {"GRAIN", 7}, {"FM6", 2}, {"PHYS", 2},
+        {"NOISE", 2}, {"SLICE", 7}};
     uint32_t i;
     for (i = 0; i < NELEM(T); i++)
         if (str_eq(e->name, T[i].name) && e->edit[T[i].slot].max > e->edit[T[i].slot].min &&
@@ -3222,10 +3182,6 @@ static void __attribute__((noinline)) midi_cc(track_t *t, uint32_t cc, uint32_t 
     uint32_t i, id = 0xFFFFu;
     if (midi_learned(cc, value))                       /* (a learned CC is the user's: not the map's) */
         return;
-    if (cc == 1u) {                                    /* LIVEnPERF: the mod wheel, a vibrato (voice.c) */
-        lnp_modw[trk_index(t) % NTRK] = (uint8_t)(value & 127u);
-        return;
-    }
     if (cc == 64u) {                                   /* the sustain pedal (2.6): >= 64 down */
         sus_set(t, value >= 64u);
         return;
@@ -3272,7 +3228,6 @@ static void __attribute__((noinline)) midi_cc(track_t *t, uint32_t cc, uint32_t 
     if (!d || d->max <= d->min)
         return;
     *slot = (int16_t)(d->min + ((int32_t)value * (d->max - d->min) + 63) / 127);
-    lnp_on_cc_mix(t, slot);                           /* LIVEnPERF 2.0: CC 7 / 10, momentary (lnp_seq.c) */
 }
 
 /* MIDI clock in (GLO > SYSTEM > SYNC = USB or TRS; after Felucca 1.0's midi_clock.c, from contributions by
@@ -3421,12 +3376,10 @@ static void clkout_block(uint32_t n)
 static void events_block(uint32_t n)
 {
     uint32_t i, pr, adv;
-    PF_T(pf_h);                                       /* (LIVEnPERF, LNP_PROF: cpu1.h) */
     if (mo_any && !song.g[G_MIDI]) {            /* MIDI = KEYS again: end what the sequencer had sent */
         seq_out_all_off();
         mo_any = 0;
     }
-    lnp_bg_block(n);                                  /* (LIVEnPERF 1.0.1: the background clock, WAIT 1; lnp_seq.c) */
     if (transport_req == 1u || transport_req == 3u) {
         uint32_t ext = transport_req == 3u;         /* a MIDI START: the master counts; cut a count-in short */
         transport_req = 0;
@@ -3528,7 +3481,6 @@ static void events_block(uint32_t n)
         route_was = (uint8_t)rt;
         chans_was = chans;
     }
-    PF_ADD(PF_EV_HEAD, pf_h);
     pr = panic_req;
     panic_req = 0;
     {
@@ -3559,12 +3511,6 @@ static void events_block(uint32_t n)
             } else {
                 trk_all_off(t);
             }
-            if ((arp_keep_req >> i) & 1u) {           /* (LIVEnPERF 1.4.3, QA QF-08: the arp kept, the keys only the */
-                uint32_t n;                           /* pedal held leave it, as the pedal's let-go would have done) */
-                for (n = 0; n < 128u; n++)
-                    if ((sus_wait[i][n >> 5] >> (n & 31u)) & 1u)
-                        arp_remove(t, n);
-            }
             live_held[i][0] = live_held[i][1] = live_held[i][2] = live_held[i][3] = 0;   /* (2.8.3: all of it ended) */
             mi_trk_held[i][0] = mi_trk_held[i][1] = mi_trk_held[i][2] = mi_trk_held[i][3] = 0;
             sus_wait[i][0] = sus_wait[i][1] = sus_wait[i][2] = sus_wait[i][3] = 0;   /* (what the pedal held: gone too, */
@@ -3579,7 +3525,7 @@ static void events_block(uint32_t n)
         if (i < NPART)
             engine_block(t);                          /* engine switch: fade, then switch (voice.c) */
         /* ARP turned off, or HOLD released with no key down: drop the latched chord */
-        if ((t->armp && !t->p[P_AMODE]) || (t->aholdp && !LNP_AHOLD(t) && !t->arp_phys)) {   /* (LIVEnPERF 1.4.2: LATCH) */
+        if ((t->armp && !t->p[P_AMODE]) || (t->aholdp && !t->p[P_AHOLD] && !t->arp_phys)) {
             t->nheld = 0;
             if (!t->p[P_AMODE])
                 t->arp_phys = 0;
@@ -3588,7 +3534,7 @@ static void events_block(uint32_t n)
         if (kh_any(t) && !kh_on(t))
             kh_release(t);                            /* (2.7) KBD HOLD off (HOLD OFF, ARP on): the held notes end */
         t->armp = t->p[P_AMODE];
-        t->aholdp = (int16_t)LNP_AHOLD(t);
+        t->aholdp = t->p[P_AHOLD];
     }
     if (pr)
         arp_keep_req = 0;
@@ -3605,27 +3551,10 @@ static void events_block(uint32_t n)
             continue;
         }
         lnp_msrc = (uint8_t)(((pkt >> 4) & 15u) != 0u);   /* (LIVEnPERF: cable 1 TRS, for lnp_on_show_msg / rmt_msg) */
-        LNP_MIN_REC(st, ch, d1, d2);                  /* (LIVEnPERF 2.0: GLO 4's LAST IN) */
-        if (st == 0xB0u && (d1 == 120u || d1 == 123u) &&
-            (song.g[G_ROUTE] >= 2 ? ch == (uint32_t)song.g[G_ROUTE] - 2u || LNP_DR_IN(0x90u, ch)   /* (LIVEnPERF 2.4: the
-                                                       * drums' own channel too, IN = CH n) */
-                                  : !song.g[G_ROUTE] && midi_track(ch) != 0)) {
-            lnp_midi_panic(ch, d1);                   /* LIVEnPERF 2.3 (QA M23-01): ALL SOUND OFF / ALL NOTES OFF, a
-                                                       * DAW's panic, on a channel the unit plays (2.3.1: what that
-                                                       * channel plays only, LATCH off with 120; lnp_seq.c) */
-            continue;
-        }
-        if (st == 0xB0u && d1 == 121u)
-            lnp_midi_rac(ch);                         /* LIVEnPERF 2.4: RESET ALL CONTROLLERS, the bend, the sustain, the
-                                                       * pressure back (midi_cc: EXPRESSION); lnp_seq.c */
         if (lnp_on_show_msg(st, ch, d1, d2))
             continue;                                 /* (LIVEnPERF: the Show channel, for the UI; lnp_seq.c) */
         if (lnp_on_rmt_msg(st, ch, d1, d2))
             continue;                                 /* (LIVEnPERF: the MIDI remote, GLO > REMOTE; lnp_seq.c) */
-#if LNP_AT                                    /* (LIVEnPERF 2.0, QA MIDI M6: every board's) */
-        if (lnp_on_at_msg(st, ch, d1, d2))
-            continue;                                 /* (LIVEnPERF 2.0-A: a keyboard's pressure; lnp_seq.c) */
-#endif
         if (LNP_SEQ_UI && song.g[G_RMCH] && ch == (uint32_t)song.g[G_RMCH] - 1u && st == 0xB0u && d1 >= REMOTE_CC0 &&
             d1 < REMOTE_CC0 + 14u) {                  /* 2.7: REMOTE (GLO > MIDI 3): the buttons over MIDI */
             remote_cc(d1 - REMOTE_CC0, d2);
@@ -3636,10 +3565,7 @@ static void events_block(uint32_t n)
             midi_fx(d1, st == 0x90u && d2);
             continue;
         }
-        if (LNP_DR_IN(st, ch)) {                      /* (LIVEnPERF 2.0, QA MIDI M5: the drums' channel, 10, the drums,
-                                                       * MULTI or not) */
-            t = TDRUM;
-        } else if (song.g[G_ROUTE] >= 2) {            /* 2.6: IN = CH n: that channel only, on the selected
+        if (song.g[G_ROUTE] >= 2) {                   /* 2.6: IN = CH n: that channel only, on the selected
                                                        * track (notes and CCs); every other channel ignored */
             if (ch != (uint32_t)song.g[G_ROUTE] - 2u)
                 continue;
@@ -3650,7 +3576,6 @@ static void events_block(uint32_t n)
                 }
                 if (d1 == 64u)
                     midi_pedal(ch, TSEL, d2);
-                lnp_on_wheel(ch, TSEL, d1);           /* (LIVEnPERF: CC 1 follows the chosen track) */
                 midi_cc(TSEL, d1, d2);
                 continue;
             }
@@ -3667,7 +3592,6 @@ static void events_block(uint32_t n)
             if (st != 0x90u && st != 0x80u)
                 continue;
             if (st == 0x90u && d2) {
-                midi_sel_again(ch, d1);               /* (LIVEnPERF 1.4.3, QA QF-09) */
                 midi_sel_set(ch, d1, song.sel + 1u);
                 t = TSEL;
             } else {                                  /* the note-off: the track its note-on went to */
@@ -3683,7 +3607,6 @@ static void events_block(uint32_t n)
                 if (!song.g[G_ROUTE] && (t = midi_track(ch)) != 0) {
                     if (d1 == 64u)
                         midi_pedal(ch, t, d2);
-                    lnp_on_wheel(ch, t, d1);
                     midi_cc(t, d1, d2);
                 }
                 else if (!song.g[G_ROUTE])
@@ -3713,8 +3636,6 @@ static void events_block(uint32_t n)
             if (!t)
                 continue;                                 /* (GLO > MIDI > OTHER = OFF: a channel no track has) */
         }
-        if (st == 0x90u && d2)
-            d2 = vel_map_t(t, d2);                    /* (LIVEnPERF 1.1: GLO > VELO, lnp_vel.h; 1.2: the track's engine's) */
         if (is_drum(t)) {
             if (st == 0x90u && d2)
                 drum_input(midi_drum_lane(d1), vel_lvl(d2), 0, 1);
@@ -3749,17 +3670,13 @@ static void events_block(uint32_t n)
         mi_pen[0] = mi_pen[1] = mi_pen[2] = mi_pen[3] = 0;
     }
     lnp_on_ui_req();                                  /* (LIVEnPERF: REC's tap, the pedal's latch; lnp_seq.c) */
-    {
-        PF_T(pf_s);
-        for (i = 0; i < NTRK; i++)
-            seq_tick(&trk[i], adv);
-        PF_ADD(PF_EV_SEQ, pf_s);
-    }
+    for (i = 0; i < NTRK; i++)
+        seq_tick(&trk[i], adv);
     click_tick();
     roll_block(adv);
     for (i = 0; i < NPART; i++)
         arp_tick(&trk[i], adv);
-    if (song.playing || lnp_bg) {                   /* (LIVEnPERF 1.0.1: the background clock, stopped too) */
+    if (song.playing) {
         song.tick++;
         clk_pos += adv;
         while (clk_pos >= BEAT_U) {
