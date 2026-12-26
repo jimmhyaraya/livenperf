@@ -16,6 +16,11 @@
 #else
 #define OWN_PAR(t, id) ((t)->p[id])
 #endif
+#if FELUCCA_JUNO
+#define LFO_FREE(t) ((t)->engine == ENGI_DUAL)          /* the CS-80's SUB OSCILLATOR never starts again at a key */
+#else
+#define LFO_FREE(t) 0
+#endif
 static uint32_t vage;                                   /* voice ages: one clock for every part */
 static int32_t lfo_wave(track_t *t, uint32_t ph)
 {
@@ -765,7 +770,7 @@ static void ly_note_on(track_t *t, uint32_t note, uint32_t vel)
     for (i = 0; i < NVOICE; i++)
         any |= t->v[i].gate;
     if (!any) {                                        /* fresh phrase: LFO retrigger (TRIG NOTE) and fade */
-        if (!OWN_PAR(t, P_LTRIG))
+        if (!OWN_PAR(t, P_LTRIG) && !LFO_FREE(t))
             t->lfo_ph = (uint32_t)OWN_PAR(t, P_LPHASE) << 25;
         t->lfo_fade = 0;
 #if FELUCCA_JUNO
