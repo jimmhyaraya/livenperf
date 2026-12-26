@@ -25,6 +25,14 @@ static struct {
     uint8_t lost, scan;          /* (LIVEnPERF) the ring overran: the reader looks for where the DMA writes */
 } um;
 
+/* LIVEnPERF 2.0: an SMK-37 controller's HELLO (F0 7D 4C 50 07 01 ...) on the jack, the one SysEx kept: counted, for
+ * lnp_ctlh.c (the rest of SysEx still dropped) */
+#define LNP_UM_HELLO 1
+static volatile uint8_t lnp_um_hello;
+static volatile uint8_t lnp_um_hm = 1u;            /* (LIVEnPERF 2.5) its model byte: 1, 2 an SMK-37, else another make */
+static uint8_t lnp_um_hx;                          /* its bytes matched so far; 6: another SysEx; 7: the model read */
+static const uint8_t LNP_UM_H[5] = {0x7Du, 0x4Cu, 0x50u, 0x07u, 0x01u};
+
 static void uart_midi_init(void)                   /* before timer5_start(): PORTH RMW */
 {
     uint32_t i;
@@ -49,13 +57,24 @@ static void um_byte(uint32_t b)
         return;
     }
     if (b & 0x80u) {
+        if (b == 0xF7u && um.sysex && (lnp_um_hx == 5u || lnp_um_hx == 7u))
+            lnp_um_hello++;                        /* (LIVEnPERF 2.0: the SMK-37 controller's HELLO) */
+        lnp_um_hx = 0;
         um.sysex = b == 0xF0u;
         um.st = b < 0xF0u ? (uint8_t)b : 0;        /* system common/SysEx cancel running status */
         um.need = (uint8_t)um_len(b);
         um.got = 0;
         return;
     }
-    if (um.sysex || !um.st)
+    if (um.sysex) {
+        if (lnp_um_hx == 5u) {                     /* (LIVEnPERF 2.5) */
+            lnp_um_hm = (uint8_t)b, lnp_um_hx = 7u;
+            return;
+        }
+        lnp_um_hx = (uint8_t)(lnp_um_hx < 5u ? (b == LNP_UM_H[lnp_um_hx] ? lnp_um_hx + 1u : 6u) : lnp_um_hx);   /* (LIVEnPERF) */
+        return;
+    }
+    if (!um.st)
         return;
     if (um.need == 2u && !um.got) {
         um.d0 = (uint8_t)b;
@@ -64,7 +83,8 @@ static void um_byte(uint32_t b)
     }
     {
         uint32_t d1 = um.need == 2u ? um.d0 : b, d2 = um.need == 2u ? b : 0u;
-        uint32_t pkt = (um.st >> 4) | (uint32_t)um.st << 8 | d1 << 16 | d2 << 24;
+        uint32_t pkt = 0x10u | (um.st >> 4) | (uint32_t)um.st << 8 | d1 << 16 | d2 << 24;   /* (LIVEnPERF 2.3, QA
+                                                   * M23-02: cable 1, the TRS jack, as its clock: lnp_msrc) */
         um.got = 0;
         if (mi_w - mi_r < MQ) {
             midi_in_q[mi_w % MQ] = pkt;
