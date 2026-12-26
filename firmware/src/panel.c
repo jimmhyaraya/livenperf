@@ -22,12 +22,21 @@ static const char *const B_NAME[NB] = {"FX", "SEL", "ENV", "LFO", "EDIT", "GLO",
  * K4 ALGORITHM, K5-K8 its KNOB 1-4 on the right; 1.0 (Jim 2026-12-09): K2 PRESETS (the levels), K3 SELECT (the pages),
  * the FM-1's two swapped */
 static const char *const E_NAME[NE] = {"K3 SELECT", "K4 ALGORITHM", "K2 PRESETS", "K5", "K6", "K7", "K8"};
+/* (LIVEnPERF 0.9.3, Jim on the Elite) HARDWARE CALIBRATION asks for each button by the name printed where the factory
+ * map has it (PRESS SCALE for SEL), not the FM-1's */
+static const char *const B_CAL[NB] = {"FX", "SCALE", "CHORD", "NOTE REPEAT", "BT", "GLOBE", "PATCH", "PARA", "ARP", "SEQ",
+                                       "SEQ PLAY", "SEQ REC", "OCTAVE-", "OCTAVE+"};
 #define PANEL_MAGIC 0x4C4E5334u          /* "LNS4" (LIVEnPERF, SMK-37): bump when PANEL_DEFAULT changes */
 #define PANEL_MAGIC_K23 0x4C4E5333u      /* "LNS3": before 1.0, K2 SELECT and K3 PRESETS (panel_up) */
 #else
-static const char *const E_NAME[NE] = {"SELECT", "ALGORITHM", "PRESETS", "KNOB 1", "KNOB 2",
+/* LIVEnPERF 1.4.2 (Jim 2026-12-15, after the SMK-37 and the VIBE port): the FM-1's two swapped as well. The knob printed
+ * SELECT goes through the levels (the role PRESETS, the "drill"), the one printed PRESETS turns the pages (the role
+ * SELECT): HARDWARE CALIBRATION asks for each role by the knob printed where it is now */
+static const char *const E_NAME[NE] = {"PRESETS", "ALGORITHM", "SELECT", "KNOB 1", "KNOB 2",
                                         "KNOB 3", "KNOB 4"};
-#define PANEL_MAGIC 0x50414E35u          /* "PAN5": bump when PANEL_DEFAULT changes */
+#define B_CAL B_NAME                     /* (HARDWARE CALIBRATION: the buttons as printed) */
+#define PANEL_MAGIC 0x50414E36u          /* "PAN6": bump when PANEL_DEFAULT changes (1.4.2: SELECT / PRESETS swapped) */
+#define PANEL_MAGIC_K23 0x50414E35u      /* "PAN5": before 1.4.2 (panel_up) */
 #endif
 
 typedef struct {
@@ -54,13 +63,13 @@ static const panel_t PANEL_DEFAULT = {
 static const panel_t PANEL_DEFAULT = {
     PANEL_MAGIC,
     {2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 0, 1},   /* PLAY = 12, REC = 13 */
-    {0, 1, 6, 2, 3, 4, 5},                           /* SELECT = enc 0, ALGORITHM = enc 1, PRESETS = enc 6 */
+    {6, 1, 0, 2, 3, 4, 5},                           /* (1.4.2) SELECT = enc 6 (printed PRESETS), ALGORITHM = enc 1,
+                                                      * PRESETS = enc 0 (printed SELECT) */
     {1, 1, 1, 1, 1, 1, 1},
 };
 #endif
 
-#if BOARD_SMK37
-UI_SMALL static int panel_up(panel_t *q)                  /* (1.0) a map from before: SELECT and PRESETS swapped, as taught */
+UI_SMALL static int panel_up(panel_t *q)                  /* (1.0 SMK, 1.4.2 FM-1) a map from before: SELECT and PRESETS swapped, as taught */
 {
     uint8_t e = q->enc[EN_SELECT];
     int8_t d = q->dir[EN_SELECT];
@@ -71,9 +80,6 @@ UI_SMALL static int panel_up(panel_t *q)                  /* (1.0) a map from be
     q->magic = PANEL_MAGIC;
     return 1;
 }
-#else
-#define panel_up(q) 0
-#endif
 
 UI_SMALL static void panel_init(void)                     /* also after a flash load: ids are used as array indexes and shifts */
 {
@@ -109,7 +115,8 @@ UI_SMALL static int32_t panel_enc(uint32_t role)
         return 0;
     s = fm1_enc_take(panel.enc[role]) * panel.dir[role] + lnp_on_enc(role);   /* (LIVEnPERF: the MIDI remote) */
     if (s)
-        ui_input_ms = fm1_ms;                      /* a knob turning is not idle either: autosave waits */
+        ui_input_ms = fm1_ms, lnp_turned = 1,      /* a knob turning is not idle either: autosave waits (LIVEnPERF 1.4.3: */
+        lnp_touched |= (uint8_t)(1u << role);      /* nor is a question armed still asked, QA QF-03; 2.1 N21-01: which) */
     return s;
 }
 
@@ -122,7 +129,7 @@ struct { uint32_t magic, palette, lowcut, zoom; } settings __attribute__((sectio
  * word keeps SYNC and the REC screen's MODE / START (seq.c rec_tempo, rec_count) */
 enum { LIGHTS_OFF, LIGHTS_LOW, LIGHTS_MID, LIGHTS_HIGH, LIGHTS_N };
 enum { KEYS_OFF, KEYS_C, KEYS_WHITE, KEYS_ALL, KEYS_N };   /* (ALL: SLOOP 2.4; an older SLOOP reads it as OFF) */
-static uint8_t lights_lvl, lights_keys;
+static uint8_t lights_lvl = LIGHTS_LOW, lights_keys;   /* (LIVEnPERF 1.0.1: LOW from the factory, the lights' rule) */
 static uint8_t lights_notes;                   /* 1: on a synth track the sounding notes light their keys */
 static uint8_t lights_sync;                    /* GLO > SYSTEM > SYNC (G_SYNC), kept here: 0 INT, 1 USB, 2 TRS */
 static uint8_t lights_mout;                    /* GLO > SYSTEM > MIDI (G_MIDI): 1 = the sequencer goes to MIDI OUT too */
@@ -134,10 +141,12 @@ static uint8_t lights_min;                     /* GLO > SYSTEM > IN (G_ROUTE): 0
 static uint8_t midi_set[10] = MIDI_SET_DEF;
 static uint8_t fxfade;                          /* (2.7.2) FX layer SELECT (FX held): the punch-in FX fade, 0..15 (punch.c);
                                                  * a setting of the FM-1, mirrored in song.g[G_FXFADE], kept in BEND's byte */
-static const uint16_t LIGHTS_NS[LIGHTS_N] = {0u, 500u, 1000u, 2000u};   /* the backlight pulse a frame (ns): a lit
-                                                * LED ~95 us, the glow (landmarks) 4 us (fm1_input.h) */
+static const uint16_t LIGHTS_NS[LIGHTS_N] = {0u, 500u, 1300u, 2600u};   /* the backlight pulse a frame (ns): a lit
+                                                * LED ~95 us, the glow (landmarks) 4 us (fm1_input.h).
+                                                * LIVEnPERF 2.7: MID and HIGH 1300, 2600 (were 1000, 2000) */
 static uint8_t usb_serial;                      /* menu USB SERIAL: 1 = the serial console presented (usb.c) */
-static uint8_t usb_rate;                        /* menu USB RATE (2.7 beta): 0 AUTO, 1 44.1, 2 48 kHz (usb.c usb_rate_mode, at the next start) */
+static uint8_t usb_rate = 1;                    /* menu USB RATE (2.7 beta): 0 AUTO, 1 44.1, 2 48 kHz (usb.c usb_rate_mode, at the next start);
+                                                 * LIVEnPERF 2.7 (Jim): 44.1 unless chosen, the rate the sound is made at */
 static uint8_t cpu1_off;                        /* menu 2ND CORE: 1 = OFF, every render unit on core 0 (cpu1.h cpu1_units);
                                                  * 2.7: ON by default (bit 26 set = OFF); core 1 starts at power-on only when ON */
 static uint8_t vis_style;                       /* the visualiser's style, 0..11 (ui_vis.c) */
@@ -155,7 +164,7 @@ UI_SMALL static uint32_t lights_word(void)
            (uint32_t)(lights_min >= 2u && lights_min <= 17u ? lights_min - 1u : 0u) << 21 |   /* 2.6: CH n (n 1..16; 0 none) */
            (uint32_t)(cpu1_off != 0u) << 26 |          /* 2ND CORE OFF (2.7: ON by default; 2.6 took 21..25) */
            (uint32_t)(knob_accel_off != 0u) << 27 |    /* KNOB ACCEL OFF (2.7; 0 = ON, as before 2.7) */
-           (uint32_t)(usb_rate % 3u) << 28 |           /* USB RATE (2.7 beta; 0 = AUTO, as before) */
+           (uint32_t)(usb_rate == 1u || usb_rate == 2u ? usb_rate : 3u) << 28 |   /* USB RATE (LIVEnPERF 2.7: AUTO is 3) */
            (uint32_t)(theme_on != 0u) << 30 |
            (uint32_t)(rec_quant_off != 0u) << 31;      /* REC screen QUANT OFF (2.7, seq.c; 0 = ON, as before) */           /* COLOR on your theme (2.7; gfx.c; an older SLOOP shows palette) */
 }
@@ -179,7 +188,8 @@ UI_SMALL static void lights_from_word(uint32_t w)
                                                  * set it for ON: that FM-1 reads OFF once) */
     cpu1_units = cpu1_off ? 0 : -1;
     knob_accel_off = (uint8_t)((w >> 27) & 1u);  /* menu KNOB ACCEL (2.7): an older word reads ON */
-    usb_rate = (uint8_t)(((w >> 28) & 3u) % 3u); /* menu USB RATE (2.7 beta): an older word reads AUTO */
+    usb_rate = (uint8_t)((w >> 28) & 3u);
+    usb_rate = (uint8_t)(!usb_rate ? 1u : usb_rate % 3u);   /* menu USB RATE (LIVEnPERF 2.7: an older word, 0, reads 44.1; 3 AUTO) */
     theme_on = (uint8_t)((w >> 30) & 1u);
     rec_quant_off = (uint8_t)((w >> 31) & 1u);  /* REC screen QUANT (2.7): an older word reads ON */        /* menu COLOR on your theme (2.7, gfx.c): shown once it is there */
 }
