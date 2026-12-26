@@ -13,6 +13,8 @@ hold     RAIN PLUCK, the drums, KILL MID held 3 s of every 4, the chord struck a
 rec      the USB audio's recording started twenty times, each measured alone, under eight notes, the drums and KILL MID
 rates    the hold not recorded, recorded at 48 kHz and at 44.1, in turns (only with --solo rates)
 switches a measuring build's switches in turns, with the same hold (only with --solo switches; --llaves)
+six      J-106's three heaviest, six notes with NOTES at MAX and the drums: plain and with KILL MID, not recorded and at 44.1
+         (only with --solo six): may NORMAL let six sound?
 normal   four notes, five sounds, the drums, no PUNCH: not recorded, at 48 kHz and at 44.1 (only with --solo normal)
 A case fails with late halves in 2 or more of its 5 blocks. It SOUNDS and changes the live sound; it stores no song and no
 preset. MULTI is switched on for the jumps through object 40, put back at the end as medicion_26.py does, and compared."""
@@ -117,7 +119,7 @@ class Corte(Modos):
             self.bloque("sounds", b + 1)
             t.wait(1500)
 
-    tasa = 0
+    tasa, las_tasas = 0, (0, 48000, 44100)
 
     def tasa_real(self, nombre):
         """the keyboard's own rate (at 48 kHz it resamples, in the audio interrupt), whatever this program asked for"""
@@ -172,7 +174,7 @@ class Corte(Modos):
     def tasas(self, minutos, n):
         """not recorded, recorded at 48 and at 44.1 kHz, one after another in the same state: only these three compare"""
         for v in range(n):
-            for tasa in (0, 48000, 44100):
+            for tasa in self.las_tasas:
                 self.tasa = tasa
                 self.sostenido(minutos, bool(tasa), 1, "%d Hz" % tasa if tasa else "not recorded")
 
@@ -183,7 +185,7 @@ class Corte(Modos):
         sonidos = [x for x in sonidos if x[1]]
         m.play(True)
         for v in range(n):
-            for tasa in (0, 48000, 44100):
+            for tasa in self.las_tasas:
                 self.tasa = tasa
                 if tasa:
                     self.usb(True)
@@ -202,6 +204,44 @@ class Corte(Modos):
                     m.notas(OCHO[:4], 0)
                     if tasa:
                         self.usb(False)
+
+    def seis(self, minutos, n):
+        """six notes of J-106 in MAX (NORMAL holds it to 5 on the SMK-37), --minutos / 10 each case; the mode found is put back"""
+        t, m, modo, seis = self.t, self.m, self.lee(), OCHO[:6]
+        self.pone("MAX")
+        self.bateria_sola()
+        try:
+            for v in range(n):
+                for tasa in (0, 44100):
+                    self.tasa = tasa
+                    if tasa:
+                        self.usb(True)
+                    try:
+                        for nombre in ("RAIN PLUCK", "REED KEYS", "HARD STAB"):
+                            for punch in (0, 127):
+                                m.q.carga(*m.busca(nombre, 14))
+                                m.q.cc(CC_EFECTO, (PUNCH["KILL MID"] * 128 + NFX - 1) // NFX)
+                                t.wait(1000)
+                                t.stats(clear=True)
+                                voces = 0
+                                for _ in range(max(1, round(minutos * 60 / 4 / 6))):
+                                    m.notas(seis, 110)
+                                    m.q.cc(CC_PUNCH, punch)
+                                    t.wait(2700)
+                                    voces = max(voces, (t.stats() or {}).get("voices", 0))
+                                    m.q.cc(CC_PUNCH, 0)
+                                    t.wait(800)
+                                    m.notas(seis, 0)
+                                    t.wait(500)
+                                self.bloque("six, %s, %s" % ("KILL MID" if punch else "plain", "%d Hz" % tasa if tasa else "not recorded"), "%d %s" % (v + 1, nombre))
+                                print("   voices seen: %d" % voces, flush=True)
+                    finally:
+                        m.q.cc(CC_PUNCH, 0)
+                        m.notas(seis, 0)
+                        if tasa:
+                            self.usb(False)
+        finally:
+            self.pone(modo)
 
     def llaves(self, casos, minutos, n):
         """a measuring build's switches (llaves.py), in turns: 48:32 = recorded at 48 kHz with 32, 0:0 = not recorded with 0"""
@@ -294,6 +334,8 @@ class Corte(Modos):
                 self.tasas(minutos / 10, bloques)
             if "normal" in solo:
                 self.normales(minutos / 10, bloques)
+            if "six" in solo:
+                self.seis(minutos / 10, bloques)
             if "switches" in solo:
                 self.llaves(self.casos_llaves, self.minutos_llaves, bloques)
             if "sounds" in solo:
@@ -336,6 +378,7 @@ def main():
     a.add_argument("--minutos", type=float, default=10)
     a.add_argument("--llaves", default="48:0,48:32,48:12,48:8,0:0,0:12", help="with --solo switches: kHz:switches, a tenth of --minutos each")
     a.add_argument("--tasa", type=int, default=0, choices=(0, 44100, 48000), help="the keyboard's rate (0: as the computer has it)")
+    a.add_argument("--tasas", default="0,48000,44100", help="rates and normal: 0 not recorded; 1c353105 and later offer 44100 alone until GLO > USB says 48")
     a.add_argument("--sin-usb", action="store_true")
     a.add_argument("--solo", default="sounds,hold,usb,rec,jumps", help="these cases alone")
     a.add_argument("--salida", default="corte-27")
@@ -348,6 +391,7 @@ def main():
         raise SystemExit("no answer, playing or in SHOW")
     c = Corte(t, o.canal, o.salida)
     c.tasa, c.casos_llaves, c.minutos_llaves = o.tasa, o.llaves, o.minutos / 10
+    c.las_tasas = tuple(int(x) for x in o.tasas.split(","))
     c.todo(o.bloques, o.minutos, not o.sin_usb and not o.emulador, o.solo.split(","))
 
 
