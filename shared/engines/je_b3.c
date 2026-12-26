@@ -24,7 +24,7 @@
  *   - amplifier: one for the whole organ, so a chord growls and a note does not. Its curve (E). DRIVE 0: not there at all
  *   - cabinet: both rotors 0.75 turns a second and 6.25, the horn 90 % there in 1.55 s and back in 0.9, the drum in 6.75
  *     and 4.8 (two 122s, measured on their videos); 800 Hz at 12 dB an octave (a 147, measured). The horn's circle (0.18 m), how much louder and brighter it is when it points at
- *     the microphone, and the drum's swell (E); one microphone each side, opposite. The two never lock: each motor's belt lets
+ *     the microphone, and the drum's swell (E); two microphones, 45 degrees either side of the front (a recordist's pair). The two never lock: each motor's belt lets
  *     its rotor's speed wander by itself, ~4 % at SLOW, 1.5 at FAST (E), and they come to rest on opposite sides. Inside the box the horn is heard
  *     again off the wall across and off the back (a 147 is 74 by 52 cm; how much comes back, E): when it points away from a
  *     microphone it moves off from it and, in the wall, towards it. The horn moves the air: a breath as it turns, by its speed,
@@ -33,8 +33,11 @@
  * The host defines ORG_B3(t) (this sound plays as here), B3_MEM(t) the part's b3_part_t (zeroed when another engine had
  * it), and the ids B3_BAR(k) (k 0..8: 0..8), B3_VSEL (0..5: V1 C1 V2 C2 V3 C3), B3_VON, B3_PERC (bits: 1 on, 2 soft,
  * 4 fast, 8 third, 16 VOLUME SOFT); ORG_CLICK, ORG_DRIVE (0..127), ORG_ROT (0 brake, 1 slow, 2 fast); ORG_EXPR(t), the pedal,
- * 0 .. 127 (full; undefined: always). It calls b3_block before the
+ * 0 .. 127 (full; undefined: always); B3_WIDTH(t), how far apart the two sides are, 0 (one) .. 127 (undefined: always). It calls b3_block before the
  * voices, b3_amp on their sum, b3_cab where the sound turns stereo, on while b3_airs after the last voice. When another sound comes in after the old one's fade, the host clears b3_part_t. */
+#ifndef B3_WIDTH
+#define B3_WIDTH(t) 127
+#endif
 #ifndef ORG_EXPR
 #define ORG_EXPR(t) 127
 #endif
@@ -80,6 +83,7 @@ typedef struct {
     int32_t dr;                                         /* .. DRIVE, Q8 */
     int32_t sg;                                         /* .. VOLUME SOFT's gain, Q15 */
     int32_t pg;                                         /* .. the percussion's */
+    int32_t wd;                                         /* .. the two sides' width, Q14, and 1 */
     int32_t ex, xl;                                     /* .. the pedal's place, Q8; the bass it keeps */
     uint8_t up;                                         /* the above are of the block before */
     struct {
@@ -389,17 +393,18 @@ static void b3_cab(track_t *t, const int32_t *x, int32_t *l, int32_t *r, uint32_
     uint32_t i, w = B->w - n, s, z = B->rng;
     int32_t d[3], dd[3], g[3], dg[3], q[4], dq[4], lb = B->lp[3], lp0 = B->lp[0], lp1 = B->lp[1], h0 = B->lp[2];
     int32_t hl0 = B->hl[0], hl1 = B->hl[1], e0 = B->hl[2], e1 = B->hl[3], e2 = B->hl[4], ag = B->ag, dag, el = B->el, er = B->er;
-    const int32_t c = sine_i(T->rph[0] + 0x40000000u), c1 = sine_i(T->rph[0]), a1 = sine_i(T->rph[1] + 0x35555555u), a2 = sine_i(T->rph[1] - 0x35555555u);
+    const int32_t c = sine_i(T->rph[0] + 0x20000000u), cr = sine_i(T->rph[0] - 0x20000000u), c1 = sine_i(T->rph[0] - 0x80000000u),
+                  a1 = sine_i(T->rph[1] - 0x20000000u), a2 = sine_i(T->rph[1] + 0x20000000u);
     for (s = 0; s < 3u; s++) {                          /* this block's end: the horn's way and its aim, L, R and the back */
-        int32_t m = s == 0u ? c : s == 1u ? -c : c1;
+        int32_t m = s == 0u ? c : s == 1u ? cr : c1;
         int32_t e = 512 + B3_HORN - ((m * (B3_HORN >> 4)) >> 11), f = (32767 + m) >> 1;     /* nearer when it points here */
         if (!B->hd[s])                                  /* (the first block) */
             B->hd[s] = e, B->hg[s] = f;
         d[s] = B->hd[s], dd[s] = (e - d[s]) >> CTL_LOG2, B->hd[s] = e;
         g[s] = B->hg[s], dg[s] = (f - g[s]) >> CTL_LOG2, B->hg[s] = f;
     }
-    /* .. the drum's: L, R, and both of its low end. It turns the other way: its microphones, 75 degrees either side of the
-     * front (E), have it pass the front where the horn passes the back */
+    /* .. the drum's: L, R, and both of its low end. It turns the other way: the horn goes from L to R by the front, the
+     * drum from R to L (microphones face to face would give both the same) */
     for (s = 0; s < 4u; s++) {
         int32_t u = ((32767 - (s & 1u ? a2 : a1)) >> 1);
         u = s < 2u ? B3_DRUM - mulq15(u, B3_DRUM_D) : 28671 - (u >> 2);
@@ -440,6 +445,19 @@ static void b3_cab(track_t *t, const int32_t *x, int32_t *l, int32_t *r, uint32_
         }
         l[i] = a + el + ((lo >> 4) * (q[0] >> 3) >> 8) + ((lb >> 4) * (q[2] >> 3) >> 8);
         r[i] = b + er + ((lo >> 4) * (q[1] >> 3) >> 8) + ((lb >> 4) * (q[3] >> 3) >> 8);
+    }
+    s = (uint32_t)clamp(B3_WIDTH(t), 0, 127) * 129u + (B3_WIDTH(t) >= 127);      /* the two sides closer, to one: Q14 */
+    if (!B->wd)
+        B->wd = (int32_t)s + 1;
+    if (B->wd != 16385 || s != 16384u) {
+        int32_t g0 = B->wd - 1, g1 = g0 + clamp((int32_t)s - g0, -1024, 1024), dw = (g1 - g0) >> CTL_LOG2;
+        B->wd = g1 + 1;
+        for (i = 0, g0 = n == CTL ? g1 - dw * (int32_t)n : g1; i < n; i++) {
+            int32_t m = (l[i] >> 1) + (r[i] >> 1), h = (l[i] >> 1) - (r[i] >> 1);
+            g0 += n == CTL ? dw : 0;
+            h = (h >> 4) * (g0 >> 2) >> 8;
+            l[i] = m + h, r[i] = m - h;
+        }
     }
     B->lp[0] = lp0, B->lp[1] = lp1, B->lp[2] = h0, B->lp[3] = lb, B->rng = z;
     B->hl[0] = hl0, B->hl[1] = hl1, B->hl[2] = e0, B->hl[3] = e1, B->hl[4] = e2, B->el = el, B->er = er;

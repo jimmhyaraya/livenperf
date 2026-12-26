@@ -4,7 +4,7 @@
  * (yei_panel.h); TONE, eng_tone.c, engine 17.
  *   K1..K8   BARS:    the drawbars 16' 5 1/3' 8' 4' 2 2/3' 2' 1 3/5' 1 1/3', 0 .. 8
  *            VIB:     the ninth, 1' (silent while the percussion is on, as there), VIBRATO AND CHORUS (V1 C1 V2 C2 V3 C3),
- *                     DRIVE (the cabinet's amplifier)
+ *                     DRIVE (the cabinet's amplifier), WIDTH (its two microphones: 0 one, 10 as far apart as they are; JJ, 26-Dec)
  *            FX:      J-106's
  *   PADS     VOLUME SOFT, VIBRATO on | PERCUSSION: on, soft, fast, third
  *            the last three: LESLIE slow, stop, fast (JJ, 25-Dec), one of them on
@@ -101,11 +101,11 @@ static void yb3_press(int p)
 
 static const yei_psec_t YB3_PSEC[] = {{"PERCUSSION", 3, 6}, {"LESLIE", 13, 15}, {0}};
 static const yei_psec_t YB3_KS_0[] = {{"DRAWBARS", 0, 3}, {"DRAWBARS", 4, 7}, {0}};
-static const yei_psec_t YB3_KS_1[] = {{"BARS", 0, 0}, {"VIBRATO", 1, 1}, {"LESLIE", 2, 2}, {0}};
+static const yei_psec_t YB3_KS_1[] = {{"BARS", 0, 0}, {"VIBRATO", 1, 1}, {"LESLIE", 2, 3}, {0}};
 static const yei_psec_t YB3_KS_FX[] = {{"SOUND", 0, 0}, {"REVERB", 1, 2}, {"ECHO", 3, 6}, {"OUTPUT", 7, 7}, {0}};
 static const char *const YB3_DIAL[YEI_NPG][8] = {
     {"16'", "5 1/3'", "8'", "4'", "2 2/3'", "2'", "1 3/5'", "1 1/3'"},
-    {"1'", "CHORUS", "DRIVE"},
+    {"1'", "CHORUS", "DRIVE", "WIDTH"},
     {"VINTAGE", "TIME", "LEVEL", "HEADS", "TIME", "REPEAT", "LEVEL", "LEVEL"}};
 #define YB_NO {"", 0, YEI_K_NONE, 0, 0}
 const yei_panel_t YEI_PB3 = {
@@ -122,7 +122,7 @@ const yei_panel_t YEI_PB3 = {
             {"2 2", "DRAWBAR 2 2/3'", YB_KBAR + 4u, 0, 0}, {"2", "DRAWBAR 2'", YB_KBAR + 5u, 0, 0},
             {"1 3", "DRAWBAR 1 3/5'", YB_KBAR + 6u, 0, 0}, {"1 1", "DRAWBAR 1 1/3'", YB_KBAR + 7u, 0, 0}}},
         {"VIB", YB_COL0, {{"1", "DRAWBAR 1'", YB_KBAR + 8u, 0, 0}, {"VCH", "VIB & CHORUS", YB_KVC, 1, 0},
-            {"DRV", "DRIVE", P_E6, 0, 0}, YB_NO, YB_NO, YB_NO, YB_NO, YB_NO}},
+            {"DRV", "DRIVE", P_E6, 0, 0}, {"WID", "LESLIE WIDTH", B3_WID, 0, 0}, YB_NO, YB_NO, YB_NO, YB_NO}},
         YEI_FX_PAGE_C(YB_COLFX),
     },
     .pad = {

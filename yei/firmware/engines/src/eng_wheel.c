@@ -44,6 +44,8 @@ static void *organ_mem_of(const track_t *t) { return &organ_mem[(uint32_t)(t - t
 #define B3_VSEL P_FM3_ATK
 #define B3_VON P_FM3_DEC
 #define B3_PERC P_FM3_SUS
+#define B3_WID P_SLDEPTH         /* the cabinet's width: 127, all of it, in every sound of before (no SLICER here) */
+#define B3_WIDTH(t) ((t)->p[B3_WID])
 #define B3_MEM(t) ((b3_part_t *)ENG_MEM((uint32_t)((t) - trk) % NPART))
 #include JE_SRC(je_b3.c)
 ENG_MEM_FITS("J-B3", sizeof(b3_part_t));
