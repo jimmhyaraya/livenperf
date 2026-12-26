@@ -33,7 +33,7 @@ async function boot(wasm, nor) {
   ex._initialize();
   if (nor) mem().set(Buffer.from(nor, "base64").subarray(0, ex.web_nor_size()), ex.web_nor());
   else ex.web_nor_erase();
-  ex.web_master(700);
+  ex.web_master?.(700);
   ex.web_boot();
   Object.assign(T, { unlocked: false, btn: 0, keys: 0, marks: [] });
   return { ok: 1, draw_crc: ex.web_draw_crc ? 1 : 0 };
