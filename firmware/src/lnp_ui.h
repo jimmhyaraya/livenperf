@@ -250,6 +250,7 @@ static uint8_t lnp_smk_play;                     /* the pads' mode: 0 the stage'
 #endif
 static int lnp_on_columns_top(void);
 static int lnp_panel_row(const page_t *pg);                     /* (2.7) the synths' panels (lnp_ui.c) */
+static const synsw_t *lnp_panel_vp(const page_t *pg, uint32_t slot);   /* (2.7) .. a place over several values (core.h) */
 static uint32_t lnp_panel_pages(const synpanel_t *pn);
 static int lnp_panel_pic(void);
 static void lnp_panel_tick(void);

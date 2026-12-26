@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya */
 /* LIVEnPERF 2.6: J-PRO, the engine shared with the J Edition (shared/engines/je_pro.c).
- *   the same samples as the J Edition's own source, 120 random sounds (their hashes: tests/shared_pro_drive.h);
+ *   the same samples as the J Edition's own source, 200 random sounds (their hashes: tests/shared_pro_drive.h);
  *   the original's figures, from the J Edition's yei_pro_test.c: the resonance in tune, KEY TRACK, POLY MOD's reach, the
  *   pulse's width, the filter's envelope on its own; no DC;
  *   every value over its range: bounded; a value turned, or a note again over itself: no click;
@@ -9,27 +9,39 @@
  *   a USER sound stored and read: the same values.
  *   -DPRO_TEST_OLD: the engine with JE_OLD_LAW 1 (the J Edition's build), the sounds of before 0.6.4 too.
  *   gcc -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o out tests/shared_pro_test.c -lm */
+#define PRO_TEST_ROUT 1                 /* (after 2.7) LIVEnPERF plays no sound of PRO_ROUT's kind and builds je_pro.c
+                                        * without it (PRO_NO_ROUT); here the file whole, against the J Edition's samples */
 #include "editor_host.c"
 #include <math.h>
 #include "shared_pro_drive.h"
 static int fails;
 #define CHK(ok, ...) do { int ok_ = (ok); printf("pro: "); printf(__VA_ARGS__); printf("  %s\n", ok_ ? "ok" : "FAIL"); fails += !ok_; } while (0)
-static const uint32_t YEI[120] = {
-    0x404711FFu, 0x6CBE7145u, 0xDFA3F905u, 0x37F82EBBu, 0x53009E21u, 0x5BA903EFu, 0x751BFEABu, 0x344216B5u,
-    0x4274004Bu, 0x3F90F753u, 0x667311CDu, 0x5BF55067u, 0xC548035Du, 0x7C168F59u, 0x028F6129u, 0x32C20A6Du,
-    0x6A0CE255u, 0x74B83225u, 0x88CCE579u, 0x3DF0F64Bu, 0x0FBACE9Fu, 0x3E804E95u, 0x2FC2768Bu, 0xEA1A91BFu,
-    0xB4AEBA59u, 0x7919D98Bu, 0x845AE507u, 0x44EA2927u, 0xB64D2C63u, 0x883B03EBu, 0x7089CC95u, 0x5F541569u,
-    0xB34CC65Fu, 0x0053ED6Du, 0xD80DA291u, 0x76F8433Bu, 0x9E881899u, 0x4134E35Du, 0xF3655B61u, 0x1A3B94DFu,
-    0xE72D40D7u, 0x21836C01u, 0x824F227Bu, 0x9D1BC599u, 0x63C2B309u, 0xB0B4A2E1u, 0x7B4E0DABu, 0xBE7D37DDu,
-    0xBF8FF7ABu, 0xAF8DE26Fu, 0x1621AC7Bu, 0x2F2D09C1u, 0xB0CCC9EFu, 0x3EC92F09u, 0x506FF299u, 0x687DC13Bu,
-    0xFDAE157Bu, 0x1A90F6A7u, 0x9278CA41u, 0x9D7D5B6Fu, 0x6BAD864Du, 0x3CB46955u, 0x6320244Du, 0x8C2F457Fu,
-    0x5A1F43E3u, 0xA3B24297u, 0xF8BC10A9u, 0xDC66553Bu, 0x3224D64Bu, 0xD78A6AE5u, 0xFF838C61u, 0xAC7B053Du,
-    0x24C1B843u, 0xCEED32EBu, 0x7FDD1689u, 0x0773EB71u, 0xFAEB7DEDu, 0xC0B36A45u, 0x8E8A38CFu, 0x853C5051u,
-    0x1A157E2Bu, 0xC849EAEBu, 0x15FEB54Du, 0x897E67EDu, 0x04C95191u, 0x7ED97C29u, 0x503A49BDu, 0x359ADE17u,
-    0x17504B87u, 0x89A92429u, 0x02DCA2D3u, 0xA0AC2839u, 0x8780333Fu, 0xFDFB2D37u, 0xAC03B737u, 0x51ACC453u,
-    0xB2DDCDCDu, 0x8B2B2555u, 0xA391DFF1u, 0x0F89070Bu, 0x99BB2D2Bu, 0x8EC45441u, 0x9E0A7C41u, 0xBBC366B7u,
-    0x1B14CB1Bu, 0x45BC6FA3u, 0x3F497CFFu, 0x6B0FF9BFu, 0x5949A25Fu, 0x6D68D4F5u, 0x74ED948Bu, 0xEC5DAD91u,
-    0xCFC6355Fu, 0x2F85EC37u, 0x1951D30Bu, 0xD5694DFDu, 0xE157C6D7u, 0xF8AD271Fu, 0x635F19A5u, 0xA350D681u,
+static const uint32_t YEI[200] = {
+    0x4CCE80A1u, 0x18B0CEC1u, 0x967F9C91u, 0xA4B5BBBFu, 0x7665206Fu, 0xA6436347u, 0x865741ABu, 0xD17CC315u,
+    0xFA39CDADu, 0x0663CDEFu, 0xE345711Bu, 0xFBFB5363u, 0xC7874787u, 0x38A06201u, 0xA039020Bu, 0x7356197Fu,
+    0x8BE0AFBBu, 0xFE57169Bu, 0x974B34BDu, 0xEDB112ADu, 0x8DF9F0D3u, 0x0AAFA0F1u, 0x9D743E27u, 0x5B39440Bu,
+    0xDA8EB0D5u, 0x2C20A46Fu, 0x82A0A769u, 0xC7C20401u, 0x7E88011Bu, 0x27633A89u, 0x8C6464B1u, 0xE8AA1675u,
+    0xD9C514C7u, 0x2887F1E7u, 0x1C56D115u, 0x2EDC9BE9u, 0xD78DAA63u, 0xFF04DBAFu, 0xE7FAFD4Fu, 0xA614F45Du,
+    0x3C586DDFu, 0xA5B99493u, 0x76DE3FC3u, 0xE19339F1u, 0x7A568EADu, 0x48B58D23u, 0x05694D9Fu, 0xF44B7F9Du,
+    0x30C48E03u, 0x8796B363u, 0xFD96AA9Du, 0x9972FD5Bu, 0xE0C62683u, 0xBE9E2EC3u, 0xC4F6B3C7u, 0x27A4D447u,
+    0x55B21259u, 0x5D6C0DA3u, 0xD86ACBE3u, 0xD93D80C9u, 0x275A66EFu, 0xD3127283u, 0x086C6927u, 0x3998980Fu,
+    0x50FE4059u, 0xEFE4A561u, 0x0FF49D63u, 0x1FC61879u, 0x31901CBFu, 0xB635B9C7u, 0x9067CF4Fu, 0xC579433Fu,
+    0x37E3CEBBu, 0x13120673u, 0xA859D157u, 0x5B0B3DD9u, 0xC148C78Du, 0x130AD171u, 0x20CF9971u, 0xA5474271u,
+    0x568150ADu, 0x82327DFDu, 0x0C5B541Du, 0x10071E8Du, 0x625BB577u, 0x16393535u, 0x4AD41199u, 0x1919F6D3u,
+    0xEF80A11Du, 0x17A855A1u, 0x47C520E9u, 0xA0BF818Bu, 0xA90CFCC3u, 0x7C60D50Du, 0xA48AF001u, 0xC725F17Bu,
+    0xE72C1E37u, 0x982E6C01u, 0x6F901CFFu, 0x6EA36F33u, 0x0285B0B5u, 0xA14B8FF3u, 0x57037AEDu, 0x6F01BABFu,
+    0x452B4B0Du, 0x7AF832BFu, 0x1E1E3805u, 0x7378C39Bu, 0xF959477Bu, 0xE6630B25u, 0x34FA50F5u, 0x99D92313u,
+    0xB3ADCD05u, 0xBADC3B3Bu, 0x1F34C5ABu, 0x23004DD9u, 0x35EBE509u, 0x27AD410Fu, 0xD758180Fu, 0x45A54BC3u,
+    0x5194C841u, 0xCDBF1F11u, 0x7E7D8EABu, 0x75794A41u, 0x38C54A25u, 0x4DE4222Du, 0x3F34558Bu, 0x7B3C99BFu,
+    0xC5C98993u, 0x6D71BA01u, 0xF6E3501Fu, 0x7D3C8E65u, 0xCFB9F137u, 0x9AB38331u, 0x39722487u, 0xAF5E2B91u,
+    0x6A3380E7u, 0xB584D50Fu, 0xCFB5537Bu, 0xA3A52D2Fu, 0xD447B1F7u, 0xF60A5A85u, 0xAD7DF5EBu, 0xCAF9F2E1u,
+    0xAF39EDB9u, 0xE88F7695u, 0x2B4B6BE3u, 0x8640A5DDu, 0xD22E21CBu, 0xBD9ED361u, 0x84CCA94Bu, 0xA5D0B59Du,
+    0xEF75B353u, 0xC22F5AE5u, 0x1CB32353u, 0xCE020177u, 0x3A295101u, 0xFA6B3387u, 0x61BEC17Bu, 0xB161EB69u,
+    0xE5E76B3Fu, 0x3666089Bu, 0xC9605AB1u, 0xB95CC297u, 0xD3679BDFu, 0x444B333Fu, 0x499F8C0Bu, 0x4CE051F1u,
+    0x017EF9D5u, 0x5CAA8C5Bu, 0x1B59D157u, 0x5002F8AFu, 0xE9657487u, 0xC5A31C83u, 0xC4A3028Du, 0x72CD38CDu,
+    0x6A7A0CB9u, 0xF68C52D1u, 0xCEA7D8CBu, 0xCEF696BFu, 0xE0FCD139u, 0x39675611u, 0xC379A9EBu, 0x420B06EBu,
+    0xC9139D35u, 0x76B54305u, 0xDA588927u, 0x4C8A7FC3u, 0x5299E91Fu, 0x7103C2F5u, 0xE89B25EFu, 0xE89C6B95u,
+    0x873079F9u, 0x727CEC3Fu, 0x79AE1E8Bu, 0x9899D6FFu, 0x9343EAF1u, 0x4C25F11Bu, 0x86255A95u, 0x4C6F22E9u,
 };
 #ifdef PRO_TEST_OLD
 static const uint32_t YEI0[120] = {                     /* (the sounds saved before 0.6.4) */
@@ -62,11 +74,11 @@ static void same(void)
     pd_law = 1, bad = 0;
 #endif
     host_tracks_init();
-    for (c = 0; c < 120u; c++) {
+    for (c = 0; c < 200u; c++) {
         bad += pd_case(c, &pk) != YEI[c];
         mx = pk > mx ? pk : mx;
     }
-    CHK(!bad && mx > 5000 && mx < 100000, "120 sounds, sample by sample the J Edition's: %u differ (peak %d)", (unsigned)bad, mx);
+    CHK(!bad && mx > 5000 && mx < 100000, "200 sounds (80 by the original's laws), sample by sample the J Edition's: %u differ (peak %d)", (unsigned)bad, mx);
 }
 static double buf[FS];
 static void load(track_t *t, uint32_t pi)
@@ -163,7 +175,7 @@ static void figures(void)
         uint32_t j;
         for (j = 0; j < 2u; j++) {
             t = plain();
-            t->p[P_E4] = j ? (int16_t)k : 0;
+            t->p[P_E4] = j ? (int16_t)k : 0, t->p[P_X5] = 9;   /* (after 2.7: the sound the original's kind, FREQ A lit) */
             trk_note_on(t, 24, 100);
             render(t, 0, 640);
             for (i = 0, was = vo(t)->ph[0]; i < 1000u; i++)
@@ -323,6 +335,31 @@ static const struct { int8_t e[8]; uint8_t env[4]; int8_t f, trim; double db; } 
     {{1, 1, 24, 40, 80, 3, 70, 20}, {0, 70, 40, 50}, 20, 18, 74.5},   /* METAL KEYS */
     {{2, 2, 12, 0, 100, 0, 70, 30}, {2, 80, 110, 36}, 30, 11, 77.9},   /* SWEEP LEAD */
 };
+/* (after 2.7) LIVEnPERF makes every sound of PRO_ROUT's kind the original's as it loads it (pro_sw_new) and plays none
+ * (PRO_NO_ROUT): here, with the engine whole, the two are the same samples, every route but ALL (the original has no
+ * such thing) and every wave of B */
+static void made_new(void)
+{
+    static double x[2][4800];
+    uint32_t rt, wb, k, i, bad = 0;
+    for (rt = 0; rt < 5u; rt++)
+        for (wb = 0; wb < 4u; wb++) {
+            for (k = 0; k < 4u; k++) {                  /* (each twice: the first, after another sound's values) */
+                track_t *t = plain();
+                memset(t->v, 0, sizeof t->v);
+                t->p[P_E0] = (int16_t)(rt & 3u), t->p[P_E1] = (int16_t)wb, t->p[P_E2] = 7, t->p[P_E3] = 60, t->p[P_E4] = 70;
+                t->p[P_E5] = (int16_t)rt, t->p[P_E6] = 70, t->p[P_X5] = 0, t->p[P_X6] = 0;
+                if (k >= 2u)
+                    pro_sw_new(t->p);
+                trk_note_on(t, 57, 100);
+                render(t, x[k / 2u], 4800);
+            }
+            for (i = 0; i < 4800u && x[0][i] == x[1][i]; i++)
+                ;
+            bad += i < 4800u || !trk[0].p[P_X5];
+        }
+    CHK(!bad, "a sound of before made the original's kind: the same samples (%u of 20 differ)", bad);
+}
 static void old_sounds(void)
 {
     uint32_t i, j, n = 0, quiet = 0, bad = 0;
@@ -403,15 +440,26 @@ static void store(void)
             const param_desc_t *d = up_desc(ENGI_POLYMOD, j);
             v[j] = (int16_t)(d->min + (int32_t)rnd((uint32_t)(d->max - d->min + 1)));
         }
+        pro_sw_new(v);                                  /* (after 2.7: read, a sound is never the kind of before) */
         up_pack(&c, ENGI_POLYMOD, "TEST", v, 1);
         up_cvalues(&c, r);
         for (j = 0; j < sizeof KN; j++)
             bad += r[KN[j]] != v[KN[j]];
+        bad += !r[P_X5];
         c.kind &= (uint8_t)~UP_KIND_X;                  /* (as one of before: through from25) */
         up_cvalues(&c, r);
         oldbad += r[P_X8] != v[P_ATK] || r[P_X11] != v[P_REL] || r[P_ED_FLT] != v[P_ED_FLT] / 2;
     }
     CHK(!bad, "300 USER sounds stored and read: %u values changed", (unsigned)bad);
+    {   /* (after 2.7) one stored as the kind of before, B on A's pitch: read, the original's kind, B's amount its own */
+        int16_t v[P_NALL], r[P_NALL];
+        up_crec_t c;
+        up_defs(ENGI_POLYMOD, v);
+        v[P_E4] = 70, v[P_E5] = PRO_R_BA, v[P_X5] = 0, v[P_X6] = 0;
+        up_pack(&c, ENGI_POLYMOD, "TEST", v, 1);
+        up_cvalues(&c, r);
+        CHK(r[P_X5] == 9 && r[P_X6] == 70 && !r[P_E4], "a USER sound of the kind of before, read: the original's (%d %d %d)", r[P_X5], r[P_X6], r[P_E4]);
+    }
     CHK(!oldbad, ".. and the same records without 2.6's mark: made this engine's (%u not)", (unsigned)oldbad);
 }
 static void factory(void)
@@ -438,6 +486,7 @@ int main(void)
     factory();
     ranges();
     clicks();
+    made_new();
     old_sounds();
     chord();
     store();

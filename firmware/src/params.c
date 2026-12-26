@@ -658,7 +658,8 @@ static uint32_t page_id(const page_t *pg, uint32_t slot)
             return 0xFFu;
         if (e->panel) {
             const lnp_sw_t *w = lnp_sw_at(TSEL->eng_req % NENGINES, id);
-            return w ? w->id : id < e->panel->n ? e->panel->k[id].id : 0xFFu;
+            id = w ? w->id : id < e->panel->n ? e->panel->k[id].id : 0xFFu;
+            return e->sw && id >= P_SW0 && id < P_SW0 + P_SWN && e->sw->sw[id - P_SW0].ml ? e->sw->sw[id - P_SW0].ml : id;
         }
         return id < 8u && e->edit[id].label && e->edit[id].label[0] != '-' ? P_E0 + id : 0xFFu;   /* (its EDIT 1, EDIT 2) */
     }
@@ -689,7 +690,8 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         *valp = 0;
         return 0;
     }
-    if (pg->scope == SC_STEP || pg->scope == SC_TRK) {
+    if (pg->scope == SC_STEP || pg->scope == SC_TRK ||
+        (pg->scope == SC_TRACK && id >= P_SW0 && id < P_SW0 + P_SWN)) {   /* (2.7: over several values: lnp_ui.c lnp_panel_vp) */
         *valp = 0;
         return 0;
     }

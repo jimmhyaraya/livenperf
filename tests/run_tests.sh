@@ -202,6 +202,13 @@ run "1.2 GLO > VELO on the SMK-37: HARD from the factory, a MIN per engine" "$OU
 $CC -O1 -g -w -DLNP_CHIP=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_chip_test" tests/lnp_chip_test.c -lm
 run "LIVEnPERF 1.1: CHIP plays TRIO's sounds as they were; retired engines' sounds to the nearest; none offered" \
     "$OUT/lnp_chip_test"
+for b in fm1: "smk:-DBOARD_SMK37=1"; do
+    san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \
+        -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_pro27_${b%%:*}" tests/lnp_pro27_test.c -lm &&
+    run "LIVEnPERF 2.7 (${b%%:*}): J-PRO's new controls through the voice (A's level, NOISE, A's FREQUENCY, CUTOFF past 10, B's KEYBOARD, the LFO's SHAPE switches, WHEEL-MOD by the wheel, SOURCE MIX, the vibrato off A; 300 at random bounded)" "$OUT/lnp_pro27_${b%%:*}"
+done
+$CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -Itests -o "$OUT/lnp_xpack_test" tests/lnp_xpack_test.c -lm
+run "LIVEnPERF 2.7: an engine's own values packed in a USER record (J-PRO: every value at its ends, 20000 at random, the layout by the spec, records of 2.6 as 2.6 read them, damaged records in range)" "$OUT/lnp_xpack_test"
 $CC -O1 -g -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_nochip_test" tests/lnp_nochip_test.c -lm
 run "LIVEnPERF 2.7: CHIP and OPS4 retired: their sounds to the nearest, the bank's numbers kept, offered nowhere" \
     "$OUT/lnp_nochip_test"
@@ -309,6 +316,13 @@ run "LIVEnPERF 2.4: no sum past 32 bits in the render: every preset at full, eve
 run "LIVEnPERF 2.4: an automatic write never while a voice sounds" sh tests/lnp_aq24.sh
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_stuck_test" tests/lnp_stuck_test.c -lm
 run "LIVEnPERF 1.4.3: no note left sounding (LATCH off with a key held, a sound changed under the ARP and the pedal, a note again on another track)" "$OUT/lnp_stuck_test"
+# LIVEnPERF 2.7: GLO > PLAY > NOTES (SAFE / NORMAL / MAX): the limits on 1..3 parts, the page, the setting; MAX sounds as with no limits
+for b in "" "-DBOARD_SMK37=1"; do
+    $CC -O2 -w $b -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_notes_test" tests/lnp_notes_test.c -lm
+    $CC -O2 -w $b -DLNP_LOAD=0 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_notes_off" tests/lnp_notes_test.c -lm
+    run "LIVEnPERF 2.7: SAFE / NORMAL / MAX, the notes at once by engine $b" "$OUT/lnp_notes_test"
+    run "LIVEnPERF 2.7: MAX sounds as the core with no limits $b" sh -c "[ \"\$($OUT/lnp_notes_test hash)\" = \"\$($OUT/lnp_notes_off hash)\" ]"
+done
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -DLNP_TEXTURE=1 -DLNP_SEQ_UI=1 -o "$OUT/fx251_test" tests/fx251_test.c -lm
 run "after Felucca 1.4 / 1.5: INSERT, filter TYPE, ENV SYNC, LFO 2, drum mutes, MIDI LEARN" "$OUT/fx251_test"
 
