@@ -57,10 +57,6 @@ static uint32_t changed(char *what, size_t n)
         if (s0.x[i] != s1.x[i] && !(i >= 4u && i <= 9u && s0.x[3] != s1.x[3]))
             NOTE(" %s", XN[i]);                   /* (ALGORITHM: the new track's page, ui.c page_fix, is the same move) */
 #undef NOTE
-    if (s0.g[G_DRLVL] != s1.g[G_DRLVL] && s0.p[TRK_DRUM][P_LEVEL] != s1.p[TRK_DRUM][P_LEVEL] &&
-        s1.g[G_DRLVL] == s1.p[TRK_DRUM][P_LEVEL])
-        c--;                                      /* (2.7: the drums' volume, the fourth wheel's on their pages: one
-                                                   * value kept in two places, lnp_parts.c lnp_drlink) */
     return c;
 }
 static uint32_t enc_of(uint32_t role)             /* the FM-1: the encoder of a role (EN_SELECT .. EN_K4) */
