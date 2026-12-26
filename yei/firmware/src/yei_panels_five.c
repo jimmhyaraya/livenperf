@@ -410,7 +410,7 @@ static void yfive_kturn(track_t *t, uint32_t id, int32_t s)
 static const yei_psec_t YF_KS_MOD[] = {{"POLY-MOD", 0, 1}, {"LFO", 2, 2}, {"WHEEL", 3, 3}, {"GLIDE", 4, 4}, {0}},
                         YF_KS_FX[] = {{"SOUND", 0, 0}, {"REVERB", 1, 2}, {"ECHO", 3, 6}, {"OUTPUT", 7, 7}, {0}},
                         YF_KS_OSC[] = {{"OSC A", 0, 1}, {"OSC B", 2, 4}, {"MIXER", 5, 7}, {0}},
-                        YF_KS_FLT[] = {{"FILTER", 0, 3}, {"FILTER ENV", 4, 7}, {0}};
+                        YF_KS_FLT[] = {{"FILTER", 0, 3}, {"FILTER", 4, 7}, {0}};   /* (one block on the original, its envelope in it) */
 static const char *const YF_DIAL[YEI_NPG][8] = {
     {"FILT ENV", "OSC B", "FREQ", "SOURCE", "TIME", 0, 0, 0},
     {"FREQ", "WIDTH", "FREQ", "FINE", "WIDTH", "OSC A", "OSC B", "NOISE"},
