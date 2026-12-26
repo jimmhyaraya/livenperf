@@ -1339,6 +1339,35 @@ static int8_t c1v_set = -1;                             /* the console's "c1v N"
 #ifndef C1V_TICKS                                       /* a clock for the second core's time in a block (0: none) */
 #define C1V_TICKS() 0u
 #endif
+/* The share, balanced by the time each core took in the blocks before (a voice here and there, the effects, what this
+ * core has after its voices, all smoothed over 8 blocks): the one that leaves the block the shortest. A fixed half left
+ * this core waiting with dear voices and the reverb and the echo on (J-PRO on the Pro: 98 % of a block, 2026-12-26). The
+ * sound does not depend on it (above). No clock, or nothing timed yet: C1FX_SHARE, C1V_SHARE; "c1v N": N */
+typedef struct { int32_t v0, v1; } c1b_t;               /* a voice's ticks on this core, on the second */
+static c1b_t c1b[NTRK];
+static int32_t c1b_fx, c1b_post;                        /* the effects' there; this core's after its last voice */
+static uint32_t c1b_t1, c1b_tf;                         /* its last job's voices, effects (read after the wait) */
+static uint32_t c1b_end, c1b_wait;                      /* when that was (0: no voice this block); its waits since */
+static void c1b_to(int32_t *a, int32_t t)
+{
+    *a += *a ? (t - *a) / 8 : t;
+}
+static uint32_t c1b_share(uint32_t ti, uint32_t q, uint32_t fx, uint32_t dflt)      /* of q voices, with the effects or not */
+{
+    const c1b_t *b = &c1b[ti % NTRK];
+    int32_t v1 = b->v1 ? b->v1 : b->v0, best = 0x7FFFFFFF;
+    uint32_t k, r = 0;
+    if (c1v_set >= 0 || !b->v0)
+        return dflt;
+    for (k = 0; k < q; k++) {
+        int32_t here = (int32_t)(q - k) * b->v0, there = (int32_t)k * v1, t = (here > there ? here : there) + c1b_post;
+        if (fx && there + c1b_fx > t)
+            t = there + c1b_fx;
+        if (t < best)
+            best = t, r = k;
+    }
+    return r;
+}
 /* the engines whose voices may be shared (bit e: engine e), each one after tests/yei_c1v_test.c passed with it, under
  * ThreadSanitizer too: J-FISA (WHEEL), J-106, J-MINI, J-PRO, J-C80, J-B3, J-OBX, J-8, J-DX7 (FM6), J-CZ1 (PHASE). J-MINI
  * and J-CZ1 with their noise on stay here (c1v_noise). Not J-BEAT (nothing to gain) */
@@ -1403,10 +1432,13 @@ static void c1v_job(uint32_t arg)                       /* the second core's: th
             c1v_buf[0][i] = c1v_buf[1][i] = 0;
         c1v_r[1][0] = c1v_r[1][1] = 0;
         c1v_do(1, a, b, c1v_buf[0], c1v_buf[1]);
+        c1b_t1 = C1V_TICKS() - t0;
     }
     if (arg >> 16) {
+        uint32_t f0 = C1V_TICKS();
         C1_MARK();                                      /* the voices are the first core's from here on */
         c1fx_render();
+        c1b_tf = C1V_TICKS() - f0;
     }
     t0 = C1V_TICKS() - t0;
     if (t0 > c1v_job_max)
@@ -1713,7 +1745,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
                 fxj = 0;
 #endif
             if (nr >= 2u && (C1V_ENGINES >> (t->engine & 31u) & 1u) && !c1v_noise(t, nr))
-                k1 = fxj || pair ? C1FX_SHARE(nr) : C1V_SHARE(nr);
+                k1 = c1b_share(ti, nr, fxj, fxj || pair ? C1FX_SHARE(nr) : C1V_SHARE(nr));
             k1 = k1 >= nr ? nr - 1u : k1;
             arg = (nr - k1) | nr << 8 | fxj << 16;
             c1v_step[0] = c1v_step[1] = 0;              /* (before the job: it writes d->next) */
@@ -1732,7 +1764,10 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             else if (fxj)
                 c1fx_busy = 1, c1fx_due = 0;
         }
+        c1b_end = C1V_TICKS();
         c1v_do(0, 0, nr - k1, out, SPREAD_BUF(t));
+        if (nr)
+            c1b_to(&c1b[ti % NTRK].v0, (int32_t)((C1V_TICKS() - c1b_end) / (nr - k1)));
         if (k1) {
             uint32_t w0 = C1V_TICKS();
             c1v_blocks++;
@@ -1762,6 +1797,8 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
                 c1v_lost++;
                 c1fx_fail |= c1fx_busy, c1fx_busy = 0;  /* (and the effects of the same job) */
             }
+            else
+                c1b_to(&c1b[ti % NTRK].v1, (int32_t)(c1b_t1 / k1));
             w0 = C1V_TICKS() - w0;
             if (w0 > c1v_wait_max)
                 c1v_wait_max = w0;
@@ -1773,6 +1810,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
                     sb[i] += c1v_buf[1][i];
             }
         }
+        c1b_end = nr ? C1V_TICKS() | 1u : 0u, c1b_wait = 0;
         vdc_r[ti % NTRK][0] += c1v_r[0][0] + c1v_r[1][0];
         vdc_r[ti % NTRK][1] += c1v_r[0][1] + c1v_r[1][1];
     }
