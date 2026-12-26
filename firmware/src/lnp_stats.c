@@ -18,12 +18,7 @@ enum { LNP_ST_UPTIME, LNP_ST_CPU_Q8, LNP_ST_AUDIO_MAX_US, LNP_ST_LATE, LNP_ST_HA
        LNP_ST_PREV_RST, LNP_ST_RST_SRC, LNP_ST_CRASHES, LNP_ST_CRASH_PC, LNP_ST_USB_RESETS, LNP_ST_USB_SUSPENDS,
        LNP_ST_USB_RETRIES, LNP_ST_USB_STALLS, LNP_ST_USB_MAX_GAP, LNP_ST_MIDI_RX, LNP_ST_MIDI_TX, LNP_ST_FLASH_MAX_MS,
        LNP_ST_FLASH_WRITES, LNP_ST_SHOW, LNP_ST_SONG, LNP_ST_PART, LNP_ST_PLAYING,
-       LNP_ST_FLASH_ID, LNP_ST_VOICES, LNP_ST_LOOP_MAX_MS, LNP_ST_LOOP_SLOW, LNP_ST_LOOP_SLOW_AT, LNP_ST_SX_DROPS,
-       LNP_ST_ERASES, LNP_ST_ERASE_MAX_US, LNP_ST_SX_IN, LNP_ST_SX_LOST, LNP_ST_SX_OUT, LNP_ST_N };   /* (0.5: the flash's JEDEC id, after the rest: same version;
-                                                          * 1.1: the voices sounding now, every synth part; 1.4.3: the
-                                                          * main loop's longest turn, its turns of 1 s or more and when
-                                                          * the last, the replies dropped, every erase and the longest;
-                                                          * the SysEx frames in, lost in (one still waiting), replies out) */
+       LNP_ST_FLASH_ID, LNP_ST_N };                      /* (0.5: the flash's JEDEC id, after the rest: same version) */
 #if LNP_HW
 static uint32_t lowram_state(void);                      /* main.c (after this file), as console.c has them */
 static uint32_t stack_free_main(void), stack_free_sup(void);
@@ -35,77 +30,12 @@ static int lnp_t_cmd(const uint8_t *a, uint32_t na);
 UI_SMALL static void lnp_bk_u35(uint32_t v) { uint32_t i; for (i = 0; i < 5u; i++) ed_b((v >> (7u * i)) & 127u); }
 static uint32_t lnp_sv_req;                              /* (lnp_state.c) the last request: STATE's watch alive */
 static int lnp_sv_cmd(const uint8_t *a, uint32_t na);
-/* (LIVEnPERF 1.4, Web Developer 2026-12-13: the editor's Hear in one message, not ~13 TRACK_PARAM one after another)
- * cmd 101 TRACK_PUT: track, engine, preset, P_COUNT x v14 -> track, rc. The whole sound on the track, in RAM, as
- * TRACK_DUMP reads it (each value clamped for that engine), every parameter, the mix too; SHOW and playing as
- * TRACK_PARAM (no flash). (2.6) Then, optional: the engine's own values, NPX x v14, then VINTAGE's (without them: its preset's); or, in
- * their place, one byte 1: a USER sound stored before 2.6 (its record's values), converted as the unit does. rc 1: the drum track, an engine there is not, a short frame */
-#define LNP_ED_TRACK_PUT 101u
-static void ed_known(uint32_t k, uint32_t id);           /* (editor.c, after this file) */
-UI_SMALL static int lnp_track_put(const uint8_t *a, uint32_t na)
-{
-    int16_t v[P_NALL];
-    track_t *t;
-    uint32_t i, k = na ? a[0] : 0u, e, ps;
-    int32_t reg = 0;
-    ed_b(k);
-    if (na < 3u + 2u * P_COUNT || k >= NTRK || is_drum(&trk[k]) || a[1] >= NENGINES) {
-        ed_b(1);
-        return 1;
-    }
-    t = &trk[k];
-    e = a[1], ps = a[2];
-    if (org_reg_live(e, (int32_t)(a[3u + 2u * P_E0] | a[4u + 2u * P_E0] << 7) - 8192)) {   /* (2.6: J-FISA's, up_eng) */
-        reg = 16;
-        if (!org_fac_live(&e, &ps))
-            e = ENGI_FISA, ps = 0;
-    }
-    for (i = 0; i < P_COUNT; i++)
-        v[i] = (int16_t)((int32_t)(a[3u + 2u * i] | a[4u + 2u * i] << 7) - 8192 - (i == P_E0 ? reg : 0));
-    {   /* (its own values alone: the others came) */
-        int16_t w[P_NALL];
-        preset_x(w, e, ps < ENGINES[e]->npresets ? ps : 0u);
-        for (i = P_X0; i < P_NALL; i++)
-            v[i] = w[i];
-        i = P_X0;
-    }
-    if (na >= 3u + 2u * P_VINT) {                        /* (without VINTAGE, an editor of before it: 0) */
-        for (; i < (na >= 3u + 2u * P_NALL ? P_NALL : P_VINT); i++)
-            v[i] = (int16_t)((int32_t)(a[3u + 2u * i] | a[4u + 2u * i] << 7) - 8192);
-        if (ENGINES[e]->older)                           /* (2.7: before its values are clamped) */
-            ENGINES[e]->older(v);
-    } else if (na == 4u + 2u * P_COUNT && a[3u + 2u * P_COUNT] == 1u && ENGINES[e]->from25) {
-        int16_t def[P_NALL];
-        up_defs(e, def);
-        up_xvals(e, 0, 0, v, def);
-    }
-    up_clampv(e, v);
-    sound_change(t);                                     /* (as up_load_to: what sounds fades with the old sound) */
-    panic_req |= (uint8_t)(1u << k);
-    fm1_irq_off();
-    t->eng_req = (uint8_t)e;
-    for (i = 0; i < P_NALL; i++)
-        t->p[i] = v[i];
-    t->preset = (uint8_t)(ps < ENGINES[e]->npresets ? ps : 0u);   /* (Auditor 1.4 M1: a preset there is) */
-    fm1_irq_on();
-    fm6_track_loaded(t);
-    t->user = 0;
-    for (i = 0; i < P_NALL; i++)
-        ed_known(k, i);                                  /* (the editor's own: no WATCH push back) */
-    if (t == TSEL)
-        sync_reload = 1;
-    ui.force = 1;
-    ed_b(0);
-    return 1;
-}
 UI_SMALL static int lnp_on_ed_cmd(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 1: a LIVEnPERF command (reply built) */
 {
     uint32_t v[LNP_ST_N], i;
     lnp_sv_req = fm1_ms;
     if (cmd == 99u)
         return lnp_sv_cmd(a, na);
-    if (cmd == LNP_ED_TRACK_PUT)
-        return lnp_track_put(a, na);
 #if LNP_TEST
     if (cmd == LNP_ED_TEST)
         return lnp_t_cmd(a, na);
@@ -116,20 +46,7 @@ UI_SMALL static int lnp_on_ed_cmd(uint32_t cmd, const uint8_t *a, uint32_t na)  
 #if LNP_HW
         felucca_dbg.max_us = 0, felucca_dbg.late = 0;
 #endif
-        shed_count = 0, voice_kills = 0, lnp_flash_max = 0, usb.max_gap = 0, lnp_loop_max = 0;
-#if LNP_PROF
-        memset(lnp_pf, 0, sizeof lnp_pf);
-#endif
-#if LNP_PROF || LNP_SWITCH
-        if (na >= 1u)                                    /* (STATS_CLR n: the USB audio's switches, cpu1.h; 0 as 2.6.2) */
-            lnp_pf_sw = a[0] & 127u;
-#endif
-#if LNP_SWITCH
-        fx_here_n = 0;
-#endif
-#if LNP_HW
-        lnp_er_max = 0;
-#endif
+        shed_count = 0, voice_kills = 0, lnp_flash_max = 0, usb.max_gap = 0;
     }
     memset(v, 0, sizeof v);
     v[LNP_ST_UPTIME] = fm1_ms;
@@ -174,33 +91,9 @@ UI_SMALL static int lnp_on_ed_cmd(uint32_t cmd, const uint8_t *a, uint32_t na)  
     v[LNP_ST_PART] = lnp_scene;
     v[LNP_ST_PLAYING] = song.playing;
     v[LNP_ST_FLASH_ID] = lnp_flash_id;
-    v[LNP_ST_LOOP_MAX_MS] = lnp_loop_max;
-    v[LNP_ST_LOOP_SLOW] = lnp_loop_slow;
-    v[LNP_ST_LOOP_SLOW_AT] = lnp_loop_slow_at;
-    v[LNP_ST_SX_DROPS] = lnp_sx_drops;
-    v[LNP_ST_SX_IN] = lnp_sx_in;
-    v[LNP_ST_SX_LOST] = lnp_sx_lost;
-    v[LNP_ST_SX_OUT] = lnp_sx_out;
-#if LNP_HW
-    v[LNP_ST_ERASES] = lnp_er_n;
-    v[LNP_ST_ERASE_MAX_US] = lnp_er_max;
-#endif
-    for (i = 0; i < NPART; i++) {                        /* (1.1: the HIL's cpu suite checks its notes sound) */
-        uint32_t k;
-        for (k = 0; k < NVOICE; k++)
-            v[LNP_ST_VOICES] += trk[i].v[k].active != 0;
-    }
     ed_b(LNP_STATS_VER);
-    ed_b(LNP_ST_N + (LNP_PROF ? 3u * PF_N + 1u : LNP_SWITCH ? 2u : 0u));
+    ed_b(LNP_ST_N);
     for (i = 0; i < LNP_ST_N; i++)
         lnp_bk_u35(v[i]);
-#if LNP_PROF                                             /* (a measuring build: cpu1.h; sum, longest, count, in ticks) */
-    for (i = 0; i < PF_N; i++)
-        lnp_bk_u35(lnp_pf[i].sum), lnp_bk_u35(lnp_pf[i].max), lnp_bk_u35(lnp_pf[i].n);
-    lnp_bk_u35(lnp_pf_sw);                               /* (the last value: the switches as they are) */
-#elif LNP_SWITCH                                         /* (the switches' build: fx_here_n, then the switches, the last value) */
-    lnp_bk_u35(fx_here_n);
-    lnp_bk_u35(lnp_pf_sw);
-#endif
     return 1;
 }

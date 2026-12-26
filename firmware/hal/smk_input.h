@@ -106,7 +106,6 @@ static volatile uint8_t smk_pad_piano;
 static uint8_t smk_pad_note[SMK_NPAD];   /* the note key a pad pressed (+1; 0 = none): its release ends that one */
 static volatile uint16_t smk_pad_pick;   /* pads that go to the UI (picker, TRACKS track pads): a hit sets its bit here, no note */
 static volatile uint16_t smk_pick_hits;  /* bit per hardware pad */
-static volatile uint32_t smk_pick_ms;    /* (LIVEnPERF 2.1) the last pick hit, its ms (the TAP pad: the hit's time, not the frame's) */
 static volatile uint8_t smk_pad_grid;    /* the pads are a 1..16 grid (steps, tiles): white key w = pad w */
 /* the pads' two states on the PLAY layer (the UI sets them; KNOB BANK + FADER BANK toggles): DRUM KIT (the default) a
  * pad plays its drum sound whatever track is selected (white key w = lane w, as on the drum track), STEPS a pad is a
@@ -157,7 +156,6 @@ static volatile struct {
 /* SLOOP 2.7: buttons held over MIDI (GLO > MIDI 3 > REMOTE: src/ui_input.c remote_poll), bit i = button i: read as
  * closed by the debounce (smk__buttons), as fm1_input.h does */
 static volatile uint32_t fm1_remote_btn;
-static volatile uint32_t fm1_ms, fm1_press_ms;  /* (LIVEnPERF 1.0.1: a button's press, its ms, for TAP; fm1_ms core.h's) */
 static volatile uint32_t fm1_remote_keys;        /* LIVEnPERF, the hardware tests' build: the keys held by TEST */
 static volatile uint32_t fm1_t_ktk, fm1_t_kbits; /* (the same build: the frame a key went down, TEST's KEY marks) */
 #if defined(LNP_TEST) && LNP_TEST
@@ -176,15 +174,9 @@ static volatile uint32_t smk_t_pstart[16];     /* (the same build: when a pad's 
 #define SMK_EXTQ 32u
 static volatile uint16_t smk_extq[SMK_EXTQ];
 static volatile uint8_t smk_extq_w, smk_extq_r;
-static volatile uint8_t smk_ext_touch;   /* (LIVEnPERF 2.0, QA NV-15) an ext key, a DAW / DRUM KIT / STEPS pad hit: the main
-                                         * loop's no to a question armed (lnp_pads_poll) */
 
-static uint8_t fm1_led[SMK_NLED];     /* 1 = lit (button LED i = button i); (LIVEnPERF 1.0.1) 2 = a glow; (1.2.3) 3 = mid */
+static uint8_t fm1_led[SMK_NLED];     /* 1 = lit (button LED i = button i) */
 static volatile uint32_t smk_ledw[2]; /* per LED group: 0xFFFF0000 | low half (LED lines active low) */
-static volatile uint32_t smk_ledg[2]; /* (LIVEnPERF 1.0.1) the same with the glowing ones lit: the first smk_glow ticks */
-static volatile uint8_t smk_glow = 1; /* of the frame (of 16), a glow a sixteenth or so of a lit LED's time */
-static volatile uint32_t smk_ledm[2]; /* (LIVEnPERF 1.2.3) the same with the mid ones lit (fm1_led 3): the first smk_mid ticks */
-static volatile uint8_t smk_mid = 3;  /* (PLAY's beats: Jim's three levels, glow < mid < lit) */
 static volatile uint32_t smk_muxw = 0xFFFFFFC7u;  /* AND masks over the whole 32-bit word: only the low half */
 static uint8_t smk_col, smk_grp, smk_slot, smk_adc_slot = 0xFF;
 
@@ -234,7 +226,7 @@ FM1_INLINE uint32_t smk__rows(void)             /* 1 = closed */
 FM1_INLINE void smk__shift(uint32_t col)        /* start the DMA of column col's word (needs a static buffer) */
 {
     static uint32_t w;
-    w = SMK_COLW(col) & (col < smk_glow ? smk_ledg : col < smk_mid ? smk_ledm : smk_ledw)[smk_grp] & smk_muxw;   /* (LIVEnPERF 1.0.1: the glow; 1.2.3 the mid) */
+    w = SMK_COLW(col) & smk_ledw[smk_grp] & smk_muxw;
     SMK_SPI2_CON |= 0x4000u;
     SMK_SPI2_ADR = (uint32_t)(uintptr_t)&w;
     SMK_SPI2_CNT = 4u;
@@ -314,7 +306,7 @@ static void fm1_input_init(void)
     smk__pin_in_pu(FM1_PH, (1u << 6) | (1u << 8) | (1u << 9));
     smk__pin_analog(FM1_PA, (1u << 8) | (1u << 10));             /* ADC ch1, ch2 */
     smk__pin_analog(FM1_PC, 1u << 9);                            /* ADC ch8 (PC9 never an SPI1 clock) */
-    smk_ledw[0] = smk_ledw[1] = smk_ledg[0] = smk_ledg[1] = smk_ledm[0] = smk_ledm[1] = 0xFFFFFFFFu;
+    smk_ledw[0] = smk_ledw[1] = 0xFFFFFFFFu;
     smk_muxw = 0xFFFFFFC7u;                                      /* mux address 0 (bits 3..5) */
     smk__common(2);
     SMK_IOMAP_CON1 = (SMK_IOMAP_CON1 & ~0x30000u) | 0x20000u;    /* SPI2 group C: PA3 / PA4 */
@@ -338,8 +330,6 @@ static void smk__extq(uint32_t k, uint32_t vel)
     if ((uint8_t)(w + 1u) % SMK_EXTQ == smk_extq_r)
         return;
     smk_extq[w] = (uint16_t)(k << 8 | vel);
-    if (vel)
-        smk_ext_touch = 1;
     smk_extq_w = (uint8_t)((w + 1u) % SMK_EXTQ);
 }
 
@@ -416,7 +406,7 @@ static void smk__buttons(void)
         *c = 0;
         fm1_in.buttons ^= bit;
         if (!on)
-            fm1_in.pressed |= bit, fm1_press_ms = fm1_ms;   /* (LIVEnPERF 1.0.1) */
+            fm1_in.pressed |= bit;
         else
             fm1_in.released |= bit;
     }
@@ -454,21 +444,12 @@ static void smk__encoders(void)                    /* stock decoder: 3-state win
 
 static void smk__leds(void)                        /* the next frame shows the other group */
 {
-    uint32_t g, i, w[2] = {0xFFFFu, 0xFFFFu}, d[2] = {0xFFFFu, 0xFFFFu}, m[2] = {0xFFFFu, 0xFFFFu};
-    for (i = 0; i < SMK_NLED; i++) {
-        if (fm1_led[i] == 1u)
+    uint32_t g, i, w[2] = {0xFFFFu, 0xFFFFu};
+    for (i = 0; i < SMK_NLED; i++)
+        if (fm1_led[i])
             w[SMK_LEDC[i] >> 4] &= ~(1u << (SMK_LEDC[i] & 15u));
-        if (fm1_led[i] == 1u || fm1_led[i] == 3u)   /* (LIVEnPERF 1.2.3: lit or mid) */
-            m[SMK_LEDC[i] >> 4] &= ~(1u << (SMK_LEDC[i] & 15u));
-        if (fm1_led[i])                             /* (LIVEnPERF 1.0.1: lit or glowing) */
-            d[SMK_LEDC[i] >> 4] &= ~(1u << (SMK_LEDC[i] & 15u));
-    }
     smk_ledw[0] = 0xFFFF0000u | w[0] | 0x38u;       /* (bits 3..5: the mux address, ANDed in) */
     smk_ledw[1] = 0xFFFF0000u | w[1] | 0x38u;
-    smk_ledg[0] = 0xFFFF0000u | d[0] | 0x38u;
-    smk_ledg[1] = 0xFFFF0000u | d[1] | 0x38u;
-    smk_ledm[0] = 0xFFFF0000u | m[0] | 0x38u;
-    smk_ledm[1] = 0xFFFF0000u | m[1] | 0x38u;
     g = smk_grp ^ 1u;
     smk_grp = (uint8_t)g;
 }
@@ -501,30 +482,18 @@ static void fm1__frame(void)
 #define SMK_PAD_OFF 12u           /* below base + this: released */
 #define SMK_PAD_PEAKN 3u          /* samples (2.4 ms apart) for the peak */
 
-static void smk__pick(uint32_t p, uint32_t ago)      /* a picked pad's hit, ago ms before now */
-{
-    smk_pick_hits |= (uint16_t)(1u << p);
-    smk_pick_ms = fm1_ms - ago;                       /* (LIVEnPERF 2.1: the hit's ms, the TAP pad's: lnp_pads.c) */
-}
-#define SMK_PICKED(p) (((smk_pad_pick >> (p)) & 1u) && !smk_pad_daw)
-/* (LIVEnPERF 2.5.1, QA S25-07) the drums' GRID: a step is a switch too, by smk__pad_fn, its key held as the pad is */
-#define SMK_STEP(p) (smk_pad_grid && !smk_pad_daw && !((smk_pad_pick >> (p)) & 1u))
-static uint16_t smk_pad_asn;                          /* (QA S25-08) pads whose hit smk__pad sent: it sends the release too,
-                                                       * the GRID opened or not while they are held */
 static void smk__padq(uint32_t pad, uint32_t vel)     /* a pad hit (vel) or release (0): its white key */
 {
     int32_t n0 = smk_pad_piano ? SMK_PIANO_NOTE[pad] : (int32_t)SMK_WHITE_NOTE[smk_pad_grid ? pad : SMK_WHITE_OF_PAD(pad)];
     uint32_t n, bit;
-    if (vel && smk_pad_note[pad])
-        smk__padq(pad, 0);                            /* (its key before, never left down) */
     if (vel) {
         if (smk_pad_daw) {                            /* DAW mode: the pad itself */
             smk_pad_note[pad] = (uint8_t)(SMK_EXT_DAW + pad);
             smk__extq(SMK_EXT_DAW + pad, vel);
             return;
         }
-        if ((smk_pad_pick >> pad) & 1u) {             /* (LIVEnPERF 2.5: smk__pad_fn says when, below) */
-            smk__pick(pad, 0);
+        if ((smk_pad_pick >> pad) & 1u) {
+            smk_pick_hits |= (uint16_t)(1u << pad);
             return;
         }
         if ((smk_pad_drums || smk_pad_steps) && !smk_pad_piano && !smk_pad_grid) {   /* DRUM KIT / STEPS: no note key */
@@ -559,57 +528,6 @@ static void smk__padq(uint32_t pad, uint32_t vel)     /* a pad hit (vel) or rele
     fm1_in.notes = fm1_in.knotes | fm1_in.pnotes | SMK_TKEYS;
 }
 
-/* LIVEnPERF 2.5 (from the Yei Edition's 0.6, on a player's report): a pad as a function button (smk_pad_pick) switched two
- * or three times for one press, the finger's tremble round SMK_PAD_OFF. One press = one hit: down over base + SMK_FN_ON
- * (for 150 ms after a release a third of that press, up to SMK_FN_SPR: the rubber springs back, after a hard one more; two
- * soft taps are two, QA S25-05) for 3 samples, up under base + SMK_FN_OFF for 29 ms in
- * a row, no second hit within 91 ms (two taps 120 ms apart are two). smk_pick_ms: when the finger touched (over
- * SMK_FN_AT), soft or hard, for TAP; a finger that rested on the pad longer than SMK_FN_AGO: the threshold's. Every pad,
- * always: one held while its job changes gives nothing till it is let go. The pads' notes: smk__pad's, as they were */
-#define SMK_FN_ON 64u
-#define SMK_FN_SPR 96u
-#define SMK_FN_OFF 40u
-#define SMK_FN_AT 24u
-#define SMK_FN_DN 3u              /* samples, 2.4 ms apart */
-#define SMK_FN_UP 12u
-#define SMK_FN_LOCK 38u
-#define SMK_FN_AGO 28u
-#define SMK_FN_GAP 8u             /* at rest that end a touch (a landing's bounce: fewer) */
-#define SMK_FN_SPRN 62u
-static struct { uint8_t st, lock, age, gap, spr, pk; } smk_fn[SMK_NPAD];   /* st: 0x80 down | samples towards the other;
-                                                                          * pk: the press's peak / 4 */
-static void smk__pad_fn(uint32_t p, uint32_t raw, uint32_t base)
-{
-    uint32_t st = smk_fn[p].st, down = st & 0x80u, gap = smk_fn[p].gap, age = smk_fn[p].age, spr = smk_fn[p].spr, on;
-    if (smk_fn[p].lock)
-        smk_fn[p].lock--;
-    gap = raw > base + SMK_FN_AT ? 0u : gap < 255u ? gap + 1u : 255u;
-    age = gap >= SMK_FN_GAP || (!age && gap) ? 0u : age < 255u ? age + 1u : 255u;
-    spr = down ? SMK_FN_SPRN : spr ? spr - 1u : 0u;
-    if (down && raw > base && (raw - base) >> 2 > smk_fn[p].pk)
-        smk_fn[p].pk = (uint8_t)((raw - base) >> 2 > 255u ? 255u : (raw - base) >> 2);
-    on = spr ? smk_fn[p].pk * 4u / 3u : 0u;
-    on = on < SMK_FN_ON ? SMK_FN_ON : on > SMK_FN_SPR ? SMK_FN_SPR : on;
-    smk_fn[p].gap = (uint8_t)gap, smk_fn[p].age = (uint8_t)age, smk_fn[p].spr = (uint8_t)spr;
-    if (down ? raw >= base + SMK_FN_OFF : raw <= base + on) {
-        st = down;
-    } else if ((++st & 0x7Fu) >= (down ? SMK_FN_UP : SMK_FN_DN)) {
-        st = down ^ 0x80u;
-        if (st)
-            smk_fn[p].pk = 0;
-        if (st && !smk_fn[p].lock) {
-            smk_fn[p].lock = SMK_FN_LOCK;
-            if (SMK_PICKED(p))
-                smk__pick(p, (age > SMK_FN_AGO ? SMK_FN_DN : age) * 12u / 5u);
-            else if (SMK_STEP(p) && !((smk_pad_asn >> p) & 1u))
-                smk__padq(p, smk_vel7(smk_curve(smk_trim_pad[p], raw)));
-        }
-        if (!st && (SMK_STEP(p) || !fm1_in.pad_st[p]))
-            smk__padq(p, 0);                          /* (a step's key; off the GRID by now, if smk__pad's is past) */
-    }
-    smk_fn[p].st = (uint8_t)st;
-}
-
 static void smk__pad(uint32_t p, uint32_t raw)
 {
     uint32_t base = fm1_in.pad_base[p], st = fm1_in.pad_st[p];
@@ -633,7 +551,6 @@ static void smk__pad(uint32_t p, uint32_t raw)
     }
 #endif
     fm1_in.pad_raw[p] = (uint16_t)raw;
-    smk__pad_fn(p, raw, base);                              /* (LIVEnPERF 2.5) */
     if (st == 0u) {
         if (raw > base + SMK_PAD_ON) {
 #if defined(LNP_TEST) && LNP_TEST
@@ -657,10 +574,7 @@ static void smk__pad(uint32_t p, uint32_t raw)
         }
         fm1_in.pad_st[p] = 0x80;
         fm1_in.pad_low[p] = 0;
-        if (!SMK_PICKED(p) && !SMK_STEP(p)) {               /* (LIVEnPERF 2.5: a picked one: smk__pad_fn) */
-            smk_pad_asn = (uint16_t)(smk_pad_asn | 1u << p);
-            smk__padq(p, smk_vel7(smk_curve(smk_trim_pad[p], fm1_in.pad_peak[p])));
-        }
+        smk__padq(p, smk_vel7(smk_curve(smk_trim_pad[p], fm1_in.pad_peak[p])));
         return;
     }
     fm1_in.pad_press[p] = (uint8_t)(raw <= 0x200u ? raw >> 4 : (raw - 0x200u) / 4u + 32u > 127u ? 127u
@@ -669,9 +583,7 @@ static void smk__pad(uint32_t p, uint32_t raw)
         if (++fm1_in.pad_low[p] >= 2u) {
             fm1_in.pad_st[p] = 0;
             fm1_in.pad_press[p] = 0;
-            if (!SMK_STEP(p) || ((smk_pad_asn >> p) & 1u) || !(smk_fn[p].st & 0x80u))
-                smk__padq(p, 0);
-            smk_pad_asn = (uint16_t)(smk_pad_asn & ~(1u << p));
+            smk__padq(p, 0);
         }
     } else {
         fm1_in.pad_low[p] = 0;
@@ -840,7 +752,7 @@ static void fm1_led_key(uint32_t id, int on)
 }
 
 /* fm1_adc.h stand-ins for main.c: the battery comes from mux C; the FM-1's MASTER pot is a knob here, as a
- * virtual pot (0..1023, 24 a detent; starts at 724: SLOOP's master_q12 2048, as before; LIVEnPERF 2.5: kept, ui.c vol_put) */
+ * virtual pot (0..1023, 24 a detent; starts at 724: SLOOP's master_q12 2048, as before) */
 enum { FM1_ADC_BATT = 3, FM1_ADC_MASTER = 4 };
 #define SMK_ENC_MASTER 0u          /* K1 (LIVEnPERF: where the FM-1's MASTER is, Jim 2026-12-08) */
 static int32_t smk_master = 724;
