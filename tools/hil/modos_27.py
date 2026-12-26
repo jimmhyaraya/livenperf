@@ -20,8 +20,8 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from cpu_motores import CC_EFECTO, NFX  # noqa: E402
-from medicion_26 import PUNCH, Medidor  # noqa: E402
+from cpu_motores import BLOQUE_US, CC_EFECTO, CC_PUNCH, NFX  # noqa: E402
+from medicion_26 import OCHO, PUNCH, Medidor  # noqa: E402
 from targets import EmuTarget, FM1Target, TargetError  # noqa: E402
 
 MODOS = {"NORMAL": 0, "SAFE": 1, "MAX": 2}                 # (lnp_load.h, as stored)
@@ -90,6 +90,29 @@ class Modos:
         d = [i for i in range(max(len(a), len(b or b""))) if a[i:i + 1] != (b or b"")[i:i + 1]]
         print("set list (object 40): %s" % ("as before" if not d else "DIFFERENT at bytes %s" % d), flush=True)
 
+    def refreeze(self, modo, sonido, q, veces=10):
+        """(QA FRZ-3) FREEZE let go and pressed again some 10 ms later, before its reverb is all halved"""
+        t, cc = self.t, self.m.q.cc
+        self.m.q.carga(*q)
+        cc(CC_REV, 127)
+        cc(CC_EFECTO, (FREEZE * 128 + NFX - 1) // NFX)
+        t.wait(700)
+        t.stats(clear=True)
+        self.m.notas(OCHO, 100)
+        t.wait(250)
+        voces = 0
+        for _ in range(veces):
+            for v, ms in ((127, 300), (0, 10), (127, 300), (0, 250)):
+                cc(CC_PUNCH, v)
+                t.wait(ms)
+            voces = max(voces, (t.stats() or {}).get("voices", 0))
+        s = t.stats() or {}
+        self.m.notas(OCHO, 0)
+        t.wait(1500)
+        print("%-8s %-12s FREEZE again after 10 ms, %d times: late %d, shed %d, given up %d, peak %.1f, voices %d" % (
+            modo, sonido, veces, s.get("late", -1), s.get("shed", -1), s.get("given_up", -1),
+            100 * s.get("audio_max_us", 0) / BLOQUE_US, voces), flush=True)
+
     def corre(self, modos, veces):
         lista = self.lista()
         antes = None if modos == ["NADA"] else self.lee()
@@ -112,6 +135,8 @@ class Modos:
                             self.m.q.cc(CC_REV, rev)
                         self.t.wait(700)
                         self.m.toca(modo, caso, 1, son, fx)
+                        if caso.startswith("FREEZE"):
+                            self.refreeze(modo, son, q)
         finally:
             if (self.t.stats() or {}).get("playing"):
                 self.m.play(False)
