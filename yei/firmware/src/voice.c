@@ -1617,6 +1617,14 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             lfof = ((lfof & 255) * 948) >> 14;
         }
 #endif
+#if FELUCCA_JUNO
+        if (t->engine == ENGI_DUAL && ld_pit) {          /* J-C80's SUB OSCILLATOR to the VCO: its own law, as smooth (1/16 st, Q8) */
+            pitch -= (wlfo * ld_pit * 3) >> 15;
+            lfof = c8_vib(wlfo, ld_pit);
+            pitch += lfof >> 8;
+            lfof = ((lfof & 255) * 948) >> 14;
+        }
+#endif
 #if CZ_FULL
         if (t->engine == ENGI_PHASE && CZ_ISFULL(p) && ld_pit) {      /* J-CZ1's own VIBRATO depth, as smooth (1/16 st, Q8) */
             pitch -= (wlfo * ld_pit * 3) >> 15;

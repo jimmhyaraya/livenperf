@@ -339,6 +339,13 @@ static void tones(void)
             bad += T->p[n] < d->min || T->p[n] > d->max;
         }
     }
+    {   /* the SUB OSCILLATOR's vibrato: fine at the start (cents are its 1/16 semitones, Q8, x 6.25 / 256), two octaves at the end, rising */
+        int32_t d, a = 0, up = 1;
+        for (d = 1; d < 128; d++, a = c8_vib(32767, d - 1))
+            up &= c8_vib(32767, d) >= a;
+        CHK(up && c8_vib(32767, 5) * 625 / 25600 == 3 && c8_vib(32767, 8) * 625 / 25600 == 9 && c8_vib(32767, 127) > 16 * 256 * 23,
+            "VIB  SUB > VCO: %d and %d cents at 5 and 8, %d at the end", (int)(c8_vib(32767, 5) * 625 / 25600), (int)(c8_vib(32767, 8) * 625 / 25600), (int)(c8_vib(32767, 127) / 256 * 25 / 4));
+    }
     CHK(!bad, "TON  the factory's %u sounds: every value in its range (%u out)", (unsigned)NELEM(DUAL_PRESETS), bad);
 }
 
