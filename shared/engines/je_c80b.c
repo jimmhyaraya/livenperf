@@ -16,12 +16,12 @@
  *   C8_A C8_D C8_S C8_R C8_LEV   the amplifier's envelope (the same times) and level
  *   C8_IB C8_AB   the velocity and the touch to the brilliance
  *   C8_VL     VCF LEVEL: what the filters give to the amplifier
- *   C8_TI C8_TA   the velocity to the level (127: all of it; 0: every key as one of 84, E) and the touch (127: + 3 dB, E)
+ *   C8_TI C8_TA   the velocity to the level (127: all of it; 0: every key as one of 84, E) and the touch (127: + 9 dB, E)
  * .. and of both: C8_FEET (I + 6 x II: 16' 8' 5 1/3' 4' 2 2/3' 2'), C8_DET (II against I, +- 50 cents), C8_MIX (0 I alone, 64
  * both, 127 II alone), C8_BRI C8_RES (all the filters, 64: as they are set), C8_IPB (each note bends up to its pitch), the
  * ring modulator C8_RM C8_RS C8_RD C8_RA C8_RE (as je_c80.c), and the ensemble after the voices: C8_CHO (0 off, 1 chorus,
  * 2 tremolo), C8_CSP C8_CDP (its speed and depth). C8_CHO's bits above: 4 GLISSANDO, 8 SUSTAIN II.
- * What the player's levers add: C8_ST, SUSTAIN: to both RELEASEs of the amplifiers; the touch to the SUB OSCILLATOR's C8_TS
+ * What the player's levers add: C8_ST, SUSTAIN: the least both RELEASEs of the amplifiers take; the touch to the SUB OSCILLATOR's C8_TS
  * SPEED (the host's: c8_rate), C8_TV VCO (straight: 16 a quarter tone at full touch, E) and C8_TF VCF; KEYBOARD CONTROL:
  * C8_KBL C8_KBH the brilliance and C8_KLL C8_KLH the level of the low and the high keys, 64 nothing: from the keyboard's
  * middle key on, straight, to its ends (E: that key, 32 of the cutoffs' steps and 9 dB there; the high-pass 0.32 as far:
@@ -62,6 +62,7 @@ typedef struct {
     int32_t ln[C8_LN], ew, et;         /* the ensemble's line; how much of it now (Q15), of the tremolo */
     uint32_t lw, eph[2];               /* .. where it is written, its two sines */
     int32_t vl[2], vl0[2];             /* VCF LEVEL, gliding: now and at the block's start */
+    int32_t ol[2];                     /* the way out's low-pass */
     uint8_t on, ratk, cut[NVOICE];     /* .. cut: let go, and ended by a new key (SUSTAIN II) */
 } c8_part_t;
 static inline c8_part_t *c8_part(const track_t *t) { return (c8_part_t *)C8_MEM(t); }
@@ -69,12 +70,23 @@ static inline c8_part_t *c8_part(const track_t *t) { return (c8_part_t *)C8_MEM(
 /* what the levers and the envelope add up to, to the filters' steps: an octave each 8.9 of theirs. The boards give how
  * much each counts against the others, not the chip's octaves a volt, nor where it lies: measured on eight phrases of a
  * recorded one, with the levers as its panel shows them; its KEY is exact, a wire to the chip */
-#define C8_LAWC(x) ((x) + (((x) - (114 << 8)) * 37 >> 6))
-#define C8_Q 1536                                       /* .. and what its resonance starts from (E) */
+#define C8_LAWC(x) ((x) + (((x) - 27008) * 37 >> 6))
+#define C8_HLOW 1664                                    /* .. the high-pass's that much lower (E) */
+#define C8_Q 1350                                       /* .. and what its resonance starts from (E) */
 /* a time's value to the tables': ATTACK 1 ms .. 1 s, DECAY and RELEASE 10 ms .. 10 s */
 #define C8_AT(x) (((x) * 95 + 63) / 127)
 #define C8_DR(x) (32 + C8_AT(x))
-/* .. a decay's, as that recorded one's: the filter's reaches its end in three times the table's, the amplifier's in 1.3 */
+/* .. longer than the tables', as that recorded one's: the filters' DECAY takes three times its own, their RELEASE twice */
+/* the amplifier's: a tone's own RELEASE is a third of what the lever SUSTAIN gives at the same number (that recorded one: 20 dB down in
+ * 90 ms and in 18, two tones of 61 and 36 with the lever near SHORT) */
+static inline int32_t c8_rel(int32_t r, int32_t st)
+{
+    r = C8_DR(r) - 7, st = C8_DR(st) + 8;
+    return clamp(r > st ? r : st, 0, 127);
+}
+/* the amplifier opens from a sixth of its envelope: what falls does not fade for ever, it comes to an end, faster and
+ * faster in dB (that recorded one: 3 dB in the first 100 ms of a release, 6 in the second, 17 in the fourth) */
+#define C8_TH (1 << 24) / 6
 static inline int32_t c8_dk(int32_t i) { return i < 128 ? ENV_EXP[i] : (ENV_EXP[i - 16] * 81 + 128) >> 8; }
 
 /* tan(pi fc / FS), Q20, at a cutoff of 0 .. 128 steps (30 Hz .. 16 kHz, 14.02 an octave) */
@@ -155,7 +167,7 @@ static void c8_note_on(track_t *t, voice_t *v)
         ps->at[vi] = C8_TOUCH(t) << 8;
         memset(ps->v[vi], 0, sizeof ps->v[vi]);
         for (k = 0; k < 2u; k++)
-            ps->v[vi][k].fe = -C8_P(t, k, C8_IL) * 32768;
+            ps->v[vi][k].fe = -C8_P(t, k, C8_IL) * 10240;
     }
     for (k = 0; k < 2u; k++)
         ps->v[vi][k].fa = ps->v[vi][k].ea = 1;         /* (sounding: the attacks from where they are) */
@@ -163,7 +175,7 @@ static void c8_note_on(track_t *t, voice_t *v)
 static int c8_done(track_t *t, voice_t *v)
 {
     const c8_ch_t *c = c8_part(t)->v[(uint32_t)(v - t->v) % NVOICE];
-    return !v->gate && !c[0].ea && !c[1].ea && c[0].ev < 8192 && c[1].ev < 8192;
+    return !v->gate && !c[0].ea && !c[1].ea && c[0].ev <= C8_TH && c[1].ev <= C8_TH;
 }
 static inline int32_t c8_saw(uint32_t ph, uint32_t inc)
 {
@@ -181,7 +193,7 @@ static void c8_block(track_t *t)
     uint32_t i, k, nz = 0;
     for (k = 0; k < 2u; k++) {
         int32_t lp = C8_P(t, k, C8_LPF) << 8, hp = C8_P(t, k, C8_HPF) << 8, rl = clamp(((C8_P(t, k, C8_RL) + res) << 7) + 2 * C8_Q, 0, 127 << 8),
-                rh = clamp(((C8_P(t, k, C8_RH) + res) << 7) + 2 * C8_Q, 0, clamp(C8_LAWC(hp), 0, 3968) << 3),      /* (at the bottom, 30 Hz, no peak) */
+                rh = clamp(((C8_P(t, k, C8_RH) + res) << 7) + 2 * C8_Q, 0, clamp(C8_LAWC(hp - C8_HLOW), 0, 3968) << 3),      /* (at the bottom, 30 Hz, no peak) */
                 m = clamp((k ? mix : 127 - mix) * 520, 0, 32767), g = mulq15(C8_P(t, k, C8_LEV) * 258, m),
                 gs = mulq15(C8_P(t, k, C8_SIN) * 258, C8_SGN), gn = C8_P(t, k, C8_NOI) * 258,
                 pw = C8_P(t, k, C8_PW) << 8, pd = C8_P(t, k, C8_PWM) << 8, st = ps->on ? C8_SWG : 1 << 20;
@@ -226,11 +238,23 @@ static void c8_block(track_t *t)
     }
 }
 
-/* the ring modulator on the part's voices summed, after them: out, and side (a host's second sum, or 0) */
+/* 1 - e^(- 2 pi 5700 / FS), rounded: it comes to nothing */
+static inline int32_t c8_lo(int32_t d) { return (int32_t)(((int64_t)d * 1140 + 1024) >> 11); }
+/* the ring modulator on the part's voices summed, after them, and what is lost above 5.7 kHz on the way out, 6 dB an
+ * octave (measured on that recorded one, E): out, and side (a host's second sum, or 0) */
 static void c8_ring(track_t *t, int32_t *out, int32_t *side, uint32_t n)
 {
     c8_part_t *ps = c8_part(t);
+    int32_t o0 = ps->ol[0], o1 = ps->ol[1];
     uint32_t i;
+    for (i = 0; i < n; i++)
+        out[i] = o0 += c8_lo(out[i] - o0);
+    if (side)
+        for (i = 0; i < n; i++)
+            side[i] = o1 += c8_lo(side[i] - o1);
+    else
+        o1 = 0;
+    ps->ol[0] = o0, ps->ol[1] = o1;
     if (!(ps->rm | ps->rm1))
         return;
     for (i = 0; i < n; i++) {
@@ -303,18 +327,18 @@ static void c8_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
         c8_ch_t *c = &ps->v[vi][k];
         uint32_t b = (uint32_t)C8_P(t, k, C8_WAV), inc = cents_inc(clamp(pit + FT[(k ? p[C8_FEET] / 6 : p[C8_FEET]) % 6], 0, 2047),
                                                                      k ? p[C8_DET] : 0, fin), ph = v->ph[k];
-        int32_t il = -C8_P(t, k, C8_IL) * 32768, al = C8_P(t, k, C8_AL) * 32768, fe = c->fe, ev = c->ev, a0 = c->a, a1, cl, ch, cl0, ch0;
+        int32_t il = -C8_P(t, k, C8_IL) * 10240, al = C8_P(t, k, C8_AL) * 32768, fe = c->fe, ev = c->ev, a0 = c->a, a1, cl, ch, cl0, ch0;
         int32_t kl, kh, da, vk = vel, *s, *o;
         const int32_t *e;
         /* the envelopes, a block on */
         if (!v->gate) {
-            fe += mulq16(il - fe, ENV_EXP[C8_DR(C8_P(t, k, C8_FR))]);
-            ev -= mulq16(ev, ENV_EXP[ps->cut[vi] ? 40 : C8_DR(clamp(C8_P(t, k, C8_R) + p[C8_ST], 0, 127))]) + 64;
+            fe += mulq16(il - fe, c8_dk(C8_DR(C8_P(t, k, C8_FR)) + 8));
+            ev -= mulq16(ev, ENV_EXP[ps->cut[vi] ? 40 : c8_rel(C8_P(t, k, C8_R), p[C8_ST])]) + 64;
             c->fa = c->ea = 0;
         } else {
             if (c->fa) {                               /* (a charge, cut at ATTACK LEVEL; ATTACK's time counts as DECAY's: a recorded one is brightest at once) */
                 int32_t top = al + ((al - il) >> 4) + 65536;
-                fe += mulq16(top - fe, ENV_EXP[clamp(C8_AT(C8_P(t, k, C8_FA)) - 8, 0, 127)]);
+                fe += mulq16(top - fe, ENV_EXP[clamp(C8_AT(C8_P(t, k, C8_FA)) - 7, 0, 127)]);
                 if (fe >= al)
                     fe = al, c->fa = 0;
             } else {
@@ -325,23 +349,24 @@ static void c8_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
                 c->ea = ev < 1 << 24;
                 ev = ev > 1 << 24 ? 1 << 24 : ev;
             } else {
-                ev += mulq16(C8_P(t, k, C8_S) * 132104 - ev, c8_dk(C8_DR(C8_P(t, k, C8_D)) + 4));
+                ev += mulq16(C8_P(t, k, C8_S) * 132104 - ev, ENV_EXP[C8_DR(C8_P(t, k, C8_D))]);
             }
         }
         ev = ev < 0 ? 0 : ev;
         c->fe = fe, c->ev = ev;
         if (C8_P(t, k, C8_TI) < 127)                   /* (towards a key of 84) */
             vk = vel * 84 / clamp(C8_VEL(t, v), 1, 127), vk += (vel - vk) * C8_P(t, k, C8_TI) / 127;
-        a1 = mulq15(mulq15(ev > 0xFFFFFF ? 32767 : ev >> 9, ps->g[k]), vk);
-        a1 += mulq15(a1, (at >> 8) * 106 * C8_P(t, k, C8_TA) / 127);
-        c->a = a1 = mulq15(a1 > 32767 ? 32767 : a1, m->amp1);
+        a1 = ev > C8_TH ? (ev - C8_TH) / 5 * 6 : 0;    /* the gain, Q26: room for eight times its end */
+        a1 = c8_hi(c8_hi(a1 << 6, ps->g[k] << 16) << 1, vk << 16);
+        a1 = c8_hi(a1, ((4096 + (at >> 8) * C8_P(t, k, C8_TA) * 7448 / 16129) * kg >> 12) << 15);
+        c->a = a1 = c8_hi(a1 << 3, m->amp1 << 16);
         v->ph[k] = ph + inc * n;
         /* what moves both filters: the key as far as the note; 3.08 to 1 the LFO and the host's, the velocity (from 84, the
          * middle of what the keys give), the touch; BRILLIANCE 22.5 steps and 7.3 either way */
-        mv = m->cutoff + (p[C8_TF] ? (t->lfo_val * (((at >> 4) * p[C8_TF]) >> 11)) >> 7 : 0) + ((((int32_t)C8_VEL(t, v) - 84) * C8_P(t, k, C8_IB) * 115) >> 6) + (((at >> 3) * C8_P(t, k, C8_AB)) >> 5);
-        fe = c8_hi(fe, 0x00CCCCCC);                    /* (5 V by 47K beside the levers' 10.6 by 39K: 50 steps at the most) */
+        mv = m->cutoff + (p[C8_TF] ? (t->lfo_val * (((at >> 4) * p[C8_TF]) >> 11)) >> 7 : 0) + ((((int32_t)C8_VEL(t, v) - 84) * C8_P(t, k, C8_IB) * 60) >> 6) + (((at >> 3) * C8_P(t, k, C8_AB)) >> 6);
+        fe = c8_hi(fe, 0x00AD4284);                    /* (5 V by 47K beside the levers' 10.6 by 39K, 50 steps; 42 as measured) */
         cl = clamp(C8_LAWC(ps->lp[k] + fe + bri * 90 + kb) + mv + kv, 0, 127 << 8);
-        ch = clamp(C8_LAWC(ps->hp[k] + ((fe * 120) >> 8) + bri * 29 + ((kb * 83) >> 8)) + ((mv * 83) >> 8) + kv, 0, 127 << 8);
+        ch = clamp(C8_LAWC(ps->hp[k] - C8_HLOW + ((fe * 120) >> 8) + bri * 29 + ((kb * 83) >> 8)) + ((mv * 83) >> 8) + kv, 0, 127 << 8);
         cl0 = c->cl ? c->cl - 1 : cl, ch0 = c->cl ? c->ch - 1 : ch;
         c->cl = cl + 1, c->ch = ch + 1;
         if (!(a0 | a1)) {                              /* silent: its filters rest */
@@ -365,19 +390,15 @@ static void c8_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
             for (i = 0; i < n; i++, vg += dg)
                 x[i] = c8_hi(x[i], vg >> CTL_LOG2 << 15) * 4;
         }
-        da = (a1 - a0) * (65536 / (int32_t)CTL);
-        a0 = a0 * 65536;
+        da = (a1 - a0) >> (CTL_LOG2 - 1);
+        a0 *= 2;
         if (ps->gs[k] | ps->gs0[k]) {                  /* the sine, past the filters */
             int32_t gs = ps->gs0[k] << 5, dg = ps->gs[k] - ps->gs0[k];
             for (i = 0; i < n; i++, ph += inc, gs += dg)
                 x[i] += mulq15(sine_i(ph), gs >> 5) * 64;
         }
-        if (kg != 4096)                                /* (past the gain's own end: a voice's sum has room for it) */
-            for (s = x, e = x + n, o = out; s < e; s++, a0 += da)
-                *o++ += c8_hi(c8_hi(*s, a0), kg << 15);
-        else
-            for (s = x, e = x + n, o = out; s < e; s++, a0 += da)
-                *o++ += c8_hi(*s, a0) >> 5;
+        for (s = x, e = x + n, o = out; s < e; s++, a0 += da)
+            *o++ += c8_hi(*s, a0) >> 1;
     }
 }
 
@@ -400,18 +421,18 @@ static void c8_ens(track_t *t, const int32_t *b, int32_t *l, int32_t *r, uint32_
         if (!k)
             ps->eph[0] += inc * n, ps->eph[1] += (inc * n >> 1) * 9u;
     }
-    for (k = 0; k < 2; k++) {                          /* 5 ms and up to 1.9 either way, Q8 samples */
-        int32_t e0 = mulq15(k ? -a[0] : a[0], dp * 165), e1 = mulq15(k ? -a[1] : a[1], dp * 165);
-        d0[k] = 56448 + e0, dd[k] = (e1 - e0) >> CTL_LOG2;
+    for (k = 0; k < 2; k++) {                          /* 5 ms and up to 1.9 either way, Q12 samples */
+        int32_t e0 = (k ? -a[0] : a[0]) * dp >> 5, e1 = (k ? -a[1] : a[1]) * dp >> 5;    /* (Q12: in whole Q8 steps */
+        d0[k] = (56448 << 4) + e0 * 165 / 64, dd[k] = (e1 - e0) * 165 / 64 >> CTL_LOG2;         /* a pure tone hissed, JJ) */
     }
     m0 = mulq15(a[0], dp * 160), m1 = (mulq15(a[1], dp * 160) - m0) >> CTL_LOG2;
     for (i = 0; i < n; i++, w++) {
         int32_t x = b[i] >> 1, y[2], g;
         ps->ln[w % C8_LN] = x;
         for (k = 0; k < 2; k++) {
-            uint32_t at = w - ((uint32_t)d0[k] >> 8);
+            uint32_t at = w - ((uint32_t)d0[k] >> 12);
             int32_t p = ps->ln[at % C8_LN], q = ps->ln[(at - 1u) % C8_LN];
-            y[k] = p + (((q - p) >> 8) * (d0[k] & 255));
+            y[k] = p + (((q - p) >> 2) * ((d0[k] & 4095) >> 2) >> 8);
             d0[k] += dd[k];
         }
         g = mulq15(m0, t0);
