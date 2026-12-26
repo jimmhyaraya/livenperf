@@ -41,6 +41,7 @@
  *     - the filter's contour falls with up to 10 s of time constant (10 uF, 1 M; 2.3 s before)
  *     - the keyboard adds to the cutoff from its lowest key, an F (MIDI 29: 0 V), not around the middle C
  *     - no more cutoff for a hard key
+ *   MINI_DECAY(p)  (optional) the DECAY switch by the wheels; off, the filter's contour empties as the key goes up
  * State: v->s[0..3] the stages, Q22 (Q15 in the old law); s[4] the last EMPH; s[5] CUT's glide; s[6] the contour, Q24, and
  * its flags; s[7] the last cutoff + 1, 0: none yet. */
 #ifndef MINI_ACCENT              /* the J Edition's: a line from velocity 100 to 127, up to 24 steps */
@@ -59,6 +60,9 @@
 #define MINI_NEW(p) ((p)[MINI_LAW])
 #else
 #define MINI_NEW(p) 1
+#endif
+#ifndef MINI_DECAY               /* the DECAY switch by the wheels: off, what a key let go leaves is gone in 2 ms */
+#define MINI_DECAY(p) 1
 #endif
 static const int8_t MINI_IV3[4] = {-12, 0, 7, 12};
 #ifdef MINI_V2
@@ -226,7 +230,7 @@ static int32_t mini_contour(track_t *t, voice_t *v, const vmod_t *m)
 #endif
     if (!v->gate) {
         fe &= ~MINI_FE_ATK;
-        fv -= mini_fall(p, mulq16(fv, ENV_EXP[p[MINI_FDEC] & 127]));
+        fv -= MINI_DECAY(p) ? mini_fall(p, mulq16(fv, ENV_EXP[p[MINI_FDEC] & 127])) : fv - (fv >> 2);
     } else if (fe & MINI_FE_ATK) {
         fv += (int32_t)ENV_LIN[p[MINI_FATK] & 127];
         if (fv >= 1 << 24) {

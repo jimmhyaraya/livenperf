@@ -2344,6 +2344,41 @@ static void jr_draw_batt(int32_t lvl)
     for (k = 0; k < n; k++)
         cv_rect(x + 2 + k * (JR_BAT_B + JR_BAT_G), y + 2, JR_BAT_B, h - 4, c);
 }
+/* a message of two names (ui.c ui_two) from x on: what comes before and the one chosen amber, the other dim; where both do
+ * not fit, without the other. 0: a plain message */
+static int jr_two(const char *m, int32_t x)
+{
+    char b[4][20];
+    uint8_t dim[4];
+    uint32_t n = 0, i, k = 0, all, c = 0;
+    int32_t w;
+    for (i = 0; m[i]; i++)
+        k |= m[i] == UI_DIM || m[i] == UI_LIT;
+    if (!k)
+        return 0;
+    b[0][0] = 0, dim[0] = 0;
+    for (i = 0; m[i]; i++) {
+        if (m[i] == UI_DIM || m[i] == UI_LIT) {
+            if (n == 3u)
+                break;
+            n++, c = 0;
+            dim[n] = m[i] == UI_DIM;
+        } else if (c < sizeof b[0] - 1u) {
+            b[n][c++] = m[i];
+        }
+        b[n][c] = 0;
+    }
+    for (all = 1u;; all = 0) {
+        for (w = 0, i = 0; i <= n; i++)
+            w += all || !dim[i] ? text_w(&AF_S, b[i]) : 0;
+        if (!all || w <= JR_BAT_X - 4 - x)
+            break;
+    }
+    for (i = 0; i <= n; i++)
+        if (all || !dim[i])
+            x = cv_text(x, CAP_IN(S, JR_HEAD_H), &AF_S, b[i], dim[i] ? RGB(120, 120, 120) : JR_AMBER);
+    return 1;
+}
 static void jr_draw_status(const yei_panel_t *pn)
 {
     static uint32_t last;
@@ -2379,6 +2414,8 @@ static void jr_draw_status(const yei_panel_t *pn)
             m = lb;
         }
         x = jr_draw_logo(pn, 0) + 8;                    /* (the notices fit AF_M, 114 px, beside the longest name) */
+        if (jr_two(m, x))
+            goto done;
         f = text_w(&AF_M, m) <= JR_BAT_X - 4 - x ? &AF_M : &AF_S;
         cv_text(x, CAP_IN(S, JR_HEAD_H) + (f == &AF_M ? (int32_t)AF_S_CAP_Y - AF_M_CAP_Y - 1 : 0), f, m, JR_AMBER);
     } else {
@@ -2411,6 +2448,7 @@ static void jr_draw_status(const yei_panel_t *pn)
         if (st && st[0] && x - text_w(&AF_S, st) >= xl)  /* the panel's state (J-106: the chorus mode) */
             cv_text_r(x, JR_STAT_Y, &AF_S, st, JR_TEAL, JR_BLACK);
     }
+done:
     cv_blit(0, 0);
 }
 

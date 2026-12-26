@@ -24,16 +24,23 @@
 static const struct { uint8_t id, bit; const char *say, *on, *off; } YC_SW[2][15] = {
     {{FS_TAB, 1, "BASS 16 "}, {FS_TAB, 2, "STRINGS 16 "}, {FS_TAB, 4, "FLUTE 8 "}, {FS_TAB, 8, "OBOE 8 "}, {FS_TAB, 16, "TRUMPET 8 "},
      {FS_TAB, 32, "STRINGS 8 "}, {FS_TAB, 64, "FLUTE 4 "}, {FS_TAB2, 1, "STRINGS 4 "}, {FS_TAB2, 2, "2 2/3 "}, {FS_TAB2, 4, "BRILLIANT "},
-     {FS_VIB, 1, "VIBRATO ", "FAST", "SLOW"}, {FS_VIB, 2, "VIBRATO ", "HEAVY", "LIGHT"}, {FS_VIB, 4, "VIBRATO "},
-     {FS_PER, 1, "PERC ", "SHORT", "LONG"}, {FS_PER, 2, "PERC "}},
+     {FS_VIB, 1, "VIB ", "FAST", "SLOW"}, {FS_VIB, 2, "VIB ", "HEAVY", "LIGHT"}, {FS_VIB, 4, "VIBRATO "},
+     {FS_PER, 1, "PRC ", "SHORT", "LONG"}, {FS_PER, 2, "PERC "}},
     {{FS_BOO, 1, "BOOST 16 "}, {FS_BOO, 2, "BOOST 8 "}, {FS_BOO, 4, "BOOST 4 "}, {FS_BOO, 8, "BOOST 2 2/3 "}, {FS_BOO, 16, "BOOST ALL "},
-     {FS_BOO, 32, "MULTI-TONE "}, {FS_BAS, 1, "BASS KEYS "}, {FS_BAS, 2, "BASS ", "SHARP", "SOFT"}, {FS_BAS, 4, "BASS PERC "},
+     {FS_BOO, 32, "MULTI-TONE "}, {FS_BAS, 1, "BASS KEYS "}, {FS_BAS, 2, "BAS ", "SHARP", "SOFT"}, {FS_BAS, 4, "BASS PERC "},
      {0}, {0}, {0}, {0}, {0}, {0}}};
 
-static int ycombo_lit(int p)
+static int ycombo_on(int p)
 {
     uint32_t g = p >= 16, i = (uint32_t)p & 15u;
     return p >= 0 && p < 31 && i < 15u && YC_SW[g][i].bit && (TSEL->p[YC_SW[g][i].id] & YC_SW[g][i].bit) != 0;
+}
+/* the switches between two that have a name each (JJ): always lit, the pad says the one chosen */
+static const yei_opt_t YCB_OPT[] = {{"VIB FAST", {"Slw", "Fst"}}, {"VIB HEAVY", {"Lgt", "Hvy"}}, {"PERC SHRT", {"Lng", "Sht"}},
+                                   {"BASS SHRP", {"Sft", "Shp"}}, {0}};
+static int ycombo_lit(int p)
+{
+    return p >= 0 && p < 31 && (p & 15) < 15 && YC_SW[p >= 16][p & 15].on ? ypn_step(ycombo_on(p) != 0, 2) : ycombo_on(p);
 }
 static void ycombo_press(int p)
 {
@@ -42,7 +49,10 @@ static void ycombo_press(int p)
     if (p < 0 || p > 30 || i > 14u || !YC_SW[g][i].bit)
         return;
     yei_put(t, YC_SW[g][i].id, t->p[YC_SW[g][i].id] ^ YC_SW[g][i].bit);
-    ui_say(YC_SW[g][i].say, ycombo_lit(p) ? (YC_SW[g][i].on ? YC_SW[g][i].on : "ON") : YC_SW[g][i].off ? YC_SW[g][i].off : "OFF");
+    if (YC_SW[g][i].on)
+        ui_two(YC_SW[g][i].say, YC_SW[g][i].off, YC_SW[g][i].on, ycombo_on(p));
+    else
+        ui_say(YC_SW[g][i].say, ycombo_on(p) ? "ON" : "OFF");
 }
 
 static const yei_psec_t YCB_PSEC[] = {{"VOICES", 0, 7}, {"VOICES", 8, 9}, {"VIBRATO", 10, 12}, {"PERC", 13, 14}, {"BOOSTER", 16, 21}, {"BASS", 22, 24}, {0}};
@@ -76,6 +86,7 @@ const yei_panel_t YEI_PCOMBO = {
     },
     .pad2 = YCB_PAD2,
     .psec = YCB_PSEC,
+    .opt = YCB_OPT,
     .pad_press = ycombo_press,
     .pad_lit = ycombo_lit,
     .ksec = {YCB_KS_0, YCB_KS_FX},

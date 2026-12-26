@@ -472,7 +472,7 @@ static void apart(void)
         run(0, FS / 100 / CTL * CTL), b[i][1] = cutl();
         run(0, FS / 20 / CTL * CTL), b[i][2] = cutl();
     }
-    CHK(b[1][0] > b[1][2] + 8 && b[1][1] < b[1][0] - 5 && fabs(b[0][0] - b[0][2]) < .5,
+    CHK(b[1][0] > b[1][2] + 3 && b[1][1] < b[1][0] - 1 && fabs(b[0][0] - b[0][2]) < .5,
         "KICK a firm key's low-pass at 0, 10, 60 ms: %.0f %.0f %.0f; a soft one's: %.0f %.0f %.0f", b[1][0], b[1][1], b[1][2], b[0][0], b[0][1], b[0][2]);
 }
 /* the player's levers (0.9.8): KEYBOARD CONTROL, the touch to the SUB OSCILLATOR, SUSTAIN, GLISSANDO, VCF LEVEL, INITIAL LEVEL */

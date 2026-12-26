@@ -37,7 +37,7 @@ static void pair_put(uint32_t id, int32_t v);
 enum { YJ8_D1, YJ8_D12, YJ8_D2, YJ8_PL, YJ8_PM, YJ8_PE, YJ8_SYN, YJ8_LOW, YJ8_24, YJ8_FE, YJ8_KF1, YJ8_INV, YJ8_KF2,
        YJ8_SOLO = 16, YJ8_UNI, YJ8_PLY1, YJ8_PLY2, YJ8_MV, YJ8_MF, YJ8_PON, YJ8_PUP, YJ8_DUAL, YJ8_SPL, YJ8_WHL, YJ8_PLOW, YJ8_PUPP, YJ8_BV1, YJ8_BV2, YJ8_BVF };
 
-static int yj8_lit(int p)
+static int yj8_on(int p)
 {
     const int16_t *q = TSEL->p;
     uint32_t dest = (uint32_t)(q[J8_DEST] & 3) % 3u, pw = (uint32_t)q[J8_PWMD] % 3u;
@@ -70,6 +70,14 @@ static int yj8_lit(int p)
     }
 }
 
+/* the switches between two that have a name each (JJ): always lit, a shade each, the pad says the one chosen */
+static const yei_opt_t YJ8_OPT[] = {{"LOW FREQ", {"Nrm Frq", "Low Frq"}}, {"24 DB", {"12 dB", "24 dB"}}, {"VCF ENV-1", {"Env 2", "Env 1"}},
+                                   {"ENV-1 INV", {"Nrm 1", "Inv 1"}}, {0}};
+static int yj8_lit(int p)
+{
+    return p == YJ8_LOW || p == YJ8_24 || p == YJ8_FE || p == YJ8_INV ? ypn_step(yj8_on(p) != 0, 2) : yj8_on(p);
+}
+
 static void yj8_press(int p)
 {
     /* what it says; ending in a space: ON or OFF after it */
@@ -87,11 +95,11 @@ static void yj8_press(int p)
     case YJ8_SYN: case YJ8_LOW: yei_put(t, J8_V2MD, (t->p[J8_V2MD] & 3) ^ 1 << (p - YJ8_SYN)); break;
     case YJ8_24:
         yei_put(t, J8_SLOPE, t->p[J8_SLOPE] ? 0 : 127);
-        ui_say("VCF ", t->p[J8_SLOPE] ? "24 DB" : "12 DB");
+        ui_two("VCF ", "12 DB", "24 DB", t->p[J8_SLOPE] != 0);
         return;
     case YJ8_FE:
         yei_put(t, J8_FSEL, t->p[J8_FSEL] ^ 1);
-        ui_say("VCF: ENV-", t->p[J8_FSEL] & 1 ? "1" : "2");
+        ui_two("VCF ", "ENV-2", "ENV-1", t->p[J8_FSEL] & 1);
         return;
     case YJ8_INV: yei_put(t, J8_FSEL, t->p[J8_FSEL] ^ 2); break;
     case YJ8_KF1: yei_put(t, J8_SW, sw ^ 1); break;
@@ -116,7 +124,12 @@ static void yj8_press(int p)
     default: return;
     }
     k = str_len(SAY[p]);
-    ui_say(SAY[p], SAY[p][k - 1u] != ' ' ? "" : yj8_lit(p) ? "ON" : "OFF");
+    if (p == YJ8_LOW)                                       /* (two names on the original: VCO-2's FREQ, ENV-1's polarity) */
+        ui_two("VCO 2 ", "NORM", "LOW", yj8_on(p));
+    else if (p == YJ8_INV)
+        ui_two("ENV-1 ", "NORM", "INV", yj8_on(p));
+    else
+        ui_say(SAY[p], SAY[p][k - 1u] != ' ' ? "" : yj8_lit(p) ? "ON" : "OFF");
 }
 
 /* the LFO's four waves of P_LWAVE's five (SINE, the saw going down, SQUARE, RANDOM), the VCA LFO's four positions */
@@ -149,8 +162,12 @@ static int yj8_kshow(const track_t *t, uint32_t id, char *v)
         x = (int32_t)yj8_va(t);
         fmt_int(v, x);
         return x * 100 / 3;
-    case YJ8_BAL:                                   /* 0 in the middle, 10 a layer alone: which (WHOLE: the middle) */
-        x = pair_mode() ? clamp(trk[0].p[J8_BAL], 0, 127) - 64 : 0;
+    case YJ8_BAL:                                   /* 0 in the middle, 10 a layer alone: which (WHOLE: nothing to balance) */
+        if (!pair_mode()) {
+            str_cpy(v, "-", 24);
+            return 0;
+        }
+        x = clamp(trk[0].p[J8_BAL], 0, 127) - 64;
         str_cpy(v, x < 0 ? "L " : x > 0 ? "U " : "", 24);
         {
             int32_t a = (x < 0 ? -x * 100 + 32 : x * 100 + 31) / (x < 0 ? 64 : 63);
@@ -267,6 +284,8 @@ const yei_panel_t YEI_PJ8 = {
     .pad2 = YJ8_PAD2,
     .npad2 = 16,
     .psec = YJ8_PSEC,
+    .opt = YJ8_OPT,
+    .tint = {{0xFF1E50, 0xFF5A1E}},
     .pad_press = yj8_press,
     .pad_lit = yj8_lit,
     .kshow = yj8_kshow,

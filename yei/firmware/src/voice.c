@@ -1135,6 +1135,8 @@ static __attribute__((noinline)) void esync_coef(track_t *t)   /* (not inlined: 
             T_ESYNC(t)[1] = yei_pro_k(p, P_DEC, 0);
             T_ESYNC(t)[2] = yei_pro_k(p, P_REL, 1);
         }
+        if (t->engine == ENGI_LADDER)                   /* J-MINI: no release of its own, the DECAY switch's */
+            T_ESYNC(t)[2] = MINI_DECAY(p) ? T_ESYNC(t)[1] : ENV_EXP[4];
 #endif
     }
 }
@@ -1461,8 +1463,13 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     uint32_t i;
     int32_t lfo = mulq15(t->lfo_val, t->lfo_fade);
     /* TUNE in cents: whole 1/16 semitones in the pitch, the rest as a fine factor (no dead zone) */
-    int32_t tune = song.g[G_TUNE] >= 0 ? song.g[G_TUNE] * 16 / 100 : -((-song.g[G_TUNE] * 16 + 99) / 100);
-    int32_t tune_fine = (song.g[G_TUNE] * 16 - tune * 100) * 2367 / 16000;   /* rest, in 1/4096 (1 ct = 2.367) */
+#if YEI
+    int32_t cents = song.g[G_TUNE] + (t->engine == ENGI_LADDER ? (p[MINI_TUNE] - 64) * 4 : 0);   /* (J-MINI: its own TUNE too) */
+#else
+    int32_t cents = song.g[G_TUNE];
+#endif
+    int32_t tune = cents >= 0 ? cents * 16 / 100 : -((-cents * 16 + 99) / 100);
+    int32_t tune_fine = (cents * 16 - tune * 100) * 2367 / 16000;            /* rest, in 1/4096 (1 ct = 2.367) */
     int32_t bend, bend16, bend_fine;
     uint32_t ti = (uint32_t)(t - trk);
     if (e == &ENG_DRUM) {
@@ -1625,7 +1632,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
                         : ph3 < (w3 == 4u ? 0x49374BC6u : w3 == 5u ? 0x249BA5E3u : 0x80000000u) ? 32767 : -32767;
             mini_m = (a * (127 - p[P_FM4_REL]) + mini_b * p[P_FM4_REL]) / 127 * mini_d / 127;
             if (p[P_FM4_DEC] & 32)                      /* OSCILLATOR MODULATION: an octave either way with the wheel up; MINI_CAL: 18 to 23 semitones from end to end (the manual, 5-37) */
-                pitch += (mini_m * (p[P_FM2_ATK] == 3 ? 164 : 192)) >> 15;
+                pitch += (mini_m * (p[P_FM2_ATK] >= 3 ? 164 : 192)) >> 15;
         }
 #endif
         lfof = 0;
@@ -1698,7 +1705,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 #endif
 #if YEI
         if (mini_m && (p[P_FM4_DEC] & 64))              /* FILTER MODULATION: 3 octaves either way; MINI_CAL: 2.65 (its parts) */
-            m.cutoff += (mini_m * (p[P_FM2_ATK] == 3 ? 37 : 42)) >> 7;
+            m.cutoff += (mini_m * (p[P_FM2_ATK] >= 3 ? 37 : 42)) >> 7;
 #endif
 #if YEI
         /* the accent: a hard key opens the filter with the envelope, a line from velocity 100 to 127 (Felucca's step past

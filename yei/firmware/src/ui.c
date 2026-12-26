@@ -204,7 +204,7 @@ static struct {
     uint8_t lock;                /* #83: the layer locked open by a double tap (LAYER_*), 0 = none (ui_layer.c) */
     uint16_t pg_down;            /* page buttons down (panel ids) that act when let go */
     uint32_t layer_sig;          /* drawn-state cache of the map */
-    char msg[24];
+    char msg[32];
     char msg2[24];               /* a second message, shown when the first is over */
     uint32_t enc_t[NE];
     /* drawn-state cache */
@@ -492,6 +492,26 @@ static void ui_say(const char *a, const char *b)
 }
 
 static void ui_message(const char *s) { ui_say(s, ""); }
+#if YEI
+/* (0.9.10, JJ) a switch between two that have a name each, never OFF: both, the one chosen bright, "WHITE / PINK" (jr106.c
+ * jr_two draws it: UI_DIM and UI_LIT change the ink; where both do not fit, the one chosen alone) */
+#define UI_DIM '\x02'
+#define UI_LIT '\x03'
+static void ui_two(const char *pre, const char *a, const char *b, int second)
+{
+    char s[32];
+    uint32_t n;
+    s[0] = second ? UI_DIM : UI_LIT;
+    str_cpy(s + 1, a, sizeof s - 1u);
+    n = str_len(s);
+    s[n++] = UI_DIM;
+    str_cpy(s + n, " / ", sizeof s - n);
+    n = str_len(s);
+    s[n++] = second ? UI_LIT : UI_DIM;
+    str_cpy(s + n, b, sizeof s - n);
+    ui_say(pre, s);
+}
+#endif
 /* a message led by an icon: its first byte (ui_draw.c draw_head draws the icon, then the words) */
 #define MSG_NOFILE "\x01"                      /* the no-file icon (ICON_X_NOFILE) */
 /* a missing sample (ui_input.c sample_notice): NO SAMPLE (SAMPLE NOT FOUND, the SLICES page's, is 4 px too wide

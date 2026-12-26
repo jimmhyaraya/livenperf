@@ -41,6 +41,9 @@ static uint32_t jr_load_gen = 1;
 static uint32_t jr_cur(const track_t *t) { (void)t; return 0; }
 static char said[64];
 static void ui_say(const char *a, const char *b) { snprintf(said, sizeof said, "%s%s", a, b); }
+#define UI_DIM 2
+#define UI_LIT 3
+static void ui_two(const char *pre, const char *a, const char *b, int second) { snprintf(said, sizeof said, "%s%s / %s: %s", pre, a, b, second ? b : a); }
 #include "../firmware/src/yei_panel.h"
 #include "../firmware/src/yei_panels_dx7.c"
 

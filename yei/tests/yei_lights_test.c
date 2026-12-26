@@ -153,7 +153,7 @@ int main(void)
                         ui.force = 1, ui_draw();
                         opens = same(&s0, &s1) && memcmp(scr, host_screen, sizeof scr);
                     }
-                    if (opens || (same(&s0, &s1) && ui.msg[0] && (v != w || !strcmp(ui.msg, "TURN A KNOB"))))   /* (J-C80: Ch II, what the pages edit; PANEL, nothing kept yet) */
+                    if (opens || (same(&s0, &s1) && ui.msg[0] && (v != w || strcmp(nm, name_(p)) || !strcmp(ui.msg, "TURN A KNOB"))))   /* (J-C80: Ch II, what the pages edit; PANEL, nothing kept yet) */
                         continue;
                     if (!ui.msg[0])
                         FAIL(3, "%s %u pad %u (%s): says nothing", pn->logo, k + 1u, id + 1u, d->name);
