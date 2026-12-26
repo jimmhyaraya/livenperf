@@ -299,6 +299,8 @@ static void punch_process(int32_t *l, int32_t *r, uint32_t n)
     uint32_t i;
     int32_t want = punch.req, pstep, fg0 = punch.fg;    /* (FREEZE's gain, from the last block's to this one's) */
     uint32_t beat, step, binc, fdec, wait;
+    int fpend = rev_frz && !rev_frz_w;                  /* LIVEnPERF 2.7 (LNP_FXLATE): FREEZE's first held block, the wet
+                                                         * still the one before the hold: whole, its lines not halved */
     static int32_t kl[CTL], kr[CTL];                    /* (static: the ISR stack is small) */
     tsvf_t c1, c2;
     if (punch.cur != PX_FREEZE) {                       /* (2.6) the mix's level, for FREEZE (every 4th sample) */
@@ -307,7 +309,7 @@ static void punch_process(int32_t *l, int32_t *r, uint32_t n)
             a += (l[i] < 0 ? -l[i] : l[i]) + (r[i] < 0 ? -r[i] : r[i]);
         a = a / (int32_t)((n + 3u) / 4u);
         punch.mabs += (a - punch.mabs) >> 7;
-    } else {                                            /* FREEZE: the held level follows the mix's before it (a big
+    } else if (!fpend) {                                            /* FREEZE: the held level follows the mix's before it (a big
                                                          * reverb held at x 4 jumped up to +11 dB); while it is fed,
                                                          * only down (it grows) */
         int32_t a = 0;
@@ -468,6 +470,12 @@ static void punch_process(int32_t *l, int32_t *r, uint32_t n)
             int32_t fg = fg0 + (((punch.fg - fg0) * (int32_t)i) >> CTL_LOG2);   /* (LIVEnPERF 2.6, SV26-02: a step of 1/64 a block, ticks under
                                                          * a high-passed FILTER) */
             int32_t fl = (rev_l[i & (CTL - 1u)] * fg) >> 10, fr = (rev_r[i & (CTL - 1u)] * fg) >> 10;
+            if (fpend) {                                /* (its own level is all there: half the gain, no half to give) */
+                fl >>= 1, fr >>= 1;
+                wl = x + ((((fl - x) >> 3) * (c >> 3)) >> 9);
+                wr = y + ((((fr - y) >> 3) * (c >> 3)) >> 9);
+                break;
+            }
             if (!rev_frz) {                             /* (LIVEnPERF 2.4: the key's first block, not held yet) */
                 punch.fc = 0;
             } else if (want == fx) {                    /* (LIVEnPERF 2.4, Auditor) the mix's own reverb, at half since

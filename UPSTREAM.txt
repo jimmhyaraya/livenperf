@@ -936,3 +936,5 @@ same function, apply it by hand, add a test that fails without it, and add a lin
 - seq.c midi_cc (marked): CC 1, the mod wheel, to lnp_modw; its two calls of events_block tell lnp_on_wheel first (a
   wheel left up on the track chosen before); voice.c track_render (marked): that much vibrato at least,
   AFTERTOUCH's own (SLOOP takes no CC 1).
+- firmware/src/fx.c (fxq, fx_take, fx_render, fx_due, cpu1_units_job, mix_block; marked), punch.c (fpend; marked): the three
+  buses rendered by the second core, one block late (LNP_FXLATE, 1; 0: as SLOOP), after the Yei Edition's c1fx, LIVEnPERF 2.7
