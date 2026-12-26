@@ -431,7 +431,7 @@ static void b3_cab(track_t *t, const int32_t *x, int32_t *l, int32_t *r, uint32_
     b3_part_t *B = B3_MEM(t);
     uint32_t i, w = B->w - n, s, z = B->rng;
     int32_t d[5], dd[5], q[2], dq[2], dy, ddy, lb = B->lp[3], lo0 = B->lo, lp0 = B->lp[0], lp1 = B->lp[1], h0 = B->lp[2];
-    int32_t hl0 = B->hl[0], hl1 = B->hl[1], t0 = B->ht[0], t1 = B->ht[1], ag = B->ag, dag;
+    int32_t hl0 = B->hl[0], hl1 = B->hl[1], t0 = B->ht[0], t1 = B->ht[1], ag = B->ag, dag, sg;
     const int32_t a1 = sine_i(T->rph[1]);
     for (s = 0; s < 5u; s++) {                          /* this block's end: the horn's ways. A half more than 0.18 m asks for: */
         int32_t m = sine_i(T->rph[0] + AT[s]);          /* so the pitch moves as on the video (JJ, by ear) */
@@ -455,6 +455,7 @@ static void b3_cab(track_t *t, const int32_t *x, int32_t *l, int32_t *r, uint32_
     i = (uint32_t)(T->rsp[0] >> 10) * 1000u / (uint32_t)(B3_ROT_SPD[0][2] >> 10);          /* .. the breath's */
     B->ag = (int32_t)(i * (uint32_t)(B->air >> 5) >> 10) * (B3_AIR << 8) / 1000;
     dag = (B->ag - ag) >> CTL_LOG2;
+    sg = i < 96u ? (int32_t)(i * i * 4096u / 9216u) : 4096;            /* .. the side echoes': whole from half of SLOW; none at rest, in the middle */
     for (i = 0; i < n; i++, w++) {
         int32_t v = (x[i] >> 3) * 7, a, b, k, lo, hi;   /* (as loud as before, so close) */
         lp0 += ((v - lp0) >> 4) * 7 >> 2;               /* 800 Hz, twice each way */
@@ -486,7 +487,7 @@ static void b3_cab(track_t *t, const int32_t *x, int32_t *l, int32_t *r, uint32_
             int32_t y3 = b3_echo(&B->he[0], &B->hz[3], b3_tap(B->hn, B3_HN, w + 1u, d[3]));
             int32_t y4 = b3_echo(&B->he[1], &B->hz[4], b3_tap(B->hn, B3_HN, w + 1u, d[4]));
             int32_t *g = B->eh[0], *h = B->eh[1];
-            y3 = (y3 - y4) >> 1;                        /* the two at its side: one to the left, the other to the right */
+            y3 = ((y3 - y4) >> 7) * sg >> 6;            /* the two at its side: one to the left, the other to the right */
             g[3] = g[2], g[2] = g[1], g[1] = g[0], g[0] = (((y2 + y0 + (y1 * 11 >> 4)) >> 1) + y3) >> 4;
             h[3] = h[2], h[2] = h[1], h[1] = h[0], h[0] = (((y2 + y1 + (y0 * 11 >> 4)) >> 1) - y3) >> 4;
             l[i] = a + (g[1] + g[2]) * 9 - g[0] - g[3];             /* .. and the one between two from four: held, */

@@ -171,7 +171,7 @@ static const engine_t *const ENGINES[NENGINES] = {
  * after ui.c apply_preset_to has set the preset and every other sound value to its default; the values are in range
  * (tests/yei_engines_test.c checks them against TP) */
 /* (0.4) J-CZ1's and J-B3's levels (P_LEVEL; 0.6: tools/yei_levels.py writes them, as every synth's) */
-static const uint8_t TONE_LV[NELEM(TONE_PRESETS)] = {71, 85, 82, 107, 77, 80, 85, 112, 88, 89, 82, 86, 87, 84, 80, 96, 80, 89, 90, 83, 76, 96, 75, 85};
+static const uint8_t TONE_LV[NELEM(TONE_PRESETS)] = {71, 86, 82, 107, 77, 80, 85, 114, 88, 89, 82, 87, 87, 84, 80, 96, 80, 89, 90, 83, 76, 96, 77, 85};
 /* (0.9.4, JJ) J-B3 and J-MINI have one engine: a sound saved with one of before is brought to it as it is loaded (ui.c
  * load_end, project.c) and wherever else its mark shows up (jr106.c jr_today: an editor's values, one by one). 1: it was */
 static int yei_past(const int16_t *p, uint32_t e)       /* 1: not brought yet */
