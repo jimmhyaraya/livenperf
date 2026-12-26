@@ -60,22 +60,20 @@ UI_SMALL static int lnp_track_put(const uint8_t *a, uint32_t na)
         if (!org_fac_live(&e, &ps))
             e = ENGI_FISA, ps = 0;
     }
-    for (i = 0; i < P_COUNT; i++) {
-        const param_desc_t *d = up_desc(e, i);
-        v[i] = (int16_t)clamp((int32_t)(a[3u + 2u * i] | a[4u + 2u * i] << 7) - 8192 - (i == P_E0 ? reg : 0), d->min, d->max);
-    }
+    for (i = 0; i < P_COUNT; i++)
+        v[i] = (int16_t)((int32_t)(a[3u + 2u * i] | a[4u + 2u * i] << 7) - 8192 - (i == P_E0 ? reg : 0));
     preset_x(v, e, ps < ENGINES[e]->npresets ? ps : 0u);
     if (na >= 3u + 2u * P_VINT) {                        /* (without VINTAGE, an editor of before it: 0) */
-        for (; i < (na >= 3u + 2u * P_NALL ? P_NALL : P_VINT); i++) {
-            const param_desc_t *d = up_desc(e, i);
-            v[i] = (int16_t)clamp((int32_t)(a[3u + 2u * i] | a[4u + 2u * i] << 7) - 8192, d->min, d->max);
-        }
+        for (; i < (na >= 3u + 2u * P_NALL ? P_NALL : P_VINT); i++)
+            v[i] = (int16_t)((int32_t)(a[3u + 2u * i] | a[4u + 2u * i] << 7) - 8192);
+        if (ENGINES[e]->older)                           /* (2.7: before its values are clamped) */
+            ENGINES[e]->older(v);
     } else if (na == 4u + 2u * P_COUNT && a[3u + 2u * P_COUNT] == 1u && ENGINES[e]->from25) {
         int16_t def[P_NALL];
         up_defs(e, def);
         up_xvals(e, 0, 0, v, def);
-        up_clampv(e, v);
     }
+    up_clampv(e, v);
     sound_change(t);                                     /* (as up_load_to: what sounds fades with the old sound) */
     panic_req |= (uint8_t)(1u << k);
     fm1_irq_off();

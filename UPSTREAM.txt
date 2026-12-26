@@ -936,3 +936,6 @@ same function, apply it by hand, add a test that fails without it, and add a lin
 - seq.c midi_cc (marked): CC 1, the mod wheel, to lnp_modw; its two calls of events_block tell lnp_on_wheel first (a
   wheel left up on the track chosen before); voice.c track_render (marked): that much vibrato at least,
   AFTERTOUCH's own (SLOOP takes no CC 1).
+- J-OBX as the Yei Edition's 0.9.7 (LIVEnPERF 2.7): core.h engine_t.older and upreset.c (every loaded sound passes it
+  before its values are clamped), voice.c env_tick (marked: J-OBX's attack), params.c LNP_SW on every board (J-OBX's
+  eight switches, bits of P_X4 and P_X12), shared/engines/je_obx.c OBX_F1 and OBX_KEYB (optional, for this host).

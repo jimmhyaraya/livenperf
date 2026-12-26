@@ -2,19 +2,23 @@
  * Copyright (C) 2026 Jimmhy Araya */
 /* J-OBX driven by hand, the same in every host (tests/shared_obx_test.c: LIVEnPERF's; the J Edition's: this file after
  * its hostsim.c with main renamed, printing obx_drv's hashes: how OBX_REF was made, from yei/firmware/src/eng_obx.c in
- * its 0.6.5, 4d823bf6; -DDRV_HW=0, 1 and 2: its three marks. -DDRV_FADE: SLOPE moved
+ * b1a27a7a). -DDRV_FADE: SLOPE moved
  * under a sound, which LIVEnPERF's voice.c brings down first). Everything voice.c gives the engine is made here, so
  * only the engine is compared.
- * The values by the engine's own names; the sweep in even semitones (the J Edition's is 2/7 semitone a step) */
+ * (2.7) The original's own controls (OBX_MAN; the J Edition's OBX_HW 3, its 0.9.7, b1a27a7a). The values by the engine's
+ * own names; those a host keeps its own way through DRV_F1, DRV_SW, DRV_TRK, DRV_SWEEP (the J Edition's as they are here) */
 #ifndef OBX_LFO_PIT
 #define OBX_LFO_PIT(l, d) ((((l) * (d) * 3) >> 15) * 256)
 #endif
 #ifndef DRV_SWEEP
-#define DRV_SWEEP(p, st) ((p)[OBX_PENV] = (int16_t)((st) * 7 / 2))
+#define DRV_SWEEP(p, on) ((p)[OBX_PENV] = (int16_t)((on) ? 42 : 0))
+#define DRV_F1(p, st) ((p)[OBX_FRQ1] = (int16_t)((st) + 60))
+#define DRV_SW(p, b) ((p)[OBX_SW] = (int16_t)(b))
+#define DRV_TRK(p, on) ((p)[OBX_TRK] = (int16_t)((on) ? 127 : 0))
 #endif
 #define DRV_N 64u
 #ifndef DRV_HW
-#define DRV_HW 2
+#define DRV_HW 3
 #endif
 static uint32_t drv_s;
 static int32_t drv_r(int32_t lo, int32_t hi)
@@ -27,13 +31,16 @@ static void drv_vals(int16_t *p, uint32_t one)               /* one: a single va
     uint32_t k = one ? (uint32_t)drv_r(0, 27) : 99u;
 #define V(n, id, lo, hi) if (!one || k == (n)) p[id] = (int16_t)drv_r(lo, hi)
     V(0, OBX_WAV1, 0, 3); V(1, OBX_WAV2, 0, 3); V(2, OBX_FRQ2, -24, 36); V(3, OBX_DET, 0, 60);
-    V(4, OBX_CUT, 0, 127); V(5, OBX_RES, 0, 127); V(6, OBX_MIX, 0, 127); V(7, OBX_FENV, -64, 63);
+    V(4, OBX_CUT, 0, 127); V(5, OBX_RES, 0, 127); V(7, OBX_FENV, -64, 63);
     V(8, OBX_FATK, 0, 90); V(9, OBX_FDEC, 0, 127); V(10, OBX_FSUS, 0, 127); V(11, OBX_FREL, 0, 127);
-    V(12, OBX_TRK, 0, 127); V(13, OBX_SYNC, 0, 1); V(14, OBX_PW, -64, 63); V(15, OBX_LDST, 0, 2);
+    V(13, OBX_SYNC, 0, 1); V(14, OBX_PW, -64, 63); V(15, OBX_LDST, 0, 15);
     V(16, OBX_DRIFT, 0, 127); V(17, OBX_POLE, 0, 1);
     if (!one || k == 18u) p[OBX_NOISE] = (int16_t)(drv_r(0, 1) ? drv_r(0, 127) : 0);
-    if (!one || k == 19u) DRV_SWEEP(p, 2 * drv_r(0, 18));
-    V(20, P_LD_PIT, -64, 63); V(21, P_LD_FLT, -64, 63); V(22, P_LD_SHP, -64, 63); V(23, P_LWAVE, 0, 4);
+    if (!one || k == 19u) DRV_SWEEP(p, drv_r(0, 1));
+    if (!one || k == 6u) DRV_SW(p, drv_r(0, 15));
+    if (!one || k == 12u) DRV_TRK(p, drv_r(0, 1));
+    if (!one || k == 25u) DRV_F1(p, drv_r(-24, 36));
+    V(20, P_LD_PIT, 0, 63); V(22, P_LD_SHP, -64, 63); V(23, P_LWAVE, 0, 4);
     V(24, P_LPOL, 0, 1);
 #undef V
 }
