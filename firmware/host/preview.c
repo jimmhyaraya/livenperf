@@ -25,8 +25,6 @@ static void fm1_irq_on(void) {}
 #include "../src/cpu1.h"                        /* (2.7) no second core in the browser: every unit renders here */
 static int cpu1_run(cpu1_job_t fn, uint32_t arg) { (void)fn; (void)arg; return 0; }
 static int cpu1_wait(void) { return 0; }
-static void cpu1_mark(void) {}
-static int cpu1_wait_mark(void) { return 0; }
 static int cpu1_on(void) { return 0; }
 static uint32_t cpu1_ticks(void) { return 0; }
 #include "../src/fx.c"

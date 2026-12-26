@@ -13,7 +13,6 @@
 /* the flash: a RAM image, read where it is (the XIP window) */
 static uint8_t nor[0x100000] __attribute__((aligned(4096)));
 #define SMP_USER_XIP(k) ((const uint8_t *)nor + SMP_USER_OFF((uint32_t)(k)))
-#define LNG_XIP() ((const uint8_t *)nor + LNG_OFF)   /* (LIVEnPERF 2.5: the language pack) */
 #define FM6_BANK_XIP(copy) ((const uint8_t *)nor + st_sector(OBJ_FM6BANK, copy) + ST_PAYLOAD_OFF)
 #define ST_XIP_PTR(off) ((const uint8_t *)nor + (off))
 /* (the user slots' zones are rebased onto SMP_DATA, eng_sample.c smp_user_scan: one 32-bit offset space, as the flash
@@ -26,14 +25,12 @@ static uint8_t nor[0x100000] __attribute__((aligned(4096)));
 static uint16_t screen[240*240];
 static void lcd_sync(void) {}
 #include "../firmware/src/lnp_dhash.h"        /* (LIVEnPERF: the screen's hash, as the FM-1's TEST build and the emulator) */
-static uint32_t host_blit_px;                          /* (2.0: pixels sent to the LCD, tests/lnp_stage_strip_test.c) */
 static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *p)
-{ uint32_t i,j; host_blit_px += w * h; lnp_dh_prim(1u,x,y,w,h,p,0); assert(x+w<=240 && y+h<=240); for(j=0;j<h;j++) for(i=0;i<w;i++) screen[(y+j)*240+x+i]=p[j*w+i]; }
+{ uint32_t i,j; lnp_dh_prim(1u,x,y,w,h,p,0); assert(x+w<=240 && y+h<=240); for(j=0;j<h;j++) for(i=0;i<w;i++) screen[(y+j)*240+x+i]=p[j*w+i]; }
 #include "../firmware/src/gfx.c"
 static void lcd_fill(uint32_t x,uint32_t y,uint32_t w,uint32_t h,uint16_t c)
 { uint32_t i,j; lnp_dh_prim(2u,x,y,w,h,0,c); assert(x+w<=240&&y+h<=240); for(j=0;j<h;j++)for(i=0;i<w;i++)screen[(y+j)*240+x+i]=swap16(c); }
 static int32_t encs[7];
-#if !BOARD_SMK37                                      /* (LIVEnPERF 2.0: the SMK's are its HAL's, tests/smk_host_hw.h) */
 static uint32_t fm1_ticks(void) { return fm1_ms * 1000u * 24u; }
 #define FM1_TICKS_PER_US 24u
 static int32_t fm1_enc_take(uint32_t e) { int32_t s = encs[e]; encs[e] = 0; return s; }
@@ -45,13 +42,8 @@ static void fm1_led_key(uint32_t id, int on) { (void)id; (void)on; }
 static uint32_t edges_btn, notes_seen;
 static uint32_t fm1_input_edges(int x) { uint32_t e = edges_btn; (void)x; edges_btn = 0; return e; }
 static uint32_t fm1_input_note_edges(void) { uint32_t e = fm1_in.notes & ~notes_seen; notes_seen = fm1_in.notes; return e; }
-#else
-static uint32_t edges_btn;
-#endif
 static void fm1_wdt_feed(void) {}
-#if !BOARD_SMK37
 static int32_t fm1_adc_read(int c) { (void)c; return -1; }
-#endif
 static struct { uint32_t magic, stage, page, home, ui_frames; } felucca_dbg;
 #define FELUCCA_ICONS 1
 #define SCOPE_N 512u
@@ -68,12 +60,26 @@ static uint32_t scope_w;
 #include "../firmware/src/ui_menu.c"
 #include "../firmware/src/ui_input.c"
 /* ---- felucca.c's flash part, on the RAM image (as hal/fm1_flash.h: ranges, one page a program) */
-#include "fm1_flash_map.h"                     /* (LIVEnPERF 2.0: the board's own map, FM-1 or SMK: FL_STORE_OK, FL_RANGE_OK) */
+#define FL_DATA_LO 0x00097000u
+#define FL_DATA_HI 0x000E0000u
+#define FL_GLOB_LO 0x000FC000u
+#define FL_GLOB_HI 0x000FF000u
+#define FL_OTA_LO 0x000E0000u
+#define FL_OTA_HI 0x000E5000u
+#define FL_FM6_LO 0x000E5000u
+#define FL_FM6_HI 0x000E7000u
+#define FL_USR4_LO 0x000E7000u
+#define FL_USR4_HI 0x000FB000u
+#define FL_PAT_LO 0x000FB000u                         /* (LIVEnPERF 0.9: the pattern bank's copy A) */
+#define FL_PAT_HI 0x000FC000u
+#define FL_IN(off, n, lo, hi) ((uint32_t)(off) >= (lo) && (uint32_t)(off) <= (hi) && (uint32_t)(n) <= (hi) - (uint32_t)(off))
+#define FL_STORE_OK(off, n) (FL_IN(off, n, FL_DATA_LO, FL_DATA_HI) || FL_IN(off, n, FL_GLOB_LO, FL_GLOB_HI) || \
+                             FL_IN(off, n, FL_FM6_LO, FL_FM6_HI) || FL_IN(off, n, FL_USR4_LO, FL_USR4_HI) || \
+                             FL_IN(off, n, FL_PAT_LO, FL_PAT_HI))
+#define FL_RANGE_OK(off, n) (FL_STORE_OK(off, n) || FL_IN(off, n, FL_OTA_LO, FL_OTA_HI))
 #define FL_FAR(fn) fn
 static uint32_t fl_erases, fl_progs, fl_bad;          /* counters; fl_bad: a refused (out of range) access */
 static int fl_fail_at = -1;                           /* > 0: the n-th program from now fails (a torn write) */
-static int fl_fail_from = -1;                         /* (2.2) > 0: the n-th program from now and every one after fail
-                                                       * (a flash gone bad: a rollback's write fails too) */
 #include "fm1_flash_id.h"              /* FL_JEDEC_OK, as project.c / recovery.c see it through hal/fm1_flash.h */
 static uint32_t fl_jedec_ram(void) { return 0x856014u; }
 static void fl_plain_window_init(void) {}
@@ -94,7 +100,6 @@ static int fl_prog_ram(uint32_t off, const uint8_t *src, uint32_t n, uint32_t *t
     *took = 0;
     if (!FL_RANGE_OK(off, n) || n == 0 || n > 256u || ((off & 0xFFu) + n) > 256u) { fl_bad++; return -1; }
     if (fl_fail_at > 0 && --fl_fail_at == 0) { fl_fail_at = -1; return -3; }
-    if (fl_fail_from > 0 && (fl_fail_from == 1 || (fl_fail_from--, 0))) return -3;
     for (i = 0; i < n; i++)
         nor[off + i] &= src[i];
     fl_progs++;
@@ -168,15 +173,14 @@ static void rx_take(void)
 /* a frame of n bytes (between F0 and F7) straight into the frame buffer, as usb.c leaves it: ed_service */
 static void ed_inject(const uint8_t *f, uint32_t n)
 {
-    sx_fr = sx_fw;
-    if (n > sizeof sx_frames[0]) n = sizeof sx_frames[0];
-    memcpy(sx_frames[sx_fw & (SXF - 1u)], f, n);
-    sx_frame_len[sx_fw & (SXF - 1u)] = n;
-    sx_fw++;
+    if (n > sizeof sx_frame) n = sizeof sx_frame;
+    memcpy(sx_frame, f, n);
+    sx_frame_len = n;
+    sx_ready = 1;
     rx_n = 0;
     ed_service();
     rx_take();
-    sx_fr = sx_fw;                                     /* (ota_service would take one that is not the editor's) */
+    sx_ready = 0;                                      /* (ota_service would take one that is not the editor's) */
 }
 /* the same through USB-MIDI packets (usb.c midi_in_event / sysex_byte) */
 static void usb_sysex(const uint8_t *f, uint32_t n)
@@ -194,7 +198,7 @@ static void usb_sysex(const uint8_t *f, uint32_t n)
     rx_n = 0;
     ed_service();
     rx_take();
-    sx_fr = sx_fw;
+    sx_ready = 0;
 }
 static int32_t audio_peak;
 static uint32_t audio_bad;
