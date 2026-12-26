@@ -2169,12 +2169,25 @@ static void jr_rgb(uint32_t c, uint32_t pct, uint8_t *q)   /* 0xRRGGBB at pct % 
 /* (JJ, UX: 26-Dec) THE COLOURS of each synth, all of them here: a section of its panel (yei_psec_t) says 0 the synth's own
  * (its panel's pg[0].col), 1 or 2 these two, 3 white, never a colour of its own: to change them, only this table. s: on the
  * screen; l: the lights of the pads (0xRRGGBB, linear), of 0, 1 and 2: apart, the LEDs do not show a colour as the screen does.
- * JR_HUES tables: 1 the one JJ approved; 4 (a build to choose on the keyboard: MENU > CONTROL > COLORS) UX's A, B and C too */
+ * JR_HUES tables: 1 the one JJ chose, UX's C (26-Dec); 4 (a build to compare on the keyboard: MENU > CONTROL > COLORS) the
+ * brighter one before it, UX's A and B too */
 #ifndef JR_HUES
 #define JR_HUES 4
 #endif
 typedef struct { uint8_t engi; uint16_t s[2]; uint32_t l[3]; } jr_hue_t;
 static const jr_hue_t JR_HUE[JR_HUES][10] = {{
+    {ENGI_JUNO, {RGB(200, 176, 128), RGB(214, 214, 220)}, {0x0065FF, 0xFFAD31, 0xB4B4B4}},
+    {ENGI_LADDER, {RGB(214, 214, 220), RGB(142, 166, 190)}, {0x00FF64, 0xB4B4B4, 0x4E9EFF}},
+    {ENGI_POLYMOD, {RGB(142, 166, 190), RGB(214, 214, 220)}, {0xFFD900, 0x4E9EFF, 0xB4B4B4}},
+    {ENGI_WHEEL, {RGB(200, 176, 128), RGB(214, 214, 220)}, {0xFF3C18, 0xFFAD31, 0xB4B4B4}},
+    {ENGI_DUAL, {RGB(200, 176, 128), RGB(214, 214, 220)}, {0xCF00FF, 0xFFAD31, 0xB4B4B4}},
+    {ENGI_PHASE, {RGB(214, 214, 220), RGB(200, 176, 128)}, {0x00D2D2, 0xB4B4B4, 0xFFAD31}},
+    {ENGI_TONE, {RGB(142, 166, 190), RGB(214, 214, 220)}, {0xFF8C1E, 0x4E9EFF, 0xB4B4B4}},
+    {ENGI_JU8, {RGB(200, 176, 128), RGB(214, 214, 220)}, {0xFF5050, 0xFFAD31, 0xB4B4B4}},
+    {ENGI_FM6, {RGB(214, 214, 220), RGB(142, 166, 190)}, {0x00FFA0, 0xB4B4B4, 0x4E9EFF}},
+    {ENGI_OBX, {RGB(200, 176, 128), RGB(214, 214, 220)}, {0x4646FF, 0xFFAD31, 0xB4B4B4}},
+#if JR_HUES > 1
+}, {
     {ENGI_JUNO, {RGB(79, 209, 197), RGB(220, 188, 86)}, {0x0065FF, 0x0EFFDD, 0xFFAD0E}},
     {ENGI_LADDER, {RGB(220, 220, 226), RGB(220, 188, 86)}, {0x00FF64, 0xB4B4B4, 0xFFAD0E}},
     {ENGI_POLYMOD, {RGB(79, 209, 197), RGB(220, 220, 226)}, {0xFFD900, 0x0EFFDD, 0xB4B4B4}},
@@ -2185,7 +2198,6 @@ static const jr_hue_t JR_HUE[JR_HUES][10] = {{
     {ENGI_JU8, {RGB(79, 209, 197), RGB(220, 188, 86)}, {0xFF5050, 0x0EFFDD, 0xFFAD0E}},
     {ENGI_FM6, {RGB(220, 220, 226), RGB(220, 188, 86)}, {0x00FFA0, 0xB4B4B4, 0xFFAD0E}},
     {ENGI_OBX, {RGB(79, 209, 197), RGB(220, 188, 86)}, {0x4646FF, 0x0EFFDD, 0xFFAD0E}},
-#if JR_HUES > 1
 }, {
     {ENGI_JUNO, {RGB(124, 176, 172), RGB(196, 174, 120)}, {0x0065FF, 0x42FFED, 0xFFB42C}},
     {ENGI_LADDER, {RGB(214, 214, 220), RGB(196, 174, 120)}, {0x00FF64, 0xB4B4B4, 0xFFB42C}},
@@ -2208,17 +2220,6 @@ static const jr_hue_t JR_HUE[JR_HUES][10] = {{
     {ENGI_JU8, {RGB(192, 153, 217), RGB(214, 214, 220)}, {0xFF5050, 0xAA41FF, 0xB4B4B4}},
     {ENGI_FM6, {RGB(214, 214, 220), RGB(93, 174, 226)}, {0x00FFA0, 0xB4B4B4, 0x1083FF}},
     {ENGI_OBX, {RGB(212, 150, 175), RGB(214, 214, 220)}, {0x4646FF, 0xFF4184, 0xB4B4B4}},
-}, {
-    {ENGI_JUNO, {RGB(200, 176, 128), RGB(214, 214, 220)}, {0x0065FF, 0xFFAD31, 0xB4B4B4}},
-    {ENGI_LADDER, {RGB(214, 214, 220), RGB(142, 166, 190)}, {0x00FF64, 0xB4B4B4, 0x4E9EFF}},
-    {ENGI_POLYMOD, {RGB(142, 166, 190), RGB(214, 214, 220)}, {0xFFD900, 0x4E9EFF, 0xB4B4B4}},
-    {ENGI_WHEEL, {RGB(200, 176, 128), RGB(214, 214, 220)}, {0xFF3C18, 0xFFAD31, 0xB4B4B4}},
-    {ENGI_DUAL, {RGB(200, 176, 128), RGB(214, 214, 220)}, {0xCF00FF, 0xFFAD31, 0xB4B4B4}},
-    {ENGI_PHASE, {RGB(214, 214, 220), RGB(200, 176, 128)}, {0x00D2D2, 0xB4B4B4, 0xFFAD31}},
-    {ENGI_TONE, {RGB(142, 166, 190), RGB(214, 214, 220)}, {0xFF8C1E, 0x4E9EFF, 0xB4B4B4}},
-    {ENGI_JU8, {RGB(200, 176, 128), RGB(214, 214, 220)}, {0xFF5050, 0xFFAD31, 0xB4B4B4}},
-    {ENGI_FM6, {RGB(214, 214, 220), RGB(142, 166, 190)}, {0x00FFA0, 0xB4B4B4, 0x4E9EFF}},
-    {ENGI_OBX, {RGB(200, 176, 128), RGB(214, 214, 220)}, {0x4646FF, 0xFFAD31, 0xB4B4B4}},
 #endif
 }};
 #define JR_HUE_WHITE RGB(220, 220, 226)
@@ -2919,11 +2920,7 @@ static void jr_center_knobs(const yei_panel_t *pn)
         return;
     k = jr_knob(jr_hot) ? jr_hot : jr_first_knob();
     jr_kshow(k, n, v);
-    if (jr_kglobal(jr_knob(k))) {                       /* "VOLUME G": global, not the preset's (YEI-P-14) */
-        int32_t x = cv_text(10, 3, &AF_M, n, JR_GLOBAL_COL);   /* (capitals on rows 83..93: UX's 84..93) */
-        cv_text(x + 6, 4, &AF_S, "G", JR_GLOBAL_COL);
-    } else
-        cv_text(10, 3, &AF_M, n, pg->col);
+    cv_text(10, 3, &AF_M, n, pg->col);                  /* (capitals on rows 83..93: UX's 84..93) */
     cv_text_r(230, 3, &AF_M, v, JR_WHITE, JR_BLACK);
 }
 

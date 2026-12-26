@@ -94,7 +94,7 @@ int main(void)
                     fm1_ms += 40;
                     jr_turn(k, r < 20u ? -8 : 8);
                     jr_kshow(k, n, v);
-                    w = (uint32_t)(text_w(&AF_M, n) + text_w(&AF_M, v)) + (jr_kglobal(jr_knob(k)) ? 14u : 0u);
+                    w = (uint32_t)(text_w(&AF_M, n) + text_w(&AF_M, v));
                     lmax = w > lmax ? w : lmax;
                     if (w > 214u || strlen(n) >= JR_KN - 1u)
                         lbad++, printf("  %s \"%s\" \"%s\" %u\n", jr_pn()->logo, n, v, w), r = 60u;

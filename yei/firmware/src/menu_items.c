@@ -259,7 +259,7 @@ static const menu_flag_t *menu_flag(uint32_t row)
 static const char *const LEDS_ROW_N[LEDS_ROWS] = {"OFF", YEI ? "LOW" : "DIM LO", YEI ? "HIGH" : "DIM HI", "INV", "INV LO", "INV HI"};
 
 /* MENU > CONTROL > SELECT (ui.c sel_mode): BPM, PAGE (1.5.5, #188), MODW, VEL (1.5.6, #84), append-only */
-static const char *const SELECT_N[SEL_N] = {YEI ? "TODAY" : "BPM", YEI ? "A" : "PAGE", YEI ? "B" : "MODW", YEI ? "C" : "VEL"};
+static const char *const SELECT_N[SEL_N] = {YEI ? "C" : "BPM", YEI ? "BEFORE" : "PAGE", YEI ? "A" : "MODW", YEI ? "B" : "VEL"};
 
 #if YEI
 /* Yei 0.2: MENU > AUDIO > VELO SYNTH picks one of the synths (the selected track's when the menu opens: ui_input.c),
