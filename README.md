@@ -3,7 +3,7 @@
 <h1 align="center">LIVEnPERF</h1>
 
 <p align="center"><b>Live-performance firmware for the M-VAVE FM-1, SMK-37 Pro and SMK-37 Elite.</b><br>
-Sound first: your keyboard, ready for the stage. 24 carefully tested engines, tap tempo, changes on the bar and a SHOW mode that never overwrites.</p>
+Sound first: your keyboard, ready for the stage. 23 carefully tested engines, tap tempo, changes on the bar and a SHOW mode that never overwrites.</p>
 
 <p align="center">
 <a href="https://livenperf.jimmhy.band/"><b>Site</b></a> ·
