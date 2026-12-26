@@ -1,66 +1,66 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=f7d56fa0";
-import { Store } from "./store.js?v=f7d56fa0";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0, patNext as patNext0, setPatNext as setPatNext0 } from "./format.js?v=f7d56fa0";
+import { STR } from "./i18n.js?v=48715cfc";
+import { Store } from "./store.js?v=48715cfc";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0, patNext as patNext0, setPatNext as setPatNext0 } from "./format.js?v=48715cfc";
 const songFw = (m) => (songLayOf(m).v >= 5 ? "2.0" : "1.4.1");
-import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=f7d56fa0";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=f7d56fa0";
-import { encode5, decodeSong, songUnpack, songUnpack4, song5to4, emptyPlace, defaultDrums, SONG_LAY } from "./format.js?v=f7d56fa0";   // (2.0: the v5 song)
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=f7d56fa0";
-import * as PT from "./transport.js?v=f7d56fa0";
-import { playPanel } from "./play.js?v=f7d56fa0";
-import { J106_LAW } from "./gr-j106.js?v=f7d56fa0";
+import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=48715cfc";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=48715cfc";
+import { encode5, decodeSong, songUnpack, songUnpack4, song5to4, emptyPlace, defaultDrums, SONG_LAY } from "./format.js?v=48715cfc";   // (2.0: the v5 song)
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=48715cfc";
+import * as PT from "./transport.js?v=48715cfc";
+import { playPanel } from "./play.js?v=48715cfc";
+import { J106_LAW } from "./gr-j106.js?v=48715cfc";
 let GR = null;                                          // (2.0) graphs.js, loaded (import()) when a sound is opened for editing
-import * as PG from "./patgrid.js?v=f7d56fa0";
-import * as BK from "./backup.js?v=f7d56fa0";
-import { KITS, kitSlots, kitLabel, isUserKit, kitList, kitNm, GM_AS } from "./kits.js?v=f7d56fa0";
-import { USER_KINDS } from "./soundfile.js?v=f7d56fa0";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, czRef, czPlace, czRecords, putCzRecords, CZT, decodeUsers, decodeUpBank3, encodeUserBank, withoutNewer, newerLost, uLabel, mapByCount, upName, fit26, engineLabel, engineIndex, engineChoices, UP3, RETIRED, userNow, usersGone, NEAR_CHIP, NEAR_OPS4, NEAR_WAVE, is26u, is27u, hasOwn, cutP, recsFor, engineAt, oldName, ALIAS, presetChoices, OWN } from "./soundfile.js?v=f7d56fa0";
-import { unitText as pageText, descNow, FOLLOW } from "./unitsay.js?v=f7d56fa0";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P, crc32, DeviceError } from "./proto.js?v=f7d56fa0";
-import * as EX from "./examples.js?v=f7d56fa0";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=f7d56fa0";
-import { FM6 } from "./fm6.js?v=f7d56fa0";
-import * as JP from "./jpro27.js?v=f7d56fa0";
-import { conv27, placeVoices, sameVoice, farName } from "./conv27.js?v=f7d56fa0";
-import { parseJuno, junoParams, junoLabel } from "./juno.js?v=f7d56fa0";
+import * as PG from "./patgrid.js?v=48715cfc";
+import * as BK from "./backup.js?v=48715cfc";
+import { KITS, kitSlots, kitLabel, isUserKit, kitList, kitNm, GM_AS } from "./kits.js?v=48715cfc";
+import { USER_KINDS } from "./soundfile.js?v=48715cfc";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, czRef, czPlace, czRecords, putCzRecords, CZT, decodeUsers, decodeUpBank3, encodeUserBank, withoutNewer, newerLost, uLabel, mapByCount, upName, fit26, engineLabel, engineIndex, engineChoices, UP3, RETIRED, userNow, usersGone, NEAR_CHIP, NEAR_OPS4, NEAR_WAVE, is26u, is27u, hasOwn, cutP, recsFor, engineAt, oldName, ALIAS, presetChoices, OWN } from "./soundfile.js?v=48715cfc";
+import { unitText as pageText, descNow, FOLLOW } from "./unitsay.js?v=48715cfc";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P, crc32, DeviceError } from "./proto.js?v=48715cfc";
+import * as EX from "./examples.js?v=48715cfc";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=48715cfc";
+import { FM6 } from "./fm6.js?v=48715cfc";
+import * as JP from "./jpro27.js?v=48715cfc";
+import { conv27, placeVoices, sameVoice, farName } from "./conv27.js?v=48715cfc";
+import { parseJuno, junoParams, junoLabel } from "./juno.js?v=48715cfc";
 const SMP_SLOTS = SMP_P.SLOTS;
 const P_FTYPE = 58;                 // (ANALOG's filter TYPE)
 const P_TRANS = 28;                 // (the sound's TRANS, semitones; core.h P_TRANS)
-import { SoundEditor, groupsFor, parseDump } from "./sound.js?v=f7d56fa0";
-import * as VZ from "./viz.js?v=f7d56fa0";
-import { libWrap } from "./libpanel.js?v=f7d56fa0";
-import { fullLabel, tabLabel, KCOL } from "./labels.js?v=f7d56fa0";
-import { sayer, panelName, unitText } from "./say27.js?v=f7d56fa0";
-import { KINDS, PRESET_KIND, kindOfPreset } from "./kinds.js?v=f7d56fa0";
-import { Community, NOTES_MAX } from "./community.js?v=f7d56fa0";
-import { COMMUNITY } from "./community-config.js?v=f7d56fa0";
-import * as GL from "./glo.js?v=f7d56fa0";
-import { helpIcon, helpClose } from "./help.js?v=f7d56fa0";
-import { DEV_STR } from "./i18n-device.js?v=f7d56fa0";
+import { SoundEditor, groupsFor, parseDump } from "./sound.js?v=48715cfc";
+import * as VZ from "./viz.js?v=48715cfc";
+import { libWrap } from "./libpanel.js?v=48715cfc";
+import { fullLabel, tabLabel, KCOL } from "./labels.js?v=48715cfc";
+import { sayer, panelName, unitText } from "./say27.js?v=48715cfc";
+import { KINDS, PRESET_KIND, kindOfPreset } from "./kinds.js?v=48715cfc";
+import { Community, NOTES_MAX } from "./community.js?v=48715cfc";
+import { COMMUNITY } from "./community-config.js?v=48715cfc";
+import * as GL from "./glo.js?v=48715cfc";
+import { helpIcon, helpClose } from "./help.js?v=48715cfc";
+import { DEV_STR } from "./i18n-device.js?v=48715cfc";
 for (const k of Object.keys(DEV_STR)) Object.assign(STR[k], DEV_STR[k]);   // (the Device tab's words, kept apart)
-import { PED_STR } from "./i18n-pedals.js?v=f7d56fa0";
+import { PED_STR } from "./i18n-pedals.js?v=48715cfc";
 for (const k of Object.keys(PED_STR)) Object.assign(STR[k], PED_STR[k]);   // (the words of Pedals, Grooves, Patterns, Backup, the top bar: kept apart)
-import { SETLIB_STR } from "./i18n-setlib.js?v=f7d56fa0";
+import { SETLIB_STR } from "./i18n-setlib.js?v=48715cfc";
 for (const k of Object.keys(SETLIB_STR)) Object.assign(STR[k], SETLIB_STR[k]);   // (the help words of Set & songs, Library and Community, kept apart)
-import { SND_STR } from "./i18n-sounds.js?v=f7d56fa0";
-import { ENG26_STR } from "./i18n-eng26.js?v=f7d56fa0";
-import { helpOn as hOn, helpIcon as hIcon } from "./help.js?v=f7d56fa0";
+import { SND_STR } from "./i18n-sounds.js?v=48715cfc";
+import { ENG26_STR } from "./i18n-eng26.js?v=48715cfc";
+import { helpOn as hOn, helpIcon as hIcon } from "./help.js?v=48715cfc";
 for (const k of Object.keys(SND_STR)) Object.assign(STR[k], SND_STR[k], ENG26_STR[k]);   // (the Sounds tab's and the sound editor's help words, kept apart)
-import { KIT_STR } from "./i18n-kits.js?v=f7d56fa0";
-import { kitsPage } from "./kitspage.js?v=f7d56fa0";
-import { LANG_STR } from "./i18n-lang.js?v=f7d56fa0";
-import { langCard } from "./langcard.js?v=f7d56fa0";
-import { YE_STR } from "./i18n-ye.js?v=f7d56fa0";
-import * as PASS from "./passport.js?v=f7d56fa0";
-import * as YV from "./ye.js?v=f7d56fa0";
-import * as PN from "./panel.js?v=f7d56fa0";
-import { keeper, EDITIONS } from "./keep.js?v=f7d56fa0";
-import { unitVers, stamp, newer } from "./soundver.js?v=f7d56fa0";
+import { KIT_STR } from "./i18n-kits.js?v=48715cfc";
+import { kitsPage } from "./kitspage.js?v=48715cfc";
+import { LANG_STR } from "./i18n-lang.js?v=48715cfc";
+import { langCard } from "./langcard.js?v=48715cfc";
+import { YE_STR } from "./i18n-ye.js?v=48715cfc";
+import * as PASS from "./passport.js?v=48715cfc";
+import * as YV from "./ye.js?v=48715cfc";
+import * as PN from "./panel.js?v=48715cfc";
+import { keeper, EDITIONS } from "./keep.js?v=48715cfc";
+import { unitVers, stamp, newer } from "./soundver.js?v=48715cfc";
 for (const k of Object.keys(KIT_STR)) Object.assign(STR[k], KIT_STR[k], LANG_STR[k], YE_STR[k]);   // (the user drum kits' page, kept apart)
 
-export const EDITOR_VERSION = "0.43.3";
+export const EDITOR_VERSION = "0.43.4";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -410,7 +410,10 @@ async function connect(how, keep) {          // keep: the changes here stay, not
     if (how === "demo" && demoFw === "1.1") dev.id = { text: "FM-1_567110", model: "FM-1", version: 567110 };
     if (how === "demo" && demoFw === "1.2.3") dev.id = { text: "FM-1_567123", model: "FM-1", version: 567123 };   // (16 patterns of 104)   // (?demo&fw=1.1: a song keeps only the mix)
     // (0.41, Jim: one editor that knows the keyboard) the Yei Edition, identity _568XYZ or "Yei" in the port's name: its own page, on a synth's panel
-    if (dev.id && ((dev.id.version >= 568000 && dev.id.version <= 568999) || /yei/i.test(dev.id.text || ""))) { await yeOpen(); return; }
+    if (dev.id && ((dev.id.version >= 568000 && dev.id.version <= 568999) || /yei/i.test(dev.id.text || ""))) {
+      if (YEI_ON) { await yeOpen(); return; }
+      const d0 = dev; dev = null; try { d0.close(); } catch {} busy = false; say(T("yeiUnit"), "err"); header(); return;   // (as 0.38.4: nothing is read from it nor written to it)
+    }
     if (how === "demo") sayK("demoNote", null, "ok"); else say("");
     busy = false;
     const file = st.source === "file";                         // (a file opened with no unit is something to lose, edited or not)
@@ -418,6 +421,8 @@ async function connect(how, keep) {          // keep: the changes here stay, not
   } catch (e) { dev = null; sayErr(e); }
   finally { busy = false; header(); }
 }
+// (0.43.4) the Yei Edition's page is off until it has been tried on a real keyboard: this browser's own "lnp-ed-yei" turns it on (the tests do)
+const YEI_ON = localStorage.getItem("lnp-ed-yei") === "1";
 // the Yei Edition's page (js/yepage.js); null with any other unit
 let ye = null;
 async function yeOpen() {

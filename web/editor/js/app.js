@@ -60,7 +60,7 @@ import { keeper, EDITIONS } from "./keep.js";
 import { unitVers, stamp, newer } from "./soundver.js";
 for (const k of Object.keys(KIT_STR)) Object.assign(STR[k], KIT_STR[k], LANG_STR[k], YE_STR[k]);   // (the user drum kits' page, kept apart)
 
-export const EDITOR_VERSION = "0.43.3";
+export const EDITOR_VERSION = "0.43.4";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -410,7 +410,10 @@ async function connect(how, keep) {          // keep: the changes here stay, not
     if (how === "demo" && demoFw === "1.1") dev.id = { text: "FM-1_567110", model: "FM-1", version: 567110 };
     if (how === "demo" && demoFw === "1.2.3") dev.id = { text: "FM-1_567123", model: "FM-1", version: 567123 };   // (16 patterns of 104)   // (?demo&fw=1.1: a song keeps only the mix)
     // (0.41, Jim: one editor that knows the keyboard) the Yei Edition, identity _568XYZ or "Yei" in the port's name: its own page, on a synth's panel
-    if (dev.id && ((dev.id.version >= 568000 && dev.id.version <= 568999) || /yei/i.test(dev.id.text || ""))) { await yeOpen(); return; }
+    if (dev.id && ((dev.id.version >= 568000 && dev.id.version <= 568999) || /yei/i.test(dev.id.text || ""))) {
+      if (YEI_ON) { await yeOpen(); return; }
+      const d0 = dev; dev = null; try { d0.close(); } catch {} busy = false; say(T("yeiUnit"), "err"); header(); return;   // (as 0.38.4: nothing is read from it nor written to it)
+    }
     if (how === "demo") sayK("demoNote", null, "ok"); else say("");
     busy = false;
     const file = st.source === "file";                         // (a file opened with no unit is something to lose, edited or not)
@@ -418,6 +421,8 @@ async function connect(how, keep) {          // keep: the changes here stay, not
   } catch (e) { dev = null; sayErr(e); }
   finally { busy = false; header(); }
 }
+// (0.43.4) the Yei Edition's page is off until it has been tried on a real keyboard: this browser's own "lnp-ed-yei" turns it on (the tests do)
+const YEI_ON = localStorage.getItem("lnp-ed-yei") === "1";
 // the Yei Edition's page (js/yepage.js); null with any other unit
 let ye = null;
 async function yeOpen() {
