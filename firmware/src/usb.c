@@ -143,13 +143,19 @@ static struct {
 } usb;
 
 #if FELUCCA_OTA
-/* M-UPGRADE SysEx (ota.c): one received frame at a time (7-bit bytes between
- * F0 and F7; frames arriving while one is pending are dropped, the host
- * retries), and a TX ring of SysEx event packets sent before any MIDI. */
-static uint8_t sx_frame[640];
+/* M-UPGRADE SysEx (ota.c): received frames (7-bit bytes between F0 and F7)
+ * queue two deep; a frame arriving while two are pending is dropped, the host
+ * retries; and a TX ring of SysEx event packets sent before any MIDI.
+ * LIVEnPERF 1.4.3: two frames, not one (the editor's next request may arrive
+ * before the main loop took the last one: DevOps, INFO unanswered at 20/s).
+ * The ISR writes sx_fw only, the main loop sx_fr only; pending = sx_fw - sx_fr. */
+#define SXF 4u                                         /* LIVEnPERF 2.0 (DevOps, Elite: ~4 % lost at 20/s): four, not two */
+static uint8_t sx_frames[SXF][640];
 static uint32_t sx_pos;
-static volatile uint32_t sx_frame_len;
-static volatile uint8_t sx_ready, sx_collect, sx_busy;
+static volatile uint32_t sx_frame_len[SXF];
+static volatile uint8_t sx_fw, sx_fr, sx_collect, sx_busy;
+static volatile uint32_t lnp_sx_in, lnp_sx_lost;        /* LIVEnPERF 1.4.3 (STATS): frames handed to the main loop; frames
+                                                         * lost because two were still waiting */
 #define SXQ 64u
 static uint32_t sx_out_q[SXQ];
 static volatile uint32_t so_w, so_r;
@@ -165,6 +171,9 @@ static void midi_out_event(uint32_t pkt)            /* from the audio ISR */
 {
 #if BOARD_SMK37 && !defined(FELUCCA_LOADER)      /* (the update loader: no TRS) */
     smo_put(pkt);                                   /* SMK-37 (Snoop37): the TRS jack too, with or without a computer */
+#endif
+#ifdef LNP_MIDI_OUT_HOOK                            /* LIVEnPERF 2.0: a port's own MIDI out (e.g. the VIBE) */
+    LNP_MIDI_OUT_HOOK(pkt);
 #endif
     if (usb.config && mo_w - mo_r < MQ) {
         midi_out_q[mo_w % MQ] = pkt;
@@ -194,9 +203,25 @@ static void midi_out_event(uint32_t pkt)            /* from the audio ISR */
 #define USB_MIDI_IF (1 + FELUCCA_UAC_MIDI_LAST)
 #define CFG_LEN (101 + 74 * FELUCCA_CDC + 74 * FELUCCA_UAC + 3 * FELUCCA_UAC_48K)
 #define USB_NIF (2 + FELUCCA_UAC + 2 * FELUCCA_CDC)
+/* LIVEnPERF 1.1 (Jim 2026-12-11): the app's USB names are LIVEnPERF's, the model in the product ("LIVEnPERF FM-1",
+ * "LIVEnPERF SMK-37 Pro", "LIVEnPERF SMK-37 Elite"): it was "Felucca" on every unit. bcdDevice 4.xx with them (3.xx
+ * before): the hosts cache a device's names per version (Windows: REV_ in its hardware id), so the new names show at
+ * once. The update loader keeps Felucca's ("Felucca Update", 3.xx): the installers look for it by that name */
+#ifdef FELUCCA_LOADER
+#define USB_BCD_MAJ 0x03
+#else
+#define USB_BCD_MAJ 0x04
+#ifndef LNP_USB_NAME
+#if BOARD_SMK37
+#define LNP_USB_NAME "LIVEnPERF " SMK_MODEL
+#else
+#define LNP_USB_NAME "LIVEnPERF FM-1"
+#endif
+#endif
+#endif
 #if FELUCCA_CDC
 static const uint8_t DEV_DESC[18] = {18, 1, 0x00, 0x02, 0xEF, 0x02, 0x01, 64, 0x09, 0x12, 0x01, 0x00,
-                                     0x01 + 0x10 * (FELUCCA_UAC + FELUCCA_UAC_48K) + UAC_BCD_AS, 0x03, 1, 2, 0, 1};   /* misc/IAD */
+                                     0x01 + 0x10 * (FELUCCA_UAC + FELUCCA_UAC_48K) + UAC_BCD_AS, USB_BCD_MAJ, 1, 2, 0, 1};   /* misc/IAD */
 static const uint8_t CFG_DESC[] = {
     9, 2, CFG_LEN & 0xFF, CFG_LEN >> 8, USB_NIF, 1, 0, 0x80, 50,
     8, 0x0B, 0, 2 + FELUCCA_UAC, 1, 1, 0, 0,            /* IAD: audio + MIDI (IF 0-1, 0-2) */
@@ -205,7 +230,7 @@ static const uint8_t CFG_DESC[] = {
 #define FELUCCA_USB_PID 0x0001   /* the update loader is 0x0002 */
 #endif
 static const uint8_t DEV_DESC[18] = {18, 1, 0x10, 0x01, 0, 0, 0, 64, 0x09, 0x12, FELUCCA_USB_PID & 0xFF,
-                                     FELUCCA_USB_PID >> 8, 0x00 + 0x10 * (FELUCCA_UAC + FELUCCA_UAC_48K) + UAC_BCD_AS, 0x03,
+                                     FELUCCA_USB_PID >> 8, 0x00 + 0x10 * (FELUCCA_UAC + FELUCCA_UAC_48K) + UAC_BCD_AS, USB_BCD_MAJ,
                                      1, 2, 0, 1};
 static const uint8_t CFG_DESC[] = {
     9, 2, CFG_LEN & 0xFF, CFG_LEN >> 8, USB_NIF, 1, 0, 0x80, 50,
@@ -294,7 +319,7 @@ typedef char cfg_len_ok[sizeof CFG_DESC == CFG_LEN ? 1 : -1];
  * are loaded first), so the host sees one device from the start */
 static uint8_t usb_cdc_on;
 static const uint8_t DEV_DESC_PLAIN[18] = {18, 1, 0x10, 0x01, 0, 0, 0, 64, 0x09, 0x12, 0x01, 0x00,
-                                           0x00 + 0x10 * (FELUCCA_UAC + FELUCCA_UAC_48K) + UAC_BCD_AS, 0x03, 1, 2, 0, 1};
+                                           0x00 + 0x10 * (FELUCCA_UAC + FELUCCA_UAC_48K) + UAC_BCD_AS, USB_BCD_MAJ, 1, 2, 0, 1};
 #define CFG_PLAIN_LEN (CFG_LEN - 74)                    /* without the audio IAD (8) and the CDC block (66) */
 static uint8_t cfg_plain[CFG_PLAIN_LEN];
 static const uint8_t *cfg_plain_get(void)
@@ -313,13 +338,24 @@ static int usb_cdc_now(void) { return usb_cdc_on; }   /* (the menu: what this st
 static int usb_cdc_now(void) { return 0; }
 #endif
 static const uint8_t STR0[4] = {4, 3, 0x09, 0x04};
+#ifdef FELUCCA_LOADER
 static const uint8_t STR1[] = {42, 3, 'H', 0, 0xFC, 0, 'g', 0, 'e', 0, 'l', 0, 't', 0, 'o', 0, 'n', 0, ' ', 0, 'I', 0,
                                'n', 0, 's', 0, 't', 0, 'r', 0, 'u', 0, 'm', 0, 'e', 0, 'n', 0, 't', 0, 's', 0};
-#ifdef FELUCCA_LOADER
 static const uint8_t STR2[] = {30, 3, 'F', 0, 'e', 0, 'l', 0, 'u', 0, 'c', 0, 'c', 0, 'a', 0, ' ', 0, 'U', 0, 'p', 0,
                                'd', 0, 'a', 0, 't', 0, 'e', 0};
 #else
-static const uint8_t STR2[] = {16, 3, 'F', 0, 'e', 0, 'l', 0, 'u', 0, 'c', 0, 'c', 0, 'a', 0};
+/* (LIVEnPERF 1.1) manufacturer and product: string descriptors made from the names when the host asks */
+static uint8_t STR1[2 + 2 * 9], STR2[2 + 2 * sizeof LNP_USB_NAME];
+static void usb_str(uint8_t *d, const char *s)
+{
+    uint32_t n = 0;
+    for (; s[n]; n++) {
+        d[2 + 2 * n] = (uint8_t)s[n];
+        d[3 + 2 * n] = 0;
+    }
+    d[0] = (uint8_t)(2 + 2 * n);
+    d[1] = 3;
+}
 #endif
 
 #if FELUCCA_UAC_48K
@@ -407,12 +443,18 @@ static int get_desc(uint32_t wvalue, const uint8_t **d, uint16_t *l)
             *l = sizeof STR0;
             return 1;
         case 1:
+#ifndef FELUCCA_LOADER
+            usb_str(STR1, "LIVEnPERF");
+#endif
             *d = STR1;
-            *l = sizeof STR1;
+            *l = STR1[0];
             return 1;
         case 2:
+#ifndef FELUCCA_LOADER
+            usb_str(STR2, LNP_USB_NAME);
+#endif
             *d = STR2;
-            *l = sizeof STR2;
+            *l = STR2[0];
             return 1;
         default:
             return 0;
@@ -799,7 +841,9 @@ static void sysex_byte(uint8_t b)
         usb.sx_on = 1;
         usb.sx_len = 0;
 #if FELUCCA_OTA
-        sx_collect = !sx_ready;
+        sx_collect = (uint8_t)(sx_fw - sx_fr) < SXF;   /* (LIVEnPERF 1.4.3: a slot free) */
+        if (!sx_collect)
+            lnp_sx_lost++;                              /* (LIVEnPERF 1.4.3) */
         sx_pos = 0;
 #endif
     }
@@ -807,8 +851,8 @@ static void sysex_byte(uint8_t b)
         return;
 #if FELUCCA_OTA
     if (sx_collect && b != 0xF0 && b != 0xF7) {
-        if (sx_pos < sizeof sx_frame)
-            sx_frame[sx_pos++] = b;
+        if (sx_pos < sizeof sx_frames[0])
+            sx_frames[sx_fw & (SXF - 1u)][sx_pos++] = b;
         else
             sx_collect = 0;                             /* too long: not ours */
     }
@@ -826,9 +870,10 @@ static void sysex_byte(uint8_t b)
                  usb.sysex[4] == 0x7F)
             usb.ota_req = 1;
         else if (sx_collect && sx_pos) {
-            sx_frame_len = sx_pos;
+            sx_frame_len[sx_fw & (SXF - 1u)] = sx_pos;
             RING_PUBLISH();
-            sx_ready = 1;                               /* main loop: ota_take() / ed_service() */
+            sx_fw++;                                    /* main loop: ota_take() / ed_service() */
+            lnp_sx_in++;                                /* (LIVEnPERF 1.4.3) */
         }
         sx_collect = 0;
 #endif
@@ -951,17 +996,17 @@ static int ota_wire_send(const uint8_t *p, uint32_t n)   /* F0..F7 -> USB-MIDI S
 }
 static int ota_frame_get(const uint8_t **p, uint32_t *n)
 {
-    if (!sx_ready)
+    if (sx_fw == sx_fr)
         return 0;
-    RING_PUBLISH();                                     /* read the frame only after the flag */
-    *p = sx_frame;
-    *n = sx_frame_len;
+    RING_PUBLISH();                                     /* read the frame only after the count */
+    *p = sx_frames[sx_fr & (SXF - 1u)];
+    *n = sx_frame_len[sx_fr & (SXF - 1u)];
     return 1;
 }
 static void ota_frame_done(void)
 {
     RING_PUBLISH();                                     /* done with the frame before the ISR may refill it */
-    sx_ready = 0;
+    sx_fr++;                                            /* (LIVEnPERF 1.4.3: the oldest first) */
 }
 #endif
 
@@ -1153,19 +1198,34 @@ static __attribute__((noinline)) void uac_tap48(const int32_t *out, uint32_t n)
 }
 #endif
 
+#ifndef PF_T                                            /* (LIVEnPERF: a test that takes this file without cpu1.h) */
+#define PF_T(x) do { } while (0)
+#define PF_ADD(id, t0) do { } while (0)
+#define lnp_pf_sw 0u
+#define LNP_PF_SW_NOTAP 2u
+#endif
 static __attribute__((noinline)) void uac_tap(const int32_t *out, uint32_t n)   /* audio ISR: one block (Q15) */
 {
     uint32_t w = ua_w, i;
+    PF_T(pf_t);                                         /* (LIVEnPERF, LNP_PROF: cpu1.h; only a block that is fed) */
     if (!uac.feed)
         return;
 #if FELUCCA_UAC_48K
     if (uac.ring48) {
-        uac_tap48(out, n);
+        if (!(lnp_pf_sw & LNP_PF_SW_NOTAP))             /* (LIVEnPERF, the switch: at 48 kHz the block is dropped) */
+            uac_tap48(out, n);
+        PF_ADD(PF_TAP, pf_t);
         return;
     }
 #endif
     if (UA_N - (w - ua_r) < n) {                        /* nobody reads: drop the block */
         uac.overruns++;
+        return;
+    }
+    if (lnp_pf_sw & LNP_PF_SW_NOTAP) {                  /* (LIVEnPERF, the switch: the index alone, what the ring held) */
+        RING_PUBLISH();
+        ua_w = w + n;
+        PF_ADD(PF_TAP, pf_t);
         return;
     }
 #if FELUCCA_UAC_TONE
@@ -1186,6 +1246,7 @@ static __attribute__((noinline)) void uac_tap(const int32_t *out, uint32_t n)   
 #endif
     RING_PUBLISH();
     ua_w = w + n;
+    PF_ADD(PF_TAP, pf_t);
 }
 
 /* the next packet into d: 44 / 45 frames (+-1 to hold the ring's fill), from the ring or, until it is
