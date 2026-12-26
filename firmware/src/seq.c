@@ -2944,6 +2944,9 @@ static void seq_tick(track_t *t, uint32_t adv)
     }
     if (!song.playing)
         return;
+    if (!LNP_SEQ_UI && !is_drum(t) && !(lnp_pf_sw & LNP_PF_SW_EV))
+        return;                                      /* LIVEnPERF 2.7 (CPU): a melodic track has no steps to play
+                                                      * (lnp_on_mel_tick): three grids less to work out every block */
     abs = trk_grid(t, &into, &slen);
     {
         uint32_t div = trk_div(t);
