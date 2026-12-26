@@ -40,9 +40,6 @@
 #define FM1_C1_CLK (*(volatile uint32_t *)0x00010008u)
 #define FM1_C1_T4 (*(volatile uint32_t *)0x10804u)       /* TIMER4, 24 MHz */
 #define FM1_C1_SYNC() __asm__ volatile("csync" ::: "memory")
-/* the same for src/ (tools/build.py: no inline asm nor register macro there); LNP_FILL1 (fx.c), a measuring build */
-static inline __attribute__((always_inline)) void fm1_c1_sync(void) { FM1_C1_SYNC(); }
-#define LNP_C1_PUBLISH() fm1_c1_sync()
 
 extern void fm1_c1_entry(void);
 extern uint32_t _c1_ustack[], _c1_sstack_top[];
