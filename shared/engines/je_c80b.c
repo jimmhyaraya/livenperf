@@ -82,13 +82,14 @@ static const int8_t C8_OWN[2][8] = {{-14, 24, -30, 40, 10, -38, 6, -4}, {15, -26
 /* INITIAL BRILLIANCE is heard twice: all the note as bright as the blow, and over it, from a firm key on, a short spike
  * (a recorded one's solo: 17 dB of its 5 to 8 kHz gone in 10 ms, and none of it in the soft keys; the shares E) */
 #if defined JR_HOST || defined C8_TEST
-static int32_t c8_apart = 1;           /* (0: all in tune, for a test) */
+static int32_t c8_apart = 1;           /* (0: all in tune, and no breath, for a test) */
 #else
 #define c8_apart 1
 #endif
 #define C8_KV 84
-#define C8_KICK 240
+#define C8_KICK 130
 #define C8_KT 11
+#define C8_HISS 300                                     /* every channel's own breath, into its filters, of 32767 (JJ, by ear on a recorded one: E) */
 #define C8_Q 1205                                       /* .. and what its resonance starts from (E) */
 /* a time's value to the tables': ATTACK 1 ms .. 1 s, DECAY and RELEASE 10 ms .. 10 s */
 #define C8_AT(x) (((x) * 95 + 63) / 127)
@@ -180,9 +181,11 @@ static void c8_note_on(track_t *t, voice_t *v)
         ps->on = 0, ps->ol[0] = ps->ol[1] = 0;         /* (from silence: the glides start at the knobs, and the way out empty: */
     /* what a sound faded under its keys had left there clicked) */
     if (!v->env_out) {
-        for (k = 0; k < 2u; k++) {                     /* (they run on by themselves: a key finds them anywhere) */
+        for (k = 0; k < 2u; k++) {                     /* (they run on by themselves: a key finds them anywhere, but II a fifth of a turn */
+            /* behind I, 1/64 either way: in step, a low key's first pulses added up to a thump 10 dB over the rest;
+            /* .. nor with an edge at once) */
             ps->drng = ps->drng * 1664525u + 1013904223u;
-            v->ph[k] = c8_apart ? ps->drng : k << 30;
+            v->ph[k] = !c8_apart ? k << 30 : k ? v->ph[0] - 0x33333333u + (ps->drng >> 5) - (1u << 26) : 0x40000000u + (ps->drng >> 4) * 9u;
         }
         ps->at[vi] = C8_TOUCH(t) << 8;
         memset(ps->v[vi], 0, sizeof ps->v[vi]);
@@ -230,7 +233,7 @@ static void c8_block(track_t *t)
         if (!ps->on)
             ps->vl[k] = x;
         c8_to(&ps->vl[k], x, 1024);
-        c8_to(&ps->g[k], g, st * 2), c8_to(&ps->gs[k], gs, st * 2), c8_to(&ps->gn[k], gn, st * 2);
+        c8_to(&ps->g[k], g, st * 2), c8_to(&ps->gs[k], gs, st * 2), c8_to(&ps->gn[k], gn + C8_HISS * c8_apart, st * 2);
         nz |= (uint32_t)ps->gn[k];
         /* the width: 50 .. 90 %, turned by its sine */
         ps->pph[k] += pitch_inc((uint32_t)C8_P(t, k, C8_PSPD) * 13u) >> 1;                     /* (0.13 .. 40 Hz) */
@@ -414,6 +417,8 @@ static void c8_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
         if (ps->gn[k])
             for (i = 0; i < n; i++)
                 x[i] += mulq15(ps->nz[i], ps->gn[k]);
+        if (!(a0 | c->l1 | c->l2 | c->h1 | c->h2))     /* (the oscillator never stopped: no step into the filters, a thump) */
+            c->h2 = x[0] << 6;
         kl = c8_k(ps->rl[k]), kh = c8_k(ps->rh[k]);
         nsb = cl - cl0 > 48 || cl0 - cl > 48 || ch - ch0 > 48 || ch0 - ch > 48 ? 4u : 1u;   /* (no steps: every 8 samples) */
         for (sb = 0; sb < nsb; sb++) {
