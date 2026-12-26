@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* LIVEnPERF: the signed arithmetic Felucca fixed in #265 (1.7.0), ported, built with strict UBSan (no exclusions):
  *   - fx.c dc_block / lowcut1 with negative input and feedback: the same values as floor division in 64 bits
- *   - je_dx7_core.c: the modulated and fed-back phase crossing INT32_MAX wraps as unsigned arithmetic; the sine LFO's
+ *   - fm6_core.c: the modulated and fed-back phase crossing INT32_MAX wraps as unsigned arithmetic; the sine LFO's
  *     negative half; velocity scaling at sensitivity 7 with a negative product
  *   - PHYS (eng_phys.c): a note renders negative samples without overflow
  * Expected values are computed here from the definitions, not copied from a render. */
@@ -46,8 +46,7 @@ int main(void)
             int32_t p = (int32_t)((uint32_t)ph + i * (uint32_t)fq + 100000u);
             CHECK(out[i] == fm6_sin(p), "FM6 op: sample %u (phase wrapped) %d, want %d", i, out[i], fm6_sin(p));
         }
-        fm6_op_fb(out, ph, fq, 1 << 15, 1 << 15, fb, 1, 1, 0);
-        fm6_op_fb(out, ph, fq, 1 << 15, 1 << 15, fb, 1, 16, 0);   /* (UBSan: no overflow on the fed-back phase) */
+        fm6_op_fb(out, ph, fq, 1 << 15, 1 << 15, fb, 0, 0);   /* (UBSan: no overflow on the fed-back phase) */
     }
     {
         fm6_lfo_t l;

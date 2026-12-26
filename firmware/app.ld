@@ -13,7 +13,7 @@
  * 0x01C7FD50.. is reserved: boot_info, boot-state mailbox, vector table. */
 MEMORY
 {
-    XIP    (rx)  : ORIGIN = 0x02000120, LENGTH = 0x85FBC
+    XIP    (rx)  : ORIGIN = 0x02000120, LENGTH = 0x8DFBC
     RAMTEXT (rwx): ORIGIN = 0x01C00000, LENGTH = 0x7F00
     RAM    (rwx) : ORIGIN = 0x01C08000, LENGTH = 96K
     POOL   (rw)  : ORIGIN = 0x01C20000, LENGTH = 0x54000
@@ -21,10 +21,7 @@ MEMORY
 }
 SECTIONS
 {
-    /* LIVEnPERF 2.7: .lnp_pad0, bytes that run nothing (main.c LNP_PAD0; tools/build.py LNP_PIN): they put the audio's
-     * code where a measured build has it, a cache way's size apart. .lnp_late (core.h LNP_LATE): seldom run, after the
-     * constants too: before them it moved every table 690 to 700 bytes (2.6.3 against 2.6.2, 2026-12-26) */
-    .text : { KEEP(*(.text.crt0)) KEEP(*(.lnp_pad0)) *(.text*) *(.rodata*) *(.lnp_late*) . = ALIGN(4); _etext = .; } > XIP
+    .text : { KEEP(*(.text.crt0)) *(.text*) *(.rodata*) . = ALIGN(4); _etext = .; } > XIP
     .ram_text : { _rt_start = .; KEEP(*(.ram_text*)) . = ALIGN(4); } > RAMTEXT AT > XIP
     _rt_load = LOADADDR(.ram_text);
     .c1_text : { _c1_start = .; KEEP(*(.c1_text*)) . = ALIGN(4); _c1_end = .; } > RAMTEXT AT > XIP
