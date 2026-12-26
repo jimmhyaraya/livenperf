@@ -208,13 +208,15 @@ def build_app(pad=0, fill=0, front=None):
     flags = [*CFLAGS, *BOARD_DEFS[BOARD], "-Ifirmware/hal", "-Ifirmware/src", "-Ibuild/gen"]
     if pad:                         # LIVEnPERF 2.7: main.c lnp_pad0 (pin_app)
         flags.append(f"-DLNP_PAD0={pad}")
+    if pin_mode() != "0" or os.environ.get("LNP_MIX_OUT") == "1":   # (fx.c: mix_block a function of its own)
+        flags.append("-DLNP_MIX_OUT=1")
     if fill:                        # fx.c LNP_FILL1
         flags.append(f"-DLNP_PAD1={fill}")
     if front is not None:           # main.c lnp_pada, lnp_padb: the J-106's renders first, each at its place
         flags += [f"-DLNP_PADA={front[0]}", f"-DLNP_PADB={front[1]}"]
     for flag in ("FELUCCA_FLASH", "FELUCCA_OTA", "FELUCCA_OTA_DRYRUN", "FELUCCA_CDC", "FELUCCA_UART",
                  "FELUCCA_ICONS", "FELUCCA_SLICE", "FELUCCA_CPU1", "FELUCCA_LOGO_TEXT", "LNP_TEST", "LNP_NO_BEAT",
-                 "LNP_CUERPO", "LNP_PROF"):   # (2.1 prototype: the -test packages of a hand-run build, release.yml)
+                 "LNP_CUERPO", "LNP_PROF", "LNP_SWITCH"):   # (2.1 prototype: the -test packages of a hand-run build, release.yml)
         v = os.environ.get(flag)    # unset: the default in firmware/src/felucca.c
         if v in ("0", "1"):
             flags.append(f"-D{flag}={v}")
@@ -324,6 +326,10 @@ def pin_ref(key, path=None):
         if len(f) == 2 and f[0] == key:
             return int(f[1], 16)
     return None
+
+
+def pin_mode():
+    return os.environ.get("LNP_PIN") or "0"
 
 
 def pin_app(built, j106=False):
@@ -580,9 +586,11 @@ def main():
         os.environ["FELUCCA_LOGO_TEXT"] = "1"
         img, syms, dis, rt = build_app()
     # (2.7, measured on the Pro and the Elite 2026-12-25: with LNP_PIN=1 the 2.7 sheds what the 2.6.2 does and the
-    # passage's F3 sounds; without, more notes are shed; 2 is worse) every build pins the mixing; LNP_PIN=0: as it falls
-    if os.environ.get("LNP_PIN", "1") in ("1", "2"):   # (2: the J-106's renders at their places too)
-        img, syms, dis, rt = pin_app((img, syms, dis, rt), os.environ.get("LNP_PIN") == "2")
+    # passage's F3 sounds; without, more notes are shed; 2 is worse) LNP_PIN=1 pins the mixing. With the load split
+    # between the cores it is the other way (measured 2026-12-26, notes shed: the Pro 45 and 48 without, 127 and 131
+    # with; the FM-1 0 without, 2 and 3 with): nothing said, it lies as it falls
+    if pin_mode() in ("1", "2"):   # (2: the J-106's renders at their places too)
+        img, syms, dis, rt = pin_app((img, syms, dis, rt), pin_mode() == "2")
     errors, notes = check(img, syms, dis, rt)
     hal_err = mmio_check()
     errors += hal_err

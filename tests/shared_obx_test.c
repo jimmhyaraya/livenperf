@@ -289,7 +289,7 @@ int main(int argc, char **argv)
         obx_load(ENG_OBX.npresets - 1u);
         bad += track_desc(t, P_E4)->min != 1 || track_desc(t, P_E5)->max != 2;
         t->p[P_E4] = 3, bad += track_desc(t, P_E4)->max != 3;
-        check(!bad && n == 8u, "OBX: eight switches, a bit each; a wave SAW or PLS, one of 2.6's kept until turned");
+        check(!bad && n == 11u, "OBX: eleven switches, a bit each; a wave SAW or PLS, one of 2.6's kept until turned");
     }
     {   /* (2.7) the output's two poles, a mono line's too; the volume's attack: the top in the same time, half of it sooner */
         int32_t o[CTL], half = 0, top = 0;

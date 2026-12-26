@@ -1047,87 +1047,6 @@ static __attribute__((noinline)) void pad_gl_out(track_t *t)
 #define PAD_GL_OUT(t) do { } while (0)
 #endif
 
-/* ---- LIVEnPERF 2.7 (CPU): a part's voices on both cores, after the Yei Edition's c1v -----------------------------------
- * One part a block (fx.c cv_plan chooses it and how many): track_render works out every sounding voice's block first (its
- * envelope, glide and modulation, in the voices' order, on this core), hands core 1 its job, which begins with the last
- * voices (into cv_buf) and goes on with its units and the buses, and renders the first ones meanwhile. A voice's render
- * writes its own state and adds into the buffer it is given, and the sums are integers: bit for bit one core's, whatever
- * the share (tests/lnp_vsplit_test.c, under ThreadSanitizer too).
- * CV_ENGINES: the engines whose voices may go, each one after that test passed with it */
-#ifndef LNP_VSPLIT
-#define LNP_VSPLIT 1
-#endif
-#include "cpu1.h"
-#ifndef CV_ENGINES                                      /* (all but VOICE: one breath noise for all its voices) */
-#define CV_ENGINES (~(1u << 5u))
-#endif
-/* what an engine's voices take one after the other from the part (J-OBX's and J-PRO's noise), taken before, in their order */
-#if LNP_OBX
-#define CV_PREP_OBX(t, v, n) obx_prep(t, v, n)
-#else
-#define CV_PREP_OBX(t, v, n) do { } while (0)
-#endif
-#define CV_PREP(t, v, n) do { if ((t)->engine == ENGI_OBX) CV_PREP_OBX(t, v, n); \
-                              else if ((t)->engine == ENGI_POLYMOD) pro_prep(t, v, n); } while (0)
-enum { CV_OFF, CV_DUE, CV_RUN, CV_LATE };               /* core 1's job this block: not here (fx.c hands it over), to be
-                                                         * handed over by track_render(cv.t), handed over, not finished */
-static struct {
-    const track_t *t;
-    uint32_t q, arg;                                    /* the voices to lend; the rest of the job (fx.c cpu1_units_job) */
-    uint32_t a, b, n;                                   /* those lent: cv_q[a .. b - 1], n samples */
-    uint8_t st;
-} cv;
-static struct { voice_t *v; vmod_t m; } cv_q[NVOICE];
-static void cpu1_units_job(uint32_t arg);               /* fx.c */
-#define U_LENT (1u << 16)                               /* (in its arg: the voices lent first) */
-#if defined(__linux__) || defined(__APPLE__) || defined(__wasm__)
-#define CV_FAR __attribute__((noinline))
-#else                                                   /* (after the rest of the code: fx.c LNP_FAR) */
-#define CV_FAR __attribute__((noinline, section(".text.lnpfar")))
-#endif
-CV_FAR static void cv_do(uint32_t a, uint32_t b, int32_t *out)
-{
-    track_t *t = (track_t *)(uintptr_t)cv.t;
-    const engine_t *e = ENGINES[t->engine];
-    for (; a < b; a++)
-        e->render(t, cv_q[a].v, out, cv.n, &cv_q[a].m);
-}
-CV_FAR static void cv_lent(void)                        /* core 1's, first in its job */
-{
-    uint32_t i;
-    for (i = 0; i < cv.n; i++)
-        cv_buf[i] = cv_aux[0][i] = 0;
-    cv_do(cv.a, cv.b, cv_buf);
-}
-CV_FAR static void cv_go(int32_t *out, uint32_t n, uint32_t nr)   /* the part's nr voices are in cv_q */
-{
-    uint32_t i, k = cv.q < nr ? cv.q : nr ? nr - 1u : 0u;
-    cv.a = nr - k, cv.b = nr, cv.n = n;
-    cv.st = CV_RUN;
-    if (!cpu1_run(cpu1_units_job, cv.arg | (k ? U_LENT : 0u)))
-        cv.st = CV_LATE, k = 0;
-    cv_do(0, nr - k, out);
-    if (cv.st == CV_LATE)
-        return;
-    if (k) {
-        PF_T(pf_w);
-        if (cpu1_wait_mark()) {                         /* core 1 did not finish in time (held from now on): here, once, and */
-            cv.st = CV_LATE;                            /* its units after the parts (fx.c mix_block) */
-            cv_lent();
-        }
-        PF_ADD(PF_WAIT, pf_w);
-        for (i = 0; i < n; i++)
-            out[i] += cv_buf[i];
-#if LNP_OBX_SIDE
-        if (cv.t->engine == ENGI_OBX && OBX_SIDE(cv.t)) {
-            int32_t *sd = OBX_SIDE(cv.t);
-            for (i = 0; i < n; i++)
-                sd[i] += cv_aux[0][i];
-        }
-#endif
-    }
-}
-
 /* render one block of a part into out (cleared here); returns the voices rendered */
 static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 {
@@ -1150,7 +1069,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     int16_t *pl = pe_last[(uint32_t)(t - trk) % NTRK];   /* (LIVEnPERF 2.2) the engine's values as it rendered its last block */
     int16_t *pm = pm_last[(uint32_t)(t - trk) % NTRK], pc_new[2];
     uint8_t *dip = &pe_dip[(uint32_t)(t - trk) % NTRK];
-    uint32_t held = 0, pmv = 0, lend = LNP_VSPLIT && cv.st == CV_DUE && cv.t == t;
+    uint32_t held = 0, pmv = 0;
     int32_t lnp_wm = 7, lnp_lp, lnp_lf, lnp_ls;         /* (LIVEnPERF 2.7: J-PRO's WHEEL-MOD, below) */
     PAD_GL_IN(t);                                       /* (LIVEnPERF 2.7) a pad's value on its way */
     for (i = 0; i < n; i++)
@@ -1215,7 +1134,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             default: break;
             }
         }
-        if (ti < NTRK && at_v < (int32_t)lnp_modw[ti])
+        if (ti < NTRK && at_v < (int32_t)lnp_modw[ti] && !(t->engine == ENGI_POLYMOD && LNP_PRO_WMD(p)))
             at_v = lnp_modw[ti];                        /* (the wheel or the pressure, the deeper) */
 #if !BOARD_SMK37
         at_ph = (at_vph[ti % NTRK] += n * (SMK_VIB_HZ * 97391u));   /* (one step a block, whatever the voices) */
@@ -1224,7 +1143,8 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 #endif
     /* LIVEnPERF 2.7: the LFO to the pitch (1/4096 semitone), the filter and the shape. J-PRO with WHEEL-MOD on (eng_polymod.c
      * LNP_PRO_WM): the wheel brings it, to the destinations lit only (bit 0 FREQ, 1 PW, 2 FILTER), and is no vibrato; SOURCE
-     * MIX: that much of it noise, a new value a block. A keyboard without a wheel, a part not selected: the wheel at 0.
+     * MIX: that much of it noise, a new value a block. The wheel: the part's CC 1 or, on the part selected, the keyboard's
+     * own, the higher; none: at 0. No destination lit: the wheel is the vibrato again (UX: the same switches, the same).
      * J-PRO's vibrato kept off A or B: out of the pitch, the engine gives it to the other (lnp_pro_lfo16). Every other
      * sound: lnp_lf and lnp_ls are the LFO, as before */
     lnp_lf = lnp_ls = lfo;
@@ -1246,12 +1166,15 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             wl = (lfo * (100 - mix) + ((int32_t)(wn >> 16) - 32768) * mix) / 100;
         }
         lnp_wm = p[P_X16];
-#if BOARD_SMK37
-        lnp_lf = t == TSEL ? wl * clamp(perf_modw, 0, 127) / 127 : 0;
-#else
-        (void)wl;
         lnp_lf = 0;
+#if LNP_AT
+        lnp_lf = lnp_modw[(uint32_t)(t - trk) % NTRK];
 #endif
+#if BOARD_SMK37
+        if (t == TSEL && perf_modw > lnp_lf)
+            lnp_lf = perf_modw;
+#endif
+        lnp_lf = wl * clamp(lnp_lf, 0, 127) / 127;
         lnp_ls = lnp_wm & 2 ? lnp_lf : 0;
         lnp_lp = lnp_wm & 1 ? (lnp_lf * p[P_LD_PIT] * 3) >> 7 : 0;
         lnp_lf = lnp_wm & 4 ? lnp_lf : 0;
@@ -1343,7 +1266,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
                 int32_t tri = (int32_t)((ph >> 15) & 0xFFFFu);
                 tri = (ph & 0x80000000u ? 0xFFFF - tri : tri) - 32768;   /* triangle, +-32767 */
                 if (t == TSEL)
-                    q += perf_bend + (lnp_wm & 8 ? 0 : (tri * perf_modw) >> 10);   /* (2.7: J-PRO's WHEEL-MOD is no vibrato) */
+                    q += perf_bend + (lnp_wm > 8 ? 0 : (tri * perf_modw) >> 10);   /* (2.7: J-PRO's WHEEL-MOD is no vibrato) */
                 q += (tri * at_v) >> 10;
             }
             q += at_q;
@@ -1395,16 +1318,9 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             m.cut0 += ((lnp_lf * (pm[2] - p[P_LD_FLT])) >> 7) + ((m.envq15 * (pm[0] - p[P_ED_FLT])) >> 7);
             m.shp0 += ((lnp_ls * (pm[3] - p[P_LD_SHP])) >> 7) + ((m.envq15 * (pm[1] - p[P_ED_SHP])) >> 7);
         }
-        if (LNP_VSPLIT && lend) {                       /* (LIVEnPERF 2.7: rendered below, on both cores) */
-            CV_PREP(t, v, n);
-            cv_q[nr].v = v, cv_q[nr].m = m;
-        } else {
-            e->render(t, v, out, n, &m);
-        }
+        e->render(t, v, out, n, &m);
         nr++;
     }
-    if (LNP_VSPLIT && lend)
-        cv_go(out, n, nr);
     if (e->post && ENG_POST_LINE(t->engine)) {          /* (LIVEnPERF 2.4: POST_TAIL blocks on, a voice to the mix) */
         uint8_t *pt = &post_tail[(uint32_t)(t - trk) % NTRK];
         if (nr)

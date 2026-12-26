@@ -422,6 +422,14 @@ int main(void)
         host_preset(T, ENGI_PHASE, NELEM(PHASE_X)), cz_poll(), cz_own(T->p, 1)->rate[2][0] = 99, cz_tb[0][2].level[1][0] = 3;
         cz_say = 0, rc = up_store(60, "ONE MORE");
         check(rc == 4 && cz_say && !up_used(60) && T->p[CZ_TREF] == CZ_T_LIVE, "i: a 43rd: said, nothing written, the edit still there");
+        check(!strcmp(cz_say, "NO ROOM: 42 J-CZ1 ENVS"), "i: and why: the 42 taken");
+        {   /* (QA V27-CZ1) a sound of a version before in one of the places: it takes it, and only the web app frees it */
+            up_crec_t o = *up_crec(UP_SLOTS + 3u), s = *up_crec(0);
+            s.engine = 0, s.kind = 0, up_putc(UP_SLOTS + 3u, &s);
+            cz_say = 0, rc = up_store(60, "ONE MORE");
+            check(rc == 4 && !up_used(60) && cz_say && !strcmp(cz_say, "NO ROOM: USE WEB EDITOR"), "i: old sounds there: said so");
+            up_putc(UP_SLOTS + 3u, &o);
+        }
         rc = up_store(9, "OVER");
         check(!rc && up_load(9) == 0 && (cz_poll(), cz_tone_of(T)->level[1][0] == 3) && up_load(8) == 0 && (cz_poll(), cz_tone_of(T)->rate[2][0] == 15),
               "i: over one of them: its place taken, the others as they were");

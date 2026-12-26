@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
 """LIVEnPERF 2.7: tools/build.py LNP_PIN: the bytes that put mix_block a whole number of cache ways from a measured place."""
+import os
 import sys
 from pathlib import Path
 
@@ -22,6 +23,14 @@ def table(addr):
     return f"02000120         .text\t\t 00000000 _start\n{addr:08x} l     F .text\t\t 00002b4a mix_block\n0201a000 l     F .text\t\t 00000010 mix_block_x\n"
 
 
+os.environ.pop("LNP_PIN", None)
+for b, want in (("fm1", "0"), ("smk37", "0")):
+    build.BOARD = b
+    check(build.pin_mode() == want, f"{b}: LNP_PIN {want} when nothing is said (as measured on each)")
+os.environ["LNP_PIN"] = "2"
+check(build.pin_mode() == "2", "said: as said")
+os.environ.pop("LNP_PIN")
+build.BOARD = "fm1"
 ref = build.pin_ref("smk37")
 check(ref == 0x02010768 and build.pin_ref("fm1") == 0x0200FB96 and build.pin_ref("nobody") is None, "the measured places")
 check(build.pin_pad(table(ref), ref) == 0, "already there: nothing")

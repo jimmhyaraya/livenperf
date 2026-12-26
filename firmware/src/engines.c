@@ -60,11 +60,6 @@ static uint32_t uni_turns(uint32_t r, int32_t p16, int32_t d16)
 static const int16_t *chip_trio_p(const track_t *t);
 #define TRIO_P(t) chip_trio_p(t)
 #endif
-/* LIVEnPERF 2.7 (voice.c cv_go: a part's voices on both cores): core 1's own buffers, its voices' sum and what an engine
- * keeps beside it (J-OBX: the side; J-DX7: the operators' two buses), and the part whose voices are shared this block */
-static int32_t cv_buf[CTL], cv_aux[2][CTL];
-static uint8_t cv_on[NTRK];
-#define CV_ON(t) cv_on[(uint32_t)((t) - trk) % NTRK]
 #include "eng_analog.c"
 #include "eng_phase.c"
 #if LNP_CHIP

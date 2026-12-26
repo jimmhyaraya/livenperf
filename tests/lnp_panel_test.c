@@ -328,9 +328,7 @@ int main(void)
      * looking changes nothing; the first detent only lights it; one switch moves no other of its group */
     { static const uint8_t SW[] = {PRO_S_PMA, PRO_S_PMW, PRO_S_PMF, PRO_S_LSAW, PRO_S_LTRI, PRO_S_LSQR, PRO_S_ASAW, PRO_S_APLS, PRO_S_SYNC,
           PRO_S_BSAW, PRO_S_BTRI, PRO_S_BPLS, PRO_S_BLO, PRO_S_BKBD, PRO_S_FKBD, PRO_S_REL,
-#if BOARD_SMK37
           PRO_S_WFA, PRO_S_WFB, PRO_S_WPA, PRO_S_WPB, PRO_S_WFL,
-#endif
       };
       int16_t *p = TSEL->p;
       const synsws_t *sw = ENGINES[ENGI_POLYMOD]->sw;
@@ -368,9 +366,7 @@ int main(void)
       CHECK(p[P_E6] == 127 && p[P_X17] == 40 && !strcmp(shown(k), "10"), "to its end: 127 and 40 more, 10 (%d, %d, %s)", p[P_E6], p[P_X17], shown(k));
       for (i = 0; i < 240u; i++) knob(EN_K1 + k, -1);
       CHECK(p[P_E6] == 0 && p[P_X17] == 80 && !strcmp(shown(k), "0.0"), "to its bottom: 0 and 40 less, 0.0 (%d, %d, %s)", p[P_E6], p[P_X17], shown(k));
-#if !BOARD_SMK37
-      CHECK(go(P_X15) == 9u, "the FM-1: no place of WHEEL-MOD's (no wheel)");
-#endif
+      CHECK(go(P_X15) < 4u, "the FM-1: WHEEL-MOD's SOURCE MIX has its place (UX: the wheel is a MIDI keyboard's CC 1)");
       press(B_HOME); engine(ENGI_DCO); press(B_EDIT); }
     /* 12 J-CZ1: the instrument's panel. Looking at a sound of before changes nothing; the first turn of the tone's makes it
      * a complete one; its six envelopes; a tone of the book's keeps its envelopes until one is turned; ATK .. REL are the

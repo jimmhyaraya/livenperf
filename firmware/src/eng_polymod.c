@@ -114,6 +114,7 @@ static inline uint32_t lnp_pro_envk(const int16_t *p, uint32_t id, uint32_t ti, 
 #define PRO_EXPK(p, id, rel) lnp_pro_envk(p, id, PRO_TI, rel)
 #define PRO_FENV(e, p) (LNP_PRO_ORIG(p) ? JE_PRO_FENV(e, lnp_pro_g[PRO_TI][0]) : (int32_t)(((int64_t)(e) * lnp_pro_g[PRO_TI][0]) >> 15))
 #define LNP_PRO_WM(p) ((p)[P_X16] >= 8)
+#define LNP_PRO_WMD(p) ((p)[P_X16] > 8)          /* (with a destination: the wheel is no vibrato) */
 #define PRO_NOISE P_X2
 #define PRO_WMORE P_X3
 #define PRO_PWB P_X4
@@ -133,7 +134,6 @@ static inline uint32_t lnp_pro_envk(const int16_t *p, uint32_t id, uint32_t ti, 
 #define JE_OLD_LAW 1
 #define PRO_LAW P_X23                  /* (no value of the engine's here) */
 #endif
-#define PRO_SPLIT(t) CV_ON(t)                          /* (voice.c cv_go: its voices on both cores this block) */
 #include "../../shared/engines/je_pro.c"
 #ifdef PRO_TEST_OLD
 #undef JE_OLD_LAW
@@ -284,11 +284,7 @@ static const param_desc_t POLYMOD_XEDIT[NPX] = {
 /* (a sound of before in LO FREQ: B was not in the mixer; the original's kind has it there at its level: that level
  * to 0, the same sound) */
 #define PRO_SW_ONNEW(p) do { if (((p)[PRO_WAVB] & 3) == 3) (p)[PRO_MIXB] = 0; } while (0)
-#if !BOARD_SMK37
-#define JE_NO_WHEEL 1
-#endif
 #include "../../shared/engines/je_pro_sw.h"
-#undef JE_NO_WHEEL
 /* (after 2.7) no sound of PRO_ROUT's kind is played: one amount and a route, 2.6's and every factory sound's. Each is
  * made the original's kind as it comes into a part (a preset, a USER sound, a song, the web app: wherever J-DX7's patch
  * is fetched, engines.c), the same sound but the route ALL, and je_pro.c has none of that kind's code (PRO_NO_ROUT) */
@@ -312,10 +308,8 @@ static const uint8_t PRO_LAMPS[] = {
     PRO_LAMP(PRO_SW_WAVA, 0), PRO_LAMP(PRO_SW_WAVA, 1), PRO_LAMP(PRO_SW_SYNC, 0),
     PRO_LAMP(PRO_SW_WAVB, 0), PRO_LAMP(PRO_SW_WAVB, 1), PRO_LAMP(PRO_SW_WAVB, 2),
     PRO_LAMP(PRO_SW_BMODE, 0), PRO_LAMP(PRO_SW_BMODE, 1), PRO_LAMP(PRO_SW_FKBD, 0), PRO_LAMP(PRO_SW_REL, 0),
-#if BOARD_SMK37
     PRO_LAMP(PRO_SW_WMFREQ, 0), PRO_LAMP(PRO_SW_WMFREQ, 1),
     PRO_LAMP(PRO_SW_WMREST, 0), PRO_LAMP(PRO_SW_WMREST, 1), PRO_LAMP(PRO_SW_WMREST, 2),
-#endif
 };
 UI_SMALL static int32_t polymod_swv(int16_t *p, uint32_t g, int32_t set, const char **old)
 {
@@ -372,10 +366,8 @@ static const synsws_t POLYMOD_SW = {polymod_swv, {
     PSW(PRO_S_BSAW) = {1, 0, "SAW"}, PSW(PRO_S_BTRI) = {1, 0, "TRI"}, PSW(PRO_S_BPLS) = {1, 0, "PLS"},
     PSW(PRO_S_BLO) = {1, 0, "LO FR"}, PSW(PRO_S_BKBD) = {1, 0, "KEYB"}, PSW(PRO_S_FKBD) = {1, 0, "KEYB"},
     PSW(PRO_S_REL) = {1, 0, "REL"},
-#if BOARD_SMK37
     PSW(PRO_S_WFA) = {1, 0, "FRQ A"}, PSW(PRO_S_WFB) = {1, 0, "FRQ B"}, PSW(PRO_S_WPA) = {1, 0, "PW A"},
     PSW(PRO_S_WPB) = {1, 0, "PW B"}, PSW(PRO_S_WFL) = {1, 0, "FILT"},
-#endif
 }};
 #undef PSW
 /* LFO > WAVE turns nothing once the panel's three shapes are set (voice.c lfo_wave) */
@@ -394,7 +386,7 @@ static const engine_t ENG_POLYMOD = {
     {
         {"WAVA", F_ENUM, 0, 3, 0, N_PM_WA, 0},
         {"WAVB", F_ENUM, 0, 3, 0, N_PM_WB, 0},
-        {"TUNB", F_INT, 0, 36, 7, 0, "st"},
+        {"FRQB", F_INT, 0, 36, 7, 0, "st"},
         {"MIXB", F_PCT, 0, 127, 60, 0, 0},
         {"FENV", F_PCT, 0, 127, 0, 0, 0},              /* (2.7, UX: the FM-1 shows these under the knobs) */
         {"ROUT", F_ENUM, 0, 5, 0, N_PM_RT, 0},

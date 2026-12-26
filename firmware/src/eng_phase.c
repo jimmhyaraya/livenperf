@@ -58,9 +58,6 @@ static uint8_t pe_dip[NTRK];
 #define CF_W2A P_X0                   /* line 2: FIRST 1..8, SECOND 0..8 */
 #define CF_W2B P_X8
 #define CF_SEL P_X9                   /* LINE SELECT */
-/* LIVEnPERF 2.7: NOISE between the lines draws from the part's one generator (cz_part_t.rng), voice after voice: its
- * voices stay on one core (fx.c cv_plan) */
-static int cz_one_noise(const int16_t *p) { return CZ_ISFULL(p) && p[CF_SEL] >= 2 && p[CZ_LINE] == 2; }
 #define CF_OCT P_X10                  /* DETUNE: -, OCT, NOTE, FINE */
 #define CF_NOTE P_X11
 #define CF_NEG P_X12

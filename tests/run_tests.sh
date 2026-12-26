@@ -506,7 +506,7 @@ fi
 # split of the units against none) under every mode of the host double of core 1, and under ThreadSanitizer
 for k in 0 1; do $CC -O2 -w -Ibuild/gen -Ifirmware/src -DLNP_TEXTURE=1 -DLNP_SEQ_UI=1 -DLNP_FXLATE=$k -o "$OUT/lnp_fxlate$k" tests/lnp_fxlate_test.c -lm; done
 "$OUT/lnp_fxlate0" "$OUT/fxlate0.bin" && "$OUT/lnp_fxlate1" "$OUT/fxlate1.bin" || fail=1
-run "LIVEnPERF 2.7: the buses on the second core: the same wet, one block late; FREEZE in and out with no step" "$OUT/lnp_fxlate1" CMP "$OUT/fxlate0.bin" "$OUT/fxlate1.bin"
+run "LIVEnPERF 2.7: the buses, DUST, PUNCH and the master on the second core: the same sound, one block late" "$OUT/lnp_fxlate1" CMP "$OUT/fxlate0.bin" "$OUT/fxlate1.bin"
 rm -f "$OUT/fxlate0.bin" "$OUT/fxlate1.bin"
 run "the render split over the two cores: every mode of the second core's host double (tests/cpu1_modes.sh)" sh tests/cpu1_modes.sh
 

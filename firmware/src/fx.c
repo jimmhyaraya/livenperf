@@ -255,14 +255,15 @@ static int32_t dly_fb_last = -1, dly_mix_last;
  * over the block (rev_g_last, rev_k_last, cho_d_last; -1: none yet). At rest: the same */
 static int32_t rev_g_last = -1, rev_k_last, cho_d_last;
 
-/* LIVEnPERF 2.7 (the notes shed with the drums on): the three buses on the second core, as the Yei Edition's reverb and
- * delay are (its fx.c, c1fx). Their sends are known only once every unit is mixed, so a block's job renders the buses of
- * the block BEFORE: at the block's end this core leaves the sends and what the buses read of the song (fxq), the next
- * block's job takes them, and their wet goes into that block's mix: one block (0.7 ms) late, else the same samples. The
- * dry sound is on time. It is so whichever core renders them (2ND CORE off, core 1 lost, no job this block), so the sound
- * does not depend on that, LNP_PF_SW_FX0 (cpu1.h, a measuring build) only says where. While the job runs, all fx_buses writes (fx, the lines, wet_l, wet_r,
- * rev_l, rev_r, fxq) is that core's: this one touches it after cpu1_wait only (punch.c punch_freeze_feed).
- * LNP_FXLATE=0: each block's buses in their own block, on this core, as 2.6 */
+/* LIVEnPERF 2.7 (the notes shed with the drums on): what comes after the mix (the three buses, then DUST, the PUNCH-IN,
+ * the master's filter, level and limiter: post_fx, post_out) on the second core. It needs every unit mixed, so a block's
+ * job does it for the block BEFORE: at a block's end this core leaves the dry mix, the sends and what the rest reads of
+ * the song (fxq, pst: post_take), the next block's job takes them and its output is that block's. All of the sound is one
+ * block (0.7 ms) later, the same samples (tests/lnp_fxlate_test.c). It is so whichever core does it (2ND CORE off, core 1
+ * lost, core 1 with more to do), so the sound does not depend on that. While the job runs, all these write (fx, the
+ * lines, wet_l, wet_r, rev_l, rev_r, dust, punch, djf, the limiters, fxq, pst) is that core's: this one touches it after
+ * cpu1_wait only. (The first step, the Yei Edition's c1fx, had the buses alone there, their wet a block late.)
+ * LNP_FXLATE=0: each block's in its own block, on this core, as 2.6 */
 #ifndef LNP_FXLATE
 #define LNP_FXLATE 1
 #endif
@@ -273,7 +274,15 @@ static struct {
     int32_t thr;                                        /* ECHO THROW's glide (thr_dly) */
     uint8_t frz;                                        /* FREEZE (rev_frz) */
 } fxq;
-static uint8_t rev_frz_w;                               /* the wet in wet_l / wet_r was rendered under FREEZE (punch.c) */
+static struct {                                         /* what post_out reads: the block's dry mix and, as they were then, */
+    int32_t l[CTL], r[CTL];
+    int32_t *out;                                       /* (where this block's samples go) */
+    uint32_t n, beat, clk;                              /* samples (0: nothing due); a beat, the place in it (PUNCH) */
+    int32_t master;                                     /* song.master_q12 */
+    int16_t dust, filt, fade;                           /* song.g's */
+    uint8_t play, mute, pwet, lowcut, mono;             /* song.playing, lnp_mute, lnp_pwet, fx_lowcut, fx_mono */
+    int8_t req;                                         /* punch.req */
+} pst;
 static void fx_take(uint32_t n)                         /* what the buses read of the song, with the block's sends */
 {
     fxq.dl = delay_samples();
@@ -281,7 +290,6 @@ static void fx_take(uint32_t n)                         /* what the buses read o
     fxq.rsize = (int16_t)song.g[G_RSIZE], fxq.rdamp = (int16_t)song.g[G_RDAMP];
     fxq.crate = (int16_t)(song.g[G_CRATE] & 127), fxq.cdepth = (int16_t)song.g[G_CDEPTH];
     fxq.thr = thr_dly;
-    fxq.frz = rev_frz;
     fxq.n = n;
 }
 
@@ -424,13 +432,6 @@ static __attribute__((noinline)) void fx_render(const int32_t *cho_in, const int
         rev_l[i] = o0 + o2;
         rev_r[i] = o1 - o3;
     }
-    rev_frz_w = fxq.frz;
-}
-static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t *rev_in, int32_t *wet_l,
-                     int32_t *wet_r, uint32_t n)        /* at once, with the song as it is (LNP_FXLATE=0; the tests) */
-{
-    fx_take(n);
-    fx_render(cho_in, dly_in, rev_in, wet_l, wet_r, n);
 }
 
 /* one block of the whole mix (shared with tests/hostsim.c): events -> each part
@@ -939,7 +940,12 @@ static uint8_t snd_rest[NPART];   /* LIVEnPERF 2.2 (the audit's L5): the part si
                                    * byte per part: the two cores never write the same one */
 /* one synth part into the dry mix and the sends; a part with no voice sounding costs
  * the LFO tick and a cleared buffer only (after the DIST tail has run out) */
-static __attribute__((noinline)) void mix_part_run(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b);
+#ifdef LNP_MIX_OUT                      /* (tools/build.py: a build that pins the mixing: a symbol of its own) */
+#define LNP_MIX_FN __attribute__((noinline))
+#else
+#define LNP_MIX_FN
+#endif
+static LNP_MIX_FN void mix_part_run(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b);
 /* (2.6) a preset's fade (voice.c sound_change): the whole part rendered with the sound it had, then the new one back.
  * The sound set aside per core, as part_buf is (a part may fade on each core at once) */
 static void mix_part(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b)   /* into the set mx, through the scratch b */
@@ -1146,7 +1152,7 @@ static int32_t crush_bits(int32_t v, int32_t shift)    /* fewer bits, rounded to
  * the block where DUST leaves or reaches 0 fades from the one to the other. At rest: the same samples */
 static void dust_process(int32_t *l, int32_t *r, uint32_t n)
 {
-    int32_t d = song.g[G_DUST], hold, shift, a, drive, hiss, i, bed0, bed1, d0 = dust.d, drv0, xf;
+    int32_t d = pst.dust, hold, shift, a, drive, hiss, i, bed0, bed1, d0 = dust.d, drv0, xf;
     uint32_t pc;
     dust.d = d;
     if (!d && !d0) {
@@ -1163,7 +1169,7 @@ static void dust_process(int32_t *l, int32_t *r, uint32_t n)
     hiss = d * 2;
     pc = (uint32_t)d * 7u;                              /* crackle: chance per sample, x 2^-22 */
     bed0 = dust.bed;                                    /* ~0.1 s from 0 to full (238 a block of 32) */
-    bed1 = dust.bed = clamp(dust.bed + (song.playing ? 238 : -238), 0, 32767);
+    bed1 = dust.bed = clamp(dust.bed + (pst.play ? 238 : -238), 0, 32767);
     for (i = 0; i < (int32_t)n; i++) {
         int32_t x = l[i], y = r[i];
         int32_t bed = bed0 + (((bed1 - bed0) * i) >> CTL_LOG2);
@@ -1206,7 +1212,7 @@ static void djf_process(int32_t *l, int32_t *r, uint32_t n)
     tsvf_t c;
     uint32_t i, sh = djf_sh;
     int32_t pk = 0, zk = 0, a;
-    if (!djf_block(&djf, song.g[G_FILT], &c, 40)) {
+    if (!djf_block(&djf, pst.filt, &c, 40)) {
         djf_sh = 0;
         return;
     }
@@ -1346,32 +1352,35 @@ static void cpu1_load_half(uint32_t half_us)
     cpu1_job_ticks = cpu1_wait_ticks = 0;
 }
 
-/* the buses of the block before, once (LNP_FXLATE, above fx_take): on core 1 in its job, or here. fxq.n back to 0 last:
- * a job core 1 did not finish is done again */
-#define U_BUSES 0x80u                                   /* (in the job's arg, over the units' mask) */
-static void fx_due(void)
-{
-    PF_T(pf_x);                                         /* (LNP_PROF: the buses, on whichever core) */
-    fx_render(fxq.sc, fxq.sd, fxq.sr, wet_l, wet_r, fxq.n);
-    PF_ADD(PF_BUSES, pf_x);
-    fxq.n = 0;
-}
-/* LIVEnPERF 2.7 (CPU): the buses go to the core whose units took less in the blocks before: fx_lean, core 0's time less
- * core 1's, smoothed over 8 blocks. Core 1 full (three parts and the drums): they are this core's, BEFORE the wait, in
- * the time it stood idle. The same sound on either */
+/* the block before's (LNP_FXLATE, above fxq), once each: on core 1 in its job, or here. fxq.n, pst.n back to 0 last: a job
+ * core 1 did not finish is done again */
+#define U_BUSES 0x80u                                   /* (in the job's arg, over the units' mask: post_fx) */
+#define U_TAIL (1u << 17)                               /* (.. post_out) */
+static void post_fx(void);
+static void post_out(void);
+/* LIVEnPERF 2.7 (CPU): they are core 1's, unless it is full with more to do than this one (three parts and the drums):
+ * then this core's, BEFORE the wait, in the time it stood idle. Told by the units' time in the blocks before, smoothed
+ * over 8: core 1's (fx_w1) past FX_FULL and past core 0's. Under FX_FULL never: with a part alone the drums are core 1's
+ * all, and a chord struck from silence found the buses here for its first blocks (6f70cbe2, J-8 on the FM-1). The same
+ * sound on either. fx_side (cpu1.h): the tests' own choice */
+#define FX_FULL (24u * 290u)                            /* ticks: 40 % of a block */
 static uint32_t fx_t1;                                  /* core 1's units, ticks (written in its job, read after the wait) */
-static int32_t fx_lean;
-static void cpu1_units_job(uint32_t arg)                /* core 1's job: the voices lent (U_LENT, voice.c), the units of */
-{                                                       /* arg & U_ALL, U_BUSES, n = arg >> 8 & 255 */
+static uint32_t fx_w0, fx_w1;
+static uint32_t fx_here(void)
+{
+    if (fx_side >= 0)
+        return (fx_side & 2 ? fx_side ^= 1 : fx_side) & 1 ? 0u : 1u;
+    return fx_w1 > FX_FULL && fx_w1 > fx_w0 && !(lnp_pf_sw & LNP_PF_SW_LEAN);
+}
+static void cpu1_units_job(uint32_t arg)                /* core 1's job: the units of arg & U_ALL, n = arg >> 8 & 255, then U_BUSES, U_TAIL */
+{
     uint32_t t0 = cpu1_ticks();
-    if (LNP_VSPLIT && (arg & U_LENT)) {
-        cv_lent();
-        cpu1_mark();
-    }
     mix_units(arg & U_ALL, (arg >> 8) & 255u, &acc[1], part_buf[1]);
     fx_t1 = cpu1_ticks() - t0;
     if (arg & U_BUSES)
-        fx_due();
+        post_fx();
+    if (arg & U_TAIL)
+        post_out();
     cpu1_job_ticks += cpu1_ticks() - t0;
 }
 
@@ -1422,61 +1431,6 @@ static uint32_t units_split(void)
             mask &= ~(1u << k);
     }
     return mask;
-}
-
-/* LIVEnPERF 2.7 (CPU): the block shared out by what sounds, in eighths of a voice (as measured on the SMK-37 Pro: a J-106
- * voice about 7 % of a block, the drums about 6 a voice, the buses 12, and CV_CORE0 what this core has besides: the
- * events, the punch-ins, the master, the interrupts). The buses go where there is less; then the part with the most
- * voices on this core lends the last ones to the other (voice.c cv_go) until both have about the same. The last part
- * comes back here to be shared as any other when core 1 would have more with it. The same sound, bit for bit, whatever this says */
-#define CV_CORE0 24u
-#define CV_DRUM 6u
-#define CV_BUSES 12u
-CV_FAR static uint32_t cv_plan(uint32_t c1, uint32_t bus)   /* core 1's units, U_BUSES with them; cv: the part and its voices */
-{
-    uint32_t v[NPART], k, i, w0 = CV_CORE0, w1 = 0, best = NPART, last = NPART - 1u, q;
-    for (k = 0; k < NPART; k++) {
-        for (v[k] = i = 0; i < NVOICE; i++)
-            v[k] += trk[k].v[i].active != 0;
-        if (c1 & (1u << k))
-            w1 += 8u * v[k];
-        else
-            w0 += 8u * v[k];
-    }
-    for (i = 0, k = 0; i < NDRUM; i++)
-        k += drums.v[i].active != 0;
-    if (c1 & U_DRUMS)
-        w1 += CV_DRUM * k;
-    else
-        w0 += CV_DRUM * k;
-    if (cpu1_units < 0 && (c1 >> last & 1u) && v[last] > 2u && (CV_ENGINES >> (trk[last].engine & 31u) & 1u) &&
-        w1 > w0)                                        /* (core 1 would be the fuller one: shared out from here) */
-        c1 &= ~(1u << last), w0 += 8u * v[last], w1 -= 8u * v[last];
-    if (bus) {
-        if (w1 <= w0)
-            c1 |= U_BUSES, w1 += CV_BUSES;
-        else
-            w0 += CV_BUSES;
-    }
-    for (k = 0; k < NPART; k++)
-        if (!(c1 & (1u << k)) && v[k] > 1u && (CV_ENGINES >> (trk[k].engine & 31u) & 1u) && (best == NPART || v[k] > v[best]))
-            best = k;
-    q = cv_set >= 0 ? (uint32_t)cv_set : w0 > w1 ? (w0 - w1) / 16u : 0u;
-    if (best < NPART && ENGINES[trk[best].engine] == &ENG_PHYS) {   /* (MODEL changed under its notes: each draws from */
-        const track_t *t = &trk[best];                  /* rng() inside the render, in order: as in units_split) */
-        uint32_t fade = XF_OLD(t);
-        if (phys_render_draws(t, fade ? t->pe_old[0] : t->p[P_E0]))
-            q = 0;
-    }
-    if (best < NPART && trk[best].engine == ENGI_PHASE && cz_one_noise(trk[best].p))
-        q = 0;                                          /* (J-CZ1 complete, NOISE: its lines draw from the part's one) */
-    if (best < NPART && q && !pend_any()) {             /* (pend_any: a note may start inside the render, units_split) */
-        cv.t = &trk[best];
-        cv.q = q;
-        cv.st = CV_DUE;
-        CV_ON(cv.t) = 1;
-    }
-    return c1;
 }
 
 static int32_t master_cur = -1;                        /* the volume knob, ramped per sample (no zipper) */
@@ -1727,102 +1681,28 @@ static void texture_mix(int32_t *l, int32_t *r, uint32_t n)
         texture_reset(src);                             /* faded out: the new source from rest */
 }
 
-/* (LIVEnPERF 2.7) never inside the interrupt: tools/build.py puts it by its symbol where the measured build has it, and
- * the compiler took it in (c8f43d56, measured by DevOps: no symbol, so not pinned) */
-static __attribute__((noinline)) void mix_block(int32_t *out, uint32_t n)
+/* the block's reverb, delay and chorus: fxq's sends into wet_l, wet_r (LNP_FXLATE: the block before's) */
+static __attribute__((noinline)) void post_fx(void)
 {
-    uint32_t i, c1, b0 = 0, b1 = 0, u0t;                             /* core 1's units; U_BUSES: it has the buses too */
-    int32_t m0, m1, u0, u1, *mix_l = acc[0].l, *mix_r = acc[0].r;
+    PF_T(pf_x);                                         /* (LNP_PROF: the buses, on whichever core) */
+    punch_freeze_feed(fxq.sr, pst.l, pst.r, fxq.n);     /* punch-in FREEZE: the whole dry mix into the held reverb */
+    fxq.frz = rev_frz;
+    fx_render(fxq.sc, fxq.sd, fxq.sr, wet_l, wet_r, fxq.n);
+    PF_ADD(PF_BUSES, pf_x);
+    fxq.n = 0;
+}
+/* the mix with its wet, through DUST, the PUNCH-IN and the master, to pst.out */
+static __attribute__((noinline)) void post_out(void)
+{
+    uint32_t i, n = pst.n;
+    int32_t m0, m1, u0, u1, *mix_l = pst.l, *mix_r = pst.r, *out = pst.out;
     uint8_t mute;                                       /* (LIVEnPERF 2.2) lnp_mute, read once */
     static int16_t mute_g = 4096;                       /* LIVEnPERF 2.5: the MUTE's gain at the block's end */
-    for (i = 0; i < n; i++)
-        acc[0].l[i] = acc[0].r[i] = acc[0].sc[i] = acc[0].sd[i] = acc[0].sr[i] = 0;
-    {   /* REV / ECHO THROW (2.6): the sends glide to full and back over ~12 ms (17 blocks); set before the hand-off:
-         * the units on both cores read them (send_thr) */
-        uint32_t q = thr_req | thr_ed;                  /* (2.7: the editor's LIVE page too) */
-        thr_rev = lnp_thr(thr_rev, q & 1u);             /* (LIVEnPERF: to SPACE's floor when let go; lnp_core.h) */
-        thr_dly = lnp_thr(thr_dly, q & 2u);
-    }
-    PF_T(pf_b);                                         /* (LIVEnPERF, LNP_PROF: cpu1.h) */
-    PF_T(pf_e);
-    events_block(n);
-    PF_ADD(PF_EVENTS, pf_e);
-    duck_block(n * (uint32_t)song.g[G_BPM]);
-    c1 = cpu1_on() ? units_split() : 0;                 /* core 1's units this block */
-    if (LNP_FXLATE && fxq.n && !(lnp_pf_sw & LNP_PF_SW_FX0) && cpu1_units && cpu1_on())   /* (cpu1_units 0: 2ND CORE OFF) */
-        b1 = fx_lean >= 0 ? U_BUSES : 0u, b0 = !b1;
-#if LNP_VSPLIT
-    cv.st = CV_OFF;
-    for (i = 0; i < NTRK; i++)
-        CV_ON(&trk[i]) = 0;
-    if (cpu1_units && !(lnp_pf_sw & LNP_PF_SW_CV) && cpu1_on()) {
-        b0 |= b1;                                       /* (sharing voices: cv_plan's own choice) */
-        c1 = cv_plan(c1, b0);
-        b1 = c1 & U_BUSES;
-        b0 = b0 && !b1;
-        c1 &= U_ALL;
-        cv.arg = c1 | b1 | n << 8;
-    }
-#endif
-    if (c1)
-        for (i = 0; i < n; i++)
-            acc[1].l[i] = acc[1].r[i] = acc[1].sc[i] = acc[1].sd[i] = acc[1].sr[i] = 0;
-    fx_t1 = 0;
-    if ((c1 | b1) && !(LNP_VSPLIT && cv.st == CV_DUE) && !cpu1_run(cpu1_units_job, c1 | b1 | n << 8))   /* (CV_DUE: */
-        c1 = b1 = 0;                                    /* track_render hands it over, once the part's voices are ready) */
-    {
-        PF_T(pf_u);
-        u0t = cpu1_ticks();
-        mix_units(U_ALL & ~c1, n, &acc[0], part_buf[0]);    /* this core's units, meanwhile */
-        u0t = cpu1_ticks() - u0t;
-        PF_ADD(PF_UNITS0, pf_u);
-        if (LNP_FXLATE && b0)                           /* (and the buses, when core 1 has more to do) */
-            fx_due();
-    }
-    if (LNP_VSPLIT && cv.st == CV_DUE)                  /* (the part did not get there: the rest of the job, now) */
-        cv.st = !(c1 | b1) ? CV_OFF : cpu1_run(cpu1_units_job, cv.arg) ? CV_RUN : CV_LATE;
-    if ((c1 | b1) || (LNP_VSPLIT && cv.st != CV_OFF)) {
-        uint32_t w0 = cpu1_ticks();
-        int late = LNP_VSPLIT && cv.st == CV_LATE ? 1 : cpu1_wait();
-        cpu1_wait_ticks += cpu1_ticks() - w0;
-        PF_VAL(PF_WAIT, cpu1_ticks() - w0);
-        fx_lean += ((int32_t)(u0t - fx_t1) - fx_lean) / 8;
-        if (late) {                                     /* core 1 did not finish in time: held from now on (cpu1.h);
-                                                         * its units here, once (what it half did is this block's glitch) */
-            for (i = 0; i < n; i++)
-                acc[1].l[i] = acc[1].r[i] = acc[1].sc[i] = acc[1].sd[i] = acc[1].sr[i] = 0;
-            cpu1_units_job(c1 | (fxq.n ? b1 : 0u) | n << 8);   /* (the voices lent: voice.c cv_go did them) */
-        }
-    }
-    if (c1) {
-        for (i = 0; i < n; i++) {
-            acc[0].l[i] += acc[1].l[i];
-            acc[0].r[i] += acc[1].r[i];
-            acc[0].sc[i] += acc[1].sc[i];
-            acc[0].sd[i] += acc[1].sd[i];
-            acc[0].sr[i] += acc[1].sr[i];
-        }
-    }
-    if (LNP_TEXTURE)                                    /* (LIVEnPERF: off, not for the stage; its host tests set it) */
-        texture_mix(mix_l, mix_r, n);                   /* GLO > TEXTURE (2.6): the bed, dry; after both cores' units
-                                                         * (what it adds does not depend on them: the same sum) */
-#if LNP_FXLATE
-    if (fxq.n)                                          /* (core 1 did not have them: here) */
-        fx_due();
-    punch_freeze_feed(acc[0].sr, mix_l, mix_r, n);     /* punch-in FREEZE: the whole dry mix into the held reverb (after
-                                                         * the buses' job, before the next: it halves their lines) */
-    for (i = 0; i < n; i++)
-        fxq.sc[i] = acc[0].sc[i], fxq.sd[i] = acc[0].sd[i], fxq.sr[i] = acc[0].sr[i];
-    fx_take(n);                                         /* this block's, heard in the next */
-#else
-    punch_freeze_feed(acc[0].sr, mix_l, mix_r, n);     /* punch-in FREEZE: the whole dry mix into the held reverb */
-    fx_buses(acc[0].sc, acc[0].sd, acc[0].sr, wet_l, wet_r, n);
-#endif
     for (i = 0; i < n; i++) {
         /* LIVEnPERF 2.6 (QA, OVF-01): 36 times full scale at most: DUST's drive (x 7144 / 4) and the MASTER's gain stay in
          * 32 bits (J-CZ1's WIRE KEYS, 8 notes at 127 on 2 or 3 parts at LEVEL 127, went to 52); the output clips long before */
-        mix_l[i] = clamp(mix_l[i] + wet_l[i], -1190000, 1190000);
-        mix_r[i] = clamp(mix_r[i] + wet_r[i], -1190000, 1190000);
+        mix_l[i] = clamp(pst.l[i] + wet_l[i], -1190000, 1190000);
+        mix_r[i] = clamp(pst.r[i] + wet_r[i], -1190000, 1190000);
     }
     {
         PF_T(pf_d);
@@ -1838,8 +1718,8 @@ static __attribute__((noinline)) void mix_block(int32_t *out, uint32_t n)
     djf_process(mix_l, mix_r, n);
     for (i = 0; i < n; i++)                             /* (LIVEnPERF 2.6, Auditor: the MASTER's x 4096 in 32 bits) */
         mix_l[i] = clamp(mix_l[i], -2000000, 2000000), mix_r[i] = clamp(mix_r[i], -2000000, 2000000);
-    mute = lnp_mute;                                    /* (LIVEnPERF 2.2: read once, for MASTER and USB alike) */
-    m1 = (int32_t)song.master_q12;
+    mute = pst.mute;                                    /* (LIVEnPERF 2.2: read once, for MASTER and USB alike) */
+    m1 = pst.master;
     m0 = master_cur < 0 ? m1 : master_cur;
     master_cur = m1;
     u0 = mute_g;                                        /* LIVEnPERF 2.2: USB AUDIO = FULL's MUTE ramped as the MASTER's */
@@ -1851,7 +1731,7 @@ static __attribute__((noinline)) void mix_block(int32_t *out, uint32_t n)
     {
         static int32_t ol[CTL], orr[CTL], ul[CTL], ur[CTL];
         static uint8_t usb_was;
-        int32_t dcw, dmw, cw = out_fade(0, fx_lowcut, n, &dcw), mw = out_fade(1, fx_mono, n, &dmw);   /* (LIVEnPERF 2.5) */
+        int32_t dcw, dmw, cw = out_fade(0, pst.lowcut, n, &dcw), mw = out_fade(1, pst.mono, n, &dmw);   /* (LIVEnPERF 2.5) */
         if (!cw && dcw) {                               /* LOWCUT coming on: from rest, not where it stopped */
             lc_l1 = lc_l2 = lc_r1 = lc_r2 = 0;
             memset(lce, 0, sizeof lce), memset(uo.lc, 0, sizeof uo.lc), memset(uo.lce, 0, sizeof uo.lce);
@@ -1902,5 +1782,107 @@ static __attribute__((noinline)) void mix_block(int32_t *out, uint32_t n)
         }
     }
     PF_ADD(PF_TAIL, pf_t);
+    pst.n = 0;
+}
+/* what they read, at the end of a block's mix: the song's values, the dry mix, the sends */
+static void post_vals(void)
+{
+    pst.req = punch.req;
+    if (pst.req >= 0 || punch.cur >= 0)                 /* (two divides, for the PUNCH-INs alone) */
+        pst.beat = beat_samples(), pst.clk = clk_samples();
+    pst.master = (int32_t)song.master_q12;
+    pst.dust = (int16_t)song.g[G_DUST], pst.filt = (int16_t)song.g[G_FILT], pst.fade = (int16_t)song.g[G_FXFADE];
+    pst.play = (uint8_t)(song.playing != 0), pst.mute = lnp_mute, pst.pwet = lnp_pwet;
+    pst.lowcut = fx_lowcut, pst.mono = fx_mono;
+}
+static void post_take(uint32_t n)
+{
+    uint32_t i;
+    for (i = 0; i < n; i++) {
+        pst.l[i] = acc[0].l[i], pst.r[i] = acc[0].r[i];
+        fxq.sc[i] = acc[0].sc[i], fxq.sd[i] = acc[0].sd[i], fxq.sr[i] = acc[0].sr[i];
+    }
+    fx_take(n);
+    post_vals();
+    pst.n = n;
+}
+
+/* (LIVEnPERF 2.7) the compiler takes it into the interrupt, measured the best (c8f43d56, on both keyboards 2026-12-26);
+ * LNP_MIX_OUT: apart, by its symbol, for a build that tools/build.py pins */
+static LNP_MIX_FN void mix_block(int32_t *out, uint32_t n)
+{
+    uint32_t i, c1, b0 = 0, b1 = 0, u0t;                             /* core 1's units; U_BUSES: it has the buses too */
+    int32_t *mix_l = acc[0].l, *mix_r = acc[0].r;
+    for (i = 0; i < n; i++)
+        acc[0].l[i] = acc[0].r[i] = acc[0].sc[i] = acc[0].sd[i] = acc[0].sr[i] = 0;
+    {   /* REV / ECHO THROW (2.6): the sends glide to full and back over ~12 ms (17 blocks); set before the hand-off:
+         * the units on both cores read them (send_thr) */
+        uint32_t q = thr_req | thr_ed;                  /* (2.7: the editor's LIVE page too) */
+        thr_rev = lnp_thr(thr_rev, q & 1u);             /* (LIVEnPERF: to SPACE's floor when let go; lnp_core.h) */
+        thr_dly = lnp_thr(thr_dly, q & 2u);
+    }
+    PF_T(pf_b);                                         /* (LIVEnPERF, LNP_PROF: cpu1.h) */
+    pst.out = out;
+    if (LNP_FXLATE && !pst.n)                           /* (the first block: nothing due) */
+        for (i = 0; i < 2u * n; i++)
+            out[i] = 0;
+    PF_T(pf_e);
+    events_block(n);
+    PF_ADD(PF_EVENTS, pf_e);
+    duck_block(n * (uint32_t)song.g[G_BPM]);
+    c1 = cpu1_on() ? units_split() : 0;                 /* core 1's units this block */
+    if (LNP_FXLATE && fxq.n && !(lnp_pf_sw & LNP_PF_SW_FX0) && cpu1_units && cpu1_on())   /* (cpu1_units 0: 2ND CORE OFF) */
+        b1 = !fx_here() ? U_BUSES | (lnp_pf_sw & LNP_PF_SW_TAIL ? 0u : U_TAIL) : 0u, b0 = !b1;
+    if (c1)
+        for (i = 0; i < n; i++)
+            acc[1].l[i] = acc[1].r[i] = acc[1].sc[i] = acc[1].sd[i] = acc[1].sr[i] = 0;
+    fx_t1 = 0;
+    if ((c1 | b1) && !cpu1_run(cpu1_units_job, c1 | b1 | n << 8))
+        c1 = b1 = 0;
+    {
+        PF_T(pf_u);
+        u0t = cpu1_ticks();
+        mix_units(U_ALL & ~c1, n, &acc[0], part_buf[0]);    /* this core's units, meanwhile */
+        u0t = cpu1_ticks() - u0t;
+        PF_ADD(PF_UNITS0, pf_u);
+        if (LNP_FXLATE && b0) {                         /* (and what comes after the mix, when core 1 has more to do) */
+            post_fx();
+            post_out();
+        }
+    }
+    if (c1 | b1) {
+        uint32_t w0 = cpu1_ticks();
+        int late = cpu1_wait();
+        cpu1_wait_ticks += cpu1_ticks() - w0;
+        PF_VAL(PF_WAIT, cpu1_ticks() - w0);
+        fx_w0 = (fx_w0 * 7u + u0t) / 8u, fx_w1 = (fx_w1 * 7u + fx_t1) / 8u;
+        if (late) {                                     /* core 1 did not finish in time: held from now on (cpu1.h);
+                                                         * its units here, once (what it half did is this block's glitch) */
+            for (i = 0; i < n; i++)
+                acc[1].l[i] = acc[1].r[i] = acc[1].sc[i] = acc[1].sd[i] = acc[1].sr[i] = 0;
+            cpu1_units_job(c1 | (fxq.n ? b1 & U_BUSES : 0u) | (pst.n ? b1 & U_TAIL : 0u) | n << 8);
+        }
+    }
+    if (c1) {
+        for (i = 0; i < n; i++) {
+            acc[0].l[i] += acc[1].l[i];
+            acc[0].r[i] += acc[1].r[i];
+            acc[0].sc[i] += acc[1].sc[i];
+            acc[0].sd[i] += acc[1].sd[i];
+            acc[0].sr[i] += acc[1].sr[i];
+        }
+    }
+    if (LNP_TEXTURE)                                    /* (LIVEnPERF: off, not for the stage; its host tests set it) */
+        texture_mix(mix_l, mix_r, n);                   /* GLO > TEXTURE (2.6): the bed, dry; after both cores' units
+                                                         * (what it adds does not depend on them: the same sum) */
+    if (LNP_FXLATE && fxq.n)                            /* (core 1 did not have them: here) */
+        post_fx();
+    if (LNP_FXLATE && pst.n)
+        post_out();
+    post_take(n);                                       /* this block's, heard in the next */
+#if !LNP_FXLATE
+    post_fx();
+    post_out();
+#endif
     PF_ADD(PF_BLOCK, pf_b);
 }

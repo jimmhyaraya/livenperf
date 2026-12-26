@@ -43,9 +43,8 @@ golden "CORES=2 (a thread)" CORES=2
 golden "CORES=2 CHAOS=7 (a slow, erratic thread)" CORES=2 CHAOS=7
 golden "CORES=2 CPU1_TIMEOUT_AT=300 (a lost job: the fallback, then one core)" CORES=2 CPU1_TIMEOUT_AT=300
 golden "CPU1_UNITS=0 (no split)" CORES=1 CPU1_UNITS=0
+golden "CORES=2 CPU1_POST=2 (what comes after the mix, by turns)" CORES=2 CPU1_POST=2
 golden "CORES=2 CPU1_UNITS=15 (every unit that may go, goes)" CORES=2 CPU1_UNITS=15
-golden "CORES=2 CPU1_LEND=0 (no voice lent)" CORES=2 CPU1_LEND=0
-golden "CORES=2 CHAOS=7 CPU1_LEND=7 (every voice but one lent)" CORES=2 CHAOS=7 CPU1_LEND=7
 split "CORES=1" CORES=1
 split "CORES=2" CORES=2
 split "CORES=2 CHAOS=7" CORES=2 CHAOS=7
@@ -59,25 +58,5 @@ if $TSAN -DLNP_TEXTURE=1 -DLNP_SEQ_UI=1 -o "$OUT/mix_split_tsan" tests/mix_split
     fi
 else
     echo "   (under ThreadSanitizer: this compiler has none, skipped)"
-fi
-# LIVEnPERF 2.7: a part's voices on both cores (voice.c cv_go), every engine (tests/lnp_vsplit_test.c)
-$CC -DLNP_WAVE=1 -Ifirmware/hal -o "$OUT/lnp_vsplit" tests/lnp_vsplit_test.c -lm || exit 1
-vsplit() {
-    name=$1; shift
-    if env "$@" "$OUT/lnp_vsplit" > "$OUT/vsplit.log" 2>&1; then
-        echo "   $(tail -n 1 "$OUT/vsplit.log"), $name"
-    else
-        echo "   a part's voices on both cores, $name: FAIL"; grep -E "FAIL|not the" "$OUT/vsplit.log" | head -20; fail=1
-    fi
-}
-vsplit "every share" CORES=1
-vsplit "CHAOS=1" CORES=2 CHAOS=1
-vsplit "a lost job" CORES=2 CPU1_TIMEOUT_AT=300
-if $TSAN -DLNP_WAVE=1 -Ifirmware/hal -o "$OUT/lnp_vsplit_tsan" tests/lnp_vsplit_test.c -lm 2>/dev/null; then
-    if env CORES=2 TSAN_OPTIONS="halt_on_error=1" "$OUT/lnp_vsplit_tsan" QUICK > "$OUT/vsplit_tsan.log" 2>&1; then
-        echo "   $(tail -n 1 "$OUT/vsplit_tsan.log"), under ThreadSanitizer: no race"
-    else
-        echo "   a part's voices on both cores under ThreadSanitizer: FAIL"; grep -A 12 "WARNING: ThreadSanitizer" "$OUT/vsplit_tsan.log" | head -40; grep -E "FAIL|not the" "$OUT/vsplit_tsan.log" | head; fail=1
-    fi
 fi
 [ $fail -eq 0 ] && echo "   the render split: every mode gives the same output" || { echo "   the render split: FAILED"; exit 1; }

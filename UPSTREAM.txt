@@ -943,15 +943,14 @@ same function, apply it by hand, add a test that fails without it, and add a lin
 - J-OBX as the Yei Edition's 0.9.7 (LIVEnPERF 2.7): core.h engine_t.older and upreset.c (every loaded sound passes it
   before its values are clamped), voice.c env_tick (marked: J-OBX's attack), params.c LNP_SW on every board (J-OBX's
   eight switches, bits of P_X4 and P_X12), shared/engines/je_obx.c OBX_F1 and OBX_KEYB (optional, for this host).
-- firmware/src/fx.c (fxq, fx_take, fx_render, fx_due, cpu1_units_job, mix_block; marked), punch.c (fpend; marked): the three
-  buses rendered by the second core, one block late (LNP_FXLATE, 1; 0: as SLOOP), after the Yei Edition's c1fx, LIVEnPERF 2.7
-  fx.c fx_lean, fx_t1: .. or by this core before the wait, when the other one's units took longer in the blocks before, LIVEnPERF 2.7
+- firmware/src/fx.c (fxq, fx_take, fx_render, pst, cpu1_units_job, mix_block; marked), punch.c (pst; marked): the three
+  buses, DUST, PUNCH and the master (post_fx, post_out, post_take) by the second core, one block late (LNP_FXLATE, 1; 0: as SLOOP), LIVEnPERF 2.7
+  fx.c fx_here, fx_w0, fx_w1, fx_t1: .. or by this core before the wait, when the other one is full with more to do in the blocks before, LIVEnPERF 2.7
   firmware/src/cpu1.h LNP_PROF (a measuring build's counters, off: nothing compiled): fx.c mix_block, mix_units, mix_drums; main.c fm1_timer5_irq and the loop; audio.c; lnp_stats.c (after STATS' values); tools/build.py; release.yml measure Z = 9.
   firmware/src/seq.c events_block (LNP_PROF only): PF_EV_HEAD, PF_EV_SEQ, two counters inside PF_EVENTS; off: nothing compiled.
   firmware/src/usb.c uac_tap and main.c fm1_timer5_irq (LNP_PROF only): PF_TAP and the USB audio's two switches of a measuring build (cpu1.h LNP_PF_SW_*, STATS_CLR's byte); off: nothing compiled.
 - firmware/src/punch.c punch_process (marked): the ring at rest written with one store a sample (CPU, f27b9fcb), LIVEnPERF 2.7;
-  firmware/src/voice.c cv_go and track_render, fx.c cv_plan, cpu1.h cpu1_mark / cpu1_wait_mark / cv_set, hal/fm1_cpu1.h fm1_cpu1_mark, engines.c cv_buf: a part's voices shared by both cores (LNP_VSPLIT, 1; 0: as SLOOP), after the Yei Edition's c1v, LIVEnPERF 2.7
-  cpu1.h LNP_PF_SW_FX0, _PUNCH, _EV, _CV: the 2.7's savings off one by one in a measuring build (STATS_CLR's byte), LIVEnPERF 2.7
+  cpu1.h LNP_PF_SW_FX0, _PUNCH, _EV: the 2.7's savings off one by one in a measuring build (STATS_CLR's byte), LIVEnPERF 2.7
 - SLICE's BREAK out of the program (LIVEnPERF 2.7, Jim 2026-12-26): tools/gen_samples.py (docs/samples/examples/break.bin,
   no SLC_BREAK_INIT, SMP_DATA 4 B), eng_slice.c slc_src, eng_sample.c smp_named; lnp_parts.c lnp_smp_miss says it.
 - J-PRO as the Yei Edition's a56674de (LIVEnPERF 2.7), marked: voice.c (J-PRO's volume attack, its cutoff and POLY MOD
@@ -961,3 +960,6 @@ same function, apply it by hand, add a test that fails without it, and add a lin
   .xload, .xprn; UP_SLOTS without the last USER bank, where its envelopes are, lnp_czt.c), engines.c (preset_x), project.c
   (a project's engine values: those alone), upreset.c (up_putx, up_boot), voice.c (its vibrato), ui.c (BANK: its forty),
   ui_input.c (cz_poll), params.c (its ENV DCW page). Own: lnp_cz_book.h, lnp_cz_trim.h, lnp_czt.c.
+- J-PRO's WHEEL-MOD by a part's CC 1 too, on both boards (LIVEnPERF 2.7, UX), marked: voice.c; its places on the FM-1's
+  panel. J-OBX's SYNC, F-ENV, TRACK as switches: params.c.
+- polyBLEP on a phase of a very low rate: dsp.c blep, its square unsigned (LIVEnPERF 2.7, QA Y97-3).

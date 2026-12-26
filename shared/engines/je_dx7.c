@@ -34,13 +34,9 @@
  *   DX7_HOLD(t)     1: a sound is being loaded, the old patch goes on (0)
  *   DX7_MW(t)       the mod wheel 0..127, a vibrato of its own (0)
  *   DX7_AT_SHP(m)   the part of m->shape that is not the LFO's: it moves the feedback (0)
- *   DX7_BUS(t, out) the two modulator buses to render through into out (the part's; its voices on two cores: the core's)
  *   DX7_SPREAD      1: fm6_spread, UNISON's start phases (0) */
 #ifndef DX7_KVS_MIN
 #define DX7_KVS_MIN 0
-#endif
-#ifndef DX7_BUS
-#define DX7_BUS(t, out) ((fm6_part_t *)DX7_MEM(t))->bus
 #endif
 #ifndef DX7_DECLICK
 #define DX7_DECLICK 0
@@ -374,7 +370,7 @@ static void fm6_render(track_t *t, voice_t *v, int32_t *out, uint32_t len, const
     lf = fm6_note_logfreq(m->pitch16 + (p[FP_TRNSP] - 24) * 16, m->fine) + fm6_vib[tr] +
          (int32_t)(((int64_t)(sh - sa) * ((vb < 0 ? -vb : vb) + 4) * 13981) >> 10);
     lvl = clamp(t->p[DX7_MLVL], -64, 63) * 24 + clamp(m->cutoff >> 8, -150, 150) * 16;   /* microsteps */
-    if (!fm6_note_compute(n, p, bus, DX7_BUS(t, out), fm6_lfo_v[tr], fm6_lfo_d[tr], lf, fm6_eff[tr].alg,
+    if (!fm6_note_compute(n, p, bus, ((fm6_part_t *)DX7_MEM(t))->bus, fm6_lfo_v[tr], fm6_lfo_d[tr], lf, fm6_eff[tr].alg,
                           fb, fm6_eff[tr].dt, lvl * 65536, fm6_off[tr]))
         for (i = 0; i < FM6_N; i++)                 /* every carrier below the threshold: the DC blocker rings out */
             bus[i] = 0;

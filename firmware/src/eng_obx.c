@@ -43,16 +43,14 @@
 #define OBX_WIDTH 40                                 /* (the J Edition's SPREAD: its factory sounds' 24 .. 59; the side 16 dB under the
                                                       * middle, as recorded) */
 #define OBX_PLACE(q) (((q) - 16384) * OBX_WIDTH / 128)
-#define OBX_SIDE(t) ((t)->p[P_VOICE] == V_POLY || (t)->p[P_VOICE] == V_UNISON ? bbd_side[(uint32_t)((t) - trk) % BBD_NSIDE] : 0)
-#define OBX_LEFT(t) (OBX_SIDE(t) && out == cv_buf ? cv_aux[0] : OBX_SIDE(t))   /* (obx_voice's out: core 1's voices, voice.c) */
+#define OBX_LEFT(t) ((t)->p[P_VOICE] == V_POLY || (t)->p[P_VOICE] == V_UNISON ? bbd_side[(uint32_t)((t) - trk) % BBD_NSIDE] : 0)
 #endif
-#define OBX_SPLIT(t) CV_ON(t)
 #include "../../shared/engines/je_pro_laws.h"        /* (je_pro_atk: the volume's attack, voice.c env_tick) */
 #include "../../shared/engines/je_obx.c"
 #if LNP_OBX_SIDE
 static void obx_blk(track_t *t)
 {
-    int32_t *s = OBX_SIDE(t);
+    int32_t *s = OBX_LEFT(t);
     obx_block(t);
     if (s)
         memset(s, 0, sizeof bbd_side[0]);
@@ -60,7 +58,7 @@ static void obx_blk(track_t *t)
 static void obx_post(track_t *t, int32_t *out, uint32_t n)   /* the output's two poles, then the side is there */
 {
     obx_part_t *ps = obx_part(t);
-    int32_t *s = OBX_SIDE(t);
+    int32_t *s = OBX_LEFT(t);
     obx_out(ps->oz[0], out, n);
     if (s) {
         obx_out(ps->oz[1], s, n);
