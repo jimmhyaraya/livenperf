@@ -169,6 +169,11 @@ static void smk_wheels(void)
     }
     perf_bend = smk_pw_bend(&pw, &wcal, fm1_in.wheel[0], fm1_ms, bend_up, bend_dn);
     perf_modw = smk_mod_wheel(&mw);
+#ifdef FM1_NOP4                                   /* (152 bytes: its length in the build measured, 556) */
+#define SMK_NOP16() do { FM1_NOP4(); FM1_NOP4(); FM1_NOP4(); FM1_NOP4(); } while (0)
+    SMK_NOP16(); SMK_NOP16(); SMK_NOP16(); SMK_NOP16(); SMK_NOP16();
+    SMK_NOP16(); SMK_NOP16(); SMK_NOP16(); SMK_NOP16(); FM1_NOP4(); FM1_NOP4();
+#endif
 }
 #endif
 

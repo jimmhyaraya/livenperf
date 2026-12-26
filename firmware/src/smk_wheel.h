@@ -195,7 +195,7 @@ typedef struct {                  /* (LIVEnPERF 2.7) the last reading that moved
 
 /* the mod wheel for reading m: 0..127. LIVEnPERF 2.7 (from the Yei Edition, a vibrato that stayed): an end moves only to a
  * reading that stays; taken at once, one false reading moved the bottom for good and the wheel at rest was no longer 0 */
-static int32_t smk_mw_val(smk_mw_t *w, smk_mw_at_t *a, const smk_wcal_t *c, int32_t m, uint32_t now_ms)
+static inline __attribute__((always_inline)) int32_t smk_mw_val(smk_mw_t *w, smk_mw_at_t *a, const smk_wcal_t *c, int32_t m, uint32_t now_ms)
 {
     int32_t v, span;
     if (!w->hi) {
