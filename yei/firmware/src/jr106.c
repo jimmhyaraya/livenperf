@@ -2199,25 +2199,25 @@ static const jr_hue_t JR_HUE[JR_HUES][10] = {{
     {ENGI_OBX, {RGB(124, 176, 172), RGB(196, 174, 120)}, {0x4646FF, 0x42FFED, 0xFFB42C}},
 }, {
     {ENGI_JUNO, {RGB(193, 180, 237), RGB(214, 214, 220)}, {0x0065FF, 0x7351FF, 0xB4B4B4}},
-    {ENGI_LADDER, {RGB(214, 214, 220), RGB(45, 148, 176)}, {0x00FF64, 0xB4B4B4, 0x06ABFF}},
-    {ENGI_POLYMOD, {RGB(167, 132, 102), RGB(214, 214, 220)}, {0xFFD900, 0xFF7E2C, 0xB4B4B4}},
+    {ENGI_LADDER, {RGB(214, 214, 220), RGB(81, 177, 221)}, {0x00FF64, 0xB4B4B4, 0x0C94FF}},
+    {ENGI_POLYMOD, {RGB(191, 157, 136), RGB(214, 214, 220)}, {0xFFD900, 0xFF8143, 0xB4B4B4}},
     {ENGI_WHEEL, {RGB(195, 143, 201), RGB(214, 214, 220)}, {0xFF3C18, 0xE843FF, 0xB4B4B4}},
     {ENGI_DUAL, {RGB(208, 162, 180), RGB(214, 214, 220)}, {0xCF00FF, 0xFF5994, 0xB4B4B4}},
-    {ENGI_PHASE, {RGB(214, 214, 220), RGB(115, 146, 79)}, {0x00D2D2, 0xB4B4B4, 0x84FF21}},
+    {ENGI_PHASE, {RGB(214, 214, 220), RGB(156, 175, 92)}, {0x00D2D2, 0xB4B4B4, 0xBCFF1E}},
     {ENGI_TONE, {RGB(214, 197, 119), RGB(214, 214, 220)}, {0xFF8C1E, 0xFFCB21, 0xB4B4B4}},
     {ENGI_JU8, {RGB(192, 153, 217), RGB(214, 214, 220)}, {0xFF5050, 0xAA41FF, 0xB4B4B4}},
-    {ENGI_FM6, {RGB(214, 214, 220), RGB(42, 148, 175)}, {0x00FFA0, 0xB4B4B4, 0x06AEFF}},
-    {ENGI_OBX, {RGB(178, 120, 145), RGB(214, 214, 220)}, {0x4646FF, 0xFF3A83, 0xB4B4B4}},
+    {ENGI_FM6, {RGB(214, 214, 220), RGB(93, 174, 226)}, {0x00FFA0, 0xB4B4B4, 0x1083FF}},
+    {ENGI_OBX, {RGB(212, 150, 175), RGB(214, 214, 220)}, {0x4646FF, 0xFF4184, 0xB4B4B4}},
 }, {
     {ENGI_JUNO, {RGB(200, 176, 128), RGB(214, 214, 220)}, {0x0065FF, 0xFFAD31, 0xB4B4B4}},
-    {ENGI_LADDER, {RGB(214, 214, 220), RGB(200, 176, 128)}, {0x00FF64, 0xB4B4B4, 0xFFAD31}},
+    {ENGI_LADDER, {RGB(214, 214, 220), RGB(142, 166, 190)}, {0x00FF64, 0xB4B4B4, 0x4E9EFF}},
     {ENGI_POLYMOD, {RGB(142, 166, 190), RGB(214, 214, 220)}, {0xFFD900, 0x4E9EFF, 0xB4B4B4}},
     {ENGI_WHEEL, {RGB(200, 176, 128), RGB(214, 214, 220)}, {0xFF3C18, 0xFFAD31, 0xB4B4B4}},
     {ENGI_DUAL, {RGB(200, 176, 128), RGB(214, 214, 220)}, {0xCF00FF, 0xFFAD31, 0xB4B4B4}},
     {ENGI_PHASE, {RGB(214, 214, 220), RGB(200, 176, 128)}, {0x00D2D2, 0xB4B4B4, 0xFFAD31}},
     {ENGI_TONE, {RGB(142, 166, 190), RGB(214, 214, 220)}, {0xFF8C1E, 0x4E9EFF, 0xB4B4B4}},
     {ENGI_JU8, {RGB(200, 176, 128), RGB(214, 214, 220)}, {0xFF5050, 0xFFAD31, 0xB4B4B4}},
-    {ENGI_FM6, {RGB(214, 214, 220), RGB(200, 176, 128)}, {0x00FFA0, 0xB4B4B4, 0xFFAD31}},
+    {ENGI_FM6, {RGB(214, 214, 220), RGB(142, 166, 190)}, {0x00FFA0, 0xB4B4B4, 0x4E9EFF}},
     {ENGI_OBX, {RGB(200, 176, 128), RGB(214, 214, 220)}, {0x4646FF, 0xFFAD31, 0xB4B4B4}},
 #endif
 }};
@@ -2232,8 +2232,10 @@ static const jr_hue_t *jr_hue(const yei_panel_t *pn)
         i++;
     return &h[i];
 }
-static uint16_t jr_gcol(const yei_panel_t *pn, uint32_t c) { return !c ? pn->pg[0].col : c > 2u ? JR_HUE_WHITE : jr_hue(pn)->s[c - 1u]; }
-static uint32_t jr_gled(const yei_panel_t *pn, uint32_t c) { return c > 2u ? JR_HUE_WLED : jr_hue(pn)->l[c]; }
+/* 4: white, by a section of 2 (J-C80's CHANNEL by SUSTAIN): the synth's own where 2 is white too */
+static uint32_t jr_slot(const yei_panel_t *pn, uint32_t c) { return c != 4u ? c : jr_hue(pn)->l[2] == JR_HUE_WLED ? 0u : 3u; }
+static uint16_t jr_gcol(const yei_panel_t *pn, uint32_t c) { c = jr_slot(pn, c); return !c ? pn->pg[0].col : c > 2u ? JR_HUE_WHITE : jr_hue(pn)->s[c - 1u]; }
+static uint32_t jr_gled(const yei_panel_t *pn, uint32_t c) { c = jr_slot(pn, c); return c > 2u ? JR_HUE_WLED : jr_hue(pn)->l[c]; }
 static uint32_t jr_sec(const yei_psec_t *e, uint32_t i)  /* the colour of knob or pad i */
 {
     for (; e && e->name; e++)
@@ -2336,7 +2338,7 @@ static void jr_pad_leds(void)
 #define JR_TRACK RGB(28, 29, 33)
 #define JR_LED_ON RGB(255, 59, 47)
 #define JR_HEAD_H 28                   /* (Yei 0.4, screen B) the status bar: rows 0..27 */
-#define JR_STAT_Y 7                    /* .. its small text (AF_S): capitals on rows 9..19 */
+#define JR_STAT_Y 6                    /* .. its small text (AF_S): capitals on rows 8..18, half way up the square of Yei (5..21) */
 /* (0.7, Jim; every screen since 25-Dec, JJ) the preset's band and the footer thin, the centre taller; UX's measures */
 #define JR_BAND_HC 28                  /* the band: rows 28..55 */
 #define JR_FOOT_HC 30                  /* the footer: rows 210..239 */
@@ -2564,7 +2566,7 @@ static void jr_draw_status(const yei_panel_t *pn)
             }
             str_cpy(jr_arp_txt, ab, sizeof jr_arp_txt);
             x = cv_text_r(xr, JR_STAT_Y, &AF_S, ab, JR_AMBER, JR_BLACK) - 10;
-            cv_rrect(x + 1, JR_STAT_Y + 4, 6, 6, 3, JR_AMBER, JR_BLACK);
+            cv_rrect(x, JR_STAT_Y + 4, 7, 7, 3, JR_AMBER, JR_BLACK);
             x -= 8;
         }
         xl = jr_logo_w(pn) + 6;

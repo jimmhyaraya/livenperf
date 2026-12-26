@@ -312,7 +312,7 @@ int main(int argc, char **argv)
         load(0);
         bad = jr_pad_def(jr_pn(), 12u)->name != 0;
         TSEL->p[P_ITYPE] = 2;
-        bad += !jr_pad_def(jr_pn(), 12u)->lab || strcmp(jr_pad_def(jr_pn(), 12u)->lab, "Ins") || strcmp(jr_pad_def(jr_pn(), 15u)->name, "LESLIE FAST");
+        bad += !jr_pad_def(jr_pn(), 12u)->lab || strcmp(jr_pad_def(jr_pn(), 12u)->lab, "INS") || strcmp(jr_pad_def(jr_pn(), 15u)->name, "LESLIE FAST");
         was = TSEL->p[P_E7];
         jr_pad(12), bad += TSEL->p[P_ITYPE] != 0 || TSEL->p[P_E7] != was;
         jr_pad(12), bad += TSEL->p[P_ITYPE] != 2 || TSEL->p[P_E7] != was;

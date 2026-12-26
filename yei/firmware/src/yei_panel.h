@@ -47,7 +47,7 @@ static uint8_t yei_step_n, yei_step_k;
 #define YEI_PAD_OFF 6u              /* (JJ, on the keyboard: 20 was far too bright; the LED is linear, the eye is not) */
 #define YEI_PAD_OFF_LO 3u           /* .. with MENU > LEDS at DIM LO */
 /* a section, of knobs or of pads (a .. b, over one row or two): its name, over each row of it ("": none, only its colour), and
- * c, which of its synth's colours it has: 0 the synth's own, 1 2 3 the ones of jr106.c JR_HUE (never a colour itself: they
+ * c, which of its synth's colours it has: 0 the synth's own, 1 to 4 the ones of jr106.c JR_HUE (never a colour itself: they
  * are all changed there). The first one that has a knob or a pad gives its colour */
 typedef struct yei_psec { const char *name; uint8_t a, b, c; } yei_psec_t;
 typedef struct yei_opt { const char *name; const char *o[5]; } yei_opt_t;

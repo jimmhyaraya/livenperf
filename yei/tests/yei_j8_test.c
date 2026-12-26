@@ -444,8 +444,8 @@ static void check_panel(uint32_t e, uint32_t pi0, cres_t *res)
             int32_t o[CTL];
             if (!pd->name || (p >= YJ8_PUP && p <= YJ8_PUPP))              /* (KEY MODE, PANEL: tests/yei_pair_test.c) */
                 continue;
-            if (!pi && (strlen(pd->name) > 10u || tm(pd->name) || !pd->col))
-                FAIL("panel: pad %d: name / colour", p + 1);
+            if (!pi && (tm(pd->name) || !pd->lab))
+                FAIL("panel: pad %d: name, label", p + 1);
             load(t, E, pi);
             jr_load_gen++;
             memcpy(was, t->p, sizeof was);

@@ -209,7 +209,7 @@ static const yei_psec_t Y80_KS_3[] = {{"RING MODULATOR", 0, 4}, {"CH II", 5, 5, 
 static const yei_psec_t Y80_KS_K[] = {{"TOUCH", 0, 2, 1}, {"SUSTAIN", 3, 3, 2}, {"KEYBOARD CONTROL", 4, 7}, {0}};
 static const yei_psec_t Y80_KS_FX[] = {{"SOUND", 0, 0}, {"REVERB", 1, 2, 2}, {"ECHO", 3, 6, 1}, {"OUTPUT", 7, 7}, {0}};
 static const yei_psec_t Y80_PSEC[] = {{"\2FEET", 0, 5, 2}, {"\2VCO", 6, 7, 1}, {"SUB OSCILLATOR", 8, 12}, {"", 13, 13, 1},
-    {"", 14, 14, 3}, {"", 15, 15, 2}, {"\2TONE SELECTOR", 16, 27}, {"EFFECT", 28, 29, 2}, {"", 30, 30, 3}, {"", 31, 31, 2},
+    {"", 14, 14, 4}, {"", 15, 15, 2}, {"\2TONE SELECTOR", 16, 27}, {"EFFECT", 28, 29, 2}, {"", 30, 30, 4}, {"", 31, 31, 2},
     {0}};
 static const char *const Y80_DIAL[YEI_NPG][8] = {
     {"I - II", "BRILLIANCE", "RESONANCE", "PITCHBEND", "SPEED", "VCO", "VCF", "VCA"},
