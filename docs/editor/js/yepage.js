@@ -2,11 +2,11 @@
 // Copyright (C) 2026 ARAMAR SpA
 // The page of a unit with the Yei Edition (YE): it opens on a synth's panel. A row of synths, the presets of the one chosen in the unit's
 // order, and the same sound editor as LIVEnPERF's (app.js soundEditor) over js/yeunit.js. Nothing is saved on the unit but by Save.
-import { YeUnit, YeSound, SYNTHS, FAV, NFAV, E7, isYei, yeiVersion } from "./yeunit.js?v=7f93f81f";
-import * as Y from "./ye.js?v=7f93f81f";
-import * as PASS from "./passport.js?v=7f93f81f";
-import { keeper, EDITIONS } from "./keep.js?v=7f93f81f";
-import { newer } from "./soundver.js?v=7f93f81f";
+import { YeUnit, YeSound, SYNTHS, FAV, NFAV, E7, isYei, yeiVersion } from "./yeunit.js?v=f7d56fa0";
+import * as Y from "./ye.js?v=f7d56fa0";
+import * as PASS from "./passport.js?v=f7d56fa0";
+import { keeper, EDITIONS } from "./keep.js?v=f7d56fa0";
+import { newer } from "./soundver.js?v=f7d56fa0";
 export { isYei, yeiVersion };
 
 const COLORS = { "J-106": "#ff6e14", "J-MINI": "#c98a4b", "J-PRO": "#f2c94c", "J-FISA": "#e05252", "J-C80": "#d0627f", "J-CZ1": "#00d2d2", "J-B3": "#ff8c1e", "J-8": "#ff5050", "J-OBX": "#9696ff", "J-DX7": "#50ffb4", "J-BEAT": "#ff2d8c", "J-FAV": "#e8e8ea" };

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The user drum kits' page (2.5; UX Expert, ux/2.5/kits-web-es.txt; the model is store.js / kits.js). Everything is changed in the
 // working copy and goes to the unit with Save (app.js send); what is not saved shows on the drum, the kit, the list and the page's bar.
-import { KITS, KIT_NAMES, DRUM_LIM, kitSlots, kitName, kitDrum, kitWithDrum, kitWithName, kitShown, newKit } from "./kits.js?v=7f93f81f";
-import { DRUM_LANE, LNP, SONG5, cleanName, decodeBank } from "./format.js?v=7f93f81f";
-import { hearDrum } from "./kithear.js?v=7f93f81f";
+import { KITS, KIT_NAMES, DRUM_LIM, kitSlots, kitName, kitDrum, kitWithDrum, kitWithName, kitShown, newKit } from "./kits.js?v=f7d56fa0";
+import { DRUM_LANE, LNP, SONG5, cleanName, decodeBank } from "./format.js?v=f7d56fa0";
+import { hearDrum } from "./kithear.js?v=f7d56fa0";
 
 // c: {h, T, st, render, header, say, pHelp, slotLabel, send, busy, dev, version}
 export function kitsPage(c) {
