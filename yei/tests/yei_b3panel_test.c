@@ -78,7 +78,7 @@ static double start_of(void)
 {
     double m = 0, d;
     uint32_t i;
-    for (i = 0; i < 12u; i++) {
+    for (i = 0; i < 48u; i++) {                         /* (a peak is chance: the phases) */
         chord(0), corner(1500u + i * 37u), chord(1), d = corner(40u);
         m = d > m ? d : m;
     }

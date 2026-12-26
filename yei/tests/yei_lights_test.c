@@ -27,6 +27,7 @@ static uint32_t nf, bad[10], done[10];
 /* the interlocked pads, as the panels number them (PADS 2: 16 ..); off: the lit one pressed goes out */
 static const struct { uint8_t list; int8_t off, n; uint8_t p[12]; } GROUP[] = {
     {0, 0, 3, {2, 3, 4}},                                   /* J-106 RANGE */
+    {8, 0, 3, {0, 1, 2}}, {8, 0, 3, {3, 4, 5}}, {8, 0, 4, {16, 17, 18, 19}},   /* J-8 FREQ MOD, PWM, ASSIGN MODE */
     {6, 0, 3, {13, 14, 15}},                                 /* J-B3's LESLIE */
     {3, 0, 8, {7, 8, 9, 10, 11, 12, 13, 14}},               /* J-FISA's voices */
     {4, 0, 6, {0, 1, 2, 3, 4, 5}}, {4, 0, 5, {8, 9, 10, 11, 12}}, {4, 0, 12, {16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27}},   /* J-C80 FEET, SUB OSC, TONE */

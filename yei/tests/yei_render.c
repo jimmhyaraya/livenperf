@@ -400,7 +400,7 @@ static void ypad3(void)
             int d3;
             yload(YG11[g] * 64u + pi);
             pn = jr_pn();
-            if (pn == &YEI_PCZ || pn == &YEI_PB3 || pn == &YEI_POBX || pn == &YEI_P80)   /* (their pads are the original's; tests/yei_czpanel_test.c,
+            if (pn == &YEI_PCZ || pn == &YEI_PB3 || pn == &YEI_POBX || pn == &YEI_P80 || pn == &YEI_PJ8)   /* (their pads are the original's; tests/yei_czpanel_test.c,
                                                          * yei_b3panel_test.c, yei_obxpanel_test.c) */
                 break;
             memcpy(p0, t->p, sizeof p0);
@@ -1309,7 +1309,7 @@ int main(int argc, char **argv)
             }
             ok = ok && (jr_pn()->pad[2].name || jr_pn() == &YEI_PCZ || jr_pn() == &YEI_PB3) && !jr_pn()->pad[15].name == (jr_pn() != &YEI_PB3) && jr_pn()->pad[0].name &&
                  strcmp(jr_pn()->pad[0].name, "KNOBS") && nf == (YG11[g] == YEI_GA ? 2u : YG11[g] == YEI_GP ? 5u :
-                        jr_pn() == &YEI_PB3 ? 7u : jr_pn() == &YEI_PCOMBO || jr_pn() == &YEI_POBX || jr_pn() == &YEI_P80 ? 2u : jr_pn() == &YEI_PCZ ? 3u : 1u);   /* (0.7.9, JJ: no ROT pad, the wheel) */
+                        jr_pn() == &YEI_PB3 ? 7u : jr_pn() == &YEI_PCOMBO || jr_pn() == &YEI_POBX || jr_pn() == &YEI_P80 ? 2u : jr_pn() == &YEI_PCZ || jr_pn() == &YEI_PJ8 ? 3u : 1u);   /* (0.7.9, JJ: no ROT pad, the wheel) */
         }
         ycheck(ok, "Yei 0.7: pad 16 free but for J-B3's, 1 and 3 the synth's, one colour; free pads: J-106's 14, J-PRO's 4, 5, 14, 15, J-B3's 3, 8 .. 13, J-FISA's 6, J-CZ1's 3, 4, J-OBX's 15, J-C80's 14");
         ysetup();
@@ -1468,7 +1468,7 @@ int main(int argc, char **argv)
             }
         }
         ysetup();
-        ycheck(ok && n == 3u, "P-03: RANGE pad lit 10 / 26 / 55 / 100 % on the three synths that have it");
+        ycheck(ok && n == 2u, "P-03: RANGE pad lit 10 / 26 / 55 / 100 % on the two synths that have it");
     }
 
     /* YEI-P-04: the faders pick the value up again after the same preset is loaded again (A12 Brass Swell: A11's
@@ -2098,13 +2098,13 @@ int main(int argc, char **argv)
             if (pn->pg[jr_npage(pn) - 1u].k[0].param != P_VINT || jr_arp_pg.k[0].param != YEI_K_BPM)
                 one = 0, printf("yei: %s: FX K1 or the ARP page's\n", pn->logo);
             fx = &pn->pg[jr_npage(pn) - 1u].k[7];
-            if (nl != 1u || fx->param != P_LEVEL || strcmp(fx->name, "LEVEL") || strcmp(fx->lab, "LVL") || fx->show ||
+            if (nl != 1u + (pn == &YEI_PJ8) || fx->param != P_LEVEL || strcmp(fx->name, "LEVEL") || strcmp(fx->lab, "LVL") || fx->show ||
                 strcmp(pn->pg[jr_npage(pn) - 1u].name, "FX"))
                 ok = 0, printf("yei: %s: FX K8 is %s, LEVEL on %u knobs\n", pn->logo, fx->name, nl);
             if (ni != 0u)
                 one = 0, printf("yei: %s: INSERT on %u knobs\n", pn->logo, ni);
         }
-        ycheck(ok, "(0.6) LEVEL (LVL) is the FX page's K8 on the ten synths, and on no other knob");
+        ycheck(ok, "(0.6) LEVEL (LVL) is the FX page's K8 on the ten synths, and on no other knob but the VCA LEVEL of J-8");
         ycheck(one, "FX K1 is VINTAGE on each synth, the tempo the ARP page's K1; INSERT is on no knob");
     }
     {   /* VINTAGE (Jim): the FX page's K1 on the ten synths with voices, the sound's own, 0.0 .. 10.0 */
