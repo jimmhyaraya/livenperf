@@ -3069,21 +3069,29 @@ static int jr_wave(int32_t x, int32_t y, const char *s, uint16_t c)
 #define JR_PAD_LH(n) ((n) > 2u ? 15 : 16)               /* the pitch of its n lines */
 static void jr_pad_text(int32_t x, int32_t y, const char *s, uint16_t fg, uint16_t bg)
 {
-    char b[4][12];
+    char b[3][12];
     uint32_t i, n = 0, c = 0;
     if (jr_wave(x + 4, y + (JR_PAD_H - JR_WAVE_H) / 2, s, fg))
         return;
-    for (i = 0; s[i] && n < 3u; i++) {
-        int sum = s[i] == '+' && !n && i;               /* (1+2: the sum, one over the other) */
-        if (s[i] == '|' || sum)
+    if (s[0] && s[1] == '+' && s[2]) {                  /* 1+2, 1+2': one over the other, 3 px from a sign in the pad's middle (JJ) */
+        char d[2] = {s[0], 0};
+        cv_rect(x + 11, y + 23, 6, 2, fg), cv_rect(x + 13, y + 21, 2, 6, fg);
+        cv_text_in(x, y + 6 - (int32_t)AF_Y_CAP_Y, JR_PAD_W, &AF_Y, d, fg, bg);
+        d[0] = s[2], y += 30 - (int32_t)AF_Y_CAP_Y;
+        cv_text_in(x, y, JR_PAD_W, &AF_Y, d, fg, bg);
+        if (s[3])                                       /* (the ' beside it: the numbers stay in line) */
+            cv_text_in(x + 4, y, JR_PAD_W, &AF_Y, s + 3, fg, bg);
+        return;
+    }
+    for (i = 0; s[i] && n < 2u; i++) {
+        if (s[i] == '|')
             b[n++][c] = 0, c = 0;
-        if (sum)
-            b[n][0] = '+', b[n++][1] = 0;
-        else if (s[i] != '|' && c < sizeof b[0] - 1u)
+        else if (c < sizeof b[0] - 1u)
             b[n][c++] = s[i];
     }
-    if (n < 3u)
-        b[n++][c] = 0;
+    for (; s[i] && c < sizeof b[0] - 1u; i++)
+        b[n][c++] = s[i];
+    b[n++][c] = 0;
     y += (JR_PAD_H - AF_Y_CAP_H - (int32_t)(n - 1u) * JR_PAD_LH(n)) / 2 - (int32_t)AF_Y_CAP_Y;
     for (i = 0; i < n; i++)
         cv_text_in(x, y + (int32_t)i * JR_PAD_LH(n), JR_PAD_W, &AF_Y, b[i], fg, bg);
