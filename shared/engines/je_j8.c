@@ -90,6 +90,31 @@
 #define JU8_LAW(p) (!JE_OLD_LAW)
 #endif
 
+/* JU8_SVC 1: the instrument's own ranges and switches, from its service manual (schematic, specifications, adjustments);
+ * 0 (what is not defined): the ranges of Mini-Ju08, as described above. With 1:
+ *   the depths     VCO MOD LFO an octave each way at 10 (adjustment 22), VCO MOD ENV-1 three (8), CROSS MOD 1.5 each way at
+ *                  5 (10: a square of 0 .. +10 V moves VCO-1 three octaves up), VCF ENV six (15: 16 cycles for one), VCF LFO
+ *                  0.8 (23: 50 %), PULSE WIDTH to 0.8 % (11: 30 us at middle C), the HPF to 3 kHz, in proportion to its
+ *                  current. Each slider's voltage reaches its OTA through a grounded-base transistor: next to nothing under
+ *                  0.6 V, then a line; here ju8_shp, a parabola to 5 and a line from there, so nothing is dead at the bottom
+ *                  (ESTIMATED: the CPU between the slider and the voltage is taken as straight)
+ *   VCO-2          its RANGE from 16' to 2' by itself (J8_TUN2 -12 .. 24 against 8'), whatever VCO-1's (J8_R1(p) 0 .. 3: 16'
+ *                  8' 4' 2'); LOW FREQ three octaves under it, off the keyboard: 3.9 .. 31 Hz (the schematic: 13 V through
+ *                  200 K into 47 K); SYNC and LOW FREQ are two switches (J8_V2MD bits 0 and 1). Its saw and its pulse are
+ *                  0 .. +10 V, so CROSS MOD raises VCO-1 too. NOISE is white, pink with LOW FREQ (TR4 and TR5)
+ *   the envelopes  KEY FOLLOW (J8_SWS(p) bits 0 ENV-1, 1 ENV-2: the host's, ju8_kf): the chip's clock is chopped by a
+ *                  comparator with the key's voltage: full speed from middle C up, 0.77 0.59 0.44 0.31 of it an octave down each
+ *   the bender     JU8_BEND(t), +-3072 at the ends, by J8_BVCO (an octave at 10: adjustment 25-1) and J8_BVCF (3 octaves,
+ *                  ESTIMATED) to VCO-1, VCO-2 and the VCF (J8_SWS bits 4 5 6)
+ *   the wheel      LFO MOD: the patch's LFO, with no DELAY, to the VCOs (+-50 cents, ESTIMATED) and the VCF (as VCF LFO at 10) as
+ *                  J8_FSEL's bits 2 and 3 say */
+#ifndef JU8_SVC
+#define JU8_SVC 0
+#endif
+#ifndef JU8_BEND
+#define JU8_BEND(t) 0
+#endif
+
 #define JU8_ONE24 (1 << 24)
 #define JU8_MAXINC 1932735283u                      /* 0.45 x 2^32 */
 #define JU8_VCA 375                                 /* the output: voice (Q24) x vca >> 32, vca = amp (Q15) x this: a voice
@@ -111,6 +136,10 @@ typedef struct {                                    /* a voice */
                                                      * last value (ju8_amp), Q15 */
     uint8_t st1, fresh;                             /* ENV-1's stage: 0 attack, 1 decay / sustain, 2 release */
     uint8_t hpon;                                   /* the HPF runs (since its note's start, or since it was needed) */
+#if JU8_SVC
+    uint8_t old;                                    /* (the host's POLY 2) a later key has been played */
+    int32_t pk;                                     /* the pink noise, Q24 */
+#endif
 } ju8_voice_t;
 typedef struct {                                    /* a part */
     ju8_voice_t v[NVOICE];
@@ -124,6 +153,10 @@ typedef struct {                                    /* a part */
     };
     int32_t lfo;                                    /* the track's LFO this block, Q15 */
     int32_t lfoO, envO, o2, lg, de, fk, ka, hpg, pwv;   /* this block's, the same for every voice (ju8_block) */
+#if JU8_SVC
+    int32_t o1, b2;                                 /* VCO-1's and VCO-2's: RANGE, the bender, the wheel */
+    uint32_t tick, last;                            /* blocks since the start, the last key's (the host's POLY 2) */
+#endif
     uint32_t dest, v2md, pwmd;
 #if JU8_WHEEL
     int32_t wheel;                                  /* the mod wheel's vibrato, octaves Q16 */
@@ -218,6 +251,22 @@ static inline int32_t ju8_g_of(int32_t lg)
     a = JU8_G[i];
     return (int32_t)(a + (uint32_t)(((int64_t)((int32_t)JU8_G[i + 1u] - (int32_t)a) * (int32_t)((uint32_t)x & 4095u)) >> 12));
 }
+
+#if JU8_SVC
+/* a slider's x (0 .. 1.0, Q16) as its OTA has it: 12/7 x^2 up to the middle, 3/7 + 8/7 (x - 1/2) from there */
+static int32_t ju8_shp(int32_t x)
+{
+    return x < 32768 ? ju8_mulq((x * x) >> 15, 56174, 16) : 28087 + (((x - 32768) * 9362) >> 13);
+}
+/* the envelopes' KEY FOLLOW: their speed at a note, Q8 (the comparator's duty, t = -27 us ln(1 - V / 6.9), V = 4.88 + 0.675 an
+ * octave, of 33 us) */
+static uint32_t ju8_kf(uint32_t note)
+{
+    static const uint16_t K[6] = {256, 197, 150, 112, 80, 51};
+    uint32_t d = note >= 60u ? 0u : 60u - note, o = d / 12u;
+    return K[o] - (K[o] - K[o < 5u ? o + 1u : 5u]) * (d % 12u) / 12u;
+}
+#endif
 
 /* ------------------------------------------------------------- oscillators */
 /* the polyBLEP residual of a unit step around a wrap of the phase (Q24: -1..0 after the wrap, 0..1 before it: the same
@@ -599,7 +648,11 @@ static ju8_voice_t *ju8_voice(track_t *t, const voice_t *v)
 /* how far wave w's fundamental runs ahead of the triangle's (a turn = 2^32); pw: PW, for the pulse (its middle) */
 static uint32_t ju8_lead(int w, int32_t pw)
 {
+#if JU8_SVC
+    return w == J8W_SAW ? 1u << 30 : w == J8W_PULSE ? (uint32_t)(ju8_shp(pw * 516) * 16122) - (1u << 30) : 0u;
+#else
     return w == J8W_SAW ? 1u << 30 : w == J8W_PULSE ? (uint32_t)(pw * 7608500) - (1u << 30) : 0u;
+#endif
 }
 /* the oscillators of a note from silence: VCO-2's fundamental 1/8 .. 1/5 of a turn from VCO-1's, each voice its own
  * (never opposite, nor together), on the side its detune comes from: they pass each other first and cancel late. In
@@ -612,7 +665,7 @@ static void ju8_phases(const track_t *t, ju8_voice_t *s, uint32_t vi)
     const int32_t pw = clamp(p[J8_PW], 0, 127);
     if (p[P_VOICE] == V_UNISON)
         s->ph1 = (vi * vi & 15u) << 28;
-    if ((uint32_t)p[J8_V2MD] % 3u != 2u)
+    if (JU8_SVC ? !(p[J8_V2MD] & 2) : (uint32_t)p[J8_V2MD] % 3u != 2u)
         s->ph2 = s->ph1 + ju8_lead(JU8_W1[w1], w1 == 3u ? 0 : pw) - ju8_lead(JU8_W2[w2], pw) +
                  (p[J8_FINE] * 65536 + JU8_TP2[vi] > JU8_TP1[vi] ? 0u - d : d);
 }
@@ -659,7 +712,8 @@ static int32_t ju8_amp(track_t *t, voice_t *v, int32_t adsr)
 /* ENV-1, one step a block: an RC's attack towards 1.25 stopped at 1.0, then exponential segments (the original's
  * shapes), at Felucca's times (ENV_LIN, ENV_EXP: ATK the time to 1.0, DEC and REL to 1 % of the way, as the
  * original's and as the track's ADSR beside it) */
-static int32_t ju8_env1(ju8_voice_t *s, const int16_t *p, int gate)
+#define JU8_KFX(k) (JU8_SVC ? ((uint32_t)(k) * kf + 255u) >> 8 : (uint32_t)(k))
+static int32_t ju8_env1(ju8_voice_t *s, const int16_t *p, int gate, uint32_t kf)
 {
     int32_t e = s->env1;
     if (!gate)
@@ -667,7 +721,7 @@ static int32_t ju8_env1(ju8_voice_t *s, const int16_t *p, int gate)
     if (s->st1 == 0) {
         /* tau = 0.62133 T: the coefficient 1 - exp(-x), x = 1.6094 x the linear step (Q24; 32-bit divides only:
          * the firmware has no 64-bit division) */
-        uint32_t x = (uint32_t)(((uint64_t)ENV_LIN[p[J8_E1A] & 127] * 26369u) >> 14), x2, x3, x4;
+        uint32_t x = (uint32_t)(((uint64_t)ENV_LIN[p[J8_E1A] & 127] * (JU8_SVC ? kf * 103u : 26369u)) >> 14), x2, x3, x4;
         int32_t k;
         if (x > 3u << 23)
             x = 3u << 23;
@@ -682,9 +736,9 @@ static int32_t ju8_env1(ju8_voice_t *s, const int16_t *p, int gate)
         }
     } else if (s->st1 == 1) {
         int32_t sus = p[J8_E1S] >= 127 ? JU8_ONE24 : clamp(p[J8_E1S], 0, 127) << 17;
-        e += mulq16(sus - e, ENV_EXP[p[J8_E1D] & 127]);
+        e += mulq16(sus - e, JU8_KFX(ENV_EXP[p[J8_E1D] & 127]));
     } else {
-        e -= mulq16(e, ENV_EXP[p[J8_E1R] & 127]);
+        e -= mulq16(e, JU8_KFX(ENV_EXP[p[J8_E1R] & 127]));
     }
     return s->env1 = e;
 }
@@ -698,14 +752,18 @@ static void ju8_block(track_t *t)
     int32_t r = clamp(p[J8_RES], 0, 127), x = clamp(p[J8_XMOD], 0, 127), mx = clamp(p[J8_MIX], 0, 127);
     int32_t cut = clamp(p[J8_CUT], 0, 127) << 16, hpf = clamp(p[J8_HPF], 0, 127) << 16;
     int32_t res = r * (178011 + 2603 * r);          /* k = 3.85 x (0.35 + 0.65 x), Q24 */
+#if JU8_SVC
+    int32_t mix = mx >= 127 ? 65536 : mx * 516, xm = ju8_shp(x * 516) * 7 / 2;   /* 3.5 octaves, Q16 */
+#else
     int32_t mix = mx >= 127 ? 65536 : mx * 516, xm = (x * x * 3641) >> 8;   /* 3.5 x^2 octaves, Q16 */
+#endif
     int32_t pw = clamp(p[J8_PW], 0, 127) * 516;
     int32_t fenv = clamp(p[J8_FENV], 0, 127) << 16;
 #if JU8_FLFO_ON
     int32_t flfo = clamp(p[J8_FLFO], 0, 127) << 16;
 #endif
     P->lfo = mulq15(t->lfo_val, t->lfo_fade);
-#if JU8_WHEEL
+#if JU8_WHEEL && !JU8_SVC
     P->wph += (uint32_t)(5.5 * 4294967296.0 / FS) * CTL;
     P->wheel = t->mw ? (osc_sine(P->wph) * (int32_t)t->mw * 43) >> 16 : 0;   /* +-50 cents at 127 */
 #endif
@@ -725,7 +783,41 @@ static void ju8_block(track_t *t)
     {   /* what the voices share */
         const int32_t dl = JU8_LFO_PIT(p), de = JU8_ENV_PIT(p);
         const int32_t semi = clamp(p[J8_TUN2], -24, 24), fine = (clamp(p[J8_FINE], -50, 50) * 3495) >> 6;
-        P->dest = (uint32_t)p[J8_DEST] % 3u, P->v2md = (uint32_t)p[J8_V2MD] % 3u, P->pwmd = (uint32_t)p[J8_PWMD] % 3u;
+        P->pwmd = (uint32_t)p[J8_PWMD] % 3u;
+#if JU8_SVC
+        {
+            const int32_t sw = J8_SWS(p), bd = JU8_BEND(t), wl = (t->lfo_val * (int32_t)t->mw) >> 7;   /* (Q15) */
+            const int32_t bo = bd * clamp(p[J8_BVCO], 0, 127), wo = p[J8_FSEL] & 4 ? (wl * 2731) >> 15 : 0;
+            const int32_t lo = ((bo >> 4) * 11009) >> 12;                              /* (3072 x 127: an octave) */
+            const int32_t sm = clamp(p[J8_TUN2], -12, 24);
+            (void)semi;
+            P->tick++;
+            P->dest = (uint32_t)(p[J8_DEST] & 3) % 3u, P->v2md = (uint32_t)p[J8_V2MD] & 3u;
+            P->o1 = (J8_R1(p) - 1) * 65536 + wo + (sw & 16 ? lo : 0);
+            P->b2 = wo + (sw & 32 ? lo : 0);
+            P->o2 = (P->v2md & 2u ? JU8_C(-6.81) + 65536 : 0) + (sm * 65536) / 12 + fine;
+            P->lfoO = (P->lfo * (ju8_shp(clamp(dl, 0, 127) * 516) >> 2)) >> 13;         /* an octave */
+            P->envO = (ju8_shp(clamp(de, 0, 127) * 516) * 3) >> 4;                      /* three, times ENV-1 */
+            P->lg = (4 << 16) + ju8_mulq(P->cut, 5309, 16);                             /* log2(fc) = 4 + 10.2877 CUT / 127 */
+            r = ju8_mulq(P->flfo, 516, 16);
+            P->lg += (P->lfo * ((ju8_shp(r) * 13) >> 4)) >> 15;                         /* 0.81 octaves */
+            if (p[J8_FSEL] & 8)
+                P->lg += (wl * 53248) >> 15;
+            if (sw & 64)
+                P->lg += ((bd * clamp(p[J8_BVCF], 0, 127)) >> 1) + ((bd * clamp(p[J8_BVCF], 0, 127)) >> 8);   /* 3 octaves */
+            P->de = ju8_mulq(ju8_shp(ju8_mulq(P->fenv, 516, 16)), 12288, 16);           /* 6 octaves */
+            P->fk = ju8_mulq(ju8_shp(clamp(p[J8_FKEY], 0, 127) * 516), 78643, 16);      /* KEY FOLLOW, 120 % */
+            P->ka = JU8_ONE24 + ju8_mulq(P->res, 358, 10);
+            {                                       /* the HPF: tan(w) / (1 + tan(w)), w = pi fc / FS, up to 3 kHz */
+                int32_t w = ju8_shp(ju8_mulq(P->hpf, 516, 16)) * (int32_t)(3000.0 * 3.14159265 / FS * 16384.0), w2 = ju8_mulq(w, w, 30);
+                w += ju8_mulq(w2, w, 30) / 3;
+                w2 = ju8_mulq(w, (1 << 30) - w, 30);
+                P->hpg = (P->hpf < (1 << 15) ? ju8_g_of(JU8_C(2.585)) : w2 + ju8_mulq(w2, ju8_mulq(w, w, 30), 30)) << 1;
+            }
+            P->pwv = ju8_mulq(ju8_shp(P->pw), 32244, 16);                               /* 0.492 */
+        }
+#else
+        P->dest = (uint32_t)p[J8_DEST] % 3u, P->v2md = (uint32_t)p[J8_V2MD] % 3u;
         /* VCO-2 against VCO-1, octaves; LOW FREQ: its pitch, a fixed rate whatever the key */
         P->o2 = P->v2md == 2u ? JU8_C(-10.7814) + (semi + 24) * 10923 + fine * 4 : (semi * 65536) / 12 + fine;
         P->lfoO = (P->lfo * ((dl * (dl < 0 ? -dl : dl) * 3121) >> 11)) >> 12;          /* 3 x^2 octaves */
@@ -744,6 +836,7 @@ static void ju8_block(track_t *t)
         /* the HPF: one pole, no resonance. 6 Hz at 0, then 16 Hz x 2^(7.6439 HPF / 127) (Q31) */
         P->hpg = (P->hpf < (1 << 15) ? ju8_g_of(JU8_C(2.585)) : ju8_g_of((4 << 16) + ju8_mulq(P->hpf, 3944, 16))) << 1;
         P->pwv = ju8_mulq(P->pw, 29491, 16);                                           /* 0.45 PW, Q16 */
+#endif
     }
 }
 
@@ -755,13 +848,17 @@ static void ju8_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
     ju8_voice_t *s = ju8_voice(t, v);
     ju8_part_t *P = (ju8_part_t *)(s - vi);         /* (v[] is its first member) */
     const int32_t lfo = P->lfo;                     /* Q15 */
-    const uint32_t dest = P->dest, v2md = P->v2md, fsel = JU8_FSEL(p);
+    const uint32_t dest = P->dest, v2md = P->v2md, fsel = JU8_FSEL(p), low = JU8_SVC ? v2md & 2u : v2md == 2u, syn = JU8_SVC ? v2md & 1u : v2md == 1u;
     int32_t e1, base, o1, o2, vm, m1, m2, lg, g30, gNew, kq, aNew, bNew, pwv, tapNew;
     const int32_t tapTo = p[J8_SLOPE] ? 0 : 1 << 30, hpNew = P->hpg;
     uint32_t inc1, inc2, pwNew, i;
 
     /* ENV-1 (Q15 from here, signed by its polarity) */
-    e1 = ju8_env1(s, p, v->gate) >> 9;
+#if JU8_SVC
+    e1 = ju8_env1(s, p, v->gate, J8_SWS(p) & 1 ? ju8_kf(v->note) : 256u) >> 9;
+#else
+    e1 = ju8_env1(s, p, v->gate, 256u) >> 9;
+#endif
     if (fsel & 2u)
         e1 = -e1;
 
@@ -777,7 +874,12 @@ static void ju8_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
     m2 = dest == 1u ? 0 : vm;
     o1 = base + m1 + JU8_CENTS_OCT(JU8_TP1[vi] + s->drift1);
     o2 = P->o2 + m2;
-    if (v2md != 2u)
+#if JU8_SVC
+    o1 += P->o1, o2 += P->b2;
+    if (JU8_W2[(uint32_t)p[J8_WAV2] & 3u] == J8W_SAW || JU8_W2[(uint32_t)p[J8_WAV2] & 3u] == J8W_PULSE)
+        o1 += P->xm;                                /* (0 .. +10 V: its middle raises VCO-1) */
+#endif
+    if (!low)
         o2 += base + JU8_CENTS_OCT(JU8_TP2[vi] + s->drift2);
     inc1 = ju8_inc(o1);
     inc2 = ju8_inc(o2);
@@ -816,7 +918,7 @@ static void ju8_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
     default:
         break;
     }
-    pwNew = (uint32_t)clamp(32768 - pwv - (((JU8_SHAPE(t, m, lfo) - (64 << 8)) * 29) >> 4), 3277, 62259) << 16;
+    pwNew = (uint32_t)clamp(32768 - pwv - (((JU8_SHAPE(t, m, lfo) - (64 << 8)) * 29) >> 4), JU8_SVC ? 524 : 3277, JU8_SVC ? 65012 : 62259) << 16;
 
     if (s->fresh) {                                 /* a voice starting from silence: no ramp from old values */
         s->fresh = 0, s->hpon = 0;
@@ -829,7 +931,7 @@ static void ju8_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
         const int w1 = JU8_W1[(uint32_t)p[J8_WAV1] & 3u], w2 = JU8_W2[(uint32_t)p[J8_WAV2] & 3u];
         const uint32_t pw1 = ((uint32_t)p[J8_WAV1] & 3u) == 3u ? 0x80000000u : 0u;    /* SQR: a width of its own */
         const int32_t xm = P->xm, mix2 = clamp(P->mix, 0, 65536) << 14, mix1 = (1 << 30) - mix2;   /* Q30 */
-        const int xmOn = xm > 33, sync = v2md == 1u && w2 != J8W_NOISE && (mix2 > 0 || xmOn);
+        const int xmOn = xm > 33, sync = syn && w2 != J8W_NOISE && (mix2 > 0 || xmOn);
         const int32_t dI1 = ((int32_t)inc1 - (int32_t)s->inc1) >> 5, dI2 = ((int32_t)inc2 - (int32_t)s->inc2) >> 5;
         const uint32_t dP = (uint32_t)((int32_t)(pwNew - s->pw) >> 5);            /* unsigned: 50 % is 2^31 */
         int32_t xb[CTL];                            /* VCO-1, then the VCOs' sum */
@@ -879,8 +981,13 @@ static void ju8_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
                 s->ph2 += s->inc2 * n + (!JE_OLD_LAW && xmOn ? 0u : (uint32_t)dI2 * tri);
                 yb[n] = 0, yb[n + 1u] = mix2 > 0 || xmOn ? s->nxt2 : 0;
                 if (mix2 > 0 || xmOn)
-                    for (i = 1; i <= n; i++)
+                    for (i = 1; i <= n; i++) {
                         yb[i] = ju8_mulq(ju8_rand24(&s->rng), 179, 8);                /* 0.7 */
+#if JU8_SVC
+                        if (low)                    /* pink: 6 dB an octave from 72 Hz (220 K, 0.01 uF), as loud */
+                            yb[i] = s->pk += ju8_mulh(yb[i] * 4, 154000000) - ju8_mulh(s->pk * 4, 11013000);
+#endif
+                    }
             }
             s->nxt2 = yb[n + 1u];
             /* (for a cross modulation turned on next. JE_OLD_LAW 0 keeps the sample after it when there is none yet) */

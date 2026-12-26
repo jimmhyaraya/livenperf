@@ -106,7 +106,7 @@ static uint32_t velo_apply(uint32_t e, uint32_t v)
 static uint32_t velo_at_lo(uint32_t s) { return s < 5u ? VELO_LO_AT + s : s < 7u ? 18u + s - 5u : s == 7u ? 22u : 44u + 4u * (s - 8u); }
 static uint32_t velo_at_hi(uint32_t s) { return s < 5u ? VELO_HI_AT + s : s < 7u ? 20u + s - 5u : s == 7u ? 23u : 45u + 4u * (s - 8u); }
 static uint32_t velo_at_crv(uint32_t s) { return s < 5u ? VELO_AT + s : s < 7u ? 29u + s - 5u : s == 7u ? 31u : 46u + 4u * (s - 8u); }
-static uint32_t velo_at_bend(uint32_t s) { return s < 7u ? 1u + s : s >= 8u ? 47u + 4u * (s - 8u) : 0u; }   /* 0: none (J-BEAT) */
+static uint32_t velo_at_bend(uint32_t s) { return s < 7u ? 1u + s : s > 8u ? 47u + 4u * (s - 8u) : 0u; }   /* 0: none (J-BEAT; J-8: in its sounds) */
 #define VELO_BEND_AT 1u
 #define BEND_DEF 2u
 static uint8_t yei_bend[VELO_NSYN];
@@ -119,7 +119,7 @@ static void bend_set(uint32_t s, uint32_t v) { if (s < VELO_NSYN && velo_at_bend
 static uint32_t bend_semis(uint32_t e, uint32_t def)    /* engine e's range (another engine: def, the channel's) */
 {
     uint32_t s = velo_syn(e);
-    return s < VELO_NSYN ? bend_get(s) : def;
+    return e == ENGI_JU8 ? 12u : s < VELO_NSYN ? bend_get(s) : def;   /* (J-8's: the sound's own, eng_ju8.c J8_BVCO) */
 }
 #define VELO_B(f, i) (f)[(i) < 32u ? VELO_ROW : VELO_ROW2][(i) & 31u]
 static void velo_import(const uint8_t (*f)[32])          /* (settings_import: p's favourites rows) */

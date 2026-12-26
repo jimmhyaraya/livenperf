@@ -225,6 +225,10 @@ static uint32_t trk_vmode(const track_t *t)
     if (t->engine == ENGI_PHASE && t->p[P_VOICE] == V_POLY && cz_mix_lv(t->p))
         return V_LEGATO;
 #endif
+#ifdef JU8_SVC
+    if (t->engine == ENGI_JU8 && t->p[P_VOICE] == V_UNISON)   /* J-8: its voices shared among the keys held (ju8_uni_on) */
+        return V_POLY;
+#endif
     return ENGINES[t->engine]->oneshot ? V_POLY : (uint32_t)t->p[P_VOICE];
 }
 
@@ -348,6 +352,11 @@ static voice_t *voice_reuse(track_t *t, voice_t *v)
 #define T_GLIDE(t) ((t)->engine == ENGI_POLYMOD && (t)->p[P_FM2_ATK] >= 2 && (t)->p[P_VOICE] != V_UNISON ? 0 : (t)->p[P_GLIDE])
 #else
 #define T_GLIDE(t) ((t)->p[P_GLIDE])
+#endif
+#ifdef JU8_SVC                                          /* J-8: its PORTAMENTO switch */
+#undef T_GLIDE
+#define T_GLIDE(t) (((t)->engine == ENGI_POLYMOD && (t)->p[P_FM2_ATK] >= 2 && (t)->p[P_VOICE] != V_UNISON) || \
+                    ((t)->engine == ENGI_JU8 && !(ju8_sw((t)->p) & 8)) ? 0 : (t)->p[P_GLIDE])
 #endif
 /* POLY allocation (within the engine's voice cap). DRUM: reuse its lane; other engines: the same note.
  * Else a free voice: ROTATE takes
@@ -588,6 +597,72 @@ static void mono_play(track_t *t, uint32_t note, uint32_t vel, int retrig, int g
     t->mono_note = (uint8_t)note;
 }
 
+#ifdef JU8_SVC
+/* J-8's keys as the original's assigner has them (owner's manual: ASSIGN MODE). POLY 1, POLY 2 and UNISON: the first notes
+ * win, a key past the eight held is not played. 0: not to be played */
+static int ju8_keys(track_t *t, uint32_t note)
+{
+    ju8_part_t *P = JU8_PART(t);
+    uint32_t i, k = 0, np = trk_npoly(t), first = P->tick - P->last > 55u;   /* (40 ms: past it, not the same chord) */
+    for (i = 0; i < np; i++) {
+        if (t->v[i].active && t->v[i].note == note)
+            return P->last = P->tick, 1;
+        k += t->v[i].gate;
+    }
+    if (k >= np && t->p[P_VOICE] != V_UNISON)
+        return 0;
+    if (first && (ju8_sw(t->p) & 4) && t->p[P_VOICE] == V_POLY)     /* POLY 2: only the last chord has its release */
+        for (i = 0; i < NVOICE; i++) {
+            if (t->v[i].active && !t->v[i].gate && t->v[i].stage != 4u)
+                voice_kill(&t->v[i]);
+            P->v[i].old = t->v[i].gate;
+        }
+    P->last = P->tick;
+    return 1;
+}
+/* UNISON: the voices shared among the keys held, eight for one, four each for two .. one each for eight; every voice as
+ * loud, so the sum is the same whatever is held */
+static void ju8_uni_on(track_t *t, uint32_t note, uint32_t vel, int32_t from)
+{
+    const uint32_t nv = trk_npoly(t);
+    uint32_t cnt[NVOICE], i, j, n, keys = 1;
+    for (i = 0; i < nv; i++) {
+        for (cnt[i] = 0, j = 0; j < nv; j++)
+            cnt[i] += t->v[i].gate && t->v[j].gate && t->v[j].note == t->v[i].note;
+        for (j = 0; j < i && !(t->v[j].gate && t->v[j].note == t->v[i].note); j++)
+            ;
+        keys += t->v[i].gate && t->v[i].note != note && j == i;
+    }
+    if (keys > nv)
+        return;
+    for (n = 0; n < nv / keys; n++) {
+        uint32_t b = nv, bc = 99;
+        for (i = 0; i < nv; i++) {                      /* this key's own, a free one, a released one, the fullest key's */
+            const voice_t *v = &t->v[i];
+            uint32_t c = v->gate && v->note == note ? (v->vel & 0x80u ? 99u : 0u) : !v->active ? 1u : !v->gate ? 2u : 20u - cnt[i];
+            if (c < bc || (c == bc && c == 2u && v->age < t->v[b].age))
+                bc = c, b = i;
+        }
+        if (b == nv)
+            break;
+        if (bc >= 2u && t->v[b].gate) {
+            for (i = 0; i < nv; i++)
+                if (i != b && t->v[i].gate && t->v[i].note == t->v[b].note)
+                    cnt[i]--;
+        }
+        if ((!t->v[b].active || t->v[b].stage == 4u) && !voice_room(t, n > 0))
+            break;
+        t->v[b].fine = nv > 1u ? (2 * (int32_t)b - (int32_t)(nv - 1u)) * (int32_t)(NVOICE - 1u) / (int32_t)(nv - 1u) * t->p[P_DETUNE] * 56 / 889 : 0;
+        voice_start(t, &t->v[b], note, nv >= NVOICE ? vel * 36u / 100u : vel / 2u, from);
+        t->v[b].side = (uint8_t)(b & 1u);
+        t->v[b].vel |= 0x80u;                           /* (taken, in this loop) */
+        JU8_PART(t)->v[b].old = 0;
+    }
+    for (i = 0; i < nv; i++)
+        t->v[i].vel &= 0x7Fu;
+}
+#endif
+
 /* the note the mono stack asks for (PRIO: LAST / LOW / HIGH), 0 = none */
 static uint32_t mono_pick(const track_t *t)
 {
@@ -596,6 +671,12 @@ static uint32_t mono_pick(const track_t *t)
         return 0;
     n = t->mono_stack[t->nmono - 1u];
     for (i = 0; i < t->nmono; i++) {
+#ifdef JU8_SVC
+        if (t->engine == ENGI_JU8) {                    /* (J-8's SOLO: always the lowest) */
+            n = t->mono_stack[i] < n ? t->mono_stack[i] : n;
+            continue;
+        }
+#endif
         if (t->p[P_PRIO] == 1 && t->mono_stack[i] < n)
             n = t->mono_stack[i];
         if (t->p[P_PRIO] == 2 && t->mono_stack[i] > n)
@@ -673,6 +754,18 @@ static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
         juno_lfo_rest(t);
 #endif
     }
+#ifdef JU8_SVC
+    if (t->engine == ENGI_JU8 && mode == V_POLY) {
+        t->nmono = 0;
+        t->mono_note = 0;
+        if (!ju8_keys(t, note))
+            return;
+        if (t->p[P_VOICE] == V_UNISON) {
+            ju8_uni_on(t, note, vel, glide_from(t, note));
+            return;
+        }
+    }
+#endif
     if (mode == V_POLY) {
         voice_t *v = voice_alloc(t, note);
         t->nmono = 0;                                   /* no stale mono stack after a mode change */
@@ -680,6 +773,10 @@ static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
         v->fine = 0;
         int32_t from = ENGINES[t->engine]->oneshot ? -1 : glide_from(t, note);
         voice_start(t, v, note, vel, from);
+#ifdef JU8_SVC
+        if (t->engine == ENGI_JU8)
+            JU8_PART(t)->v[v - t->v].old = 0;
+#endif
 #if CZ_FULL
         cz_mix_play(t, v, vel, from, 1);
 #endif
@@ -738,6 +835,12 @@ static void trk_note_off(track_t *t, uint32_t note)
     for (i = 0; i < NVOICE; i++)                        /* a fallback above already has its new pitch */
         if (t->v[i].note == note && t->v[i].gate) {
             t->v[i].gate = 0;
+#ifdef JU8_SVC
+            if (t->engine == ENGI_JU8 && JU8_PART(t)->v[i].old && (ju8_sw(t->p) & 4) && t->p[P_VOICE] == V_POLY) {
+                voice_kill(&t->v[i]);                   /* (POLY 2: not the last chord's) */
+                continue;
+            }
+#endif
             t->v[i].stage = 3;
         }
 }
@@ -986,6 +1089,10 @@ static __attribute__((noinline)) void vint_voice(const track_t *t, const voice_t
 /* stage s's step or coefficient k (0 ATK, 1 DEC, 2 REL) as voice v has it */
 static uint32_t vint_k(const track_t *t, const voice_t *v, uint32_t s, uint32_t k)
 {
+#ifdef JU8_SVC
+    if (t->engine == ENGI_JU8 && (t->p[J8_SW] & 2) && v->note < 60u)     /* J-8: ENV-2's KEY FOLLOW */
+        k = (uint32_t)(((uint64_t)k * ju8_kf(v->note) + 255u) >> 8);
+#endif
     return !t->p[P_VINT] ? k : je_vint_env(t->p[P_VINT], (uint32_t)(t - trk), (uint32_t)(v - t->v), k, s ? 65535u : 1u << 24);
 }
 static int32_t env_tick(track_t *t, voice_t *v)
@@ -1265,6 +1372,10 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         midi_bend_q8[ti] += d > 0 ? (d < 4 ? d : (d + 3) / 4) : (d > -4 ? d : (d - 3) / 4);
     }
     bend = midi_bend_q8[ti];
+#ifdef JU8_SVC
+    if (t->engine == ENGI_JU8)                          /* J-8: the engine's, to each of its VCOs and its VCF by its own depth */
+        ju8_bend[ti % NPART] = bend, bend = 0;
+#endif
 #ifdef YEI_PRO_BLOCK
     if (t->engine == ENGI_POLYMOD) {                    /* (0.7.3: J-PRO's ENV AMOUNT glides, eng_polymod.c) */
         int on = 0;
@@ -1482,8 +1593,8 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 #endif
 #if YEI
         /* the accent: a hard key opens the filter with the envelope, a line from velocity 100 to 127 (Felucca's step past
-         * 110 made one key up to 12 dB louder than the next), up to the same 24 steps; J-OBX has none, as the original */
-        if (v->vel > 100u && t->engine != ENGI_OBX)
+         * 110 made one key up to 12 dB louder than the next), up to the same 24 steps; J-OBX and J-8 have none, as the originals */
+        if (v->vel > 100u && t->engine != ENGI_OBX && t->engine != ENGI_JU8)
             m.cutoff += (m.envq15 * (((int32_t)v->vel - 100) * 8) / 9) >> 7;
 #else
         if (v->vel > 110)                               /* accent opens the filter with the env */

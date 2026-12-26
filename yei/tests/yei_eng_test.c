@@ -436,7 +436,7 @@ static void accent(void)
             put(P[i].e, pi);
             rb(20);
             nw = 0;
-            trk_note_on(T, 48, vl);
+            trk_note_on(T, P[i].e == ENGI_JU8 && pi == 13u ? 60 : 48, vl);   /* (Dark Pad: 16') */
             rb(BMS(700));
             l = lv(0, nw);
             if (vl > 98)

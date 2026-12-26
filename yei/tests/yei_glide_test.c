@@ -179,7 +179,7 @@ static void t_fine(void)
 /* the phrase: 7 notes, joined (the key before let go after) or detached; the mono modes and POLY alike */
 static void t_modes(void)
 {
-    static const uint8_t N[7] = {48, 60, 55, 72, 65, 64, 40};
+    static const uint8_t NU[7] = {48, 60, 55, 72, 65, 64, 40}, ND[7] = {72, 65, 64, 60, 55, 48, 40};   /* (J-8's SOLO: the lowest key held wins) */
     uint32_t s, m, j, i;
     for (s = 0; s < NELEM(SYN); s++) {
         uint32_t bad = 0, n = 0, nz = 0;
@@ -187,6 +187,7 @@ static void t_modes(void)
         char wh[80] = "";
         for (m = 0; m < 4u; m++)
             for (j = 0; j < 2u; j++) {
+                const uint8_t *N = SYN[s].e == ENGI_JU8 && j ? ND : NU;
                 load(SYN[s].e, 2, (int)m, 64);
                 for (i = 0; i < 7u; i++) {
                     int from = (i ? N[i - 1u] : N[0]) * 16, want = N[i] * 16 - from;
