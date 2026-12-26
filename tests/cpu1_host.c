@@ -10,7 +10,6 @@
  *                       so nothing may depend on how fast core 1 is
  *   CPU1_TIMEOUT_AT=K   the K-th job is lost: the double never runs it, cpu1_wait returns -1 and core 1 is
  *                       held from then on (cpu1_on 0, cpu1_run 0): the caller's fallback path, once
- *   CPU1_LEND=q         the voices of a part lent to core 1 (voice.c cv_set): 0 none, -1 the firmware's share
  *   CPU1_UNITS=mask     the render units handed to core 1 (cpu1.h cpu1_units): 0 none, 15 all that may go
  * cpu1_ticks() is 0 here: the load figures (fx.c cpu1_load_half) are the device's.
  * cpu1_host_jobs() and cpu1_host_timeouts() tell a test what happened. Nothing of the firmware changes. */
@@ -26,7 +25,7 @@ static struct {
     pthread_t th;
     pthread_mutex_t mu;
     pthread_cond_t cv;
-    int th_started, go, done, marked;
+    int th_started, go, done;
 } c1h;
 
 static uint32_t c1h_rand(void) { c1h.seed = c1h.seed * 1664525u + 1013904223u; return c1h.seed >> 8; }
@@ -73,9 +72,6 @@ static void cpu1_host_init(void)
     e = getenv("CPU1_UNITS");
     if (e)
         cpu1_units = atoi(e);
-    e = getenv("CPU1_LEND");
-    if (e)
-        cv_set = atoi(e);
     c1h.on = 1;
     pthread_mutex_init(&c1h.mu, 0);
     pthread_cond_init(&c1h.cv, 0);
@@ -107,36 +103,11 @@ static int cpu1_run(cpu1_job_t fn, uint32_t arg)
             c1h.th_started = 1;
         }
         c1h.go = 1;
-        c1h.done = c1h.marked = 0;
+        c1h.done = 0;
         pthread_cond_signal(&c1h.cv);
         pthread_mutex_unlock(&c1h.mu);
     }
     return 1;
-}
-
-static void cpu1_mark(void)                              /* (on the job's thread) */
-{
-    if (c1h.mode == 2) {
-        pthread_mutex_lock(&c1h.mu);
-        c1h.marked = 1;
-        pthread_cond_signal(&c1h.cv);
-        pthread_mutex_unlock(&c1h.mu);
-        if (c1h.chaos)
-            usleep(c1h_rand() % (10u * (uint32_t)c1h.chaos + 1u));
-    }
-}
-
-static int cpu1_wait_mark(void)                          /* CORES=1: the whole job here, inline */
-{
-    if (!c1h.pending)
-        abort();                                         /* (a mark is waited for in a job handed over only) */
-    if (c1h.mode != 2 || (c1h.timeout_at && c1h.jobs == c1h.timeout_at))
-        return cpu1_wait();
-    pthread_mutex_lock(&c1h.mu);
-    while (!c1h.marked)
-        pthread_cond_wait(&c1h.cv, &c1h.mu);
-    pthread_mutex_unlock(&c1h.mu);
-    return 0;
 }
 
 static int cpu1_wait(void)
