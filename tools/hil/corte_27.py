@@ -208,6 +208,8 @@ class Corte(Modos):
     def seis(self, minutos, n):
         """six notes of J-106 in MAX (NORMAL holds it to 5 on the SMK-37), --minutos / 10 each case; the mode found is put back"""
         t, m, modo, seis = self.t, self.m, self.lee(), OCHO[:6]
+        m.play(False)                                      # (nothing is written while it plays: rc 3)
+        t.wait(500)
         self.pone("MAX")
         self.bateria_sola()
         try:
@@ -241,7 +243,10 @@ class Corte(Modos):
                         if tasa:
                             self.usb(False)
         finally:
+            m.play(False)
+            t.wait(500)
             self.pone(modo)
+            m.play(True)
 
     def llaves(self, casos, minutos, n):
         """a measuring build's switches (llaves.py), in turns: 48:32 = recorded at 48 kHz with 32, 0:0 = not recorded with 0"""
