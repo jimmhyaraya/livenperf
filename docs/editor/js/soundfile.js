@@ -14,8 +14,8 @@
 //            x?: [24 values] (2.6: the engine's own values past its eight, ids 72..95; none: a sound of before 2.6),
 //            vint?: 1..10 (VINTAGE, id 96, any engine's; none: 0) }
 // A value the target firmware lacks takes its default; one it has more of is left out (said in the warnings).
-import { LNP, P_AT, P_AT_DEF } from "./format.js?v=48715cfc";
-import { XPK } from "./xpack.js?v=48715cfc";
+import { LNP, P_AT, P_AT_DEF } from "./format.js?v=8e9c950e";
+import { XPK } from "./xpack.js?v=8e9c950e";
 
 export const SOUND_FORMAT = "livenperf-sound", SOUND_VERSION = 1;
 export const UP = { MAGIC: 0x31425055, RSIZE: 192, NSLOT: 16, BANK: 8 + 16 * 192, SLOTS: 32, USED: 0xA5, VER: 1, PMAX: 72, OBJ0: 6 };
@@ -31,11 +31,12 @@ const PRIO = 42;
 export const vintOf = (b) => (b < 0 ? Math.ceil(-b / 4) : 0);
 export const vintByte = (prio, v) => prio - 4 * v;
 const XAT0 = [25, 26, 27, 29, 30, 31, 32, 49, 50, 51, 52, 40], X12 = (a, z) => [...XAT0, ...a, ...new Array(12 - a.length).fill(z)];
-// (2.7) J-OBX is engine 0: its P_X12 (the switches, 16..31) in FTYPE, the other places of the 12 in PAN (eng_obx.c OBX_XAT). A record of
-// it has own values only with that X12: before 2.7 engine 0 had none, and FTYPE and PAN are its own
-const OBX_SW = 16;
-const XAT = { 0: X12([58], 39), 2: X12([30, 31, 32, 49, 0, 39, 58, 15, 7], 7), 9: X12([30, 31, 32, 49, 50, 51, 52, 40, 58], 58), 12: XAT0, 13: XAT0, 14: XAT0,
-  25: X12([58, 39], 0), 27: XAT0, 28: XAT0 };
+// (2.7) J-OBX (engine 28): its P_X12 (the switches, 16..31) in FTYPE, the other places of the 12 in PAN (eng_obx.c OBX_XAT). A record
+// without that 16 is a 2.6 sound's: its first 12 only, FTYPE and PAN its own
+const OBX = 28, OBX_SW = 16;
+const XAT = { 2: X12([30, 31, 32, 49, 0, 39, 58, 15, 7], 7), 9: X12([30, 31, 32, 49, 50, 51, 52, 40, 58], 58), 12: XAT0, 13: XAT0, 14: XAT0,
+  25: X12([58, 39], 0), 27: XAT0, 28: X12([58], 39) };
+const xatOf = (e, sw) => (e === OBX && sw < OBX_SW ? XAT0 : XAT[e]);
 const XDEF = { 0: 104, 29: 16, 30: 2, 32: 64 };                   // (those places' defaults, params.c; the others' is 0)
 // (2.7, Core lnp_xpack.h) an engine with more of them than those places hold has them packed: the kind's bit 6 with the top one, a stream of
 // bits, each value less its least, the first one's lowest bit first, over the 15 places a sound never brings. 2.6 does not know the mark
@@ -218,11 +219,11 @@ export function decodeUpBank3(b) {
     out[k] = { engine: b[o + 2], np: UP3.NP, name: asc(b, o + 4, 12), kind: b[o + 16], p };
     const vt = vintOf(p[PRIO]), last = (x) => { if (vt) { p[PRIO] += 4 * vt; out[k].p = [...p, ...x, vt]; } };
     if (known3(b, o) && b[o + 16] & OWN.BIT) {
-      const pk = !!(b[o + 16] & PK.BIT), at = pk ? PK.AT : XAT[b[o + 2]], x = pk ? unpack27(b[o + 2], b, o) : Array.from({ length: OWN.N }, (_, i) => (at.lastIndexOf(at[i]) === i && i < at.length ? v.getInt8(o + 18 + at[i]) : 0));
+      const pk = !!(b[o + 16] & PK.BIT), at = pk ? PK.AT : xatOf(b[o + 2], b[o + 18 + 58]), x = pk ? unpack27(b[o + 2], b, o) : Array.from({ length: OWN.N }, (_, i) => (at.lastIndexOf(at[i]) === i && i < at.length ? v.getInt8(o + 18 + at[i]) : 0));
       for (const i of at) p[i] = XDEF[i] || 0;
       Object.assign(out[k], { own: true, ...(pk ? { pk } : {}), raw: b.slice(o, o + UP3.RSIZE), kind: b[o + 16] & 63, p: [...p, ...x] }); last(x);
     } else if (!known3(b, o)) Object.assign(out[k], { newer: true, raw: b.slice(o, o + UP3.RSIZE), name: upName(out[k].name || "?"), kind: (b[o + 16] & 15) <= 8 ? b[o + 16] & 15 : 0 });
-    else if (!XAT[b[o + 2]] || b[o + 2] === 0) last(new Array(OWN.N).fill(0));   // (an engine with no own values: its record has no mark)
+    else if (!XAT[b[o + 2]] || b[o + 2] === OBX) last(new Array(OWN.N).fill(0));   // (an engine with no own values: its record has no mark)
   }
   return out;
 }
@@ -238,7 +239,7 @@ export function encodeUpBank3(recs, raw) {
     if (!r) return;
     if (r.newer) { b.set(r.raw, o); return; }
     const p = r.np === UP3.NP ? r.p : mapByCount(r.p, r.np || UP3.NP, UP3.NP);
-    const fisa = r.engine === FISA, at = hasOwn(p) && (r.engine !== 0 || p[OWN.ID0 + 12] >= OBX_SW) ? XAT[r.engine] : null;
+    const fisa = r.engine === FISA, at = hasOwn(p) ? xatOf(r.engine, p[OWN.ID0 + 12]) : null;
     b[o] = UP.USED; b[o + 1] = UP3.VER; b[o + 2] = fisa ? ORGAN : r.engine; b[o + 3] = UP3.NP;
     const name = upName(r.name);
     for (let i = 0; i < name.length; i++) b[o + 4 + i] = name.charCodeAt(i);

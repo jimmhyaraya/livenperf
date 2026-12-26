@@ -5,6 +5,7 @@
 # The files are fetched with ?v=BUILD (a hash of them), so a publish is seen on a plain reload.
 set -e
 cd "$(dirname "$0")"
+node test/jsynths.mjs
 node test/layout.mjs
 node test/protocol.mjs
 node test/viz.mjs
