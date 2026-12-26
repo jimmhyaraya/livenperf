@@ -50,7 +50,7 @@ MAXDATA = 512
 BLOCKS, BLK, KEEP = 20, 0x30, 0x2F         # BLOCKS: the identity blocks (more may follow, see block_count)
 MAX_BLOCKS = 64
 LOADER_MARK = b"FELUCCA-LOADER-1"
-PORT_RE = re.compile(r"fm-1|livenperf|smk|elite|mke-p37|starry|felucca|sloop|clipper|melodee|fomni|x0x|makkuro|maku|rainbow|snoop|vector|vox|ota|fmini|update|composite|sinco|usb-midi", re.I)   # never probe other gear
+PORT_RE = re.compile(r"fm-1|livenperf|smk|elite|mke-p37|starry|felucca|sloop|clipper|melodee|fomni|x0x|makkuro|maku|rainbow|snoop|vector|vox|ota|composite|sinco|usb-midi", re.I)   # never probe other gear
 # (the FM-1 and the SMK-37 family under SLOOP / Felucca, under CLIPPER, the other SMK-37 ports, the update loaders,
 # the stock firmware: as web/fm1ota.js PORT_RE)
 OWN_LOADER_RE = re.compile(r"ota-(FM-1|SMK-37 Pro|SMK-37 Elite|MKE-P37)_(9\d\d|567\d{3})", re.I)   # SLOOP's own update
@@ -313,7 +313,6 @@ class Updater:
     def __init__(self, backend, port=None):
         self.backend = backend
         self.port = port
-        self.others = None                      # the ports there when the update started, the keyboard's own not (find_new)
 
     def candidates(self, only_port):
         names = self.backend.input_names()
@@ -341,29 +340,10 @@ class Updater:
             link.close()
         return None
 
-    def find_new(self, want):
-        """LIVEnPERF (DevOps, an SMK-37 Elite on a Mac mini, 2026-12-24): a port no name of ours fits, that was not there
-        when the update started: macOS may show the keyboard under a name it kept from another device of the same USB
-        ids ("FMini-1 Update"). Told by its answer; the gear that was there already (others) is never probed"""
-        outs = self.backend.output_names()
-        for name in self.backend.input_names():
-            out = None if name in self.others or PORT_RE.search(name) else pair_output(name, outs)
-            if not out:
-                continue
-            try:
-                link = self.backend.open(name, out)
-            except Exception:
-                continue
-            ident = handshake(link, 2)
-            if ident and want(ident):
-                return Device(link, ident, name)
-            link.close()
-        return None
-
     def wait_for(self, want, secs):
         end = time.monotonic() + secs
         while time.monotonic() < end:
-            dev = self.find(want, only_port=False) or (self.others is not None and self.find_new(want)) or None
+            dev = self.find(want, only_port=False)
             if dev:
                 return dev
             time.sleep(DELAY["retry"])
@@ -401,7 +381,6 @@ class Updater:
     def check(self, dev, image, step):
         """step 1: the running firmware checks the package and starts the loader"""
         step("start", dev.id.text)
-        self.others = set(self.backend.input_names()) - {dev.name}
         dev.link.send(UPGRADE)
         time.sleep(DELAY["start"])
         served, finished, lost = self.serve(dev.link, image, FINISH_CHECK, DELAY["idle_check"],
@@ -423,7 +402,6 @@ class Updater:
         """step 2: the loader reads and writes the whole package, then restarts. LIVEnPERF (the SMK resume test):
         cut, a percentage: no more reads served from there, as a cut would (-> "cut")"""
         step("write", 0)
-        self.others = set(self.backend.input_names()) - {ota.name}
         ota.link.send(UPGRADE)
         time.sleep(DELAY["start"])
 
