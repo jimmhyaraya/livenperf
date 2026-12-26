@@ -11,6 +11,7 @@
  * over one block (stage 4: the envelope goes to 0, the block's amplitude ramp
  * declicks it); one of the part's own is restarted in place. Extra UNISON
  * voices only start when there is room. The drum track has its own voices (drums.c). */
+#include "lnp_load.h"                                   /* LIVEnPERF 2.7: the modes' limits of notes, an engine */
 #ifndef LNP_VEL_SMK                                     /* (LIVEnPERF 0.9: the velocity, lnp_vel_played) */
 #define LNP_VEL_SMK BOARD_SMK37
 #endif
@@ -105,20 +106,51 @@ static void track_lfo_tick(track_t *t)
 }
 
 /* voices the engine may use (POLY and UNISON): its cap, else all of them */
+static uint32_t trk_npoly(const track_t *t, uint32_t e)  /* (engine e: the part's, or the one it is going to) */
+{
+    uint32_t c = ENGINES[e] == &ENG_PHYS ? phys_poly(t) : ENGINES[e]->poly;   /* (PHYS: by MODEL) */
+    return c && c < NPOLY ? c : NPOLY;
+}
+/* (LIVEnPERF 2.7) and within the mode's limit (lnp_load.h). A UNISON keeps the count its phrase began with (its voices'
+ * levels and its note-off go by it): a mode chosen while it sounds is the next phrase's */
+static uint8_t lnp_un[NTRK];                            /* each part's limit as its phrase began; 0: none yet */
 static uint32_t trk_nvoice(const track_t *t)
 {
-    uint32_t c = ENGINES[t->engine] == &ENG_PHYS ? phys_poly(t) : ENGINES[t->engine]->poly;   /* (PHYS: by MODEL) */
-    return c && c < NPOLY ? c : NPOLY;
+    uint32_t c = trk_npoly(t, t->engine), k = (uint32_t)(t - trk) % NTRK, l;
+    l = LNP_LOAD && t->p[P_VOICE] == V_UNISON && lnp_un[k] ? lnp_un[k] : lnp_ld_lim(t->engine, lnp_ld_mode);
+    return l < c ? l : c;
 }
 
 /* ------------------------------------------------- the shared voice budget --- */
-static uint32_t voices_busy(void)                       /* sounding voices of all parts (not the fading ones) */
+static __attribute__((unused)) uint32_t voices_busy(void)                       /* sounding voices of all parts (not the fading ones) */
 {
     uint32_t p, i, n = 0;
     for (p = 0; p < NPART; p++)
         for (i = 0; i < NVOICE; i++)
             n += trk[p].v[i].active && trk[p].v[i].stage != 4u;
     return n;
+}
+
+/* no room for one more note of part t: every part's sounding voices, each by its engine's limit in this mode (lnp_load.h),
+ * and the new one, over the whole. With no limit in play (MAX): NVOICE voices sounding, as it was. own 0: without the new
+ * one, which takes the place of another of the part's (MAX: always, as it was) */
+static int voices_full(const track_t *t, uint32_t own)
+{
+#if LNP_LOAD
+    uint32_t p, i, n = own ? LNP_LOAD_ALL / lnp_ld_lim(t->engine, lnp_ld_mode) : 0u;
+    if (!own && lnp_ld_mode == LNP_LD_MAX)
+        return 0;
+    for (p = 0; p < NPART; p++) {
+        uint32_t c = LNP_LOAD_ALL / lnp_ld_lim(trk[p].engine, lnp_ld_mode);
+        for (i = 0; i < NVOICE; i++)
+            if (trk[p].v[i].active && trk[p].v[i].stage != 4u)
+                n += c;
+    }
+    return n > LNP_LOAD_ALL;
+#else
+    (void)t;
+    return own && voices_busy() >= NVOICE;
+#endif
 }
 
 static uint32_t lowest_held(const track_t *t)           /* index of the lowest held note (the bass), NVOICE = none */
@@ -218,12 +250,13 @@ static int voice_room(track_t *t, int soft)
 {
     track_t *vp = 0;
     uint32_t k;
-    if (voices_busy() < NVOICE)
-        return 1;
-    k = voice_victim(t, soft, &vp);
-    if (k == NVOICE)
-        return !soft;                                   /* hard: over the budget (cannot happen with 3 parts) */
-    voice_kill(&vp->v[k]);
+    while (voices_full(t, 1)) {                         /* (LIVEnPERF 2.7: once, but for a note that takes more than the one
+                                                         * given up, lnp_load.h) */
+        k = voice_victim(t, soft, &vp);
+        if (k == NVOICE)
+            return !soft;                               /* hard: over the budget (cannot happen with 3 parts) */
+        voice_kill(&vp->v[k]);
+    }
     return 1;
 }
 
@@ -240,20 +273,25 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
     int32_t bd = 0x7FFFFFFF;
     for (i = 0; i < np; i++) {
         if (t->v[i].active && t->v[i].note == note) {
-            if (t->v[i].stage == 4u && voices_busy() >= NVOICE)
+            if (t->v[i].stage == 4u && voices_full(t, 1))
                 voice_room(t, 0);                       /* (2.8.3) a voice fading out (given up) sounds again: within the
                                                          * budget of NVOICE, as a new one (after Melodee's voice_reuse) */
             return &t->v[i];
         }
         nfree += !t->v[i].active;
     }
-    if (nfree && voices_busy() >= NVOICE) {
+    while (nfree && voices_full(t, 1)) {
         track_t *vp = 0;
         uint32_t k = voice_victim(t, 0, &vp);
-        if (k < np && vp == t)
+        if (k < np && vp == t && !voices_full(t, 0))
             return &t->v[k];                            /* our own: restart it in place (no click) */
-        if (k < NVOICE)
-            voice_kill(&vp->v[k]);
+        if (k == NVOICE) {                              /* (each part down to its bass, by the mode's limits: the part's own */
+            k = lowest_held(t);                         /* gives its place, as a MONO's) */
+            if (k < np)
+                return &t->v[k];
+            break;
+        }
+        voice_kill(&vp->v[k]);
     }
     if (t->p[P_ALLOC] || t->p[P_GLIDE]) {
         for (i = 0; i < np; i++) {
@@ -289,7 +327,7 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
             if (i != low && (best == np || t->v[i].age < t->v[best].age))
                 best = i;
     best = best == np ? 0 : best;
-    if (t->v[best].stage == 4u && voices_busy() >= NVOICE)
+    if (t->v[best].stage == 4u && voices_full(t, 1))
         voice_room(t, 0);                                /* (LIVEnPERF 2.6, SV26-04: as the same note's above; chords on 2 or 3
                                                          * parts at once went to 24 voices) */
     return &t->v[best];
@@ -530,6 +568,9 @@ static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
     for (i = 0; i < NVOICE; i++)
         any |= t->v[i].gate;
     if (!any) {                                        /* fresh phrase: LFO retrigger (TRIG NOTE) and fade */
+#if LNP_LOAD
+        lnp_un[(uint32_t)(t - trk) % NTRK] = (uint8_t)lnp_ld_lim(t->engine, lnp_ld_mode);   /* (UNISON's, trk_nvoice) */
+#endif
         if (!t->p[P_LTRIG])
             t->lfo_ph = (uint32_t)t->p[P_LPHASE] << 25;
         t->lfo_fade = 0;

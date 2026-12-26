@@ -39,6 +39,7 @@
 #else
 #define VT(old, new) old
 #endif
+#define LNP_LOAD 0                /* (2.7) no NOTES (SAFE / NORMAL / MAX) here until this host's own limits are measured */
 #define LNP_AT 1                  /* (2.0-A) a MIDI keyboard's pressure (channel or poly) plays the sound's AFTERTOUCH */
 #define LNP_PADS 1                /* (2.0) the pads' four modes (lnp_pads.c), the VIBE's 4 x 4 */
 #define LNP_FADERS 1              /* (2.0) a device's faders: GLO > FADERS */

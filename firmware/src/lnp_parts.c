@@ -1309,6 +1309,43 @@ UI_SMALL static uint32_t lnp_scn_keep(uint32_t k)       /* the bank dropped + 1 
     return lost;
 }
 #define LNP_PNK_TXT "PRESET EDIT NOT KEPT"
+static uint8_t lnp_play_k;                               /* (2.7) GLO > PLAY: the knob turned last (0: QUANT, as it opens) */
+#if LNP_LOAD
+static const char *const LNP_LD_NAME[LNP_LD_N] = {"NORMAL", "SAFE", "MAX"};
+UI_SMALL static uint32_t lnp_ld_notes(uint32_t ti, uint32_t mode)   /* (2.7) how many notes track ti's sound gives in a mode */
+{
+    const track_t *t = &trk[ti % NPART];
+    uint32_t e = t->eng_req % NENGINES, c = trk_npoly(t, e), l = lnp_ld_lim(e, mode);
+    return t->p[P_VOICE] == V_MONO || t->p[P_VOICE] == V_LEGATO ? 1u : l < c ? l : c;
+}
+/* (2.7, UX) a bank just loaded, in rehearsal: a preset whose stored CHORD has more notes than the mode gives it (a limit
+ * of the mode, not of the engine) says so: "SAFE: 3 OF 4 NOTES"; 0: nothing to say. The hands' chords are not known */
+UI_SMALL static int lnp_ld_ask(void)
+{
+    uint32_t i;
+    for (i = 0; i < NPART && !lnp_show; i++) {
+        uint8_t c[8];
+        uint32_t n = lnp_ld_notes(i, lnp_ld_mode), a, m = lnp_ld_notes(i, LNP_LD_MAX);
+        if (lnp_tsnd[i] == LNP_NONE || !trk[i].p[P_CHORD] || trk[i].p[P_VOICE] != V_POLY)
+            continue;
+        a = chord_notes(&trk[i], 60, c);
+        if ((a = a < m ? a : m) > n) {
+            char b[24];
+            str_cpy(b, LNP_LD_NAME[lnp_ld_mode], sizeof b);
+            str_cpy(b + str_len(b), ": ", 3);
+            fmt_int(b + str_len(b), (int32_t)n);
+            str_cpy(b + str_len(b), " OF ", 5);
+            fmt_int(b + str_len(b), (int32_t)a);
+            str_cpy(b + str_len(b), " NOTES", 7);
+            ui_message(b);
+            return 1;
+        }
+    }
+    return 0;
+}
+#else
+#define lnp_ld_ask() 0
+#endif
 UI_SMALL static void lnp_load_now(uint32_t k)
 {
     const lnp_song_t *s = lnp_song(k);
@@ -1394,7 +1431,7 @@ UI_SMALL static void lnp_load_now(uint32_t k)
         ui_message("KIT EDIT NOT KEPT");
     else if (pnk && lnp_show)
         ui_message(LNP_PNK_TXT);                         /* (2.5, UX: Show never asks; the bank's name is on STAGE) */
-    else
+    else if (!lnp_ld_ask())                              /* (2.7: a stored chord of more notes than NOTES gives) */
         ui_say("BANK ", nm);
 }
 static int lnp_nsv_lost(void);
