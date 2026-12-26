@@ -125,10 +125,15 @@ UI_SMALL static uint32_t param_icon(const param_desc_t *d, int32_t v)
 UI_SMALL static uint32_t engine_icon(const char *name)
 {
     static const icon_map_t M[] = {
-        {"ANALOG", ICON_WAVE}, {"DIGITAL", ICON_ALGORITHM}, {"PHASE", ICON_PHASE}, {"LOFI", ICON_BITS},
-        {"SAMPLE", ICON_SAMPLE}, {"VOICE", ICON_MOUTH}, {"TRIO", ICON_TRIO}, {"WHEEL", ICON_DRAWBAR},
+        {"ANALOG", ICON_WAVE}, {"DIGITAL", ICON_ALGORITHM}, {"J-CZ1", ICON_PHASE}, {"LOFI", ICON_BITS},
+        {"SAMPLE", ICON_SAMPLE}, {"VOICE", ICON_MOUTH}, {"TRIO", ICON_TRIO}, {"J-B3", ICON_DRAWBAR},
         {"SLICE", ICON_SLICE},
         {"GRAIN", ICON_GRAIN},
+        {"CHIP", ICON_BITS}, {"J-MINI", ICON_WAVE}, {"J-PRO", ICON_WAVE}, {"J-106", ICON_WAVE}, {"ACID", ICON_WAVE},   /* (LIVEnPERF 1.1) */
+        {"STRINGS", ICON_TRIO}, {"TINE", ICON_PHASE}, {"CLAV", ICON_PHASE}, {"OPS4", ICON_ALGORITHM},   /* (after 1.2.3) */
+        {"WAVE", ICON_WAVE}, {"SUPERSAW", ICON_WAVE},
+        {"LA", ICON_WAVE}, {"REED", ICON_TRIO}, {"J-C80", ICON_WAVE},   /* (after 1.3) */
+        {"J-FISA", ICON_DRAWBAR}, {"J-8", ICON_WAVE}, {"J-OBX", ICON_WAVE},   /* (2.6) */
         {"DRUM", ICON_DRUM},
     };
     uint32_t i;
