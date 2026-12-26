@@ -2944,6 +2944,9 @@ static void seq_tick(track_t *t, uint32_t adv)
     }
     if (!song.playing)
         return;
+    if (!LNP_SEQ_UI && !is_drum(t) && !(lnp_pf_sw & LNP_PF_SW_EV))
+        return;                                      /* LIVEnPERF 2.7 (CPU): a melodic track has no steps to play
+                                                      * (lnp_on_mel_tick): three grids less to work out every block */
     abs = trk_grid(t, &into, &slen);
     {
         uint32_t div = trk_div(t);
@@ -3415,6 +3418,7 @@ static void clkout_block(uint32_t n)
 static void events_block(uint32_t n)
 {
     uint32_t i, pr, adv;
+    PF_T(pf_h);                                       /* (LIVEnPERF, LNP_PROF: cpu1.h) */
     if (mo_any && !song.g[G_MIDI]) {            /* MIDI = KEYS again: end what the sequencer had sent */
         seq_out_all_off();
         mo_any = 0;
@@ -3521,6 +3525,7 @@ static void events_block(uint32_t n)
         route_was = (uint8_t)rt;
         chans_was = chans;
     }
+    PF_ADD(PF_EV_HEAD, pf_h);
     pr = panic_req;
     panic_req = 0;
     {
@@ -3741,8 +3746,12 @@ static void events_block(uint32_t n)
         mi_pen[0] = mi_pen[1] = mi_pen[2] = mi_pen[3] = 0;
     }
     lnp_on_ui_req();                                  /* (LIVEnPERF: REC's tap, the pedal's latch; lnp_seq.c) */
-    for (i = 0; i < NTRK; i++)
-        seq_tick(&trk[i], adv);
+    {
+        PF_T(pf_s);
+        for (i = 0; i < NTRK; i++)
+            seq_tick(&trk[i], adv);
+        PF_ADD(PF_EV_SEQ, pf_s);
+    }
     click_tick();
     roll_block(adv);
     for (i = 0; i < NPART; i++)

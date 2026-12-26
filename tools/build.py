@@ -214,7 +214,7 @@ def build_app(pad=0, fill=0, front=None):
         flags += [f"-DLNP_PADA={front[0]}", f"-DLNP_PADB={front[1]}"]
     for flag in ("FELUCCA_FLASH", "FELUCCA_OTA", "FELUCCA_OTA_DRYRUN", "FELUCCA_CDC", "FELUCCA_UART",
                  "FELUCCA_ICONS", "FELUCCA_SLICE", "FELUCCA_CPU1", "FELUCCA_LOGO_TEXT", "LNP_TEST", "LNP_NO_BEAT",
-                 "LNP_CUERPO"):   # (2.1 prototype: the -test packages of a hand-run build, release.yml)
+                 "LNP_CUERPO", "LNP_PROF"):   # (2.1 prototype: the -test packages of a hand-run build, release.yml)
         v = os.environ.get(flag)    # unset: the default in firmware/src/felucca.c
         if v in ("0", "1"):
             flags.append(f"-D{flag}={v}")

@@ -1198,19 +1198,34 @@ static __attribute__((noinline)) void uac_tap48(const int32_t *out, uint32_t n)
 }
 #endif
 
+#ifndef PF_T                                            /* (LIVEnPERF: a test that takes this file without cpu1.h) */
+#define PF_T(x) do { } while (0)
+#define PF_ADD(id, t0) do { } while (0)
+#define lnp_pf_sw 0u
+#define LNP_PF_SW_NOTAP 2u
+#endif
 static __attribute__((noinline)) void uac_tap(const int32_t *out, uint32_t n)   /* audio ISR: one block (Q15) */
 {
     uint32_t w = ua_w, i;
+    PF_T(pf_t);                                         /* (LIVEnPERF, LNP_PROF: cpu1.h; only a block that is fed) */
     if (!uac.feed)
         return;
 #if FELUCCA_UAC_48K
     if (uac.ring48) {
-        uac_tap48(out, n);
+        if (!(lnp_pf_sw & LNP_PF_SW_NOTAP))             /* (LIVEnPERF, the switch: at 48 kHz the block is dropped) */
+            uac_tap48(out, n);
+        PF_ADD(PF_TAP, pf_t);
         return;
     }
 #endif
     if (UA_N - (w - ua_r) < n) {                        /* nobody reads: drop the block */
         uac.overruns++;
+        return;
+    }
+    if (lnp_pf_sw & LNP_PF_SW_NOTAP) {                  /* (LIVEnPERF, the switch: the index alone, what the ring held) */
+        RING_PUBLISH();
+        ua_w = w + n;
+        PF_ADD(PF_TAP, pf_t);
         return;
     }
 #if FELUCCA_UAC_TONE
@@ -1231,6 +1246,7 @@ static __attribute__((noinline)) void uac_tap(const int32_t *out, uint32_t n)   
 #endif
     RING_PUBLISH();
     ua_w = w + n;
+    PF_ADD(PF_TAP, pf_t);
 }
 
 /* the next packet into d: 44 / 45 frames (+-1 to hold the ring's fill), from the ring or, until it is
