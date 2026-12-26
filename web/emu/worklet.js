@@ -8,7 +8,8 @@
 // The flash the page keeps (SLOOP's map): projects, sections, autosave A, user samples and user presets
 // 0x97000..0xDFFFF; the FM6 bank, the free area, settings and autosave B 0xE5000..0xFFFFF. Only the sectors that
 // hold something (an erased sector is all 0xFF). {offset: bytes}
-export const STORE_AREAS = [[0x97000, 0xE0000], [0xE5000, 0x100000]];
+// LIVEnPERF 2.5: the language pack too, 0x8B000..0x92FFF (fm1_flash_map.h FL_LNG).
+export const STORE_AREAS = [[0x8B000, 0x93000], [0x97000, 0xE0000], [0xE5000, 0x100000]];
 export function storeSectors(nor) {
   const out = {};
   for (const [a, b] of STORE_AREAS)
@@ -79,6 +80,11 @@ if (typeof registerProcessor === "function") {
           ex._initialize();
           ex.web_nor_erase();
           restoreSectors(new Uint8Array(ex.memory.buffer, ex.web_nor(), ex.web_nor_size()), m.sectors);
+          if (m.example) {                                            // (LIVEnPERF 1.1) PIANO in USR1 while USR1 is empty
+            const nor = new Uint8Array(ex.memory.buffer, ex.web_nor(), ex.web_nor_size()), off = ex.web_smp_off(0);
+            const b = new Uint8Array(m.example);
+            if (nor.subarray(off, off + 512).every((v) => v === 0xFF) && b.length <= 0x14000) nor.set(b, off);
+          }
           ex.web_master(m.master ?? 700);
           ex.web_boot();
           this.ex = ex;
@@ -108,6 +114,13 @@ if (typeof registerProcessor === "function") {
       new Uint8Array(ex.memory.buffer, ex.web_sysex_buf(), n).set(m.bytes.slice(0, n));
       const len = ex.web_sysex(n);
       const out = len ? Array.from(new Uint8Array(ex.memory.buffer, ex.web_sysex_out(), len)) : [];
+      // (QA Web, "Sent: 6" then nothing after a reopen) a BK_PUT commit writes the flash before it answers, as the unit
+      // does: the page keeps those sectors before the editor hears the answer (one port: they arrive in this order)
+      const writes = ex.web_flash_writes_count();
+      if (writes !== this.sentWrites) {
+        this.sentWrites = writes;
+        this.port.postMessage({ type: "frame", sectors: storeSectors(new Uint8Array(ex.memory.buffer, ex.web_nor(), ex.web_nor_size())) });
+      }
       this.port.postMessage({ type: "sysex-reply", id: m.id, bytes: out });
     }
 
