@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 478 130" role="img" aria-label="pads-play">
+<rect width="478" height="130" rx="12" fill="#151310" stroke="#3a3328"/>
+<rect x="10" y="10" width="52" height="52" rx="7" fill="#10346b"/>
+<text x="36" y="42" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="16" font-weight="700" fill="#f2e6d0">D</text>
+<rect x="68" y="10" width="52" height="52" rx="7" fill="#10346b"/>
+<text x="94" y="42" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="16" font-weight="700" fill="#f2e6d0">E</text>
+<rect x="126" y="10" width="52" height="52" rx="7" fill="#10346b"/>
+<text x="152" y="42" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="16" font-weight="700" fill="#f2e6d0">F</text>
+<rect x="184" y="10" width="52" height="52" rx="7" fill="#10346b"/>
+<text x="210" y="42" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="16" font-weight="700" fill="#f2e6d0">G</text>
+<rect x="242" y="10" width="52" height="52" rx="7" fill="#10346b"/>
+<text x="268" y="42" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="16" font-weight="700" fill="#f2e6d0">A</text>
+<rect x="300" y="10" width="52" height="52" rx="7" fill="#10346b"/>
+<text x="326" y="42" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="16" font-weight="700" fill="#f2e6d0">B</text>
+<rect x="358" y="10" width="52" height="52" rx="7" fill="#10346b"/>
+<text x="384" y="42" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="16" font-weight="700" fill="#f2e6d0">C</text>
+<rect x="416" y="10" width="52" height="52" rx="7" fill="#10346b"/>
+<text x="442" y="42" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="16" font-weight="700" fill="#f2e6d0">D</text>
+<rect x="10" y="68" width="52" height="52" rx="7" fill="#287CFF"/>
+<text x="36" y="100" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="16" font-weight="700" fill="#111">C</text>
+<rect x="68" y="68" width="52" height="52" rx="7" fill="#10346b"/>
+<text x="94" y="100" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="16" font-weight="700" fill="#f2e6d0">D</text>
+<rect x="126" y="68" width="52" height="52" rx="7" fill="#10346b"/>
+<text x="152" y="100" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="16" font-weight="700" fill="#f2e6d0">E</text>
+<rect x="184" y="68" width="52" height="52" rx="7" fill="#10346b"/>
+<text x="210" y="100" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="16" font-weight="700" fill="#f2e6d0">F</text>
+<rect x="242" y="68" width="52" height="52" rx="7" fill="#10346b"/>
+<text x="268" y="100" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="16" font-weight="700" fill="#f2e6d0">G</text>
+<rect x="300" y="68" width="52" height="52" rx="7" fill="#10346b"/>
+<text x="326" y="100" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="16" font-weight="700" fill="#f2e6d0">A</text>
+<rect x="358" y="68" width="52" height="52" rx="7" fill="#10346b"/>
+<text x="384" y="100" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="16" font-weight="700" fill="#f2e6d0">B</text>
+<rect x="416" y="68" width="52" height="52" rx="7" fill="#10346b"/>
+<text x="442" y="100" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="16" font-weight="700" fill="#f2e6d0">C</text>
+</svg>

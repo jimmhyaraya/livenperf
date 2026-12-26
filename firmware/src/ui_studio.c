@@ -34,7 +34,7 @@ UI_SMALL static void drum_black_pick(uint32_t b)          /* black key b: its so
 {
     const uint8_t *g = DRUM_BLACK[b % 11u];
     pen_lane = pen_lane == g[0] && g[1] != g[0] ? g[1] : g[0];
-    ui_say("SOUND ", LANE_NAME[pen_lane]);
+    ui_say("DRUM ", LANE_NAME[pen_lane]);              /* (LIVEnPERF 2.1, QA M21-20: was SOUND, as DRUM 4/4 says) */
     ui.force = 1;
 }
 UI_SMALL static void drum_hear(uint32_t lane) { if (drum_preview) audition_lane(lane); }   /* (2.7.1) menu DRUM PREVIEW */
@@ -239,6 +239,8 @@ UI_SMALL static void studio_tracks_draw(void)
     static uint32_t head, rows[NTRK], footer;
     uint32_t i, j;
     int32_t sect = song.playing && live_sec >= 0 ? live_sec : (int32_t)song.g[G_SLOT] - 1;   /* (2.7.2) the section playing */
+    if (lnp_on_tracks_draw())
+        return;                                         /* (LIVEnPERF 2.0: MIX, a row per sound + DRUMS; lnp_play.c) */
     lnp_on_tracks_head(&head, sect);                   /* (LIVEnPERF: the scene, in its colour; no sections) */
     for (i = 0; i < NTRK; i++) {
         track_t *t = &trk[i];
@@ -249,7 +251,7 @@ UI_SMALL static void studio_tracks_draw(void)
         uint32_t solo = (song.solo >> i) & 1u, bank = song.playing ? pos / 16u : 0u, h;
         uint16_t col = TE_COL[i], dim = TE_DIM[i];
         if (i == TRK_DRUM) {
-            str_cpy(b, DRUM_KIT_NAMES[drum_kit()], sizeof b);
+            str_cpy(b, lnp_kit_nm(drum_kit()), sizeof b);
             te_lower(e, "drums", sizeof e);
         } else {
             trk_short_name(i, b);
@@ -382,7 +384,7 @@ UI_SMALL static void drum_screen_draw(void)
     {
         char st[16], nm[9];
         const char *style = DRUM_KIT_STYLES[kit];
-        if (kit >= DRUM_SYN) {                          /* SYN1..4: the name you gave it (editor DRUM SYNTH) */
+        if (kit >= DRUM_SYN && kit < DRUM_UKT) {                          /* SYN1..4: the name you gave it (editor DRUM SYNTH) */
             memcpy(nm, dsu_kit(kit - DRUM_SYN)->name, 8);
             nm[8] = 0;
             if (nm[0])
@@ -400,7 +402,7 @@ UI_SMALL static void drum_screen_draw(void)
         cv_rect(2, 4, 34, 34, TE_DRUM);
         fmt_int(b, (int32_t)kit + 1);
         cv_text(19 - text_w(&FONT_S, b) / 2, 13, &FONT_S, b, C_BLACK);
-        cv_text(44, 6, &FONT_L, DRUM_KIT_NAMES[kit], C_WHITE);
+        cv_text(44, 6, &FONT_L, lnp_kit_nm(kit), C_WHITE);
         cv_text(194, 1, &FONT_S, "grid", drum_page == 0 ? C_WHITE : TE_G3);
         cv_text(194, 15, &FONT_S, "kit", drum_page == 1 ? C_WHITE : TE_G3);
         cv_text(194, 29, &FONT_S, "sound", drum_page == 2 ? C_WHITE : TE_G3);
@@ -529,7 +531,7 @@ UI_SMALL static int grid_keys_on(void) { return LNP_DGRID && on_drum_page() && !
  * (drum_black_pick), OCT- / OCT+ the page (steps 1-16, 17-32, 33-48, 49-64), as in the SEQ layer. The cursor follows */
 UI_SMALL static void grid_key(uint32_t k)
 {
-    uint32_t len = trk_len(TDRUM), idx;
+    uint32_t len = trk_len(TDRUM), idx, hit = 0;
     int32_t w = punch_key(k), b = drum_black_of(k);
     dstep_t *st;
     if (w < 0) {
@@ -558,9 +560,13 @@ UI_SMALL static void grid_key(uint32_t k)
     } else {
         dstep_set(st, drum_lane, LV_NORM, 0);
         TDRUM->seq_active = 1;
+        hit = 1;
     }
     fm1_irq_on();
     sync_reload = 1;                                    /* (2.7.1: not heard: the pattern plays it) */
+    if (hit && !LNP_SEQ_UI)
+        audition_lane(drum_lane);                       /* LIVEnPERF 2.3 (QA H-09): a hit written from a key (a pad) is
+                                                         * heard as it is written */
 }
 
 /* (2.7.2) the GRID's sheet (OCT+ held), as the NOTES page's: the hit of KNOB 1's sound on KNOB 2's step. RATCHET (its
@@ -685,14 +691,17 @@ UI_SMALL static void drum_screen_input(uint32_t pressed, uint32_t home, uint32_t
         }
     }
     k = LNP_SEQ_UI ? !LNP_DGRID : 1u;                  /* (LIVEnPERF QA C11-1: the GRID a level of its own, 1/1: */
-    if ((s = panel_enc(EN_SELECT)) && (LNP_SEQ_UI || drum_page) &&   /* SELECT neither leaves it nor comes back to it) */
+    if ((s = panel_enc(EN_SELECT)) && !LNP_SEQ_UI)
+        lnp_prst_wheel(s);                             /* (LIVEnPERF 2.5: the pages by the other knob, said) */
+    else if (s && LNP_SEQ_UI &&                        /* SELECT neither leaves it nor comes back to it; LIVEnPERF 2.0:
+                                                        * GROOVE|GRID|KIT|DRUM, 2.5 by lnp_stage.c lnp_lvl_wheel) */
         (uint32_t)clamp((int32_t)drum_page + s, (int32_t)k, 2) != drum_page) {   /* SELECT: grid <-
                                                                      * kit -> sound (2.7), its pages */
         drum_page = (uint8_t)clamp((int32_t)drum_page + s, (int32_t)k, 2);   /* (LIVEnPERF: kit <-> sound) */
         ui.msg_t = 0;
         ui.force = 1;
     }
-    if (drum_page == 2u && notes) {                    /* SOUND (2.7): the key played picks its sound (it is heard
+    if ((drum_page == 2u || lnp_kin()) && notes) {     /* (LIVEnPERF 2.5: a user's kit too) SOUND (2.7): the key played picks its sound (it is heard
                                                         * as the keys always play it) */
         for (k = 0; k < 32u; k++)
             if ((notes >> k) & 1u) {
@@ -700,7 +709,7 @@ UI_SMALL static void drum_screen_input(uint32_t pressed, uint32_t home, uint32_t
                 ui.force = 1;
             }
     }
-    if ((s = panel_enc(EN_ALGO)) && !FT_ON) {
+    if ((s = panel_enc(EN_ALGO)) && !FT_ON && !lnp_on_algo(s)) {   /* (LIVEnPERF 2.0, QA BF-H-01: the tempo, lnp_ui.c) */
         track_select((uint32_t)clamp((int32_t)song.sel + s, 0, 3));
         if (song.sel != TRK_DRUM) {
             lnp_drum_leave();                           /* (LIVEnPERF: MIX is gone: that track's sound) */
@@ -789,7 +798,7 @@ UI_SMALL static void rec_rows(uint32_t rt, uint32_t take, uint32_t y0, uint32_t 
     uint32_t sig = rt * 3u + rec_wait + take * 5u + drum_kit() * 977u + y0, i, j;
     for (i = 0; i < NTRK; i++) {
         char b[16];
-        if (i == TRK_DRUM) str_cpy(b, DRUM_KIT_NAMES[drum_kit()], sizeof b);
+        if (i == TRK_DRUM) str_cpy(b, lnp_kit_nm(drum_kit()), sizeof b);
         else trk_short_name(i, b);
         sig = studio_hash(sig, b) + (uint32_t)trk[i].p[P_SLEN] * 31u;
         for (j = 0; j < NSTEP; j++) sig = sig * 3u + (uint32_t)trk_step_on(&trk[i], j);
@@ -805,7 +814,7 @@ UI_SMALL static void rec_rows(uint32_t rt, uint32_t take, uint32_t y0, uint32_t 
         char b[16];
         if (armed) cv_rect(0, y, 240, 18, TE_RED), cv_rect(1, y + 1, 238, 16, C_BLACK);
         cv_rect(4, y + 3, 12, 12, armed ? TE_COL[i] : TE_DIM[i]);
-        if (i == TRK_DRUM) str_cpy(b, DRUM_KIT_NAMES[drum_kit()], sizeof b);
+        if (i == TRK_DRUM) str_cpy(b, lnp_kit_nm(drum_kit()), sizeof b);
         else trk_short_name(i, b);
         b[10] = 0;
         cv_text(22, y + 1, &FONT_S, b, armed ? C_WHITE : TE_G3);

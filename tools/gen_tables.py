@@ -71,12 +71,18 @@ def main(path):
     L += arr("DECAY_K", "uint16_t", [min(65535, int(65536 * math.exp(-6.9 / (m / 1000 * FS)))) for m in dms])
     # soft clip curve for |x| in 0..2 (Q12 in, Q15 out): tanh
     L += arr("TANH_Q15", "int16_t", [int(32767 * math.tanh(i / 256 * 2)) for i in range(257)])
+    # (LIVEnPERF 1.1) its integral at each point (256 x the mean of two neighbours, summed): fx.c ADAA of SOFT / FUZZ
+    t = [int(32767 * math.tanh(i / 256 * 2)) for i in range(257)]
+    lc = [0]
+    for i in range(256):
+        lc.append(lc[-1] + ((t[i] + t[i + 1]) << 7))
+    L += arr("TANH_LC", "int32_t", lc, 8)
     L += fm6_tables()
     Path(path).write_text("\n".join(L) + "\n")
     print(f"tables: {path}")
 
 
-# FM6 (src/fm6_core.c, a C port of msfa, Apache-2.0): the tables msfa built with double math at start-up,
+# FM6 (shared/engines/je_dx7_core.c, a C port of msfa, Apache-2.0): the tables msfa built with double math at start-up,
 # precomputed here so the firmware needs no float. CTL-sample blocks at 44.1 kHz.
 FM6_LFO_SOURCE = [   # msfa lfo.cc: the LFO rates 0..99 (Hz)
     0.062541, 0.125031, 0.312393, 0.437120, 0.624610, 0.750694, 0.936330, 1.125302, 1.249609, 1.436782,
@@ -92,7 +98,7 @@ FM6_LFO_SOURCE = [   # msfa lfo.cc: the LFO rates 0..99 (Hz)
 
 
 def fm6_tables():
-    L = ["/* FM6 (fm6_core.c): msfa's start-up tables, precomputed */",
+    L = ["/* FM6 (je_dx7_core.c): msfa's start-up tables, precomputed */",
          f"#define FM6_LFO_UNIT {int(CTL * 25190424 / FS + 0.5)}     /* msfa Lfo::unit_ */",
          f"#define FM6_PENV_UNIT {int(CTL * (1 << 24) / (21.3 * FS) + 0.5)}    /* msfa PitchEnv::unit_ */",
          f"#define FM6_FREQ_R {int(round(2 ** 40 / FS))}u   /* 2^40 / FS: the Q30 mantissa -> a Q24 phase increment (fm6_freq) */",
@@ -100,7 +106,9 @@ def fm6_tables():
          f"#define FM6_AMS_K {int(round(0.07 / 262144 * math.log2(math.e) * 2 ** 24 * 1024))}      /* d/dsensamp of it, Q24 / 1024 */"]
     # 2^(i / 1024) - 1, Q30: the mantissa of Exp2::lookup and Freqlut::lookup (linear between the points, as
     # msfa's: within 6e-8 of 2^x; a Q16 table drifted the partials of a ratio against each other)
-    L += arr("FM6_EXP2", "uint32_t", [int(round((1 << 30) * (2 ** (i / 1024) - 1))) for i in range(1025)], 8)
+    # (2.6) the keyboards' builds rebuild it in RAM at boot (firmware/src/tab_ram.c)
+    L += ["#if JE_TAB_RAM", 'static uint32_t FM6_EXP2[1025] __attribute__((section(".pool")));', "#else"]
+    L += arr("FM6_EXP2", "uint32_t", [int(round((1 << 30) * (2 ** (i / 1024) - 1))) for i in range(1025)], 8) + ["#endif"]
     lforatio = int(4437500000.0 * CTL / FS)                                  # msfa Lfo::lforatio_ (uint32)
     L += arr("FM6_LFO_DELTA", "uint32_t", [int(s * lforatio) for s in FM6_LFO_SOURCE], 8)
     # msfa note osc_freq: the DETUNE step of note mn, Q24 log2 (0.0209 * exp(-0.396 * lf) / 7 * lf, lf in octaves)
