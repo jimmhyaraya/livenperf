@@ -160,7 +160,8 @@ static void c8_note_on(track_t *t, voice_t *v)
         ps->ratk = 1;                                  /* (a phrase's first key: the ring modulator's envelope) */
     ps->pb[vi] = -(int32_t)t->p[C8_IPB] * 256 * 48 / 127;          /* (up to 3 semitones under, E) */
     if (!any && !v->env_out)
-        ps->on = 0;                                    /* (from silence: the glides start at the knobs) */
+        ps->on = 0, ps->ol[0] = ps->ol[1] = 0;         /* (from silence: the glides start at the knobs, and the way out empty: */
+    /* what a sound faded under its keys had left there clicked) */
     if (!v->env_out) {
         v->ph[0] = 0;
         v->ph[1] = 0x40000000u;                        /* (a quarter turn apart: no cancelling at DETUNE 0) */
