@@ -72,11 +72,7 @@ void fm1_timer5_irq(void)
     uint32_t t0 = fm1_ticks(), usb_due = sub % 5u == 0u;
     fm1_timer5_ack();
     felucca_dbg.timer_irqs++;
-    {
-        PF_T(pf_i);                             /* (LIVEnPERF, LNP_PROF: the keys' scan and the buttons' lights) */
-        fm1_input_tick();
-        PF_ADD(PF_INPUT, pf_i);
-    }
+    fm1_input_tick();
 #if BOARD_SMK37
     smo_tick();                                 /* TRS MIDI OUT: a byte when the last has gone (also nested) */
 #endif
@@ -100,30 +96,19 @@ void fm1_timer5_irq(void)
     if (felucca_dbg.in_audio) {
         felucca_dbg.nested++;
 #if FELUCCA_UAC
-        if (usb_due && !(lnp_pf_sw & LNP_PF_SW_NONEST)) {   /* (LIVEnPERF, LNP_PROF: the switch, cpu1.h) */
-            PF_T(pf_a);
+        if (usb_due)
             uac_service();
-            PF_ADD(PF_UAC, pf_a);
-        }
 #endif
         t5_nested_ticks += fm1_ticks() - t0;
-        PF_VAL(PF_T5_IN, fm1_ticks() - t0);     /* (LIVEnPERF, LNP_PROF: a tick inside the audio's render) */
         return;
     }
-    if (owed & 1u) {
-        PF_T(pf_u);
+    if (owed & 1u)
         usb_poll();
-        PF_ADD(PF_USB, pf_u);
-    }
 #if FELUCCA_UART
-    if (owed & 2u) {
-        PF_T(pf_m);
+    if (owed & 2u)
         uart_midi_poll();
-        PF_ADD(PF_UART, pf_m);
-    }
 #endif
     owed = 0;
-    PF_VAL(PF_T5_OUT, fm1_ticks() - t0);        /* (LIVEnPERF, LNP_PROF: a tick outside the render, its polls in) */
 }
 extern void isr_timer5(void);
 
@@ -151,15 +136,8 @@ static void smk_wheels(void)
 {
     static smk_pw_t pw;
     static smk_mw_t mw;
-    static uint8_t gen;
     if (fm1_in.frames < 300u)                     /* (the readings settle) */
         return;
-    if (gen != wcal_gen) {                        /* LIVEnPERF 1.0: a new calibration (HARDWARE CALIBRATION, the settings
-                                                   * read): start over with it, as Snoop37 */
-        smk_pw_t zp = {0};
-        smk_mw_t zm = {0};
-        pw = zp, mw = zm, gen = wcal_gen;
-    }
     perf_bend = smk_pw_bend(&pw, &wcal, fm1_in.wheel[0], fm1_ms, bend_up, bend_dn);
     perf_modw = smk_mw_val(&mw, &wcal, fm1_in.wheel[1]);
 }
@@ -239,27 +217,10 @@ UI_SMALL static void felucca_init(void)
     ui.force = 1;
 }
 
-/* LIVEnPERF 2.7 (tools/build.py LNP_PIN): LNP_PAD0 bytes after crt0, read and run by nothing. On the SMK-37 the same
- * source plays with fewer or more notes taken off as its mixing code lies 48 to 142 bytes further in the flash (2.7
- * against 2.6.2 on the Elite, 2026-12-25). These bytes put mix_block where the measured build has it, whole cache
- * ways (4096 bytes) apart, whatever else grew before it */
-#if defined(LNP_PAD0) && LNP_PAD0 > 0
-__attribute__((used, section(".lnp_pad0"))) static const uint8_t lnp_pad0[LNP_PAD0] = {0};
-#endif
-/* (LNP_PIN=2) the same before the J-106's two renders, which that build puts first (app.ld as build.py writes it) */
-#if defined(LNP_PADA) && LNP_PADA > 0
-__attribute__((used, section(".lnp_pada"))) static const uint8_t lnp_pada[LNP_PADA] = {0};
-#endif
-#if defined(LNP_PADB) && LNP_PADB > 0
-__attribute__((used, section(".lnp_padb"))) static const uint8_t lnp_padb[LNP_PADB] = {0};
-#endif
 UI_SMALL static void fm1_main(void)
 {
     int32_t knob = 512 * 16;
     uint32_t healthy_since;
-#if JE_TAB_RAM
-    tab_ram_make(FM6_EXP2, JU8_SATF);                   /* LIVEnPERF 2.6 (tab_ram.c) */
-#endif
     persist_boot();
 #if FELUCCA_OTA
     if (flash_ok)
@@ -282,9 +243,6 @@ UI_SMALL static void fm1_main(void)
     felucca_dbg.prev_frames = felucca_dbg.ui_frames;
     felucca_dbg.prev_rst = fm1_boot.p3_rst;
     fm1_input_init();
-#if FELUCCA_FLASH
-    fl_leds_ready = 1;                              /* LIVEnPERF 1.4.2 (Auditor M2): the flash wait's LED scan from now */
-#endif
     fm1_adc_init();
 #if BOARD_SMK37 && FELUCCA_FLASH
     if (flash_ok)                                   /* the factory key / pad velocity curves (USRTRIM, read only) */
@@ -321,10 +279,6 @@ UI_SMALL static void fm1_main(void)
         fm1_delay_ms(900);                              /* (the logo stays a moment; not after a reset in a show) */
     lcd_fill(0, 0, 240, 240, C_BLACK);
 
-#if BOARD_SMK37
-    knob = smk_master * 16;                             /* (LIVEnPERF 2.5: the volume kept, from the first note) */
-    song.master_q12 = ((uint32_t)smk_master * (uint32_t)smk_master) >> 8;
-#endif
     healthy_since = fm1_ms;
     for (;;) {
         uint32_t m = fm1_ms;
@@ -336,7 +290,7 @@ UI_SMALL static void fm1_main(void)
         {
             int32_t b = fm1_adc_read(FM1_ADC_BATT);     /* battery: slow IIR */
             if (b > 0)
-                song.batt_raw = lnp_bt_filt(b);             /* (LIVEnPERF 2.5: lnp_batt.c; b / 32 stuck 31 off) */
+                song.batt_raw = song.batt_raw ? song.batt_raw + (b - song.batt_raw) / 32 : b;
         }
         {
             int32_t a = fm1_adc_read(FM1_ADC_MASTER);
@@ -404,15 +358,8 @@ UI_SMALL static void fm1_main(void)
             }
         }
 #if FELUCCA_OTA
-        {   /* LIVEnPERF 2.0 (DevOps, Elite: SysEx lost at 20/s): every frame waiting, not one a pass */
-            uint32_t k = 0;
-            do {
-                if (ed_service())                       /* web editor SysEx */
-                    ota_service();                      /* M-UPGRADE handshake: LIVEnPERF 1.4.3, only a frame
-                                                         * ed_service looked at and left (one that completed
-                                                         * after it looked is its own next turn's) */
-            } while (++k < SXF && sx_fw != sx_fr);
-        }
+        ed_service();                                   /* web editor SysEx */
+        ota_service();                                  /* M-UPGRADE handshake */
         if (usb.ota_req) {                              /* M-UPGRADE upgrade command */
             usb.ota_req = 0;
             panic_req = (1u << NTRK) - 1u;               /* every track (bit per track) */
@@ -447,29 +394,14 @@ UI_SMALL static void fm1_main(void)
         felucca_dbg.stage = 1;
         ui_input();
         felucca_dbg.stage = 2;
-        {
-            PF_T(pf_l);
-            ui_leds();
-            PF_ADD(PF_LEDS, pf_l);
-        }
+        ui_leds();
 #if BOARD_SMK37
         smk_wheels();
         lnp_smk_poll();                                 /* (LIVEnPERF, lnp_smk.c: faders, pedal) */
-        {
-            PF_T(pf_p);                                 /* (LNP_PROF: with whatever interrupted it; its longest tells) */
-            padled_flush();                             /* the pads' colours, between LCD transfers */
-            PF_ADD(PF_PADS, pf_p);
-        }
-#elif LNP_PADS
-        lnp_pads_poll();                                /* (LIVEnPERF 2.0: a port's pads, lnp_pads.c) */
+        padled_flush();                                 /* the pads' colours, between LCD transfers */
 #endif
-        {
-            PF_T(pf_w);
-            ui_draw();
-            PF_ADD(PF_DRAW, pf_w);
-        }
+        ui_draw();
         felucca_dbg.stage = 8;
-        audio_voice_look();                             /* LIVEnPERF 2.4 (audio.c): someone plays: no automatic write */
         if (!lnp_show) {                                /* LIVEnPERF: Show writes nothing to flash */
             autosave_tick();                            /* the working project into flash, when quiet */
 #if FELUCCA_ARRANGER
