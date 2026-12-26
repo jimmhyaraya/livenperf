@@ -2,7 +2,7 @@
 /* VOICE = UNISON about as loud as POLY, on every engine. Unison starts its extra voices at random phases (voice.c
  * unison_spread) and at a lower level (the velocity: about the same sum). In phase they stack: 8 voices at 0.36 are
  * +9 dB over one. unison_spread moved ph[0] only, and most engines keep more oscillators (ph[1], ph[2], operators, a
- * sample's read position): their voices stacked in phase (ANALOG WARM PAD +12.9 dB, PHASE CZ LEAD +10.6, SAMPLE +8.4
+ * sample's read position): their voices stacked in phase (ANALOG WARM PAD +12.9 dB, PHASE PD LEAD +10.6, SAMPLE +8.4
  * on average). Each engine now spreads all of its oscillators by the same time shift (their relative phases, the
  * timbre, as they were); SAMPLE starts a voice up to four periods later (at most 256 source samples).
  * For every preset of every engine, notes 36 and 60 (velocity 100, chorus, delay, reverb off): the rms over
