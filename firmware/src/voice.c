@@ -108,7 +108,8 @@ static __attribute__((noinline)) uint32_t lfo_sync_inc(const int16_t *p)   /* (n
 static void track_lfo_tick(track_t *t)
 {
     uint32_t old = t->lfo_ph;
-    t->lfo_ph += t->p[P_LSYNC] ? lfo_sync_inc(t->p) : LFO_INC[t->p[P_LRATE] & 127];
+    t->lfo_ph += t->p[P_LSYNC] ? lfo_sync_inc(t->p) : t->engine == ENGI_PHASE && CZ_ISFULL(t->p) ? cz_vinc(t->p[P_LRATE]) :
+                 LFO_INC[t->p[P_LRATE] & 127];          /* (LIVEnPERF 2.7: J-CZ1's own VIBRATO RATE) */
     if (t->lfo_ph < old)
         t->lfo_rnd = rng();
     t->lfo_val = lfo_wave(t, t->lfo_ph);
@@ -1254,7 +1255,9 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         lnp_ls = lnp_wm & 2 ? lnp_lf : 0;
         lnp_lp = lnp_wm & 1 ? (lnp_lf * p[P_LD_PIT] * 3) >> 7 : 0;
         lnp_lf = lnp_wm & 4 ? lnp_lf : 0;
-    } else
+    } else if (t->engine == ENGI_PHASE && CZ_ISFULL(p))
+        lnp_lp = (lfo * cz_vdepth(p)) >> 9;             /* (LIVEnPERF 2.7: J-CZ1's own VIBRATO DEPTH) */
+    else
         lnp_lp = (lfo * p[P_LD_PIT] * 3) >> 7;
     if (t->engine == ENGI_POLYMOD) {
         lnp_pro_lfo16[(uint32_t)(t - trk) % NTRK] = 0;

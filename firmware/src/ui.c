@@ -950,6 +950,17 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_PAD, ENGI_LADDER, "HOLLOW PAD"}, {BK_PAD, ENGI_DCO, "PALE AIR"}, {BK_PAD, ENGI_DCO, "SLOW DAWN"},   /* of 2.5's kind there) */
     {BK_PLUCK, ENGI_DCO, "RAIN PLUCK"}, {BK_KEYS, ENGI_BLADE, "DUAL PIANO"}, {BK_PAD, ENGI_BLADE, "PWM ENS"},
     {BK_PLUCK, ENGI_DCO, "DRY PLUCK"},                  /* (its place is 2.5's PLUCK KEYS: a KEYS sound) */
+    /* (2.7) J-CZ1's forty of the instrument's own */
+    {BK_STAB, 2, "SYNBRASS 1"}, {BK_STAB, 2, "SYNBRASS 2"}, {BK_STAB, 2, "SYNBRASS 3"}, {BK_PAD, 2, "STRINGS 1"},
+    {BK_PAD, 2, "STRINGS 2"}, {BK_PAD, 2, "SYN STRING"}, {BK_PAD, 2, "CELLO"}, {BK_PAD, 2, "VOICE 1"},
+    {BK_PAD, 2, "VOICE 2"}, {BK_PAD, 2, "GLASS HARM"}, {BK_PAD, 2, "FANTASY"}, {BK_ORGAN, 2, "SOFT ORGAN"},
+    {BK_ORGAN, 2, "E.ORGAN 1"}, {BK_ORGAN, 2, "E.ORGAN 2"}, {BK_ORGAN, 2, "PIPE ORGAN"}, {BK_ORGAN, 2, "SYN ORGAN"},
+    {BK_KEYS, 2, "PIANO"}, {BK_KEYS, 2, "FANTA PNO1"}, {BK_KEYS, 2, "FANTA PNO2"}, {BK_KEYS, 2, "HARPSICHRD"},
+    {BK_KEYS, 2, "FUNKY CLAV"}, {BK_KEYS, 2, "SYN CLAV 1"}, {BK_KEYS, 2, "SYN CLAV 2"}, {BK_LEAD, 2, "TRUMPET"},
+    {BK_LEAD, 2, "SAXOPHONE"}, {BK_LEAD, 2, "BLUES HARP"}, {BK_LEAD, 2, "70S SYNTH"}, {BK_BASS, 2, "WOOD BASS"},
+    {BK_BASS, 2, "E.BASS"}, {BK_BASS, 2, "SYN BASS 1"}, {BK_BASS, 2, "SYN BASS 2"}, {BK_PLUCK, 2, "BELL-LYRA"},
+    {BK_PLUCK, 2, "GUITAR"}, {BK_PLUCK, 2, "E.GUITAR"}, {BK_PLUCK, 2, "SITAR"}, {BK_PLUCK, 2, "SYNTH KOTO"},
+    {BK_PLUCK, 2, "MUSIC BOX"}, {BK_PLUCK, 2, "GLASS"}, {BK_PLUCK, 2, "STEEL DRUM"}, {BK_PLUCK, 2, "SYNTH HARP"},
 };
 #define NBANK (sizeof BANK / sizeof BANK[0])
 #define NINIT 15u                                    /* (LIVEnPERF 1.1) the INIT entries at the end of 1.2.3's BANK */

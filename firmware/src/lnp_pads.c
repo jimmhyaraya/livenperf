@@ -587,7 +587,7 @@ UI_SMALL static void lnp_psw_tap(uint32_t p)             /* an edit, as the knob
     int on;
     if (x) {
         on = !lnp_vp_v(x, -1, &say);
-        lnp_vp_v(x, on, &say);
+        on = lnp_vp_v(x, on, &say);                      /* (as it is now: one of several stays on, J-CZ1's LINE SELECT) */
         str_cpy(b, x->lab, 7);
         str_cpy(b + str_len(b), on ? " ON" : " OFF", 5);
         ui.force = 1;

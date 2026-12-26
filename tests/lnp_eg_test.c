@@ -241,6 +241,11 @@ int main(void)
                         int was = lnp_vp_v(x, -1, &old), mid;
                         lnp_psw_tap(p), mid = lnp_vp_v(x, -1, &old), lnp_psw_tap(p);
                         CHECK(c[num][0] != 0, "%s: its pad is lit", x->lab);
+                        if (e == ENGI_PHASE && x - ENGINES[e]->sw->sw >= CZ_S_L1 - P_SW0 && x - ENGINES[e]->sw->sw <= CZ_S_L11 - P_SW0) {
+                            CHECK(mid == 1 && lnp_vp_v(x, -1, &old) == 1, "LINE SELECT %s: on, and stays: one of four", x->lab);
+                            lit++, sw++;
+                            continue;
+                        }
                         CHECK(mid == !was && lnp_vp_v(x, -1, &old) == was, "%s: the pad's switch %s turns and comes back", ENGINES[e]->name, x->lab);
                         lit++, sw++;
                         continue;

@@ -56,6 +56,56 @@
  * In the part's engine memory: where each line's level and DCW, SUB, FOLD and the fade ended the last block (cz_vst_t),
  * so that a repeated note (line 2's fade starting over), a turned value or a voice taken back goes on from there. */
 #include "je_cz1_tables.h"
+#ifndef JE_HOT
+#define JE_HOT                                  /* the host's: where a voice's loop goes (fast memory) .. */
+#define JE_FAR(f) f                             /* .. and a call from there to a function that stays in the flash */
+#endif
+
+/* CZ_FULL 1 (the host's; 0: none of this): the instrument complete, in the sounds that ask for it (CZ_ISFULL(p)); the
+ * others play as before, sample for sample. What it has over them, as the owner's manual tells it:
+ *   two lines       each with FIRST and SECOND waves (SECOND in turns with FIRST), its own DCO, DCW and DCA envelopes and
+ *                   its own DCW and DCA key follow
+ *   the envelopes   up to eight steps of RATE and LEVEL, 0..99: a RATE is a slope, so a step lasts as long as its LEVEL
+ *                   is far. A step may be the SUSTAIN one (held there while the key is), one is END (its LEVEL is 0). A key
+ *                   let go sends the envelope to the step after SUSTAIN, or to END if none is
+ *   LINE SELECT     1, 2, 1+2', 1+1' (line 1 twice); RING or NOISE where two lines sound
+ *   DETUNE          of the second line heard: + or -, octaves, notes, sixtieths of a semitone
+ * and its tone's values: CF_W1A CF_W1B line 1's FIRST 0..7 and SECOND 0..8 (0 none), CF_W2A (1..8) CF_W2B line 2's,
+ * CF_SEL 0..3, CZ_LINE, CF_NEG CF_OCT CF_NOTE CF_FINE, CF_KFW(k) CF_KFA(k); its envelopes: CZ_TONE(t), a cz_tone_t.
+ * Documented: all of the above. ESTIMATED: a RATE's time (a slope that doubles each 8 of the 127 steps the tone data
+ * holds, a full swing from about a minute to about 1 ms), the DCA's LEVEL (0.6 dB a step), the key follows' curves.
+ * The DCO's LEVEL, derived: an eighth of a semitone up to 63, then 2 semitones: Casio's Sound Data Book says of ELEC. BASS 2
+ * (LEVEL 66 once the key is let go) "1 octave higher", and COMPUTER GAME's 32, 58, 66 are then a third, a fifth, an octave. */
+#ifndef CZ_FULL
+#define CZ_FULL 0
+#endif
+#ifndef CZ_TMIX
+#define CZ_TMIX CZ_FULL                         /* the host's: 0, a complete tone without TONE MIX (LIVEnPERF: its LAYER) */
+#endif
+#if CZ_FULL
+enum { CZE_DCO, CZE_DCW, CZE_DCA };     /* + 3 for line 2 */
+#define CZ_NENV 6u
+#define CZ_TONE_LEN 128u
+typedef struct {                        /* 7-bit bytes, so that it travels and is stored as they are */
+    uint8_t rate[CZ_NENV][8], level[CZ_NENV][8];   /* 0..99 */
+    uint8_t sus[CZ_NENV], end[CZ_NENV];            /* the SUSTAIN step 1..8 (0: none), the END one 1..8 */
+    uint8_t rsv[18];
+    uint8_t sig[2];                                /* 'C' 'Z' */
+} cz_tone_t;
+_Static_assert(sizeof(cz_tone_t) == CZ_TONE_LEN, "a CZ tone's envelopes: 128 bytes");
+#define CZ_XTOP (127 << 16)             /* an envelope's value at full */
+#define CZ_SLOPE_K ((int32_t)(8323072.0 * CTL / 44.1 / 65536.0 * 1.0905077 * 8.0 * 0.5))   /* cz_slope: 127's step a block (2 ms for all of it: SYNTH. STRINGS 2's release, RATE 39, measured on a recording: 35 to 40 dB a second) */
+#ifdef CZ_TONE_HOST                     /* (a host that keeps them its own way: CZ_TONE(t) is this, its own) */
+static const cz_tone_t *cz_tone_of(const track_t *t);
+#else
+static cz_tone_t cz_tone[NTRK] CZ_POOL;      /* the tracks' */
+#endif
+static inline uint32_t cz_line_of(const int16_t *p, uint32_t i)      /* the i-th line heard: 0 line 1, 1 line 2 */
+{
+    int32_t s = clamp(p[CF_SEL], 0, 3);
+    return s == 1 || (s == 2 && i) ? 1u : 0u;
+}
+#endif
 
 typedef struct {
     int32_t a[2], d[2];          /* the lines' level (Q15 << 5) and DCW ((0..1016) << 16) at the last block's end */
@@ -65,9 +115,28 @@ typedef struct {
 #if CZ_SOFT_REL
     int32_t am, ref;             /* the volume's last value, its last one with the key down (Q15) */
 #endif
+#if CZ_FULL
+    int32_t ev[CZ_NENV];         /* the envelopes' values (0 .. CZ_XTOP) and the steps they are in (8: past END) */
+    uint8_t es[CZ_NENV];
+    uint8_t mx;                  /* the sound it plays: 0 the track's, 1 2 one of mix (TONE MIX) */
+#endif
 } cz_vst_t;
+#if CZ_FULL
+/* TONE MIX: a second sound over the track's, on voices of its own (the host starts them, cz_part_t.next). Kept here, whole
+ * and by itself: the track holds only which one and its level */
+typedef struct {
+    int16_t p[P_COUNT];
+    cz_tone_t q;                 /* (a complete tone, always) */
+    int16_t ref, oct;            /* CF_MIX's value it was made for; its octaves over the track's sound */
+    int32_t g;                   /* its level against the track's sound, LEVEL at 9 (Q15) */
+} cz_mix_t;
+#endif
 typedef struct {
     cz_vst_t v[NVOICE];
+#if CZ_TMIX
+    cz_mix_t mix[2];             /* the one for the notes to come (cur: 1 2, 0 none) and the one before it, still sounding */
+    uint8_t cur, next;           /* next: the coming note-on's sound (cz_vst_t.mx), 0 again after it */
+#endif
     uint32_t rng;                /* the noise modulation's draws (the part's own: two cores may render two parts) */
 } cz_part_t;
 
@@ -133,6 +202,148 @@ static inline int32_t cz_lin(const track_t *t, uint32_t id, uint32_t k)
     return CZ_SYNCED(t) ? (int32_t)((k * 1781u) >> 5) : (int32_t)ENV_LIN[t->p[id] & 127];   /* 256 / 4.6 */
 }
 
+#if CZ_FULL
+/* VIBRATO's RATE and DEPTH, 0..99, in the tone data: 1 a step up to 31, then 2, 4, 8, 16, 32 each 16 (99: 639) */
+static inline int32_t cz_vseg(int32_t x)
+{
+    int32_t s = x < 32 ? 0 : (x >> 4) - 1;
+    return x < 32 ? x : ((17 + (x & 15)) << s) - 1;
+}
+/* RATE's unit as a step a block: 0.0585 Hz. Measured on recordings of the instrument whose sheets are known (51: 4.7 Hz,
+ * 53: 5.0 Hz) */
+#define CZ_VRATE_K ((uint32_t)(0.0585 * 4294967296.0 * CTL / 44100.0))
+static inline uint32_t cz_vinc(int32_t r127) { return (uint32_t)cz_vseg((clamp(r127, 0, 127) * 198 + 127) / 254) * CZ_VRATE_K; }
+/* DEPTH: LFO > PITCH holds half of it (a signed 7-bit value; below 0 the falling wave), CF_VODD whether it is odd. Its
+ * unit 1/64 semitone (18: 28 cents to the peak, the 21 to 23 of the fundamental measured on two string sounds) */
+static inline int32_t cz_vdepth99(const int16_t *p)
+{
+    int32_t d = p[P_LD_PIT];
+    d = 2 * (d < 0 ? -d : d) - (d && p[CF_VODD] ? 1 : 0);
+    return d > 99 ? 99 : d;
+}
+static inline void cz_vdepth_set(int16_t *p, int32_t x, int neg)
+{
+    p[P_LD_PIT] = (int16_t)(neg ? -((x + 1) / 2) : (x + 1) / 2);
+    p[CF_VODD] = (int16_t)(x & 1);
+}
+static inline int32_t cz_vdepth(const int16_t *p)
+{
+    int32_t v = cz_vseg(cz_vdepth99(p));
+    return p[P_LD_PIT] < 0 ? -v : v;
+}
+/* a RATE of envelope k as the tone data holds it, 0..127 */
+static inline int32_t cz_rate(uint32_t k, int32_t r)
+{
+    r = clamp(r, 0, 99);
+    return k % 3u == CZE_DCO ? r * 127 / 99 : r * 119 / 99 + (k % 3u == CZE_DCW ? 8 : 0);
+}
+/* .. and as a step a block of CZ_XTOP's scale, kf octaves (Q16) faster: 2 ms for all of it at 127, twice as long each 8 */
+static int32_t cz_slope(int32_t r, int32_t kf)
+{
+    int32_t e = (r << 13) + kf, m, i, st;
+    if (e > (127 << 13))
+        e = 127 << 13;
+    i = (e >> 10) & 63;
+    m = CZ_EXP[i] + ((((int32_t)CZ_EXP[i + 1] - CZ_EXP[i]) * (e & 1023)) >> 10);         /* 16384 .. 32768 */
+    st = (m * CZ_SLOPE_K) >> (17 - (e >> 16));
+    return st < 1 ? 1 : st;
+}
+/* a LEVEL, 0..99, on CZ_XTOP's scale */
+static inline int32_t cz_level(uint32_t k, int32_t l)
+{
+    l = clamp(l, 0, 99);
+    if (k % 3u == CZE_DCA)
+        l = l ? l + 28 : 0;
+    else if (k % 3u == CZE_DCW)
+        return l * ((127 << 16) / 99);
+    else if (l > 63)
+        l += 4;
+    return l << 16;
+}
+/* the octaves (Q16) the DCA's envelope runs faster at this key, cz_kfa's */
+static inline int32_t cz_kfa_oct(int32_t amt, uint32_t note)
+{
+    return CZ_KFA_AMT[clamp(amt, 0, 9)] * clamp((int32_t)note - 36, 0, 72) * 57;
+}
+/* envelope k a block on */
+static void cz_env(const cz_tone_t *q, cz_vst_t *z, uint32_t k, int held, int32_t kf)
+{
+    int32_t end = clamp(q->end[k], 1, 8) - 1, sus = (int32_t)clamp(q->sus[k], 0, 8) - 1, s = z->es[k], x = z->ev[k], tg, st;
+    if (sus >= end)
+        sus = -1;                                        /* (END is never held) */
+    if (!held && s <= sus)
+        s = sus + 1;
+    else if (!held && sus < 0 && s < end)
+        s = end;
+    if (s > end) {
+        x = 0;
+    } else {
+        tg = s == end ? 0 : cz_level(k, q->level[k][s]);
+        st = cz_slope(cz_rate(k, q->rate[k][s]), kf);
+        x = x > tg ? (x - st < tg ? tg : x - st) : (x + st > tg ? tg : x + st);
+        if (x == tg && !(held && s == sus))
+            s++;
+    }
+    z->ev[k] = x;
+    z->es[k] = (uint8_t)s;
+}
+static inline int32_t cz_xexp(int32_t x) { return cz_exp((((x >> 7) * 13417) >> 10)); }   /* the DCA's value: Q15 */
+#if CZ_TMIX
+static inline const cz_mix_t *cz_mx(track_t *t, const cz_vst_t *z) { return z->mx ? &CZ_MEM(t)->mix[(z->mx - 1u) & 1u] : 0; }
+/* TONE MIX on in values p: its LEVEL 1..9, else 0 */
+static inline int32_t cz_mix_lv(const int16_t *p) { return CZ_ISFULL(p) && p[CF_MIX] > 0 && p[CF_MIXL] > 0 && p[CF_MIXL] < 10 ? p[CF_MIXL] : 0; }
+#else
+#define cz_mx(t, z) ((const cz_mix_t *)0)
+#define cz_mix_lv(p) 9
+#endif
+static inline uint32_t cz_nlines(const int16_t *p) { return clamp(p[CF_SEL], 0, 3) > 1 ? 2u : 1u; }
+static inline int cz_full_on(track_t *t)
+{
+    const cz_tone_t *q = CZ_TONE(t);
+    return CZ_ISFULL(t->p) && q->sig[0] == 'C' && q->sig[1] == 'Z';
+}
+/* the amp hook of a complete tone: the lines' own DCA set their levels (cz_render), the voice's is full while one sounds */
+static int32_t cz_full_amp(track_t *t, voice_t *v, int32_t adsr)
+{
+    cz_vst_t *z = &CZ_MEM(t)->v[(uint32_t)(v - t->v) % NVOICE];
+    const cz_mix_t *x = cz_mx(t, z);
+    const cz_tone_t *q = x ? &x->q : CZ_TONE(t);
+    const int16_t *p = x ? x->p : t->p;
+    uint32_t i, n = cz_nlines(p), l0 = cz_line_of(p, 0);
+    int held = v->stage != 3u, on = 0;
+    if (!v->active)
+        return 0;
+    if (v->stage == 4u)                                  /* given up: the host's fade */
+        return clamp(adsr, 0, 32767);
+    if ((v->s[3] & CZ_AGE) < CZ_AGE)
+        v->s[3]++;
+    for (i = 0; i < n; i++) {
+        uint32_t l = 3u * cz_line_of(p, i);
+        if (i && l == 3u * l0)                           /* (1+1': line 1's, once) */
+            continue;
+        cz_env(q, z, l + CZE_DCO, held, 0);
+        cz_env(q, z, l + CZE_DCW, held, 0);
+        cz_env(q, z, l + CZE_DCA, held, cz_kfa_oct(p[CF_KFA(l / 3u)], (uint32_t)clamp(v->note + (x ? x->oct * 12 : 0), 0, 127)));
+        on |= z->ev[l + CZE_DCA] > 0 || (z->es[l + CZE_DCA] < clamp(q->end[l + CZE_DCA], 1, 8) &&
+                                         !(held && z->es[l + CZE_DCA] + 1 == q->sus[l + CZE_DCA]));
+    }
+    if (!on && v->s[5] < CZ_TAIL && v->s[5] > -CZ_TAIL) {
+        if (!held) {
+            v->env = 0;
+            v->stage = 0;
+            v->active = 0;
+        } else {
+            v->stage = 2;
+            v->env = 1 << 24;
+        }
+        return 0;
+    }
+    if (held)
+        v->stage = 2;
+    v->env = 1 << 24;
+    return on ? 32767 : 1;
+}
+#endif
 /* the amp hook (once a block, after the host's ADSR): both envelopes. The DCA's level in s[0]: the attack a line up
  * to full in ATK's time (in dB: the swell comes late), then a line down to SUS (DEC: 40 dB in its time, as the ADSR's
  * exponential fell), the release a line down to nothing (REL); the voice ends there. The host's ADSR only gates: its
@@ -148,6 +359,10 @@ static int32_t cz_amp1(track_t *t, voice_t *v, int32_t adsr)
     int legacy = p[CZ_SUB] > 0 || p[CZ_FOLD] > 0;
 #else
     int legacy = (f & CZ_F_LEG) != 0;
+#endif
+#if CZ_FULL
+    if (cz_full_on(t))
+        return cz_full_amp(t, v, adsr);
 #endif
     if (!v->active)                                     /* the host ended it (given up for another part) */
         return 0;
@@ -236,6 +451,21 @@ static int32_t cz_amp(track_t *t, voice_t *v, int32_t adsr)
 static void cz_note_on(track_t *t, voice_t *v)
 {
     int again = v->env || v->env_out;                    /* still sounding: the levels, the blocker, the last DCW and waves */
+#if CZ_FULL
+    {   /* the envelopes from their first step, from where they are if the voice still sounds */
+        cz_vst_t *z = &CZ_MEM(t)->v[(uint32_t)(v - t->v) % NVOICE];
+        uint32_t k;
+        for (k = 0; k < CZ_NENV; k++) {
+            z->es[k] = 0;
+            if (!again)
+                z->ev[k] = 0;
+        }
+#if CZ_TMIX
+        z->mx = CZ_MEM(t)->next;
+        CZ_MEM(t)->next = 0;
+#endif
+    }
+#endif
     v->s[3] = (v->s[3] & CZ_F_LEG) | CZ_F_ATK | CZ_F_WATK;   /* go on; both attacks and the note's age start over (the pitch */
 #if !JE_OLD_LAW                                          /* (the J Edition: its host puts back what goes on, engine_t.keep) */
     if (again) {                                         /* envelope, line 2's fade); the host keeps the phases */
@@ -437,12 +667,21 @@ static void cz_line(cz_line_t *l, uint32_t *php, int32_t *out, uint32_t n)
     }
 }
 
-/* a block of the lines, mixed, at the block's gain (a full line: +-4096 x gain); the phases move on */
-static void cz_lines(const cz_blk_t *b, voice_t *v, int32_t *buf, uint32_t n, uint32_t *rng)
+static inline __attribute__((always_inline)) void cz_line_cp(cz_line_t *d, const cz_line_t *l)   /* (= is a call to memcpy: too far from JE_HOT) */
 {
-    cz_line_t a = b->l[0], c = b->l[1];
+    d->inc = l->inc, d->lim = l->lim;
+    d->dq = l->dq, d->dd = l->dd;
+    d->aq = l->aq, d->ad = l->ad;
+    d->w[0] = l->w[0], d->w[1] = l->w[1], d->win = l->win;
+}
+/* a block of the lines, mixed, at the block's gain (a full line: +-4096 x gain); the phases move on */
+static JE_HOT void cz_lines(const cz_blk_t *b, voice_t *v, int32_t *buf, uint32_t n, uint32_t *rng)
+{
+    cz_line_t a, c;
     int32_t s2[CTL], g = b->gain;
     uint32_t i;
+    cz_line_cp(&a, &b->l[0]);
+    cz_line_cp(&c, &b->l[1]);
     cz_line(&a, &v->ph[0], buf, n);
     if (!b->two) {
         for (i = 0; i < n; i++)
@@ -484,7 +723,7 @@ static inline uint32_t cz_win(uint32_t w1, uint32_t w2)                  /* the 
 {
     return w1 >= 5u ? w1 - 4u : w2 >= 5u ? w2 - 4u : 0u;
 }
-static void cz_cfg(cz_blk_t *b, int32_t sg, int legacy)
+static JE_HOT void cz_cfg(cz_blk_t *b, int32_t sg, int legacy)
 {
     uint32_t s = (uint32_t)sg - 1u, w1 = s & 7u, w2 = (s >> 3) & 15u, l2w = (s >> 10) & 15u;
     w2 = w2 ? w2 - 1u : w1;
@@ -505,6 +744,50 @@ static void cz_cfg(cz_blk_t *b, int32_t sg, int legacy)
     b->gain = legacy ? (b->two ? 4 : 8) : (b->two ? 6 : 12);
 }
 
+#if CZ_FULL
+/* a complete tone's: 1 + the waves of the first line heard (3 + 4 bits), of the second (3 + 4), RING / NOISE (2), two lines */
+#define CZ_SGF (1 << 20)
+static inline __attribute__((always_inline)) int32_t cz_fsig_in(const int16_t *p)
+{
+    int32_t s = CZ_SGF, two = cz_nlines(p) > 1u;
+    uint32_t i;
+    for (i = 0; i < 2u; i++) {
+        uint32_t l = cz_line_of(p, i);
+        int32_t a = l ? clamp(p[CF_W2A], 1, 8) - 1 : clamp(p[CF_W1A], 0, 7), b = clamp(l ? p[CF_W2B] : p[CF_W1B], 0, 8);
+        s |= (a | b << 3) << (i * 7u);
+    }
+    return 1 + (s | (two ? clamp(p[CZ_LINE], 0, 2) << 14 | 1 << 16 : 0));
+}
+static int32_t cz_fsig(const int16_t *p) { return cz_fsig_in(p); }
+static inline int cz_noisy(int32_t sg)                   /* a voice's waves (s[7]): NOISE among them */
+{
+    return sg && (((sg - 1) & CZ_SGF ? (sg - 1) >> 14 : (sg - 1) >> 7) & 3) == 2;
+}
+static JE_HOT void cz_fcfg(cz_blk_t *b, int32_t sg)
+{
+    uint32_t s = (uint32_t)sg - 1u, i;
+    for (i = 0; i < 2u; i++, s >>= 7) {
+        uint32_t w1 = s & 7u, w2 = (s >> 3) & 15u;
+        w2 = w2 ? w2 - 1u : w1;
+        b->l[i].w[0] = (uint8_t)cz_tf(w1);
+        b->l[i].w[1] = (uint8_t)cz_tf(w2);
+        b->l[i].win = (uint8_t)cz_win(w1, w2);
+    }
+    b->mode = (uint8_t)(s & 3u);
+    b->two = (uint8_t)((s >> 2) & 1u);
+    b->gain = b->two ? 6 : 12;
+}
+#define CZ_CFG(b, sg, legacy) (((sg) - 1) & CZ_SGF ? cz_fcfg(b, sg) : cz_cfg(b, sg, legacy))
+/* envelope k's rise of the pitch in 1/256 semitone */
+static inline int32_t cz_epitch(int32_t x)
+{
+    x >>= 8;
+    return x <= 64 * 256 ? x >> 3 : x < 68 * 256 ? 2048 : (x - 64 * 256) * 2;
+}
+#else
+#define CZ_CFG cz_cfg
+#endif
+
 /* FOLD's gain (Q8): 0.64x at FOLD 1 .. ~8x at 127, the part above 0.64x falling with the pitch
  * above A4 */
 static inline uint32_t cz_fold_gain(uint32_t fold, uint32_t inc)
@@ -523,7 +806,7 @@ static inline uint32_t cz_lim(uint32_t inc)
 }
 
 /* the two lines' levels (Q15 << 5) in a voice at level e, its note's age in blocks */
-static void cz_levels(const int16_t *p, int32_t e, int32_t age, int32_t *a)
+static JE_HOT void cz_levels(const int16_t *p, int32_t e, int32_t age, int32_t *a)
 {
     int32_t l1 = clamp(p[CZ_L1L], 0, 127), l2 = clamp(p[CZ_L2L], 0, 127);
     a[0] = ((e * (l1 + (l1 >> 6))) >> 7) << 5;
@@ -548,11 +831,18 @@ static void cz_path(voice_t *v, int32_t lv, int to_full)
 }
 #endif
 
-static void cz_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+static JE_HOT void cz_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     cz_part_t *zp = CZ_MEM(t);
     cz_vst_t *z = &zp->v[(uint32_t)(v - t->v) % NVOICE];
+#if CZ_FULL
+    const cz_mix_t *mx = cz_mx(t, z);
+    const int16_t *p = mx ? mx->p : t->p;
+    const int32_t mp = m->pitch16 + (mx ? mx->oct * 192 : 0);
+#else
     const int16_t *p = t->p;
+    const int32_t mp = m->pitch16;
+#endif
     cz_blk_t b;
     int32_t buf[CTL];
     int32_t sg = cz_sig(p), old = v->s[7], fold = clamp(p[CZ_FOLD], 0, 127) << 8, sub = clamp(p[CZ_SUB], 0, 127) << 8;
@@ -565,6 +855,16 @@ static void cz_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
 #endif
     int32_t yo;
     uint32_t inc, inc2, i;
+#if CZ_FULL
+    int full = cz_full_on(t);
+    uint32_t la = cz_line_of(p, 0), lb = cz_line_of(p, 1);
+    if (full)
+        sg = cz_fsig_in(p), fold = sub = 0;
+    if (((old - 1) ^ (sg - 1)) & CZ_SGF)                     /* (the other kind of sound: no fade between them) */
+        old = 0;
+#else
+    const int full = 0;
+#endif
     if (n > CTL)
         n = CTL;
     if (v->s[6] < 0) {                                       /* a new note: SUB and FOLD at the knobs, no fade */
@@ -580,6 +880,11 @@ static void cz_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
     legacy = fold > 0 || sub > 0 || fold0 > 0 || sub0 > 0;
     cut = !legacy && (v->stage == 4u || !v->active || CZ_FADING(t));
     /* the pitch: the envelope's rise above the note (1/256 semitone), falling to it over its time */
+#if CZ_FULL
+    if (full)
+        pe = cz_epitch(z->ev[3u * la + CZE_DCO]);
+    else
+#endif
     if (p[CZ_PA] > 0) {
         int32_t a = clamp(p[CZ_PA], 0, 127), fr;
         uint32_t st = ENV_LIN[p[CZ_PT] & 127];
@@ -587,9 +892,9 @@ static void cz_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
         fr = (uint32_t)age >= (1u << 24) / st + 1u ? 0 : (1 << 24) - (int32_t)((uint32_t)age * st);
         pe = fr > 0 ? (a * (fr >> 10)) >> 14 : 0;            /* (a <= 17152: fits) */
     }
-    p16 = m->pitch16 + (pe >> 4);
+    p16 = mp + (pe >> 4);
     inc = m->inc;
-    if (pe) {
+    if (pe || mp != m->pitch16) {
         fine += ((pe & 15) * 15) >> 4;
         inc = pitch_inc((uint32_t)clamp(p16, 0, 2047));
         if (fine)
@@ -607,6 +912,21 @@ static void cz_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
             b.inc_n += (uint32_t)((int32_t)(b.inc_n >> 12) * f2);
         }
     }
+#if CZ_FULL
+    if (full) {                                              /* the second line heard: its own envelope, DETUNE */
+        int32_t d = (clamp(p[CF_OCT], 0, 3) * 12 + clamp(p[CF_NOTE], 0, 11)) * 256 + clamp(p[CF_FINE], 0, 60) * 256 / 60, q, f2;
+        d = cz_epitch(z->ev[3u * lb + CZE_DCO]) + (p[CF_NEG] ? -d : d);
+        q = mp + (d >> 4);
+        f2 = m->fine + (((d & 15) * 15) >> 4);
+        inc2 = pitch_inc((uint32_t)clamp(q, 0, 2047));
+        inc2 += (uint32_t)((int32_t)(inc2 >> 12) * f2);
+        b.inc_n = inc2;
+        if (p[CZ_LINE] == 2 || ((old - 1) >> 14 & 3) == 2) {
+            b.inc_n = pitch_inc((uint32_t)clamp(q + 32 * 16, 0, 2047));
+            b.inc_n += (uint32_t)((int32_t)(b.inc_n >> 12) * f2);
+        }
+    }
+#endif
     b.l[0].inc = inc >> 1;
     b.l[1].inc = inc2 >> 1;
     b.l[0].lim = cz_lim(inc);
@@ -625,6 +945,15 @@ static void cz_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
     d1[1] = clamp(p[CZ_L2D], 0, 127);
     d1[0] = (dq1 >> 7) * (d1[0] + (d1[0] >> 6));
     d1[1] = (dq1 >> 7) * (d1[1] + (d1[1] >> 6));
+#if CZ_FULL
+    if (full)                                                /* each line's own envelope and key follow; the LFO's, the */
+        for (i = 0; i < 2u; i++) {                           /* matrix's added */
+            uint32_t l = i ? lb : la;
+            depth = clamp((z->ev[3u * l + CZE_DCW] >> 8) + m->cutoff + (m->shape - (64 << 8)), 0, 127 << 8);
+            depth -= (depth * ((CZ_KFW_AMT[clamp(p[CF_KFW(l)], 0, 9)] * clamp(mp - 36 * 16, 0, 1024)) >> 10)) >> 8;
+            d1[i] = depth << 11;
+        }
+#endif
     /* the levels: the voice's (the 13-bit volume), or full for FOLD / SUB's path, which applies it after. A cut voice's
      * lines stay at the last one: the fade is the output's, below. Both go on from the last block's end, from the
      * voice's own start in a new note or after the other path */
@@ -636,10 +965,19 @@ static void cz_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
             z->d[1] = d1[1];
         }
     }
+    if (full && v->s[6] < 0)
+        z->a[0] = z->a[1] = 0;                               /* (a complete tone's note starts from nothing) */
     v->s[6] = dq1;
     if (!cut)
         z->lv = m->amp1;
     cz_levels(p, legacy ? 32767 : z->lv, age, a1);
+#if CZ_FULL
+    if (full) {
+        int32_t g = mx ? mulq15(z->lv, mx->g * cz_mix_lv(t->p) / 9) : z->lv;   /* (0: just taken off) */
+        for (i = 0; i < 2u; i++)
+            a1[i] = mulq15(g, cz_xexp(z->ev[3u * (i ? lb : la) + CZE_DCA])) << 5;
+    }
+#endif
     for (i = 0; i < 2u; i++) {
         b.l[i].dq = z->d[i];
         b.l[i].dd = (d1[i] - z->d[i]) >> CTL_LOG2;
@@ -649,12 +987,12 @@ static void cz_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
         z->a[i] = a1[i];
     }
     v->s[7] = sg;
-    cz_cfg(&b, sg, legacy);
+    CZ_CFG(&b, sg, legacy);
     i = (v->s[3] & CZ_F_RE) && (b.l[0].win | b.l[1].win) && ((uint32_t)(b.l[0].dd + 65536) > 131072u || (uint32_t)(b.l[1].dd + 65536) > 131072u);
     if ((old && old != sg) || i) {                           /* other waves / lines: both from the same phases */
         int32_t xa[CTL];                                     /* (i: a resonant one struck again: DCW jumps up, a chirp in */
         uint32_t ph0 = v->ph[0], ph1 = v->ph[1];             /* a full wave: faded instead) */
-        cz_cfg(&b, i ? sg : old, legacy);
+        CZ_CFG(&b, i ? sg : old, legacy);
         if (i)
             for (i = 0; i < 2u; i++) {
                 xd[i] = b.l[i].dd;
@@ -665,7 +1003,7 @@ static void cz_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
         v->ph[1] = ph1;
         for (i = 0; i < 2u; i++)
             b.l[i].dq += xd[i] * CTL;
-        cz_cfg(&b, sg, legacy);
+        CZ_CFG(&b, sg, legacy);
         cz_lines(&b, v, buf, n, &zp->rng);
         for (i = 0; i < n; i++)
             buf[i] = xa[i] + (buf[i] - xa[i]) * (int32_t)(i + 1u) / (int32_t)n;

@@ -1468,6 +1468,8 @@ CV_FAR static uint32_t cv_plan(uint32_t c1, uint32_t bus)   /* core 1's units, U
         if (phys_render_draws(t, fade ? t->pe_old[0] : t->p[P_E0]))
             q = 0;
     }
+    if (best < NPART && trk[best].engine == ENGI_PHASE && cz_one_noise(trk[best].p))
+        q = 0;                                          /* (J-CZ1 complete, NOISE: its lines draw from the part's one) */
     if (best < NPART && q && !pend_any()) {             /* (pend_any: a note may start inside the render, units_split) */
         cv.t = &trk[best];
         cv.q = q;

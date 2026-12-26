@@ -584,7 +584,12 @@ UI_SMALL static void proj_apply(const project_t *p, int all)
             t->p[P_AHOLD] = 0;                          /* (2.7) saved before 2.7: HOLD with the arp OFF did nothing then; it
                                                          * is KBD HOLD now, so it starts OFF (no note held by surprise) */
         t->preset = (uint8_t)(ENGINES[e]->npresets ? pi % ENGINES[e]->npresets : 0u);
-        preset_x(t->p, e, t->preset);                   /* (2.6: the engine's own values, not kept here: its preset's) */
+        {   /* (2.6: the engine's own values, not kept here: its preset's; those alone, 2.7) */
+            int16_t v[P_NALL];
+            preset_x(v, e, t->preset);
+            for (i = P_X0; i < P_NALL; i++)
+                t->p[i] = v[i];
+        }
         memcpy(t->step, s->step, sizeof t->step);
         memset(t->fill, 0, sizeof t->fill);
         for (i = 0; i < NSTEP; i++) {                   /* the nudges and conditions (3 means normal: 0) */

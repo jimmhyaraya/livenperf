@@ -62,7 +62,13 @@ UI_SMALL static int lnp_track_put(const uint8_t *a, uint32_t na)
     }
     for (i = 0; i < P_COUNT; i++)
         v[i] = (int16_t)((int32_t)(a[3u + 2u * i] | a[4u + 2u * i] << 7) - 8192 - (i == P_E0 ? reg : 0));
-    preset_x(v, e, ps < ENGINES[e]->npresets ? ps : 0u);
+    {   /* (its own values alone: the others came) */
+        int16_t w[P_NALL];
+        preset_x(w, e, ps < ENGINES[e]->npresets ? ps : 0u);
+        for (i = P_X0; i < P_NALL; i++)
+            v[i] = w[i];
+        i = P_X0;
+    }
     if (na >= 3u + 2u * P_VINT) {                        /* (without VINTAGE, an editor of before it: 0) */
         for (; i < (na >= 3u + 2u * P_NALL ? P_NALL : P_VINT); i++)
             v[i] = (int16_t)((int32_t)(a[3u + 2u * i] | a[4u + 2u * i] << 7) - 8192);

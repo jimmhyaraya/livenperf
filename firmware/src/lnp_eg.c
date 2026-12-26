@@ -263,6 +263,8 @@ static const uint8_t EG_TABS[8] = {1, 17, 8, 2, 31, 1, 5, 17};
 UI_SMALL static uint32_t lnp_eg_line(const track_t *t)
 {
     const int16_t *v = t->p;
+    if (CZ_ISFULL(v))                                    /* (a complete tone: its LINE SELECT) */
+        return (uint32_t)v[CF_SEL] & 3u;
     if (v[P_X2] <= 0 || (!v[P_E4] && !v[P_E5] && !v[P_X0] && !v[P_X1]))
         return 0;
     return v[P_X14] <= 0 ? 1u : v[P_X0] || v[P_X1] ? 2u : 3u;
@@ -271,6 +273,10 @@ UI_SMALL static void lnp_eg_line_set(track_t *t, uint32_t n)   /* the sound's ow
 {
     int32_t l1 = lnp_eg_was(t, P_X14), l2 = lnp_eg_was(t, P_X2), w = lnp_eg_was(t, P_X0), h = lnp_eg_was(t, P_X1);
     int32_t c = lnp_eg_was(t, P_E4);
+    if (CZ_ISFULL(t->p)) {
+        lnp_eg_set(t, CF_SEL, (int32_t)n);
+        return;
+    }
     lnp_eg_set(t, P_X14, n == 1u ? 0 : l1 > 0 ? l1 : 127);
     lnp_eg_set(t, P_X2, n == 0u ? 0 : l2 <= 0 ? 127 : n == 1u && l2 < l1 ? l1 : l2);   /* (alone: as loud as line 1) */
     if (n == 1u)
@@ -298,8 +304,8 @@ UI_SMALL static int lnp_eg_lit(const track_t *t, const lnp_egt_t *g, uint32_t p)
     if (p == EG_RESET)
         return lnp_eg_on();
     if (p >= 8u) {
-        if ((g->no >> (p - 8u)) & 1u)
-            return -1;
+        if ((g->no >> (p - 8u)) & 1u || ((p == EG_FENV || p == EG_VENV) && g->eng == ENGI_PHASE && CZ_ISFULL(t->p)))
+            return -1;                                   /* (a complete J-CZ1 tone: its envelopes are its six) */
         v = t->p[P_VOICE];
         if (p == EG_MONO)
             return v == V_MONO || v == V_LEGATO;

@@ -248,7 +248,7 @@ int main(void)
     CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: a USER slot past any board's last, rc 2");
     memcpy(bank, bank2, sizeof bank); B5[0].pl[0].rlo = 0, B5[0].pl[0].rhi = 0x80u;
     CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "2.0 bank: a USER reference to slot 0, rc 2");
-    /* (2.0) one past this unit's, in another board's (the SMK's 714 on the FM-1): taken, played as a USER sound
+    /* (2.0) one past this unit's, in another board's (the SMK's 672 on the FM-1): taken, played as a USER sound
      * gone (tests/lnp_xplat_test.c) */
     memcpy(bank, bank2, sizeof bank); B5[0].pl[0].level = 128;
     CHECK(bk_put(41, (const uint8_t *)bank, sizeof bank) == 2, "bank: level 128, rc 2");

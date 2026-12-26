@@ -74,7 +74,7 @@ typedef struct {
 _Static_assert(sizeof(up_rec_t) == 160 && sizeof(up_crec_t) == 90 && sizeof(up_bank_t) == 3784 &&
                sizeof(up_bank_t) <= ST_PAYLOAD_MAX && sizeof(up_bank2_t) == 3840 && sizeof(up_bank1_t) == 3080,
                "user preset layout");
-_Static_assert(UP_NBANK * UP_PER_BANK == UP_SLOTS && UP_SLOTS < 0x7FFFu, "user presets: whole banks, 15 bits");
+_Static_assert((UP_NBANK - 1u) * UP_PER_BANK == UP_SLOTS && UP_SLOTS < 0x7FFFu, "user presets: whole banks, 15 bits");
 _Static_assert(P_COUNT <= UP_PMAX && P_COUNT < 128 && P_AT == UP_ATI && P_E0 > UP_ATI, "user preset record: P_COUNT");
 #ifdef UP_HOST
 static up_bank_t up_bank[UP_NBANK];
@@ -102,6 +102,7 @@ UI_SMALL static int up_cvalid(const up_crec_t *r)
 }
 
 UI_SMALL static int up_used(uint32_t k) { return k < UP_SLOTS && up_cvalid(up_crec(k)); }
+#define up_used_at(k) up_cvalid(up_crec(k))       /* (2.7: the last bank's places too, lnp_czt.c) */
 
 UI_SMALL static int up_bank_ok(const up_bank_t *bk, int len)   /* a bank of this layout, whole */
 {
@@ -432,11 +433,16 @@ UI_SMALL static const up_rec_t *up_old(uint32_t s)
  * once: slot k stays slot k (the songs, the favourites, the tracks name them so). Bank b in turn, from b = 0, while it
  * is not 1.4's: it reads the old banks k / 24 of its slots, b's own and later ones only (42 b / 24 >= b), so a cut
  * leaves it old, as the ones after it: the next power-on goes on. Its kind: a factory sound's name, its kind */
+UI_SMALL static int czt_get(uint32_t n, cz_tone_t *q);
 UI_SMALL static void up_boot(void)
 {
     uint32_t b, k, n;
     for (b = 0; b < UP_NBANK; b++)
         up_bank_find(b);
+    cz_store = czt_get;
+    for (k = 0; k < UP_PER_BANK; k++)                    /* (2.7: sounds of a version before in the last bank: kept, not listed) */
+        if (up_used_at(UP_SLOTS + k))
+            cz_say = BOARD_SMK37 ? "USER 673-714 NOT LISTED" : "USER 505-546 NOT LISTED";
 #if FELUCCA_FLASH
     if (!flash_ok)
         return;
@@ -495,12 +501,24 @@ UI_SMALL static int up_putc(uint32_t k, const up_crec_t *c)
     up_bank_find(b);
     return rc;
 }
+#include "lnp_czt.c"             /* (LIVEnPERF 2.7) J-CZ1's envelopes edited, in the last bank */
+static uint32_t up_tref;                         /* (2.7) .. the TREF the last record written got, 0: it needed none */
 /* slot k = *r (0: erase), its kind (UP_KIND_KEEP: the slot's) */
 UI_SMALL static int up_putx(uint32_t k, const up_rec_t *r, const int16_t *x, uint32_t kind)   /* x: P_X0.., 0: a record of before 2.6 */
 {
     up_crec_t c;
     if (!r)
         return up_putc(k, 0);
+    up_tref = 0;
+    if (r->engine == ENGI_PHASE && x && x[CZ_HW - P_X0] == 2 && x[CZ_TREF - P_X0] == CZ_T_LIVE) {   /* (2.7) its envelopes first */
+        int16_t y[NPX + 1u];
+        int32_t n = is_drum(TSEL) ? 0 : czt_put(k, &cz_tb[(uint32_t)(TSEL - trk) % NPART][2]);
+        if (n <= 0)
+            return 4;
+        memcpy(y, x, sizeof y);
+        y[CZ_TREF - P_X0] = (int16_t)n, up_tref = (uint32_t)n;
+        up_enc(&c, r, y, kind == UP_KIND_KEEP ? up_kind(k) : kind);
+    } else
     up_enc(&c, r, x, kind == UP_KIND_KEEP ? up_kind(k) : kind);
     return up_putc(k, &c);
 }
@@ -545,7 +563,10 @@ UI_SMALL static int up_store(uint32_t k, const char *name)
     }
     for (i = 0; i < P_COUNT; i++)
         r.p[i] = TSEL->p[i];
-    return up_putx(k, &r, &TSEL->p[P_X0], user_of(TSEL) < UP_SLOTS ? up_kind(user_of(TSEL)) : up_kind_of(TSEL->eng_req, TSEL->preset));
+    i = (uint32_t)up_putx(k, &r, &TSEL->p[P_X0], user_of(TSEL) < UP_SLOTS ? up_kind(user_of(TSEL)) : up_kind_of(TSEL->eng_req, TSEL->preset));
+    if (!i && up_tref)
+        czt_live(TSEL, up_tref);
+    return (int)i;
 }                                                        /* (1.4: the kind of what it came from) */
 
 /* slot k -> the selected part's sound: engine and every parameter except its mix (LEVEL,

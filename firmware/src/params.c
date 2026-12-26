@@ -673,6 +673,8 @@ static int page_shown(const page_t *pg)
     if (PK_ON && (pg->scope == SC_ENGINE || (!is_drum(TSEL) &&
         (ENGINES[TSEL->eng_req % NENGINES]->panel && pg->scope == SC_TRACK && pg->id[0] >= P_X0 && pg->id[0] < P_X0 + 8u))))
         return 0;                                        /* (2.7: the panel's rows are the EDIT pages) */
+    if (pg->scope == SC_TRACK && pg->id[0] == CZ_DA && !is_drum(TSEL) && TSEL->eng_req == ENGI_PHASE && CZ_ISFULL(TSEL->p))
+        return 0;                                        /* (2.7: ENV DCW: a complete tone's envelopes are on its panel) */
     if (pg->scope == SC_TRACK && pg->id[0] >= P_X0 && pg->id[0] < P_NALL) {   /* (2.6: none of the page's four, no page) */
         const engine_t *e = ENGINES[TSEL->eng_req % NENGINES];
         uint32_t i, n = 0;
