@@ -15,7 +15,7 @@ let GR = null;                                          // (2.0) graphs.js, load
 import * as PG from "./patgrid.js";
 import * as BK from "./backup.js";
 import { KITS, kitSlots, kitLabel, isUserKit, kitList, kitNm, GM_AS } from "./kits.js";
-import { USER_KINDS } from "./soundfile.js";
+import { USER_KINDS, setUnitFw } from "./soundfile.js";
 import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, czRef, czPlace, czRecords, putCzRecords, CZT, decodeUsers, decodeUpBank3, encodeUserBank, withoutNewer, newerLost, uLabel, mapByCount, upName, fit26, engineLabel, engineIndex, engineChoices, UP3, RETIRED, userNow, usersGone, NEAR_CHIP, NEAR_OPS4, NEAR_WAVE, is26u, is27u, hasOwn, cutP, recsFor, engineAt, oldName, ALIAS, presetChoices, OWN } from "./soundfile.js";
 import { unitText as pageText, descNow, FOLLOW } from "./unitsay.js";
 import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P, crc32, DeviceError } from "./proto.js";
@@ -60,7 +60,7 @@ import { keeper, EDITIONS } from "./keep.js";
 import { unitVers, stamp, newer } from "./soundver.js";
 for (const k of Object.keys(KIT_STR)) Object.assign(STR[k], KIT_STR[k], LANG_STR[k], YE_STR[k]);   // (the user drum kits' page, kept apart)
 
-export const EDITOR_VERSION = "0.43.5";
+export const EDITOR_VERSION = "0.43.6";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -447,6 +447,7 @@ async function read(force, keep = false) {
     await st.read(dev.rq, progress, keep); erasedHere.clear();
     await namesRead();
     unitName = unitOf(dev, st.info);
+    setUnitFw(dev.id ? dev.id.version : is27u(st.info) ? 567270 : 0);   // (the emulator has no USB identity)
     const v = dev.id ? lnpVersion(dev.id.version) : "";
     dev.label = dev.id ? unitName + v : dev.name.includes(unitName) ? dev.name : `${unitName} · ${dev.name}`;
     const used = st.songs.filter((s) => s.used).length;

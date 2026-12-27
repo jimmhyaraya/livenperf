@@ -14,8 +14,8 @@
 //            x?: [24 values] (2.6: the engine's own values past its eight, ids 72..95; none: a sound of before 2.6),
 //            vint?: 1..10 (VINTAGE, id 96, any engine's; none: 0) }
 // A value the target firmware lacks takes its default; one it has more of is left out (said in the warnings).
-import { LNP, P_AT, P_AT_DEF } from "./format.js?v=8e9c950e";
-import { XPK } from "./xpack.js?v=8e9c950e";
+import { LNP, P_AT, P_AT_DEF } from "./format.js?v=447d31f9";
+import { XPK } from "./xpack.js?v=447d31f9";
 
 export const SOUND_FORMAT = "livenperf-sound", SOUND_VERSION = 1;
 export const UP = { MAGIC: 0x31425055, RSIZE: 192, NSLOT: 16, BANK: 8 + 16 * 192, SLOTS: 32, USED: 0xA5, VER: 1, PMAX: 72, OBJ0: 6 };
@@ -55,6 +55,9 @@ function pack27(e, x, b, o) {
 // does this sound need the packed form? (the same sound without: 2.6 reads it too)
 const needs27 = (e, p) => !!PK.E[e] && PK.E[e].some(([k, , , max, def, y]) => (NEW27[e](k) && (p[OWN.ID0 + k] | 0) !== def) || (y !== undefined && p[OWN.ID0 + k] >= max && p[OWN.ID0 + y] > 0));
 export const is27u = (info) => !!info && is26u(info) && (info.engines || [])[3] === "-";
+// the connected unit's identity number (567XYZ), said at each connection
+let unitFw = 0;
+export const setUnitFw = (v) => { unitFw = v >= 567000 && v <= 567999 ? v : 0; };
 export const hasOwn = (p) => !!p && p.length > OWN.ID0;
 export const cutP = (p, np) => [...p.slice(0, np), ...p.slice(OWN.ID0)];   // (p's np values, and its engine's own when it has them)
 // J-FISA (29) is stored as engine 7 (WHEEL, now J-B3) with REG 16..23, as 2.5 plays it
@@ -232,9 +235,13 @@ export function encodeUpBank3(recs, raw) {
   if (raw && raw.length === UP3.BANK) b.set(raw);
   const v = new DataView(b.buffer);
   v.setUint32(0, UP3.MAGIC, true);
+  // a sound nobody changed keeps its bytes as the unit wrote them: saving another one of its bank never rewrites it
+  const was = raw && raw.length === UP3.BANK ? decodeUpBank3(raw) : [], same = (a, z) => !!a && !a.newer && a.engine === z.engine && a.kind === z.kind && a.name === z.name && a.np === z.np && a.p.length === z.p.length && a.p.every((x, i) => x === z.p[i]);
   recs.forEach((r, k) => {
     if (r === undefined || k >= UP3.NSLOT) return;
     const o = 4 + k * UP3.RSIZE;
+    // (but a J-CZ1 the editor left in the places of before, which a 2.7 misreads, is written again, packed: that puts it right)
+    if (r && !r.newer && same(was[k], r) && !(unitFw >= 567270 && r.engine === 2 && r.own && !r.pk)) return;
     b.fill(0, o, o + UP3.RSIZE);
     if (!r) return;
     if (r.newer) { b.set(r.raw, o); return; }
@@ -248,7 +255,9 @@ export function encodeUpBank3(recs, raw) {
       if (i === P_AT) { const a = Math.max(-32768, Math.min(32767, p[i] | 0)); v.setInt8(o + 17, a >> 8); b[o + 18 + i] = a & 255; }
       else v.setInt8(o + 18 + i, Math.max(-128, Math.min(127, (i === PRIO ? vintByte(p[i] | 0, vt) : p[i] | 0) + (fisa && i === REG ? 16 : 0))));
     }
-    if (at && needs27(r.engine, p)) { b[o + 16] |= OWN.BIT | PK.BIT; pack27(r.engine, p.slice(OWN.ID0), b, o); }
+    // J-CZ1 and J-PRO of a 2.7 or later are always packed, as the unit writes them: in the places of before, a 2.7 reads other values
+    // of theirs (J-CZ1's mode among them)
+    if (at && (needs27(r.engine, p) || ((r.pk || unitFw >= 567270) && PK.E[r.engine]))) { b[o + 16] |= OWN.BIT | PK.BIT; pack27(r.engine, p.slice(OWN.ID0), b, o); }
     else if (at) { b[o + 16] |= OWN.BIT; at.forEach((id, i) => v.setInt8(o + 18 + id, Math.max(-128, Math.min(127, p[OWN.ID0 + i] | 0)))); }
   });
   return b;
