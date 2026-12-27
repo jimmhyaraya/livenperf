@@ -122,7 +122,6 @@ UI_SMALL static void lnp_player_cut(uint32_t t)  /* player t's notes, its LATCH 
  * step says it and changes nothing; the next one, LNP_DQ_REST after the last (a turn does not answer itself) and while
  * the text is up, changes, and the edit is lost. Never in Show. Its LAYER partner asked for: it still plays, not left.
  * 1: held */
-#define LNP_LEAVE_TXT "EDITS LOST IF YOU GO ON"
 UI_SMALL static int lnp_leave_held(uint32_t to)
 {
     static uint32_t t0 __attribute__((section(".bss.lnp_tail")));
@@ -137,6 +136,7 @@ UI_SMALL static int lnp_leave_held(uint32_t to)
         return !rest;
     }
     ui_message(LNP_LEAVE_TXT);
+    lnp_lv_by = lnp_lv_id;                               /* (any other control: a no, lnp_lv_touch) */
     ui.msg_t = (uint8_t)(LNP_NSV_MS / UI_TICK_MS);
     ui.force = 1;
     return 1;

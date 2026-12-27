@@ -2317,6 +2317,7 @@ UI_SMALL static void lnp_bw_poll(void)
     for (r = 0; t && r < 7u; r++)
         if ((t >> r) & 1u)
             lnp_nsv_touch(LNP_NS_KNOB(r));
+    lnp_lv_id = 0;
     if (!lnp_nsv)
         lnp_bw_ask = 0;
 }

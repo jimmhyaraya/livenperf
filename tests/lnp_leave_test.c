@@ -5,6 +5,7 @@
  *   1. a preset edited and another asked for (the wheel): said, not changed; again: changed, the edit gone, no mark, Show
  *      at the first HOME of 3 s; back on it: as stored. The turn that asked does not answer itself; the text gone: asked
  *      again; saved first: not asked
+ *   1b. another control between: a no; the keys played: not one
  *   2. a note held on the preset left keeps its sound; gone once it is silent. Its LAYER is not leaving it: nothing asked
  *   3. Show: never asked; entered with the preset edited: at once, the edit there until another one is chosen
  *   4. SAVE held on a preset's own page: that preset, never the bank nor a kit: a factory one into a USER, its place on it;
@@ -90,6 +91,15 @@ int main(int ac, char **av)
     CHECK(lnp_place == 0 && TSEL->p[P_ATK] == a0, "back at once: as stored: place %u, %d", lnp_place, TSEL->p[P_ATK]);
     fresh(), edit();
     CHECK(lnp_snd_pick(3) && lnp_place == 0 && said(ASK), "the remote's, the keys' pick: the same: %u %s", lnp_place, ui.msg);
+    /* 1b. another control between: a no, asked again; a key played: not one (heard, then on to the next) */
+    fresh(), edit(), knob(EN_SELECT, 1), press(B_OCTUP), fm1_ms += 500;
+    CHECK(!said(ASK), "OCT+: a no, the text gone");
+    knob(EN_SELECT, 1);
+    CHECK(lnp_place == 0 && said(ASK), "then asked again: place %u, %s", lnp_place, ui.msg);
+    knob(EN_K1, 1), knob(EN_SELECT, 1);
+    CHECK(lnp_place == 0 && said(ASK), "KNOB 1 between: asked again: place %u, %s", lnp_place, ui.msg);
+    lnp_on_touch(0, 1u), frames(2), knob(EN_SELECT, 1);
+    CHECK(lnp_place == 1, "a key played between: on: place %u, %s", lnp_place, ui.msg);
     /* 2. */
     fresh(), edit(), t = song.sel;
     trk_note_on(&trk[t], 60, 100), knob(EN_SELECT, 1), knob(EN_SELECT, 1), frames(60);

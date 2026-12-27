@@ -1834,9 +1834,25 @@ UI_SMALL static int lnp_ns_bank(uint32_t id)            /* a control that can as
 }
 /* a control touched (lnp_on_touch, lnp_bw_poll, the pedals' and a PC's): not the one that asked: no, the question
  * gone, its text with it. The cue held's question: any control that asks for a bank may answer it, for its bank */
+#define LNP_LEAVE_TXT "EDITS LOST IF YOU GO ON"          /* (2.7.x) lnp_play.c lnp_leave_held, as this question: */
+static uint16_t lnp_lv_by __attribute__((section(".bss.lnp_tail")));   /* who asked, 0 a knob, known at the pass's end */
+static uint16_t lnp_lv_id __attribute__((section(".bss.lnp_tail")));   /* touched this pass (lnp_bw_poll ends it) */
+UI_SMALL static void lnp_lv_touch(uint32_t id)          /* another control: a no; the keys play on, not one; pads, any */
+{
+    if (id == LNP_NS_KEYS)
+        return;
+    lnp_lv_id = (uint16_t)id;
+    if (!ui.msg_t || !str_eq(ui.msg, LNP_LEAVE_TXT))
+        return;
+    if (!lnp_lv_by)
+        lnp_lv_by = (uint16_t)id;
+    else if (id != lnp_lv_by && !(id >= 0x500u && (id ^ lnp_lv_by) < 0x100u))
+        ui.msg_t = 0, ui.force = 1;
+}
 UI_SMALL static void lnp_nsv_touch(uint32_t id)
 {
     uint32_t w = lnp_nsv_key >> 16;
+    lnp_lv_touch(id);
     lnp_kit_touch(id);                                   /* (2.5: KIT NOT SAVED: AGAIN, the same rule) */
     if ((lnp_sh_q || lnp_sh_ok) && id != LNP_NS_BTN(panel.btn[B_HOME]))
         lnp_sh_off();                                    /* (2.5: HOME's question before Show, the same rule) */
