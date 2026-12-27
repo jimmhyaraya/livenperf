@@ -624,8 +624,8 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
     <li><b>Going back to 2.6.</b> J-PRO and J-CZ1 USER presets saved in 2.7 look like empty places there. They are not erased: they come back on 2.7, unless they are saved over in 2.6. J-OBX presets load there but may sound different. A full backup before updating is recommended.</li>
     <li><b>MIDI LEARN on J-PRO.</b> CUTOFF can be learned; some of the new J-PRO values cannot.</li>
   </ul>
-  <h3 id="known-problems">Known problems in 2.7</h3>
-  <p>Known in LIVEnPERF 2.7 on the <span class="nw">FM-1</span> and the <span class="nw">SMK-37</span>. We are working on them for a later version. <a href="https://github.com/jimmhyaraya/livenperf/releases/tag/v2.7">2.7 release notes</a>.</p>
+  <h3 id="known-problems">Known problems in 2.7.1</h3>
+  <p>Known in LIVEnPERF 2.7.1 on the <span class="nw">FM-1</span> and the <span class="nw">SMK-37</span>. We are working on them for a later version. <a href="https://github.com/jimmhyaraya/livenperf/releases/tag/v2.7.1">2.7.1 release notes</a>.</p>
   <ul>
     <li><b>Starting a USB recording at maximum load (SMK-37).</b> With a very heavy sound, eight notes, the drums and KILL MID at once, the sound may cut out for an instant in the first second of the recording, and one or two notes may drop. In our tests on the SMK-37 Pro it happened in 9 of 60 starts, once at most in each, and in none of 20 at a normal load. At that same maximum load, 2.6.2 cut out in 13 of 60, when the chord was struck.</li>
     <li><b>USB recording at 48 kHz.</b> At 48 kHz, a very heavy sound with drums and a PUNCH effect may record with dropouts. Measured on the SMK-37 Pro; not measured on the FM-1. The factory setting is 44.1 kHz.</li>
@@ -1514,7 +1514,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 
 <section id="install">
   <h2>10. Installing and updating</h2>
-  <p><a href="#known-problems">Known problems in 2.7</a>.</p>
+  <p><a href="#known-problems">Known problems in 2.7.1</a>.</p>
   <div class="note" id="beta-install"><b>Beta firmware: compatibility may break.</b> LIVEnPERF and Yei Edition are in beta testing. We are making major changes to the sound engines, and some updates may not keep the sounds, songs or settings you saved with earlier versions. We need this freedom now so that old limits don't hold back future versions. Before you update, back up anything you want to keep, and note that older backups may not load in newer versions. We will clearly announce the first release that guarantees backward compatibility.</div>
   <div class="note" id="user-places"><b>USER has 42 fewer places: 504 on the <span class="nw">FM-1</span> (546 before), 672 on the <span class="nw">SMK-37</span> (714 before).</b> The last 42 now keep the envelopes edited on J-CZ1. If you have presets in USER 505-546 (FM-1) or 673-714 (SMK-37), <b>before updating</b> copy each one to a lower free place, and put that copy in the banks that use it. After updating they are not erased, but they are not listed and cannot be played: a bank that uses one shows EMPTY in that place and plays an INIT sound. The unit says USER 505-546 NOT LISTED (or 673-714) at power-on. Each one also leaves one place less for J-CZ1 envelopes.</div>
   <div class="note" id="rename-26"><b>If you come from 2.6.</b> In 2.6, changing the name or the TYPE (USER &gt; NAME) of a USER sound made with a J engine changed the sound permanently. 2.7 fixes it. A sound already renamed with 2.6 is not repaired; it can be recovered from a backup made before. On VIBE FM, which stays on 2.6, do not rename or change the TYPE of USER sounds made with a J engine or with SAMPLE.</div>
