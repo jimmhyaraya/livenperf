@@ -109,7 +109,7 @@ int main(void)
     FORK(lists_on_row(0); edit_preset();
          CHECK(g_now() == GR_LSND && lnp_snd_sel == 0u && lnp_snd_edited(0), "BANK PRESETS on row 1, the preset edited");
          knob(EN_K1, -1);
-         CHECK(lnp_snd_sel == 0u && trk[0].p[P_ATK] == atk0 && lnp_snd_edited(0) && !msg_is("NOT SAVED: AGAIN TO GO"),
+         CHECK(lnp_snd_sel == 0u && trk[0].p[P_ATK] == atk0 && lnp_snd_edited(0) && !msg_is(LNP_LEAVE_TXT),
                "Q1: KNOB 1 against the end stop: nothing, the edit kept (%d, %d; %s)", trk[0].p[P_ATK], atk0, msg());
          knob(EN_SELECT, -1);
          CHECK(lnp_snd_sel == 0u && trk[0].p[P_ATK] == atk0 && lnp_snd_edited(0),
@@ -119,12 +119,12 @@ int main(void)
                trk[0].p[P_ATK]));
     FORK(lists_on_row(0); edit_preset();
          fm1_ms += 600; knob_now(EN_K1, 1); frames(2);
-         CHECK(lnp_snd_sel == 0u && trk[0].p[P_ATK] == atk0 && msg_is("NOT SAVED: AGAIN TO GO"),
+         CHECK(lnp_snd_sel == 0u && trk[0].p[P_ATK] == atk0 && msg_is(LNP_LEAVE_TXT),
                "Q1: KNOB 1 a row away, the preset edited: NOT SAVED asked, nothing heard (%u, %s)", lnp_snd_sel, msg());
          fm1_ms += 100; knob_now(EN_K1, 1); frames(2);
          CHECK(lnp_snd_sel == 0u && trk[0].p[P_ATK] == atk0, "Q1: the turn that asked never answers it (%u)", lnp_snd_sel);
          fm1_ms += 600; knob_now(EN_K1, 1); frames(2);
-         CHECK(lnp_snd_sel == 1u && !msg_is("NOT SAVED: AGAIN TO GO"), "Q1: a detent after a rest: the next row (%u)",
+         CHECK(lnp_snd_sel == 1u && !msg_is(LNP_LEAVE_TXT), "Q1: a detent after a rest: the next row (%u)",
                lnp_snd_sel);
          fm1_ms += 600; knob_now(EN_K1, -1); frames(2);
          CHECK(lnp_snd_sel == 0u && trk[0].p[P_ATK] == atk0 && lnp_snd_edited(0),
@@ -133,16 +133,16 @@ int main(void)
          CHECK(lnp_stage && trk[0].p[P_ATK] == atk0 && lnp_tsnd[0] == 0u, "Q1: HOME: the edit kept (%d)", trk[0].p[P_ATK]));
     FORK(lists_on_row(0); edit_preset();
          fm1_ms += 600; knob_now(EN_SELECT, 1); frames(2);
-         CHECK(lnp_snd_sel == 0u && trk[0].p[P_ATK] == atk0 && msg_is("NOT SAVED: AGAIN TO GO"),
+         CHECK(lnp_snd_sel == 0u && trk[0].p[P_ATK] == atk0 && msg_is(LNP_LEAVE_TXT),
                "Q1: the presets' wheel a row away: NOT SAVED asked (%u, %s)", lnp_snd_sel, msg());
          fm1_ms += 600; knob_now(EN_SELECT, 1); frames(2);
          CHECK(lnp_snd_sel == 1u, "Q1: the wheel again after a rest: the next row (%u)", lnp_snd_sel));
     FORK(lists_on_row(0); edit_preset();                 /* (another control: a no) */
          fm1_ms += 600; knob_now(EN_K1, 1); frames(2);
-         CHECK(msg_is("NOT SAVED: AGAIN TO GO"), "Q1: asked (%s)", msg());
+         CHECK(msg_is(LNP_LEAVE_TXT), "Q1: asked (%s)", msg());
          fm1_ms += 600; knob_now(EN_K3, 1); frames(2);
          fm1_ms += 600; knob_now(EN_K1, 1); frames(2);
-         CHECK(lnp_snd_sel == 0u && msg_is("NOT SAVED: AGAIN TO GO") && trk[0].p[P_ATK] == atk0,
+         CHECK(lnp_snd_sel == 0u && msg_is(LNP_LEAVE_TXT) && trk[0].p[P_ATK] == atk0,
                "Q1: KNOB 3 between: asked again, not gone (%u, %s)", lnp_snd_sel, msg()));
     FORK(lists_on_row(0);                                /* (nothing edited: at once, as ever) */
          knob(EN_K1, 1);

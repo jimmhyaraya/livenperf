@@ -3737,28 +3737,18 @@ UI_SMALL static void lnp_store_chosen(uint32_t n, uint32_t t)
  * (lnp_nsv_ask: any other control a no, lnp_nsv_touch); the turn that asked never answers it, a detent after
  * LNP_DQ_REST within the 2 s does (as GROOVE's, lnp_drum_held). A row already heard over it (lnp_pv): asked before. 1:
  * held */
+static int lnp_leave_held(uint32_t to);
 UI_SMALL static int lnp_pv_held(uint32_t n)
 {
-    static uint32_t t0;
     const lnp_song_t *s = lnp_song(lnp_cur);
-    uint32_t now = fm1_ms, rest = now - t0 >= LNP_DQ_REST, key = LNP_NS_KNOB(EN_K1) << 16 | 0x3E00u, o, ti;
-    t0 = now;
+    uint32_t o, ti;
     if (lnp_show || n >= LNP_SNDS || lnp_snd_kind(s, n) != LNP_SND_PART)
         return 0;                                    /* (an empty place heard nowhere; the drums: no preset's edit) */
     o = lnp_pv_osel ? lnp_pv_osel - 1u : song.sel;
     ti = o < NPART ? o : 0u;
     if ((lnp_pv.on && lnp_pv.trk == ti) || !lnp_snd_edited(ti))
         return 0;
-    if (lnp_nsv_shown() && lnp_nsv_key == key) {
-        if (!rest)
-            return 1;                                /* (the turn that asked: not its answer) */
-        lnp_nsv = 0, lnp_nsv_key = 0;
-        if (lnp_nsv_said())
-            ui.msg_t = 0;
-        return 0;
-    }
-    lnp_nsv_ask(key);
-    return 1;
+    return lnp_leave_held(n);                        /* (2.7.x: one question for every way to another preset) */
 }
 /* (2.3.1) STORE: track t's sound into place n (BANK PRESETS' KNOB 4 STORE; SAVE held on a preset's pages, UX's
  * guardado-2.3.1 B): edited, into its own USER sound or, a factory preset, the first free one, which place n then
@@ -3862,8 +3852,12 @@ UI_SMALL static int lnp_preset_save_do(int st)          /* st: STAGE, with ENGIN
 {
     uint32_t t = song.sel, n, k, o, ko = UP_SLOTS;
     char b[28], l[5];
-    int mine, rc, lsnd = lnp_cur != LNP_NONE && !lnp_stage && !ui.home && !ui.menu && cur_page()->graph == GR_LSND;
-    if (lnp_cur == LNP_NONE || (!lsnd && !st && !lnp_on_preset_page()) || !lnp_snd_edited(t))
+    int mine, rc, was, bk = st, pg = lnp_on_preset_page(), lsnd = lnp_cur != LNP_NONE && !lnp_stage && !ui.home && !ui.menu && cur_page()->graph == GR_LSND;
+    if (lnp_cur == LNP_NONE || (!lsnd && !st && !pg))
+        return 0;
+    if (pg && (cur_fam() == FAM_SCL ? lnp_hdr_t0 || lnp_unsaved() : cur_fam() == FAM_ARP && lnp_snd_arp_pat(t) && lnp_unsaved()))
+        bk = 1;                                          /* (2.7.x: ROOT, SCALE and the PAT's arp are the bank's: with it) */
+    if (!lnp_snd_edited(t) && (!pg || bk))
         return 0;
     if (lsnd && (t >= NPART || lnp_pv_osel || (lnp_pv.on && lnp_pv.trk == t) || lnp_tsnd[t % 3u] != lnp_snd_sel))
         return 0;                                        /* (2.3.1, the coordinator: BANK PRESETS, the row marked the
@@ -3871,6 +3865,19 @@ UI_SMALL static int lnp_preset_save_do(int st)          /* st: STAGE, with ENGIN
     n = lnp_tsnd[t % 3u];
     if (lnp_bun_lent() != t && (n >= LNP_SNDS || lnp_snd_kind(lnp_song(lnp_cur), n) != LNP_SND_PART))
         return 0;
+    was = lnp_unsaved_snd();
+    if (!lnp_snd_edited(t)) {                            /* (2.7.x, Jim: a preset's page never saves the bank: its LEVEL, PAN */
+        const lnp_snd_t *d = &lnp_song(lnp_cur)->snd[n % LNP_SNDS];   /* into its place; nothing turned: said) */
+        if (lnp_bun_lent() == t ||
+            (TSEL->p[P_LEVEL] == (LNP_SP(d, P_LEVEL) == LNP_LV5_OWN ? LNP_LV_DEF : LNP_SP(d, P_LEVEL) & 127) &&
+             TSEL->p[P_PAN] == (LNP_SP(d, P_PAN) == LNP_PAN_OWN ? 0 : LNP_SP(d, P_PAN)))) {
+            ui_message("NO CHANGES TO SAVE");
+            return 1;
+        }
+        if (lnp_store_do(n, t, &ko) == LNP_STO_OK)
+            lnp_set_save(), ui_message("PRESET STORED");
+        return 1;
+    }
     k = user_of(TSEL);
     mine = k < UP_SLOTS;
     if (mine && (o = lnp_user_in(k, lnp_cur)) != 0u && !lnp_sarm_is(LNP_ARM_PSAVE)) {
@@ -3907,7 +3914,9 @@ UI_SMALL static int lnp_preset_save_do(int st)          /* st: STAGE, with ENGIN
     if (lnp_bun.on && lnp_bun.t == t)                    /* (2.5, QA Web: a USER opened from ALL PRESETS, this place's own: */
         lnp_bun_take();                                  /* HOME gave back its sound before the store, NOT SAVED) */
     up_slot_label(l, ko < UP_SLOTS ? ko : k);
-    if (lnp_grv_edited()) {                              /* (the GRID edited too: with the bank, as SAVE held anywhere; */
+    if (!bk && !was && !LNP_ED_STAGING())
+        lnp_load_crc = lnp_cap_crc();                    /* (2.7.x: the preset alone; nothing else changed since the load) */
+    if (bk && lnp_grv_edited()) {                              /* (the GRID edited too: with the bank, as SAVE held anywhere; */
         uint32_t u = 0;                                  /* 2.3.1, the coordinator: no room for its groove, the bank */
         const char *gm = lnp_grv_keep(&u);               /* not saved, the preset stored) */
         if (gm && lnp_grv_noroom(gm)) {
@@ -3918,7 +3927,7 @@ UI_SMALL static int lnp_preset_save_do(int st)          /* st: STAGE, with ENGIN
             return 1;
         }
     }
-    if (lnp_put(lnp_cur, 1) != 0) {
+    if (bk && lnp_put(lnp_cur, 1) != 0) {
         ui_message("SAVE FAILED");
         return 1;
     }
@@ -3931,7 +3940,10 @@ UI_SMALL static int lnp_preset_save_do(int st)          /* st: STAGE, with ENGIN
         str_cpy(b, "PRESET SAVED AS ", sizeof b);
         str_cpy(b + 16, l, sizeof b - 16);
     }
-    lnp_say2(b, "BANK SAVED");
+    if (bk)
+        lnp_say2(b, "BANK SAVED");
+    else
+        lnp_say_saved(b);                                /* (2.7.x, Jim: the preset, not the bank; its place on it, above) */
     return 1;
 }
 UI_SMALL static int lnp_preset_save(void)
@@ -4020,7 +4032,7 @@ UI_SMALL static void lnp_knob_snd(uint32_t slot, int32_t steps)
     } else if (slot == 1u) {                         /* TO (2.0): the sound chosen (it is in the song already) */
         if (lnp_snd_kind(s, n) == LNP_SND_EMPTY) {
             ui_message("EMPTY PLACE");
-        } else {
+        } else if (!lnp_leave_held(n)) {
             if (lnp_pv.on && lnp_pv.snd == n && lnp_pv.trk < NPART)
                 lnp_pv_keep();
             else
@@ -4045,6 +4057,7 @@ UI_SMALL static void lnp_knob_snd(uint32_t slot, int32_t steps)
     } else if (slot == 6u && lnp_snd_kind(s, n) != LNP_SND_PART) {   /* (2.1, QA F21-03: INIT is the row's, as STORE and
                                                       * CLEAR: no question on an empty place, nor on the drums) */
         ui_message(lnp_snd_kind(s, n) == LNP_SND_EMPTY ? "EMPTY PLACE" : "NOT ON DRUMS");
+    } else if (slot == 6u && !lnp_pv.on && lnp_leave_held(n)) {   /* (2.7.x: INIT of another place: the edit said first) */
     } else if (slot == 6u && lnp_armed(0xDFu, "INIT")) {   /* INIT: place n's preset from its engine's start (2.1, QA
                                                       * F21-03: the row highlighted, was the KEY's; the keys on it, as TO) */
         lnp_pv_end(1);

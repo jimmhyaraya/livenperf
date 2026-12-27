@@ -547,16 +547,13 @@ UI_SMALL static void lnp_snd_forget(uint32_t t)          /* (2.1, V21-05) track 
         sync_reload = 1;
     ui.force = 1;
 }
+static int lnp_any_snd_edited(void);
 UI_SMALL static const char *lnp_saved_msg(void)          /* "BANK SAVED", or that a sound's edit is not with it (2.1:
                                                           * ui.msg holds 23; QA M21-18: the colon's space, "SAVED: PRESET
                                                           * NOT STORED" is 24, so the edit's, 22; 2.2, QA NF-03: one form
                                                           * for SAVE, Show and a player taken, PRESET UNSTORED, 22 at most) */
 {
-    uint32_t t;
-    for (t = 0; t < NPART; t++)
-        if (lnp_snd_edited(t))
-            return "SAVED: PRESET UNSTORED";
-    return "BANK SAVED";
+    return lnp_any_snd_edited() ? "SAVED: PRESET UNSTORED" : "BANK SAVED";
 }
 static int lnp_fac_live(uint32_t *e, uint32_t *p);
 /* (2.6, Jim on the Pro: SYNC LEAD chosen, the red mark with nothing edited) the bank's sound d on player tr as
@@ -1521,6 +1518,9 @@ UI_SMALL static uint32_t lnp_load_place(const lnp_song_t *s, const lnp_scn_t *sc
         ;
     return n < LNP_SNDS ? n : LNP_NONE;
 }
+static uint8_t lnp_sh_stay __attribute__((section(".bss.lnp_tail")));   /* (2.7.x, lnp_show_exit) the preset that plays
+                                                         * and its LAYER, one edited: they stay, the edit with them */
+static int lnp_snd_now(uint32_t t);
 UI_SMALL static void lnp_scene_apply(uint32_t n, int cut)
 {
     const lnp_song_t *s;
@@ -1533,9 +1533,11 @@ UI_SMALL static void lnp_scene_apply(uint32_t n, int cut)
     if (!lnp_parts_on) {                                 /* (2.0, no T1 / T2 / T3: one sound chosen, on player 1; its
                                                          * LAYER beside it, lnp_play_place) */
         lnp_scene = (uint8_t)n;
-        pl = lnp_load_place(s, sc);
+        pl = lnp_sh_stay ? lnp_place : lnp_load_place(s, sc);
         for (t = 0; t < NPART; t++) {
-            if (!cut && !trk[t].p[P_MUTE] && lnp_ringing(t) && lnp_tsnd[t] != pl) {
+            if (lnp_sh_stay && lnp_snd_now(t))
+                ;
+            else if (!cut && !trk[t].p[P_MUTE] && lnp_ringing(t) && lnp_tsnd[t] != pl) {
                 lnp_hush |= (uint8_t)(1u << t);          /* (a part change: its notes ring out) */
                 kh_release(&trk[t]);
                 fm1_irq_off();
@@ -1545,13 +1547,13 @@ UI_SMALL static void lnp_scene_apply(uint32_t n, int cut)
                 lnp_hush &= (uint8_t)~(1u << t);
                 trk[t].p[P_MUTE] = 1;
             }
-            if (lnp_tsnd[t] != pl)
+            if (lnp_tsnd[t] != pl && !(lnp_sh_stay && lnp_snd_now(t)))
                 lnp_tsnd[t] = LNP_NONE;
             lnp_ovr_one(t, 0, -1), lnp_ovr_one(t, 1, -1), lnp_ovr_one(t, 2, -1);
         }
-        lnp_link = 0;
-        lnp_place = LNP_NONE;
-        if (pl != LNP_NONE) {
+        if (!lnp_sh_stay)
+            lnp_link = 0, lnp_place = LNP_NONE;
+        if (pl != LNP_NONE && !lnp_sh_stay) {
             if (cut && lnp_tsnd[0] == LNP_NONE)
                 lnp_puse[1] = lnp_puse[2] = 0, lnp_puse[0] = 0;   /* (a song: player 1 first) */
             lnp_play_place(pl);
@@ -1696,13 +1698,33 @@ static uint8_t lnp_cap_nobpm;                            /* (1.4.4) lnp_cap_crc:
  * (a bank keeps its presets as stored, lnp_snd_edited), the bank itself saved or not: every bank change of rehearsal
  * that asks NOT SAVED asks for it as well, here, the one place they share (the levels' wheel on STAGE, the SMK's < >,
  * the pedal's and the remote's BANK- / BANK+, PART# and a PC, BANKS' and BANK LIST's SAVE / LOAD). Show never asks */
+/* (2.7.x, Jim on the FM-1: the red mark for good, Show not entered, for a preset left before) only the sounds that play
+ * now: the chosen one, its LAYER (T1..T3 with the parts shown). A preset left loses its edit (lnp_leave_held asks first,
+ * lnp_left_drop), it marks and holds back nothing. The player + 1, 0: none */
+UI_SMALL static int lnp_snd_now(uint32_t t)
+{
+    return lnp_parts_on || t == song.sel || ((lnp_link >> t) & 1u) || (lnp_tsnd[t] < LNP_SNDS && lnp_tsnd[t] == lnp_place);
+}
 UI_SMALL static int lnp_any_snd_edited(void)
 {
-    uint32_t t;
-    for (t = 0; t < NPART; t++)
-        if (lnp_snd_edited(t))
-            return 1;
+    uint32_t i, t, s = song.sel < NPART ? song.sel : 0u;
+    for (i = 0; i < NPART; i++) {                        /* (the chosen one first: it is the one named) */
+        t = (s + i) % NPART;
+        if (lnp_snd_now(t) && lnp_snd_edited(t))
+            return (int)t + 1;
+    }
     return 0;
+}
+static void trk_short_name(uint32_t c, char *b);         /* (ui_draw.c) */
+UI_SMALL static const char *lnp_pend_name(void)          /* "UNSAVED: HARD STAB": which one it is */
+{
+    static char b[24] __attribute__((section(".bss.lnp_tail")));
+    char nm[13];
+    uint32_t t = (uint32_t)lnp_any_snd_edited();
+    trk_short_name(t ? t - 1u : 0u, nm);
+    str_cpy(b, "UNSAVED: ", sizeof b);
+    str_cpy(b + 9, nm, 13);
+    return b;
 }
 UI_SMALL static int lnp_nsv_lost(void)                  /* what a bank change of rehearsal would lose (2: a kit's edit,
                                                           * nothing else) */
@@ -1816,9 +1838,25 @@ UI_SMALL static int lnp_ns_bank(uint32_t id)            /* a control that can as
 }
 /* a control touched (lnp_on_touch, lnp_bw_poll, the pedals' and a PC's): not the one that asked: no, the question
  * gone, its text with it. The cue held's question: any control that asks for a bank may answer it, for its bank */
+#define LNP_LEAVE_TXT "EDITS LOST IF YOU GO ON"          /* (2.7.x) lnp_play.c lnp_leave_held, as this question: */
+static uint16_t lnp_lv_by __attribute__((section(".bss.lnp_tail")));   /* who asked, 0 a knob, known at the pass's end */
+static uint16_t lnp_lv_id __attribute__((section(".bss.lnp_tail")));   /* touched this pass (lnp_bw_poll ends it) */
+UI_SMALL static void lnp_lv_touch(uint32_t id)          /* another control: a no; the keys play on, not one; pads, any */
+{
+    if (id == LNP_NS_KEYS)
+        return;
+    lnp_lv_id = (uint16_t)id;
+    if (!ui.msg_t || !str_eq(ui.msg, LNP_LEAVE_TXT))
+        return;
+    if (!lnp_lv_by)
+        lnp_lv_by = (uint16_t)id;
+    else if (id != lnp_lv_by && !(id >= 0x500u && (id ^ lnp_lv_by) < 0x100u))
+        ui.msg_t = 0, ui.force = 1;
+}
 UI_SMALL static void lnp_nsv_touch(uint32_t id)
 {
     uint32_t w = lnp_nsv_key >> 16;
+    lnp_lv_touch(id);
     lnp_kit_touch(id);                                   /* (2.5: KIT NOT SAVED: AGAIN, the same rule) */
     if ((lnp_sh_q || lnp_sh_ok) && id != LNP_NS_BTN(panel.btn[B_HOME]))
         lnp_sh_off();                                    /* (2.5: HOME's question before Show, the same rule) */
@@ -2086,6 +2124,7 @@ UI_SMALL static int lnp_snd_noset(const lnp_song_t *s, uint32_t n)
         e = r->engine, si = (uint32_t)(int32_t)r->p[r->np - 8u];   /* (up_used: np in range) */
     return lnp_smp_miss(e, si) != 0;
 }
+static int lnp_leave_held(uint32_t to);                  /* (lnp_play.c) */
 UI_SMALL static int lnp_snd_pick(uint32_t n)
 {
     const lnp_song_t *s;
@@ -2099,6 +2138,8 @@ UI_SMALL static int lnp_snd_pick(uint32_t n)
     lnp_snd_label(nm, lnp_cur, n);
     if (drum)
         lnp_snd_on(song.sel, n);
+    else if (lnp_leave_held(n))                          /* (2.7.x: over an edit: said first, nothing changed) */
+        return 1;
     else
         lnp_play_place(n);                               /* (2.0, QA QF-38: the players' rules, as every sound chosen) */
     if (lnp_smp_out(&trk[song.sel % NTRK]))

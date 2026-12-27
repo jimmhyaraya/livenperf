@@ -280,6 +280,7 @@ static void lnp_vel_poll(void);
  * uptime of the last; the editor's replies dropped (editor.c ed_send: USB's ring full 200 ms) */
 static uint32_t lnp_loop_t, lnp_loop_max, lnp_loop_slow, lnp_loop_slow_at, lnp_sx_drops, lnp_sx_out;
 static uint8_t lnp_loop_on;                              /* (the first turn: no gap yet) */
+static void lnp_left_drop(void);                         /* (lnp_play.c) */
 UI_SMALL static void lnp_poll(void)
 {
     static uint8_t lib_was;
@@ -461,5 +462,6 @@ UI_SMALL static void lnp_poll(void)
         }
     }
     lnp_grv_auto();                                      /* (2.4, Jim: the GRID too, one rule) */
+    lnp_left_drop();                                     /* (2.7.x: a preset left: its edit gone) */
     lnp_nsv_gone();                                      /* (2.3.1: NOT SAVED's text gone, its question too) */
 }

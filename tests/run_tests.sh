@@ -575,6 +575,12 @@ for b in fm1: "smk:-DBOARD_SMK37=1"; do
         -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_showvol_${b%%:*}" tests/lnp_showvol_test.c -lm &&
     run "LIVEnPERF 2.7 (${b%%:*}): SHOW's shift (SAVE): ALGORITHM the preset's volume, PRESETS the drums', given back leaving Show" "$OUT/lnp_showvol_${b%%:*}"
 done
+# LIVEnPERF 2.7.x (Jim on the FM-1): a preset edited and left: said as it is left, no mark, Show not held; ASan + UBSan
+for b in fm1: "smk:-DBOARD_SMK37=1"; do
+    san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \
+        -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_leave_${b%%:*}" tests/lnp_leave_test.c -lm &&
+    run "LIVEnPERF 2.7.x (${b%%:*}): a preset edited and left: said first, its edit gone, no red mark, Show at once; SAVE held on a preset's page: that preset, every engine's knobs" "$OUT/lnp_leave_${b%%:*}"
+done
 # LIVEnPERF 2.6 (Jim on the Pro): the red mark only for what was edited, FM-1 and SMK-37, ASan + UBSan
 for b in fm1: "smk:-DBOARD_SMK37=1"; do
     san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \

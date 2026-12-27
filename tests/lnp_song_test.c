@@ -753,10 +753,7 @@ int main(void)
     hold_home(1500);
     CHECK(!lnp_show, "HOME held 1.5 s: still rehearsal");
     hold_home(3200);
-    CHECK(!lnp_show && !strcmp(ui.msg, LNP_SH_TXT), "(2.5) a preset edited, not stored (up_put behind PRESETS): asked first (%s)",
-          ui.msg);
-    hold_home(3200);
-    CHECK(lnp_show && lnp_stage, "HOME held 3 s: Show");
+    CHECK(lnp_show && lnp_stage, "HOME held 3 s: Show (2.7.x, Jim: a preset edited, up_put behind PRESETS, not asked)");
     {
         uint32_t w = fl_erases + fl_progs, k1, bpm;
         int16_t lvl = trk[0].p[P_LEVEL], e0 = trk[0].p[P_E0];
@@ -1469,7 +1466,7 @@ int main(void)
             frames(3);
             CHECK(!strcmp(ui.msg, "BANK SAVED"), "1.4.3: SAVE held, a sound edited: BANK SAVED first (%s)", ui.msg);
             ui.msg_t = 1, frames(2);                     /* (2.3.1, UX guardado-2.3.1 A: then what was left out) */
-            CHECK(!strcmp(ui.msg, "PRESET NOT STORED"), "1.4.3: SAVE held, a sound edited: said (%s)", ui.msg);   /* (2.1,
+            CHECK(!strncmp(ui.msg, "UNSAVED: ", 9), "1.4.3: SAVE held, a sound edited: said (%s)", ui.msg);   /* (2.1,
                                                           * QA M21-18: was SAVED:PRESET NOT STORED, no space; 2.2, NF-03:
                                                           * SAVED: EDIT NOT STORED, now PRESET as Show, LOST) */
             set_engine_of(t, ke);
@@ -1601,7 +1598,7 @@ int main(void)
             press(B_OCTDN);
             hold_btn(B_EDIT, 0);
             frames(3);
-            CHECK(strcmp(ui.msg, "PRESET AS SAVED") == 0 || strcmp(ui.msg, "NOT SAVED YET") == 0, "EDIT + OCT-: %s", ui.msg);
+            CHECK(strcmp(ui.msg, "NO CHANGES TO SAVE") == 0 || strcmp(ui.msg, "NOT SAVED YET") == 0, "EDIT + OCT-: %s", ui.msg);
             CHECK(song.octave == oc, "EDIT + OCT-: the octave left alone");
         }
         open_page(GR_TRK);
@@ -2193,7 +2190,10 @@ int main(void)
                 input_off(&trk[pm], 60);
                 trk[pm].p[P_AMODE] = 0;
             }
-            lnp_snd_pick(was);
+            if (lnp_snd_pick(was)) {                     /* (2.7.x, Jim: the arp turned above is an edit: said first) */
+                fm1_ms += 600;
+                lnp_snd_pick(was);
+            }
             CHECK(lnp_place == was && lnp_tsnd[song.sel % NPART] == was, "ENTRY NOW: at once");
             transport_req = 2;
             frames(30);

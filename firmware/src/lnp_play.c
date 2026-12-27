@@ -117,6 +117,46 @@ UI_SMALL static void lnp_player_cut(uint32_t t)  /* player t's notes, its LATCH 
     trk_all_off(&trk[t]);
     fm1_irq_on();
 }
+/* (2.7.x, Jim 2026-12-27: "it is when you change that it must say so, not going into Show") rehearsal, the preset that
+ * plays edited, not stored, and another one asked for (the wheel, a pad, a pedal, SELECT, SAVE on BANK PRESETS): the first
+ * step says it and changes nothing; the next one, LNP_DQ_REST after the last (a turn does not answer itself) and while
+ * the text is up, changes, and the edit is lost. Never in Show. Its LAYER partner asked for: it still plays, not left.
+ * 1: held */
+UI_SMALL static int lnp_leave_held(uint32_t to)
+{
+    static uint32_t t0 __attribute__((section(".bss.lnp_tail")));
+    uint32_t rest = fm1_ms - t0 >= LNP_DQ_REST;
+    t0 = fm1_ms;
+    if (lnp_show || to == lnp_place || (to < LNP_SNDS && lnp_place_layer(to) == lnp_place) ||
+        !(lnp_parts_on ? song.sel < NPART && lnp_snd_edited(song.sel) : lnp_any_snd_edited()))
+        return 0;
+    if (ui.msg_t && str_eq(ui.msg, LNP_LEAVE_TXT)) {
+        if (rest)
+            ui.msg_t = 0, ui.force = 1;
+        return !rest;
+    }
+    ui_message(LNP_LEAVE_TXT);
+    lnp_lv_by = lnp_lv_id;                               /* (any other control: a no, lnp_lv_touch) */
+    ui.msg_t = (uint8_t)(LNP_NSV_MS / UI_TICK_MS);
+    ui.force = 1;
+    return 1;
+}
+/* (2.7.x) the edits of the presets left: gone, their sound as stored (lnp_snd_forget), once their player is silent: a
+ * note, LATCH or an arp that goes on keeps its sound (lnp_poll, every 300 ms) */
+UI_SMALL static void lnp_left_drop(void)
+{
+    static uint32_t c __attribute__((section(".bss.lnp_tail")));
+    uint32_t t, i;
+    if (fm1_ms - c < 300u || lnp_cur == LNP_NONE || lnp_pv.on || lnp_bun.on || LNP_ED_STAGING())
+        return;
+    c = fm1_ms;
+    for (t = 0; t < NPART; t++) {
+        for (i = 0; i < NVOICE && !trk[t].v[i].active; i++)
+            ;
+        if (i == NVOICE && !lnp_snd_now(t) && !lnp_trk_rings(t) && lnp_snd_edited(t))
+            lnp_snd_forget(t);
+    }
+}
 UI_SMALL static void lnp_play_place(uint32_t place)
 {
     uint32_t t, l, tl, brw;
@@ -130,11 +170,10 @@ UI_SMALL static void lnp_play_place(uint32_t place)
     if (t == LNP_NONE)
         return;
     if (lnp_tsnd[t] != place) {
-        int lost = !lnp_show && lnp_snd_edited(t);       /* (2.0.1, SCR-3: every player holds an edit: said, not silent) */
-        lnp_player_cut(t);
+        lnp_player_cut(t);                               /* (an edit on it: left before, said then, lnp_leave_held) */
         lnp_snd_on(t, place);
-        if (lost)
-            ui_message("LOST: PRESET UNSTORED");          /* (2.2, QA NF-03: as SAVE, Show) */
+    } else if (!lnp_snd_now(t) && !lnp_trk_rings(t) && lnp_snd_edited(t)) {
+        lnp_snd_forget(t);                               /* (2.7.x: back before lnp_left_drop: as stored too) */
     }
     trk[t].p[P_MUTE] = 0;
     lnp_puse[t] = ++lnp_pclk;
@@ -169,6 +208,8 @@ UI_SMALL static void lnp_sound_step(int32_t d)
     } else                                               /* (2.0, QA VIBE D3, the coordinator: a turn's detents all
                                                           * counted, up to the list's ends) */
         i = (uint32_t)clamp((int32_t)i + d, 0, (int32_t)n - 1);
+    if (lnp_leave_held(lnp_place_of(i)))
+        return;
     lnp_play_place(lnp_place_of(i));
 }
 /* (2.0.1, Jim 2026-12-18) STAGE shows the chosen sound big; the list of four only while searching. (2.2, Jim
@@ -356,7 +397,9 @@ UI_SMALL static void lnp_mix_walk(int32_t d)
 {
     uint32_t n = lnp_nsounds(), i = lnp_list_pos(lnp_place);
     if (lnp_mix_on_dr()) {
-        if (d < 0 && n)
+        if (d < 0 && n && lnp_leave_held(lnp_place_of(n - 1u)))
+            ;
+        else if (d < 0 && n)
             lnp_play_place(lnp_place_of(n - 1u));        /* (lnp_play_place: the cursor back on the sounds) */
         else
             ui_message(n ? "THE DRUMS: LAST" : "NO PRESETS YET");
@@ -520,7 +563,9 @@ UI_SMALL static void lnp_knob_layer(uint32_t slot, int32_t steps)
     }
     if (slot == 0u) {
         i = lnp_list_pos(lnp_place);
-        lnp_play_place(lnp_place_of((uint32_t)clamp((int32_t)(i < n ? i : 0u) + steps, 0, (int32_t)n - 1)));
+        i = lnp_place_of((uint32_t)clamp((int32_t)(i < n ? i : 0u) + steps, 0, (int32_t)n - 1));
+        if (!lnp_leave_held(i))
+            lnp_play_place(i);
         return;
     }
     if (slot != 1u)
@@ -539,6 +584,8 @@ UI_SMALL static void lnp_knob_layer(uint32_t slot, int32_t steps)
             at = i;
     i = (uint32_t)clamp((int32_t)at + steps, 0, (int32_t)c - 1);
     if (i != at) {
+        if (l < LNP_SNDS && lnp_place_trk(l) < NPART && lnp_snd_edited(lnp_place_trk(l)) && lnp_leave_held(LNP_NONE))
+            return;                                      /* (2.7.x: the LAYER let go is edited: said first, as leaving it) */
         if (lnp_lay_cp != lnp_place) {
             memcpy(lnp_lay_snap, lnp_lay_k == lnp_cur + 1u ? lnp_lay_new : lnp_song(lnp_cur)->layer, sizeof lnp_lay_snap);
             lnp_lay_cp = lnp_place;

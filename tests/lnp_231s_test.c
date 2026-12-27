@@ -168,15 +168,13 @@ int main(void)
          CHECK(msg_is("PRESET SAVED AS U01"), "S2: %s", ui.msg_t ? ui.msg : "");
          CHECK(!lnp_snd_edited(0) && user_of(TSEL) == 0u && up_used(0) && lnp_su(&lnp_song(lnp_cur)->snd[n]) == 1u,
                "S2: U01 stored, the place on it (%u)", (unsigned)lnp_su(&lnp_song(lnp_cur)->snd[n]));
-         msg_next();
-         CHECK(msg_is("BANK SAVED") && !lnp_unsaved(), "S2: then BANK SAVED (%s)", ui.msg_t ? ui.msg : "");
+         CHECK(!lnp_mq2[0] && !lnp_unsaved(), "S2: the preset alone, nothing unsaved (%s)", lnp_mq2);   /* (2.7.x, Jim: not the bank) */
          lnp_load_now(lnp_cur); frames(3);
          CHECK(user_of(&trk[0]) == 0u, "S2: loaded again: the place plays U01");
          to_edit(); edit_e0();
          hold(B_SAVE);
          CHECK(msg_is("PRESET U01 SAVED") && !lnp_snd_edited(0) && user_of(TSEL) == 0u, "S3: %s", ui.msg_t ? ui.msg : "");
-         msg_next();
-         CHECK(msg_is("BANK SAVED"), "S3: then BANK SAVED");
+         CHECK(!lnp_mq2[0], "S3: the preset alone (%s)", lnp_mq2);
          {   /* S4 */
              uint32_t other = LNP_SONGS, k;
              for (k = 0; k < LNP_SONGS; k++)
@@ -202,10 +200,10 @@ int main(void)
          hold(B_SAVE);
          CHECK(msg_is("BANK SAVED") && lnp_snd_edited(0), "S5: BANK SAVED, the edit kept (%s)", ui.msg);
          msg_next();
-         CHECK(msg_is("PRESET NOT STORED"), "S5: then PRESET NOT STORED (%s)", ui.msg_t ? ui.msg : ""));
+         CHECK(ui.msg_t && !strncmp(ui.msg, "UNSAVED: ", 9), "S5: then UNSAVED: its name (%s)", ui.msg_t ? ui.msg : ""));
 
     FORK(to_edit(); hold(B_SAVE);                         /* S6 */
-         CHECK(msg_is("BANK SAVED") && user_of(TSEL) >= UP_SLOTS, "S6: BANK SAVED (%s)", ui.msg));
+         CHECK(msg_is("NO CHANGES TO SAVE") && user_of(TSEL) >= UP_SLOTS, "S6: NO CHANGES TO SAVE (%s)", ui.msg));   /* (2.7.x) */
 
     FORK(to_edit(); edit_e0(); song.playing = 1;          /* S7 */
          hold(B_SAVE);
@@ -239,7 +237,8 @@ int main(void)
          for (i = 0; i < LNP_UGR; i++)
              lnp_ugr_save(i, 0);
          drums_to(2); stage(); press(B_SEQ); press(B_SEQ); grid_edit();
-         stage(); song.g[G_BPM] = (int16_t)(song.g[G_BPM] + 7);
+         press(B_HOME); for (i = 0; i < 4 && !lnp_stage; i++) press(B_HOME);   /* (by HOME, as a user) */
+         CHECK(lnp_stage, "S10: STAGE"); song.g[G_BPM] = (int16_t)(song.g[G_BPM] + 7);
          memcpy(&was, lnp_song(lnp_cur), sizeof was);
          hold(B_SAVE);
          CHECK(msg_is("NO FREE USER GROOVE") && lnp_grv_edited() && lnp_unsaved(), "S10: said, the edit kept (%s)",
@@ -272,8 +271,7 @@ int main(void)
          hold(B_SAVE);
          CHECK(msg_is("PRESET SAVED AS U01") && !lnp_snd_edited(0) && user_of(TSEL) == 0u, "S13: BANK PRESETS: the preset "
                "stored (%s)", ui.msg_t ? ui.msg : "");
-         msg_next();
-         CHECK(msg_is("BANK SAVED") && !lnp_unsaved(), "S13: then BANK SAVED (%s)", ui.msg_t ? ui.msg : ""));
+         CHECK(!lnp_mq2[0] && !lnp_unsaved(), "S13: the preset alone (%s)", lnp_mq2));
     FORK(to_edit(); edit_e0(); stage(); press(B_SAVE);
          knob(EN_K1, 1);                                  /* (another row marked: not the edited preset) */
          if (lnp_snd_sel != place0()) {
@@ -322,9 +320,9 @@ int main(void)
          CHECK(msg_is("STORE U01: IN 2 BANKS") && ui.arm, "S14: asked (%s)", ui.msg_t ? ui.msg : "");
          track_select(1); frames(2);
          press(B_SAVE);
-         CHECK(lnp_snd_edited(0) && !msg_is("PRESET U01 SAVED"), "S14: another track: SAVE no yes, nothing stored (%s)",
+         CHECK(ui.arm == 0 && !msg_is("PRESET U01 SAVED") && !msg_is("PRESET SAVED AS U01"), "S14: another track: SAVE no yes, nothing stored (%s)",
                ui.msg_t ? ui.msg : "");
-         to_edit(); hold(B_SAVE);
+         to_edit(); edit_e0(); hold(B_SAVE);   /* (2.7.x, Jim: the preset left lost its edit) */
          CHECK(msg_is("STORE U01: IN 2 BANKS") && ui.arm, "S14: asked again (%s)", ui.msg_t ? ui.msg : "");
          ui.home = 1; frames(2);                          /* (another page, by no control: the arm left as it was) */
          press(B_SAVE);
@@ -339,7 +337,7 @@ int main(void)
     FORK(to_edit(); edit_e0(); stage(); bdown(B_SAVE); frames(150);
          CHECK(msg_is("BANK SAVED"), "S15: the first of two kept while held (%s)", ui.msg_t ? ui.msg : "");
          bup(B_SAVE); frames(UI_MSG_T + 3u);
-         CHECK(msg_is("PRESET NOT STORED"), "S15: the second after it (%s)", ui.msg_t ? ui.msg : ""));
+         CHECK(ui.msg_t && !strncmp(ui.msg, "UNSAVED: ", 9), "S15: the second after it (%s)", ui.msg_t ? ui.msg : ""));
     FORK(stage(); press(B_SEQ); press(B_SEQ); grid_edit();   /* S16 */
          stage(); lnp_ask = 1; ui.force = 1; frames(2);
          fl_fail_from = 1; press(B_GLO); fl_fail_from = -1;

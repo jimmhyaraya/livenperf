@@ -402,15 +402,14 @@ UI_SMALL static void lnp_smk_sound(uint32_t p)
         ui_message("NO BANK LOADED");
     else if (lnp_list_pos(p) == LNP_NONE)
         ui_message("EMPTY PLACE");
-    else {
+    else if (!lnp_leave_held(p)) {                       /* (2.7.x: over an edit: said first) */
         lnp_play_place(p);                               /* (2.0: the sound chosen, as SELECT) */
         if (dr && on_drum_page()) {                      /* (2.3, QA H-10: GRID, KIT, DRUM kept, on the drums; the */
             if (song.sel < NPART)                        /* chosen preset's player the keys get when the drums are */
                 lnp_grid_sel = (uint8_t)(song.sel + 1u); /* left, lnp_drums_back, lnp_poll) */
             track_select(TRK_DRUM);
         }
-        if (dr && !(ui.msg_t && str_eq(ui.msg, "LOST: PRESET UNSTORED"))) {   /* (and GROOVE's: said, nothing else
-                                                         * shows it; a lost edit said first) */
+        if (dr) {                                        /* (and GROOVE's: said, nothing else shows it) */
             lnp_snd_label(nm, lnp_cur, p);
             ui_say("PRESET ", nm);
         }
