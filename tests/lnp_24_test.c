@@ -17,7 +17,7 @@
  *   A12 QA 12: a KNOB 4 question that ran out: a SAVE within 2 s does not run the first action (LOAD)
  *   A9 SMK: BUTTON MAP > KNOBS REL/ABS (the controller's knobs, a DAW's), kept with the setlist (rmt[54] bit 4); a backup
  *      with bits 3 (2.0.1 STOP > NOTE) and 4 taken
- *   2.5 (backlog-despues-2.4): B5 SHOW with only a preset edited: said once, HOME held again enters; B6 the tempo's
+ *   2.5 (backlog-despues-2.4): B5 SHOW with only a kit edited: said once, HOME held again enters (2.7.x: a preset, at once); B6 the tempo's
  *      autosave failed: said, NOT SAVED; B7 the GRID's autosave waits for the editor's transfer; B8 TIMED OUT not on
  *      another page; B9 CC 22 / 23 (hidden PART- / PART+) free for another action or a remote control; B10 SMK: a short
  *      travel says so, not its rest; B20 a settings backup with a bad panel map taken; B22 leaving a bank, its header
@@ -216,7 +216,8 @@ int main(void)
              lnp_ugr_save(i, 0);
          drums_to(2); stage(); press(B_SEQ); press(B_SEQ); grid_edit();
          memset(TDRUM->dstep, 0, sizeof TDRUM->dstep); frames(2);
-         stage(); song.g[G_BPM] = (int16_t)(song.g[G_BPM] + 7);
+         press(B_HOME); for (i = 0; i < 4 && !lnp_stage; i++) press(B_HOME);   /* (STAGE by HOME, as a user) */
+         song.g[G_BPM] = (int16_t)(song.g[G_BPM] + 7);
          memcpy(&was, lnp_song(lnp_cur), sizeof was);
          hold(B_SAVE);
          CHECK(msg_is("NO DRUM HITS") && memcmp(&was, lnp_song(lnp_cur), sizeof was), "A5: SAVE held: the bank saved (%s)",
@@ -412,56 +413,52 @@ int main(void)
          CHECK(lnp_pact == LNP_PA_SONGU, "A17: back: BANK+ (%u)", lnp_pact);
          CHECK(LNP_PA_HID(LNP_PA_SCND) && LNP_PA_HID(LNP_PA_SCNU) && !LNP_PA_HID(LNP_PA_SONGD) && !LNP_PA_HID(LNP_PA_SONGU),
                "A17: PART- / PART+ hidden, BANK- / BANK+ there"));
-    FORK(track_t *t; int16_t v0;                          /* B5 */
+    /* B5 (2.7.x, Jim 2026-12-27: a preset edited does not hold SHOW back, nor is asked there: it is said when it is left,
+     * tests/lnp_leave_test.c); a kit edited, not saved, is asked as before: when, and what is a no */
+    FORK(track_t *t; int16_t v0;
          stage(); track_select(0); frames(3); t = TSEL;
          v0 = t->p[P_DIST]; t->p[P_DIST] = (int16_t)(v0 > 20 ? v0 - 9 : v0 + 9); frames(3);
          CHECK(lnp_any_snd_edited() && !lnp_unsaved(), "B5: only the preset edited (%d %d)", lnp_any_snd_edited(), lnp_unsaved());
          bdown(B_HOME); frames(200); bup(B_HOME); frames(3);
-         CHECK(!lnp_show && !lnp_ask && msg_is("PRESET NOT SAVED: AGAIN") && lnp_any_snd_edited(), "B5: said, not in (show %u, %s)",
+         CHECK(lnp_show && !lnp_ask && msg_is("SHOW") && lnp_any_snd_edited(), "B5: SHOW at once, the edit there (show %u, %s)",
                lnp_show, ui.msg_t ? ui.msg : "");
-         bdown(B_HOME); frames(200); bup(B_HOME); frames(3);
-         CHECK(lnp_show && msg_is("SHOW: PRESET NOT STORED") && lnp_any_snd_edited(), "B5: held again: SHOW (%s)", ui.msg_t ? ui.msg : "");
          lnp_song_dir(1); frames(3);
          CHECK(msg_is("PRESET EDIT NOT KEPT") && !lnp_any_snd_edited(), "B5: SHOW, the next bank: said (%s)", ui.msg_t ? ui.msg : "");
          fm1_ms += 3000; frames(9); lnp_song_dir(1); frames(3);
          CHECK(!msg_is("PRESET EDIT NOT KEPT"), "B5: once (%s)", ui.msg_t ? ui.msg : ""));
-    FORK(track_t *t; int16_t v0;                          /* B5: too late, asked again; nothing edited: at once */
-         stage(); track_select(0); frames(3); t = TSEL;
-         v0 = t->p[P_DIST]; t->p[P_DIST] = (int16_t)(v0 > 20 ? v0 - 9 : v0 + 9); frames(3);
-         bdown(B_HOME); frames(200); bup(B_HOME); frames(3); fm1_ms += 9000; frames(3);
-         bdown(B_HOME); frames(200); bup(B_HOME); frames(3);
-         CHECK(!lnp_show && msg_is("PRESET NOT SAVED: AGAIN"), "B5: 9 s later: asked again (show %u)", lnp_show);
-         t->p[P_DIST] = v0; frames(3); fm1_ms += 9000; frames(3);
-         bdown(B_HOME); frames(200); bup(B_HOME); frames(3);
-         CHECK(lnp_show, "B5: nothing edited: SHOW at once"));
-#define B5_ASK() stage(); track_select(0); frames(3); t = TSEL; v0 = t->p[P_DIST]; \
-         t->p[P_DIST] = (int16_t)(v0 > 20 ? v0 - 9 : v0 + 9); frames(3); HOLD_HOME()
 #define HOLD_HOME() bdown(B_HOME); frames(200); bup(B_HOME); frames(3)
-    FORK(track_t *t; int16_t v0; uint32_t i;              /* B5: its time from the release, the second hold begun in it */
-         stage(); track_select(0); frames(3); t = TSEL; v0 = t->p[P_DIST];
-         t->p[P_DIST] = (int16_t)(v0 > 20 ? v0 - 9 : v0 + 9); frames(3);
-         bdown(B_HOME); frames(200);
+#define B5_KIT() stage(); track_select(0); frames(3); lnp_kit_hold(0); lnp_ukw[0] ^= 1u; frames(3)
+#define B5_ASK() B5_KIT(); HOLD_HOME()
+#define B5_Q() (!lnp_show && msg_is(LNP_KIT_TXT))
+    FORK(B5_KIT(); CHECK(lnp_kit_dirty() && !lnp_unsaved() && !lnp_any_snd_edited(), "B5: only the kit edited");
+         HOLD_HOME(); CHECK(B5_Q(), "B5: a kit: asked (show %u, %s)", lnp_show, ui.msg_t ? ui.msg : "");
+         fm1_ms += 9000; frames(3);
+         HOLD_HOME(); CHECK(B5_Q(), "B5: 9 s later: asked again (show %u)", lnp_show);
+         lnp_ukw[0] ^= 1u; frames(3); fm1_ms += 9000; frames(3);
+         HOLD_HOME(); CHECK(lnp_show, "B5: nothing edited: SHOW at once"));
+    FORK(uint32_t i;                                      /* B5: its time from the release, the second hold begun in it */
+         B5_KIT(); bdown(B_HOME); frames(200);
          for (i = 0; i < 300u; i++) { fm1_ms += 20; frames(1); }
-         CHECK(!lnp_show && msg_is("PRESET NOT SAVED: AGAIN"), "B5: HOME kept down: still said (%s)", ui.msg_t ? ui.msg : "");
+         CHECK(B5_Q(), "B5: HOME kept down: still said (%s)", ui.msg_t ? ui.msg : "");
          bup(B_HOME); frames(1);
          for (i = 0; i < 80u; i++) { fm1_ms += 20; frames(1); }   /* (~3 s) */
-         CHECK(msg_is("PRESET NOT SAVED: AGAIN"), "B5: 3 s after the release: still said");
-         HOLD_HOME();
-         CHECK(lnp_show, "B5: begun in time: SHOW"));
-    FORK(track_t *t; int16_t v0;                          /* B5: another control, a short HOME: no */
-         B5_ASK(); CHECK(msg_is("PRESET NOT SAVED: AGAIN"), "B5: asked");
+         CHECK(B5_Q(), "B5: 3 s after the release: still said");
+         HOLD_HOME(); CHECK(lnp_show, "B5: begun in time: SHOW"));
+    FORK(B5_ASK(); CHECK(B5_Q(), "B5: asked");            /* B5: another control, a short HOME: no */
          press(B_OCTUP);
-         CHECK(!msg_is("PRESET NOT SAVED: AGAIN"), "B5: OCT+: gone (%s)", ui.msg_t ? ui.msg : "");
-         HOLD_HOME(); CHECK(!lnp_show && msg_is("PRESET NOT SAVED: AGAIN"), "B5: then asked again");
+         CHECK(!msg_is(LNP_KIT_TXT), "B5: OCT+: gone (%s)", ui.msg_t ? ui.msg : "");
+         HOLD_HOME(); CHECK(B5_Q(), "B5: then asked again");
          bdown(B_HOME); frames(20); bup(B_HOME); frames(3);
-         CHECK(!msg_is("PRESET NOT SAVED: AGAIN"), "B5: HOME let go early: gone");
+         CHECK(!msg_is(LNP_KIT_TXT), "B5: HOME let go early: gone");
          HOLD_HOME(); CHECK(!lnp_show, "B5: asked again"));
-    FORK(track_t *t; int16_t v0; uint32_t i;              /* B5: the bank too: one question, today's */
+    FORK(track_t *t; int16_t v0; uint32_t i;              /* B5: the bank and a preset: the bank's question, today's */
          song.g[G_BPM] = (int16_t)(song.g[G_BPM] + 3); lnp_hdr_man = 1;
-         B5_ASK(); CHECK(lnp_ask && !lnp_show && !msg_is("PRESET NOT SAVED: AGAIN"), "B5: the bank too: the question");
+         stage(); track_select(0); frames(3); t = TSEL; v0 = t->p[P_DIST];
+         t->p[P_DIST] = (int16_t)(v0 > 20 ? v0 - 9 : v0 + 9); frames(3); HOLD_HOME();
+         CHECK(lnp_ask && !lnp_show, "B5: the bank too: the question");
          press(B_GLO); CHECK(lnp_show && msg_is("SAVED - SHOW"), "B5: KEEP (%s)", ui.msg_t ? ui.msg : "");
          for (i = 0; i < 90u && !msg_is("PRESET NOT STORED"); i++) { fm1_ms += 20; frames(1); }
-         CHECK(msg_is("PRESET NOT STORED"), "B5: then the preset's (%s)", ui.msg_t ? ui.msg : ""));
+         CHECK(!msg_is("PRESET NOT STORED") && lnp_snd_edited(0), "B5: the preset's edit kept, not said"));
     FORK(song.g[G_BPM] = (int16_t)(song.g[G_BPM] + 3);    /* B6 */
          lnp_hdr_touch(); fl_fail_from = 1; fm1_ms += 2000; frames(3); fl_fail_from = -1;
          CHECK(msg_is("AUTO SAVE FAILED") && lnp_unsaved(), "B6: said, NOT SAVED (%s, %d)", ui.msg_t ? ui.msg : "", lnp_unsaved());

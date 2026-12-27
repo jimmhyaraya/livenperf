@@ -210,11 +210,11 @@ int main(void)
          press(B_SAVE); CHECK(!memcmp(lnp_nm, "CDEF", 4), "NAME: DEL twice, \"%.12s\"", lnp_nm));
     printf("NV-07: NAME's DEL stays on KNOB 4, letter after letter\n");
 
-    /* NV-16: Show entered with a sound edited, not STOREd: said, as SAVE held says it; not edited: "SHOW" */
+    /* NV-16: Show entered: "SHOW", a sound edited too (2.7.x, Jim: not asked nor said there) */
     FORK(stage(); lnp_show_enter(); CHECK(!strcmp(msg(), "SHOW"), "NV-16: nothing edited, \"%s\"", msg()));
     FORK(stage(); trk[song.sel].p[P_REL] = (int16_t)(trk[song.sel].p[P_REL] + 9); lnp_show_enter();
-         CHECK(!strcmp(msg(), "SHOW: PRESET NOT STORED"), "NV-16: a sound edited, \"%s\"", msg()));
-    printf("NV-16: Show entered with a sound not stored says so\n");
+         CHECK(!strcmp(msg(), "SHOW") && lnp_snd_edited(song.sel), "NV-16: a sound edited, \"%s\"", msg()));
+    printf("NV-16: Show entered with a sound not stored: SHOW, its edit kept\n");
 
 #if LNP_PADS
     /* 11. the pads a mode takes (SOUNDS) on a page: a no to a question armed */

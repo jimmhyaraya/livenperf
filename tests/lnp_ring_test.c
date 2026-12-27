@@ -102,8 +102,8 @@ int main(void)
     blocks(400);
     CHECK(!lnp_latch && sounding(&trk[tb]) == 0u, "4: LATCH off, B silent (%u)", sounding(&trk[tb]));
 
-    /* 5 (2.0.1, QA VBF-SCR-3): B's ATK edited, not STOREd; another sound chosen, then B again: the edit there (B kept
-     * its player while another was free); every player holding an edit: the one taken says so */
+    /* 5 (2.0.1, QA VBF-SCR-3): B's ATK edited, not STOREd; another sound chosen, then B again: as stored
+     * (2.7.x, Jim 2026-12-27: an edit left is lost; before, B kept it with its player) */
     {
         uint32_t c = LNP_NONE, d = LNP_NONE, p, atk;
         for (i = 0; i < n; i++)
@@ -119,15 +119,9 @@ int main(void)
             CHECK(lnp_snd_edited(tb), "5: B edited");
             lnp_play_place(c), blocks(20);
             CHECK(song.sel != tb, "5: C not on B's edited player (%u)", song.sel);
-            lnp_play_place(b), blocks(20);
-            CHECK(song.sel == tb && trk[tb].p[P_ATK] != (int16_t)atk, "5: back on B, its edit kept (%d, was %u)",
-                  trk[tb].p[P_ATK], atk);
-            for (i = 0; i < NPART; i++)
-                if (!is_drum(&trk[i]))
-                    trk[i].p[P_ATK] = (int16_t)(trk[i].p[P_ATK] < 100 ? trk[i].p[P_ATK] + 7 : trk[i].p[P_ATK] - 7);
-            ui.msg[0] = 0;
-            lnp_play_place(d != LNP_NONE ? d : c), blocks(2);
-            CHECK(str_eq(ui.msg, "LOST: PRESET UNSTORED"), "5: every player edited: the one taken said (%s)", ui.msg);
+            lnp_play_place(b), blocks(20);               /* (2.7.x, Jim: left, its edit is lost: back, as stored) */
+            CHECK(trk[song.sel].p[P_ATK] == (int16_t)atk && !lnp_any_snd_edited(), "5: back on B, as stored (%d, was %u)",
+                  trk[song.sel].p[P_ATK], atk);
         }
     }
 

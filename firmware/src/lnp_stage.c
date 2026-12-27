@@ -90,6 +90,7 @@ UI_SMALL static void lnp_set_go(uint32_t n)
 static int lnp_unsaved(void);
 static uint8_t lnp_dirty_c;                              /* 0, 1 (the bank, a kit), 2 (a preset edited) */
 static int lnp_any_snd_edited(void);
+static const char *lnp_pend_name(void);
 UI_SMALL static int lnp_on_groove(void)                  /* the drums' GROOVE page on the screen */
 {
     return !lnp_stage && !lnp_show && !ui.menu && !ui.home && !on_drum_page() && cur_page()->graph == GR_LGRV;
@@ -119,7 +120,8 @@ UI_SMALL static int lnp_dirty(void)                      /* lnp_unsaved, measure
 UI_SMALL static const char *lnp_red_what(void)
 {
     uint32_t d = (uint32_t)lnp_dirty();
-    return !d || lnp_show || lnp_cur == LNP_NONE ? 0 : d == 2u ? "PRESET: SAVE, HOLD SAVE" : "NOT SAVED: HOLD SAVE";
+    return !d || lnp_show || lnp_cur == LNP_NONE ? 0 : d == 2u ? ((uint32_t)lnp_any_snd_edited() == song.sel + 1u ? "PRESET: SAVE, HOLD SAVE" :
+                                                             lnp_pend_name()) : "NOT SAVED: HOLD SAVE";
 }
 /* the transport (stage: as the pages', at 28), the battery, USB (pages), the unsaved mark: red, left of them; its x */
 UI_SMALL static int32_t lnp_head_marks(int stage)
@@ -1143,7 +1145,7 @@ UI_SMALL static void lnp_show_enter(void)
         lnp_go(lnp_set.slot[0]);
     ui.force = 1;
     if (!str_eq(ui.msg, LNP_PNK_TXT) || !ui.msg_t)        /* (2.5: no bank loaded, the first one's load said it) */
-        ui_message(lnp_kit_dirty() ? "SHOW: KIT NOT SAVED" : str_eq(lnp_saved_msg(), "BANK SAVED") ? "SHOW" : "SHOW: PRESET NOT STORED");   /* (2.0, QA NV-16, the
+        ui_message(lnp_kit_dirty() ? "SHOW: KIT NOT SAVED" : "SHOW");   /* (2.0, QA NV-16, the
                                                          * coordinator: a sound edited, not STOREd, said as SAVE held says it) */
 }
 #if LNP_FADERS
@@ -1194,12 +1196,11 @@ UI_SMALL static void lnp_show_exit(void)
 /* every pass of ui_input: HOME held 3 s switches the mode (both ways). 1: it just did */
 static int lnp_unsaved(void);
 static void lnp_home_mode(void);
-/* (2.5, UX show-preset-sin-guardar) HOME held 3 s with only a preset edited, not stored: LNP_SH_TXT, and Show at the
+/* (2.5, UX show-preset-sin-guardar) HOME held 3 s with only a kit edited, not saved: LNP_KIT_TXT, and Show at the
  * next hold, begun within LNP_NSV_MS of the release; any other control, a shorter HOME or another message is a no */
-#define LNP_SH_TXT "PRESET NOT SAVED: AGAIN"
 static uint32_t lnp_sh_q;                                /* 0 not asked, 1 asked and HOME still down, else since when */
 static uint8_t lnp_sh_ok;                                /* HOME's hold now is the answer */
-static int lnp_sh_txt_on(void) { return ui.msg_t && (str_eq(ui.msg, LNP_SH_TXT) || str_eq(ui.msg, LNP_KIT_TXT)); }
+static int lnp_sh_txt_on(void) { return ui.msg_t && str_eq(ui.msg, LNP_KIT_TXT); }
 UI_SMALL static void lnp_sh_off(void)
 {
     if (lnp_sh_txt_on())
@@ -1279,9 +1280,10 @@ UI_SMALL static void lnp_home_mode(void)                 /* HOME held 3 s: the o
         ui.menu = 0;
         ui.msg_t = 0;
         ui.force = 1;
-    } else if (!lnp_ask && (lnp_any_snd_edited() || lnp_kit_dirty()) && !lnp_sh_ok) {
-        lnp_sh_q = 1u;                                   /* (2.5, UX) only a preset edited, not stored: lost at Show's */
-        ui_message(lnp_kit_dirty() ? LNP_KIT_TXT : LNP_SH_TXT);                          /* next bank; said, HOME held again goes in */
+    } else if (!lnp_ask && lnp_kit_dirty() && !lnp_sh_ok) {
+        lnp_sh_q = 1u;                                   /* (2.5, UX) only a kit edited, not saved: said, HOME held again */
+        ui_message(LNP_KIT_TXT);                         /* goes in. (2.7.x, Jim: a preset edited does not hold Show back: */
+                                                         /* it is said when it is left, lnp_leave_held) */
         ui.msg_t = (uint8_t)(LNP_NSV_MS / UI_TICK_MS);
     } else if (!lnp_ask) {
         lnp_sh_q = 0, lnp_sh_ok = 0;
@@ -1395,8 +1397,6 @@ UI_SMALL static void lnp_ask_input(uint32_t pressed, uint32_t home)
             ui.msg_t = UI_ARM_T;
         } else if (lnp_kit_dirty()) {
             lnp_say2("SAVED - SHOW", "KIT NOT SAVED");
-        } else if (lnp_any_snd_edited()) {
-            lnp_say2("SAVED - SHOW", "PRESET NOT STORED");   /* (2.5, UX: the first hid it) */
         } else {
             ui_message("SAVED - SHOW");
         }
@@ -1898,6 +1898,8 @@ UI_SMALL static void lnp_level_down(uint32_t g)
             ui_message("EMPTY PLACE");
             return;
         }
+        if (lnp_leave_held(n))                           /* (2.7.x: over an edit: said first) */
+            return;
         lnp_pv_osel = 0;                                 /* (0.9: browsed with KNOB 1: the keys' sound is the one chosen) */
         if (lnp_pv.on && lnp_pv.snd == n && lnp_pv.trk < NPART)
             lnp_pv_keep();                               /* (the sound heard: stays on its player, chosen there) */
@@ -1929,6 +1931,11 @@ UI_SMALL static void lnp_save_held(void)                /* (2.5: a kit edited wi
     int r;
     if (lnp_kin() && lnp_kpg == LNP_KP_NAME && !lnp_kit_name_done())
         return;                                          /* (UX K2: the name written taken first; empty: said) */
+    if (lnp_on_preset_page()) {                          /* (2.7.x, Jim: a preset's page: it, neither the bank nor a kit) */
+        lnp_sh_keep = 1;
+        if (lnp_preset_save())
+            return;
+    }
     if (!((ui.arm == LNP_ARM_PSAVE || ui.arm == LNP_ARM_GSAVE) && lnp_sarm_is(ui.arm)) && lnp_kit_leaves(1))
         return;                                          /* (STORE's yes: LEAVES? was answered before it) */
     lnp_save_bank();
@@ -1992,7 +1999,7 @@ UI_SMALL static void lnp_save_bank(void)
     if (gm) {
         lnp_say_saved(gm);
     } else if (!str_eq(lnp_saved_msg(), "BANK SAVED")) {
-        lnp_say2("BANK SAVED", "PRESET NOT STORED");     /* (A: was SAVED: PRESET UNSTORED; not UX's PRESET EDIT: NOT
+        lnp_say2("BANK SAVED", lnp_pend_name());     /* (A: was SAVED: PRESET UNSTORED; not UX's PRESET EDIT: NOT
                                                           * STORED: the SMK names EDIT as its button, BT) */
     } else if (hd) {
         lnp_say2("BANK SAVED", "PREVIEW NOT IN THE BANK");
