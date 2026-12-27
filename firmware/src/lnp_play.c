@@ -584,6 +584,8 @@ UI_SMALL static void lnp_knob_layer(uint32_t slot, int32_t steps)
             at = i;
     i = (uint32_t)clamp((int32_t)at + steps, 0, (int32_t)c - 1);
     if (i != at) {
+        if (l < LNP_SNDS && lnp_place_trk(l) < NPART && lnp_snd_edited(lnp_place_trk(l)) && lnp_leave_held(LNP_NONE))
+            return;                                      /* (2.7.x: the LAYER let go is edited: said first, as leaving it) */
         if (lnp_lay_cp != lnp_place) {
             memcpy(lnp_lay_snap, lnp_lay_k == lnp_cur + 1u ? lnp_lay_new : lnp_song(lnp_cur)->layer, sizeof lnp_lay_snap);
             lnp_lay_cp = lnp_place;

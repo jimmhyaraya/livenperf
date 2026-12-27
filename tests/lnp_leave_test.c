@@ -8,6 +8,7 @@
  *   1b. another control between: a no; the keys played: not one
  *   2. a note held on the preset left keeps its sound; gone once it is silent. Its LAYER is not leaving it: nothing asked
  *   3. Show: never asked; entered with the preset edited: at once, the edit there until another one is chosen
+ *   3b, 3c. Show and back with the third preset or its LAYER edited: both there; the LAYER edited let go: said first
  *   4. SAVE held on a preset's own page: that preset, never the bank nor a kit: a factory one into a USER, its place on it;
  *      nothing edited: NO CHANGES TO SAVE; its LEVEL: into its place; ROOT and SCALE, the bank's: the bank
  *   5. every engine, every knob of a preset's pages to both ends, SAVE held: never still marked (exits on the first) */
@@ -128,6 +129,34 @@ int main(int ac, char **av)
     CHECK(TSEL->p[P_ATK] == a0, "Show, another and back: as stored: %d", TSEL->p[P_ATK]);
     fresh(), edit(), hold3(), hold3();
     CHECK(!lnp_show && TSEL->p[P_ATK] == a1 && red() == 3, "Show and back, no other chosen: the edit there: %d", TSEL->p[P_ATK]);
+    /* 3b. (QA SHOW-1) not the bank's first preset: Show and back, it and its LAYER there with their edits; nothing edited:
+     * the first one, as ever */
+    fresh(), lnp_play_place(2), frames(5), hold3(), frames(100), hold3(), frames(60);
+    CHECK(!lnp_show && lnp_place == 0, "nothing edited: Show and back: the first: %u", lnp_place);
+    fresh(), lnp_play_place(2), frames(5), edit(), a1 = TSEL->p[P_ATK];
+    hold3();
+    CHECK(lnp_show && lnp_place == 2 && TSEL->p[P_ATK] == a1, "place 3 edited: Show with it: %u %d", lnp_place, TSEL->p[P_ATK]);
+    frames(100), hold3(), frames(100);
+    CHECK(!lnp_show && lnp_place == 2 && TSEL->p[P_ATK] == a1 && red() == 3, "and back: still it, edited: place %u, %d of %d", lnp_place,
+          TSEL->p[P_ATK], a1);
+    knob(EN_SELECT, 1);
+    CHECK(lnp_place == 2 && said(ASK), "and said when it is left: %u %s", lnp_place, ui.msg);
+    fresh(), lnp_lay_pair(2, 3), lnp_play_place(2), frames(5), hold(B_SAVE), frames(200), k = ptrk(3), a1 = (int16_t)(trk[k].p[P_ATK] > 60 ? 20 : 90);
+    trk[k].p[P_ATK] = a1, frames(100), hold3();
+    CHECK(lnp_show && !lnp_ask, "its LAYER edited: Show (%s)", ui.msg);
+    frames(100), hold3(), frames(100);
+    CHECK(!lnp_show && lnp_place == 2 && lnp_link && ptrk(3) == k && trk[k].p[P_ATK] == a1 && red(),
+          "its LAYER edited: Show and back: both there: place %u link %u, %d of %d", lnp_place, lnp_link, trk[k].p[P_ATK], a1);
+    /* 3c. (QA SHOW-2) the LAYER edited let go (KNOB 2): said first; the second time it goes. Only the preset edited: no */
+    ui.msg_t = 0, lnp_knob_layer(1, -20), frames(60);
+    CHECK(lnp_place_layer(2) == 3 && said(ASK) && trk[k].p[P_ATK] == a1, "the LAYER edited let go: said: %u %s", lnp_place_layer(2), ui.msg);
+    fm1_ms += 600, lnp_knob_layer(1, -20), frames(60);
+    CHECK(lnp_place_layer(2) == LNP_NONE && !lnp_any_snd_edited(), "again: gone: %u, red %d", lnp_place_layer(2), red());
+    fresh(), lnp_lay_pair(2, 3), lnp_play_place(2), frames(5), edit(), a1 = TSEL->p[P_ATK], lnp_knob_layer(1, -20), frames(60);
+    CHECK(lnp_place_layer(2) == LNP_NONE && !said(ASK) && TSEL->p[P_ATK] == a1, "only the preset edited: its LAYER let go at once: %u %s, %d",
+          lnp_place_layer(2), ui.msg, TSEL->p[P_ATK]);
+    knob(EN_SELECT, 1), knob(EN_SELECT, 1), lnp_play_place(2), lnp_knob_layer(1, -20), stage(), hold(B_SAVE);   /* (no pair left) */
+    fresh(), a0 = TSEL->p[P_ATK], edit(), a1 = TSEL->p[P_ATK];
     /* 4. */
     fresh(), r = busy_ref(), press(B_ENV), hold(B_SAVE);
     CHECK(said("NO CHANGES TO SAVE") && busy_ref() == r, "ENV, nothing edited: %s", ui.msg);

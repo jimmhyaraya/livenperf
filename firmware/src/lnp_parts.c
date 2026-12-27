@@ -1518,6 +1518,9 @@ UI_SMALL static uint32_t lnp_load_place(const lnp_song_t *s, const lnp_scn_t *sc
         ;
     return n < LNP_SNDS ? n : LNP_NONE;
 }
+static uint8_t lnp_sh_stay __attribute__((section(".bss.lnp_tail")));   /* (2.7.x, lnp_show_exit) the preset that plays
+                                                         * and its LAYER, one edited: they stay, the edit with them */
+static int lnp_snd_now(uint32_t t);
 UI_SMALL static void lnp_scene_apply(uint32_t n, int cut)
 {
     const lnp_song_t *s;
@@ -1530,9 +1533,11 @@ UI_SMALL static void lnp_scene_apply(uint32_t n, int cut)
     if (!lnp_parts_on) {                                 /* (2.0, no T1 / T2 / T3: one sound chosen, on player 1; its
                                                          * LAYER beside it, lnp_play_place) */
         lnp_scene = (uint8_t)n;
-        pl = lnp_load_place(s, sc);
+        pl = lnp_sh_stay ? lnp_place : lnp_load_place(s, sc);
         for (t = 0; t < NPART; t++) {
-            if (!cut && !trk[t].p[P_MUTE] && lnp_ringing(t) && lnp_tsnd[t] != pl) {
+            if (lnp_sh_stay && lnp_snd_now(t))
+                ;
+            else if (!cut && !trk[t].p[P_MUTE] && lnp_ringing(t) && lnp_tsnd[t] != pl) {
                 lnp_hush |= (uint8_t)(1u << t);          /* (a part change: its notes ring out) */
                 kh_release(&trk[t]);
                 fm1_irq_off();
@@ -1542,13 +1547,13 @@ UI_SMALL static void lnp_scene_apply(uint32_t n, int cut)
                 lnp_hush &= (uint8_t)~(1u << t);
                 trk[t].p[P_MUTE] = 1;
             }
-            if (lnp_tsnd[t] != pl)
+            if (lnp_tsnd[t] != pl && !(lnp_sh_stay && lnp_snd_now(t)))
                 lnp_tsnd[t] = LNP_NONE;
             lnp_ovr_one(t, 0, -1), lnp_ovr_one(t, 1, -1), lnp_ovr_one(t, 2, -1);
         }
-        lnp_link = 0;
-        lnp_place = LNP_NONE;
-        if (pl != LNP_NONE) {
+        if (!lnp_sh_stay)
+            lnp_link = 0, lnp_place = LNP_NONE;
+        if (pl != LNP_NONE && !lnp_sh_stay) {
             if (cut && lnp_tsnd[0] == LNP_NONE)
                 lnp_puse[1] = lnp_puse[2] = 0, lnp_puse[0] = 0;   /* (a song: player 1 first) */
             lnp_play_place(pl);
