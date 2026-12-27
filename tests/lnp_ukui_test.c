@@ -439,6 +439,7 @@ int main(int argc, char **argv)
         c = lnp_cur, clean();
         lnp_load_now(c == 0 ? 1 : 0), frames(3);     /* (another bank on USER 1) */
         lnp_scn[0].drum = (uint8_t)((LNP_NGROOVE + 1u) << 1 | 1u), lnp_scene_apply(0, 1), frames(2);
+        lnp_stage = 1, ui.home = 0, ui.menu = 0, frames(2);   /* (2.7.x, Jim: the bank saved off a preset's page) */
         hold(B_SAVE), clean(), lnp_load_now(c), frames(3);
         memcpy(u0, lnp_ukt[0], sizeof u0);
         kit34(), press(B_SAVE), knob(EN_K3, 3);
