@@ -14,8 +14,8 @@
 //            x?: [24 values] (2.6: the engine's own values past its eight, ids 72..95; none: a sound of before 2.6),
 //            vint?: 1..10 (VINTAGE, id 96, any engine's; none: 0) }
 // A value the target firmware lacks takes its default; one it has more of is left out (said in the warnings).
-import { LNP, P_AT, P_AT_DEF } from "./format.js?v=4166fcbf";
-import { XPK } from "./xpack.js?v=4166fcbf";
+import { LNP, P_AT, P_AT_DEF } from "./format.js?v=447d31f9";
+import { XPK } from "./xpack.js?v=447d31f9";
 
 export const SOUND_FORMAT = "livenperf-sound", SOUND_VERSION = 1;
 export const UP = { MAGIC: 0x31425055, RSIZE: 192, NSLOT: 16, BANK: 8 + 16 * 192, SLOTS: 32, USED: 0xA5, VER: 1, PMAX: 72, OBJ0: 6 };
@@ -240,7 +240,8 @@ export function encodeUpBank3(recs, raw) {
   recs.forEach((r, k) => {
     if (r === undefined || k >= UP3.NSLOT) return;
     const o = 4 + k * UP3.RSIZE;
-    if (r && !r.newer && same(was[k], r)) return;
+    // (but a J-CZ1 the editor left in the places of before, which a 2.7 misreads, is written again, packed: that puts it right)
+    if (r && !r.newer && same(was[k], r) && !(unitFw >= 567270 && r.engine === 2 && r.own && !r.pk)) return;
     b.fill(0, o, o + UP3.RSIZE);
     if (!r) return;
     if (r.newer) { b.set(r.raw, o); return; }

@@ -240,7 +240,8 @@ export function encodeUpBank3(recs, raw) {
   recs.forEach((r, k) => {
     if (r === undefined || k >= UP3.NSLOT) return;
     const o = 4 + k * UP3.RSIZE;
-    if (r && !r.newer && same(was[k], r)) return;
+    // (but a J-CZ1 the editor left in the places of before, which a 2.7 misreads, is written again, packed: that puts it right)
+    if (r && !r.newer && same(was[k], r) && !(unitFw >= 567270 && r.engine === 2 && r.own && !r.pk)) return;
     b.fill(0, o, o + UP3.RSIZE);
     if (!r) return;
     if (r.newer) { b.set(r.raw, o); return; }

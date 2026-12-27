@@ -29,6 +29,9 @@ for (const [id, name] of Object.entries(NAMES)) {
   assert.ok(r.pk && !r.newer); assert.deepEqual(F.encodeUpBank3([r], raw), raw);
   for (const x of [{ ...r, name: "RENAMED" }, { name: "NEW", kind: 1, engine: 2, np: 72, p: r.p.slice() }]) {
     const b = F.encodeUpBank3([x], raw), [z] = F.decodeUpBank3(b); assert.ok(z.pk); assert.deepEqual(z.p, r.p); }
+  // one left in the places of before (as 0.43.5 wrote it) is packed again by the next save of its bank, its values as they were
+  F.setUnitFw(0); const old = F.encodeUpBank3([{ ...r, pk: false, name: "LEFT" }]), [o] = F.recsFor(info, F.decodeUpBank3(old).slice(0, 1)); assert.ok(o.own && !o.pk);
+  F.setUnitFw(567271); const [f] = F.decodeUpBank3(F.encodeUpBank3([o], old)); assert.ok(f.pk); assert.deepEqual(f.p, r.p);
   F.setUnitFw(0); }
 // J-OBX of 2.6 (no switches): FTYPE stays the sound's
 { const p = new Array(F.OWN.ID0 + F.OWN.N).fill(0); p[58] = 3; const b = F.encodeUpBank3([{ name: "OLD", kind: 1, engine: 28, np: 72, p }]); assert.equal(b[4 + 18 + 58], 3); }
