@@ -9,7 +9,7 @@
  *   2. a note held on the preset left keeps its sound; gone once it is silent. Its LAYER is not leaving it: nothing asked
  *   3. Show: never asked; entered with the preset edited: at once, the edit there until another one is chosen
  *   4. SAVE held on a preset's own page: that preset, never the bank nor a kit: a factory one into a USER, its place on it;
- *      nothing edited: PRESET AS SAVED; its LEVEL: into its place; ROOT and SCALE, the bank's: the bank
+ *      nothing edited: NO CHANGES TO SAVE; its LEVEL: into its place; ROOT and SCALE, the bank's: the bank
  *   5. every engine, every knob of a preset's pages to both ends, SAVE held: never still marked (exits on the first) */
 #define LNP_ATUN 1
 #define LNP_VIEW 1
@@ -116,8 +116,8 @@ int main(int ac, char **av)
     knob(EN_SELECT, 1), frames(60);
     CHECK(lnp_place == 1 && !said(ASK) && trk[k].p[P_ATK] == a1 && red(), "to its LAYER: nothing asked nor lost: place %u, %d", lnp_place,
           trk[k].p[P_ATK]);
-    { char nm[13]; trk_short_name(k, nm); lnp_fitn(nm, 12);
-      CHECK(!memcmp(lnp_red_what(), "NOT SAVED: ", 11) && !strcmp(lnp_red_what() + 11, nm), "the red line names it: %s", lnp_red_what()); }
+    { char nm[13]; trk_short_name(k, nm);
+      CHECK(!memcmp(lnp_red_what(), "UNSAVED: ", 9) && !strcmp(lnp_red_what() + 9, nm), "the red line names it: %s", lnp_red_what()); }
     lnp_lay_k = 0;
     /* 3. */
     fresh(), edit(), hold3();
@@ -130,7 +130,7 @@ int main(int ac, char **av)
     CHECK(!lnp_show && TSEL->p[P_ATK] == a1 && red() == 3, "Show and back, no other chosen: the edit there: %d", TSEL->p[P_ATK]);
     /* 4. */
     fresh(), r = busy_ref(), press(B_ENV), hold(B_SAVE);
-    CHECK(said("PRESET AS SAVED") && busy_ref() == r, "ENV, nothing edited: %s", ui.msg);
+    CHECK(said("NO CHANGES TO SAVE") && busy_ref() == r, "ENV, nothing edited: %s", ui.msg);
     frames(200), knob(EN_K1, 5), lnp_groove_put(3), frames(3), hold(B_SAVE);
     CHECK(!strncmp(ui.msg, "PRESET SAVED AS U", 17) && !lnp_mq2[0] && !red(), "ENV, edited: %s, %s, red %d", ui.msg, lnp_mq2, red());
     k = TSEL->user;

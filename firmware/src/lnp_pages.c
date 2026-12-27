@@ -3871,7 +3871,7 @@ UI_SMALL static int lnp_preset_save_do(int st)          /* st: STAGE, with ENGIN
         if (lnp_bun_lent() == t ||
             (TSEL->p[P_LEVEL] == (LNP_SP(d, P_LEVEL) == LNP_LV5_OWN ? LNP_LV_DEF : LNP_SP(d, P_LEVEL) & 127) &&
              TSEL->p[P_PAN] == (LNP_SP(d, P_PAN) == LNP_PAN_OWN ? 0 : LNP_SP(d, P_PAN)))) {
-            ui_message("PRESET AS SAVED");
+            ui_message("NO CHANGES TO SAVE");
             return 1;
         }
         if (lnp_store_do(n, t, &ko) == LNP_STO_OK)

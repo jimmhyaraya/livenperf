@@ -2484,7 +2484,7 @@ UI_SMALL static void lnp_hold(uint32_t l, uint32_t d, uint32_t dt, uint8_t *used
         *used = 1;
         if (lnp_cur != LNP_NONE && n < LNP_SNDS && lnp_snd_kind(lnp_song(lnp_cur), n) != LNP_SND_EMPTY) {
             lnp_snd_to(TSEL, lnp_song(lnp_cur), n, 0);
-            ui_message("PRESET AS SAVED");
+            ui_message("NO CHANGES TO SAVE");
         } else {
             ui_message("NOT SAVED YET");
         }

@@ -200,10 +200,10 @@ int main(void)
          hold(B_SAVE);
          CHECK(msg_is("BANK SAVED") && lnp_snd_edited(0), "S5: BANK SAVED, the edit kept (%s)", ui.msg);
          msg_next();
-         CHECK(ui.msg_t && !strncmp(ui.msg, "NOT SAVED: ", 11), "S5: then NOT SAVED: its name (%s)", ui.msg_t ? ui.msg : ""));
+         CHECK(ui.msg_t && !strncmp(ui.msg, "UNSAVED: ", 9), "S5: then UNSAVED: its name (%s)", ui.msg_t ? ui.msg : ""));
 
     FORK(to_edit(); hold(B_SAVE);                         /* S6 */
-         CHECK(msg_is("PRESET AS SAVED") && user_of(TSEL) >= UP_SLOTS, "S6: PRESET AS SAVED (%s)", ui.msg));   /* (2.7.x) */
+         CHECK(msg_is("NO CHANGES TO SAVE") && user_of(TSEL) >= UP_SLOTS, "S6: NO CHANGES TO SAVE (%s)", ui.msg));   /* (2.7.x) */
 
     FORK(to_edit(); edit_e0(); song.playing = 1;          /* S7 */
          hold(B_SAVE);
@@ -337,7 +337,7 @@ int main(void)
     FORK(to_edit(); edit_e0(); stage(); bdown(B_SAVE); frames(150);
          CHECK(msg_is("BANK SAVED"), "S15: the first of two kept while held (%s)", ui.msg_t ? ui.msg : "");
          bup(B_SAVE); frames(UI_MSG_T + 3u);
-         CHECK(ui.msg_t && !strncmp(ui.msg, "NOT SAVED: ", 11), "S15: the second after it (%s)", ui.msg_t ? ui.msg : ""));
+         CHECK(ui.msg_t && !strncmp(ui.msg, "UNSAVED: ", 9), "S15: the second after it (%s)", ui.msg_t ? ui.msg : ""));
     FORK(stage(); press(B_SEQ); press(B_SEQ); grid_edit();   /* S16 */
          stage(); lnp_ask = 1; ui.force = 1; frames(2);
          fl_fail_from = 1; press(B_GLO); fl_fail_from = -1;

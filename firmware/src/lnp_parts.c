@@ -1711,15 +1711,14 @@ UI_SMALL static int lnp_any_snd_edited(void)
     return 0;
 }
 static void trk_short_name(uint32_t c, char *b);         /* (ui_draw.c) */
-UI_SMALL static const char *lnp_pend_name(void)          /* "NOT SAVED: HARD STAB": which one it is */
+UI_SMALL static const char *lnp_pend_name(void)          /* "UNSAVED: HARD STAB": which one it is */
 {
     static char b[24] __attribute__((section(".bss.lnp_tail")));
     char nm[13];
     uint32_t t = (uint32_t)lnp_any_snd_edited();
     trk_short_name(t ? t - 1u : 0u, nm);
-    lnp_fitn(nm, 12);
-    str_cpy(b, "NOT SAVED: ", sizeof b);
-    str_cpy(b + 11, nm, 13);
+    str_cpy(b, "UNSAVED: ", sizeof b);
+    str_cpy(b + 9, nm, 13);
     return b;
 }
 UI_SMALL static int lnp_nsv_lost(void)                  /* what a bank change of rehearsal would lose (2: a kit's edit,
