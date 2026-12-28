@@ -625,10 +625,10 @@ def main():
     try:
         img, syms, dis, rt = build_app()
     except SystemExit:
-        # (2.7) the flash is full: the boot logo as text ("S" and "LOOP" in the tracks' colours, splash.c) gives 4.6 KB
+        # (2.7) the flash is full: the boot picture as text (splash.c, LIVEnPERF 2.7.2: again) gives 6 KB
         if "overflow" not in LAST_ERR or os.environ.get("FELUCCA_LOGO_TEXT") == "1":
             raise
-        print("build: the flash is full: building again with the boot logo as text (FELUCCA_LOGO_TEXT=1, 4.6 KB less)")
+        print("build: the flash is full: building again with the boot picture as text (FELUCCA_LOGO_TEXT=1, 6 KB less)")
         os.environ["FELUCCA_LOGO_TEXT"] = "1"
         img, syms, dis, rt = build_app()
     # (2.7, measured on the Pro and the Elite 2026-12-25: with LNP_PIN=1 the 2.7 sheds what the 2.6.2 does and the

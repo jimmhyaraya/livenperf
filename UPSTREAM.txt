@@ -975,3 +975,5 @@ same function, apply it by hand, add a test that fails without it, and add a lin
   tools/build.py looks for the texts in the image). tests/lnp_foreign_test.c.
 - LIVEnPERF 2.7.2 (from the J Edition): audio.c fm1_alnk0_irq: a half past its deadline, the next one rendered at once; 32 halves in a
   row over 92 % give up a voice, so that the main loop has its turn. tests/lnp_late_test.c.
+- LIVEnPERF 2.7.2: FELUCCA_LOGO_TEXT=1 (tools/build.py, when the flash is full) does something again: splash.c, the wordmark as text and no
+  picture, 6 KB. The SMK-37's -test build alone needs it; every other build is as it was. tests/lnp_splash_text_test.c.

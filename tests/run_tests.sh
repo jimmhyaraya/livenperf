@@ -239,6 +239,9 @@ run "2.8.3: a note held under others (live, recorded, overdubbed), MIDI in overf
 # LNP_SEQ_UI=1: SLOOP's melodic steps (LIVEnPERF plays none)
 $CC -O2 -w -DLNP_SEQ_UI=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/len_test" tests/len_test.c -lm
 run "2.8.3: SEQ > NOTES, LEN under later notes, MONO / STEP FULL, shorter, delete" "$OUT/len_test"
+# LIVEnPERF 2.7.2: the boot screen without its picture (a -test build whose flash is full, tools/build.py)
+$CC -O2 -w -DLNP_SEQ_UI=1 -DFELUCCA_LOGO_TEXT=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_splash_text_test" tests/lnp_splash_text_test.c -lm
+run "LIVEnPERF: the boot screen as text, when the picture does not fit" "$OUT/lnp_splash_text_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/drum_steal_test" tests/drum_steal_test.c -lm
 run "2.8.3: drum voices on a busy beat, every kit: no kick cut by another sound" "$OUT/drum_steal_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/chop_attack_test" tests/chop_attack_test.c -lm

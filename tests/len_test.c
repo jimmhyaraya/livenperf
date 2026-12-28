@@ -199,7 +199,10 @@ static void melody(track_t *t)
     put(t, 0, 36, 1);                               /* C1, two steps */
     put(t, 2, 48, 1); put(t, 4, 50, 1); put(t, 6, 52, 1);   /* C2 D2 E2 over it, two steps each */
 }
-int main(void)
+#ifndef LEN_MAIN                              /* (lnp_splash_text_test.c has its own) */
+#define LEN_MAIN main
+#endif
+int LEN_MAIN(void)
 {
     track_t *t;
     uint32_t n, r, g, SB;
