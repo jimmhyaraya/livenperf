@@ -19,6 +19,10 @@
  * and its amp left, a keyboard right, and the wordmark under it (lnp_splash.h, tools/gen_lnp_splash.py: 64 colours, 2.6:
  * a range coder's, 6 KB, was 15.8 in runs, the same picture); the lines under it as text, so the version is the build's. The picture goes through the canvas in
  * strips (CV_MAX rows of 240 at most) */
+#ifndef FELUCCA_LOGO_TEXT                /* 1: a build whose flash is full (tools/build.py), the wordmark as text, no picture */
+#define FELUCCA_LOGO_TEXT 0
+#endif
+#if !FELUCCA_LOGO_TEXT
 #include "lnp_splash.h"
 typedef struct {
     const uint8_t *p;
@@ -75,6 +79,10 @@ UI_SMALL static void lnp_spl_row(lnp_spl_t *s, uint32_t y, uint16_t *out)     /*
     }
 }
 _Static_assert(sizeof LNP_SPL_PAL / sizeof LNP_SPL_PAL[0] == 64u, "an index of 6 bits");
+#else
+#define LNP_SPL_W 240u
+#define LNP_SPL_H 187u
+#endif
 
 UI_SMALL static const char *lnp_version(void) { return "v" LNP_VERSION LNP_TEST_TAG; }   /* (GLO > INFO) */
 /* the boot screen: the picture (the stage, the wordmark), who made it, the version (2.1, Jim: the credits to SLOOP
@@ -84,6 +92,13 @@ UI_SMALL static void sloop_splash(void)
     static const char *const T[2] = {"by jimmhy araya, jaime medel", "v" LNP_VERSION LNP_TEST_TAG};
     static const uint8_t Y[2] = {8, 30};
     const uint16_t C[2] = {RGB(197, 198, 205), RGB(176, 112, 32)};
+#if FELUCCA_LOGO_TEXT
+    uint32_t i;
+    lcd_fill(0, 0, LNP_SPL_W, LNP_SPL_H, C_BLACK);
+    cv_begin(240, 40, C_BLACK);
+    cv_text(120 - text_w(&FONT_L, LNP_NAME) / 2, 4, &FONT_L, LNP_NAME, C[0]);
+    cv_blit(0, 80);
+#else
     lnp_spl_t s;
     uint32_t i, y, n;
     lnp_spl_open(&s);
@@ -94,6 +109,7 @@ UI_SMALL static void sloop_splash(void)
             lnp_spl_row(&s, y + i, cv_px + i * LNP_SPL_W);
         cv_blit(0, y);
     }
+#endif
     cv_begin(240, 240u - LNP_SPL_H, C_BLACK);
     for (i = 0; i < 2u; i++)
         cv_text(120 - text_w(&FONT_S, T[i]) / 2, Y[i], &FONT_S, T[i], C[i]);
