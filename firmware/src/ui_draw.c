@@ -1138,7 +1138,10 @@ UI_SMALL static void ui_timers(void)
 {
 #if UI_MS_TICKS                                         /* (LIVEnPERF 1.4.2: ticks of the clock, lnp_ui.h) */
     static uint32_t t0;
-    uint32_t n = (fm1_ms - t0) / UI_TICK_MS;
+    uint32_t n;
+    if (!t0)                                            /* (LIVEnPERF 2.7.2, Jim on the Pro: from the first screen, not from */
+        t0 = fm1_ms;                                    /* the power-on: a notice made then went by under the splash) */
+    n = (fm1_ms - t0) / UI_TICK_MS;
     if (!n)
         return;
     t0 += n * UI_TICK_MS;

@@ -626,7 +626,8 @@ def main():
         img, syms, dis, rt = build_app()
     except SystemExit:
         # (2.7) the flash is full: the boot picture as text (splash.c, LIVEnPERF 2.7.2: again) gives 6 KB
-        if "overflow" not in LAST_ERR or os.environ.get("FELUCCA_LOGO_TEXT") == "1":
+        # (2.7.2, QA) a -test build only: a build for a player that does not fit fails, never without its picture unsaid
+        if "overflow" not in LAST_ERR or os.environ.get("FELUCCA_LOGO_TEXT") == "1" or os.environ.get("LNP_TEST") != "1":
             raise
         print("build: the flash is full: building again with the boot picture as text (FELUCCA_LOGO_TEXT=1, 6 KB less)")
         os.environ["FELUCCA_LOGO_TEXT"] = "1"

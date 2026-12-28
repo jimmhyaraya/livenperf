@@ -590,6 +590,10 @@ for b in "smk:-DBOARD_SMK37=1"; do
         -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_foreign_${b%%:*}" tests/lnp_foreign_test.c -lm &&
     run "LIVEnPERF 2.7.2 (${b%%:*}): another edition's data in the store: asked, not a byte written before the answer" "$OUT/lnp_foreign_${b%%:*}"
 done
+for b in fm1: "smk:-DBOARD_SMK37=1"; do
+    $CC -O2 -w -DUI_MS_TICKS=1 ${b#*:} -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_bootmsg_${b%%:*}" tests/lnp_bootmsg_test.c -lm
+    run "LIVEnPERF 2.7.2 (${b%%:*}): a notice made at power-on is shown its whole time after the splash" "$OUT/lnp_bootmsg_${b%%:*}"
+done
 run "LIVEnPERF 2.7.2: no switch tested before felucca.c defines it, both boards; the SMK-37's OTHER DATA FOUND wired in" sh tests/undef.sh
 $CC -O1 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_late_test" tests/lnp_late_test.c -lm
 run "LIVEnPERF 2.7.2: a half buffer past its deadline does not lose the next one" "$OUT/lnp_late_test"
