@@ -244,7 +244,7 @@ async function exampleFiles() {
   }
   {   /* 2.7: known problems (the home page) and the release notes, in both languages */
     const { page, ctx } = await open("v27", [{ ...ELITE, identity: "SMK-37 Elite_567260", name: "SMK-37 Elite" }]);
-    ok(await page.getAttribute("#knownLink", "href") === "../#known-problems" && /releases\/tag\/v2\.7\.1$/.test(await page.getAttribute("#relNotes", "href")) && await page.isVisible("#relLinks") && /Known problems.*2\.7\.1 release notes/.test(await text(page, "#relLinks")), "links to the known problems and the 2.7 notes");
+    ok(await page.getAttribute("#knownLink", "href") === "../#known-problems" && /releases\/tag\/v2\.7\.2$/.test(await page.getAttribute("#relNotes", "href")) && await page.isVisible("#relLinks") && /Known problems.*2\.7\.2 release notes/.test(await text(page, "#relLinks")), "links to the known problems and the 2.7 notes");
     await ctx.close();
   }
   for (const [id, both, own = true] of [["567260", false], ["567251", true], ["567270", false, false]]) {   /* the 2.7 package: the USER > NAME notice says 2.6.1 fixed it; its own note, and 2.6's too for a unit from before; none to a unit of 2.7 */

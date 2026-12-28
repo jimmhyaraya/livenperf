@@ -5,11 +5,11 @@
 // factory unit: an SMK-37 Elite with an older firmware reports itself as a Pro). A model whose package is not
 // enabled in the manifest is never installed here ("with assistance only").
 
-import { Updater, OUR_LOADER, FM1_PORT } from "./fm1ota.js?v=2b77a60b";
-import { checkPackage, modelOf } from "./pkg.js?v=2b77a60b";
-import * as EX from "./examples.js?v=2b77a60b";
-import { Link, CMD, req, parse, bkList, bkRead, bkWrite } from "./proto.js?v=2b77a60b";
-import { FM6 } from "./fm6.js?v=2b77a60b";
+import { Updater, OUR_LOADER, FM1_PORT } from "./fm1ota.js?v=62780a28";
+import { checkPackage, modelOf } from "./pkg.js?v=62780a28";
+import * as EX from "./examples.js?v=62780a28";
+import { Link, CMD, req, parse, bkList, bkRead, bkWrite } from "./proto.js?v=62780a28";
+import { FM6 } from "./fm6.js?v=62780a28";
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -74,7 +74,7 @@ const T = {
     fetch: "Downloading and checking the package…", start: "Starting the update…", verify: "The unit checks the package…",
     loader: "Switching to update mode (the unit restarts)…", write: (p) => `Writing… ${p}%`, reboot: "Restarting…",
     knownT: "Known problems",
-    relT: "2.7.1 release notes",
+    relT: "2.7.2 release notes",
     macLock: "Keep the Mac unlocked during the installation and click Allow if macOS asks to connect the accessory. If the installer shows an error at the end, unlock the Mac and click Allow before reinstalling or disconnecting: the installation may already be complete.",
     mac: "On a Mac, if a window asks “Allow the accessory to connect?”, click Allow: the update waits for it.",
     exFind: "Waiting for the unit to be back…",
@@ -176,7 +176,7 @@ const T = {
     fetch: "Descargando y revisando el paquete…", start: "Iniciando la actualización…", verify: "El equipo revisa el paquete…",
     loader: "Pasando a modo de actualización (el equipo se reinicia)…", write: (p) => `Escribiendo… ${p}%`, reboot: "Reiniciando…",
     knownT: "Problemas conocidos",
-    relT: "Notas de la versión 2.7.1 (en inglés)",
+    relT: "Notas de la versión 2.7.2 (en inglés)",
     macLock: "Mantén el Mac desbloqueado durante la instalación y pulsa Permitir (Allow) si macOS pide conectar el accesorio. Si el instalador marca error al final, desbloquea el Mac y permite el accesorio antes de reinstalar o desconectar: puede que la instalación ya esté completa.",
     mac: "En un Mac, si aparece la ventana «¿Permitir que el accesorio se conecte?», presiona Permitir: la actualización lo espera.",
     exFind: "Esperando que el equipo vuelva…",
