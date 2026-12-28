@@ -5,11 +5,11 @@
 // factory unit: an SMK-37 Elite with an older firmware reports itself as a Pro). A model whose package is not
 // enabled in the manifest is never installed here ("with assistance only").
 
-import { Updater, OUR_LOADER, FM1_PORT } from "./fm1ota.js?v=62780a28";
-import { checkPackage, modelOf } from "./pkg.js?v=62780a28";
-import * as EX from "./examples.js?v=62780a28";
-import { Link, CMD, req, parse, bkList, bkRead, bkWrite } from "./proto.js?v=62780a28";
-import { FM6 } from "./fm6.js?v=62780a28";
+import { Updater, OUR_LOADER, FM1_PORT } from "./fm1ota.js?v=991b2ff1";
+import { checkPackage, modelOf } from "./pkg.js?v=991b2ff1";
+import * as EX from "./examples.js?v=991b2ff1";
+import { Link, CMD, req, parse, bkList, bkRead, bkWrite } from "./proto.js?v=991b2ff1";
+import { FM6 } from "./fm6.js?v=991b2ff1";
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -53,7 +53,7 @@ const T = {
     v141Note: "1.4.1 stores songs as references to their sounds, in a new format: they are converted the first time the unit starts. Going back to 1.4 or an earlier version afterwards loses them: 1.4 erases, as soon as it starts and without asking, the 27 songs and the USER sounds past U336 (FM-1) or U504 (SMK-37); 1.3 and earlier show the songs empty. Before updating, save a full backup with the editor (Backup tab): it opens on any version.",
     olderPkg: (cur, pkg) => `The unit has ${cur}, newer than this package (${pkg}). Installing an older version can erase banks and USER presets when the unit starts (1.4 over 1.4.1 erases all 27 banks). Save a full backup with the editor (Backup tab) first.`,
     olderAck: "I have a backup, or I accept losing the banks and USER presets.",
-    famSwitch: (cur, pkg) => `The unit runs ${cur}. This package is ${pkg}. The first time it starts, ${pkg} erases what you saved with ${cur}: ${cur === "LIVEnPERF" ? "banks, presets and settings" : "presets and settings"}. Save a backup first. That backup only loads in ${cur}: keep it for when you go back.`,
+    famSwitch: (cur, pkg) => pkg === "LIVEnPERF" ? `The unit runs ${cur}. This package is ${pkg}. The first time it starts, it shows OTHER DATA FOUND. HOME keeps what you saved with ${cur}, but nothing is saved while it is kept; holding PARA for 3 seconds erases it. Save a backup first. That backup only loads in ${cur}: keep it for when you go back.` : `The unit runs ${cur}. This package is ${pkg}. The first time it starts, ${pkg} erases what you saved with ${cur}: ${cur === "LIVEnPERF" ? "banks, presets and settings" : "presets and settings"}. Save a backup first. That backup only loads in ${cur}: keep it for when you go back.`,
     famLink: (cur) => `Open the ${cur} editor`,
     famAck: "I have a backup, or I accept losing that data.",
     xiaoLink: "Recovery", xiaoAck: "I understand, and I know where the recovery guide is.",
@@ -155,7 +155,7 @@ const T = {
     v141Note: "La 1.4.1 guarda las canciones como referencias a sus sonidos, en un formato nuevo: se convierten la primera vez que el equipo arranca. Volver después a la 1.4 o a una versión anterior las pierde: la 1.4 borra, apenas arranca y sin preguntar, las 27 canciones y los sonidos USER sobre U336 (FM-1) o U504 (SMK-37); la 1.3 y anteriores muestran las canciones vacías. Antes de actualizar, guarda un respaldo completo con el editor (pestaña Respaldo): se abre en cualquier versión.",
     olderPkg: (cur, pkg) => `El equipo tiene ${cur}, más nueva que este paquete (${pkg}). Instalar una versión anterior puede borrar bancos y presets USER al arrancar (la 1.4 sobre la 1.4.1 borra los 27 bancos). Guarda antes un respaldo completo con el editor (pestaña Respaldo).`,
     olderAck: "Tengo un respaldo, o acepto perder los bancos y los presets USER.",
-    famSwitch: (cur, pkg) => `El equipo tiene ${cur}. Este paquete es ${pkg}. Al arrancar por primera vez, ${pkg} borra lo que guardaste con ${cur}: ${cur === "LIVEnPERF" ? "bancos, presets y ajustes" : "presets y ajustes"}. Guarda antes un respaldo. Ese respaldo solo se carga en ${cur}: guárdalo para cuando vuelvas.`,
+    famSwitch: (cur, pkg) => pkg === "LIVEnPERF" ? `El equipo tiene ${cur}. Este paquete es ${pkg}. Al arrancar por primera vez muestra OTHER DATA FOUND. HOME conserva lo que guardaste con ${cur}, pero mientras se conserve no se guarda nada; mantener PARA 3 segundos lo borra. Guarda antes un respaldo. Ese respaldo solo se carga en ${cur}: guárdalo para cuando vuelvas.` : `El equipo tiene ${cur}. Este paquete es ${pkg}. Al arrancar por primera vez, ${pkg} borra lo que guardaste con ${cur}: ${cur === "LIVEnPERF" ? "bancos, presets y ajustes" : "presets y ajustes"}. Guarda antes un respaldo. Ese respaldo solo se carga en ${cur}: guárdalo para cuando vuelvas.`,
     famLink: (cur) => `Abrir el editor de ${cur}`,
     famAck: "Tengo un respaldo, o acepto perder esos datos.",
     xiaoLink: "Recuperación", xiaoAck: "Entiendo, y sé dónde está la guía de recuperación.",
