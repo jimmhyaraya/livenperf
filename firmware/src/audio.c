@@ -129,17 +129,21 @@ static void audio_block(int32_t *out, uint32_t n)       /* mix (fx.c), then Q15 
 #endif
 static volatile uint8_t shed_req;
 static uint8_t shed_over;                      /* bit k: the half k halves ago was over that */
+static uint8_t shed_slow __attribute__((section(".bss.lnp_tail")));                      /* halves in a row with the average load over 92 % */
 
 void fm1_alnk0_irq(void)                       /* via isr_alnk0 (hal/fm1_isr.S) */
 {
     uint8_t p;
-    uint32_t t0;
+    uint32_t t0, again;                         /* (LIVEnPERF 2.7.2) */
     felucca_dbg.in_audio = 1;                   /* first: TIMER5 nests from here on (main.c) */
     p = fm1_audio_pending();
     t0 = fm1_ticks();
     t5_nested_ticks = 0;
     fm1_audio_ack_aux(p);
-    if (p & FM1_AUDIO_HALF) {
+    /* (LIVEnPERF 2.7.2, the J Edition's) a half past its deadline: the DMA has gone on to it, its first blocks in place, and
+     * the other half waits. Its interrupt was let go of with this one's (the ack below): that half stayed as it was and
+     * played again. Rendered at once: up to three quarters of a half late nothing is heard */
+    for (again = 0; p & FM1_AUDIO_HALF; again++) {
         uint32_t half = fm1_audio_free_half(), b, us;
         int32_t *o = &abuf[half * HALF_WORDS];
         if (shed_req) {
@@ -170,8 +174,16 @@ void fm1_alnk0_irq(void)                       /* via isr_alnk0 (hal/fm1_isr.S) 
         if ((shed_over & 3u) == 3u)
             shed_req = 1;                               /* two in a row */
         song.cpu_q8 = (song.cpu_q8 * 15u + (us * 256u) / (HALF_FRAMES * 1000000u / FS)) / 16u;
-        if (fm1_audio_free_half() != half)
-            felucca_dbg.late++;                         /* the DMA moved on while we rendered */
+        if (song.cpu_q8 <= 256u * 92u / 100u)
+            shed_slow = 0;
+        else if (!(++shed_slow & 31u))                  /* 32 of them, whatever the order: the main loop needs its turn */
+            shed_req = 1;
+        p = fm1_audio_free_half() != half ? FM1_AUDIO_HALF : 0;      /* the DMA moved on while we rendered */
+        felucca_dbg.late += p != 0;
+        if (again || (shed_slow & 63u) > 56u)           /* (twice in a row, or no voice left to give: the main loop has its turn) */
+            p = 0;
+        if (p)
+            t0 = fm1_ticks(), t5_nested_ticks = 0;
         felucca_dbg.halves++;
         felucca_dbg.last_us = us;
         if (us > felucca_dbg.max_us)

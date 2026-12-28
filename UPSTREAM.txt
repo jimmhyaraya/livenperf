@@ -968,3 +968,10 @@ same function, apply it by hand, add a test that fails without it, and add a lin
   2 48, 3 AUTO; 0 (any older settings) reads 44.1. usb.c as it was. The page GLO > USB: params.c, lnp_pages.c, lnp_rmt.c.
 - smk_wheel.h smk_mw_val, main.c smk_wheels (LIVEnPERF 2.7, from the Yei Edition): the mod wheel's ends move only to a reading that stays.
   main.c smk_mod_wheel in app.ld's .lnp_tail and .bss.lnp_tail: nothing else changes place.
+- LIVEnPERF 2.7.2 (QA CZ26-1): upreset.c up_xvals: a J-CZ1 USER record of 2.6 has P_X12 .. 15 in P_X4 .. 7's places: these at their
+  defaults (tests/lnp_xpack_test.c, records of 2.6.2).
+- LIVEnPERF 2.7.2 (the SMK-37: another edition's data is asked about, never erased at power-on): storage.c st_owner_check, st_take,
+  st_foreign, st_head, st_save3; lnp_stage.c lnp_fq_draw; felucca.c: FELUCCA_FLASH's default before ui.c, which tests it (tests/undef.sh;
+  tools/build.py looks for the texts in the image). tests/lnp_foreign_test.c.
+- LIVEnPERF 2.7.2 (from the J Edition): audio.c fm1_alnk0_irq: a half past its deadline, the next one rendered at once; 32 halves in a
+  row over 92 % give up a voice, so that the main loop has its turn. tests/lnp_late_test.c.

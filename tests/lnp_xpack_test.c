@@ -7,11 +7,14 @@
  *   the layout itself, bit by bit, against the spec's words (the editor reads the same table);
  *   records as 2.6 stored them (tests/lnp_xpack_r26.h, made with 2.6's own code): the values 2.6 read, the new ones at
  *   their defaults; stored again: packed, and the same sound;
+ *   J-CZ1's of 2.6.2 (tests/lnp_xpack_cz26.h; QA CZ26-1): there P_X12 .. 15 lay in P_X4 .. 7's places, unused then: every
+ *   value as 2.6 read it, P_X4 .. 7 at their defaults (a sound of before), and stored again the same;
  *   a damaged packed record (any bits): every value in its range; a packed mark without 2.6's, or on an engine with no
  *   list: not garbage (not shown; the engine's defaults).
  *   gcc -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o out tests/lnp_xpack_test.c -lm */
 #include "editor_host.c"
 #include "lnp_xpack_r26.h"
+#include "lnp_xpack_cz26.h"
 static int fails;
 #define CHK(ok, ...) do { int ok_ = (ok); printf("xpack: "); printf(__VA_ARGS__); printf("  %s\n", ok_ ? "ok" : "FAIL"); fails += !ok_; } while (0)
 static uint32_t rs = 27001u;
@@ -188,6 +191,32 @@ static void from26(void)
     CHK(!badx && def[P_X0 + 12] == 0, ".. the values 2.6 had not: at their defaults, every one 0 (A full: kept as 127 - level) (%u not)", (unsigned)badx);
     CHK(!again, ".. stored again: packed, the same sound (%u not)", (unsigned)again);
 }
+static void cz26(void)
+{
+    uint32_t i, j, inv = 0, bad = 0, badx = 0, again = 0;
+    int16_t def[P_NALL], r[P_NALL], r2[P_NALL];
+    up_defs(ENGI_PHASE, def);
+    _Static_assert(P_NALL == 97, "the values' ids are 2.6's");
+    for (i = 0; i < CZ26_N; i++) {
+        up_crec_t c, c2;
+        memcpy(&c, CZ26[i], sizeof c);
+        inv += !up_cvalid(&c) || up_eng(&c) != ENGI_PHASE || (c.kind & 0xC0u) != 0x80u;
+        up_cvalues(&c, r);
+        for (j = 0; j < P_NALL; j++)
+            bad += r[j] != CZV26[i][j];
+        for (j = 4; j < 8u; j++)
+            badx += r[P_X0 + j] != 0 || def[P_X0 + j] != 0;
+        up_pack(&c2, ENGI_PHASE, "AGAIN", r, 1);
+        up_cvalues(&c2, r2);
+        for (j = 0; j < P_NALL; j++)
+            again += !kept(j) && !(j >= P_COUNT && j < P_X0) && r2[j] != r[j];
+        again += (c2.kind & 0xC0u) != 0xC0u;
+    }
+    CHK(!inv, "%u records of 2.6.2: valid, J-CZ1's, with 2.6's mark alone (%u not)", (unsigned)CZ26_N, (unsigned)inv);
+    CHK(!bad, ".. read: every value as 2.6.2 read it (%u differ)", (unsigned)bad);
+    CHK(!badx, ".. P_X4 .. 7, that 2.6 had not: 0, a sound of before (%u not)", (unsigned)badx);
+    CHK(!again, ".. stored again: packed, the same sound (%u not)", (unsigned)again);
+}
 static void damaged(void)
 {
     uint32_t i, j, bad = 0, shown = 0, plain = 0;
@@ -237,6 +266,7 @@ int main(void)
     over();
     layout();
     from26();
+    cz26();
     damaged();
     printf(fails ? "xpack: %d FAILED\n" : "xpack: passed\n", fails);
     return fails != 0;

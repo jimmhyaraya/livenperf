@@ -581,6 +581,17 @@ for b in fm1: "smk:-DBOARD_SMK37=1"; do
         -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_leave_${b%%:*}" tests/lnp_leave_test.c -lm &&
     run "LIVEnPERF 2.7.x (${b%%:*}): a preset edited and left: said first, its edit gone, no red mark, Show at once; SAVE held on a preset's page: that preset, every engine's knobs" "$OUT/lnp_leave_${b%%:*}"
 done
+# LIVEnPERF 2.7.2: another firmware's data asked about (ASan + UBSan); a late half; J-MINI's accent on the SMK-37
+for b in "smk:-DBOARD_SMK37=1"; do
+    san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \
+        -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_foreign_${b%%:*}" tests/lnp_foreign_test.c -lm &&
+    run "LIVEnPERF 2.7.2 (${b%%:*}): another edition's data in the store: asked, not a byte written before the answer" "$OUT/lnp_foreign_${b%%:*}"
+done
+run "LIVEnPERF 2.7.2: no switch tested before felucca.c defines it, both boards; the SMK-37's OTHER DATA FOUND wired in" sh tests/undef.sh
+$CC -O1 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_late_test" tests/lnp_late_test.c -lm
+run "LIVEnPERF 2.7.2: a half buffer past its deadline does not lose the next one" "$OUT/lnp_late_test"
+$CC -O2 -w -DBOARD_SMK37=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_mini_vel" tests/lnp_mini_vel_test.c -lm
+run "LIVEnPERF 2.7.2 (SMK-37): J-MINI's tone does not jump between two keys struck nearly the same" "$OUT/lnp_mini_vel"
 # LIVEnPERF 2.6 (Jim on the Pro): the red mark only for what was edited, FM-1 and SMK-37, ASan + UBSan
 for b in fm1: "smk:-DBOARD_SMK37=1"; do
     san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \

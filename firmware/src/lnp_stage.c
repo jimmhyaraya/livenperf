@@ -1931,6 +1931,11 @@ UI_SMALL static void lnp_save_held(void)                /* (2.5: a kit edited wi
 {
     char kt[24], m[24];
     int r;
+    if (ST_FOREIGN) {                                    /* (2.7.2, UX: another edition's data kept: never SAVED) */
+        ui_message("KEPT: NOTHING IS SAVED");
+        ui.msg_t = 255;
+        return;
+    }
     if (lnp_kin() && lnp_kpg == LNP_KP_NAME && !lnp_kit_name_done())
         return;                                          /* (UX K2: the name written taken first; empty: said) */
     if (lnp_on_preset_page()) {                          /* (2.7.x, Jim: a preset's page: it, neither the bank nor a kit) */
@@ -2698,6 +2703,64 @@ UI_SMALL static void lnp_gd_draw(void)                   /* (1.2.3, Jim) the FM-
     cv_text(120 - (int32_t)text_w(&FONT_S, "SAVE: GOT IT   HOME: CLOSE") / 2, 84, &FONT_S, "SAVE: GOT IT   HOME: CLOSE", C_AMB);   /* (2.4:
                                                           * was LATER, the guide not shown again but on a new unit) */
     cv_blit(0, 120);
+}
+#endif
+#if BOARD_SMK37 && FELUCCA_FLASH
+/* (2.7.2, Jim 2026-12-27) the store holds another firmware's data (storage.c st_foreign): asked before anything is
+ * erased. SAVE held 3 s: erased, and started again; HOME: kept, it plays and saves nothing until the next power-on asks */
+static uint32_t lnp_fq_t __attribute__((section(".bss.lnp_tail")));
+static uint32_t lnp_fq_at __attribute__((section(".bss.lnp_tail")));   /* on the screen since */
+static uint8_t lnp_fq_was __attribute__((section(".bss.lnp_tail"))), lnp_fq_h __attribute__((section(".bss.lnp_tail")));
+UI_SMALL static void lnp_fq_draw(void)
+{
+    uint32_t h = lnp_fq_t ? fm1_ms - lnp_fq_t : 0u;
+    if (!lnp_fq_was) {
+        lcd_fill(0, 0, 240, 240, C_BLACK);
+        lnp_fq_was = 1, lnp_fq_h = 0, lnp_fq_at = fm1_ms;
+    }
+    cv_begin(240, 120, C_BLACK);
+    lnp_gd_lines("OTHER DATA\nFOUND", 8, &FONT_L, 34, C_HI);
+    lnp_gd_lines("SOUNDS OF ANOTHER EDITION\nNOTHING ERASED YET", 80, &FONT_S, 18, C_GRAY);
+    cv_blit(0, 0);
+    cv_begin(240, 120, C_BLACK);
+    lnp_gd_lines("HOME: KEEP THEM\nPLAY WITHOUT SAVING", 12, &FONT_S, 18, C_AMB);   /* (UX: the safe way first) */
+    lnp_gd_lines("HOLD SAVE 3S: ERASE THEM", 72, &FONT_S, 18, RGB(255, 60, 60));
+    cv_rect(0, 96, (int32_t)((h < 3000u ? h : 3000u) * 240u / 3000u), 4, RGB(255, 60, 60));
+    cv_blit(0, 120);
+}
+UI_SMALL static void lnp_fq_close(void)
+{
+    lnp_fq_t = 0, lnp_fq_was = 0;
+    st_foreign = 2;
+    lcd_fill(0, 0, 240, 240, C_BLACK);
+    lnp_stage_last = 0;
+    ui.force = 1;
+    ui_message("KEPT: NOTHING IS SAVED");
+    ui.msg_t = 255;
+}
+UI_SMALL static void lnp_fq_input(uint32_t pressed, uint32_t home)
+{
+    uint32_t k;
+    for (k = 0; k < NE; k++)
+        panel_enc(k);
+    if (!lnp_fq_was || fm1_ms - lnp_fq_at < 1000u)       /* (a button from the boot picture on is no answer: it closed the */
+        pressed = 0;                                     /* question before anyone read it, 2026-12-28) */
+    if (pressed & 1u << panel.btn[B_HOME])
+        lnp_fq_h = 1;
+    if (pressed & 1u << panel.btn[B_SAVE])
+        lnp_fq_t = fm1_ms ? fm1_ms : 1u;
+    if (!((fm1_in.buttons >> panel.btn[B_SAVE]) & 1u))
+        lnp_fq_t = 0;
+    if (lnp_fq_t && fm1_ms - lnp_fq_t >= 3000u && !song.playing) {   /* (never over a transport: MIDI's clock) */
+        if (st_take(1)) {
+            lnp_fq_close();
+            ui_message("ERASE FAILED");
+            return;
+        }
+        LNP_REBOOT();                                    /* (the banks, the settings, USER: read as any power-on does) */
+    } else if (home == BT_TAP && lnp_fq_h) {
+        lnp_fq_close();
+    }
 }
 #endif
 UI_SMALL static void lnp_gd_close(int never)

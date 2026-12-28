@@ -3,6 +3,11 @@
 /* J-MINI's voices for the same-samples tests (shared_mini_test.c, shared_mini_old_test.c, shared_mini_ref.c): values all over
  * their ranges, block by block. The includer names the values (MINI_*), SETO3 SETTRK SETLAW, DRIVE_ON, DRIVE_RENDER */
 #define NCASE 72u
+#if BOARD_SMK37                                          /* (no accent, as the reference's: the FM-1's from 111, the SMK-37's from 65) */
+#define DRIVE_VEL 64
+#else
+#define DRIVE_VEL 100
+#endif
 static uint32_t rs;
 static int32_t rnd(int32_t lo, int32_t hi)               /* lo .. hi */
 {
@@ -36,7 +41,7 @@ static uint32_t voice_hash(uint32_t k, uint32_t law)
     if (k == 0u)
         for (i = 2; i < 8u; i++)
             t->p[P_E0 + i] = 127;                         /* everything at its top */
-    v->age = k + 1u, v->vel = 100, v->gate = 1, v->active = 1, v->pitch16 = rnd(28, 96) * 16;
+    v->age = k + 1u, v->vel = DRIVE_VEL, v->gate = 1, v->active = 1, v->pitch16 = rnd(28, 96) * 16;
     v->pitch_cur = v->pitch16 - (int32_t)(k & 1u) * 100;
     DRIVE_ON(t, v);
     memset(&m, 0, sizeof m);
