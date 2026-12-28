@@ -304,7 +304,7 @@ static uint16_t lnp_bl_n;
 static uint32_t lnp_bl_t0, lnp_bl_due;
 UI_SMALL static void lnp_bl_set(int on)
 {
-    if (!flash_ok || (on != 0) == lnp_bl_on)
+    if (!flash_ok || ST_FOREIGN || (on != 0) == lnp_bl_on)
         return;
     if (on && st_erase(LNP_BL_OFF)) {
         ui_message("LOG: FLASH ERROR");

@@ -992,6 +992,12 @@ UI_SMALL static void lnp_factory_poll(void)
         ui_message(LNP_NOFL);
         return;
     }
+#if BOARD_SMK37
+    if (st_foreign && st_take(1)) {                      /* (2.7.2: ERASE ALL held 3 s is an answer too) */
+        ui_message("ERASE FAILED");
+        return;
+    }
+#endif
     for (o = 0; o < OBJ_COUNT; o++)
         for (c = 0; c < 2u; c++)
             if (!st_head(o, c, &h)) {

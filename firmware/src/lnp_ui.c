@@ -1323,6 +1323,14 @@ UI_SMALL static int lnp_on_draw(void)
         return 1;
     }
 #endif
+#if BOARD_SMK37 && FELUCCA_FLASH
+    if (st_foreign == 1u) {                              /* (2.7.2) another firmware's data: asked first (lnp_stage.c) */
+        lnp_fq_draw();
+        ui_timers();
+        ui.force = 0;
+        return 1;
+    }
+#endif
     if (lnp_gd && !lnp_show) {                           /* (1.0) the GUIDE (lnp_stage.c) */
         lnp_gd_draw();
         ui_timers();
@@ -1657,6 +1665,13 @@ UI_SMALL static int lnp_on_ui_input(uint32_t pressed, uint32_t home)
         lnp_gd_eat = (uint8_t)((fm1_in.buttons & (1u << panel.btn[B_HOME] | 1u << panel.btn[B_SAVE])) != 0u);
         return 1;
     }
+#if BOARD_SMK37 && FELUCCA_FLASH
+    if (st_foreign == 1u) {                              /* (2.7.2) */
+        kb_grid = 0;
+        lnp_fq_input(pressed, home);
+        return 1;
+    }
+#endif
     if (lnp_gd && !lnp_show) {
         kb_grid = 0;
         lnp_gd_input(pressed, home);

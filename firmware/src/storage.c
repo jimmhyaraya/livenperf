@@ -100,28 +100,66 @@ UI_SMALL static uint32_t st_sector(uint32_t obj, uint32_t copy)  /* flash offset
  * same store area, each with its own object formats: a firmware must never parse another's data. The sector after the
  * objects holds "SMK37DATA" + the firmware family ("LNP"). Ours: load as ever. Anything else (erased: the stock
  * firmware's VM, or a SLOOP / Snoop37 store): clear the SLOOP objects and take the store. The songs (FL_LNP) check
- * themselves (magic, type, CRC); calibration, BT pairing and key_mac are outside: never touched */
-static uint8_t st_owner_cleared;                /* (the UI may say so) */
+ * themselves (magic, type, CRC); calibration, BT pairing and key_mac are outside: never touched.
+ * (LIVEnPERF 2.7.2, Jim 2026-12-27: five USER sounds gone unsaid) Data of another firmware there (the Yei Edition's, a
+ * SLOOP's): not one sector erased at power-on. st_foreign: the area read as empty (st_head) and nothing saved (st_save3)
+ * until the player says ERASE (lnp_stage.c lnp_fq_draw, st_take); the other firmware put back finds its data whole.
+ * Only the stock firmware's VM or an empty area is taken unasked. What is LIVEnPERF's alone there (USER's banks, the
+ * patterns: types no other family has, each with its CRC) stays, and a store that lost only its tag is ours again */
+#define ST_YEIS 0x53494559u                     /* "YEIS": the Yei Edition's preset store (yei_store.c) */
+static uint8_t st_foreign;                      /* 1: asked on the screen, 2: answered KEEP (asked at the next power-on) */
+UI_SMALL static int st_lnp_sector(uint32_t off)  /* a USER bank or the patterns, whole, where they belong */
+{
+    st_hdr_t h;
+    return !st_read(off, &h, sizeof h) && h.magic == ST_MAGIC && h.type >= OBJ_PATS && h.type < OBJ_COUNT && h.slot < 2u &&
+           h.hcrc == st_crc32(&h, sizeof h - 4u) && st_sector(h.type, h.slot) == off;
+}
+UI_SMALL static void st_owner_tag(uint8_t *want)
+{
+    uint32_t i;
+    for (i = 0; i < 16u; i++)
+        want[i] = i < 12u ? (uint8_t)"SMK37DATALNP"[i] : 0u;
+}
+UI_SMALL static int st_take(int all)            /* the store ours: what is not LIVEnPERF's erased (all 0: only the tag). The
+                                                 * tag last: a power cut before it, asked again */
+{
+    uint8_t want[16];
+    uint32_t s;
+    int bad = 0;
+    for (s = ST_SMK_BASE; all && s < FL_DATA_HI; s += ST_SECTOR)   /* (to its end: the Yei's presets are 0xB1000..) */
+        if (s != ST_OWNER_OFF && !st_lnp_sector(s))
+            bad |= st_erase(s);
+    st_owner_tag(want);
+    bad |= st_erase(ST_OWNER_OFF);
+    bad |= st_prog(ST_OWNER_OFF, want, 16);
+    if (!bad)
+        st_foreign = 0;
+    return bad;
+}
 UI_SMALL static void st_owner_check(void)
 {
-    static const char FAM[] = "LNP";
     uint8_t tag[16], want[16];
-    uint32_t i, ours = 1, s;
-    for (i = 0; i < 16u; i++)
-        want[i] = i < 9u ? (uint8_t)"SMK37DATA"[i] : i - 9u < sizeof FAM - 1u ? (uint8_t)FAM[i - 9u] : 0u;
-    if (st_read(ST_OWNER_OFF, tag, 16))
+    uint32_t s, w, other, known = 0, mine = 0, yeis = 0, data = 0;
+    st_foreign = 0;
+    st_owner_tag(want);
+    if (st_read(ST_OWNER_OFF, tag, 16)) {
+        st_foreign = 2;                         /* (not readable: nothing known, nothing written) */
         return;
-    for (i = 0; i < 16u; i++)
-        ours &= tag[i] == want[i];
-    if (ours)
+    }
+    if (!memcmp(tag, want, 16))
         return;
-    for (s = 0; s < ST_SMK_SECTORS; s++)
-        st_erase(ST_SMK_BASE + s * ST_SECTOR);
-    for (s = 0; s < 8u; s++)                    /* (1.0: the user presets' banks 7..10 too) */
-        st_erase(ST_SMK_UB6 + s * ST_SECTOR);
-    st_owner_cleared = 1;
-    st_erase(ST_OWNER_OFF);
-    st_prog(ST_OWNER_OFF, want, 16);
+    other = !memcmp(tag, want, 9);              /* (another family's tag) */
+    for (s = ST_SMK_BASE; s < FL_DATA_HI; s += ST_SECTOR)
+        if (s != ST_OWNER_OFF && !st_read(s, &w, 4)) {
+            data |= w != 0xFFFFFFFFu;
+            known |= w == ST_MAGIC || w == ST_YEIS;
+            yeis |= w == ST_YEIS;               /* (the Yei's presets by a USER bank of ours, its tag lost: asked too) */
+            mine |= (uint32_t)st_lnp_sector(s);
+        }
+    if (other ? data : known && (!mine || yeis))
+        st_foreign = 1;
+    else
+        st_take(!mine);
 }
 
 /* The stock firmware's mapping in USRFLASH (fm1_flash_map.h FL_STOCKTAG; Snoop37): global settings at 0xC2000 (magic
@@ -199,6 +237,13 @@ UI_SMALL static uint32_t st_sector(uint32_t obj, uint32_t copy)  /* flash offset
     return 0x97000u + (obj - OBJ_PROJECT0) * 2u * ST_SECTOR + copy * ST_SECTOR;
 }
 #endif /* BOARD_SMK37 */
+#if BOARD_SMK37
+#define ST_FOREIGN (st_foreign != 0u)
+#define ST_FOREIGN_AT(off) (st_foreign && (off) < FL_DATA_HI)
+#else                                         /* (the FM-1: no owner, every edition's objects in the same places) */
+#define ST_FOREIGN 0
+#define ST_FOREIGN_AT(off) 0
+#endif
 
 #include "scratch.h"                          /* sloop-lab: the payload buffer is the main loop's shared scratch */
 #define st_buf (main_scratch.st)
@@ -208,6 +253,8 @@ UI_SMALL static int st_head(uint32_t obj, uint32_t copy, st_hdr_t *h)   /* commi
 {
     if (obj >= OBJ_COUNT || copy > 1u || (obj >= OBJ_PROJECT0 && obj < OBJ_PROJECT0 + 4u))   /* (LIVEnPERF 1.0: SLOOP's
                                                      * projects' sectors are the user presets' now: none) */
+        return -1;
+    if (ST_FOREIGN_AT(st_sector(obj, copy)))     /* (LIVEnPERF 2.7.2: another firmware's data: never read as ours) */
         return -1;
     if (st_read(st_sector(obj, copy), h, sizeof *h))
         return -1;
@@ -320,6 +367,8 @@ UI_SMALL static int st_save3(uint32_t obj, const void *src, uint32_t len, const 
         return 0;                                    /* (LIVEnPERF 1.0: SLOOP's sections stay in RAM; their sectors are USER's) */
     if (obj >= OBJ_COUNT || len + len2 + len3 > ST_PAYLOAD_MAX)
         return -1;
+    if (ST_FOREIGN)
+        return -10;                                  /* (LIVEnPERF 2.7.2: not before the player's answer, st_owner_check) */
     cur = st_current(obj, &h);
     seq = cur < 0 ? 0u : h.seq;
     base = st_sector(obj, cur == 0 ? 1u : 0u);       /* write the other copy */

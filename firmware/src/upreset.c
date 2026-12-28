@@ -324,6 +324,9 @@ UI_SMALL static void up_xvals(uint32_t e, const up_crec_t *c, const int16_t *x, 
     } else {
     for (i = 0; i < NPX; i++)
         v[P_X0 + i] = c && (c->kind & UP_KIND_X) && i < up_xn(e) ? c->p[up_xat(e, i)] : x ? x[i] : def[P_X0 + i];
+    if (c && e == ENGI_PHASE && (c->kind & UP_KIND_X))   /* (its P_X4 .. 7 were not: their places held P_X12 .. 15) */
+        for (i = 4; i < 8u; i++)
+            v[P_X0 + i] = def[P_X0 + i];
     if (c && (c->kind & UP_KIND_X))
         for (i = 0; i < up_xn(e); i++)               /* (their places: nothing of the sound's) */
             v[up_xat(e, i)] = def[up_xat(e, i)];

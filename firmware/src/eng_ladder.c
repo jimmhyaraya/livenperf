@@ -19,6 +19,9 @@
 #define MINI_O3_V(p) ((p)[MINI_O3] + 1)
 #define MINI_TRK_V(p) ((p)[MINI_TRK] + 1)
 #define MINI_WAS(t, id) pe_was(t, id)
+#ifndef LNP_VEL_SMK                    /* (as voice.c, included after this file: tests/undef.sh) */
+#define LNP_VEL_SMK BOARD_SMK37
+#endif
 #if LNP_VEL_SMK                  /* voice.c's accent (its m.cutoff) */
 static uint32_t lnp_vel_played(const track_t *t, const voice_t *v);
 static int32_t mini_accent(const track_t *t, const voice_t *v, int32_t e)

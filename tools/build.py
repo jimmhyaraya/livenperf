@@ -293,6 +293,12 @@ def build_app(pad=0, fill=0, front=None):
             img += b"\xff" * (load - APP_XIP - len(img))
             img += blob
     img += b"\xff" * (-len(img) % 4)
+    # LIVEnPERF 2.7.2 (2026-12-28, on the Pro): the image itself has the SMK-37's question about another edition's data (an #if
+    # tested before its switch was defined left it out, unsaid; tests/undef.sh finds the #if)
+    for need in (b"OTHER DATA\nFOUND\0", b"KEPT: NOTHING IS SAVED\0") if BOARD == "smk37" else ():
+        if need not in img:
+            raise SystemExit(f"the image has no {need!r}: a screen left out of the build")
+        print(f"image: {need[:-1].decode()!r} at {img.index(need):#x}")
     (OUT / "felucca.bin").write_bytes(img)
     return bytes(img), syms, dis, rt
 

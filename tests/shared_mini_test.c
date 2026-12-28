@@ -273,7 +273,7 @@ static double sing(int cut)                              /* the filter alone, EM
     fresh(3);
     T->p[MINI_WAV1] = 1, T->p[MINI_OSC2] = T->p[MINI_OSC3] = T->p[P_ED_FLT] = 0;
     T->p[MINI_TRK] = 0, T->p[MINI_CUT] = (int16_t)cut, T->p[MINI_EMPH] = 127;
-    v->env = v->env_out = 0, v->gate = 1, v->vel = 100, v->pitch16 = v->pitch_cur = 960;
+    v->env = v->env_out = 0, v->gate = 1, v->vel = DRIVE_VEL, v->pitch16 = v->pitch_cur = 960;
     mini_note_on(T, v);
     memset(&m, 0, sizeof m);
     m.shape = 64 << 8, m.amp0 = m.amp1 = 32767, m.pitch16 = 960;

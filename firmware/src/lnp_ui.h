@@ -322,6 +322,11 @@ static void lnp_lvl_wheel(void);
 static void lnp_prst_wheel(int32_t s);              /* (2.5) the presets' wheel off STAGE (lnp_stage.c) */
 static int lnp_on_knob(uint32_t k, int32_t s);
 static int lnp_on_algo(int32_t s);                             /* (2.0) ALGORITHM: tempo on STAGE, else the sounds */
+#if BOARD_SMK37 && FELUCCA_FLASH
+static uint8_t st_foreign;                                       /* (2.7.2) storage.c: another firmware's data, asked first */
+static void lnp_fq_draw(void);                                   /* (lnp_stage.c) */
+static void lnp_fq_input(uint32_t pressed, uint32_t home);
+#endif
 static uint8_t lnp_tips = 1, lnp_gd;                            /* (1.0) TIPS on STAGE (GLO > SETUP); the SMK-37's GUIDE:
                                                                  * its screen + 1 (0: off; lnp_stage.c) */
 static void lnp_gd_draw(void);                                  /* (1.2.3: the FM-1 too, one screen) */
