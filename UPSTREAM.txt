@@ -977,3 +977,5 @@ same function, apply it by hand, add a test that fails without it, and add a lin
   row over 92 % give up a voice, so that the main loop has its turn. tests/lnp_late_test.c.
 - LIVEnPERF 2.7.2: FELUCCA_LOGO_TEXT=1 (tools/build.py, when the flash is full) does something again: splash.c, the wordmark as text and no
   picture, 6 KB. The SMK-37's -test build alone needs it; every other build is as it was. tests/lnp_splash_text_test.c.
+- LIVEnPERF 2.7.2 (Jim on the Pro): ui_draw.c ui_timers: the UI's timers start at the first screen, not at the power-on: a notice made while
+  the splash is on is read its whole time. tests/lnp_bootmsg_test.c.
